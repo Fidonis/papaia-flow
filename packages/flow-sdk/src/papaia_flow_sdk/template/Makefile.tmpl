@@ -1,0 +1,45 @@
+# @@TITLE@@: build, test, sign.
+SHELL := bash
+.SHELLFLAGS := -eu -o pipefail -c
+
+PYTHON ?= python3
+IMAGE ?= @@NAME@@-provider:dev
+# Where wheels come from: the offline package of papaia Flow (a directory of
+# wheels) or an index you trust.
+WHEELS_FROM ?= ../papaia-flow-offline/wheels
+# Your signing key (never in the repository) and the image reference to sign.
+SIGNING_KEY ?=
+IMAGE_REF ?=
+
+.PHONY: help
+help: ## List targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+
+.PHONY: venv
+venv: ## Local environment from wheels/ (no internet)
+	$(PYTHON) -m venv .venv
+	.venv/bin/pip install --no-index --find-links=wheels -e '.[test]'
+
+.PHONY: wheels
+wheels: ## Copy papaia-flow-sdk and its dependencies into wheels/
+	mkdir -p wheels
+	cp $(WHEELS_FROM)/*.whl wheels/
+
+.PHONY: test
+test: ## Unit tests and the conformance levels (flow-provider-test, in process)
+	.venv/bin/pytest -q
+
+.PHONY: manifest
+manifest: ## Write the registration file the add-on brings (OP-108)
+	mkdir -p integration/flow/providers
+	.venv/bin/python -m @@PACKAGE@@ manifest > integration/flow/providers/@@NAME@@.yaml
+
+.PHONY: image
+image: ## Build the container from wheels/ (no internet)
+	docker build -t $(IMAGE) .
+
+.PHONY: sign
+sign: ## Sign the pushed image by digest with your own key
+	@test -n "$(SIGNING_KEY)" || { echo "set SIGNING_KEY (path or KMS reference)"; exit 1; }
+	@test -n "$(IMAGE_REF)" || { echo "set IMAGE_REF to the pushed image by digest"; exit 1; }
+	cosign sign --yes --key "$(SIGNING_KEY)" "$(IMAGE_REF)"

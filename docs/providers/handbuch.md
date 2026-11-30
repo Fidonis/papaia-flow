@@ -1,0 +1,344 @@
+# Handbuch für Anbieter
+
+> Maßgeblich ist das englische Handbuch ([handbook.md](handbook.md)); beide
+> Fassungen werden gemeinsam gepflegt.
+
+Dieses Handbuch richtet sich an Entwicklerinnen und Entwickler, die ein
+System an papaia Flow anbinden, indem sie einen Anbieter schreiben. Es
+behandelt das SDK `papaia-flow-sdk` (Python), die Vorlage aus
+`flow provider init`, die Konformitätssuite `flow-provider-test` und die
+Auslieferung eines Anbieters.
+
+Ein Anbieter in einer anderen Sprache folgt den OpenAPI-Dokumenten des
+Vertrags (`packages/flow-contract-core/src/papaia_flow_contract_core/documents/`). Die
+Konformitätssuite prüft über HTTP und funktioniert deshalb für jede Sprache.
+
+Die Anforderungs-IDs beziehen sich auf die Spezifikation: AR-35 (SDK), AR-60
+(Konformität), AR-62 (Artefakte), AR-64 (Ereignis-IDs), GW-56 (Puffer),
+OP-107 (Vorlage).
+
+## 1. Was ein Anbieter ist
+
+Ein Anbieter ist ein Container, mit dem Flow über gegenseitiges TLS (mTLS)
+spricht. Er hat zwei Seiten:
+
+- **Anbieter-Seite (`/v1`), von Ihnen bereitgestellt.** Sie liefert das
+  Manifest, den Gesundheitszustand, die Prüfung der Verbindung, Aufrufe von
+  Aktionen und, bei Auslösern der Lieferart Abholen, die Abfragen.
+- **Flow-Seite (`/provider/v1`), von flow-ingress bereitgestellt.** Der
+  Anbieter ruft sie für Strom-Auslöser, den Rückkanal, Artefakte und das
+  Einlösen von Geheimnissen auf.
+
+Jeden Inhalt, den der Anbieter an flow-ingress sendet, signiert er (SE-91).
+Flow registriert den Anbieter aus seinem **Manifest**: Name, Version,
+Aktionen, Auslöser und JSON-Schemas. Ein flow-admin registriert ihn, und eine
+zweite Person gibt ihn frei, bevor er aktiv wird (SE-96).
+
+## 2. Mit der Vorlage beginnen
+
+```sh
+flow provider init meter --vendor "Example Works" --title "Meter readings" \
+    --source https://git.example.com/meter --dir meter-provider
+# or, without the Flow CLI: flow-provider-init meter --vendor ...
+```
+
+Das erzeugte Repository:
+
+| Pfad | Inhalt |
+|---|---|
+| `src/meter_provider/provider.py` | Ihr Anbieter: dekorierte Funktionen |
+| `src/meter_provider/__main__.py` | Einstieg des Prozesses: `serve`, `manifest`, `keygen` |
+| `tests/test_conformance.py` | Konformitäts-Job: Stufen `core` und `pull`, aktuelle Registrierungsdatei |
+| `integration/flow/providers/meter.yaml` | Registrierungsdatei: das Manifest (JSON ist gültiges YAML) |
+| `Dockerfile` | Bau aus `wheels/` ohne Internet (B-02), läuft als uid 10001 |
+| `Makefile` | `wheels`, `venv`, `test`, `manifest`, `image`, `sign` |
+| `.github/workflows/provider.yml` | Konformitäts-Job bei jeder Änderung, Signaturschritt bei einem Versions-Tag |
+| `deploy/papaia-addon/` | Add-on-Paket: `papaia-app.yaml`, `docker-compose.yml`, `.env.example` |
+
+Die Vorlage besteht `core` und `pull` ohne jede Änderung (B-12). Halten Sie
+das so, während Sie die Beispiel-Aktion und den Beispiel-Auslöser ersetzen.
+Führen Sie nach jeder Änderung an einer Aktion oder einem Auslöser
+`make manifest` aus; der Test schlägt fehl, solange die Registrierungsdatei
+veraltet ist.
+
+## 3. Aktionen
+
+```python
+from dataclasses import dataclass
+from typing import Annotated
+
+from papaia_flow_sdk import ActionFailure
+from papaia_flow_sdk.provider import Call, Provider
+
+provider = Provider("meter", vendor="Example Works", license="MIT")
+
+
+@dataclass
+class ReadInput:
+    meter_id: Annotated[str, {"minLength": 1, "maxLength": 64}]
+
+
+@dataclass
+class Reading:
+    meter_id: str
+    kwh: float
+
+
+@provider.action(effect="read", retry="safe", title={"en": "Read meter", "de": "Zähler lesen"})
+async def read(data: ReadInput, call: Call) -> Reading:
+    kwh = await meter_api.read(data.meter_id)
+    return Reading(data.meter_id, kwh)
+```
+
+- **Die Schemas entstehen aus den Typannotationen.** Unterstützt werden
+  einfache Typen, Listen, Dicts mit Zeichenketten als Schlüssel, Unions und
+  `None`, `Literal`, Enums, `TypedDict` (mit `NotRequired`), Dataclasses und
+  `Annotated` mit Grenzen aus JSON Schema. Das SDK prüft die Eingabe gegen
+  das abgeleitete Schema, bevor Ihre Funktion läuft: Typen, Pflichtfelder,
+  Enums, Längen, Wertebereiche und Muster. Ein Aufruf, der die Prüfung nicht
+  besteht, wird mit `invalid_input` beantwortet.
+- **`effect`**: `read`, `write` oder `delete`. Davon hängen Freigaben und die
+  Sicht des Betriebsrats ab. Geben Sie die Wirkung deshalb ehrlich an.
+- **`retry`**: `safe` (Flow darf die Aktion wiederholen), `idempotent` (eine
+  Wiederholung mit demselben Idempotenzschlüssel hat keine zweite Wirkung)
+  oder `at_most_once`.
+  - Innerhalb eines Prozesses beantwortet das SDK einen wiederholten
+    Schlüssel aus dem Speicher.
+  - Über Neustarts hinweg muss Ihr Code den Schlüssel aufbewahren, meist im
+    Zielsystem: `call["idempotency_key"]`.
+- **Fehler**: Lösen Sie `ActionFailure(error_class, message)` aus. Die
+  Klassen sind `invalid_input`, `auth`, `forbidden`, `not_found`, `conflict`,
+  `rate_limited`, `retryable`, `permanent` und `unknown_outcome` (die Wirkung
+  ist vielleicht eingetreten, vielleicht nicht). Flow entscheidet anhand der
+  Klasse über Wiederholungen. Schreiben Sie nie Geheimnisse oder
+  personenbezogene Daten in die Meldung.
+- **`call`** enthält `execution_id`, `idempotency_key`, `deadline` und
+  `connection` (`config` und, nach dem Einlösen, `secrets`).
+
+### Verbindungen und Geheimnisse
+
+Geben Sie den Typ der Verbindungskonfiguration und die Namen ihrer
+Geheimnisse an:
+
+```python
+@dataclass
+class MeterConnection:
+    base_url: str
+
+
+provider = Provider("meter", vendor="...", connection=MeterConnection, secrets=["api_key"])
+
+
+@provider.check
+async def check(connection: dict) -> None:
+    if not await meter_api.signs_in(connection):
+        raise ActionFailure("auth", "the credentials are refused")
+```
+
+Flow sendet eine Referenz auf das Geheimnis, nicht den Wert. Die Laufzeit
+löst sie bei flow-ingress mit dem Zertifikatsschlüssel des Anbieters ein. Ihre
+Funktion findet die Werte in `call["connection"]["secrets"]`. Sie werden nie
+protokolliert, nie gespeichert und sind nie Teil einer Antwort: Das SDK
+ersetzt jeden Geheimniswert in einer Antwort durch `[redacted]`.
+
+## 4. Auslöser
+
+Wählen Sie die Lieferart, die zur Quelle passt.
+
+### Abholen (`poll_trigger`)
+
+Flow fragt den Anbieter mit der zuletzt bestätigten Positionsmarke, und der
+Anbieter antwortet mit einer Seite:
+
+```python
+@provider.poll_trigger(event_type="x.meter.reading.v1", title="Readings")
+async def readings(req: PollRequest[ReadingsConfig]) -> Page[Reading]:
+    rows = await source.after(req.position, limit=req.limit)
+    return Page(
+        [Item(Reading(...), id=row.id) for row in rows],
+        position=rows[-1].seq if rows else req.position,
+        more=len(rows) == req.limit,
+    )
+```
+
+- Die Positionsmarke ist für Flow undurchsichtig (höchstens 4096 Bytes). Flow
+  speichert sie erst, wenn die Ereignisse der Seite geschrieben sind.
+- Nutzen Sie diese Lieferart für Systeme mit Änderungsprotokoll,
+  Änderungszeitpunkt oder laufenden Nummern.
+
+### Strom (`stream_trigger`)
+
+Der Anbieter hält eine Verbindung zur Quelle und schiebt Ereignisse zu Flow:
+
+```python
+@provider.stream_trigger(event_type="x.meter.reading.v1", compaction=True, event_id_choice=True)
+async def live(sub: Subscription[LiveConfig]) -> AsyncIterator[Item[dict]]:
+    async for msg in source.subscribe(sub.config.topic, start=sub.position):
+        yield Item({"value": msg.value}, id=msg.id, key=sub.config.topic, position=msg.offset)
+```
+
+Die Strom-Brücke (`StreamBridge`, von der Laufzeit gestartet) erledigt den
+Rest:
+
+- Sie hält eine Sitzung, sendet Lebenszeichen über eine lange Abfrage und
+  betreibt je Abonnement, für das diese Instanz die Lease hält, eine Quelle
+  (Lease 20 s).
+- Sie stoppt eine Quelle, wenn die Lease verloren geht, die Epoche wechselt
+  oder Flow mit `stale_lease` antwortet.
+- Sie puffert Ereignisse und sendet sie in Stapeln innerhalb von GW-52 (100
+  Ereignisse oder 1 MiB). Ein einzelnes Ereignis über 64 KiB (GW-51) wird
+  abgewiesen: Übergeben Sie die Daten als Artefakt (Abschnitt 5) und senden
+  Sie die Referenz.
+- Sie entfernt einen Stapel erst aus dem Puffer, wenn Flow ihn beantwortet
+  hat. Bei `429` wartet sie und sendet erneut; nichts geht verloren.
+- Sie sendet die Positionsmarke des letzten Eintrags mit dem Stapel und
+  startet die Quelle nach einem Absturz ab der bestätigten Positionsmarke neu.
+
+**Puffer (GW-56).** Im Speicher fasst ein Puffer 1.000 Ereignisse oder 10
+Minuten. Setzen Sie am Netzrand `FLOW_BUFFER_DIR`: Der Puffer liegt dann auf
+dem Datenträger (SQLite mit vollständiger Synchronisierung, bevor die Quelle
+quittiert wird) und fasst 100.000 Ereignisse oder 24 Stunden. Solange der
+Puffer voll ist, wird die Quelle angehalten.
+
+**Ereignis-IDs (AR-64).** Flow entfernt Duplikate anhand von `(source, id)`.
+Bevorzugen Sie in dieser Reihenfolge:
+
+1. die ID, die die Quelle liefert (`event_ids.from_source`);
+2. die Positionsmarke (`event_ids.from_position`);
+3. eine je Abonnement gewählte Strategie, wenn die Quelle keines von beiden
+   hat (`event_id_choice=True` fügt `event_id` zur Konfiguration hinzu):
+   `assigned` (ein Zähler im Puffer auf dem Datenträger), `payload_field`
+   (mit `event_id_field`) oder `content_hash`.
+
+**Verdichtung.** Eine messende Quelle würde je Messwert einen Lauf starten.
+`compaction=True` fügt der Konfiguration des Abonnements den `filter` des
+Manifests hinzu. Die Filterbedingungen sind `change_only`, `deadband`,
+`threshold` (`{op, value}`) und `min_interval` (`"500ms"`, `"10s"`, ...),
+dazu `value_path` zur Auswahl des Felds. Alle angegebenen Bedingungen müssen
+erfüllt sein. Der Zustand gilt je `key` und liegt im Speicher.
+
+### Rückkanal
+
+Ein Anbieter, den Flow nicht erreichen kann (hinter einer Firewall, am
+Netzrand), nimmt Aufrufe von Aktionen über den Rückkanal entgegen:
+`BackChannel(client, provider.app())` holt Aufträge bei flow-ingress ab und
+beantwortet sie über dieselbe App. Die Konformitätsstufe `back_channel`
+prüft das.
+
+## 5. Artefakte und Exporte
+
+Daten über der Grenze des Umschlags gehen als Artefakte (AR-62):
+
+- `FlowClient.upload_artifact(data, media_type, execution=call["execution_id"])`
+  lädt höchstens 25 MiB (GW-02) mit einer SHA-256-Prüfsumme hoch, gebunden an
+  genau eine Ausführung oder ein Abonnement. Die Methode gibt
+  `{ref, sha256, size, media_type}` zurück.
+- Ein Schritt kann ein Artefakt mit dem Token lesen, das Flow in den Aufruf
+  legt (`FlowClient.fetch_artifact`).
+
+**Zeilen für `batch@1` (ADR 0078, ADR 0080).** Eine Aktion, die viele Zeilen
+erzeugt, gibt sie als Seiten zurück:
+
+```python
+from papaia_flow_sdk.artifacts import export_rows
+
+pages, count = await export_rows(flow_client, rows, execution=call["execution_id"])
+return {"pages": pages, "row_count": count}
+```
+
+Jede Seite besteht aus JSON-Zeilen (`application/x-ndjson`, ein Objekt je
+Zeile) innerhalb von GW-02. Ein Ablauf reicht die Liste mit
+`items: "${steps.export.output.pages}"` weiter. Die mitgelieferten Anbieter
+`sql` (`query`) und `docs` (`csv_read`) tun das mit `export: true`.
+
+## 6. Testen
+
+```sh
+make test                                          # in process, from the template
+flow-provider-test https://provider:8443 --level core --action read \
+    --input '{"meter_id": "m-{n}"}' --invalid-input '{"meter_id": 5}'
+```
+
+| Stufe | Prüft |
+|---|---|
+| `core` | Gültiges Manifest, Gesundheitszustand, Prüfung der Verbindung, Idempotenz, Frist, Fehlerklassen (ungültige Eingabe scheitert), Abbruch, keine Geheimnisse in Antworten |
+| `context` | Kontext-Zusicherung von Flow (nur für OIDC-Ressourcen) |
+| `pull` | Positionsmarken, Seiten, Wiederholung ab einer Positionsmarke, ungültige Konfiguration |
+| `async` | Lang laufende Aktionen mit Rückrufen |
+| `back_channel` | Aufträge über den Rückkanal |
+| `stream` | Sitzung, Lease, Stapel, Puffer, Neustart ab der Positionsmarke, `stale_lease` |
+
+Die Suite bringt für die Stufen, die die Flow-Seite brauchen, einen
+Flow-Ersatz mit. `badprovider` ist ein absichtlich fehlerhafter Anbieter. Mit
+ihm sehen Sie, wie ein Fehlerbericht aussieht.
+
+## 7. Betrieb
+
+Die Laufzeit (`papaia_flow_sdk.runtime`, aufgerufen vom `__main__` der
+Vorlage) liest ihre Einstellungen aus der Umgebung:
+
+| Variable | Bedeutung |
+|---|---|
+| `FLOW_PROVIDER_CERT`, `FLOW_PROVIDER_KEY` | Zertifikat und Schlüssel der Flow-CA (`flow-pki issue provider <name>`); Pflicht |
+| `FLOW_WORKER_CA` | CA der Aufrufer; Pflicht |
+| `FLOW_LISTEN_HOST`, `FLOW_LISTEN_PORT` | Adresse und Port, Vorgabe `0.0.0.0:8443` |
+| `FLOW_INGRESS_URL`, `FLOW_SERVICE_CA` | flow-ingress, für Ströme, Artefakte, den Rückkanal und Geheimnisse |
+| `FLOW_SIGNING_KEY` | Datei mit dem privaten Ed25519-Schlüssel (`v1a`); registrieren Sie den öffentlichen Schlüssel mit `--signing-key` |
+| `FLOW_SIGNING_SECRET` | Datei mit dem gemeinsamen Geheimnis (`v1`), nur für Anbieter der Plattform |
+| `FLOW_INSTANCE` | Name der Instanz, Vorgabe ist der Hostname |
+| `FLOW_BUFFER_DIR` | Puffer auf dem Datenträger am Netzrand |
+
+Ohne die Zertifikatseinstellungen startet der Anbieter nicht: Er wird nie
+ohne mTLS bereitgestellt. `meter-provider keygen /run/keys/signing.key`
+schreibt einen neuen Signaturschlüssel (Modus 0600) und gibt den öffentlichen
+Schlüssel aus.
+
+## 8. Ausliefern
+
+1. **Ohne Internet bauen.** Füllen Sie `wheels/` aus dem Offline-Paket von
+   papaia Flow (`make wheels WHEELS_FROM=...`) und führen Sie dann
+   `make image` aus.
+2. **Signieren.** Laden Sie das Image hoch und signieren Sie es über seinen
+   Digest mit Ihrem eigenen Schlüssel
+   (`make sign SIGNING_KEY=... IMAGE_REF=...@sha256:...`). Der CI-Job tut das
+   bei einem Versions-Tag.
+3. **Herausgeber übergeben.** Geben Sie den Betreibern von Flow das
+   Image-Repository (ohne Tag) und den öffentlichen Schlüssel (`cosign.pub`).
+4. **Ausliefern.** Liefern Sie `deploy/papaia-addon/` als Add-on der
+   papaia-Plattform aus oder das Image über `extraProviders` im Chart von
+   Flow. Das Add-on tritt einem Netz bei, das Flow anlegt: Der Betrieb führt
+   `flow-provider-networks --provider meter=<subnet>` aus und startet
+   papaia-flow neu, bevor Ihr Add-on startet (OP-108, ADR 0101). Braucht der
+   Anbieter einen Weg nach außen, setzen Sie `PROVIDER_METER_EGRESS_PROXY`
+   auf die Adresse, die der Befehl ausgibt.
+5. **Registrieren.** Ein flow-admin führt
+   `flow provider register integration/flow/providers/meter.yaml --endpoint https://...:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`
+   aus. Eine zweite Person gibt die Registrierung frei. Eine Registrierung per
+   Datei erzeugt immer nur `proposed` (OP-108).
+6. **Neues Image, gleiche Fähigkeiten.** Signieren Sie das neue Image wie in
+   Schritt 2. Ein flow-admin führt dann
+   `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`
+   aus. `sig.json` ist die Zeile von
+   `cosign download signature <image>@sha256:...`. Stammt die Signatur vom
+   eingetragenen Herausgeber und unterscheidet sich das Manifest nur in
+   `metadata.version` und `spec.conformance`, braucht die Änderung keine
+   zweite Person und hält keinen Lauf an (SE-96 a, ADR 0100). Jede andere
+   Änderung geht als Vorschlag an eine zweite Person. Eine Signatur mit einem
+   anderen Schlüssel wird abgelehnt.
+
+Der Anbieter des Add-ons läuft schreibgeschützt, ohne Capabilities, in einem
+eigenen internen Netz. Muss der Anbieter ein System außerhalb erreichen,
+richten Sie eine zielgebundene Weiterleitung über flow-egress ein. Geben Sie
+dem Container nie einen allgemeinen Weg nach außen.
+
+## 9. Grenzwerte
+
+| Grenze | Wert | ID |
+|---|---|---|
+| Ereignis-Umschlag | 64 KiB | GW-51 |
+| Stapel | 100 Ereignisse oder 1 MiB | GW-52 |
+| Artefakt | 25 MiB | GW-02 |
+| Positionsmarke | 4096 Bytes | |
+| Lease | 20 s | |
+| Puffer im Speicher / auf dem Datenträger | 1.000 Ereignisse oder 10 min / 100.000 Ereignisse oder 24 h | GW-56 |
+| Zeilen eines Stapellaufs | 1.000.000 | GW-16 |

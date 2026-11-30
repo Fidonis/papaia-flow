@@ -1,0 +1,224 @@
+openapi: 3.1.0
+info:
+  title: papaia Flow provider contract, provider side (v1alpha)
+  version: 1.0.0-alpha.1
+  description: >-
+    Endpoints a provider offers to Flow (called by the worker pool, never by
+    flow-control, OP-13). Spike M0 (f) draft.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /v1
+paths:
+  /manifest:
+    get:
+      operationId: getManifest
+      responses:
+        "200":
+          description: Manifest (JSON form of the YAML manifest of part 1.7).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Manifest"}
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Healthy; carries the capability hash.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, capability_hash]
+                properties:
+                  status: {enum: [ok, degraded]}
+                  capability_hash: {type: string}
+  /connections:check:
+    post:
+      operationId: checkConnection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [connection]
+              properties:
+                connection: {type: object}
+      responses:
+        "200":
+          description: Result of the check; never echoes secrets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: {type: boolean}
+                  error: {$ref: "#/components/schemas/ErrorClass"}
+  /actions/{name}:
+    post:
+      operationId: invokeAction
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ActionRequest"}
+      responses:
+        "200":
+          description: Outcome (AR-57).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionResponse"}
+  /executions/{id}:
+    get:
+      operationId: getExecution
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Current state.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionResponse"}
+        "404": {description: "Unknown execution"}
+  /executions/{id}:cancel:
+    post:
+      operationId: cancelExecution
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Cancellation requested; final state follows.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionResponse"}
+        "404": {description: "Unknown execution"}
+  /triggers/{name}:poll:
+    post:
+      operationId: pollTrigger
+      summary: Pull delivery (AR-54, GW-57). Same position gives the same events with the same ids.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [config]
+              properties:
+                config: {type: object}
+                connection: {type: object}
+                position:
+                  type: [string, "null"]
+                  maxLength: 4096
+                max_events: {type: integer, minimum: 1, maximum: 500}
+      responses:
+        "200":
+          description: Page of events and the new marker.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, position, more]
+                properties:
+                  events:
+                    type: array
+                    maxItems: 500
+                    items: {$ref: "flow-side.v1alpha.yaml#/components/schemas/CloudEvent"}
+                  position: {type: string, maxLength: 4096}
+                  more: {type: boolean}
+  /drain:
+    post:
+      operationId: drain
+      responses:
+        "202": {description: "Draining; no new actions are accepted"}
+components:
+  schemas:
+    ErrorClass:
+      enum: [retryable, rate_limited, invalid_input, auth, forbidden, not_found, conflict, permanent,
+             unknown_outcome]
+    ActionRequest:
+      type: object
+      required: [execution, idempotency_key, deadline, input]
+      properties:
+        execution: {type: string}
+        idempotency_key: {type: string}
+        deadline: {type: string, format: date-time}
+        input: {type: object}
+        connection: {type: object}
+        secret_ref:
+          type: string
+          description: One-time reference (P-41); the secret itself arrives from flow-control.
+        artifacts:
+          type: array
+          items: {$ref: "flow-side.v1alpha.yaml#/components/schemas/ArtifactRef"}
+        callback: {type: string}
+    ActionResponse:
+      type: object
+      required: [status]
+      properties:
+        status: {enum: [succeeded, accepted, failed, running, cancelled]}
+        output: {}
+        error: {$ref: "#/components/schemas/ErrorClass"}
+        message: {type: string}
+    Manifest:
+      type: object
+      required: [apiVersion, kind, metadata, spec]
+      properties:
+        apiVersion: {const: provider.flow.papaia/v1}
+        kind: {const: Provider}
+        metadata:
+          type: object
+          required: [name, vendor, version, license, contract]
+          properties:
+            name: {type: string, pattern: "^[a-z][a-z0-9-]{1,40}$"}
+            vendor: {type: string, minLength: 1}
+            version: {type: string}
+            license: {type: string, minLength: 1}
+            contract: {type: string}
+        spec:
+          type: object
+          properties:
+            triggers:
+              type: array
+              items:
+                type: object
+                required: [name, version, delivery, guarantee, replay]
+                properties:
+                  name: {type: string}
+                  version: {type: integer}
+                  delivery: {enum: [push, pull, stream]}
+                  guarantee: {enum: [at_least_once, best_effort]}
+                  replay: {enum: [none, broker, source]}
+                  instances: {enum: [single, multiple]}
+            actions:
+              type: array
+              items:
+                type: object
+                required: [name, version, effect, retry, timeout]
+                properties:
+                  name: {type: string}
+                  version: {type: integer}
+                  effect: {enum: [read, write, send]}
+                  retry: {enum: [safe, idempotent, at_most_once]}
+                  timeout: {type: string}
+                  errors:
+                    type: array
+                    items: {$ref: "#/components/schemas/ErrorClass"}

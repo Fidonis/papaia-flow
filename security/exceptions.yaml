@@ -1,0 +1,296 @@
+# Accepted findings of the image and dependency scans (make image-scan,
+# make deps-scan; docs/operations/images.md, section "Findings").
+#
+# Gate rule (scripts/scan_gate.py): a finding of severity "critical" or
+# "high" with a fixed version fails the run; one without a fixed version
+# passes and is listed in no-fix.txt of the run (artifact scan-reports, step
+# summary) and read in the monthly review (docs/operations/images.md,
+# "Monthly review"). No fix means no entry: an entry that covers only
+# findings without a fix fails the run.
+#
+# Only a fixable finding of a third-party image can be excepted, and only
+# while its distribution ships the fix and the upstream image is not rebuilt
+# with it yet: one entry per finding and package of one pinned digest, with
+# `id`, `image` (repository[:tag]@sha256:digest as the deliveries pin it),
+# `package`, `statement` (reason; the checked tag, its current digest, the
+# date of the check and the platforms), `added`, `expires` (at most 14 days
+# after `added`) and `countersignature` (`pending` until the security
+# officer signs, then `signed YYYY-MM-DD`). make check-images and the gate
+# refuse an entry without a digest, for a digest no delivery pins, with a
+# longer term or with a statement that lacks tag, digest, date or platforms;
+# an expired entry fails the run. A pending entry acts on a milestone branch
+# only: the version tag runs make check-exceptions-signed and refuses it.
+#
+# Owner: an entry may name `compose`, the repository-relative compose file of
+# the delivery that pins its image (as `compose` of a deviation in
+# deploy/images/images.toml). That file must be a delivery file and pin
+# exactly the entry's image. An entry whose image only files under editions/
+# pin must name `compose`. make core-isolated checks the core from a tree
+# without editions/ (ADR 0109): there an entry an edition owns is not held
+# against the pins, as that tree ships none of its images; its form still is.
+#
+# Every tag with an entry is checked weekly for a new digest (workflow
+# Upstream, make check-upstream). When upstream rebuilds, re-pin within
+# 3 working days and delete the entries of the old digest; an entry that
+# moves to the new digest keeps its `added` and `expires` (a re-pin never
+# extends a term).
+#
+# A finding with a fix of the Flow image or of a lock file is fixed, never
+# excepted; the file holds no entry for them.
+#
+# Entries below: the fixable findings of the pinned third-party images whose
+# fix no rebuilt upstream image carries yet. postgres:18.7 is pinned at the
+# digest its tag names since upstream rebuilt the linux/riscv64 image
+# (2026-11-26); the linux/amd64 and linux/arm64 images are the ones of the
+# earlier pin, rebuilt with the Kerberos and zlib fixes. Its scan of
+# 2026-11-29 (identical on linux/amd64 and linux/arm64) reports with a fix
+# only zstd and the Go standard library of gosu; the entries moved to the
+# new digest with their terms.
+#
+# Renewed 2026-11-29: the entries of postgres:18.7, prom/prometheus:v3.16.0
+# and quay.io/keycloak/keycloak:26.8.2 run a new term after that day's scan
+# of both platforms found the same fixable findings, each tag at its pinned
+# digest and no release of the image with the fix; they wait for the
+# countersignature again.
+#
+# The edge of the standalone edition is nginx:1.31.10-alpine-slim since
+# 2026-11-30: without the dynamic modules it carries no libxml2, and its scan
+# of that day reports no critical or high finding on linux/amd64 and
+# linux/arm64, so it needs no entry.
+vulnerabilities:
+  - id: CVE-2026-124851
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: libzstd1
+    statement: &zstd >-
+      Debian ships the fix (zstd 1.5.7+dfsg-1+deb13u1); postgres:18.7 is not
+      rebuilt with it: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+      is the current digest of the tag and carries zstd 1.5.7+dfsg-1 (checked
+      2026-11-29, linux/amd64 and linux/arm64). flow-db is reachable only by the
+      Flow roles on an internal network. Re-pin and delete the entry when
+      upstream rebuilds with the fix.
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2025-61726
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: &gosu >-
+      Go standard library inside the helper gosu 1.20.0 (Go 1.24.6) of
+      postgres:18.7: Go ships the fixed releases; the tag is not rebuilt with a
+      new gosu: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+      is the current digest of the tag (checked 2026-11-29, linux/amd64 and
+      linux/arm64). The entrypoint uses gosu once to change from root to the
+      postgres user; it opens no connection and parses no input from outside.
+      Re-pin and delete the entry when upstream rebuilds gosu.
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2025-61729
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2025-68121
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-111943
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-25679
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-27145
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-32280
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-32281
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-32283
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-33811
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-33814
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-33818
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-39820
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-39821
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-39822
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-39836
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-42499
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-42504
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-56853
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-56858
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-56859
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-56860
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-56862
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-78667
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-78669
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-97031
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: stdlib
+    statement: *gosu
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-124851
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: zstd
+    statement: *zstd
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-78661
+    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    package: golang.org/x/net
+    statement: &prometheus >-
+      golang.org/x/net 0.62.0 carries the fix; prom/prometheus:v3.16.0 is not
+      rebuilt with it: sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+      is the current digest of the tag (checked 2026-11-29, linux/amd64 and
+      linux/arm64). Prometheus of the add-on bundle scrapes the Flow services on
+      an internal network only. Re-pin and delete the entry when upstream
+      rebuilds or a release with the fix is pinned.
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30
+  - id: CVE-2026-102554
+    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+    compose: editions/standalone/docker-compose.yml
+    package: com.google.guava:guava
+    statement: &keycloak >-
+      Guava 33.7.2 carries the fix; quay.io/keycloak/keycloak:26.8.2 is not
+      rebuilt with it: sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+      is the current digest of the tag (checked 2026-11-29, linux/amd64 and
+      linux/arm64); the bundled identity provider of the standalone edition.
+      Re-pin and delete the entry when upstream rebuilds or a release with the
+      fix is pinned.
+    added: 2026-11-29
+    expires: 2026-12-13
+    countersignature: signed 2026-11-30

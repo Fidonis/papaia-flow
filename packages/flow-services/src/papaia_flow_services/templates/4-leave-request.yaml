@@ -1,0 +1,36 @@
+# Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
+# `gallery` describes it; `spec` becomes the draft with the name, folder,
+# title and service account the author gives. Roles are placeholders.
+gallery:
+  title: {de: Urlaubsantrag, en: Leave request}
+  description:
+    de: >-
+      Wer Urlaub beantragt, füllt Von, Bis und Grund aus; die Teamleitung
+      entscheidet, die Personalabteilung wird benachrichtigt.
+    en: >-
+      Whoever asks for leave fills in from, to and reason; the team lead
+      decides, the HR office is notified.
+spec:
+  data_class: personal
+  triggers:
+    - id: request
+      type: form@1
+      title: Urlaubsantrag
+      input_schema:
+        type: object
+        additionalProperties: false
+        required: [from, to]
+        properties:
+          from: {type: string, format: date, title: Von}
+          to: {type: string, format: date, title: Bis}
+          reason: {type: string, maxLength: 500, title: Grund}
+  steps:
+    - id: decide
+      type: approval@1
+      title: "Urlaub ${trigger.data.from} bis ${trigger.data.to}"
+      assignees: {groups: [team-lead]}
+      outcomes: [approve, reject]
+    - id: tell
+      type: notify@1
+      to: {groups: [hr]}
+      text: "Urlaub ${trigger.data.from} bis ${trigger.data.to}: ${steps.decide.output.decision}"

@@ -1,0 +1,41 @@
+name: Providers against real servers
+
+# FLO-48: the shipped providers mail (IMAP), mqtt and sql (also with TLS)
+# against throw-away servers pinned by digest; every server test runs, a
+# single skip fails the job. Nightly and on every push to a milestone branch.
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["releases/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: providers-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.11.28"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  providers-live:
+    name: Mail, MQTT and SQL providers against real servers (FLO-48)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make test-providers-live
+        run: make test-providers-live

@@ -1,0 +1,21 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s07-switch, folder: demo}
+spec:
+  steps:
+    - id: decide
+      type: switch@1
+      cases:
+        # high amounts
+        - when: "${trigger.data.amount > 1000}"
+          steps:
+            - id: escalate # nested trailing
+              type: approval@1
+              assignees: {roles: [controller]}
+        # everything else
+        - when: "${true}"
+          steps:
+            # nested comment before an item
+            - {id: auto, type: log@1, text: "auto"}
+    - id: done
+      type: end@1

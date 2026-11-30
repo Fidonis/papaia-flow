@@ -1,0 +1,22 @@
+{
+  "status": 503,
+  "headers": {
+    "content-type": "application/json",
+    "x-papaia-error-code": "route_class_unknown",
+    "x-papaia-correlation-id": "0193f0a2-7c1e-7d40-9b3a-5e2f6a7b8c9d"
+  },
+  "body": {
+    "error": {
+      "message": "{'error': {'code': 'route_class_unknown', 'message': 'Die Datenklasse der Modell-Route ist unbekannt. The data class of the model route is unknown.'}}",
+      "type": "None",
+      "param": "None",
+      "code": "503",
+      "provider_specific_fields": {
+        "error": {
+          "code": "route_class_unknown",
+          "message": "Die Datenklasse der Modell-Route ist unbekannt. The data class of the model route is unknown."
+        }
+      }
+    }
+  }
+}

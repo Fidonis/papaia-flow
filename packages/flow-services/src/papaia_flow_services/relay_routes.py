@@ -1,0 +1,106 @@
+"""The routes of ``flow-module-relay`` and who may call them (FL-22, ADR 0162).
+
+The contract is ``contract/relay-routes.yaml`` in the repository, the list of
+clients ``security/azp-allowlist.json``. This module is their code form; the
+tests keep the three the same, so the published list and the behaviour of the
+relay cannot drift apart (FLO-36-A3).
+
+Every module follows the same rule (FLO-36-A6): a route names the clients
+(``azp``) that may call it, nothing else differs between Studio, the
+assistant and the personal area. flow-api still verifies every token and
+applies the person's own rights; the relay only refuses earlier.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+PREFIX = "/api/v1"
+STUDIO = "papaia-studio-gateway"
+ASSISTANT = "assist-gate"
+ME = "papaia-me"
+
+# "Studio / <App>" (FL-22): the origin of a run or a decision, sent by a
+# registered module client. One line, no control characters.
+ORIGIN_HEADER = "x-papaia-origin-label"
+ORIGIN_MAX = 120
+_ORIGIN = re.compile(r"[^\x00-\x1f\x7f]{1,%d}" % ORIGIN_MAX)  # noqa: UP031 - regex braces
+
+
+@dataclass(frozen=True)
+class RelayRoute:
+    """One forwarded route. ``path`` is a template below ``/api/v1``;
+    ``queries`` lists the query strings that pass, each as sorted pairs (an
+    empty tuple: no query at all)."""
+
+    method: str
+    path: str
+    callers: frozenset[str]
+    queries: tuple[tuple[tuple[str, str], ...], ...] = ()
+
+    @property
+    def full_path(self) -> str:
+        return PREFIX + self.path
+
+
+_ALL = frozenset({STUDIO, ASSISTANT, ME})
+_STARTERS = frozenset({STUDIO, ASSISTANT})
+_STUDIO = frozenset({STUDIO})
+
+
+def _query(**pairs: str) -> tuple[tuple[str, str], ...]:
+    return tuple(sorted(pairs.items()))
+
+
+ROUTES: tuple[RelayRoute, ...] = (
+    RelayRoute("GET", "/me/tasks", _ALL),
+    RelayRoute("GET", "/me/tasks/summary", _ALL),
+    RelayRoute("GET", "/tasks/{task}", _STUDIO),
+    RelayRoute("POST", "/tasks/{task}/decision", _STUDIO),
+    RelayRoute("POST", "/tasks/{task}/form", _STUDIO),
+    RelayRoute(
+        "GET",
+        "/workflows",
+        _STARTERS,
+        # Startable workflows for a conversation (ADR 0150) and for Studio
+        # (FL-22): the same rule as a start by name, one query each.
+        queries=(
+            _query(startable="true", channel="conversation"),
+            _query(startable="true", channel="studio"),
+        ),
+    ),
+    RelayRoute("GET", "/workflows/{name}/input-schema", _STARTERS),
+    RelayRoute("POST", "/runs", _STARTERS),
+    RelayRoute("POST", "/workflows/{name}/signals", _STUDIO),
+    RelayRoute("GET", "/runs/{run_id}", _STARTERS),
+)
+
+# Path parameters: what each may look like; anything else is not forwarded.
+PARAMETERS: Mapping[str, re.Pattern[str]] = {
+    "task": re.compile(r"[0-9]{1,18}"),
+    "run_id": re.compile(r"[0-9]{1,19}"),
+    "name": re.compile(r"[A-Za-z0-9._-]{1,128}"),
+}
+
+
+def clients() -> frozenset[str]:
+    """Every module client the relay accepts at all."""
+    return frozenset().union(*(r.callers for r in ROUTES))
+
+
+def callers_of(method: str, path: str) -> frozenset[str]:
+    """The clients of one route (``path`` as a template below ``/api/v1``)."""
+    for route in ROUTES:
+        if (route.method, route.path) == (method, path):
+            return route.callers
+    return frozenset()
+
+
+def origin_label(value: str | None) -> str | None:
+    """The accepted origin label, or None when absent or not one plain line."""
+    if value is None:
+        return None
+    text = value.strip()
+    return text if _ORIGIN.fullmatch(text) else None

@@ -1,0 +1,2892 @@
+#!/usr/bin/env bash
+# flowctl: life cycle of the standalone delivery of papaia Flow.
+#
+#   ./flowctl install --host NAME [--port 443] [--http-port N] [--project NAME]
+#                     [--idp=bundled] [--admin NAME]
+#   ./flowctl install --host NAME --idp=external --issuer URL --admin ID
+#                     [--audience NAME] [--client-id NAME] [--issuer-ca FILE]
+#                     [--roles-claim PATH] [--groups-claim PATH] [--person-claim PATH]
+#   ./flowctl smoke
+#   ./flowctl model-gateway --url URL --key-file FILE --models LIST [--ca FILE]
+#                     [--profile standard|local-test]
+#   ./flowctl model-gateway --remove
+#   ./flowctl check-accounts [--file FILE]
+#   ./flowctl persons add --user NAME --role ROLE [--folder PATH --binding editor|reviewer]
+#   ./flowctl persons set --user NAME [--role ROLE] [--folder PATH --binding editor|reviewer]
+#   ./flowctl persons remove --user NAME
+#   ./flowctl persons list
+#   ./flowctl backup [--recipient age1...]... [--unencrypted] [--output DIR]
+#   ./flowctl restore ARCHIVE [--identity=FILE] [--project NAME]
+#   ./flowctl upgrade --version=X [--yes] [--identity=FILE]
+#   ./flowctl edge-reload
+#   ./flowctl uninstall [--purge] [--project NAME]
+#   ./flowctl version
+#
+# Needs a Linux host with Docker Engine and Docker Compose v2, nothing else:
+# every further tool runs inside the containers of the delivery. The
+# directory of this file is the installation: settings in config/, secrets in
+# secrets/ (mode 0600, never printed), protocols in logs/, backups in
+# backups/ (mode 0700).
+#
+# Exit status: 0 done, 1 failed, 2 wrong call, 3 refused before any change.
+# Messages are German; FLOWCTL_LANG=en prints them in English.
+set -euo pipefail
+
+readonly EX_FAILED=1 EX_USAGE=2 EX_REFUSED=3
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly HERE
+readonly CONFIG_DIR="$HERE/config"
+readonly SECRETS_DIR="$HERE/secrets"
+readonly LOG_DIR="$HERE/logs"
+readonly INSTALL_ENV="$CONFIG_DIR/install.env"
+readonly SECRETS_ENV="$SECRETS_DIR/secrets.env"
+readonly MARKER="$CONFIG_DIR/installed"
+# Local adjustments of the operator (for example subnets); read when present.
+readonly OVERRIDE="$CONFIG_DIR/compose.override.yml"
+readonly BACKUP_DIR="$HERE/backups"
+# Held by a running install, backup, restore, upgrade or uninstall here.
+readonly LOCK="$LOG_DIR/.lock"
+# The delivery the installation runs, kept for the way back of an upgrade.
+readonly KEPT_DIR="$CONFIG_DIR/delivery"
+# An upgrade that has not ended: the settings from before it and, written
+# before its first restart, the migrations applied then and the archive
+# drawn then. A repeated run compares against these, not against what it finds.
+readonly BEFORE_UPGRADE="$CONFIG_DIR/install.env.before-upgrade"
+readonly BEFORE_STATE="$BEFORE_UPGRADE.migrations"
+readonly BEFORE_ARCHIVE="$BEFORE_UPGRADE.archive"
+readonly NOTES="$HERE/upgrade-notes.txt"
+readonly DELIVERY_FILES="flowctl VERSION docker-compose.yml .env.example upgrade-notes.txt backup db edge idp pki flow"
+# Certificate and key of the operator for the edge (edge-reload).
+readonly TLS_DIR="$CONFIG_DIR/tls"
+# CA file of an external issuer.
+readonly TRUST_DIR="$CONFIG_DIR/trust"
+readonly REDIRECT="$CONFIG_DIR/edge/redirect.conf"
+# The three check accounts of the smoke test with an external issuer: lines
+# user:password-file (flowctl check-accounts, mode 0600). A submits, B
+# reviews, C is the data owner of the check folder.
+readonly CHECK_ACCOUNTS="$CONFIG_DIR/check-accounts"
+# Run directories of the smoke test (mode 0700): the passwords of the check
+# persons of the bundled provider, for the life of one smoke test.
+readonly RUN_DIR="$HERE/run"
+# The role before a person change whose record in flow-api failed, one file
+# per user name, until a repeat records it (flowctl persons; no secret).
+readonly PERSONS_PENDING="$CONFIG_DIR/persons-pending"
+readonly REALM=flow
+readonly DEFAULT_PROJECT=papaia-flow
+readonly DEFAULT_ADMIN=flow-admin
+# Where flow-egress listens for flow-api and flow-control (docker-compose.yml).
+readonly ISSUER_PROXY=http://10.231.22.10:3128
+# Where flow-egress listens for flow-worker and flow-api on the way to an
+# outside model gateway (channel "model").
+readonly MODEL_PROXY=http://10.231.23.10:3128
+# Key and CA file of the model gateway; flow-pki-init mounts it read-only.
+readonly GATEWAY_DIR="$SECRETS_DIR/model-gateway"
+# Where flow-pki-init puts them for flow-worker (its directory of flow-pki).
+readonly GATEWAY_KEY_TARGET=/run/flow/model-gateway.key
+readonly GATEWAY_CA_TARGET=/run/flow/model-gateway-ca.pem
+readonly DATA_CLASSES="public internal partner_contact personal employee confidential special professional_secret"
+# Every service that runs for the life of the installation (smoke test); the
+# bundled identity provider runs only when the installation uses it.
+SERVICES="flow-db flow-control flow-api flow-ingress flow-worker flow-poller provider-files provider-schedule flow-egress flow-edge"
+readonly SERVICES
+readonly BUNDLED_SERVICES="flow-idp"
+readonly SECRET_NAMES="FLOW_DB_PASSWORD FLOW_API_DB_PASSWORD FLOW_INGRESS_DB_PASSWORD FLOW_IDP_DB_PASSWORD FLOW_IDP_ADMIN_PASSWORD FLOW_ADMIN_INITIAL_PASSWORD"
+# User names and passwords that ship as defaults elsewhere; none may sign in.
+readonly DEFAULT_PAIRS="admin:admin admin:password admin:changeme keycloak:keycloak flow:flow flow-admin:flow-admin flow-install:flow-install"
+
+LANGUAGE="${FLOWCTL_LANG:-de}"
+PROJECT="$DEFAULT_PROJECT"
+# Identity mode and http port of the installation; set from its settings.
+MODE=bundled
+HTTP_PORT=0
+LOG=""
+ISSUER=""
+# Set by the steps the commands share.
+REASON_DE="" REASON_EN="" ARCHIVE="" CHECKSUM="" ARCHIVE_INFO="" OPERATION_ID=""
+LOCK_HELD=0 OVERRIDE_RESTORED=0 TLS_RESTORED=0 MIGRATIONS="" STAGE="" PENDING=""
+# The check persons of one smoke test: user names, files of their passwords
+# (external) and the run directory with the file of the passwords (bundled).
+CHECK_USERS=() CHECK_SECRETS=() CHECK_RUN="" CHECK_CREATED=0
+# A, B and C: A submits and runs, B reviews and decides the approval step,
+# C is the data owner of the check folder (FLO-20-A1).
+readonly CHECK_COUNT=3
+readonly BUNDLED_CHECK_PERSONS="flow-check-1,flow-check-2,flow-check-3"
+# The four person roles of Flow as the naming register names them (FLO-35;
+# the edition tests hold this list to the register), and the folder roles an
+# operator gives with flowctl persons.
+readonly PERSON_ROLES="flow-member flow-author flow-reviewer flow-admin"
+readonly PERSON_BINDINGS="editor reviewer"
+# Results of the functional checkpoints of one smoke test (smoke_flow.py):
+# lines checkpoint<TAB>result<TAB>detail.
+FLOW_LINES=""
+# Checkpoints that did not pass; a checkpoint that needs one is not checked.
+NOT_PASSED=" "
+
+# --- messages ----------------------------------------------------------------
+
+text() { # german english
+    if [[ "$LANGUAGE" == en ]]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
+}
+say() { text "$@"; }
+complain() { text "$@" >&2; }
+usage_error() { # german english
+    complain "$@"
+    complain "Aufruf: ./flowctl install --host NAME [--port 443] [--http-port N] [--idp=bundled|external --issuer URL] [--admin NAME] | smoke | check-accounts [--file DATEI] | persons add|set|remove|list ... | model-gateway --url URL --key-file DATEI --models LISTE [--ca DATEI] [--profile local-test] | model-gateway --remove | edge-reload | keyring status|rewrap --actor NAME --reason TEXT | backup [--recipient age1...] [--unencrypted] [--output DIR] | restore ARCHIV [--identity=DATEI] | upgrade --version=X [--yes] [--identity=DATEI] | uninstall [--purge] | version" \
+        "usage: ./flowctl install --host NAME [--port 443] [--http-port N] [--idp=bundled|external --issuer URL] [--admin NAME] | smoke | check-accounts [--file FILE] | persons add|set|remove|list ... | model-gateway --url URL --key-file FILE --models LIST [--ca FILE] [--profile local-test] | model-gateway --remove | edge-reload | keyring status|rewrap --actor NAME --reason TEXT | backup [--recipient age1...] [--unencrypted] [--output DIR] | restore ARCHIVE [--identity=FILE] | upgrade --version=X [--yes] [--identity=FILE] | uninstall [--purge] | version"
+    exit "$EX_USAGE"
+}
+refuse() { # german english
+    complain "$@"
+    complain "Abbruch vor jeder Änderung." "Stopped before any change."
+    exit "$EX_REFUSED"
+}
+
+# --- settings ----------------------------------------------------------------
+
+setting() { # name file -> value of the last line NAME=value, empty when absent
+    [[ -f "$2" ]] || return 0
+    sed -n "s/^$1=//p" "$2" | tail -n 1
+}
+
+valid_host() {
+    local host="$1"
+    [[ ${#host} -ge 1 && ${#host} -le 253 ]] || return 1
+    [[ "$host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || return 1
+    [[ "$host" != *..* ]]
+}
+valid_port() {
+    [[ "$1" =~ ^[0-9]{1,5}$ ]] && ((10#$1 >= 1 && 10#$1 <= 65535))
+}
+valid_project() {
+    [[ "$1" =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]]
+}
+# https, a host, optionally a port and a path; no user, query or fragment.
+valid_issuer() {
+    [[ ${#1} -le 2048 ]] || return 1
+    [[ "$1" =~ ^https://[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]]
+}
+# User name of the first administrator at the bundled identity provider.
+valid_admin_name() {
+    [[ "$1" =~ ^[a-z][a-z0-9._-]{0,62}$ ]]
+}
+# Id of a person as an external issuer names it in a token.
+valid_person() {
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$ ]]
+}
+# Audience or client id at the issuer.
+valid_client() {
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$ ]]
+}
+# A claim name or a dotted path of claim names.
+valid_claim() {
+    [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_:/-]{0,63}(\.[A-Za-z_][A-Za-z0-9_:/-]{0,63}){0,7}$ ]]
+}
+# A readable file of at most 1 MiB that holds certificates and no key.
+valid_ca_file() {
+    [[ -f "$1" && -r "$1" ]] || return 1
+    (($(wc -c <"$1") <= 1048576)) || return 1
+    grep -q -e '-----BEGIN CERTIFICATE-----' "$1" && ! grep -q -e 'PRIVATE KEY-----' "$1"
+}
+
+valid_version() {
+    [[ "$1" =~ ^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}(-[0-9A-Za-z.]{1,32})?$ ]]
+}
+# A public key of the archive encryption (age, X25519); its checksum is
+# verified by the archive program.
+valid_recipient() {
+    [[ "$1" =~ ^age1[02-9ac-hj-np-z]{58}$ ]]
+}
+# A path the runtime can mount: absolute, no separator of a mount in it.
+mountable() {
+    [[ "$1" == /* && "$1" != *:* && "$1" != *$'\n'* ]]
+}
+
+valid_check_user() {
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$ ]]
+}
+# A person of the bundled identity provider: the user names of the realm,
+# without the names kept for the check persons and service accounts.
+valid_person_name() {
+    valid_admin_name "$1" && [[ "$1" != flow-check-* && "$1" != service-account-* ]]
+}
+# A folder of the access model (depth at most 4), not the check folder.
+valid_folder() {
+    [[ "$1" == / ]] && return 0
+    [[ "$1" =~ ^(/[a-z][a-z0-9-]{0,62}){1,4}$ && "$1" != /pruefordner && "$1" != /pruefordner/* ]]
+}
+one_of() { # value list
+    [[ -n "$1" && " $2 " == *" $1 "* ]]
+}
+
+# A regular file of the caller with exactly one of the modes given (octal).
+owned_with_mode() { # file mode...
+    local file="$1" mode
+    shift
+    [[ -f "$file" && ! -L "$file" && -O "$file" ]] || return 1
+    for mode in "$@"; do
+        [[ -z "$(find "$file" -maxdepth 0 -perm "$mode" 2>/dev/null)" ]] || return 0
+    done
+    return 1
+}
+
+# Reads the check accounts of FILE into CHECK_USERS and CHECK_SECRETS:
+# exactly three lines user:password-file, three different users, each password
+# file the caller's own (0600 or 0400) with one line of 1 to 256 characters.
+# The passwords are never read into this shell. On a failure REASON_DE and
+# REASON_EN name it.
+read_check_accounts() { # file
+    local line user secret count=0 size
+    CHECK_USERS=() CHECK_SECRETS=()
+    REASON_DE="" REASON_EN=""
+    if ! owned_with_mode "$1" 600; then
+        REASON_DE="Die Datei der Prüfkonten fehlt oder gehört nicht dem Aufrufer mit den Rechten 0600."
+        REASON_EN="The file of the check accounts is missing or does not belong to the caller with mode 0600."
+        return 1
+    fi
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        count=$((count + 1))
+        ((count <= CHECK_COUNT)) || break
+        user="${line%%:*}" secret="${line#*:}"
+        if [[ "$line" != *:* ]] || ! valid_check_user "$user" ||
+            [[ ! "$secret" =~ ^/[A-Za-z0-9._/-]{1,255}$ ]] ||
+            [[ " ${CHECK_USERS[*]} " == *" $user "* ]]; then
+            REASON_DE="Zeile $count der Prüfkonten ist nicht benutzer:/pfad/zur/kennwortdatei (drei verschiedene Benutzer)."
+            REASON_EN="Line $count of the check accounts is not user:/path/to/password-file (three different users)."
+            return 1
+        fi
+        size="$(head -n 1 "$secret" 2>/dev/null | wc -c | tr -d ' ')"
+        if ! owned_with_mode "$secret" 600 400 || (($(wc -l <"$secret") > 1)) ||
+            ((size < 2 || size > 257)); then
+            REASON_DE="Die Kennwortdatei von $user fehlt, gehört nicht dem Aufrufer mit den Rechten 0600 oder hat nicht genau eine Zeile mit 1 bis 256 Zeichen."
+            REASON_EN="The password file of $user is missing, does not belong to the caller with mode 0600 or has not exactly one line of 1 to 256 characters."
+            return 1
+        fi
+        CHECK_USERS+=("$user")
+        CHECK_SECRETS+=("$secret")
+    done <"$1"
+    if ((count != CHECK_COUNT)); then
+        REASON_DE="Die Datei der Prüfkonten muss genau drei Zeilen haben (A reicht ein, B prüft, C ist Datenverantwortlicher des Prüfordners)."
+        REASON_EN="The file of the check accounts must have exactly three lines (A submits, B reviews, C is the data owner of the check folder)."
+        return 1
+    fi
+}
+
+# Upgrade and restore with an external issuer end in a smoke test that signs
+# the check accounts in: without them they do not start (before any backup).
+require_check_accounts() {
+    [[ "$MODE" == external ]] || return 0
+    read_check_accounts "$CHECK_ACCOUNTS" ||
+        refuse "Prüfkonten fehlen: $REASON_DE Eintragen mit ./flowctl check-accounts --file DATEI (Handbuch, Abschnitt Prüfkonten)." \
+            "Check accounts are missing: $REASON_EN Enter them with ./flowctl check-accounts --file FILE (manual, section Prüfkonten)."
+}
+
+# 0 when version $1 is newer than $2; a pre-release is older than its release.
+newer() {
+    local index left right
+    local -a one two
+    IFS=. read -r -a one <<<"${1%%-*}"
+    IFS=. read -r -a two <<<"${2%%-*}"
+    for index in 0 1 2; do
+        left=$((10#${one[index]})) right=$((10#${two[index]}))
+        if ((left != right)); then
+            ((left > right))
+            return
+        fi
+    done
+    left="" right=""
+    [[ "$1" != *-* ]] || left="${1#*-}"
+    [[ "$2" != *-* ]] || right="${2#*-}"
+    [[ "$left" != "$right" ]] || return 1
+    [[ -n "$left" ]] || return 0
+    [[ -n "$right" ]] || return 1
+    [[ "$left" > "$right" ]]
+}
+
+installed_version() {
+    setting version "$MARKER"
+}
+
+public_url() { # host port
+    if [[ "$2" == 443 ]]; then printf 'https://%s' "$1"; else printf 'https://%s:%s' "$1" "$2"; fi
+}
+
+random_hex() { # bytes
+    od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'
+}
+
+# --- container runtime ---------------------------------------------------------
+
+# The runtime sees the files of the installation only: a variable of the
+# calling shell would win over them.
+runtime() {
+    local keep=() name
+    for name in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG DOCKER_CERT_PATH DOCKER_TLS_VERIFY XDG_RUNTIME_DIR \
+        FLOW_SECRETS_FILE; do
+        if [[ -n "${!name:-}" ]]; then keep+=("$name=${!name}"); fi
+    done
+    env -i PATH="$PATH" HOME="${HOME:-/}" ${keep[@]+"${keep[@]}"} docker "$@"
+}
+
+# The delivery whose files the runtime reads: this directory, or the kept
+# copy of the running version while an upgrade draws its backup.
+DELIVERY="$HERE"
+
+compose() {
+    local files=(-f "$DELIVERY/docker-compose.yml") profiles=()
+    if [[ -f "$OVERRIDE" ]]; then files+=(-f "$OVERRIDE"); fi
+    if [[ "$HTTP_PORT" != 0 ]]; then files+=(-f "$DELIVERY/edge/http-port.compose.yml"); fi
+    if [[ "$MODE" == bundled ]]; then profiles=(--profile idp-bundled); fi
+    # The secrets file is mounted into flow-pki-init only, which writes each
+    # secret as a file for the one service that needs it (FLO-53-A1).
+    FLOW_SECRETS_FILE="$SECRETS_ENV" runtime compose -p "$PROJECT" --project-directory "$DELIVERY" \
+        --env-file "$INSTALL_ENV" "${files[@]}" \
+        ${profiles[@]+"${profiles[@]}"} "$@"
+}
+
+# Identity mode, http port and project of an installation from its settings.
+read_installation() {
+    PROJECT="$(setting FLOW_PROJECT "$INSTALL_ENV")"
+    MODE="$(setting FLOW_IDP_MODE "$INSTALL_ENV")"
+    MODE="${MODE:-bundled}"
+    HTTP_PORT="$(setting FLOW_HTTP_PORT "$INSTALL_ENV")"
+    HTTP_PORT="${HTTP_PORT:-0}"
+    if ! { valid_project "$PROJECT" && [[ "$MODE" == bundled || "$MODE" == external ]] &&
+        { [[ "$HTTP_PORT" == 0 ]] || valid_port "$HTTP_PORT"; }; }; then
+        usage_error "Ungültige Werte in config/install.env." "Invalid values in config/install.env."
+    fi
+}
+
+# Names of what the runtime holds under the project: containers, networks, volumes.
+held() { # kind
+    local filter="label=com.docker.compose.project=$PROJECT"
+    case "$1" in
+        containers) runtime ps -a --filter "$filter" --format '{{.Names}}' ;;
+        networks) runtime network ls --filter "$filter" --format '{{.Name}}' ;;
+        volumes) runtime volume ls --filter "$filter" --format '{{.Name}}' ;;
+    esac | sed '/^$/d'
+}
+
+edge_running() {
+    [[ -n "$(runtime ps --filter "label=com.docker.compose.project=$PROJECT" \
+        --filter "label=com.docker.compose.service=flow-edge" --format '{{.Names}}' | sed '/^$/d')" ]]
+}
+
+port_taken() { # port
+    (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+# Writes the input to the log with every secret of the installation blanked.
+to_log() {
+    local line value secrets=()
+    for name in $SECRET_NAMES; do
+        value="$(setting "$name" "$SECRETS_ENV")"
+        if [[ -n "$value" ]]; then secrets+=("$value"); fi
+    done
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        for value in ${secrets[@]+"${secrets[@]}"}; do
+            line="${line//"$value"/[secret]}"
+        done
+        printf '%s\n' "$line"
+    done >>"$LOG"
+}
+
+logged() { # command... -> its exit status; output goes to the log only
+    printf '== %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$LOG"
+    local status=0
+    "$@" 2>&1 | to_log || status="${PIPESTATUS[0]}"
+    return "$status"
+}
+
+# --- install -----------------------------------------------------------------
+
+preflight_runtime() {
+    if ! command -v docker >/dev/null 2>&1; then
+        refuse "Docker Engine fehlt: der Befehl docker wurde nicht gefunden." \
+            "Docker Engine is missing: the command docker was not found."
+    fi
+    local version
+    if ! version="$(runtime compose version --short 2>/dev/null)" ||
+        [[ ! "$version" =~ ^v?([0-9]+)\. ]] || ((BASH_REMATCH[1] < 2)); then
+        refuse "Docker Compose v2 fehlt (docker compose version)." \
+            "Docker Compose v2 is missing (docker compose version)."
+    fi
+    if ! runtime info >/dev/null 2>&1; then
+        refuse "Docker antwortet nicht (docker info)." "Docker does not answer (docker info)."
+    fi
+}
+
+preflight() { # port
+    preflight_runtime
+    # Containers, networks or volumes of the project without their secrets
+    # are remains of an earlier installation: its data cannot be opened.
+    if [[ ! -f "$SECRETS_ENV" ]]; then
+        local remains
+        remains="$({ held containers; held networks; held volumes; } | sort -u)"
+        if [[ -n "$remains" ]]; then
+            complain "Reste einer früheren Installation unter dem Projekt $PROJECT:" \
+                "Remains of an earlier installation under the project $PROJECT:"
+            # shellcheck disable=SC2086 # one name per word
+            printf '  %s\n' $remains >&2
+            refuse "Entfernen mit: ./flowctl uninstall --purge" "Remove them with: ./flowctl uninstall --purge"
+        fi
+    fi
+    # The edge of this installation may hold the ports already (install again).
+    local port
+    for port in "$1" "$HTTP_PORT"; do
+        if [[ "$port" != 0 ]] && ! { [[ -f "$MARKER" ]] && edge_running; } && port_taken "$port"; then
+            refuse "Port $port ist belegt; der TLS-Rand der Lieferung braucht ihn." \
+                "Port $port is taken; the TLS edge of the delivery needs it."
+        fi
+    done
+}
+
+# Address of the issuer and whether it exchanges tokens, set by check_issuer.
+ISSUER_ORIGIN=""
+TOKEN_EXCHANGE=on
+
+# Reads the discovery document of an external issuer in one container of the
+# Flow image, outside the networks of the delivery and before any change
+# (idp/issuer_check.py). Arguments: issuer, CA file (may be empty).
+check_issuer() {
+    local issuer="$1" ca="$2" image answer status=0 mounts=() more=()
+    image="$(setting PAPAIA_FLOW_IMAGE "$INSTALL_ENV")"
+    image="${image:-$(setting PAPAIA_FLOW_IMAGE "$HERE/.env.example")}"
+    if [[ -n "$ca" ]]; then
+        mounts=(-v "$ca:/etc/flow/issuer-ca.pem:ro")
+        more=(--ca /etc/flow/issuer-ca.pem)
+    fi
+    answer="$(runtime run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+        --user 10001:10001 --label de.fidonis.module=papaia-flow \
+        -v "$HERE/idp/issuer_check.py:/opt/flow/issuer_check.py:ro" ${mounts[@]+"${mounts[@]}"} \
+        --entrypoint python3 "$image" /opt/flow/issuer_check.py --issuer "$issuer" \
+        ${more[@]+"${more[@]}"} 2>/dev/null)" || status=$?
+    case "$status" in
+        0) ;;
+        10)
+            refuse "Der Aussteller $issuer ist nicht erreichbar oder sein Zertifikat wird nicht anerkannt (--issuer-ca)." \
+                "The issuer $issuer is not reachable or its certificate is not trusted (--issuer-ca)."
+            ;;
+        11)
+            refuse "Unter $issuer liegt kein Discovery-Dokument dieses Ausstellers: Es fehlt oder nennt einen anderen Aussteller. Bitte die Aussteller-Adresse prüfen." \
+                "There is no discovery document of this issuer at $issuer: it is missing or names another issuer. Check the address of the issuer."
+            ;;
+        12)
+            refuse "Die Endpunkte des Ausstellers $issuer (Token, Schlüssel) liegen nicht unter seiner Adresse oder nicht unter https; nur diese eine Adresse wird freigegeben." \
+                "The endpoints of the issuer $issuer (token, keys) are not at its address or not https; only this one address is opened."
+            ;;
+        *)
+            refuse "Der Aussteller $issuer ließ sich nicht prüfen (Rückgabewert $status)." \
+                "The issuer $issuer could not be checked (exit status $status)."
+            ;;
+    esac
+    ISSUER_ORIGIN="$(printf '%s\n' "$answer" | sed -n 's/^origin=//p' | head -n 1)"
+    case "$(printf '%s\n' "$answer" | sed -n 's/^token_exchange=//p' | head -n 1)" in
+        yes) TOKEN_EXCHANGE=on ;;
+        no) TOKEN_EXCHANGE=off ;;
+        *) ISSUER_ORIGIN="" ;;
+    esac
+    [[ "$ISSUER_ORIGIN" =~ ^https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$ ]] ||
+        refuse "Die Prüfung des Ausstellers $issuer gab keine verwertbare Antwort." \
+            "The check of the issuer $issuer gave no usable answer."
+}
+
+# One line NAME=value of a settings file; the values are checked before
+# (none holds the separator of the expression or a line break).
+set_line() { # file name value
+    sed "s|^$2=.*|$2=$3|" "$1" >"$1.tmp"
+    mv "$1.tmp" "$1"
+}
+
+write_settings() { # host port
+    local url id
+    url="$(public_url "$1" "$2")"
+    id="$(random_hex 16)"
+    mkdir -p "$CONFIG_DIR"
+    sed -e "s|^FLOW_PROJECT=.*|FLOW_PROJECT=$PROJECT|" \
+        -e "s|^FLOW_PUBLIC_HOST=.*|FLOW_PUBLIC_HOST=$1|" \
+        -e "s|^FLOW_HTTPS_PORT=.*|FLOW_HTTPS_PORT=$2|" \
+        -e "s|^FLOW_HTTP_PORT=.*|FLOW_HTTP_PORT=$HTTP_PORT|" \
+        -e "s|^FLOW_PUBLIC_URL=.*|FLOW_PUBLIC_URL=$url|" \
+        -e "s|^FLOW_OIDC_ISSUER=.*|FLOW_OIDC_ISSUER=$url/idp/realms/$REALM|" \
+        -e "s|^FLOW_CONSOLE_AUTHORIZE_URL=.*|FLOW_CONSOLE_AUTHORIZE_URL=$url/idp/realms/$REALM/protocol/openid-connect/auth|" \
+        -e "s|^FLOW_INSTALLATION_ID=.*|FLOW_INSTALLATION_ID=$id|" \
+        "$HERE/.env.example" >"$INSTALL_ENV.new"
+    mv "$INSTALL_ENV.new" "$INSTALL_ENV"
+}
+
+# The lines of an installation with an external issuer. Arguments: issuer,
+# id of the first administrator, audience, client, the three claims, CA file.
+write_external_settings() {
+    local trust=/etc/ssl/certs/ca-certificates.crt
+    if [[ -n "$8" ]]; then
+        cp "$8" "$TRUST_DIR/issuer-ca.pem"
+        chmod 0644 "$TRUST_DIR/issuer-ca.pem"
+        trust=/etc/flow/trust/issuer-ca.pem
+    fi
+    set_line "$INSTALL_ENV" FLOW_IDP_MODE external
+    set_line "$INSTALL_ENV" FLOW_OIDC_ISSUER "$1"
+    set_line "$INSTALL_ENV" FLOW_OIDC_JWKS_URL ""
+    set_line "$INSTALL_ENV" FLOW_IDP_TOKEN_URL ""
+    set_line "$INSTALL_ENV" FLOW_CONSOLE_AUTHORIZE_URL ""
+    set_line "$INSTALL_ENV" FLOW_CONSOLE_LOGOUT_URL ""
+    set_line "$INSTALL_ENV" FLOW_ADMIN_NAME ""
+    set_line "$INSTALL_ENV" FLOW_BOOTSTRAP_ADMIN "$2"
+    set_line "$INSTALL_ENV" FLOW_OIDC_AUDIENCE "${3:-flow}"
+    set_line "$INSTALL_ENV" FLOW_IDP_CLIENT_ID "${4:-flow-engine}"
+    set_line "$INSTALL_ENV" FLOW_OIDC_ROLES_CLAIM "$5"
+    set_line "$INSTALL_ENV" FLOW_OIDC_GROUPS_CLAIM "$6"
+    set_line "$INSTALL_ENV" FLOW_OIDC_PERSON_CLAIM "$7"
+    set_line "$INSTALL_ENV" FLOW_OIDC_TOKEN_EXCHANGE "$TOKEN_EXCHANGE"
+    set_line "$INSTALL_ENV" FLOW_DIRECTORY_SOURCE ""
+    set_line "$INSTALL_ENV" FLOW_IDP_TRUST "$trust"
+    set_line "$INSTALL_ENV" FLOW_ISSUER_TARGET "$ISSUER_ORIGIN"
+    set_line "$INSTALL_ENV" FLOW_ISSUER_PROXY "$ISSUER_PROXY"
+    set_line "$INSTALL_ENV" FLOW_EDGE_IDP_CONF ./edge/idp-external.conf
+}
+
+# Directories the services mount and the redirect of plain http to the
+# public address; the same content at every run.
+write_edge_files() { # host port
+    mkdir -p "$CONFIG_DIR/edge" "$TRUST_DIR"
+    (umask 077 && mkdir -p "$TLS_DIR")
+    # shellcheck disable=SC2016 # a variable of the edge, not of this shell
+    printf 'return 301 %s$request_uri;\n' "$(public_url "$1" "$2")" >"$REDIRECT.new"
+    mv "$REDIRECT.new" "$REDIRECT"
+}
+
+write_secrets() {
+    local name
+    (
+        umask 077
+        mkdir -p "$SECRETS_DIR"
+        for name in $SECRET_NAMES; do
+            printf '%s=%s\n' "$name" "$(random_hex 32)"
+        done >"$SECRETS_ENV.new"
+        mv "$SECRETS_ENV.new" "$SECRETS_ENV"
+    )
+    chmod 0700 "$SECRETS_DIR"
+    chmod 0600 "$SECRETS_ENV"
+    gateway_dir
+}
+
+# The directory flow-pki-init mounts for the key of the model gateway; empty
+# until the operator enters one. It has to exist for every start.
+gateway_dir() {
+    [[ -d "$SECRETS_DIR" ]] || return 0
+    (umask 077 && mkdir -p "$GATEWAY_DIR")
+    chmod 0700 "$GATEWAY_DIR"
+}
+
+mark() { # state
+    printf 'state=%s\nversion=%s\ntime=%s\n' "$1" "$(cat "$HERE/VERSION")" \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$MARKER"
+}
+
+# The delivery this installation runs, next to its settings: the way back of
+# an upgrade starts from it.
+keep_delivery() {
+    local name fresh="$KEPT_DIR.new"
+    rm -rf "${fresh:?}"
+    mkdir -p "$fresh"
+    for name in $DELIVERY_FILES; do
+        [[ ! -e "$HERE/$name" ]] || cp -Rp "$HERE/$name" "$fresh/"
+    done
+    rm -rf "${KEPT_DIR:?}"
+    mv "$fresh" "$KEPT_DIR"
+}
+
+# Starts the delivery of an installation that exists (restore, upgrade) in
+# order; the bundled identity provider only when the installation uses it.
+# On a failure REASON_DE and REASON_EN name the step.
+start_delivery() {
+    if [[ "$MODE" == bundled ]]; then
+        say "  Datenbank, Schlüssel und Anmeldedienst starten ..." \
+            "  Starting database, keys and identity provider ..."
+        if ! logged compose up -d --wait flow-idp; then
+            REASON_DE="Der Anmeldedienst wurde nicht bereit." REASON_EN="The identity provider did not become ready."
+            return 1
+        fi
+        say "  Anmeldedienst einrichten ..." "  Setting up the identity provider ..."
+        if ! logged compose --profile actions run --rm -T flow-idp-setup; then
+            REASON_DE="Der Anmeldedienst ließ sich nicht einrichten." REASON_EN="The identity provider could not be set up."
+            return 1
+        fi
+    fi
+    say "  Dienste starten ..." "  Starting the services ..."
+    if ! logged compose up -d --wait --remove-orphans; then
+        REASON_DE="Nicht alle Dienste wurden bereit." REASON_EN="Not every service became ready."
+        return 1
+    fi
+}
+
+start_log() { # name of the command
+    mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/$1-$(date -u +%Y%m%dT%H%M%SZ).log"
+    : >>"$LOG"
+    OPERATION_ID="$(random_hex 8)"
+}
+
+release_lock() {
+    if ((LOCK_HELD)); then rm -rf "${LOCK:?}"; fi
+    LOCK_HELD=0
+}
+
+# The end of a command, also when a signal ends it: no plain dump and no
+# unfinished archive of a backup stay behind, and the lock is given back.
+on_exit() {
+    if [[ -n "$STAGE" ]]; then rm -rf "${STAGE:?}"; fi
+    if [[ -n "$PENDING" ]]; then rm -f "$PENDING" "$PENDING.sha256" "$PENDING.part"; fi
+    STAGE="" PENDING=""
+    release_lock
+}
+
+alive() { # process id
+    kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1
+}
+
+# Install, backup, restore, upgrade and uninstall exclude each other: each
+# works on the settings, the dump or the volumes of the installation. The
+# lock of a process that is gone does not hold.
+take_lock() {
+    local holder attempt
+    mkdir -p "$LOG_DIR"
+    for attempt in 1 2; do
+        if mkdir "$LOCK" 2>/dev/null; then
+            LOCK_HELD=1
+            trap on_exit EXIT
+            trap 'exit 129' HUP
+            trap 'exit 130' INT
+            trap 'exit 143' TERM
+            printf '%s\n' "$$" >"$LOCK/pid"
+            return 0
+        fi
+        holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
+        if [[ -z "$holder" ]]; then
+            # Taken this moment: its process id follows.
+            sleep 1
+            holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
+        fi
+        if [[ "$holder" =~ ^[0-9]{1,10}$ ]] && alive "$holder"; then
+            refuse "Ein anderer Aufruf von flowctl (install, backup, restore, upgrade oder uninstall) läuft bereits (Prozess $holder, Sperre ${LOCK#"$HERE"/})." \
+                "Another call of flowctl (install, backup, restore, upgrade or uninstall) is running (process $holder, lock ${LOCK#"$HERE"/})."
+        fi
+        [[ "$attempt" != 1 ]] || rm -rf "${LOCK:?}"
+    done
+    refuse "Die Sperre ${LOCK#"$HERE"/} lässt sich nicht nehmen." "The lock ${LOCK#"$HERE"/} cannot be taken."
+}
+
+# One line per backup, restore and upgrade in logs/operations.jsonl: what
+# was done to the installation, when and with which result. No secret in it.
+record() { # operation result detail
+    printf '{"time": %s, "id": %s, "operation": %s, "result": %s, "version": %s, "detail": %s}\n' \
+        "$(json_text "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" "$(json_text "$OPERATION_ID")" \
+        "$(json_text "$1")" "$(json_text "$2")" "$(json_text "$(cat "$HERE/VERSION")")" \
+        "$(json_text "$3")" >>"$LOG_DIR/operations.jsonl"
+}
+
+# The installation of this directory, or a refusal.
+require_installed() {
+    if [[ ! -f "$MARKER" || ! -f "$INSTALL_ENV" || ! -f "$SECRETS_ENV" ]]; then
+        refuse "papaia Flow ist hier nicht installiert (./flowctl install)." \
+            "papaia Flow is not installed here (./flowctl install)."
+    fi
+    read_installation
+    ISSUER="$(setting FLOW_OIDC_ISSUER "$INSTALL_ENV")"
+    gateway_dir
+}
+
+install_failed() { # german english
+    complain "$@"
+    complain "Installation fehlgeschlagen; Protokoll: ${LOG#"$HERE"/}" \
+        "Installation failed; log: ${LOG#"$HERE"/}"
+    exit "$EX_FAILED"
+}
+
+# Starts the bundled identity provider, sets it up and records the id it
+# gave the first administrator of Flow.
+install_bundled_provider() {
+    local output status=0 person
+    say "1/3 Datenbank, Schlüssel und Anmeldedienst starten ..." \
+        "1/3 Starting database, keys and identity provider ..."
+    logged compose up -d --wait flow-idp ||
+        install_failed "Der Anmeldedienst wurde nicht bereit." "The identity provider did not become ready."
+    say "2/3 Anmeldedienst einrichten ..." "2/3 Setting up the identity provider ..."
+    printf '== %s flow-idp-setup\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$LOG"
+    output="$(compose --profile actions run --rm -T flow-idp-setup 2>&1)" || status=$?
+    printf '%s\n' "$output" | to_log
+    ((status == 0)) ||
+        install_failed "Der Anmeldedienst ließ sich nicht einrichten." "The identity provider could not be set up."
+    [[ -z "$(setting FLOW_BOOTSTRAP_ADMIN "$INSTALL_ENV")" ]] || return 0
+    person="$(printf '%s\n' "$output" | sed -n 's/^admin-person=//p' | tail -n 1)"
+    [[ "$person" =~ ^[A-Za-z0-9-]{1,64}$ ]] ||
+        install_failed "Der Anmeldedienst nannte keine Verwaltungsperson." \
+            "The identity provider named no administrator."
+    set_line "$INSTALL_ENV" FLOW_BOOTSTRAP_ADMIN "$person"
+}
+
+cmd_install() {
+    local host="" port="" project="" idp="" http="" admin="" issuer="" issuer_ca=""
+    local audience="" client="" roles="" groups="" person="" name value
+    while (($#)); do
+        case "$1" in
+            --idp=* | --*=*) name="${1%%=*}" value="${1#*=}" && shift ;;
+            --*)
+                (($# >= 2)) || usage_error "Wert für $1 fehlt." "Value for $1 is missing."
+                name="$1" value="$2" && shift 2
+                ;;
+            *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        esac
+        case "$name" in
+            --host) host="$value" ;;
+            --port) port="$value" ;;
+            --http-port) http="$value" ;;
+            --project) project="$value" ;;
+            --idp) idp="$value" ;;
+            --admin) admin="$value" ;;
+            --issuer) issuer="$value" ;;
+            --issuer-ca) issuer_ca="$value" ;;
+            --audience) audience="$value" ;;
+            --client-id) client="$value" ;;
+            --roles-claim) roles="$value" ;;
+            --groups-claim) groups="$value" ;;
+            --person-claim) person="$value" ;;
+            *) usage_error "Unbekannte Angabe: $name" "Unknown argument: $name" ;;
+        esac
+    done
+    [[ -z "$idp" || "$idp" == bundled || "$idp" == external ]] ||
+        usage_error "Unbekannter Wert für --idp: $idp (möglich: bundled, external)." \
+            "Unknown value for --idp: $idp (possible: bundled, external)."
+    [[ -z "$host" ]] || valid_host "$host" ||
+        usage_error "Ungültiger Name für --host (DNS-Name oder Adresse, höchstens 253 Zeichen)." \
+            "Invalid name for --host (DNS name or address, at most 253 characters)."
+    [[ -z "$port" ]] || valid_port "$port" ||
+        usage_error "Ungültiger Wert für --port (1 bis 65535)." "Invalid value for --port (1 to 65535)."
+    [[ -z "$http" || "$http" == 0 ]] || valid_port "$http" ||
+        usage_error "Ungültiger Wert für --http-port (1 bis 65535, 0 für keinen)." \
+            "Invalid value for --http-port (1 to 65535, 0 for none)."
+    [[ -z "$project" ]] || valid_project "$project" ||
+        usage_error "Ungültiger Wert für --project (a-z, 0-9, _ und -, höchstens 63 Zeichen)." \
+            "Invalid value for --project (a-z, 0-9, _ and -, at most 63 characters)."
+
+    # The stored settings of an installation win; another value is refused.
+    local stored_host stored_port stored_project stored_mode stored_http
+    stored_host="$(setting FLOW_PUBLIC_HOST "$INSTALL_ENV")"
+    stored_port="$(setting FLOW_HTTPS_PORT "$INSTALL_ENV")"
+    stored_project="$(setting FLOW_PROJECT "$INSTALL_ENV")"
+    if [[ -n "$stored_host" ]]; then
+        read_installation
+        stored_mode="$MODE" stored_http="$HTTP_PORT"
+        if { [[ -n "$host" && "$host" != "$stored_host" ]]; } ||
+            { [[ -n "$port" && "$port" != "$stored_port" ]]; } ||
+            { [[ -n "$http" && "$http" != "$stored_http" ]]; } ||
+            { [[ -n "$project" && "$project" != "$stored_project" ]]; }; then
+            usage_error "Die Installation besteht bereits mit $stored_host, Port $stored_port, Projekt $stored_project; andere Werte werden nicht übernommen." \
+                "The installation exists with $stored_host, port $stored_port, project $stored_project; other values are not taken over."
+        fi
+        if [[ -n "$idp" && "$idp" != "$stored_mode" ]] ||
+            [[ -n "$admin$issuer$issuer_ca$audience$client$roles$groups$person" ]]; then
+            usage_error "Die Installation besteht bereits mit dem Anmeldeweg $stored_mode; Anmeldeweg, Aussteller und Verwaltungsperson werden nicht geändert." \
+                "The installation exists with the identity mode $stored_mode; identity mode, issuer and administrator are not changed."
+        fi
+        if ! { valid_host "$stored_host" && valid_port "$stored_port"; }; then
+            usage_error "Ungültige Werte in config/install.env." "Invalid values in config/install.env."
+        fi
+        host="$stored_host" port="$stored_port" project="$stored_project"
+        issuer="$(setting FLOW_OIDC_ISSUER "$INSTALL_ENV")"
+        if [[ -f "$TRUST_DIR/issuer-ca.pem" ]]; then issuer_ca="$TRUST_DIR/issuer-ca.pem"; fi
+    else
+        [[ -n "$host" ]] || usage_error "--host fehlt." "--host is missing."
+        MODE="${idp:-bundled}"
+        port="${port:-443}"
+        # Plain http belongs to the standard port; another port publishes it on request.
+        if [[ -n "$http" ]]; then HTTP_PORT="$http"; elif [[ "$port" == 443 ]]; then HTTP_PORT=80; fi
+        [[ "$HTTP_PORT" != "$port" ]] ||
+            usage_error "--http-port und --port müssen sich unterscheiden." \
+                "--http-port and --port must differ."
+        if [[ "$MODE" == bundled ]]; then
+            [[ -z "$issuer$issuer_ca$audience$client$roles$groups$person" ]] ||
+                usage_error "Aussteller, Client und Claims gehören zu --idp=external." \
+                    "Issuer, client and claims belong to --idp=external."
+            admin="${admin:-$DEFAULT_ADMIN}"
+            valid_admin_name "$admin" ||
+                usage_error "Ungültiger Name für --admin (a-z, 0-9, Punkt, _ und -, höchstens 63 Zeichen)." \
+                    "Invalid name for --admin (a-z, 0-9, dot, _ and -, at most 63 characters)."
+        else
+            [[ -n "$issuer" ]] || usage_error "--issuer fehlt (--idp=external)." "--issuer is missing (--idp=external)."
+            valid_issuer "$issuer" ||
+                usage_error "Ungültige Adresse für --issuer (https, ohne Benutzer, Abfrage und Fragment)." \
+                    "Invalid address for --issuer (https, without user, query and fragment)."
+            [[ -n "$admin" ]] ||
+                usage_error "--admin fehlt: die Kennung der ersten Verwaltungsperson beim Aussteller." \
+                    "--admin is missing: the id of the first administrator at the issuer."
+            valid_person "$admin" ||
+                usage_error "Ungültige Kennung für --admin (höchstens 128 Zeichen, ohne Leerzeichen)." \
+                    "Invalid id for --admin (at most 128 characters, no spaces)."
+            for value in "$audience" "$client"; do
+                [[ -z "$value" ]] || valid_client "$value" ||
+                    usage_error "Ungültiger Wert für --audience oder --client-id." \
+                        "Invalid value for --audience or --client-id."
+            done
+            for value in "$roles" "$groups" "$person"; do
+                [[ -z "$value" ]] || valid_claim "$value" ||
+                    usage_error "Ungültiger Claim-Name (Name oder Pfad mit Punkten)." \
+                        "Invalid claim name (a name or a dotted path)."
+            done
+            [[ -z "$issuer_ca" ]] || valid_ca_file "$issuer_ca" ||
+                usage_error "--issuer-ca ist keine lesbare Datei mit Zertifikaten (PEM, ohne Schlüssel)." \
+                    "--issuer-ca is not a readable file of certificates (PEM, no key)."
+        fi
+    fi
+    PROJECT="${project:-$DEFAULT_PROJECT}"
+    # Another version over an installation is an upgrade: it draws a backup
+    # first and knows the way back.
+    local running delivered
+    running="$(installed_version)"
+    delivered="$(cat "$HERE/VERSION")"
+    if [[ -n "$running" && "$running" != "$delivered" ]]; then
+        refuse "Installiert ist Version $running, diese Lieferung ist Version $delivered: ./flowctl upgrade --version=$delivered" \
+            "Version $running is installed, this delivery is version $delivered: ./flowctl upgrade --version=$delivered"
+    fi
+
+    preflight "$port"
+    if [[ "$MODE" == external ]]; then
+        check_issuer "$issuer" "$issuer_ca"
+    fi
+
+    take_lock
+    LOG="$LOG_DIR/install-$(date -u +%Y%m%dT%H%M%SZ).log"
+    : >>"$LOG"
+    write_edge_files "$host" "$port"
+    if [[ -z "$stored_host" ]]; then
+        write_settings "$host" "$port"
+        if [[ "$MODE" == external ]]; then
+            write_external_settings "$issuer" "$admin" "$audience" "$client" "$roles" "$groups" \
+                "$person" "$issuer_ca"
+        else
+            set_line "$INSTALL_ENV" FLOW_ADMIN_NAME "$admin"
+        fi
+    fi
+    [[ -f "$SECRETS_ENV" ]] || write_secrets
+    [[ -f "$MARKER" ]] || mark installing
+
+    if [[ "$MODE" == bundled ]]; then
+        install_bundled_provider
+        say "3/3 Dienste starten ..." "3/3 Starting the services ..."
+    else
+        say "Aussteller geprüft; Dienste starten ..." "Issuer checked; starting the services ..."
+    fi
+    logged compose up -d --wait --remove-orphans ||
+        install_failed "Nicht alle Dienste wurden bereit." "Not every service became ready."
+    mark installed
+    keep_delivery
+
+    say "papaia Flow $(cat "$HERE/VERSION") ist installiert." "papaia Flow $(cat "$HERE/VERSION") is installed."
+    say "Adresse:    $(public_url "$host" "$port")/" "Address:    $(public_url "$host" "$port")/"
+    say "Protokoll:  ${LOG#"$HERE"/}" "Log:        ${LOG#"$HERE"/}"
+    if [[ "$MODE" == bundled ]]; then
+        say "Verwaltungsperson: $(setting FLOW_ADMIN_NAME "$INSTALL_ENV"); das erste Kennwort steht als FLOW_ADMIN_INITIAL_PASSWORD in secrets/secrets.env und muss bei der ersten Anmeldung geändert werden." \
+            "Administrator: $(setting FLOW_ADMIN_NAME "$INSTALL_ENV"); the first password is FLOW_ADMIN_INITIAL_PASSWORD in secrets/secrets.env and has to be changed at the first sign-in."
+    else
+        say "Prüfkonten eintragen (für Rauchtest, Upgrade und Wiederherstellung): ./flowctl check-accounts --file DATEI (Handbuch, Abschnitt Prüfkonten)." \
+            "Enter the check accounts (for smoke test, upgrade and restore): ./flowctl check-accounts --file FILE (manual, section Prüfkonten)."
+    fi
+    if [[ "$MODE" == external && "$(setting FLOW_OIDC_TOKEN_EXCHANGE "$INSTALL_ENV")" == off ]]; then
+        say "Der Aussteller bietet keinen Token-Tausch (RFC 8693): Schritte als Person gegen OIDC-Ziele lehnt die Prüfung eines Ablaufs ab; dafür eine Verbindung oder ein Dienstkonto verwenden." \
+            "The issuer offers no token exchange (RFC 8693): steps as the person against OIDC targets are refused when a workflow is checked; use a connection or a service account instead."
+    fi
+    say "Geheimnisse liegen in secrets/ (nur für den Besitzer lesbar) und werden nie ausgegeben." \
+        "Secrets are in secrets/ (readable by the owner only) and are never printed."
+    say "Rauchtest:  ./flowctl smoke" "Smoke test: ./flowctl smoke"
+    say "Modell-Gateway: nicht eingerichtet; eintragen mit ./flowctl model-gateway --url URL --key-file DATEI --models LISTE" \
+        "Model gateway: not set up; enter one with ./flowctl model-gateway --url URL --key-file FILE --models LIST"
+}
+
+# --- smoke -------------------------------------------------------------------
+
+json_text() { # text -> JSON string
+    local value="$1"
+    value="${value//\\/\\\\}"
+    value="${value//\"/\\\"}"
+    value="${value//$'\n'/ }"
+    printf '"%s"' "$value"
+}
+
+DETAIL=""
+
+# Reads a URL inside a service of the delivery and compares the answer; the
+# probe only reads (GET) and follows no redirect. Arguments: service, url,
+# expected status, trust file inside the container (empty for loopback
+# http), expected part of the body or, for a redirect, of its target (may be
+# empty).
+probe() {
+    compose exec -T "$1" python3 -c '
+import ssl, sys, urllib.error, urllib.request
+url, expected, trust, part = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+class Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+handlers = [Stay()]
+if trust:
+    handlers.append(urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=trust)))
+try:
+    answer = urllib.request.build_opener(*handlers).open(url, timeout=10)
+    status, body = answer.status, answer.read(65536).decode("utf-8", "replace")
+except urllib.error.HTTPError as error:
+    status, body = error.code, error.headers.get("Location", "")
+sys.exit(0 if status == expected and part in body else 1)
+' "$2" "$3" "$4" "$5" >/dev/null 2>&1
+}
+
+# Tries to sign in at the administration of the bundled identity provider
+# with pairs that ship as defaults elsewhere; passes when every pair is
+# refused. A refused sign-in creates nothing. The pairs are no secrets.
+refused_sign_ins() {
+    # shellcheck disable=SC2086 # one pair per word
+    compose exec -T flow-api python3 -c '
+import ssl, sys, urllib.error, urllib.parse, urllib.request
+url, trust, pairs = sys.argv[1], sys.argv[2], sys.argv[3:]
+context = ssl.create_default_context(cafile=trust)
+for pair in pairs:
+    user, _, password = pair.partition(":")
+    form = urllib.parse.urlencode({"grant_type": "password", "client_id": "admin-cli",
+                                   "username": user, "password": password}).encode()
+    try:
+        request = urllib.request.Request(url, data=form, method="POST")
+        urllib.request.urlopen(request, context=context, timeout=10)
+    except urllib.error.HTTPError as error:
+        if error.code in (400, 401, 403):
+            continue
+    sys.exit(1)
+' "https://flow-idp:8443/idp/realms/master/protocol/openid-connect/token" /run/flow/trust.pem \
+        $DEFAULT_PAIRS >/dev/null 2>&1
+}
+
+check_services() {
+    local states name line state health bad=""
+    states="$(compose ps -a --format '{{.Service}}|{{.State}}|{{.Health}}' 2>/dev/null || true)"
+    for name in $SERVICES $([[ "$MODE" != bundled ]] || printf '%s' "$BUNDLED_SERVICES"); do
+        line="$(printf '%s\n' "$states" | sed -n "s/^$name|//p" | head -n 1)"
+        state="${line%%|*}"
+        health="${line#*|}"
+        if [[ "$state" != running ]]; then
+            bad+=" $name=${state:-missing}"
+        elif [[ -n "$health" && "$health" != healthy ]]; then
+            bad+=" $name=$health"
+        fi
+    done
+    DETAIL="${bad# }"
+    [[ -z "$bad" ]]
+}
+
+check_readiness() {
+    local bad=""
+    probe flow-control http://127.0.0.1:8447/readyz 200 "" "" || bad+=" flow-control"
+    probe flow-ingress http://127.0.0.1:8447/readyz 200 "" "" || bad+=" flow-ingress"
+    probe flow-api https://flow-api:8444/readyz 200 /run/flow/trust.pem "" || bad+=" flow-api"
+    if [[ "$MODE" == bundled ]]; then
+        probe flow-api "https://flow-idp:8443/idp/realms/$REALM/.well-known/openid-configuration" \
+            200 /run/flow/trust.pem "\"$ISSUER\"" || bad+=" flow-idp"
+    else
+        # As the services reach the issuer: through flow-egress, with their trust.
+        probe flow-api "${ISSUER%/}/.well-known/openid-configuration" \
+            200 "$(setting FLOW_IDP_TRUST "$INSTALL_ENV")" "\"$ISSUER\"" || bad+=" issuer"
+    fi
+    DETAIL="${bad# }"
+    [[ -z "$bad" ]]
+}
+
+# Through the TLS edge, as a browser comes in: the identity provider names
+# the public issuer, the API answers; the probes, the administration of the
+# identity provider, its master realm and an unknown path under /idp/ answer
+# 404.
+check_edge() {
+    local bad=""
+    if [[ "$MODE" == bundled ]]; then
+        probe flow-api "https://flow-edge:8443/idp/realms/$REALM/.well-known/openid-configuration" \
+            200 /run/flow/trust.pem "\"$ISSUER\"" || bad+=" flow-idp"
+    else
+        probe flow-api "https://flow-edge:8443/idp/realms/$REALM/.well-known/openid-configuration" \
+            404 /run/flow/trust.pem "" || bad+=" /idp/realms/$REALM"
+    fi
+    probe flow-api https://flow-edge:8443/api/v1/openapi.json 200 /run/flow/trust.pem openapi ||
+        bad+=" flow-api"
+    probe flow-api https://flow-edge:8443/readyz 404 /run/flow/trust.pem "" || bad+=" /readyz"
+    probe flow-api https://flow-edge:8443/idp/admin/ 404 /run/flow/trust.pem "" || bad+=" /idp/admin"
+    probe flow-api https://flow-edge:8443/idp/realms/master/.well-known/openid-configuration \
+        404 /run/flow/trust.pem "" || bad+=" /idp/realms/master"
+    probe flow-api https://flow-edge:8443/idp/unknown-path 404 /run/flow/trust.pem "" ||
+        bad+=" /idp/unknown-path"
+    DETAIL="${bad# }"
+    [[ -z "$bad" ]]
+}
+
+# Plain http serves nothing: every request is sent to the https address.
+check_redirect() {
+    DETAIL=""
+    probe flow-api http://flow-edge:8080/api/v1/workflows 301 "" \
+        "$(setting FLOW_PUBLIC_URL "$INSTALL_ENV")/api/v1/workflows" ||
+        { DETAIL="http://" && return 1; }
+}
+
+check_default_passwords() {
+    DETAIL=""
+    refused_sign_ins || { DETAIL="flow-idp" && return 1; }
+}
+
+check_api_without_token() {
+    DETAIL=""
+    probe flow-api https://flow-edge:8443/api/v1/workflows 401 /run/flow/trust.pem "" ||
+        { DETAIL="/api/v1/workflows" && return 1; }
+}
+
+# The four person roles at the identity provider (FLO-17, FLO-35): bundled,
+# flow-idp check-roles in the action container reads the realm; a missing role
+# or a first administrator without flow-admin fails by name. With an external
+# issuer Flow writes nothing there: the line names the roles to map.
+check_roles() {
+    if [[ "$MODE" != bundled ]]; then
+        DETAIL="$(text "beim Aussteller zuzuordnen" "to be mapped at the issuer"): ${PERSON_ROLES// /, }"
+        return 0
+    fi
+    local output status=0
+    output="$(compose --profile actions run --rm -T flow-idp-setup check-roles \
+        2>>"${LOG%.jsonl}.log")" || status=$?
+    printf '%s\n' "$output" >>"${LOG%.jsonl}.log"
+    ((status != 0)) || return 0
+    DETAIL="$(printf '%s\n' "$output" | sed -n 's/^ERROR realm [a-z0-9-]*: //p' | paste -sd ';' - |
+        sed 's/;/; /g')"
+    DETAIL="${DETAIL:-flow-idp-setup check-roles}"
+    return 1
+}
+
+# --- directory of the bundled identity provider (FLO-18) ----------------------
+
+# Bundled: the directory holds an active person after a pass of the
+# reconciliation. flow-doctor --directory in flow-control counts the active
+# persons (check persons do not count). Empty after the first pass of the
+# loop: one reconciliation now, then the count again; the reason a refused
+# reconciliation names (HTTP status and the administration base, never a
+# token) becomes the detail.
+directory_report() {
+    local output status=0
+    output="$(compose exec -T flow-control flow-doctor --directory 2>&1)" || status=$?
+    printf '%s\n' "$output" >>"${LOG%.jsonl}.log"
+    DETAIL="$(printf '%s\n' "$output" | sed -n 's/^ERROR directory: //p' | head -n 1 |
+        sed 's/^Verzeichnis gefüllt nicht bestanden: //')"
+    return "$status"
+}
+
+check_directory() {
+    local output status=0
+    directory_report && return 0
+    status=$?
+    ((status == 1)) || { DETAIL="${DETAIL:-flow-doctor --directory}" && return 1; }
+    status=0
+    output="$(compose exec -T flow-control flow-control reconcile-directory 2>&1)" || status=$?
+    printf '%s\n' "$output" >>"${LOG%.jsonl}.log"
+    if ((status != 0)); then
+        DETAIL="$(text "keine aktive Person im Verzeichnis" "no active person in the directory"); $(
+            printf '%s\n' "$output" | grep -m 1 '^directory not reconciled: ' |
+                sed 's/^directory not reconciled: //')"
+        DETAIL="${DETAIL%; }"
+        return 1
+    fi
+    directory_report && return 0
+    DETAIL="${DETAIL:-flow-doctor --directory}"
+    return 1
+}
+
+# --- check persons of the smoke test (FLO-20-A1, A3; BE-33) ------------------
+
+# The action of the bundled identity provider for its check persons. create
+# writes the lines user:password to its standard output, which goes straight
+# into a new file of the run directory (umask 077: 0600, the caller's own);
+# the container keeps no log. Messages (counts only) go to the log.
+check_persons() { # create|remove
+    if [[ "$1" == create ]]; then
+        (umask 077 && compose --profile actions run --rm -T flow-idp-setup check-persons create \
+            >"$CHECK_RUN/check-persons" 2>>"${LOG%.jsonl}.log")
+    else
+        compose --profile actions run --rm -T flow-idp-setup check-persons remove \
+            >>"${LOG%.jsonl}.log" 2>&1
+    fi
+}
+
+# Bundled: a run directory open to its owner only, check persons left over by
+# a smoke test that crashed removed, three new ones created and the directory
+# reconciled at once, so that Flow knows them as check persons before they
+# act (C, flow-check-3, is the data owner of the check folder). External:
+# the check accounts entered with flowctl check-accounts; nothing is created.
+check_persons_ready() {
+    DETAIL=""
+    if [[ "$MODE" == external ]]; then
+        read_check_accounts "$CHECK_ACCOUNTS" ||
+            { DETAIL="$(text "$REASON_DE ./flowctl check-accounts --file DATEI" "$REASON_EN ./flowctl check-accounts --file FILE")" && return 1; }
+        return 0
+    fi
+    mkdir -p "$RUN_DIR"
+    CHECK_RUN="$RUN_DIR/smoke-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    (umask 077 && mkdir "$CHECK_RUN") || { DETAIL="${CHECK_RUN#"$HERE"/}" && return 1; }
+    CHECK_CREATED=1
+    if ! check_persons remove || ! check_persons create; then
+        DETAIL="flow-idp-setup check-persons"
+        return 1
+    fi
+    # The file of the passwords: the caller's own, 0600, three lines.
+    if ! owned_with_mode "$CHECK_RUN/check-persons" 600 ||
+        [[ "$(cut -d: -f1 "$CHECK_RUN/check-persons" | paste -sd, -)" != "$BUNDLED_CHECK_PERSONS" ]]; then
+        DETAIL="${CHECK_RUN#"$HERE"/}/check-persons"
+        return 1
+    fi
+    if ! compose exec -T flow-control flow-control reconcile-directory >>"${LOG%.jsonl}.log" 2>&1; then
+        DETAIL="flow-control reconcile-directory"
+        return 1
+    fi
+    IFS=, read -r -a CHECK_USERS <<<"$BUNDLED_CHECK_PERSONS"
+}
+
+# User name and password of one check person on stdin of the sign-in helper,
+# never as an argument. Arguments: index.
+check_credentials() { # index
+    printf '%s\n' "${CHECK_USERS[$1]}"
+    if [[ "$MODE" == external ]]; then
+        head -n 1 "${CHECK_SECRETS[$1]}"
+    else
+        sed -n "s/^${CHECK_USERS[$1]}://p" "$CHECK_RUN/check-persons"
+    fi
+}
+
+# The trust of the helpers in flow-api: the suite's, and an external
+# issuer's own when it has one.
+helper_trust() {
+    TRUST_ARGS=(--trust /run/flow/trust.pem)
+    if [[ "$MODE" == external && "$(setting FLOW_IDP_TRUST "$INSTALL_ENV")" != /run/flow/trust.pem ]]; then
+        TRUST_ARGS+=(--trust "$(setting FLOW_IDP_TRUST "$INSTALL_ENV")")
+    fi
+}
+
+# The required action of the identity provider a sign-in was sent to after
+# the password, as " (NAME)": the helper prints "more-steps NAME" with a name
+# of its fixed list (sign_in.REQUIRED_ACTIONS, e.g. VERIFY_PROFILE); anything
+# else gives nothing. Arguments: the helper's answer.
+required_action() { # answer
+    if [[ "$1" =~ ^more-steps\ ([A-Za-z_-]{1,40})$ ]]; then
+        printf ' (%s)' "${BASH_REMATCH[1]}"
+    fi
+    return 0
+}
+
+# Signs check person INDEX in at the console with the code flow (PKCE S256)
+# through the edge, as a browser does, and asks flow-api once with the new
+# session: the approval of the example goes to the group /flow-check, and
+# flow-api refuses a check person whose token does not name it. A page that
+# asks for more than user name and password ends the sign-in; there is no
+# retry. On a failure SIGN_IN_STATUS is the helper's exit code and DETAIL
+# names the person and the reason. Needs helper_trust.
+sign_in_check_person() { # index
+    local answer
+    SIGN_IN_STATUS=0
+    answer="$(check_credentials "$1" | compose exec -T flow-api python3 /opt/flow-smoke/sign_in.py \
+        --console "$(setting FLOW_PUBLIC_URL "$INSTALL_ENV")" --via https://flow-edge:8443 \
+        --check-group "${TRUST_ARGS[@]}" 2>/dev/null)" || SIGN_IN_STATUS=$?
+    case "$SIGN_IN_STATUS:$answer" in
+        0:signed-in) return 0 ;;
+        3:*) DETAIL="${CHECK_USERS[$1]}: $(text "Kennwort abgelehnt" "password refused")" ;;
+        4:*) DETAIL="${CHECK_USERS[$1]}: $(text "Anmeldung verlangt weitere Schritte" "the sign-in asks for more steps")$(required_action "$answer")" ;;
+        5:*) DETAIL="${CHECK_USERS[$1]}: $(text "Token ohne Gruppe /flow-check (Gruppen-Claim mit vollem Pfad)" "token without the group /flow-check (groups claim with the full path)")" ;;
+        *) DETAIL="${CHECK_USERS[$1]}: $(text "Anmeldung fehlgeschlagen" "sign-in failed")" ;;
+    esac
+    ((SIGN_IN_STATUS != 0)) || SIGN_IN_STATUS=1
+    return 1
+}
+
+# The checkpoint: every check person signs in, the first failure ends it.
+check_code_sign_in() {
+    local index
+    DETAIL=""
+    ((${#CHECK_USERS[@]} == CHECK_COUNT)) || { DETAIL="$(text "keine Prüfpersonen" "no check persons")" && return 1; }
+    helper_trust
+    for ((index = 0; index < CHECK_COUNT; index++)); do
+        sign_in_check_person "$index" || return 1
+    done
+}
+
+# The functional checkpoints (FLO-20-A1, A3): smoke_flow.py in flow-api acts
+# as A, B and C through their console sessions, in the check folder, and
+# prints one line per checkpoint (checkpoint, result, detail; tab
+# separated). The passwords go on its stdin only; its output names codes
+# and counts. Its results wait in FLOW_LINES for their checkpoints.
+run_smoke_flow() {
+    local index line name result detail
+    FLOW_LINES=""
+    helper_trust
+    while IFS=$'\t' read -r name result detail; do
+        [[ "$name" =~ ^[a-z-]{1,40}$ && "$result" =~ ^(passed|failed|skipped)$ ]] || continue
+        FLOW_LINES+="$name"$'\t'"$result"$'\t'"${detail:0:300}"$'\n'
+    done < <(for ((index = 0; index < CHECK_COUNT; index++)); do check_credentials "$index"; done |
+        compose exec -T flow-api python3 /opt/flow-smoke/smoke_flow.py \
+            --console "$(setting FLOW_PUBLIC_URL "$INSTALL_ENV")" --via https://flow-edge:8443 \
+            "${TRUST_ARGS[@]}" 2>/dev/null || true)
+}
+
+# The checkpoint of the helper's result NAME: passed, failed with its
+# detail, or not checked (code 2) when the helper skipped it or gave none.
+flow_checkpoint() { # name
+    local name result detail
+    DETAIL=""
+    while IFS=$'\t' read -r name result detail; do
+        [[ "$name" == "$1" ]] || continue
+        DETAIL="$detail"
+        case "$result" in
+            passed) return 0 ;;
+            failed) return 1 ;;
+            *)
+                DETAIL="$(text "hängt ab von" "depends on") $detail"
+                return 2
+                ;;
+        esac
+    done <<<"$FLOW_LINES"
+    DETAIL="$(text "kein Ergebnis" "no result")"
+    return 2
+}
+
+check_example() { flow_checkpoint example; }
+check_webhook_without_token() { flow_checkpoint webhook-without-token; }
+check_schedule_without_sa() { flow_checkpoint schedule-without-sa; }
+check_self_approval() { flow_checkpoint self-approval; }
+check_inventory() { flow_checkpoint inventory; }
+
+# The governance chain and its anchors verify (flow-doctor --chain in
+# flow-control): exit 0 intact; 1 findings; anything else not checked.
+check_chain() {
+    local status=0
+    DETAIL=""
+    compose exec -T flow-control flow-doctor --chain >>"${LOG%.jsonl}.log" 2>&1 || status=$?
+    case "$status" in
+        0) return 0 ;;
+        1) DETAIL="$(text "Befunde, siehe Protokoll" "findings, see the log")" && return 1 ;;
+        *) DETAIL="$(text "nicht prüfbar (Rückgabewert $status)" "not checkable (exit $status)")" && return 1 ;;
+    esac
+}
+
+# No connection holds a secret its contract does not declare (flow-doctor
+# --secrets in flow-control, FLOW-112): such a secret was stored before the
+# delivery refused it and is never handed over. Exit 0 none; 1 the names of
+# connection and secret (never a value) become the detail; anything else not
+# checked.
+check_secrets() {
+    local output status=0
+    DETAIL=""
+    output="$(compose exec -T flow-control flow-doctor --secrets 2>&1)" || status=$?
+    printf '%s\n' "$output" >>"${LOG%.jsonl}.log"
+    case "$status" in
+        0) return 0 ;;
+        1) DETAIL="$(printf '%s\n' "$output" | sed -n 's/^ERROR secrets: //p' | head -n 1 |
+            sed 's/^Geheimnisse wie im Vertrag nicht bestanden: //; s/; das Geheimnis löschen.*$//')"
+            DETAIL="${DETAIL:-flow-doctor --secrets}" && return 1 ;;
+        *) DETAIL="$(text "nicht prüfbar (Rückgabewert $status)" "not checkable (exit $status)")" && return 1 ;;
+    esac
+}
+
+# Bundled: the check persons and their sessions are deleted; nothing of the
+# run directory stays. Runs at the end of every smoke test, also one that a
+# failure or a signal ends.
+check_persons_removed() {
+    DETAIL=""
+    local status=0
+    if ((CHECK_CREATED)); then
+        check_persons remove || status=$?
+        CHECK_CREATED=0
+    fi
+    if [[ -n "$CHECK_RUN" ]]; then rm -rf "${CHECK_RUN:?}"; fi
+    CHECK_RUN=""
+    ((status == 0)) || DETAIL="flow-idp-setup check-persons remove"
+    return "$status"
+}
+
+smoke_end() {
+    check_persons_removed >/dev/null 2>&1 || true
+}
+
+# One checkpoint: its function decides passed (0), failed (1) or not
+# checked (2). The ids after the function are the checkpoints it needs:
+# when one of them did not pass, it is not checked. A checkpoint that is not
+# checked counts as a failure of the smoke test.
+checkpoint() { # id german-title english-title function [needed id...]
+    local result=bestanden shown status=0 need missing=""
+    DETAIL=""
+    for need in "${@:5}"; do
+        [[ "$NOT_PASSED" != *" $need "* ]] || missing+=", $need"
+    done
+    if [[ -n "$missing" ]]; then
+        status=2
+        DETAIL="$(text "hängt ab von" "depends on") ${missing#, }"
+    else
+        "$4" || status=$?
+    fi
+    case "$status" in
+        0) ;;
+        2) result="nicht geprüft" ;;
+        *) result="nicht bestanden" ;;
+    esac
+    if [[ "$result" == bestanden ]]; then
+        shown="$(text "bestanden       " "passed  ")"
+    elif [[ "$result" == "nicht geprüft" ]]; then
+        shown="$(text "nicht geprüft   " "unchecked")"
+        NOT_PASSED+="$1 "
+        FAILURES=$((FAILURES + 1))
+    else
+        shown="$(text "nicht bestanden " "failed  ")"
+        NOT_PASSED+="$1 "
+        FAILURES=$((FAILURES + 1))
+    fi
+    printf '%s %s%s\n' "$shown" "$(text "$2" "$3")" "${DETAIL:+: $DETAIL}"
+    printf '{"checkpoint": %s, "title": %s, "result": %s, "detail": %s, "time": %s}\n' \
+        "$(json_text "$1")" "$(json_text "$2")" "$(json_text "$result")" "$(json_text "$DETAIL")" \
+        "$(json_text "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" >>"$LOG"
+}
+
+cmd_smoke() {
+    (($# == 0)) || usage_error "Unbekannte Angabe: $1" "Unknown argument: $1"
+    require_installed
+    mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/smoke-$(date -u +%Y%m%dT%H%M%SZ).jsonl"
+    FAILURES=0
+    printf '{"smoke": "papaia-flow-standalone", "version": %s, "project": %s, "images": [%s], "time": %s}\n' \
+        "$(json_text "$(cat "$HERE/VERSION")")" "$(json_text "$PROJECT")" \
+        "$(sed -n 's/^PAPAIA_FLOW_[A-Z_]*IMAGE=\(.*\)$/"\1"/p' "$INSTALL_ENV" | paste -sd, -)" \
+        "$(json_text "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" >"$LOG"
+    say "Rauchtest papaia Flow $(cat "$HERE/VERSION")" "Smoke test papaia Flow $(cat "$HERE/VERSION")"
+    checkpoint services "Dienste bereit" "services ready" check_services
+    checkpoint readiness "Bereitschafts-Endpunkte 200" "readiness endpoints 200" check_readiness
+    checkpoint edge "TLS-Rand leitet nur die freigegebenen Wege weiter" \
+        "TLS edge forwards the released paths only" check_edge
+    checkpoint http-redirect "http wird auf https weitergeleitet" "http is redirected to https" \
+        check_redirect
+    checkpoint api-without-token "API ohne Token 401" "API without a token 401" check_api_without_token
+    if [[ "$MODE" == bundled ]]; then
+        checkpoint default-passwords "Standardkennwörter am Anmeldedienst abgelehnt" \
+            "default passwords refused at the identity provider" check_default_passwords
+    fi
+    checkpoint roles "Rollen von Flow im Anmeldedienst vorhanden" \
+        "roles of Flow present at the identity provider" check_roles services readiness
+    if [[ "$MODE" == bundled ]]; then
+        checkpoint directory "Verzeichnis gefüllt" "directory filled" check_directory \
+            services readiness
+    fi
+    # The check persons exist for this smoke test only (BE-33): removed at its
+    # end, also when a failure or a signal ends it.
+    trap smoke_end EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    if [[ "$MODE" == bundled ]]; then
+        checkpoint check-persons "Prüfpersonen angelegt" "check persons created" check_persons_ready \
+            services readiness directory
+    else
+        checkpoint check-persons "Prüfkonten eingetragen" "check accounts entered" check_persons_ready \
+            services readiness
+    fi
+    checkpoint code-sign-in "Anmeldung einer Person über den Code-Weg" \
+        "sign-in of a person with the code flow" check_code_sign_in check-persons
+    # The functional checkpoints (FLO-20-A1, A3) as A, B and C, in the check folder.
+    [[ "$NOT_PASSED" == *" code-sign-in "* ]] || run_smoke_flow
+    checkpoint example "Beispielablauf Webhook → Schritt → Freigabe durch zweite Person → Abschluss" \
+        "example workflow webhook → step → approval by a second person → completion" \
+        check_example code-sign-in
+    checkpoint webhook-without-token "Webhook ohne Token 401" "webhook without a token 401" \
+        check_webhook_without_token code-sign-in
+    checkpoint schedule-without-sa "Zeitplan ohne Dienstkonto abgelehnt" \
+        "schedule without a service account refused" check_schedule_without_sa code-sign-in
+    checkpoint self-approval "Selbstfreigabe abgelehnt" "self-approval refused" \
+        check_self_approval code-sign-in
+    checkpoint chain "Prüfkette verifiziert" "audit chain verified" check_chain services readiness
+    checkpoint secrets "Geheimnisse wie im Vertrag" "secrets as the contract declares" check_secrets \
+        services readiness
+    checkpoint inventory "Bestand unverändert" "inventory unchanged" check_inventory code-sign-in
+    if [[ "$MODE" == bundled ]]; then
+        checkpoint check-persons-removed "Prüfpersonen entfernt" "check persons removed" \
+            check_persons_removed
+    fi
+    say "Protokoll: ${LOG#"$HERE"/}" "Protocol: ${LOG#"$HERE"/}"
+    if ((FAILURES > 0)); then
+        say "Rauchtest nicht bestanden: $FAILURES Prüfpunkt(e)." "Smoke test failed: $FAILURES checkpoint(s)."
+        exit "$EX_FAILED"
+    fi
+    say "Rauchtest bestanden." "Smoke test passed."
+}
+
+# --- model gateway -----------------------------------------------------------
+
+# A chat-completions address: https with a host, optionally a port and a
+# path; no user, query or fragment; a port from 1 to 65535. The local test
+# profile also takes http.
+valid_gateway_url() { # url profile
+    local schemes=https port
+    [[ "$2" != local-test ]] || schemes="https?"
+    [[ ${#1} -le 2048 ]] || return 1
+    [[ "$1" =~ ^${schemes}://[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(:([0-9]{1,5}))?(/[A-Za-z0-9._~/-]*)?$ ]] ||
+        return 1
+    port="${BASH_REMATCH[3]}"
+    [[ -z "$port" ]] || ((10#$port >= 1 && 10#$port <= 65535))
+}
+
+# alias:location:max_class, comma separated, at most 32, each alias once.
+valid_models() {
+    local entry alias class seen=" " count=0
+    [[ -n "$1" && ${#1} -le 4096 ]] || return 1
+    local -a entries
+    IFS=, read -r -a entries <<<"$1"
+    [[ "$1" != *, ]] || return 1
+    for entry in "${entries[@]}"; do
+        [[ "$entry" =~ ^([A-Za-z0-9][A-Za-z0-9._/-]{0,63}):(local|eu|third_country):([a-z_]+)$ ]] || return 1
+        alias="${BASH_REMATCH[1]}" class="${BASH_REMATCH[3]}"
+        [[ " $DATA_CLASSES " == *" $class "* && "$seen" != *" $alias "* ]] || return 1
+        seen+="$alias "
+        count=$((count + 1))
+    done
+    ((count >= 1 && count <= 32))
+}
+
+# One key on one line: printable, no space, 8 to 4096 characters. Read here,
+# never printed.
+valid_key_file() {
+    [[ -f "$1" && -r "$1" ]] || return 1
+    (($(wc -c <"$1") <= 4097)) || return 1
+    (($(grep -c '' "$1") == 1)) || return 1
+    LC_ALL=C grep -Eq '^[!-~]{8,}$' "$1"
+}
+
+# The origin of a gateway URL as flow-egress takes it: https://host:port.
+gateway_origin() {
+    local rest="${1#https://}" host port
+    rest="${rest%%/*}"
+    host="${rest%%:*}"
+    port=443
+    [[ "$rest" != *:* ]] || port="${rest##*:}"
+    printf 'https://%s:%s' "$host" "$((10#$port))"
+}
+
+gateway_lines() { # url key-target ca-target models profile proxy target
+    set_line "$INSTALL_ENV" FLOW_LLM_GATEWAY_URL "$1"
+    set_line "$INSTALL_ENV" FLOW_LLM_GATEWAY_KEY_FILE "$2"
+    set_line "$INSTALL_ENV" FLOW_LLM_GATEWAY_CA_FILE "$3"
+    set_line "$INSTALL_ENV" FLOW_LLM_GATEWAY_MODELS "$4"
+    set_line "$INSTALL_ENV" FLOW_LLM_GATEWAY_PROFILE "$5"
+    set_line "$INSTALL_ENV" FLOW_LLM_GATEWAY_PROXY "$6"
+    set_line "$INSTALL_ENV" FLOW_MODEL_TARGET "$7"
+}
+
+# An installation from before this setting lacks its lines; they are added empty.
+gateway_settings_present() {
+    local name
+    for name in FLOW_LLM_GATEWAY_URL FLOW_LLM_GATEWAY_KEY_FILE FLOW_LLM_GATEWAY_CA_FILE \
+        FLOW_LLM_GATEWAY_MODELS FLOW_LLM_GATEWAY_PROFILE FLOW_LLM_GATEWAY_PROXY FLOW_MODEL_TARGET; do
+        grep -q "^$name=" "$INSTALL_ENV" || printf '%s=\n' "$name" >>"$INSTALL_ENV"
+    done
+}
+
+show_gateway() {
+    local url
+    url="$(setting FLOW_LLM_GATEWAY_URL "$INSTALL_ENV")"
+    if [[ -z "$url" ]]; then
+        say "Modell-Gateway: nicht eingerichtet" "Model gateway: not set up"
+        return 0
+    fi
+    say "Modell-Gateway: eingetragen, $url" "Model gateway: entered, $url"
+    say "Modelle: $(setting FLOW_LLM_GATEWAY_MODELS "$INSTALL_ENV")" \
+        "Models: $(setting FLOW_LLM_GATEWAY_MODELS "$INSTALL_ENV")"
+    say "Ob es antwortet, zeigt die Seite 'Angebundene Dienste' (GET /api/v1/services)." \
+        "Whether it answers is shown on the page 'connected services' (GET /api/v1/services)."
+}
+
+# Enters, replaces or removes the model gateway of the installation
+# (FLO-24-A3) and restarts the services that read it.
+cmd_model_gateway() {
+    local url="" key="" models="" ca="" profile=standard profile_given=0 remove=0 name value given=0
+    while (($#)); do
+        case "$1" in
+            --remove) remove=1 given=1 && shift && continue ;;
+            --*=*) name="${1%%=*}" value="${1#*=}" && shift ;;
+            --*)
+                (($# >= 2)) || usage_error "Wert für $1 fehlt." "Value for $1 is missing."
+                name="$1" value="$2" && shift 2
+                ;;
+            *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        esac
+        given=1
+        case "$name" in
+            --url) url="$value" ;;
+            --key-file) key="$value" ;;
+            --models) models="$value" ;;
+            --ca) ca="$value" ;;
+            --profile) profile="$value" profile_given=1 ;;
+            *) usage_error "Unbekannte Angabe: $name" "Unknown argument: $name" ;;
+        esac
+    done
+    if ((remove)); then
+        if [[ -n "$url$key$models$ca" ]] || ((profile_given)); then
+            usage_error "--remove steht allein." "--remove stands alone."
+        fi
+    elif ((given)); then
+        [[ "$profile" == standard || "$profile" == local-test ]] ||
+            usage_error "Unbekannter Wert für --profile: $profile (möglich: standard, local-test)." \
+                "Unknown value for --profile: $profile (possible: standard, local-test)."
+        valid_gateway_url "$url" "$profile" ||
+            usage_error "Ungültige Adresse für --url: https mit Rechnername, ohne Benutzer, Abfrage und Fragment; http nur mit --profile local-test." \
+                "Invalid address for --url: https with a host name, without user, query and fragment; http only with --profile local-test."
+        if [[ -z "$key" ]] || ! valid_key_file "$key"; then
+            usage_error "--key-file ist keine lesbare Datei mit genau einem Schlüssel (eine Zeile, 8 bis 4096 sichtbare Zeichen ohne Leerzeichen)." \
+                "--key-file is not a readable file with exactly one key (one line, 8 to 4096 visible characters without spaces)."
+        fi
+        valid_models "$models" ||
+            usage_error "Ungültige Liste für --models: Alias:Ort:Höchste-Klasse, durch Komma getrennt (Ort local, eu oder third_country; höchstens 32 Modelle, jedes einmal)." \
+                "Invalid list for --models: alias:location:max_class, comma separated (location local, eu or third_country; at most 32 models, each once)."
+        if [[ -n "$ca" ]]; then
+            [[ "$url" == https://* ]] ||
+                usage_error "--ca gehört zu einer https-Adresse." "--ca belongs to an https address."
+            valid_ca_file "$ca" ||
+                usage_error "--ca ist keine lesbare Datei mit Zertifikaten (PEM, ohne Schlüssel)." \
+                    "--ca is not a readable file of certificates (PEM, no key)."
+        fi
+    fi
+    require_installed
+    if ((!given)); then
+        show_gateway
+        return 0
+    fi
+
+    take_lock
+    start_log model-gateway
+    gateway_settings_present
+    local detail
+    if ((remove)); then
+        rm -f "$GATEWAY_DIR/key" "$GATEWAY_DIR/ca.pem"
+        gateway_lines "" "" "" "" "" "" ""
+        detail="removed"
+    else
+        (
+            umask 077
+            cp "$key" "$GATEWAY_DIR/key.new"
+            mv "$GATEWAY_DIR/key.new" "$GATEWAY_DIR/key"
+            if [[ -n "$ca" ]]; then
+                cp "$ca" "$GATEWAY_DIR/ca.pem.new"
+                mv "$GATEWAY_DIR/ca.pem.new" "$GATEWAY_DIR/ca.pem"
+            else
+                rm -f "$GATEWAY_DIR/ca.pem"
+            fi
+        )
+        chmod 0600 "$GATEWAY_DIR/key"
+        local proxy="" target="" ca_target=""
+        if [[ "$profile" == standard ]]; then
+            proxy="$MODEL_PROXY" target="$(gateway_origin "$url")"
+        fi
+        [[ -z "$ca" ]] || ca_target="$GATEWAY_CA_TARGET"
+        gateway_lines "$url" "$GATEWAY_KEY_TARGET" "$ca_target" "$models" "$profile" "$proxy" "$target"
+        detail="$url ($profile)"
+    fi
+    say "Dienste neu starten ..." "Restarting the services ..."
+    # A new key or CA file alone changes nothing compose sees: flow-pki-init
+    # hands them on again, and the services that read the gateway at their
+    # start are recreated.
+    if ! logged compose up -d --wait --remove-orphans ||
+        ! logged compose run --rm -T flow-pki-init ||
+        ! logged compose up -d --wait --no-deps --force-recreate flow-worker flow-api; then
+        record model-gateway failed "$detail"
+        complain "Nicht alle Dienste wurden bereit; Protokoll: ${LOG#"$HERE"/}" \
+            "Not every service became ready; log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    record model-gateway "done" "$detail"
+    if ((remove)); then
+        say "Modell-Gateway entfernt; der Baustein 'Sprachmodell' ist gesperrt." \
+            "Model gateway removed; the block 'language model' is locked."
+    else
+        say "Modell-Gateway eingetragen: $url" "Model gateway entered: $url"
+        if [[ "$profile" == local-test ]]; then
+            say "Testprofil: Das Gateway muss im Netz flow-model der Lieferung erreichbar sein (config/compose.override.yml)." \
+                "Test profile: the gateway has to be reachable on the network flow-model of the delivery (config/compose.override.yml)."
+        fi
+        say "Status: Seite 'Angebundene Dienste' (GET /api/v1/services)." \
+            "Status: page 'connected services' (GET /api/v1/services)."
+    fi
+}
+
+# --- persons -----------------------------------------------------------------
+
+# Persons, their role and their folder binding at the bundled identity
+# provider (FLO-17, FLO-18). The administration of the provider stays closed
+# at the edge: flow-idp-setup holds its credentials and changes the person and
+# its role (flow-idp persons); flow-api writes the folder binding with the
+# rules of the console and the audit row (flow-persons). The first password of
+# a new person is shown once here and goes to no log; it has to be changed at
+# the first sign-in.
+persons_idp() { compose --profile actions run --rm -T flow-idp-setup persons "$@"; }
+persons_api() { compose exec -T flow-api flow-persons "$@"; }
+
+# A value of the lines person=, user=, role-before=, role-after=.
+person_value() { # name output
+    printf '%s\n' "$2" | sed -n "s/^$1=//p" | tail -n 1
+}
+
+persons_failed() { # german english
+    complain "$@"
+    complain "Protokoll: ${LOG#"$HERE"/}" "Log: ${LOG#"$HERE"/}"
+    exit "$EX_FAILED"
+}
+
+# A role or -, or the roles of a conflict joined by ',' (role-before only).
+person_roles_ok() { # value
+    local part parts
+    [[ "$1" == - ]] && return 0
+    [[ "$1" =~ ^[a-z,-]{1,80}$ && "$1" != *, ]] || return 1
+    IFS=, read -ra parts <<<"$1"
+    for part in "${parts[@]}"; do one_of "$part" "$PERSON_ROLES" || return 1; done
+}
+
+pending_file() { printf '%s/%s' "$PERSONS_PENDING" "$USER_NAME"; }
+
+# Keeps the role before a change the provider made but flow-api did not
+# record; an earlier one that is still pending stays (the first role before).
+keep_pending() { # output
+    local kept
+    kept="$(pending_file)"
+    [[ ! -f "$kept" ]] || return 0
+    (umask 077 && mkdir -p "$PERSONS_PENDING" &&
+        printf 'role-before=%s\n' "$(person_value role-before "$1")" >"$kept")
+}
+
+# Runs flow-persons record for the result lines of flow-idp persons. A change
+# still pending from a failed record names its role before and ends the
+# console sessions: the provider holds the new role already.
+persons_record() { # action output end-sessions(yes|no) [--folder PATH --binding ROLE]
+    local person before after kept more=("${@:4}")
+    person="$(person_value person "$2")" before="$(person_value role-before "$2")"
+    after="$(person_value role-after "$2")"
+    kept="$(pending_file)"
+    if [[ -f "$kept" ]]; then
+        before="$(sed -n 's/^role-before=//p' "$kept" | tail -n 1)"
+        more+=(--end-sessions)
+    elif [[ "$3" == yes ]]; then
+        more+=(--end-sessions)
+    fi
+    [[ "$person" =~ ^[A-Za-z0-9-]{1,64}$ ]] && person_roles_ok "$before" &&
+        { [[ "$after" == - ]] || one_of "$after" "$PERSON_ROLES"; } || return 1
+    logged persons_api record "$1" --user "$USER_NAME" --person "$person" --role-before "$before" \
+        --role-after "$after" ${more[@]+"${more[@]}"} || return 1
+    rm -f "$kept"
+}
+
+cmd_persons() {
+    (($#)) || usage_error "Angabe fehlt: add, set, remove oder list." "Missing: add, set, remove or list."
+    local action="$1" role="" folder="" binding="" seen=" " name output status=0 password reason before
+    USER_NAME=""
+    shift
+    case "$action" in
+        add | set | remove | list) ;;
+        *) usage_error "Unbekannte Angabe: $action" "Unknown argument: $action" ;;
+    esac
+    while (($#)); do
+        name="$1"
+        case "$name" in
+            --user | --role | --folder | --binding) ;;
+            *) usage_error "Unbekannte Angabe: $name" "Unknown argument: $name" ;;
+        esac
+        (($# >= 2)) || usage_error "Wert für $name fehlt." "Value for $name is missing."
+        [[ "$seen" != *" $name "* ]] || usage_error "$name ist doppelt angegeben." "$name is given twice."
+        seen+="$name "
+        case "$name" in
+            --user) USER_NAME="$2" ;;
+            --role) role="$2" ;;
+            --folder) folder="$2" ;;
+            --binding) binding="$2" ;;
+        esac
+        shift 2
+    done
+    case "$action" in
+        list) [[ "$seen" == " " ]] || usage_error "persons list nimmt keine Angaben." "persons list takes no arguments." ;;
+        remove)
+            [[ "$seen" == " --user " ]] ||
+                usage_error "persons remove braucht genau --user NAME." "persons remove needs exactly --user NAME."
+            ;;
+        add)
+            [[ "$seen" == *" --user "* && "$seen" == *" --role "* ]] ||
+                usage_error "persons add braucht --user NAME und --role ROLLE." "persons add needs --user NAME and --role ROLE."
+            ;;
+        set)
+            [[ "$seen" == *" --user "* && ("$seen" == *" --role "* || "$seen" == *" --folder "*) ]] ||
+                usage_error "persons set braucht --user NAME und --role ROLLE oder --folder PFAD --binding ROLLE." \
+                    "persons set needs --user NAME and --role ROLE or --folder PATH --binding ROLE."
+            ;;
+    esac
+    if [[ "$seen" == *" --folder "* || "$seen" == *" --binding "* ]]; then
+        [[ "$seen" == *" --folder "* && "$seen" == *" --binding "* ]] ||
+            usage_error "--folder und --binding gehören zusammen." "--folder and --binding go together."
+        valid_folder "$folder" ||
+            usage_error "Ungültiger Ordner für --folder (/a/b, a-z, 0-9 und -, höchstens 4 Stufen, nicht der Prüfordner)." \
+                "Invalid folder for --folder (/a/b, a-z, 0-9 and -, at most 4 levels, not the check folder)."
+        one_of "$binding" "$PERSON_BINDINGS" ||
+            usage_error "Unbekannte Bindung für --binding: $binding (möglich: ${PERSON_BINDINGS// /, })." \
+                "Unknown binding for --binding: $binding (possible: ${PERSON_BINDINGS// /, })."
+    fi
+    if [[ "$seen" == *" --user "* ]]; then
+        valid_person_name "$USER_NAME" ||
+            usage_error "Ungültiger Name für --user (a-z, 0-9, Punkt, _ und -, höchstens 63 Zeichen; flow-check-* und service-account-* sind vergeben)." \
+                "Invalid name for --user (a-z, 0-9, dot, _ and -, at most 63 characters; flow-check-* and service-account-* are taken)."
+    fi
+    if [[ "$seen" == *" --role "* ]]; then
+        one_of "$role" "$PERSON_ROLES" ||
+            usage_error "Unbekannte Rolle für --role: $role (möglich: ${PERSON_ROLES// /, })." \
+                "Unknown role for --role: $role (possible: ${PERSON_ROLES// /, })."
+    fi
+    require_installed
+    if [[ "$MODE" != bundled ]]; then
+        refuse "Personen und Rollen verwaltet der Aussteller dieser Installation; ordnen Sie dort die Rollen ${PERSON_ROLES// /, } zu." \
+            "The issuer of this installation manages persons and roles; map the roles ${PERSON_ROLES// /, } there."
+    fi
+    [[ "$action" == list ]] || take_lock
+    start_log persons
+    if [[ "$action" == list ]]; then
+        output="$(persons_idp list 2>>"$LOG")" ||
+            persons_failed "Die Personen ließen sich nicht lesen." "The persons could not be read."
+        printf 'Person\tRolle\tZustand\tBindungen\n'
+        printf '%s' "${output}${output:+$'\n'}" | persons_api list 2>>"$LOG" ||
+            persons_failed "Die Bindungen ließen sich nicht lesen." "The bindings could not be read."
+        return 0
+    fi
+    local bind=()
+    if [[ -n "$folder" ]]; then
+        bind=(--folder "$folder" --binding "$binding")
+        logged persons_api check-folder --folder "$folder" --binding "$binding" || status=$?
+        case "$status" in
+            0) ;;
+            3) refuse "Den Ordner $folder gibt es nicht; nichts wurde geändert." \
+                "There is no folder $folder; nothing was changed." ;;
+            4) refuse "Die Bindung verletzt die Eigentümerregeln des Ordners $folder: Jeder gebundene Ordner braucht eine Eigentümerin oder einen Eigentümer, ein geteilter Ordner zwei verschiedene Personen (in der Konsole festlegen). Nichts wurde geändert." \
+                "The binding breaks the owner rules of the folder $folder: every bound folder needs an owner, a shared folder two distinct persons (set them in the console). Nothing was changed." ;;
+            *) persons_failed "flow-api ließ sich nicht fragen; nichts wurde geändert." \
+                "flow-api could not be asked; nothing was changed." ;;
+        esac
+    fi
+    local idp_args=("$action" --user "$USER_NAME")
+    [[ -z "$role" ]] || idp_args+=(--role "$role")
+    # The output holds the first password of a new person: it goes to no log.
+    printf '== %s flow-idp-setup persons %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${idp_args[*]}" >>"$LOG"
+    output="$(persons_idp "${idp_args[@]}" 2>>"$LOG")" || status=$?
+    printf '%s\n' "$output" | sed '/^password=/d' | to_log
+    if ((status == 3)); then
+        # A refusal by rule; its reason is the last line flow-idp wrote.
+        reason="$(sed -n 's/^flow-idp persons: //p' "$LOG" | tail -n 1)"
+        refuse "Der Anmeldedienst lehnt die Änderung ab: $reason. Nichts wurde geändert." \
+            "The identity provider refuses the change: $reason. Nothing was changed."
+    fi
+    if ((status != 0)); then
+        persons_failed "Der Anmeldedienst lehnte die Änderung ab oder war nicht erreichbar; nichts wurde geändert." \
+            "The identity provider refused the change or was not reachable; nothing was changed."
+    fi
+    # A new role ends the console sessions even when the provider already
+    # held it (a repeat): a session carries the role of its sign-in.
+    local end=no
+    [[ "$action" != set || -z "$role" ]] || end=yes
+    if ! persons_record "$action" "$output" "$end" ${bind[@]+"${bind[@]}"}; then
+        if [[ "$action" == add ]]; then
+            # No audit row: the person is back where it was before the call.
+            logged persons_idp remove --user "$USER_NAME" || true
+            persons_failed "Die Ordnerbindung ließ sich nicht schreiben; die Person wurde wieder deaktiviert." \
+                "The folder binding could not be written; the person was disabled again."
+        fi
+        keep_pending "$output" || true
+        before="$(sed -n 's/^role-before=//p' "$(pending_file)" 2>/dev/null | tail -n 1)"
+        persons_failed "Am Anmeldedienst geändert (Rolle davor: ${before:--}), aber Bindung und Prüfeintrag fehlen. Den Befehl bitte wiederholen: Die Wiederholung trägt die Rolle davor nach und beendet die Konsolensitzungen." \
+            "Changed at the identity provider (role before: ${before:--}), but binding and audit entry are missing. Please repeat the command: the repeat records the role before and ends the console sessions."
+    fi
+    # The directory takes the new role or state at once: an approval for a
+    # role reaches the person now, not after the periodic sync (addendum to
+    # ADR 0077). A failed reconciliation leaves the change made.
+    local reconciled=yes
+    logged compose exec -T flow-control flow-control reconcile-directory || reconciled=no
+    case "$action" in
+        add)
+            password="$(person_value password "$output")"
+            say "Person $USER_NAME angelegt: Rolle $role${folder:+, $binding in $folder}." \
+                "Person $USER_NAME added: role $role${folder:+, $binding in $folder}."
+            say "Erstes Kennwort (nur jetzt angezeigt, bei der ersten Anmeldung zu ändern): $password" \
+                "First password (shown only now, to be changed at the first sign-in): $password"
+            ;;
+        set)
+            say "Person $USER_NAME geändert: Rolle $(person_value role-after "$output")${folder:+, $binding in $folder}." \
+                "Person $USER_NAME changed: role $(person_value role-after "$output")${folder:+, $binding in $folder}."
+            ;;
+        remove)
+            say "Person $USER_NAME entfernt: deaktiviert, ohne Rolle und Bindung, Sitzungen beendet." \
+                "Person $USER_NAME removed: disabled, without role and binding, sessions ended."
+            ;;
+    esac
+    if [[ "$reconciled" == no ]]; then
+        say "Das Verzeichnis ließ sich jetzt nicht abgleichen: Für Freigaben gilt die Änderung spätestens nach dem nächsten Abgleich des Verzeichnisses, höchstens 15 Minuten." \
+            "The directory could not be reconciled now: for approvals the change takes effect at the latest after the next reconciliation of the directory, at most 15 minutes."
+    fi
+}
+
+# --- check accounts --------------------------------------------------------------
+
+# Enters the three check accounts of the operator for the smoke test with an
+# external issuer (config/check-accounts, 0600) and restarts the services,
+# which give them the check grant only; without --file it names them. Each
+# account is then signed in once: an account that cannot act (wrong password,
+# further steps, a token without the group /flow-check) is named in plain text
+# and the accounts entered before stay (exit 3).
+cmd_check_accounts() {
+    local file="" index before=""
+    while (($#)); do
+        case "$1" in
+            --file)
+                (($# >= 2)) || usage_error "Wert für $1 fehlt." "Value for $1 is missing."
+                file="$2" && shift 2
+                ;;
+            --file=*) file="${1#*=}" && shift ;;
+            *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        esac
+    done
+    require_installed
+    [[ "$MODE" == external ]] ||
+        refuse "Mit dem mitgelieferten Anmeldedienst legt der Rauchtest seine Prüfpersonen selbst an und entfernt sie wieder; Prüfkonten gibt es nur mit einem externen Aussteller." \
+            "With the bundled identity provider the smoke test creates its check persons itself and removes them; check accounts exist with an external issuer only."
+    if [[ -z "$file" ]]; then
+        if read_check_accounts "$CHECK_ACCOUNTS"; then
+            say "Prüfkonten: ${CHECK_USERS[0]}, ${CHECK_USERS[1]}, ${CHECK_USERS[2]}" "Check accounts: ${CHECK_USERS[0]}, ${CHECK_USERS[1]}, ${CHECK_USERS[2]}"
+        else
+            say "Prüfkonten: nicht eingetragen ($REASON_DE)" "Check accounts: not entered ($REASON_EN)"
+        fi
+        return 0
+    fi
+    read_check_accounts "$file" || usage_error "$REASON_DE" "$REASON_EN"
+    take_lock
+    start_log check-accounts
+    if [[ -f "$CHECK_ACCOUNTS" ]]; then
+        (umask 077 && cp -p "$CHECK_ACCOUNTS" "$CHECK_ACCOUNTS.before")
+        before="$(setting FLOW_CHECK_ACCOUNTS "$INSTALL_ENV")"
+    fi
+    (umask 077 && cp "$file" "$CHECK_ACCOUNTS.new")
+    chmod 0600 "$CHECK_ACCOUNTS.new"
+    mv "$CHECK_ACCOUNTS.new" "$CHECK_ACCOUNTS"
+    if grep -q '^FLOW_CHECK_ACCOUNTS=' "$INSTALL_ENV"; then
+        set_line "$INSTALL_ENV" FLOW_CHECK_ACCOUNTS "${CHECK_USERS[0]},${CHECK_USERS[1]},${CHECK_USERS[2]}"
+    else
+        printf 'FLOW_CHECK_ACCOUNTS=%s\n' "${CHECK_USERS[0]},${CHECK_USERS[1]},${CHECK_USERS[2]}" >>"$INSTALL_ENV"
+    fi
+    if ! logged compose up -d --wait; then
+        record check-accounts failed "${CHECK_USERS[0]},${CHECK_USERS[1]},${CHECK_USERS[2]}"
+        complain "Die Dienste wurden nicht bereit; Protokoll: ${LOG#"$HERE"/}" \
+            "The services did not become ready; log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    helper_trust
+    for ((index = 0; index < CHECK_COUNT; index++)); do
+        sign_in_check_person "$index" && continue
+        refuse_check_accounts "$index" "$before"
+    done
+    rm -f "$CHECK_ACCOUNTS.before"
+    record check-accounts "done" "${CHECK_USERS[0]},${CHECK_USERS[1]},${CHECK_USERS[2]}"
+    say "Prüfkonten eingetragen: ${CHECK_USERS[0]}, ${CHECK_USERS[1]}, ${CHECK_USERS[2]}. Rauchtest: ./flowctl smoke" \
+        "Check accounts entered: ${CHECK_USERS[0]}, ${CHECK_USERS[1]}, ${CHECK_USERS[2]}. Smoke test: ./flowctl smoke"
+}
+
+# Check account INDEX cannot act: the accounts entered before (or none) come
+# back, the services restart with them, and the reason is named.
+refuse_check_accounts() { # index accounts-before
+    local claim
+    claim="$(setting FLOW_OIDC_GROUPS_CLAIM "$INSTALL_ENV")"
+    if [[ -f "$CHECK_ACCOUNTS.before" ]]; then
+        mv "$CHECK_ACCOUNTS.before" "$CHECK_ACCOUNTS"
+    else
+        rm -f "$CHECK_ACCOUNTS"
+    fi
+    set_line "$INSTALL_ENV" FLOW_CHECK_ACCOUNTS "$2"
+    logged compose up -d --wait ||
+        complain "Die Dienste wurden nach dem Zurücksetzen nicht bereit; Protokoll: ${LOG#"$HERE"/}" \
+            "The services did not become ready after the reset; log: ${LOG#"$HERE"/}"
+    record check-accounts refused "${CHECK_USERS[0]},${CHECK_USERS[1]},${CHECK_USERS[2]}"
+    if ((SIGN_IN_STATUS == 5)); then
+        complain "${CHECK_USERS[$1]}: Das Token nennt die Gruppe /flow-check nicht. Beim Anbieter das Konto in die Gruppe flow-check aufnehmen und für den Gruppen-Claim ${claim:-kc_groups} einen Gruppen-Mapper mit vollem Gruppenpfad anlegen (Handbuch, Weg b)." \
+            "${CHECK_USERS[$1]}: The token does not name the group /flow-check. At the provider, add the account to the group flow-check and add a group membership mapper with the full group path for the groups claim ${claim:-kc_groups} (manual, way b)."
+    else
+        complain "$DETAIL"
+    fi
+    complain "Die Prüfkonten wurden nicht eingetragen." "The check accounts were not entered."
+    exit "$EX_REFUSED"
+}
+
+# --- backup --------------------------------------------------------------------
+
+# Runs the archive program of the delivery on one archive, in a container
+# without a network and without the volumes of the installation: it sees the
+# directory of the archive, read-only, and the identity file when one is given.
+archive_tool() { # archive identity command [arguments]
+    local archive="$1" identity="$2" command="$3" image
+    shift 3
+    image="$(setting PAPAIA_FLOW_IMAGE "$INSTALL_ENV")"
+    [[ -n "$image" ]] || image="$(setting PAPAIA_FLOW_IMAGE "$HERE/.env.example")"
+    local mounts=(-v "$HERE/backup/archive.py:/opt/flow/archive.py:ro" -v "$(dirname "$archive"):/backup:ro")
+    local key=()
+    if [[ -n "$identity" ]]; then
+        mounts+=(-v "$identity:/run/identity:ro")
+        key=(--identity /run/identity)
+    fi
+    runtime run --rm --name "$PROJECT-flow-archive-$$" --network none --read-only --cap-drop ALL \
+        --cap-add DAC_READ_SEARCH --security-opt no-new-privileges:true --user 0:0 \
+        --label "com.docker.compose.project=$PROJECT" "${mounts[@]}" --entrypoint python3 "$image" \
+        /opt/flow/archive.py "$command" "/backup/$(basename "$archive")" ${key[@]+"${key[@]}"} "$@"
+}
+
+# Draws a backup of the running installation into directory $1, encrypted to
+# the recipients after it. ARCHIVE names the file, CHECKSUM its SHA-256.
+do_backup() { # directory [recipient]...
+    local out="$1" stamp name stage recipient file status=0
+    shift
+    stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    name="flow-backup-$(installed_version)-$stamp.tar.gz"
+    (($# == 0)) || name+=".age"
+    (umask 077 && mkdir -p "$out") || return 1
+    out="$(cd "$out" && pwd)"
+    mountable "$out" || return 1
+    # The plain dump lies next to the secrets of the installation (0700),
+    # never in the directory the archive goes to: that may be a share.
+    # Remains of a run that was killed hold a dump; the lock of the
+    # installation excludes a run that still works on one.
+    rm -rf "${SECRETS_DIR:?}"/.stage-*
+    stage="$SECRETS_DIR/.stage-$stamp-$$"
+    (umask 077 && mkdir "$stage") || return 1
+    STAGE="$stage" PENDING="$out/$name"
+    local mounts=(-v "$stage:/stage:ro" -v "$out:/out" -v "$INSTALL_ENV:/host/install.env:ro"
+        -v "$SECRETS_ENV:/host/secrets.env:ro")
+    local args=(pack --out /out --name "$name" --version "$(installed_version)"
+        --installation "$(setting FLOW_INSTALLATION_ID "$INSTALL_ENV")" --db /stage/dump.sql
+        --config /host/install.env --secrets /host/secrets.env --volumes /volumes
+        --owner "$(id -u):$(id -g)")
+    local extra=("$OVERRIDE" "$TRUST_DIR/issuer-ca.pem")
+    # Certificate and key of the operator belong together.
+    if [[ -f "$TLS_DIR/tls.crt" && -f "$TLS_DIR/tls.key" ]]; then
+        extra+=("$TLS_DIR/tls.crt" "$TLS_DIR/tls.key")
+    fi
+    for file in "${extra[@]}"; do
+        [[ -f "$file" ]] || continue
+        mounts+=(-v "$file:/host/$(basename "$file"):ro")
+        args+=(--config "/host/$(basename "$file")")
+    done
+    for recipient in "$@"; do
+        args+=(--recipient "$recipient")
+    done
+    # The database first: files it names are then in the archive.
+    {
+        (umask 077 && compose exec -T flow-db pg_dumpall --username flow_owner >"$stage/dump.sql" 2>>"$LOG") &&
+            [[ -s "$stage/dump.sql" ]] &&
+            logged compose --profile actions run --rm -T "${mounts[@]}" flow-backup-pack "${args[@]}"
+    } || status=1
+    rm -rf "${stage:?}"
+    STAGE=""
+    if ((status != 0)) || [[ ! -f "$out/$name" || ! -f "$out/$name.sha256" ]]; then
+        rm -f "${out:?}/${name:?}" "${out:?}/${name:?}.sha256" "${out:?}/${name:?}.part"
+        PENDING=""
+        return 1
+    fi
+    PENDING=""
+    ARCHIVE="$out/$name"
+    CHECKSUM="$(sed -n '1s/ .*//p' "$out/$name.sha256")"
+}
+
+# The recipients of the settings (FLOW_BACKUP_RECIPIENTS), one per line.
+configured_recipients() {
+    local word
+    for word in $(setting FLOW_BACKUP_RECIPIENTS "$INSTALL_ENV"); do
+        printf '%s\n' "$word"
+    done
+}
+
+cmd_backup() {
+    local out="$BACKUP_DIR" plain=0 word
+    local recipients=()
+    while (($#)); do
+        case "$1" in
+            --recipient | --output)
+                (($# >= 2)) || usage_error "Wert für $1 fehlt." "Value for $1 is missing."
+                if [[ "$1" == --output ]]; then out="$2"; else recipients+=("$2"); fi
+                shift 2
+                ;;
+            --recipient=*) recipients+=("${1#*=}") && shift ;;
+            --output=*) out="${1#*=}" && shift ;;
+            --unencrypted) plain=1 && shift ;;
+            *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        esac
+    done
+    if ((plain)) && ((${#recipients[@]})); then
+        usage_error "--unencrypted und --recipient schließen sich aus." \
+            "--unencrypted and --recipient exclude each other."
+    fi
+    [[ -n "$out" && "$out" != *:* && "$out" != *$'\n'* ]] ||
+        usage_error "Ungültiges Verzeichnis für --output." "Invalid directory for --output."
+    require_installed
+    if ((!plain)) && ((${#recipients[@]} == 0)); then
+        while IFS= read -r word; do
+            recipients+=("$word")
+        done < <(configured_recipients)
+    fi
+    for word in ${recipients[@]+"${recipients[@]}"}; do
+        valid_recipient "$word" ||
+            usage_error "Ungültiger Empfänger (erwartet: öffentlicher Schlüssel age1...)." \
+                "Invalid recipient (expected: a public key age1...)."
+    done
+    # The archive holds every key and secret of the installation.
+    if ((!plain)) && ((${#recipients[@]} == 0)); then
+        refuse "Kein Empfänger für die Verschlüsselung: --recipient age1... angeben oder FLOW_BACKUP_RECIPIENTS in config/install.env setzen. Ein unverschlüsseltes Archiv gibt es nur mit --unencrypted." \
+            "No recipient for the encryption: give --recipient age1... or set FLOW_BACKUP_RECIPIENTS in config/install.env. An unencrypted archive is written with --unencrypted only."
+    fi
+    preflight_runtime
+    take_lock
+    start_log backup
+    say "Sicherung wird gezogen ..." "Drawing the backup ..."
+    if ! do_backup "$out" ${recipients[@]+"${recipients[@]}"}; then
+        record backup failed "${LOG#"$HERE"/}"
+        complain "Die Sicherung ist fehlgeschlagen; es bleibt kein Archiv zurück. Protokoll: ${LOG#"$HERE"/}" \
+            "The backup failed; no archive is left. Log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    record backup "done" "$(basename "$ARCHIVE") sha256:$CHECKSUM"
+    say "Archiv:     $ARCHIVE" "Archive:    $ARCHIVE"
+    say "Prüfsumme:  $CHECKSUM (SHA-256, Datei $(basename "$ARCHIVE").sha256)" \
+        "Checksum:   $CHECKSUM (SHA-256, file $(basename "$ARCHIVE").sha256)"
+    if ((plain)); then
+        say "Das Archiv ist nicht verschlüsselt und enthält alle Schlüssel und Geheimnisse der Installation." \
+            "The archive is not encrypted and holds every key and secret of the installation."
+    else
+        say "Verschlüsselt an ${#recipients[@]} Empfänger; zum Wiederherstellen ist die Identitätsdatei nötig." \
+            "Encrypted to ${#recipients[@]} recipient(s); restoring needs the identity file."
+    fi
+    say "Archiv und Prüfsummendatei gehören zusammen an einen Ort außerhalb dieser Maschine." \
+        "Archive and checksum file belong together in a place outside this machine."
+}
+
+# --- restore -------------------------------------------------------------------
+
+# Reads the whole archive once without writing anything and refuses it with
+# the reason. ARCHIVE_INFO holds what the archive says about itself.
+check_archive() { # archive identity
+    local status=0
+    ARCHIVE_INFO="$(archive_tool "$1" "$2" verify --version "$(cat "$HERE/VERSION")" 2>>"$LOG")" || status=$?
+    case "$status" in
+        0) ;;
+        10) refuse "Die Prüfsumme des Archivs fehlt oder stimmt nicht; das Archiv wird abgelehnt." \
+            "The checksum of the archive is missing or does not fit; the archive is refused." ;;
+        11) refuse "Schlüsselmaterial fehlt: Das Archiv enthält Schlüsselring, Zertifizierungsstelle oder Geheimnisse nicht vollständig." \
+            "Key material is missing: the archive does not hold keyring, certificate authority or secrets completely." ;;
+        12) refuse "Das Archiv ist verschlüsselt und lässt sich nicht öffnen: --identity=DATEI fehlt oder passt nicht." \
+            "The archive is encrypted and cannot be opened: --identity=FILE is missing or does not fit." ;;
+        14) refuse "Das Archiv stammt von einer anderen Version als diese Lieferung ($(cat "$HERE/VERSION")); die Lieferung der gesicherten Version verwenden." \
+            "The archive is of another version than this delivery ($(cat "$HERE/VERSION")); use the delivery of the version backed up." ;;
+        *) refuse "Das Archiv ist nicht lesbar (Protokoll: ${LOG#"$HERE"/})." \
+            "The archive is not readable (log: ${LOG#"$HERE"/})." ;;
+    esac
+}
+
+# The dump goes from the archive straight into the server; the first error
+# stops it. Results of statements are not kept, errors reach the log.
+load_database() { # archive identity
+    archive_tool "$1" "$2" database |
+        compose exec -T flow-db psql --username flow_owner --dbname postgres --no-psqlrc --quiet \
+            --output /dev/null --set ON_ERROR_STOP=1
+}
+
+# One member of the archive into a file next to its place (suffix .new);
+# moved there by the caller, so a member that cannot be read replaces nothing.
+fetch() { # archive identity member target
+    archive_tool "$1" "$2" show "$3" >"$4.new" 2>>"$LOG" && return 0
+    rm -f "$4.new"
+    return 1
+}
+
+# Brings a checked archive onto an empty place: settings and secrets, keys
+# and files, the database, then the services.
+do_restore() { # archive identity
+    local archive="$1" identity="$2"
+    local mounts=(-v "$(dirname "$archive"):/backup:ro")
+    local key=()
+    if [[ -n "$identity" ]]; then
+        mounts+=(-v "$identity:/run/identity:ro")
+        key=(--identity /run/identity)
+    fi
+    mkdir -p "$CONFIG_DIR"
+    # Secrets and settings are read first and put in place together: the
+    # way back of an upgrade keeps the ones it has when the archive fails.
+    (
+        umask 077
+        mkdir -p "$SECRETS_DIR"
+        fetch "$archive" "$identity" secrets/secrets.env "$SECRETS_ENV"
+    ) || return 1
+    chmod 0700 "$SECRETS_DIR"
+    chmod 0600 "$SECRETS_ENV.new"
+    gateway_dir
+    if ! fetch "$archive" "$identity" config/install.env "$INSTALL_ENV"; then
+        rm -f "$SECRETS_ENV.new"
+        return 1
+    fi
+    mv "$SECRETS_ENV.new" "$SECRETS_ENV"
+    mv "$INSTALL_ENV.new" "$INSTALL_ENV"
+    # Adjustments of this machine win over those of the machine backed up.
+    if [[ "$ARCHIVE_INFO" == *override=yes* && ! -f "$OVERRIDE" ]]; then
+        fetch "$archive" "$identity" config/compose.override.yml "$OVERRIDE" || return 1
+        OVERRIDE_RESTORED=1
+        mv "$OVERRIDE.new" "$OVERRIDE"
+    fi
+    read_installation
+    write_edge_files "$(setting FLOW_PUBLIC_HOST "$INSTALL_ENV")" "$(setting FLOW_HTTPS_PORT "$INSTALL_ENV")"
+    if [[ "$ARCHIVE_INFO" == *trust=yes* ]]; then
+        fetch "$archive" "$identity" config/trust/issuer-ca.pem "$TRUST_DIR/issuer-ca.pem" || return 1
+        mv "$TRUST_DIR/issuer-ca.pem.new" "$TRUST_DIR/issuer-ca.pem"
+    fi
+    # The pair of the operator for the edge; one this machine holds stays.
+    if [[ "$ARCHIVE_INFO" == *tls=yes* && ! -e "$TLS_DIR/tls.crt" && ! -e "$TLS_DIR/tls.key" ]]; then
+        (
+            umask 077
+            fetch "$archive" "$identity" config/tls/tls.crt "$TLS_DIR/tls.crt" &&
+                fetch "$archive" "$identity" config/tls/tls.key "$TLS_DIR/tls.key"
+        ) || { rm -f "$TLS_DIR/tls.crt.new" && return 1; }
+        TLS_RESTORED=1
+        mv "$TLS_DIR/tls.crt.new" "$TLS_DIR/tls.crt"
+        mv "$TLS_DIR/tls.key.new" "$TLS_DIR/tls.key"
+    fi
+    say "  Schlüssel und Dateien zurückspielen ..." "  Bringing back keys and files ..."
+    logged compose --profile actions run --rm -T "${mounts[@]}" flow-backup-unpack unpack \
+        "/backup/$(basename "$archive")" --volumes /volumes --version "$(cat "$HERE/VERSION")" \
+        ${key[@]+"${key[@]}"} || return 1
+    say "  Datenbank zurückspielen ..." "  Bringing back the database ..."
+    logged compose up -d --wait flow-db || return 1
+    logged load_database "$archive" "$identity" || return 1
+    # Delegations of the backup do not hold (ADR 0172): a new key, every
+    # delegation ends, person runs halt until the person grants again.
+    say "  Vollmachten der Sicherung beenden ..." "  Ending the delegations of the backup ..."
+    logged compose --profile actions run --rm -T -e PAPAIA_ERASURE_TRIGGER=restore \
+        flow-lifecycle post-restore || return 1
+    start_delivery || return 1
+    mark installed
+    keep_delivery
+}
+
+# Takes away whatever a restore that failed has written: an empty place again.
+restore_undo() {
+    if [[ -f "$INSTALL_ENV" && -f "$SECRETS_ENV" ]]; then
+        logged compose --profile actions down --remove-orphans --volumes || true
+    fi
+    rm -rf "$SECRETS_DIR" "${KEPT_DIR:?}" "$TRUST_DIR" "$CONFIG_DIR/edge"
+    rm -f "$INSTALL_ENV" "$INSTALL_ENV.new" "$MARKER"
+    if ((TLS_RESTORED)); then rm -f "$TLS_DIR/tls.crt" "$TLS_DIR/tls.key"; fi
+    TLS_RESTORED=0
+    # The adjustments of the machine backed up, when this restore wrote them.
+    if ((OVERRIDE_RESTORED)); then rm -f "$OVERRIDE"; fi
+    OVERRIDE_RESTORED=0
+}
+
+cmd_restore() {
+    local archive="" identity="" project="" settings host port mode http
+    while (($#)); do
+        case "$1" in
+            --identity | --project)
+                (($# >= 2)) || usage_error "Wert für $1 fehlt." "Value for $1 is missing."
+                if [[ "$1" == --identity ]]; then identity="$2"; else project="$2"; fi
+                shift 2
+                ;;
+            --identity=*) identity="${1#*=}" && shift ;;
+            --project=*) project="${1#*=}" && shift ;;
+            -*) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+            *)
+                [[ -z "$archive" ]] || usage_error "Genau ein Archiv angeben." "Give exactly one archive."
+                archive="$1" && shift
+                ;;
+        esac
+    done
+    [[ -n "$archive" ]] || usage_error "Archiv fehlt." "The archive is missing."
+    [[ -f "$archive" ]] || usage_error "Archiv nicht gefunden: $archive" "Archive not found: $archive"
+    archive="$(cd "$(dirname "$archive")" && pwd)/$(basename "$archive")"
+    if ! { [[ "$(basename "$archive")" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && mountable "$archive"; }; then
+        usage_error "Ungültiger Name oder Ort des Archivs." "Invalid name or place of the archive."
+    fi
+    if [[ -n "$identity" ]]; then
+        [[ -f "$identity" ]] ||
+            usage_error "Identitätsdatei nicht gefunden: $identity" "Identity file not found: $identity"
+        identity="$(cd "$(dirname "$identity")" && pwd)/$(basename "$identity")"
+        mountable "$identity" ||
+            usage_error "Ungültiger Ort der Identitätsdatei." "Invalid place of the identity file."
+    fi
+    [[ -z "$project" ]] || valid_project "$project" ||
+        usage_error "Ungültiger Wert für --project (a-z, 0-9, _ und -, höchstens 63 Zeichen)." \
+            "Invalid value for --project (a-z, 0-9, _ and -, at most 63 characters)."
+    PROJECT="${project:-$DEFAULT_PROJECT}"
+    preflight_runtime
+    if [[ -e "$MARKER" || -e "$INSTALL_ENV" || -e "$SECRETS_ENV" ]]; then
+        refuse "Hier besteht bereits eine Installation; wiederhergestellt wird nur auf einen leeren Stand (vorher: ./flowctl uninstall --purge)." \
+            "An installation exists here; a restore needs an empty place (before: ./flowctl uninstall --purge)."
+    fi
+
+    take_lock
+    start_log restore
+    check_archive "$archive" "$identity"
+    settings="$(archive_tool "$archive" "$identity" show config/install.env 2>>"$LOG")" ||
+        refuse "Das Archiv ist nicht lesbar (Protokoll: ${LOG#"$HERE"/})." \
+            "The archive is not readable (log: ${LOG#"$HERE"/})."
+    host="$(printf '%s\n' "$settings" | sed -n 's/^FLOW_PUBLIC_HOST=//p' | tail -n 1)"
+    port="$(printf '%s\n' "$settings" | sed -n 's/^FLOW_HTTPS_PORT=//p' | tail -n 1)"
+    PROJECT="$(printf '%s\n' "$settings" | sed -n 's/^FLOW_PROJECT=//p' | tail -n 1)"
+    mode="$(printf '%s\n' "$settings" | sed -n 's/^FLOW_IDP_MODE=//p' | tail -n 1)"
+    http="$(printf '%s\n' "$settings" | sed -n 's/^FLOW_HTTP_PORT=//p' | tail -n 1)"
+    MODE="${mode:-bundled}" HTTP_PORT="${http:-0}"
+    if ! { valid_host "$host" && valid_port "$port" && valid_project "$PROJECT" &&
+        [[ "$MODE" == bundled || "$MODE" == external ]] &&
+        { [[ "$HTTP_PORT" == 0 ]] || valid_port "$HTTP_PORT"; }; }; then
+        refuse "Die Einstellungen im Archiv sind ungültig." "The settings in the archive are invalid."
+    fi
+    if [[ -n "$project" && "$project" != "$PROJECT" ]]; then
+        refuse "Das Archiv gehört zum Projekt $PROJECT; ein anderer Wert für --project wird nicht übernommen." \
+            "The archive belongs to the project $PROJECT; another value for --project is not taken over."
+    fi
+    require_check_accounts
+    local remains
+    remains="$({ held containers; held networks; held volumes; } | sort -u)"
+    if [[ -n "$remains" ]]; then
+        complain "Reste einer Installation unter dem Projekt $PROJECT:" \
+            "Remains of an installation under the project $PROJECT:"
+        # shellcheck disable=SC2086 # one name per word
+        printf '  %s\n' $remains >&2
+        refuse "Entfernen mit: ./flowctl uninstall --purge --project $PROJECT" \
+            "Remove them with: ./flowctl uninstall --purge --project $PROJECT"
+    fi
+    local taken
+    for taken in "$port" "$HTTP_PORT"; do
+        if [[ "$taken" != 0 ]] && port_taken "$taken"; then
+            refuse "Port $taken ist belegt; der TLS-Rand der Lieferung braucht ihn." \
+                "Port $taken is taken; the TLS edge of the delivery needs it."
+        fi
+    done
+
+    say "Wiederherstellung aus $(basename "$archive") ..." "Restoring from $(basename "$archive") ..."
+    if ! do_restore "$archive" "$identity"; then
+        restore_undo
+        record restore failed "$(basename "$archive")"
+        complain "Die Wiederherstellung ist fehlgeschlagen${REASON_DE:+: $REASON_DE}" \
+            "The restore failed${REASON_EN:+: $REASON_EN}"
+        complain "Alles Zurückgespielte wurde wieder entfernt; es bleibt kein halb wiederhergestellter Stand. Protokoll: ${LOG#"$HERE"/}" \
+            "Everything brought back was removed again; no half restored state is left. Log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    record restore "done" "$(basename "$archive")"
+    say "papaia Flow $(cat "$HERE/VERSION") ist wiederhergestellt." "papaia Flow $(cat "$HERE/VERSION") is restored."
+    say "Adresse:    $(public_url "$host" "$port")/" "Address:    $(public_url "$host" "$port")/"
+    say "Protokoll:  ${LOG#"$HERE"/}" "Log:        ${LOG#"$HERE"/}"
+    say "Rauchtest:  ./flowctl smoke" "Smoke test: ./flowctl smoke"
+}
+
+# --- upgrade -------------------------------------------------------------------
+
+# Prints every incompatible change after version $1 up to version $2 from
+# the notes of the delivery; status 0 when there is one. A line that cannot
+# be read counts as one.
+incompatible_changes() { # from to
+    local version german english found=1
+    while IFS='|' read -r version german english || [[ -n "$version" ]]; do
+        [[ -n "$version" && "$version" != \#* ]] || continue
+        if ! valid_version "$version"; then
+            text "  nicht lesbare Zeile der Versionshinweise: $version" "  unreadable line of the notes: $version"
+            found=0
+        elif newer "$version" "$1" && ! newer "$version" "$2"; then
+            printf '  %s: %s\n' "$version" "$(text "$german" "$english")"
+            found=0
+        fi
+    done <"$NOTES"
+    return "$found"
+}
+
+# The image pins of the delivery replace those of the settings; settings the
+# delivery newly knows are added with their default.
+adopt_settings() {
+    local line name value fresh="$INSTALL_ENV.new"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        name="${line%%=*}"
+        if [[ "$line" == PAPAIA_FLOW_*IMAGE=* ]]; then
+            value="$(setting "$name" "$HERE/.env.example")"
+            [[ -z "$value" ]] || line="$name=$value"
+        fi
+        printf '%s\n' "$line"
+    done <"$INSTALL_ENV" >"$fresh"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" =~ ^[A-Z][A-Z0-9_]*= ]] || continue
+        name="${line%%=*}"
+        [[ -n "$(sed -n "/^$name=/p" "$fresh")" ]] || printf '%s\n' "$line" >>"$fresh"
+    done <"$HERE/.env.example"
+    mv "$fresh" "$INSTALL_ENV"
+}
+
+# The kept delivery over this directory again; this program last and in one
+# step, so the running copy is never changed.
+put_back_delivery() {
+    local name
+    for name in $DELIVERY_FILES; do
+        [[ "$name" != flowctl && -e "$KEPT_DIR/$name" ]] || continue
+        rm -rf "${HERE:?}/${name:?}"
+        cp -Rp "$KEPT_DIR/$name" "$HERE/"
+    done
+    cp -p "$KEPT_DIR/flowctl" "$HERE/flowctl.new"
+    mv "$HERE/flowctl.new" "$HERE/flowctl"
+}
+
+# Asks the server of the delivery; the question comes on standard input.
+ask_database() { # database
+    compose exec -T flow-db psql --username flow_owner --dbname "$1" --no-psqlrc --quiet \
+        --no-align --tuples-only --set ON_ERROR_STOP=1 --file -
+}
+
+# The migrations applied to every database of the delivery: one line per
+# table that keeps them (Flow: public.*_migrations, one per package; identity
+# provider: its change log) with a checksum over its rows. MIGRATIONS holds
+# the answer; status 1 when the server does not give it.
+migration_state() {
+    local databases database part
+    MIGRATIONS=""
+    databases="$(printf '%s\n' \
+        "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate AND datname <> 'postgres' ORDER BY datname;" |
+        ask_database postgres 2>>"$LOG")" || return 1
+    [[ -n "$databases" ]] || return 1
+    for database in $databases; do
+        [[ "$database" =~ ^[A-Za-z_][A-Za-z0-9_]{0,62}$ ]] || return 1
+        part="$(
+            ask_database "$database" 2>>"$LOG" <<'SQL'
+SELECT format(
+    'SELECT %L || '' '' || count(*) || '' '' || coalesce(md5(string_agg(t::text, chr(10) ORDER BY t::text)), ''-'') FROM %I.%I AS t',
+    n.nspname || '.' || c.relname, n.nspname, c.relname)
+FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
+WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+    AND (c.relname LIKE '%\_migrations' OR c.relname LIKE '%changelog')
+ORDER BY n.nspname, c.relname \gexec
+SQL
+        )" || return 1
+        MIGRATIONS+="$database: $part"$'\n'
+    done
+    # As a file gives it back: without the line end of the last line.
+    MIGRATIONS="${MIGRATIONS%$'\n'}"
+}
+
+# The settings from before the upgrade in force again; the upgrade stays open.
+settings_from_before() {
+    cp -p "$BEFORE_UPGRADE" "$INSTALL_ENV.new"
+    mv "$INSTALL_ENV.new" "$INSTALL_ENV"
+}
+
+# The upgrade has ended, forward or on a way back.
+close_upgrade() {
+    rm -f "$BEFORE_UPGRADE" "$BEFORE_STATE" "$BEFORE_ARCHIVE"
+}
+
+# 0 when the archive of the way back can be read in full, with the identity
+# given when it is encrypted. Nothing is written.
+archive_opens() { # version identity
+    archive_tool "$ARCHIVE" "$2" verify --version "$1" >/dev/null 2>>"$LOG"
+}
+
+# After a failed upgrade: the version before runs again, either as it was or
+# from the backup drawn before the change. It is started on the data as they
+# are only when the release has applied no migration: the migrations of
+# before the first restart of the upgrade ($4, empty when they are not known)
+# are compared with those of now. The volumes go only once the backup has
+# been read in full. Always ends with status 1 and says which case happened.
+upgrade_back() { # from to identity migrations-before
+    local hint="" state=same detail restorable=0
+    complain "Das Upgrade auf Version $2 ist fehlgeschlagen${REASON_DE:+: $REASON_DE}" \
+        "The upgrade to version $2 failed${REASON_EN:+: $REASON_EN}"
+    complain "Rückweg: Die Ausgangsversion $1 wird zurückgelegt ..." \
+        "Way back: putting back the version before, $1 ..."
+    put_back_delivery
+    settings_from_before
+    # The database alone, with the delivery of the version before: has the
+    # release migrated it?
+    if [[ -z "$4" ]] || ! { logged compose up -d --wait flow-db && migration_state; }; then
+        state=unknown
+    elif [[ "$MIGRATIONS" != "$4" ]]; then
+        state=migrated
+    fi
+    detail="$1 -> $2, $(basename "${ARCHIVE:-no backup}")"
+    case "$state" in
+        same)
+            if start_delivery && (cmd_smoke); then
+                mark installed
+                close_upgrade
+                record upgrade "failed, version before runs unchanged" "$detail"
+                complain "Rückweg 1 von 2: Die Ausgangsversion $1 läuft wieder auf ihrem Datenstand; Version $2 hat keine Migration der Datenbank angewendet, eine Wiederherstellung war nicht nötig." \
+                    "Way back 1 of 2: the version before, $1, runs again on its data; version $2 applied no migration to the database, no restore was needed."
+                complain "Sicherung von vor dem Upgrade: $ARCHIVE" "Backup from before the upgrade: $ARCHIVE"
+                complain "Protokoll: ${LOG#"$HERE"/}" "Log: ${LOG#"$HERE"/}"
+                exit "$EX_FAILED"
+            fi
+            complain "Die Ausgangsversion startet mit dem jetzigen Datenstand nicht." \
+                "The version before does not start with the data as they are now."
+            ;;
+        migrated)
+            detail+=", database migrated"
+            complain "Version $2 hat die Datenbank bereits migriert; die Ausgangsversion $1 wird auf diesem Stand nicht gestartet." \
+                "Version $2 has migrated the database already; the version before, $1, is not started on that state."
+            ;;
+        unknown)
+            detail+=", migrations unknown"
+            complain "Der Migrationsstand der Datenbank lässt sich nicht feststellen; die Ausgangsversion $1 wird auf diesem Stand nicht gestartet." \
+                "The migrations of the database cannot be determined; the version before, $1, is not started on that state."
+            ;;
+    esac
+    [[ "$ARCHIVE" != *.age ]] || hint=" --identity=$(text DATEI FILE)"
+    # Nothing is removed before the backup has been read once more.
+    if [[ -n "$ARCHIVE" ]] && [[ "$ARCHIVE" != *.age || -n "$3" ]]; then
+        if archive_opens "$1" "$3"; then
+            restorable=1
+        else
+            complain "Die Sicherung $ARCHIVE lässt sich nicht öffnen (Prüfsumme oder Identitätsdatei); die Volumes werden nicht entfernt." \
+                "The backup $ARCHIVE cannot be opened (checksum or identity file); the volumes are not removed."
+        fi
+    fi
+    if ((restorable)); then
+        complain "Die Ausgangsversion wird aus der Sicherung wiederhergestellt ..." \
+            "Restoring the version before from the backup ..."
+        logged compose --profile actions down --remove-orphans --volumes || true
+        rm -f "$MARKER"
+        ARCHIVE_INFO=""
+        if do_restore "$ARCHIVE" "$3" && (cmd_smoke); then
+            close_upgrade
+            record upgrade "failed, version before restored from the backup" "$detail"
+            complain "Rückweg 2 von 2: Die Ausgangsversion $1 läuft wieder, aus der Sicherung wiederhergestellt ($ARCHIVE). Was nach der Sicherung geschrieben wurde, ist nicht enthalten." \
+                "Way back 2 of 2: the version before, $1, runs again, restored from the backup ($ARCHIVE). What was written after the backup is not in it."
+            complain "Protokoll: ${LOG#"$HERE"/}" "Log: ${LOG#"$HERE"/}"
+            exit "$EX_FAILED"
+        fi
+        record upgrade "failed, version before does not run" "$detail"
+    elif [[ "$state" == same ]]; then
+        # Data the release has not touched stay as they are.
+        record upgrade "failed, version before does not run" "$detail"
+    else
+        # No backup this command can open: no restore from here. No service
+        # stays on a database that is not of its version.
+        logged compose --profile actions down --remove-orphans || true
+        if [[ "$state" == migrated ]]; then
+            record upgrade "failed, database migrated, services stopped" "$detail"
+        else
+            record upgrade "failed, migrations unknown, services stopped" "$detail"
+        fi
+        complain "Die Dienste sind gestoppt; die Volumes mit dem Stand nach dem Upgrade-Versuch bleiben, bis sie mit dem Rückweg von Hand entfernt werden." \
+            "The services are stopped; the volumes with the state after the attempt stay until the way back by hand removes them."
+    fi
+    if [[ -n "$ARCHIVE" ]]; then
+        complain "Die Ausgangsversion $1 läuft nicht. Rückweg von Hand: ./flowctl uninstall --purge, danach ./flowctl restore $ARCHIVE$hint" \
+            "The version before, $1, does not run. Way back by hand: ./flowctl uninstall --purge, then ./flowctl restore $ARCHIVE$hint"
+    else
+        complain "Die Ausgangsversion $1 läuft nicht. Rückweg von Hand: ./flowctl uninstall --purge, danach ./flowctl restore mit dem Archiv der Version $1, das vor dem ersten Lauf dieses Upgrades gezogen wurde." \
+            "The version before, $1, does not run. Way back by hand: ./flowctl uninstall --purge, then ./flowctl restore with the archive of version $1 drawn before the first run of this upgrade."
+    fi
+    complain "Protokoll: ${LOG#"$HERE"/}" "Log: ${LOG#"$HERE"/}"
+    exit "$EX_FAILED"
+}
+
+# Ends an upgrade before its restart. A first run has changed nothing; a
+# repeated run leaves the upgrade open when the database may be migrated.
+upgrade_stopped() { # from to step german english
+    if ((UPGRADE_OPEN)); then
+        settings_from_before
+        record upgrade "failed, upgrade still open" "$1 -> $2, $3"
+        complain "$4 Dieser Lauf hat nichts geändert; das abgebrochene Upgrade auf Version $2 ist weiter offen, der Befehl kann wiederholt werden. Protokoll: ${LOG#"$HERE"/}" \
+            "$5 This run changed nothing; the upgrade to version $2 that was cut off is still open, the command can be repeated. Log: ${LOG#"$HERE"/}"
+    else
+        [[ ! -f "$BEFORE_UPGRADE" ]] || mv "$BEFORE_UPGRADE" "$INSTALL_ENV"
+        close_upgrade
+        record upgrade "failed, nothing changed" "$1 -> $2, $3"
+        complain "$4 Es wurde nichts geändert, Version $1 läuft unverändert. Der Befehl kann wiederholt werden. Protokoll: ${LOG#"$HERE"/}" \
+            "$5 Nothing was changed, version $1 runs unchanged. The command can be repeated. Log: ${LOG#"$HERE"/}"
+    fi
+    exit "$EX_FAILED"
+}
+
+# 1 while a repeated run works on a database that may be migrated already.
+UPGRADE_OPEN=0
+
+cmd_upgrade() {
+    local target="" yes=0 identity="" from delivered changes word before="" resumed=0 seen=unknown
+    local recipients=()
+    while (($#)); do
+        case "$1" in
+            --version | --identity)
+                (($# >= 2)) || usage_error "Wert für $1 fehlt." "Value for $1 is missing."
+                if [[ "$1" == --version ]]; then target="$2"; else identity="$2"; fi
+                shift 2
+                ;;
+            --version=*) target="${1#*=}" && shift ;;
+            --identity=*) identity="${1#*=}" && shift ;;
+            --yes) yes=1 && shift ;;
+            *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        esac
+    done
+    [[ -n "$target" ]] || usage_error "--version fehlt." "--version is missing."
+    valid_version "$target" ||
+        usage_error "Ungültiger Wert für --version (erwartet: 1.2.3)." "Invalid value for --version (expected: 1.2.3)."
+    if [[ -n "$identity" ]]; then
+        [[ -f "$identity" ]] ||
+            usage_error "Identitätsdatei nicht gefunden: $identity" "Identity file not found: $identity"
+        identity="$(cd "$(dirname "$identity")" && pwd)/$(basename "$identity")"
+        mountable "$identity" ||
+            usage_error "Ungültiger Ort der Identitätsdatei." "Invalid place of the identity file."
+    fi
+    require_installed
+    require_check_accounts
+    from="$(installed_version)"
+    delivered="$(cat "$HERE/VERSION")"
+    valid_version "$from" ||
+        refuse "Die installierte Version ist nicht bekannt (config/installed)." \
+            "The installed version is not known (config/installed)."
+    if [[ "$target" == "$from" && "$delivered" == "$from" ]]; then
+        say "papaia Flow ist bereits auf Version $target; es wurde nichts geändert." \
+            "papaia Flow is on version $target already; nothing was changed."
+        return 0
+    fi
+    [[ "$delivered" == "$target" ]] ||
+        refuse "Die Lieferung in diesem Verzeichnis hat Version $delivered, verlangt ist $target: die Lieferung der Version $target über dieses Verzeichnis entpacken und den Befehl wiederholen." \
+            "The delivery in this directory is version $delivered, asked for is $target: unpack the delivery of version $target over this directory and repeat the command."
+    newer "$target" "$from" ||
+        refuse "Version $target ist nicht neuer als die installierte Version $from." \
+            "Version $target is not newer than the installed version $from."
+    [[ "$(cat "$KEPT_DIR/VERSION" 2>/dev/null)" == "$from" && -f "$KEPT_DIR/flowctl" ]] ||
+        refuse "Der Stand der Ausgangsversion $from fehlt (config/delivery); ohne ihn gibt es keinen Rückweg." \
+            "The delivery of the version before, $from, is missing (config/delivery); there is no way back without it."
+    [[ -f "$NOTES" ]] ||
+        refuse "Die Versionshinweise der Lieferung fehlen (upgrade-notes.txt)." \
+            "The notes of the delivery are missing (upgrade-notes.txt)."
+    while IFS= read -r word; do
+        valid_recipient "$word" ||
+            refuse "Ungültiger Empfänger in FLOW_BACKUP_RECIPIENTS (config/install.env)." \
+                "Invalid recipient in FLOW_BACKUP_RECIPIENTS (config/install.env)."
+        recipients+=("$word")
+    done < <(configured_recipients)
+    preflight_runtime
+
+    say "Upgrade von Version $from auf Version $target" "Upgrade from version $from to version $target"
+    if changes="$(incompatible_changes "$from" "$target")"; then
+        say "Inkompatible Änderungen laut Versionshinweisen:" "Incompatible changes according to the notes:"
+        printf '%s\n' "$changes"
+        ((yes)) ||
+            refuse "Inkompatible Änderungen müssen bestätigt werden: den Befehl mit --yes wiederholen." \
+                "Incompatible changes have to be confirmed: repeat the command with --yes."
+    else
+        say "Keine inkompatiblen Änderungen laut Versionshinweisen." "No incompatible changes according to the notes."
+    fi
+
+    # What the backup of step 1 means, before it is drawn.
+    if ((${#recipients[@]} == 0)); then
+        say "Hinweis: Kein Empfänger in FLOW_BACKUP_RECIPIENTS. Die Sicherung für den Rückweg wird unverschlüsselt in backups/ geschrieben (nur für den Besitzer lesbar) und bleibt dort nach dem Upgrade liegen; sie enthält alle Schlüssel und Geheimnisse der Installation." \
+            "Note: no recipient in FLOW_BACKUP_RECIPIENTS. The backup for the way back is written unencrypted to backups/ (readable by the owner only) and stays there after the upgrade; it holds every key and secret of the installation."
+    elif [[ -z "$identity" ]]; then
+        say "Hinweis: Die Sicherung für den Rückweg wird verschlüsselt. Schlägt das Upgrade fehl, kann der Befehl ohne --identity=DATEI nicht selbst aus ihr wiederherstellen (Rückweg 2); er nennt dann den Rückweg von Hand." \
+            "Note: the backup for the way back is encrypted. When the upgrade fails, the command cannot restore from it by itself without --identity=FILE (way back 2); it then names the way back by hand."
+    fi
+
+    take_lock
+    start_log upgrade
+    # The running version is asked and backed up with its own delivery: the
+    # new one may ask for settings the installation does not have yet.
+    DELIVERY="$KEPT_DIR"
+    ARCHIVE=""
+    if [[ -f "$BEFORE_UPGRADE" ]]; then
+        # An upgrade that was cut off left the settings from before it: they
+        # are the starting point again. Whether its release has migrated the
+        # database tells the state recorded before its first restart; without
+        # that record, or with another state now, the database counts as
+        # migrated and no backup named after the version before is drawn.
+        resumed=1
+        settings_from_before
+        before="$(cat "$BEFORE_STATE" 2>/dev/null || true)"
+        if [[ -z "$before" ]] || ! migration_state; then
+            UPGRADE_OPEN=1
+        elif [[ "$MIGRATIONS" != "$before" ]]; then
+            UPGRADE_OPEN=1 seen=migrated
+        fi
+    elif migration_state; then
+        # The migrations applied until now: after a failure they tell
+        # whether the release has changed the database.
+        before="$MIGRATIONS"
+    else
+        upgrade_stopped "$from" "$target" migrations \
+            "Der Migrationsstand der Datenbank ließ sich nicht lesen." \
+            "The migrations of the database could not be read."
+    fi
+    if ((UPGRADE_OPEN)); then
+        word="$(cat "$BEFORE_ARCHIVE" 2>/dev/null || true)"
+        if mountable "$word" && [[ "$(basename "$word")" =~ ^flow-backup-[A-Za-z0-9._-]+$ ]] &&
+            [[ -f "$word" && -f "$word.sha256" ]]; then
+            ARCHIVE="$word"
+        fi
+        if [[ "$seen" == migrated ]]; then
+            say "1/4 Keine neue Sicherung: Ein früherer Lauf dieses Upgrades wurde abgebrochen, und Version $target hat die Datenbank bereits migriert. Eine Sicherung von jetzt wäre keine der Version $from." \
+                "1/4 No new backup: an earlier run of this upgrade was cut off, and version $target has migrated the database already. A backup drawn now would not be one of version $from."
+        else
+            say "1/4 Keine neue Sicherung: Ein früherer Lauf dieses Upgrades wurde abgebrochen, und ob Version $target die Datenbank migriert hat, lässt sich nicht feststellen. Eine Sicherung von jetzt wäre womöglich keine der Version $from." \
+                "1/4 No new backup: an earlier run of this upgrade was cut off, and whether version $target has migrated the database cannot be determined. A backup drawn now might not be one of version $from."
+        fi
+        if [[ -n "$ARCHIVE" ]]; then
+            say "    Sicherung des ersten Laufs: $ARCHIVE" "    Backup of the first run: $ARCHIVE"
+        else
+            say "    Von dem früheren Lauf ist diesem Befehl keine Sicherung bekannt; schlägt das Upgrade fehl, bleibt nur der Rückweg von Hand." \
+                "    This command knows no backup of the earlier run; when the upgrade fails, only the way back by hand is left."
+        fi
+    else
+        say "1/4 Sicherung ziehen ..." "1/4 Drawing the backup ..."
+        if ! do_backup "$BACKUP_DIR" ${recipients[@]+"${recipients[@]}"}; then
+            upgrade_stopped "$from" "$target" backup "Die Sicherung ist fehlgeschlagen." "The backup failed."
+        fi
+        say "    $ARCHIVE" "    $ARCHIVE"
+        # A way back that removes the volumes needs this archive: it is
+        # read once in full, with the identity given, before any change.
+        if [[ "$ARCHIVE" != *.age || -n "$identity" ]] && ! archive_opens "$from" "$identity"; then
+            if [[ "$ARCHIVE" == *.age ]]; then
+                upgrade_stopped "$from" "$target" "backup cannot be opened" \
+                    "Die eben gezogene Sicherung lässt sich mit der Identitätsdatei nicht öffnen: --identity passt nicht zu den Empfängern in FLOW_BACKUP_RECIPIENTS. Das Archiv bleibt liegen ($ARCHIVE)." \
+                    "The backup just drawn cannot be opened with the identity file: --identity does not fit the recipients in FLOW_BACKUP_RECIPIENTS. The archive stays ($ARCHIVE)."
+            fi
+            upgrade_stopped "$from" "$target" "backup cannot be read" \
+                "Die eben gezogene Sicherung lässt sich nicht wieder lesen ($ARCHIVE)." \
+                "The backup just drawn cannot be read again ($ARCHIVE)."
+        fi
+        # Recorded before the first restart and kept until the upgrade has
+        # ended; the settings from before it last: they mark it as open.
+        printf '%s\n' "$before" >"$BEFORE_STATE.new"
+        mv "$BEFORE_STATE.new" "$BEFORE_STATE"
+        printf '%s\n' "$ARCHIVE" >"$BEFORE_ARCHIVE.new"
+        mv "$BEFORE_ARCHIVE.new" "$BEFORE_ARCHIVE"
+        ((resumed)) || cp -p "$INSTALL_ENV" "$BEFORE_UPGRADE"
+    fi
+    DELIVERY="$HERE"
+    say "2/4 Images der Version $target laden ..." "2/4 Loading the images of version $target ..."
+    adopt_settings
+    if ! logged compose pull; then
+        upgrade_stopped "$from" "$target" images \
+            "Die Images der Version $target ließen sich nicht laden." \
+            "The images of version $target could not be loaded."
+    fi
+    say "3/4 Neu starten (Migrationen laufen beim Start) ..." "3/4 Restarting (migrations run at the start) ..."
+    REASON_DE="" REASON_EN=""
+    if start_delivery; then
+        say "4/4 Rauchtest ..." "4/4 Smoke test ..."
+        if (cmd_smoke); then
+            mark installed
+            keep_delivery
+            close_upgrade
+            record upgrade "done" "$from -> $target, $(basename "${ARCHIVE:-no backup}")"
+            say "papaia Flow ist auf Version $target." "papaia Flow is on version $target."
+            if [[ -n "$ARCHIVE" ]]; then
+                say "Sicherung von vor dem Upgrade: $ARCHIVE" "Backup from before the upgrade: $ARCHIVE"
+            fi
+            say "Protokoll:  ${LOG#"$HERE"/}" "Log:        ${LOG#"$HERE"/}"
+            return 0
+        fi
+        REASON_DE="Der Rauchtest der Version $target ist nicht bestanden." REASON_EN="The smoke test of version $target failed."
+    fi
+    upgrade_back "$from" "$target" "$identity" "$before"
+}
+
+# --- edge-reload -------------------------------------------------------------
+
+# Puts the certificate of the operator (config/tls/tls.crt and tls.key) in
+# force at the edge, or the one of the Flow CA when both files are gone. The
+# edge reads the pair again; no service stops and no data is touched.
+cmd_edge_reload() {
+    (($# == 0)) || usage_error "Unbekannte Angabe: $1" "Unknown argument: $1"
+    require_installed
+    (umask 077 && mkdir -p "$TLS_DIR")
+    local own=1 name
+    if [[ -e "$TLS_DIR/tls.crt" || -e "$TLS_DIR/tls.key" ]]; then
+        own=0
+        for name in tls.crt tls.key; do
+            [[ -f "$TLS_DIR/$name" ]] ||
+                refuse "config/tls/$name fehlt: Zertifikat (tls.crt) und Schlüssel (tls.key) gehören zusammen." \
+                    "config/tls/$name is missing: certificate (tls.crt) and key (tls.key) belong together."
+        done
+    fi
+    mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/edge-reload-$(date -u +%Y%m%dT%H%M%SZ).log"
+    : >>"$LOG"
+    if ! logged compose --profile actions run --rm -T flow-edge-cert; then
+        complain "Zertifikat und Schlüssel in config/tls lassen sich nicht laden oder passen nicht zusammen; das bisherige Zertifikat bleibt in Kraft. Protokoll: ${LOG#"$HERE"/}" \
+            "Certificate and key in config/tls do not load or do not belong together; the certificate in force stays. Log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    if ! logged compose exec -T flow-edge nginx -s reload; then
+        complain "Der TLS-Rand ließ sich nicht neu laden. Protokoll: ${LOG#"$HERE"/}" \
+            "The TLS edge could not be reloaded. Log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    if ((own)); then
+        say "Der TLS-Rand liefert das Zertifikat aus der eigenen Zertifizierungsstelle der Installation aus." \
+            "The TLS edge serves the certificate of the installation's own certificate authority."
+    else
+        say "Der TLS-Rand liefert das Zertifikat des Betreibers aus config/tls aus." \
+            "The TLS edge serves the certificate of the operator from config/tls."
+    fi
+}
+
+# --- uninstall ---------------------------------------------------------------
+
+cmd_uninstall() {
+    local purge=0 project="" names
+    while (($#)); do
+        case "$1" in
+            --purge) purge=1 && shift ;;
+            --project)
+                (($# >= 2)) || usage_error "Wert für $1 fehlt." "Value for $1 is missing."
+                project="$2" && shift 2
+                ;;
+            --project=*) project="${1#*=}" && shift ;;
+            *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        esac
+    done
+    if [[ -f "$INSTALL_ENV" ]]; then read_installation; fi
+    PROJECT="${project:-$PROJECT}"
+    PROJECT="${PROJECT:-$DEFAULT_PROJECT}"
+    valid_project "$PROJECT" ||
+        usage_error "Ungültiger Wert für das Projekt." "Invalid value for the project."
+    if ! { command -v docker >/dev/null 2>&1 && runtime info >/dev/null 2>&1; }; then
+        refuse "Docker antwortet nicht (docker info)." "Docker does not answer (docker info)."
+    fi
+
+    # Not under a backup, restore or upgrade that still works on the data.
+    take_lock
+    LOG="$LOG_DIR/uninstall-$(date -u +%Y%m%dT%H%M%SZ).log"
+    : >>"$LOG"
+    # With its settings the delivery stops in order (workers finish their step).
+    if [[ -f "$INSTALL_ENV" && -f "$SECRETS_ENV" ]]; then
+        if ((purge)); then
+            logged compose --profile actions down --remove-orphans --volumes || true
+        else
+            logged compose --profile actions down --remove-orphans || true
+        fi
+    fi
+    # Whatever is left under the project, also without settings. The runtime
+    # releases a network a moment after its last container: a few attempts.
+    local left attempt
+    for attempt in 1 2 3; do
+        names="$(held containers)"
+        # shellcheck disable=SC2086 # one name per word
+        [[ -z "$names" ]] || logged runtime rm -f $names || true
+        names="$(held networks)"
+        # shellcheck disable=SC2086
+        [[ -z "$names" ]] || logged runtime network rm $names || true
+        if ((purge)); then
+            names="$(held volumes)"
+            # shellcheck disable=SC2086
+            [[ -z "$names" ]] || logged runtime volume rm $names || true
+        fi
+        left="$({ held containers; held networks; if ((purge)); then held volumes; fi; } | sort -u)"
+        [[ -n "$left" && "$attempt" != 3 ]] || break
+        sleep 2
+    done
+    if ((purge)); then
+        # The key of the operator for the edge is a secret as well.
+        rm -rf "$SECRETS_DIR" "$TLS_DIR" "$TRUST_DIR" "$CONFIG_DIR/edge" "${KEPT_DIR:?}"
+        rm -f "$INSTALL_ENV" "$BEFORE_UPGRADE" "$BEFORE_STATE" "$BEFORE_ARCHIVE"
+    fi
+    rm -f "$MARKER"
+
+    if [[ -n "$left" ]]; then
+        complain "Nicht entfernt:" "Not removed:"
+        # shellcheck disable=SC2086
+        printf '  %s\n' $left >&2
+        complain "Protokoll: ${LOG#"$HERE"/}" "Log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    if ((purge)); then
+        say "papaia Flow ist entfernt: keine Container, Netze, Volumes und Geheimnisse mehr." \
+            "papaia Flow is removed: no containers, networks, volumes or secrets are left."
+    else
+        say "papaia Flow ist gestoppt und entfernt; Daten (Volumes) und Geheimnisse bleiben. Mit --purge werden sie gelöscht." \
+            "papaia Flow is stopped and removed; data (volumes) and secrets stay. --purge deletes them."
+    fi
+}
+
+# --- keyring -----------------------------------------------------------------
+
+# Rotating the keyring of the secret store (FLO-53-A4): `status` reports the
+# keys and their use; `rewrap` brings the delivery to its settings first, so
+# flow-pki-init writes the key of a new FLOW_SECRET_ACTIVE_KID once, then
+# wraps every data key with the active key. The report names keys, never key
+# material; each rewrap is one entry of the governance chain.
+cmd_keyring() {
+    (($#)) || usage_error "Angabe fehlt: status oder rewrap." "Missing: status or rewrap."
+    local action="$1" actor="" reason="" have_actor=0 have_reason=0
+    shift
+    case "$action" in
+        status) (($# == 0)) || usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        rewrap)
+            while (($#)); do
+                case "$1" in
+                    --actor)
+                        (($# >= 2)) || usage_error "--actor braucht einen Namen." "--actor needs a name."
+                        actor="$2" && have_actor=1 && shift 2
+                        ;;
+                    --reason)
+                        (($# >= 2)) || usage_error "--reason braucht einen Grund." "--reason needs a reason."
+                        reason="$2" && have_reason=1 && shift 2
+                        ;;
+                    *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+                esac
+            done
+            ((have_actor && have_reason)) ||
+                usage_error "rewrap braucht --actor NAME und --reason TEXT." "rewrap needs --actor NAME and --reason TEXT."
+            [[ "$actor" =~ ^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$ ]] ||
+                usage_error "--actor: Buchstaben, Ziffern, '.', '_', '@' oder '-', höchstens 64 Zeichen." \
+                    "--actor: letters, digits, '.', '_', '@' or '-', at most 64 characters."
+            [[ -n "$reason" && ${#reason} -le 500 && "$reason" != *[[:cntrl:]]* ]] ||
+                usage_error "--reason: eine Zeile mit 1 bis 500 Zeichen." "--reason: one line of 1 to 500 characters."
+            ;;
+        *) usage_error "Unbekannte Angabe: $action" "Unknown argument: $action" ;;
+    esac
+    require_installed
+    mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/keyring-$(date -u +%Y%m%dT%H%M%SZ).log"
+    : >>"$LOG"
+    local run=(run --rm --no-deps -T flow-control flow-keyring)
+    if [[ "$action" == status ]]; then
+        compose "${run[@]}" status && return 0
+    else
+        if ! logged compose up -d --wait --remove-orphans; then
+            complain "Die Lieferung ließ sich mit dem aktiven Schlüssel nicht starten. Protokoll: ${LOG#"$HERE"/}" \
+                "The delivery did not start with the active key. Log: ${LOG#"$HERE"/}"
+            exit "$EX_FAILED"
+        fi
+        compose "${run[@]}" rewrap --actor "$actor" --reason "$reason" && return 0
+    fi
+    complain "Der Schlüsselring ließ sich nicht lesen oder umschlüsseln; nichts ist verloren, alte Schlüssel öffnen weiter." \
+        "The keyring could not be read or rewrapped; nothing is lost, old keys still open."
+    exit "$EX_FAILED"
+}
+
+# --- entry -------------------------------------------------------------------
+
+case "$LANGUAGE" in
+    de | en) ;;
+    *) LANGUAGE=de ;;
+esac
+(($#)) || usage_error "Befehl fehlt." "Command is missing."
+command="$1"
+shift
+case "$command" in
+    install) cmd_install "$@" ;;
+    smoke) cmd_smoke "$@" ;;
+    model-gateway) cmd_model_gateway "$@" ;;
+    check-accounts) cmd_check_accounts "$@" ;;
+    persons) cmd_persons "$@" ;;
+    backup) cmd_backup "$@" ;;
+    restore) cmd_restore "$@" ;;
+    upgrade) cmd_upgrade "$@" ;;
+    edge-reload) cmd_edge_reload "$@" ;;
+    keyring) cmd_keyring "$@" ;;
+    uninstall) cmd_uninstall "$@" ;;
+    version) cat "$HERE/VERSION" ;;
+    *) usage_error "Unbekannter Befehl: $command" "Unknown command: $command" ;;
+esac

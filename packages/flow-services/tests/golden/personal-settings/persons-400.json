@@ -1,0 +1,18 @@
+{
+  "body": {
+    "code": "malformed_request",
+    "correlation_id": "<correlation-id>",
+    "detail": "q needs 2 to 64 characters",
+    "module_code": "FLOW-API-INVALID-REQUEST",
+    "status": 400
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/settings/deputies/persons?q=x"
+  },
+  "status": 400
+}

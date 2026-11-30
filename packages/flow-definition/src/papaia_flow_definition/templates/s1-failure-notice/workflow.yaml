@@ -1,0 +1,48 @@
+# S1: tell the owner when a run fails. A workflow names this one as its
+# failure handler (`spec.on_failure: {workflow: failure-notice}`), or the
+# installation names it for all workflows (`FLOW_FAILURE_HANDLER`). The start
+# event carries metadata of the failure and never input, output or the error
+# text of the failed run (ADR 0116), so the message can leave the folder of
+# the failed workflow. Who is told differs per installation: the role is a
+# setting, changed without a release (ADR 0117). The person who started the
+# run reads the same message on the task list.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: failure-notice
+  folder: operations
+  title: "Tell the owner when a run fails"
+  description: "Failure handler: notify a role and the person who started the run."
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-operations}
+  settings:
+    owner_role:
+      type: role
+      title: {de: "Rolle, die Fehler erfährt", en: "Role that is told about failures"}
+      default: flow-operator
+    tell_starter:
+      type: boolean
+      title: {de: "Auch die startende Person informieren", en: "Tell the person who started the run, too"}
+      default: true
+  triggers:
+    - id: failed
+      type: workflow@1
+  steps:
+    - id: owner
+      type: notify@1
+      to: {roles: ["${settings.owner_role}"]}
+      urgency: action
+      subject: "Run ${trigger.data.run_id} of ${trigger.data.workflow} ${trigger.data.state == 'timed_out' ? 'timed out' : 'failed'}"
+      text: |-
+        Workflow: ${trigger.data.workflow} (folder ${trigger.data.folder})
+        Run: ${trigger.data.run_id}
+        Step: ${trigger.data.failed_step != null ? trigger.data.failed_step : 'none'}
+        Error class: ${trigger.data.error_class != null ? trigger.data.error_class : 'unknown'}
+        ${trigger.data.link}
+    - id: starter
+      type: notify@1
+      when: "${settings.tell_starter && trigger.data.started_by != null && trigger.data.started_by != ''}"
+      to: {persons: ["${trigger.data.started_by}"]}
+      channel: tasklist
+      text: "Your run ${trigger.data.run_id} of ${trigger.data.workflow} did not finish. The owners of the workflow were told."

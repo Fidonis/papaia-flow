@@ -1,0 +1,37 @@
+{
+  "body": {
+    "etag": "\"<etag>\"",
+    "items": [
+      {
+        "etag": "\"<etag>\"",
+        "fields": {
+          "delegate": {
+            "display": "Xaver Ernst",
+            "id": "P-xaver"
+          },
+          "folder": "/sales",
+          "from": "<today+0>",
+          "reason": "personal settings",
+          "until": "<today+14>"
+        },
+        "id": "<item-1>",
+        "operations": [
+          "end",
+          "renew"
+        ],
+        "state": "active"
+      }
+    ],
+    "next_page_token": null
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "etag": "\"<etag>\""
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/settings/deputies/items"
+  },
+  "status": 200
+}

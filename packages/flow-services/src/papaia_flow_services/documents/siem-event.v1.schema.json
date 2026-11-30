@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.papaia/schemas/siem-event.v1.schema.json",
+  "title": "Governance event of the SIEM export, version 1",
+  "description": "One entry of the governance chain as flow-control exports it to syslog (RFC 5424 over TLS) or HTTPS (OP-73, OP-74; ADR 0082). Persons appear only as keyed pseudonyms (SE-61, SE-70); service identities stay readable. seq, hash and prev_hash let the receiver detect gaps and a rewritten chain (SE-60, T-13). The event carries no payload of a run (T-55). Version 1 only adds fields that a receiver may ignore; a change of meaning is a new version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "seq", "at", "action", "object_kind", "object", "actor", "detail", "hash", "prev_hash"],
+  "$defs": {
+    "pseudonym": {"type": "string", "pattern": "^p-[0-9a-f]{24}$"},
+    "actor": {
+      "anyOf": [
+        {"const": ""},
+        {"$ref": "#/$defs/pseudonym"},
+        {"type": "string", "pattern": "^service/[A-Za-z0-9_.:@/-]{1,200}$"}
+      ]
+    },
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "properties": {
+    "schema": {"const": "flow.governance.event/1"},
+    "seq": {"type": "integer", "minimum": 1},
+    "at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"},
+    "action": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$", "maxLength": 128},
+    "object_kind": {"type": "string", "minLength": 1, "maxLength": 64},
+    "object": {"type": "string", "maxLength": 512},
+    "actor": {"$ref": "#/$defs/actor"},
+    "detail": {"type": "object"},
+    "hash": {"$ref": "#/$defs/hash"},
+    "prev_hash": {"$ref": "#/$defs/hash"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"object_kind": {"const": "person"}}},
+      "then": {"properties": {"object": {"anyOf": [{"const": ""}, {"$ref": "#/$defs/pseudonym"}]}}}
+    }
+  ]
+}

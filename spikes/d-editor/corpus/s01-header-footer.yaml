@@ -1,0 +1,15 @@
+# Header comment, first line of the file.
+# Second header line.
+
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: s01-header-footer
+  folder: demo
+spec:
+  steps:
+    - id: one
+      type: log@1
+      text: "hello"
+# Footer comment at column 0.
+# Second footer line.

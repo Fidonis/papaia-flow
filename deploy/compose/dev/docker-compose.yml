@@ -1,0 +1,1227 @@
+# papaia Flow — local development environment (A5, G0-4).
+#
+# PostgreSQL and Keycloak in the versions pinned by papaia (Core). Synthetic
+# users only; secrets come from the untracked .env (make dev-env). Ports bind
+# to 127.0.0.1: this stack must never be reachable from other hosts.
+#
+# Profile "flow" (make dev-flow-up) adds the Flow services of WP8 (ADR 0036):
+# flow-control, flow-ingress, a worker, the files provider and flow-egress.
+# Certificates and keys are created at run time by flow-pki-init into the
+# volume flow-dev-pki; each service mounts only its own directory.
+name: papaia-flow-dev
+
+services:
+  flow-db:
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: flow
+      POSTGRES_USER: flow_owner
+      POSTGRES_PASSWORD: ${FLOW_DEV_DB_PASSWORD:?run make dev-env}
+    ports:
+      - "127.0.0.1:${FLOW_DEV_DB_PORT:-55432}:5432"
+    volumes:
+      - flow-dev-pgdata:/var/lib/postgresql
+    networks: [default, flow-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flow_owner -d flow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.0
+    restart: unless-stopped
+    # Development mode over HTTP. Never use these settings outside a developer
+    # machine.
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${FLOW_DEV_DB_PASSWORD:?run make dev-env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${FLOW_DEV_KC_ADMIN_PASSWORD:?run make dev-env}
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:${FLOW_DEV_KC_PORT:-58080}
+    ports:
+      - "127.0.0.1:${FLOW_DEV_KC_PORT:-58080}:8080"
+    # flow-idp: flow-control verifies and exchanges person tokens (ADR 0055).
+    networks: [default, flow-idp]
+    volumes:
+      # Rendered from flow-dev-realm.template.json by render_realm.py (make dev-env).
+      - type: bind
+        source: ./keycloak/import
+        target: /opt/keycloak/data/import
+        read_only: true
+    healthcheck:
+      test: ["CMD-SHELL", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Separate server so that database experiments on flow-db (crash, restore)
+  # never touch the identity provider.
+  keycloak-db:
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${FLOW_DEV_DB_PASSWORD:?run make dev-env}
+    volumes:
+      - flow-dev-kcdb:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # --- profile "flow" ----------------------------------------------------------
+
+  flow-pki-init:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: &flow-build
+      context: ../../..
+      dockerfile: deploy/images/flow/Dockerfile
+      target: services
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/opt/pki-init.sh"]
+    network_mode: none
+    environment:
+      FLOW_INGRESS_DB_PASSWORD: ${FLOW_DEV_INGRESS_DB_PASSWORD:?run make dev-env}
+      FLOW_API_DB_PASSWORD: ${FLOW_DEV_API_DB_PASSWORD:?run make dev-env}
+      # Add-on whose link bridge gets a certificate and a signing secret (ADR 0118).
+      FLOW_LINK_ADDON: ${FLOW_DEV_LINK_ADDON:-}
+    volumes:
+      - flow-dev-pki:/pki
+      # File share of provider-files: handed to the provider's user once.
+      - flow-dev-files:/files
+      # Records of the sql stand-in (R3): handed to the provider's user once.
+      - flow-dev-standin:/standin
+      # Export of the governance chain to the SIEM (OP-73).
+      - flow-dev-siem:/siem
+      # Block protocol (SE-66): kept apart from the database and its backups.
+      - flow-dev-block:/block
+      # Egress targets (T-06): written by flow-control, read by flow-egress.
+      - flow-dev-egress:/egress
+      # TSDB of flow-prometheus: handed to uid 10001 once.
+      - flow-dev-prometheus:/prometheus
+      # Outbox of the federated governance events (ADR 0099).
+      - flow-dev-federation:/federation
+      - type: bind
+        source: ./flow/pki-init.sh
+        target: /opt/pki-init.sh
+        read_only: true
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  flow-control:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-control"]
+    restart: unless-stopped
+    depends_on: &flow-ready
+      flow-pki-init:
+        condition: service_completed_successfully
+      flow-db:
+        condition: service_healthy
+    environment:
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_DSN: postgresql://flow_owner:${FLOW_DEV_DB_PASSWORD:?run make dev-env}@flow-db:5432/flow
+      FLOW_CONTROL_CERT: /run/flow/server-flow-control.pem
+      FLOW_CONTROL_KEY: /run/flow/server-flow-control.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_PROOF_KEY: /run/flow/proof.key
+      # Per-step tokens and context assertion (SE-02, SE-06, ADR 0056): the
+      # providers that are OIDC resources, the token endpoint of the realm
+      # (private_key_jwt of client flow) and the signing key of the assertion.
+      FLOW_OIDC_RESOURCES: sql=provider-sql
+      FLOW_IDP_TOKEN_URL: http://keycloak:8080/realms/flow-dev/protocol/openid-connect/token
+      FLOW_IDP_CLIENT_KEY: /run/flow/idp-client.pem
+      FLOW_IDP_IDENTITY_KEYS: /run/flow/idp-identities
+      FLOW_CONTEXT_KEY: /run/flow/context.pem
+      FLOW_CONTEXT_ISSUER: urn:papaia:flow:dev
+      FLOW_TENANT: dev
+      FLOW_ARTIFACT_KEY: /run/flow/artifact.key
+      FLOW_REVOCATIONS: /run/flow/revoked.txt
+      FLOW_INGRESS_DB_PASSWORD: /run/flow/ingress-db.password
+      FLOW_API_DB_PASSWORD: /run/flow/api-db.password
+      FLOW_CALLBACK_BASE: https://flow-ingress:8443
+      # schedule is a stream provider without a listener; sql is the stand-in
+      # of R3 until the database providers arrive (M4).
+      # The providers of M4 run in their own profiles (flow-<id>); make
+      # dev-providers-up adds them here through FLOW_DEV_EXTRA_PROVIDERS.
+      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule,sql-standin=https://provider-sql:8443${FLOW_DEV_EXTRA_PROVIDERS:-}
+      # Commands of flow-api over mTLS, service client certificates only (ADR 0044).
+      FLOW_COMMAND_PORT: "8445"
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_ENVIRONMENT: /etc/flow/environment.json
+      # Dev only: test-set runs answered by the llm stand-in count for the
+      # release gate (ADR 0083). Never set in an installation.
+      FLOW_LLM_ACCEPT_STANDIN: "1"
+      # Works-council categories (ADR 0073), Studio's preset "codetermined".
+      FLOW_CODETERMINATION_FILE: /etc/flow/codetermination.toml
+      # Governance chain (SE-60): anchor key, pseudonyms of the export, the
+      # export itself outside the database (P-25, SE-61, OP-73).
+      FLOW_GOVERNANCE_KEY: /run/flow/governance.pem
+      FLOW_PSEUDONYM_KEY: /run/flow/pseudonym.key
+      # Built-in secret store (SE-21, ADR 0051): master keys by kid, outside the database.
+      FLOW_SECRET_KEYS: /run/flow/secret-keys
+      FLOW_SECRET_ACTIVE_KID: dev-1
+      FLOW_SIEM_EXPORT: /var/lib/flow/siem/governance.jsonl
+      # SIEM export (ADR 0082) through the channel of flow-egress (ADR 0098);
+      # off unless FLOW_DEV_SIEM_TARGET names a receiver.
+      FLOW_SIEM_TARGET: ${FLOW_DEV_SIEM_TARGET:-}
+      FLOW_SIEM_PROXY: http://10.231.50.10:3128
+      # Federated governance events (ADR 0085, ADR 0099) into their volume.
+      FLOW_FEDERATION_DIR: /var/lib/flow/federation
+      FLOW_INSTALLATION_ID: dev
+      FLOW_BLOCK_LOG: /var/lib/flow/block/protocol.jsonl
+      # Public holidays of the installation for the review period (P-23), ISO dates.
+      FLOW_HOLIDAYS: ""
+      FLOW_TIMEZONE: Europe/Berlin
+      FLOW_RELEASE_ESCALATION_DAYS: "3"
+      # Approval evidence (SE-57, ADR 0067): kept 10 years (GW-33); the person
+      # stays in plain text for the retention duty of the installation, then
+      # pseudonymised. The dev stack registers a duty of one year.
+      FLOW_EVIDENCE_YEARS: "10"
+      FLOW_EVIDENCE_PLAIN_YEARS: "1"
+      # Run data (ADR 0088): payload of succeeded runs (GW-30), of every
+      # other end (GW-31), metadata (GW-32); P-19 caps each per data class.
+      FLOW_RUN_PAYLOAD_DAYS: "7"
+      FLOW_RUN_FAILED_PAYLOAD_DAYS: "30"
+      FLOW_RUN_METADATA_DAYS: "90"
+      # Secret references (SE-93, ADR 0053): issuer of provider certificates,
+      # the providers behind flow-egress, and the hosts of approved
+      # connections published for flow-egress (T-06).
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      FLOW_EGRESS_CONFIG: /etc/flow/egress.json
+      FLOW_EGRESS_TARGETS: /var/lib/flow/egress/targets.json
+      # Custody of subject tokens of 'caller' runs (SE-39 b, ADR 0055):
+      # flow-control verifies the person's token itself (keycloak on flow-data).
+      FLOW_OIDC_ISSUER: http://localhost:58080/realms/flow-dev
+      FLOW_OIDC_JWKS_URL: http://keycloak:8080/realms/flow-dev/protocol/openid-connect/certs
+      # Joiner, mover, leaver (SE-26, ADR 0061): the dev realm is the one
+      # source of groups; flow-control reads it with client flow-directory
+      # (realm-management/view-users only) at most every P-11.
+      FLOW_DIRECTORY_SOURCE: idp
+      FLOW_DIRECTORY_SYNC_S: "60"
+      FLOW_DIRECTORY_IDP_KEYS: /run/flow/idp-directory
+      FLOW_IDP_ADMIN_BASE: http://keycloak:8080/admin/realms/flow-dev
+      # Notifications (ADR 0113): the channel mail is on once an approved
+      # connection of the provider mail is named (profile flow-mail).
+      FLOW_CONSOLE_URL: ${FLOW_DEV_CONSOLE_URL:-}
+      FLOW_NOTIFY_LOCALE: ${FLOW_DEV_NOTIFY_LOCALE:-de}
+      FLOW_NOTIFY_RUN_CAP: "100"
+      FLOW_NOTIFY_IDENTITY: ${FLOW_DEV_NOTIFY_IDENTITY:-}
+      FLOW_NOTIFY_MAIL_CONNECTION: ${FLOW_DEV_NOTIFY_MAIL_CONNECTION:-}
+      FLOW_NOTIFY_MAIL_MAX_CLASS: internal
+      # Channel of kind webhook (ADR 0119): on once an approved connection of
+      # the provider http is named (profile flow-http).
+      FLOW_NOTIFY_WEBHOOK_CONNECTION: ${FLOW_DEV_NOTIFY_WEBHOOK_CONNECTION:-}
+      FLOW_NOTIFY_WEBHOOK_NAME: webhook
+      FLOW_NOTIFY_WEBHOOK_MAX_CLASS: internal
+      # The channel of the assistant for the reply into the conversation (ADR 0150).
+      FLOW_NOTIFY_CONVERSATION_CHANNEL: ${FLOW_DEV_NOTIFY_CONVERSATION_CHANNEL:-}
+      # The worker pools that may claim deliveries (ADR 0113); a delivery
+      # carries an address and a reference to the secret of the channel.
+      FLOW_NOTIFY_WORKER_POOLS: default
+      # Bundles are signed with a key of their own (ADR 0114).
+      FLOW_EXPORT_KEY: /run/flow/export.pem
+      # Recovery (ADR 0116): default failure handler, origin of its links,
+      # limits of the watchdog in seconds.
+      FLOW_FAILURE_HANDLER: ${FLOW_DEV_FAILURE_HANDLER:-}
+      # At most so many handler runs per workflow and window of seconds.
+      FLOW_FAILURE_HANDLER_BURST: "10"
+      FLOW_FAILURE_HANDLER_WINDOW_S: "600"
+      FLOW_PUBLIC_URL: https://localhost:58443
+      FLOW_WATCHDOG_OVERDUE_S: "300"
+      FLOW_WATCHDOG_LONG_WAIT_S: "604800"
+      FLOW_WATCHDOG_QUEUE_AGE_S: "300"
+      FLOW_WATCHDOG_SCHEDULE_LATE_S: "300"
+      # Links of add-ons (ADR 0115): copied declarations and the bridges.
+      FLOW_ADDON_DIR: /etc/flow/addons
+      FLOW_LINK_BRIDGES: ${FLOW_DEV_LINK_BRIDGES:-}
+      # Approval of a link at the installation of its add-on (ADR 0122).
+      FLOW_LINK_APPROVE_AT_INSTALL: ${FLOW_DEV_LINK_APPROVE_AT_INSTALL:-}
+      FLOW_LINK_INSTALL_MAX_CLASS: ${FLOW_DEV_LINK_INSTALL_MAX_CLASS:-internal}
+      FLOW_LINK_INTERNAL_HOSTS: ${FLOW_DEV_LINK_INTERNAL_HOSTS:-}
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: control}}
+      - type: bind
+        source: ${FLOW_DEV_ADDON_DIR:-./flow/addons}
+        target: /etc/flow/addons
+        read_only: true
+      - flow-dev-siem:/var/lib/flow/siem
+      - flow-dev-federation:/var/lib/flow/federation
+      - flow-dev-block:/var/lib/flow/block
+      - flow-dev-egress:/var/lib/flow/egress
+      - type: bind
+        source: ./flow/environment.json
+        target: /etc/flow/environment.json
+        read_only: true
+      - type: bind
+        source: ./flow/codetermination.toml
+        target: /etc/flow/codetermination.toml
+        read_only: true
+      - type: bind
+        source: ./flow/egress.json
+        target: /etc/flow/egress.json
+        read_only: true
+    # Holds the database connection: never in a provider network (ADR 0038).
+    # No published port and no route to the identity provider. flow-siem-out
+    # reaches only the SIEM channel of flow-egress (ADR 0098).
+    networks:
+      [flow-data, flow-workers, flow-commands, flow-redeem, flow-idp, flow-m-control, flow-siem-out]
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.role: control
+
+  # REST API and MCP surfaces in their own process (M2 WP3, ADR 0044): own
+  # database role, commands to the leader of flow-control over mTLS.
+  flow-api:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-api"]
+    restart: unless-stopped
+    depends_on:
+      flow-control:
+        condition: service_started  # migrates and provisions the role
+    environment:
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_DSN: postgresql://flow_api:${FLOW_DEV_API_DB_PASSWORD:?run make dev-env}@flow-db:5432/flow
+      FLOW_API_PORT: "8444"
+      # Support view (SE-55, ADR 0060): highest data class; above personal
+      # only with FLOW_SUPPORT_DECISION naming the decision of DPO and works council.
+      FLOW_SUPPORT_MAX_CLASS: personal
+      # Rate limit per person and service identity (ADR 0117).
+      FLOW_API_RATE_PER_S: "20"
+      FLOW_API_RATE_BURST: "40"
+      FLOW_API_RATE_ROLES: flow-admin=50:200
+      FLOW_API_CERT: /run/flow/server-localhost.pem
+      FLOW_API_KEY: /run/flow/server-localhost.key
+      FLOW_CONTROL_URL: https://flow-control:8445
+      # Addresses of the installation: links on their hosts stay in the
+      # texts of the task list (ADR 0159).
+      FLOW_CONSOLE_URL: ${FLOW_DEV_CONSOLE_URL:-}
+      FLOW_PUBLIC_URL: https://localhost:58443
+      FLOW_CLIENT_CERT: /run/flow/client-api.pem
+      FLOW_CLIENT_KEY: /run/flow/client-api.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      # Tokens come from the dev realm as seen from the host; the keys are
+      # fetched inside.
+      FLOW_OIDC_ISSUER: http://localhost:58080/realms/flow-dev
+      FLOW_OIDC_JWKS_URL: http://keycloak:8080/realms/flow-dev/protocol/openid-connect/certs
+      # The client that decides approvals in the dev realm (decision_clients
+      # of keycloak/idp-setup.toml, FL-16).
+      FLOW_DECISION_CLIENTS: flow-dev-cli
+      FLOW_ENVIRONMENT: /etc/flow/environment.json
+      # Dev only: the llm stand-in of the worker counts as a model gateway, so
+      # the check lets a language-model step pass (FLO-24). Never set in an
+      # installation.
+      FLOW_LLM_ACCEPT_STANDIN: "1"
+      # Works-council categories (ADR 0073), Studio's preset "codetermined".
+      FLOW_CODETERMINATION_FILE: /etc/flow/codetermination.toml
+      # First administrator (person_id = Keycloak user id of adam.admin, fixed
+      # in generate_template.py): owner of the root in every environment while
+      # no binding exists (ADR 0042, ADR 0069).
+      FLOW_BOOTSTRAP_ADMIN: b30c1c4e-6af9-5c2f-87af-7672ef1f47b9
+    ports:
+      - "127.0.0.1:58443:8444"
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: api}}
+      - type: bind
+        source: ./flow/environment.json
+        target: /etc/flow/environment.json
+        read_only: true
+      - type: bind
+        source: ./flow/codetermination.toml
+        target: /etc/flow/codetermination.toml
+        read_only: true
+    # "default" carries Keycloak and the published API port (dev only).
+    networks: [default, flow-data, flow-commands, flow-m-api]
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.role: api
+
+  flow-ingress:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-ingress"]
+    restart: unless-stopped
+    depends_on:
+      flow-control:
+        condition: service_started  # provisions the ingress role
+    environment:
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      # Ingress role with the OP-07 privileges only, never the owner.
+      FLOW_DSN: postgresql://flow_ingress:${FLOW_DEV_INGRESS_DB_PASSWORD:?run make dev-env}@flow-db:5432/flow
+      FLOW_INGRESS_CERT: /run/flow/server-flow-ingress.pem
+      FLOW_INGRESS_KEY: /run/flow/server-flow-ingress.key
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      FLOW_ARTIFACT_KEY: /run/flow/artifact.key
+      FLOW_REVOCATIONS: /run/flow/revoked.txt
+      FLOW_SIGNING_SECRETS: /run/flow/secrets
+      # Relay of secret redemptions to flow-control (ADR 0053): service client
+      # certificate service/ingress; flow-ingress sees sealed answers only.
+      FLOW_CONTROL_URL: https://flow-control:8445
+      FLOW_CLIENT_CERT: /run/flow/client-ingress.pem
+      FLOW_CLIENT_KEY: /run/flow/client-ingress.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      # Listener for signed events of add-ons (ADR 0115), reached only
+      # through the relay flow-link-in.
+      FLOW_LINK_PORT: "8446"
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
+    networks:
+      - flow-data
+      - flow-redeem
+      - flow-p-files
+      - flow-p-schedule
+      - flow-p-http
+      - flow-p-webhook
+      - flow-m-ingress
+      - flow-p-mqtt
+      - flow-link-in
+      - flow-p-link
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.role: ingress
+
+  # Workers have no database connection (B-04): only flow-control and the
+  # provider networks.
+  flow-worker:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-worker"]
+    restart: unless-stopped
+    stop_grace_period: 15m  # drain (OP-20, GW-21)
+    depends_on:
+      flow-control:
+        condition: service_started
+    environment:
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_CONTROL_URL: https://flow-control:8443
+      FLOW_WORKER_CERT: /run/flow/worker-default-w1.pem
+      FLOW_WORKER_KEY: /run/flow/worker-default-w1.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      # Stand-in of R3: fixed llm text instead of the model gateway
+      # (FLOW_LLM_GATEWAY_URL, ADR 0084).
+      FLOW_WORKER_STANDINS: llm
+      # notify@1 goes to the outbox of flow-control (ADR 0113).
+      FLOW_WORKER_NOTIFICATIONS: "1"
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: worker}}
+    networks:
+      - flow-workers
+      - flow-p-files
+      - flow-p-sql
+      - flow-p-http
+      - flow-p-soap
+      - flow-p-docs
+      - flow-p-sql-pg
+      - flow-p-mail
+      - flow-m-worker
+      - flow-p-modbus
+      - flow-p-mqtt
+      - flow-p-link
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.role: worker
+
+  # Pull polling without database access (ADR 0038): worker certificate of
+  # pool "poller", only flow-control and the provider networks.
+  flow-poller:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-poller"]
+    restart: unless-stopped
+    depends_on:
+      flow-control:
+        condition: service_started
+    environment:
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_CONTROL_URL: https://flow-control:8443
+      FLOW_POLLER_CERT: /run/flow/worker-poller-p1.pem
+      FLOW_POLLER_KEY: /run/flow/worker-poller-p1.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: poller}}
+    networks: [flow-workers, flow-p-files, flow-m-poller, flow-p-modbus, flow-p-mail]
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.role: poller
+
+  provider-files:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      # /metrics for flow-prometheus on the provider's one network (ADR 0098).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_PROVIDER: files
+      FLOW_FILES_ROOT: /data
+      FLOW_PROVIDER_CERT: /run/flow/provider-files.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-files.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      HTTPS_PROXY: http://10.231.21.10:3128
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-files}}
+      - flow-dev-files:/data
+    networks:
+      flow-p-files: {ipv4_address: 10.231.21.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: files
+      de.fidonis.flow.trust: platform
+
+  # Stream provider: delivers due times to flow-ingress, no listener.
+  provider-schedule:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      # /metrics for flow-prometheus on the provider's one network (ADR 0098).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_PROVIDER: schedule
+      FLOW_INSTANCE: schedule-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-schedule.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-schedule.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-schedule}}
+    networks: [flow-p-schedule]
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: schedule
+      de.fidonis.flow.trust: platform
+
+  # Stand-in of sql/query for R3 (recording sink); no outside traffic.
+  provider-sql:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: sql-standin
+      FLOW_STANDIN_DIR: /data
+      FLOW_PROVIDER_CERT: /run/flow/provider-sql.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-sql.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      # OIDC resource of the dev realm (ADR 0056): every call must carry a
+      # context assertion of flow-control bound to its bearer token.
+      FLOW_CONTEXT_MODE: enforce
+      FLOW_CONTEXT_ISSUER: urn:papaia:flow:dev
+      FLOW_CONTEXT_AUDIENCE: provider-sql
+      FLOW_CONTEXT_JWKS: /run/flow/context-jwks.json
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-sql}}
+      - flow-dev-standin:/data
+    networks: [flow-p-sql]
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: sql
+      de.fidonis.flow.trust: platform
+
+  # --- M4 providers, one profile each (flow-<id>) ----------------------------
+
+  # Calls of HTTP APIs through approved connections; out only via flow-egress.
+  provider-http:
+    profiles: [flow-http]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: http
+      FLOW_PROVIDER_CERT: /run/flow/provider-http.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-http.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      # http/event@1 signs with the secret of the connection: the one-time
+      # reference is redeemed at flow-ingress (ADR 0053, ADR 0119).
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://10.231.24.10:3128
+      # Whole addresses inside the installation a signed event of an approved
+      # notification channel may reach, and the CA of their certificates
+      # (ADR 0120); empty: none.
+      FLOW_HTTP_INTERNAL_TARGETS: ${FLOW_DEV_NOTICE_TARGETS:-}
+      FLOW_HTTP_INTERNAL_CA: ${FLOW_DEV_NOTICE_CA:-}
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-http}}
+    networks:
+      flow-p-http: {ipv4_address: 10.231.24.21}
+      # To the relay flow-notice-out and nothing else (ADR 0120).
+      flow-notice-out: {}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: http
+      de.fidonis.flow.trust: platform
+
+  # Operations of SOAP services through approved connections; out only via flow-egress.
+  provider-soap:
+    profiles: [flow-soap]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: soap
+      FLOW_PROVIDER_CERT: /run/flow/provider-soap.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-soap.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      HTTPS_PROXY: http://10.231.25.10:3128
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-soap}}
+    networks:
+      flow-p-soap: {ipv4_address: 10.231.25.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: soap
+      de.fidonis.flow.trust: platform
+
+  # Reads and writes documents; no connection, no way out (no flow-egress leg).
+  provider-docs:
+    profiles: [flow-docs]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: docs
+      FLOW_PROVIDER_CERT: /run/flow/provider-docs.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-docs.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-docs}}
+    networks:
+      flow-p-docs: {ipv4_address: 10.231.26.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: docs
+      de.fidonis.flow.trust: platform
+
+  # Statements against PostgreSQL through approved connections (profile
+  # flow-sql); the database only through a target-bound forward of flow-egress.
+  provider-sql-pg:
+    profiles: [flow-sql]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: sql
+      FLOW_PROVIDER_CERT: /run/flow/provider-sql-pg.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-sql-pg.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-sql-pg}}
+    networks:
+      flow-p-sql-pg: {ipv4_address: 10.231.27.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: sql
+      de.fidonis.flow.trust: platform
+
+  # Demonstration database for profile flow-sql. The provider reaches it only
+  # through the forward 10.231.27.10:15432 of flow-egress (no direct network).
+  # A connection for it: host 10.231.27.10, port 15432, database demo, user
+  # demo, tls disable (development only), password FLOW_DEV_SQL_DEMO_PASSWORD.
+  sql-demo-db:
+    profiles: [flow-sql]
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${FLOW_DEV_SQL_DEMO_PASSWORD:?run make dev-env}
+    networks:
+      flow-sql-demo: {ipv4_address: 10.231.29.20}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Sends mail through approved connections; the SMTP server only through a target-bound forward of flow-egress.
+  provider-mail:
+    profiles: [flow-mail]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: mail
+      FLOW_PROVIDER_CERT: /run/flow/provider-mail.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-mail.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_MAIL_ALLOW_PLAINTEXT: "1"  # development only: the demonstration server has no TLS
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-mail}}
+    networks:
+      flow-p-mail: {ipv4_address: 10.231.30.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: mail
+      de.fidonis.flow.trust: platform
+
+  # Demonstration mail server for profile flow-mail (Mailpit, MIT; catches
+  # every mail, delivers none). The provider reaches it only through the
+  # forward 10.231.30.10:2525 of flow-egress. A connection for it: host
+  # mail-demo, via 10.231.30.10:2525, security none, from flow@example.com.
+  mail-demo:
+    profiles: [flow-mail]
+    image: axllent/mailpit:v1.27.10
+    restart: unless-stopped
+    networks:
+      flow-mail-demo: {ipv4_address: 10.231.31.20}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Reads and writes registers of Modbus TCP devices through approved
+  # connections and polls them for changes; the device only through a
+  # target-bound forward of flow-egress.
+  provider-modbus:
+    profiles: [flow-modbus]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: modbus
+      FLOW_PROVIDER_CERT: /run/flow/provider-modbus.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-modbus.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-modbus}}
+    networks:
+      flow-p-modbus: {ipv4_address: 10.231.40.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: modbus
+      de.fidonis.flow.trust: platform
+
+  # MQTT: publish for the workers, and the stream bridge of the trigger
+  # message to flow-ingress; the broker only through a forward of flow-egress.
+  provider-mqtt:
+    profiles: [flow-mqtt]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: mqtt
+      FLOW_INSTANCE: mqtt-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-mqtt.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-mqtt.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      FLOW_MQTT_ALLOW_PLAINTEXT: "1"  # development only: the demonstration broker has no TLS
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-mqtt}}
+    networks:
+      flow-p-mqtt: {ipv4_address: 10.231.42.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: mqtt
+      de.fidonis.flow.trust: platform
+
+  # Demonstration broker for profile flow-mqtt (eclipse-mosquitto 2.0.22,
+  # EPL-2.0 OR EDL-1.0; anonymous, no TLS, development only). The provider
+  # reaches it only through the forward 10.231.42.10:11883 of flow-egress. A
+  # connection for it: host mqtt-demo, port 1883, via 10.231.42.10:11883,
+  # security none, publish_topics [demo/#].
+  mqtt-demo:
+    profiles: [flow-mqtt]
+    image: eclipse-mosquitto:2.0.22
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ./demo/mosquitto.conf
+        target: /mosquitto/config/mosquitto.conf
+        read_only: true
+    networks:
+      flow-mqtt-demo: {ipv4_address: 10.231.43.20}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Demonstration device for profile flow-modbus: a Modbus TCP simulator
+  # (pymodbus, BSD-3-Clause) with a temperature in holding registers 0-1
+  # (float32) and a set point in holding register 10. The provider reaches
+  # it only through the forward 10.231.40.10:1502 of flow-egress. A
+  # connection for it: host modbus-demo, via 10.231.40.10:1502, writable
+  # [{table: holding, start: 10, count: 1, type: uint16, min: 0, max: 90}].
+  modbus-demo:
+    profiles: [flow-modbus]
+    image: papaia-flow:dev
+    build: *flow-build
+    entrypoint: ["python", "/opt/demo/modbus_sim.py"]
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ./demo/modbus_sim.py
+        target: /opt/demo/modbus_sim.py
+        read_only: true
+    networks:
+      flow-modbus-demo: {ipv4_address: 10.231.41.20}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Demonstration mailbox for the inbox trigger of profile flow-mail
+  # (GreenMail 2.1.14, Apache-2.0; test server, keeps mail in memory). The
+  # provider reaches it only through the forward 10.231.30.10:1143 of
+  # flow-egress. A connection for it: imap_host imap-demo, imap_via
+  # 10.231.30.10:1143, imap_security none, username sales@example.com,
+  # password FLOW_DEV_IMAP_DEMO_PASSWORD.
+  imap-demo:
+    profiles: [flow-mail]
+    image: greenmail/standalone:2.1.14
+    restart: unless-stopped
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users.login=email
+        -Dgreenmail.users=sales:${FLOW_DEV_IMAP_DEMO_PASSWORD:?run make dev-env}@example.com
+    networks:
+      flow-mail-demo: {ipv4_address: 10.231.31.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Receives senders' webhooks (own host name, OP-34) and delivers them over the stream bridge;
+  # out only through flow-egress, for the JWKS of oidc hooks (ADR 0090).
+  provider-webhook:
+    profiles: [flow-webhook]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: webhook
+      FLOW_INSTANCE: webhook-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-webhook.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-webhook.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      FLOW_WEBHOOK_PORT: "8080"
+      HTTPS_PROXY: http://10.231.32.10:3128
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-webhook}}
+    # Senders reach it on 127.0.0.1 only (the dev stand-in of the proxy with
+    # its own host name, OP-05, OP-34); flow-webhook-in has no way out, the
+    # JWKS of an oidc hook only through flow-egress (approved connections).
+    ports:
+      - "127.0.0.1:${FLOW_DEV_WEBHOOK_PORT:-58090}:8080"
+    networks:
+      flow-p-webhook: {ipv4_address: 10.231.32.21}
+      flow-webhook-in: {}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: webhook
+      de.fidonis.flow.trust: platform
+
+
+  # Metrics and SLO rules (OP-27, OP-76; ADR 0081), the same files as the
+  # add-on. No published port: query it with
+  # `docker compose exec flow-prometheus promtool query instant http://127.0.0.1:9090 up`.
+  flow-prometheus:
+    profiles: [flow]
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    command:
+      - --config.file=/etc/flow-prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.listen-address=127.0.0.1:9090
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: prometheus}}
+      - flow-dev-prometheus:/prometheus
+      - type: bind
+        source: ../../papaia-addon/integration/papaia-flow/prometheus
+        target: /etc/flow-prometheus
+        read_only: true
+    # Also the one network of each shipped provider (ADR 0098).
+    networks:
+      [flow-m-control, flow-m-api, flow-m-ingress, flow-m-worker, flow-m-poller, flow-p-files, flow-p-schedule]
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.role: metrics
+      de.fidonis.flow.role: metrics
+
+  # Way in for signed events of add-ons (ADR 0115, profile flow-links): the
+  # only service besides flow-ingress on flow-link-in. It relays bytes;
+  # flow-ingress checks signature, age and repetition of every event.
+  flow-link-in:
+    profiles: [flow-links]
+    image: alpine/socat:1.8.1.3
+    command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
+    user: "10001:10001"
+    restart: unless-stopped
+    networks: [default, flow-link-in]
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Way from the provider http to one receiver of notifications inside the
+  # installation (ADR 0120, profile flow-notice), for example the assistant
+  # module. It relays bytes to exactly one address and holds no key; the
+  # provider sends only to addresses a second person approved for a channel.
+  flow-notice-out:
+    profiles: [flow-notice]
+    image: alpine/socat:1.8.1.3
+    command:
+      - "TCP-LISTEN:${FLOW_DEV_NOTICE_PORT:-8080},fork,reuseaddr"
+      - "TCP:${FLOW_DEV_NOTICE_UPSTREAM:-assist-api:8080}"
+    user: "10001:10001"
+    restart: unless-stopped
+    networks:
+      default: {}
+      flow-notice-out: {aliases: ["${FLOW_DEV_NOTICE_NAME:-flow-notice-out}"]}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+  # Link bridge of one add-on (ADR 0115, profile flow-link): executes the
+  # actions of its approved declaration; out only through flow-egress.
+  provider-link:
+    profiles: [flow-link]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-provider-host"]
+    restart: unless-stopped
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      FLOW_PROVIDER: link
+      FLOW_LINK_ADDON: ${FLOW_DEV_LINK_ADDON:-}
+      FLOW_LINK_DECLARATION: /etc/flow/link/declaration.json
+      FLOW_LINK_SERVERS: ${FLOW_DEV_LINK_SERVERS:-}
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-link.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-link.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://10.231.60.10:3128
+    volumes:
+      - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-link}}
+      - type: bind
+        source: ${FLOW_DEV_LINK_DIR:-./flow/link}
+        target: /etc/flow/link
+        read_only: true
+    networks:
+      flow-p-link: {ipv4_address: 10.231.60.21}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.provider: link
+      de.fidonis.flow.trust: platform
+
+  flow-egress:
+    profiles: [flow]
+    image: papaia-flow:dev
+    build: *flow-build
+    command: ["flow-egress", "/etc/flow/egress.json", "/var/lib/flow/egress/targets.json"]
+    restart: unless-stopped
+    environment:
+      # The only targets of the SIEM channel of flow-control (ADR 0098).
+      FLOW_EGRESS_SIEM_TARGET: ${FLOW_DEV_SIEM_TARGET:-}
+      # Provider name of the add-on whose link bridge may leave (ADR 0118).
+      FLOW_EGRESS_LINK_PROVIDER: ${FLOW_DEV_LINK_PROVIDER:-}
+    volumes:
+      - type: bind
+        source: ./flow/egress.json
+        target: /etc/flow/egress.json
+        read_only: true
+      # Hosts of approved connections, written by flow-control (T-06).
+      - {type: volume, source: flow-dev-egress, target: /var/lib/flow/egress, read_only: true}
+    networks:
+      flow-outside: {}
+      flow-p-files: {ipv4_address: 10.231.21.10}
+      flow-p-http: {ipv4_address: 10.231.24.10}
+      flow-p-soap: {ipv4_address: 10.231.25.10}
+      flow-p-sql-pg: {ipv4_address: 10.231.27.10}
+      flow-sql-demo: {ipv4_address: 10.231.29.10}
+      flow-p-mail: {ipv4_address: 10.231.30.10}
+      flow-mail-demo: {ipv4_address: 10.231.31.10}
+      flow-p-modbus: {ipv4_address: 10.231.40.10}
+      flow-modbus-demo: {ipv4_address: 10.231.41.10}
+      flow-p-webhook: {ipv4_address: 10.231.32.10}
+      flow-p-mqtt: {ipv4_address: 10.231.42.10}
+      flow-mqtt-demo: {ipv4_address: 10.231.43.10}
+      flow-siem-out: {ipv4_address: 10.231.50.10}
+      flow-p-link: {ipv4_address: 10.231.60.10}
+    labels:
+      de.fidonis.module: papaia-flow-dev
+
+networks:
+  default:
+  flow-data:
+    internal: true
+  flow-workers:
+    internal: true
+  # flow-api to the command listener of flow-control only (ADR 0044).
+  flow-commands:
+    internal: true
+  # flow-control to the identity provider only (ADR 0055).
+  flow-idp:
+    internal: true
+  # flow-ingress to the redemption route of flow-control only (ADR 0053).
+  flow-redeem:
+    internal: true
+  # One network per provider: internal, no address of the Docker host
+  # (gateway mode isolated), only the provider, flow-egress and Flow roles.
+  flow-p-files:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.21.0/24
+  flow-p-schedule:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.22.0/24
+  flow-p-sql:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.23.0/24
+  flow-p-http:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.24.0/24
+  flow-p-soap:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.25.0/24
+  flow-p-docs:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.26.0/24
+  flow-p-sql-pg:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.27.0/24
+  # Demonstration database of profile flow-sql and flow-egress only.
+  flow-sql-demo:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.29.0/24
+  flow-p-mail:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.30.0/24
+  # Demonstration mail server of profile flow-mail and flow-egress only.
+  flow-mail-demo:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.31.0/24
+  flow-p-webhook:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.32.0/24
+  # Inbound side of provider-webhook: published port, no outbound NAT.
+  flow-webhook-in:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 10.231.33.0/24
+  # One metrics network per Flow process, shared only with flow-prometheus.
+  flow-m-control:
+    internal: true
+  flow-m-api:
+    internal: true
+  flow-m-ingress:
+    internal: true
+  flow-m-worker:
+    internal: true
+  flow-m-poller:
+    internal: true
+  # flow-control to the SIEM channel of flow-egress only (ADR 0098).
+  flow-siem-out:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.50.0/24
+  flow-p-modbus:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.40.0/24
+  flow-p-mqtt:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.42.0/24
+  flow-p-link:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.60.0/24
+  # The relay flow-link-in to the listener of flow-ingress for events of add-ons.
+  flow-link-in:
+    internal: true
+  # The provider http and the relay flow-notice-out only (ADR 0120).
+  flow-notice-out:
+    internal: true
+  # Demonstration broker of profile flow-mqtt and flow-egress only.
+  flow-mqtt-demo:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.43.0/24
+  # Demonstration device of profile flow-modbus and flow-egress only.
+  flow-modbus-demo:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.41.0/24
+  flow-outside:
+
+volumes:
+  flow-dev-pgdata:
+  flow-dev-kcdb:
+  flow-dev-pki:
+  flow-dev-files:
+  flow-dev-standin:
+  flow-dev-siem:
+  flow-dev-block:
+  flow-dev-egress:
+  flow-dev-prometheus:
+  flow-dev-federation:

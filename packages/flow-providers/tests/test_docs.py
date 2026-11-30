@@ -1,0 +1,193 @@
+"""Shipped provider ``docs`` (AR-51; A1, A7): readers with limits, no formula
+injection in CSV, hostile XML, ZIP and PDF refused."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import io
+import zipfile
+from typing import Any
+
+import httpx
+import pytest
+
+from papaia_flow_providers import docs
+from papaia_flow_sdk import ActionFailure
+from papaia_flow_sdk.conformance import Target, run_suite
+
+
+def _b64(raw: bytes) -> str:
+    return base64.b64encode(raw).decode()
+
+
+def test_csv_read_with_header_and_semicolon() -> None:
+    text = "name;amount\r\nA;1\r\nB;2\r\n"
+    out = docs.csv_read({"content": _b64(("﻿" + text).encode()), "delimiter": ";"})
+    assert out == {
+        "columns": ["name", "amount"],
+        "rows": [{"name": "A", "amount": "1"}, {"name": "B", "amount": "2"}],
+        "row_count": 2,
+    }
+    plain = docs.csv_read({"text": "a,b\n1,2\n", "header": False})
+    assert plain["rows"] == [["a", "b"], ["1", "2"]]
+
+
+def test_csv_read_errors() -> None:
+    with pytest.raises(ActionFailure, match="not utf-8"):
+        docs.csv_read({"content": _b64(b"\xff\xfe"), "encoding": "utf-8"})
+    with pytest.raises(ActionFailure, match="not base64"):
+        docs.csv_read({"content": "@@@"})
+    with pytest.raises(ActionFailure, match="one character"):
+        docs.csv_read({"text": "a", "delimiter": ";;"})
+    with pytest.raises(ActionFailure, match="not both"):
+        docs.csv_read({"text": "a", "content": _b64(b"a")})
+    euro = {"content": _b64("€".encode("cp1252")), "header": False, "encoding": "cp1252"}
+    assert docs.csv_read(euro)["rows"] == [["€"]]
+
+
+@pytest.mark.parametrize("cell", ['=HYPERLINK("x")', "+1", "-2+3", "@SUM(A1)", "\tx"])
+def test_csv_write_neutralises_formulas(cell: str) -> None:
+    out = docs.csv_write({"rows": [{"v": cell}]})
+    assert out["text"].splitlines()[1].strip('"').startswith("'")
+
+
+def test_csv_write_rows_and_columns() -> None:
+    out = docs.csv_write({"rows": [{"a": 1, "b": "x,y"}, {"a": 2}], "delimiter": ","})
+    assert out["text"] == 'a,b\r\n1,"x,y"\r\n2,\r\n'
+    lists = docs.csv_write({"rows": [[1, 2]], "columns": ["x", "y"], "delimiter": ";"})
+    assert lists["text"] == "x;y\r\n1;2\r\n"
+    with pytest.raises(ActionFailure, match="all objects"):
+        docs.csv_write({"rows": [{"a": 1}, [1]]})
+
+
+def test_xml_read_and_hostile_xml() -> None:
+    out = docs.xml_read({"text": '<order id="7"><item>a</item><item>b</item></order>'})
+    assert out == {"root": "order", "value": {"@id": "7", "item": ["a", "b"]}}
+    bomb = '<!DOCTYPE x [<!ENTITY a "a"><!ENTITY b "&a;&a;">]><x>&b;</x>'
+    with pytest.raises(ActionFailure, match="document type"):
+        docs.xml_read({"text": bomb})
+
+
+def _xlsx(
+    cells: str, *, shared: list[str] | None = None, extra: dict[str, bytes] | None = None
+) -> bytes:
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pkg = "http://schemas.openxmlformats.org/package/2006/relationships"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(
+            "xl/workbook.xml",
+            f'<workbook xmlns="{main}" xmlns:r="{rel}"><sheets>'
+            f'<sheet name="Daten" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        )
+        z.writestr(
+            "xl/_rels/workbook.xml.rels",
+            f'<Relationships xmlns="{pkg}"><Relationship Id="rId1" '
+            f'Target="worksheets/sheet1.xml" Type="x"/></Relationships>',
+        )
+        if shared is not None:
+            items = "".join(f"<si><t>{s}</t></si>" for s in shared)
+            z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{main}">{items}</sst>')
+        z.writestr(
+            "xl/worksheets/sheet1.xml",
+            f'<worksheet xmlns="{main}"><sheetData>{cells}</sheetData></worksheet>',
+        )
+        for name, raw in (extra or {}).items():
+            z.writestr(name, raw)
+    return buf.getvalue()
+
+
+def test_xlsx_read() -> None:
+    cells = (
+        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row>'
+        '<row r="2"><c r="A2"><v>42</v></c><c r="B2"><v>1.5</v></c>'
+        '<c r="C2" t="b"><v>1</v></c></row>'
+        '<row r="3"><c r="A3" t="inlineStr"><is><t>inline</t></is></c></row>'
+    )
+    out = docs.xlsx_read({"content": _b64(_xlsx(cells, shared=["Nr", "Ok"]))})
+    assert out["sheets"] == ["Daten"]
+    assert out["rows"] == [{"Nr": 42, "Ok": True}, {"Nr": "inline", "Ok": None}]
+    raw = docs.xlsx_read({"content": _b64(_xlsx(cells, shared=["Nr", "Ok"])), "header": False})
+    assert raw["rows"][1] == [42, 1.5, True]
+    with pytest.raises(ActionFailure, match="no sheet"):
+        docs.xlsx_read({"content": _b64(_xlsx(cells, shared=["a", "b"])), "sheet": "X"})
+
+
+def test_xlsx_zip_bomb_is_refused() -> None:
+    bomb = _xlsx("", extra={"xl/media/pad.bin": b"\0" * (5 * 1024 * 1024)})
+    with pytest.raises(ActionFailure, match="compression ratio"):
+        docs.xlsx_read({"content": _b64(bomb)})
+    with pytest.raises(ActionFailure, match="not an .xlsx"):
+        docs.xlsx_read({"content": _b64(b"PK-not-a-zip")})
+
+
+def _pdf(text: str) -> bytes:
+    """A minimal one-page PDF with ``text`` in Helvetica (built by hand)."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for n, body in enumerate(objects, 1):
+        offsets.append(out.tell())
+        out.write(f"{n} 0 obj\n".encode() + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode())
+    for off in offsets:
+        out.write(f"{off:010d} 00000 n \n".encode())
+    out.write(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    )
+    return out.getvalue()
+
+
+def test_pdf_text() -> None:
+    out = asyncio.run(docs.pdf_text({"content": _b64(_pdf("Rechnung 4711"))}))
+    assert out["page_count"] == 1
+    assert "Rechnung 4711" in out["pages"][0]
+    assert out["truncated"] is False
+
+
+def test_pdf_errors() -> None:
+    with pytest.raises(ActionFailure, match="not a PDF"):
+        asyncio.run(docs.pdf_text({"content": _b64(b"hello")}))
+    with pytest.raises(ActionFailure, match="not readable"):
+        asyncio.run(docs.pdf_text({"content": _b64(b"%PDF-1.4\ngarbage")}))
+    with pytest.raises(ActionFailure, match="max_pages"):
+        asyncio.run(docs.pdf_text({"content": _b64(_pdf("x")), "max_pages": 0}))
+
+
+def test_size_limit() -> None:
+    big = _b64(b"a" * (docs.CONTENT_MAX_BYTES + 1))
+    with pytest.raises(ActionFailure, match="size limit|larger"):
+        docs.csv_read({"content": big})
+
+
+@pytest.mark.parametrize(
+    ("action", "data", "invalid"),
+    [
+        ("csv_read", {"text": "a,b\n{n},2\n"}, {"text": 5}),
+        ("csv_write", {"rows": [{"a": "{n}"}]}, {"rows": "x"}),
+        ("xml_read", {"text": "<a>{n}</a>"}, {"text": "<a"}),
+        ("pdf_text", {"content": _b64(_pdf("p"))}, {"content": "!"}),
+    ],
+)
+def test_docs_passes_core(action: str, data: dict[str, Any], invalid: dict[str, Any]) -> None:
+    target = Target(action=action, input=data, invalid_input=invalid)
+
+    async def go() -> Any:
+        transport = httpx.ASGITransport(app=docs.create_app())
+        async with httpx.AsyncClient(transport=transport, base_url="http://provider") as http:
+            return await run_suite(http, target, ["core"])
+
+    report = asyncio.run(go())
+    assert report.passed, [r for r in report.results if not r.passed]

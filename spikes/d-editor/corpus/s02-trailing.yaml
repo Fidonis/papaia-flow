@@ -1,0 +1,13 @@
+apiVersion: flow.papaia/v1beta1 # trailing on apiVersion
+kind: Workflow   # trailing with extra spaces
+metadata:   # trailing on a map key
+  name: s02-trailing # trailing on name
+  folder: demo
+spec:
+  timeout: 2h # trailing on a duration
+  steps: # trailing on the sequence key
+    - id: a # trailing on the first key of an item
+      type: log@1
+      text: "a # not a comment, inside a quoted string"
+    - id: b
+      type: log@1 # trailing on type

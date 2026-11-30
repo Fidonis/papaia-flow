@@ -1,0 +1,182 @@
+format: flow.regression/1
+cases:
+  - name: a PDF invoice of a known supplier is entered once
+    trigger: mail-in
+    event:
+      id: mail-0001
+      data:
+        message_id: "<inv-0001@example.invalid>"
+        ref: "imap:7:101:INBOX"
+        from: billing@supplier.example
+        subject: "Invoice 2026-118"
+        auto_submitted: false
+        attachments:
+          - {name: invoice-2026-118.pdf, content_type: application/pdf, index: 0, size: 9}
+    results:
+      fetch:
+        output:
+          artifact:
+            ref: art_00000000000000000000000000000001
+            sha256: "sha256:0"
+            size: 9
+            media_type: application/pdf
+          name: invoice.pdf
+          content_type: application/pdf
+      text: {output: {pages: [{text: "Invoice 2026-118"}], page_count: 1, truncated: false}}
+      fields:
+        output: {vat_id: DE000000000, invoice_no: "2026-118", invoice_date: "2026-11-12", total: 1190.0, currency: EUR}
+      supplier: {output: {rows: [{id: 42}], row_count: 1, truncated: false}}
+      enter: {output: {row_count: 1}}
+    expect:
+      steps:
+        - "each[0]/invoice/fetch"
+        - "each[0]/invoice/text"
+        - "each[0]/invoice/fields"
+        - "each[0]/invoice/supplier"
+        - "each[0]/invoice/enter"
+      outcome: succeeded
+  - name: an invoice sent a second time is not entered again and accounting is told
+    trigger: mail-in
+    event:
+      id: mail-0002
+      data:
+        message_id: "<inv-0002@example.invalid>"
+        ref: "imap:7:102:INBOX"
+        from: billing@supplier.example
+        subject: "Reminder: invoice 2026-118"
+        auto_submitted: false
+        attachments:
+          - {name: invoice-2026-118.pdf, content_type: application/pdf, index: 0, size: 9}
+    results:
+      fetch:
+        output:
+          artifact:
+            ref: art_00000000000000000000000000000001
+            sha256: "sha256:0"
+            size: 9
+            media_type: application/pdf
+          name: invoice.pdf
+          content_type: application/pdf
+      text: {output: {pages: [{text: "Invoice 2026-118"}], page_count: 1, truncated: false}}
+      fields:
+        output: {vat_id: DE000000000, invoice_no: "2026-118", invoice_date: "2026-11-12", total: 1190.0, currency: EUR}
+      supplier: {output: {rows: [{id: 42}], row_count: 1, truncated: false}}
+      enter: {output: {row_count: 0}}
+      duplicate: {output: {}}
+    expect:
+      steps:
+        - "each[0]/invoice/fetch"
+        - "each[0]/invoice/text"
+        - "each[0]/invoice/fields"
+        - "each[0]/invoice/supplier"
+        - "each[0]/invoice/enter"
+        - "each[0]/invoice/duplicate"
+      outcome: succeeded
+  - name: an unknown supplier goes to manual entry, the second PDF is entered and other files are skipped
+    trigger: mail-in
+    event:
+      id: mail-0003
+      data:
+        message_id: "<inv-0003@example.invalid>"
+        ref: "imap:7:103:INBOX"
+        from: office@other.example
+        subject: "Two invoices"
+        auto_submitted: false
+        attachments:
+          - {name: invoice-a.pdf, content_type: application/pdf, index: 0, size: 9}
+          - {name: logo.png, content_type: image/png, index: 1, size: 9}
+          - {name: invoice-b.pdf, content_type: application/pdf, index: 2, size: 9}
+    results:
+      fetch:
+        - output:
+            artifact:
+              ref: art_00000000000000000000000000000001
+              sha256: "sha256:0"
+              size: 9
+              media_type: application/pdf
+            name: invoice.pdf
+            content_type: application/pdf
+        - output:
+            artifact:
+              ref: art_00000000000000000000000000000001
+              sha256: "sha256:0"
+              size: 9
+              media_type: application/pdf
+            name: invoice.pdf
+            content_type: application/pdf
+      text:
+        - {output: {pages: [{text: "Invoice A"}], page_count: 1, truncated: false}}
+        - {output: {pages: [{text: "Invoice B"}], page_count: 1, truncated: false}}
+      fields:
+        - output: {vat_id: DE111111111, invoice_no: A-7, invoice_date: "2026-11-10", total: 80.5, currency: EUR}
+        - output: {vat_id: DE000000000, invoice_no: B-9, invoice_date: "2026-11-11", total: 230.0, currency: EUR}
+      supplier:
+        - {output: {rows: [], row_count: 0, truncated: false}}
+        - {output: {rows: [{id: 42}], row_count: 1, truncated: false}}
+      manual: {output: {}}
+      enter: {output: {row_count: 1}}
+    expect:
+      steps:
+        - "each[0]/invoice/fetch"
+        - "each[0]/invoice/text"
+        - "each[0]/invoice/fields"
+        - "each[0]/invoice/supplier"
+        - "each[0]/invoice/catch/manual"
+        - "each[2]/invoice/fetch"
+        - "each[2]/invoice/text"
+        - "each[2]/invoice/fields"
+        - "each[2]/invoice/supplier"
+        - "each[2]/invoice/enter"
+      outcome: succeeded
+  - name: a PDF the extraction tool cannot read goes to manual entry
+    trigger: mail-in
+    event:
+      id: mail-0004
+      data:
+        message_id: "<inv-0004@example.invalid>"
+        ref: "imap:7:104:INBOX"
+        from: billing@supplier.example
+        subject: "Scan"
+        auto_submitted: false
+        attachments:
+          - {name: scan.pdf, content_type: application/pdf, index: 0, size: 9}
+    results:
+      fetch:
+        output:
+          artifact:
+            ref: art_00000000000000000000000000000001
+            sha256: "sha256:0"
+            size: 9
+            media_type: application/pdf
+          name: invoice.pdf
+          content_type: application/pdf
+      text: {output: {pages: [{text: ""}], page_count: 1, truncated: false}}
+      fields: {status: failed, error: {class: permanent, detail: "no invoice fields found"}}
+      manual: {output: {}}
+    expect:
+      steps: ["each[0]/invoice/fetch", "each[0]/invoice/text", "each[0]/invoice/fields", "each[0]/invoice/catch/manual"]
+      outcome: succeeded
+  - name: an automatic reply starts no run
+    trigger: mail-in
+    event:
+      id: mail-0005
+      data:
+        message_id: "<auto-0005@example.invalid>"
+        ref: "imap:7:105:INBOX"
+        from: billing@supplier.example
+        subject: "Out of office"
+        auto_submitted: true
+        attachments: []
+    expect: {started: false}
+  - name: a mail without attachments starts no run
+    trigger: mail-in
+    event:
+      id: mail-0006
+      data:
+        message_id: "<plain-0006@example.invalid>"
+        ref: "imap:7:106:INBOX"
+        from: billing@supplier.example
+        subject: "Question"
+        auto_submitted: false
+        attachments: []
+    expect: {started: false}

@@ -1,0 +1,154 @@
+import { useEffect, useState, type ReactElement } from "react";
+import { classes, type Language } from "@papaia/kit";
+import { text } from "./i18n";
+import { Alert, Message } from "./kit";
+import { SubmitDialog } from "./SubmitDialogLazy";
+import { reasonText, rejectedLine, waitingLine } from "./submitText";
+import type { Latest, Preview, Reason, SubmitApi } from "./submitApi";
+
+// The actions of a draft in the editor (FL-06, FLO-07-A1, FLO-07-A5):
+// "Testen" and the primary action "Zur Prüfung einreichen", which reads
+// "Neu einreichen" after a rejection while the band "Abgelehnt von … am …"
+// stays. Unsaved changes are saved first. When flow-api says the draft may
+// not be submitted the action stays focusable but disabled (aria-disabled)
+// and names the reason beside it and as its description. The waiting status
+// is announced in a live region. The editor shows all of it at the end of
+// its toolbar, the reason beside the action; a band takes a line of its own.
+
+export interface EditorSubmitProps {
+  readonly lang: Language;
+  readonly csrf: string;
+  readonly workflow: string;
+  readonly api: SubmitApi;
+  /** The definition as the editor holds it now. */
+  readonly current: () => string;
+  /** Saves what is pending; true when the stored draft is the current one. */
+  readonly prepare: () => Promise<boolean>;
+  /** Counts the saves; every save asks flow-api again. */
+  readonly saves: number;
+  /** A reason the editor already knows (open problems of the draft). */
+  readonly blocked: Reason | null;
+}
+
+const REASON_ID = "submit-reason";
+
+export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, saves, blocked }: EditorSubmitProps): ReactElement {
+  const [preview, setPreview] = useState<Preview | null | undefined>(undefined);
+  const [latest, setLatest] = useState<Latest | null>(null);
+  const [asking, setAsking] = useState<{ readonly definition: string; readonly preview: Preview } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    if (saves > 0) {
+      void api.preview(current(), csrf).then((found) => {
+        if (live) {
+          setPreview(found);
+        }
+      });
+    }
+    return () => {
+      live = false;
+    };
+    // `current` changes with every render; the saves decide when to ask again.
+  }, [api, csrf, saves]);
+  useEffect(() => {
+    let live = true;
+    void api.latest(workflow).then((found) => {
+      if (live) {
+        setLatest(found);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, workflow]);
+
+  const reason: Reason | null =
+    saves === 0
+      ? "definition_invalid"
+      : (blocked ??
+        (preview !== undefined && preview !== null && !preview.allowed && preview.reason !== "deputy_missing" ? preview.reason : null));
+  const rejected = latest !== null && latest.state === "rejected";
+  const waiting = latest !== null && latest.state === "submitted";
+
+  const open = async () => {
+    if (reason !== null || busy) {
+      return;
+    }
+    setBusy(true);
+    setUnreachable(false);
+    const saved = await prepare();
+    if (!saved) {
+      setBusy(false);
+      return;
+    }
+    const definition = current();
+    const found = await api.preview(definition, csrf);
+    setBusy(false);
+    setPreview(found);
+    if (found === null) {
+      setUnreachable(true);
+    } else if (found.allowed || found.reason === "deputy_missing") {
+      setAsking({ definition, preview: found });
+    }
+  };
+
+  return (
+    <div className="flow-editor-submit">
+      {rejected && (
+        <div className="flow-editor-submit-band">
+          <Alert tone="warning">
+            <Message>
+              {rejectedLine(lang, latest)}
+              {latest.rejectReason !== null && latest.rejectReason !== "" && ` ${text(lang, "review.reason")} ${latest.rejectReason}`}
+            </Message>
+          </Alert>
+        </div>
+      )}
+      <div className={classes.formActions}>
+        <a className={classes.btn} data-pk-variant="secondary" href={`/workflows/${workflow}/test`}>
+          {text(lang, "submit.test")}
+        </a>
+        <button
+          type="button"
+          className={classes.btn}
+          data-pk-variant="primary"
+          aria-disabled={reason !== null || busy ? true : undefined}
+          aria-describedby={reason !== null ? REASON_ID : undefined}
+          onClick={() => void open()}
+        >
+          {text(lang, rejected ? "submit.again" : "submit.action")}
+        </button>
+      </div>
+      {reason !== null && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
+      {unreachable && (
+        <div className="flow-editor-submit-band">
+          <Alert tone="error">
+            <Message>{text(lang, "unreachable.text")}</Message>
+          </Alert>
+        </div>
+      )}
+      <p role="status" aria-live="polite">
+        {waiting ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
+      </p>
+      {asking !== null && (
+        <SubmitDialog
+          lang={lang}
+          csrf={csrf}
+          name={workflow}
+          definition={asking.definition}
+          preview={asking.preview}
+          api={api}
+          onCancel={() => setAsking(null)}
+          onDone={(done) => {
+            setAsking(null);
+            setLatest({ id: done.id, state: done.state, createdAt: done.createdAt, slots: done.slots, rejectedBy: null, rejectedAt: null, rejectReason: null });
+            setPreview({ ...asking.preview, allowed: false, reason: "already_in_review" });
+          }}
+        />
+      )}
+    </div>
+  );
+}

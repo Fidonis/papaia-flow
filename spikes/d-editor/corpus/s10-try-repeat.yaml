@@ -1,0 +1,24 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s10-try-repeat, folder: demo}
+spec:
+  steps:
+    - id: guarded
+      type: try@1
+      steps:
+        - id: call
+          type: http/get@1
+          connection: api
+          retry: {max_attempts: 3, backoff: exponential} # three attempts
+      catch:
+        # on any error, notify
+        - {id: warn, type: notify@1, to: {roles: [ops]}, text: "call failed"}
+    - id: poll
+      type: repeat@1
+      until: "${steps.check.output.ready}"
+      max: 10
+      steps:
+        - {id: check, type: http/get@1, connection: api}
+
+
+# two blank lines above this comment

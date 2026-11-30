@@ -1,0 +1,479 @@
+{
+  "realm": "flow-dev",
+  "displayName": "papaia Flow (development)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "flow-user",
+        "description": "Start released workflows, own runs and tasks"
+      },
+      {
+        "name": "flow-author",
+        "description": "Drafts, test runs, request approval"
+      },
+      {
+        "name": "flow-reviewer",
+        "description": "Approve releases of other authors and provider registrations"
+      },
+      {
+        "name": "flow-operator",
+        "description": "Triggers, cancel, retry, metadata, kill switch; no payload"
+      },
+      {
+        "name": "flow-auditor",
+        "description": "Audit, simulation, reports, approval records"
+      },
+      {
+        "name": "flow-admin",
+        "description": "Folders, bindings, connections, service identities, providers, policies"
+      },
+      {
+        "name": "flow-breakglass",
+        "description": "Emergency rights per SE-27; named persons only"
+      },
+      {
+        "name": "flow-deployer",
+        "description": "Submit drafts and approval proposals; CI service accounts only"
+      },
+      {
+        "name": "flow-service-identity",
+        "description": "Marker role of workflow service identities"
+      },
+      {
+        "name": "offline_access",
+        "description": "Offline sessions"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "UMA"
+      },
+      {
+        "name": "default-roles-flow-dev",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "offline_access",
+            "uma_authorization"
+          ]
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-flow-dev"
+  },
+  "groups": [
+    {
+      "name": "flow",
+      "subGroups": [
+        {
+          "name": "finance"
+        },
+        {
+          "name": "operations"
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ulla.user",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "ulla.user@example.org",
+      "firstName": "Ulla",
+      "lastName": "User",
+      "id": "9facc201-1d3c-55ed-a9ab-3423b2d5c7b2",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-user"
+      ],
+      "groups": [
+        "/flow/finance"
+      ]
+    },
+    {
+      "username": "anna.author",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "anna.author@example.org",
+      "firstName": "Anna",
+      "lastName": "Author",
+      "id": "23460d88-c95e-5126-9cf3-d6face5cb827",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-user",
+        "flow-author"
+      ],
+      "groups": [
+        "/flow/finance"
+      ]
+    },
+    {
+      "username": "arne.author",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "arne.author@example.org",
+      "firstName": "Arne",
+      "lastName": "Author",
+      "id": "8eda1ebc-7ed3-59e8-96aa-4fd4cc1592c1",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-user",
+        "flow-author"
+      ],
+      "groups": [
+        "/flow/finance"
+      ]
+    },
+    {
+      "username": "rita.reviewer",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "rita.reviewer@example.org",
+      "firstName": "Rita",
+      "lastName": "Reviewer",
+      "id": "07393cc6-377c-582d-8ba3-a71e67a79901",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-user",
+        "flow-reviewer"
+      ],
+      "groups": [
+        "/flow/finance"
+      ]
+    },
+    {
+      "username": "otto.operator",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "otto.operator@example.org",
+      "firstName": "Otto",
+      "lastName": "Operator",
+      "id": "8bd2abce-1889-5cbd-87a7-0526fc76a17e",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-operator"
+      ],
+      "groups": [
+        "/flow/operations"
+      ]
+    },
+    {
+      "username": "aude.auditor",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "aude.auditor@example.org",
+      "firstName": "Aude",
+      "lastName": "Auditor",
+      "id": "47e5a145-783e-5282-bb2b-c6491a3a29d7",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-auditor"
+      ],
+      "groups": []
+    },
+    {
+      "username": "adam.admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "adam.admin@example.org",
+      "firstName": "Adam",
+      "lastName": "Admin",
+      "id": "b30c1c4e-6af9-5c2f-87af-7672ef1f47b9",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-user",
+        "flow-admin"
+      ],
+      "groups": [
+        "/flow/operations"
+      ]
+    },
+    {
+      "username": "bert.breakglass",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bert.breakglass@example.org",
+      "firstName": "Bert",
+      "lastName": "Breakglass",
+      "id": "394e0372-fd84-5663-a992-fc633df6bbb8",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-breakglass"
+      ],
+      "groups": []
+    },
+    {
+      "username": "dora.dataowner",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "dora.dataowner@example.org",
+      "firstName": "Dora",
+      "lastName": "Dataowner",
+      "id": "f76c795a-f617-59c1-8bc9-8e833db2c1f9",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${FLOW_DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-user",
+        "flow-reviewer"
+      ],
+      "groups": [
+        "/flow/finance"
+      ]
+    },
+    {
+      "username": "service-account-flow-deployer-ci",
+      "enabled": true,
+      "serviceAccountClientId": "flow-deployer-ci",
+      "realmRoles": [
+        "default-roles-flow-dev",
+        "flow-deployer"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "flow",
+      "name": "papaia Flow",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FLOW_DEV_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "person_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "id",
+            "claim.name": "person_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "kc_groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "kc_groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience flow",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "flow",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "flow-dev-cli",
+      "name": "papaia Flow dev CLI (synthetic users only)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "person_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "id",
+            "claim.name": "person_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "kc_groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "kc_groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience flow",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "flow",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "mcp-flow",
+      "name": "papaia Flow MCP surface",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FLOW_DEV_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "bearerOnly": false,
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "flow-deployer-ci",
+      "name": "CI deployer (synthetic)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FLOW_DEV_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience flow",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "flow",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "client_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.session.note": "client_id",
+            "claim.name": "client_id",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}], \"groups\": []}"
+          ]
+        }
+      }
+    ]
+  }
+}

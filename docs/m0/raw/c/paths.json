@@ -1,0 +1,1243 @@
+{
+ "cel-expr-python": {
+  "syntax_tree": true,
+  "r1_x1_matched": 31,
+  "r1_x1_total": 31,
+  "extra_matched": 3,
+  "rows": [
+   {
+    "group": "R1",
+    "where": "spec.concurrency.key",
+    "expr": "trigger.data.thread_id",
+    "expected": [
+     "trigger.data.thread_id"
+    ],
+    "got": [
+     "trigger.data.thread_id"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "triggers.mail-in.when",
+    "expr": "!trigger.data.auto_submitted",
+    "expected": [
+     "trigger.data.auto_submitted"
+    ],
+    "got": [
+     "trigger.data.auto_submitted"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.model",
+    "expr": "env.default_model",
+    "expected": [],
+    "got": [],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.input.subject",
+    "expr": "trigger.data.subject",
+    "expected": [
+     "trigger.data.subject"
+    ],
+    "got": [
+     "trigger.data.subject"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.input.body",
+    "expr": "trigger.data.text",
+    "expected": [
+     "trigger.data.text"
+    ],
+    "got": [
+     "trigger.data.text"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.route.cases[0].when",
+    "expr": "steps.classify.output.intent == 'spam'",
+    "expected": [
+     "steps.classify.output.intent"
+    ],
+    "got": [
+     "steps.classify.output.intent"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.archive.input.message",
+    "expr": "trigger.data.ref",
+    "expected": [
+     "trigger.data.ref"
+    ],
+    "got": [
+     "trigger.data.ref"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.locate.input.need",
+    "expr": "steps.classify.output.need",
+    "expected": [
+     "steps.classify.output.need"
+    ],
+    "got": [
+     "steps.classify.output.need"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.when",
+    "expr": "size(steps.locate.output.sources) > 0",
+    "expected": [
+     "steps.locate.output.sources"
+    ],
+    "got": [
+     "steps.locate.output.sources"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.server",
+    "expr": "steps.locate.output.sources[0].access[0].target",
+    "expected": [
+     "steps.locate.output.sources[0].access[0].target"
+    ],
+    "got": [
+     "steps.locate.output.sources[0].access[0].target"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.tool",
+    "expr": "steps.locate.output.sources[0].access[0].key_tools[0]",
+    "expected": [
+     "steps.locate.output.sources[0].access[0].key_tools[0]"
+    ],
+    "got": [
+     "steps.locate.output.sources[0].access[0].key_tools[0]"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.draft.input.context",
+    "expr": "steps.lookup.output",
+    "expected": [
+     "steps.lookup.output"
+    ],
+    "got": [
+     "steps.lookup.output"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.release.title",
+    "expr": "trigger.data.from",
+    "expected": [
+     "trigger.data.from"
+    ],
+    "got": [
+     "trigger.data.from"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.release.form.initial.draft",
+    "expr": "steps.draft.output.text",
+    "expected": [
+     "steps.draft.output.text"
+    ],
+    "got": [
+     "steps.draft.output.text"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.when",
+    "expr": "steps.release.output.decision == 'approved'",
+    "expected": [
+     "steps.release.output.decision"
+    ],
+    "got": [
+     "steps.release.output.decision"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.input.in_reply_to",
+    "expr": "trigger.data.message_id",
+    "expected": [
+     "trigger.data.message_id"
+    ],
+    "got": [
+     "trigger.data.message_id"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.input.body",
+    "expr": "steps.release.output.form.draft",
+    "expected": [
+     "steps.release.output.form.draft"
+    ],
+    "got": [
+     "steps.release.output.form.draft"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.when",
+    "expr": "has(steps.lookup.output)",
+    "expected": [
+     "steps.lookup.output"
+    ],
+    "got": [
+     "steps.lookup.output"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.input.source_id",
+    "expr": "steps.locate.output.sources[0].id",
+    "expected": [
+     "steps.locate.output.sources[0].id"
+    ],
+    "got": [
+     "steps.locate.output.sources[0].id"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.input.outcome",
+    "expr": "steps.release.output.decision == 'approved' ? 'answered' : 'partial'",
+    "expected": [
+     "steps.release.output.decision"
+    ],
+    "got": [
+     "steps.release.output.decision"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "triggers.alarm.when",
+    "expr": "trigger.data.value == true && trigger.data.status == 'Good'",
+    "expected": [
+     "trigger.data.status",
+     "trigger.data.value"
+    ],
+    "got": [
+     "trigger.data.status",
+     "trigger.data.value"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.machine.input.params.n",
+    "expr": "trigger.subject",
+    "expected": [
+     "trigger.subject"
+    ],
+    "got": [
+     "trigger.subject"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.raised_at",
+    "expr": "trigger.time",
+    "expected": [
+     "trigger.time"
+    ],
+    "got": [
+     "trigger.time"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.key",
+    "expr": "trigger.id",
+    "expected": [
+     "trigger.id"
+    ],
+    "got": [
+     "trigger.id"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.machine_id",
+    "expr": "steps.machine.output.rows[0].id",
+    "expected": [
+     "steps.machine.output.rows[0].id"
+    ],
+    "got": [
+     "steps.machine.output.rows[0].id"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.hits",
+    "expr": "size(steps.machine.output.rows)",
+    "expected": [
+     "steps.machine.output.rows"
+    ],
+    "got": [
+     "steps.machine.output.rows"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.rules[0]",
+    "expr": "timestamp(input.raised_at) > now - duration('1h')",
+    "expected": [],
+    "got": [],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.m",
+    "expr": "steps.gate.output.machine_id",
+    "expected": [
+     "steps.gate.output.machine_id"
+    ],
+    "got": [
+     "steps.gate.output.machine_id"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.t",
+    "expr": "steps.gate.output.raised_at",
+    "expected": [
+     "steps.gate.output.raised_at"
+    ],
+    "got": [
+     "steps.gate.output.raised_at"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.k",
+    "expr": "steps.gate.output.key",
+    "expected": [
+     "steps.gate.output.key"
+    ],
+    "got": [
+     "steps.gate.output.key"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.tell.text",
+    "expr": "steps.ticket.output.rowcount > 0 ? 'angelegt' : 'vorhanden'",
+    "expected": [
+     "steps.ticket.output.rowcount"
+    ],
+    "got": [
+     "steps.ticket.output.rowcount"
+    ],
+    "match": true
+   },
+   {
+    "group": "extra",
+    "where": "map-index",
+    "expr": "trigger.data['subject'] + steps.a.output.x",
+    "expected": [
+     "steps.a.output.x",
+     "trigger.data.subject"
+    ],
+    "got": [
+     "steps.a.output.x",
+     "trigger.data.subject"
+    ],
+    "match": true
+   },
+   {
+    "group": "extra",
+    "where": "dynamic-index",
+    "expr": "steps.a.output.rows[trigger.data.n].id",
+    "expected": [
+     "steps.a.output.rows",
+     "trigger.data.n"
+    ],
+    "got": [
+     "steps.a.output.rows",
+     "trigger.data.n"
+    ],
+    "match": true
+   },
+   {
+    "group": "extra",
+    "where": "comprehension",
+    "expr": "steps.a.output.rows.all(r, r.id > 0)",
+    "expected": [
+     "steps.a.output.rows"
+    ],
+    "got": [
+     "steps.a.output.rows"
+    ],
+    "match": true
+   }
+  ]
+ },
+ "cel-python": {
+  "syntax_tree": true,
+  "r1_x1_matched": 31,
+  "r1_x1_total": 31,
+  "extra_matched": 3,
+  "rows": [
+   {
+    "group": "R1",
+    "where": "spec.concurrency.key",
+    "expr": "trigger.data.thread_id",
+    "expected": [
+     "trigger.data.thread_id"
+    ],
+    "got": [
+     "trigger.data.thread_id"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "triggers.mail-in.when",
+    "expr": "!trigger.data.auto_submitted",
+    "expected": [
+     "trigger.data.auto_submitted"
+    ],
+    "got": [
+     "trigger.data.auto_submitted"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.model",
+    "expr": "env.default_model",
+    "expected": [],
+    "got": [],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.input.subject",
+    "expr": "trigger.data.subject",
+    "expected": [
+     "trigger.data.subject"
+    ],
+    "got": [
+     "trigger.data.subject"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.input.body",
+    "expr": "trigger.data.text",
+    "expected": [
+     "trigger.data.text"
+    ],
+    "got": [
+     "trigger.data.text"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.route.cases[0].when",
+    "expr": "steps.classify.output.intent == 'spam'",
+    "expected": [
+     "steps.classify.output.intent"
+    ],
+    "got": [
+     "steps.classify.output.intent"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.archive.input.message",
+    "expr": "trigger.data.ref",
+    "expected": [
+     "trigger.data.ref"
+    ],
+    "got": [
+     "trigger.data.ref"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.locate.input.need",
+    "expr": "steps.classify.output.need",
+    "expected": [
+     "steps.classify.output.need"
+    ],
+    "got": [
+     "steps.classify.output.need"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.when",
+    "expr": "size(steps.locate.output.sources) > 0",
+    "expected": [
+     "steps.locate.output.sources"
+    ],
+    "got": [
+     "steps.locate.output.sources"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.server",
+    "expr": "steps.locate.output.sources[0].access[0].target",
+    "expected": [
+     "steps.locate.output.sources[0].access[0].target"
+    ],
+    "got": [
+     "steps.locate.output.sources[0].access[0].target"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.tool",
+    "expr": "steps.locate.output.sources[0].access[0].key_tools[0]",
+    "expected": [
+     "steps.locate.output.sources[0].access[0].key_tools[0]"
+    ],
+    "got": [
+     "steps.locate.output.sources[0].access[0].key_tools[0]"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.draft.input.context",
+    "expr": "steps.lookup.output",
+    "expected": [
+     "steps.lookup.output"
+    ],
+    "got": [
+     "steps.lookup.output"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.release.title",
+    "expr": "trigger.data.from",
+    "expected": [
+     "trigger.data.from"
+    ],
+    "got": [
+     "trigger.data.from"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.release.form.initial.draft",
+    "expr": "steps.draft.output.text",
+    "expected": [
+     "steps.draft.output.text"
+    ],
+    "got": [
+     "steps.draft.output.text"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.when",
+    "expr": "steps.release.output.decision == 'approved'",
+    "expected": [
+     "steps.release.output.decision"
+    ],
+    "got": [
+     "steps.release.output.decision"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.input.in_reply_to",
+    "expr": "trigger.data.message_id",
+    "expected": [
+     "trigger.data.message_id"
+    ],
+    "got": [
+     "trigger.data.message_id"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.input.body",
+    "expr": "steps.release.output.form.draft",
+    "expected": [
+     "steps.release.output.form.draft"
+    ],
+    "got": [
+     "steps.release.output.form.draft"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.when",
+    "expr": "has(steps.lookup.output)",
+    "expected": [
+     "steps.lookup.output"
+    ],
+    "got": [
+     "steps.lookup.output"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.input.source_id",
+    "expr": "steps.locate.output.sources[0].id",
+    "expected": [
+     "steps.locate.output.sources[0].id"
+    ],
+    "got": [
+     "steps.locate.output.sources[0].id"
+    ],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.input.outcome",
+    "expr": "steps.release.output.decision == 'approved' ? 'answered' : 'partial'",
+    "expected": [
+     "steps.release.output.decision"
+    ],
+    "got": [
+     "steps.release.output.decision"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "triggers.alarm.when",
+    "expr": "trigger.data.value == true && trigger.data.status == 'Good'",
+    "expected": [
+     "trigger.data.status",
+     "trigger.data.value"
+    ],
+    "got": [
+     "trigger.data.status",
+     "trigger.data.value"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.machine.input.params.n",
+    "expr": "trigger.subject",
+    "expected": [
+     "trigger.subject"
+    ],
+    "got": [
+     "trigger.subject"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.raised_at",
+    "expr": "trigger.time",
+    "expected": [
+     "trigger.time"
+    ],
+    "got": [
+     "trigger.time"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.key",
+    "expr": "trigger.id",
+    "expected": [
+     "trigger.id"
+    ],
+    "got": [
+     "trigger.id"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.machine_id",
+    "expr": "steps.machine.output.rows[0].id",
+    "expected": [
+     "steps.machine.output.rows[0].id"
+    ],
+    "got": [
+     "steps.machine.output.rows[0].id"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.hits",
+    "expr": "size(steps.machine.output.rows)",
+    "expected": [
+     "steps.machine.output.rows"
+    ],
+    "got": [
+     "steps.machine.output.rows"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.rules[0]",
+    "expr": "timestamp(input.raised_at) > now - duration('1h')",
+    "expected": [],
+    "got": [],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.m",
+    "expr": "steps.gate.output.machine_id",
+    "expected": [
+     "steps.gate.output.machine_id"
+    ],
+    "got": [
+     "steps.gate.output.machine_id"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.t",
+    "expr": "steps.gate.output.raised_at",
+    "expected": [
+     "steps.gate.output.raised_at"
+    ],
+    "got": [
+     "steps.gate.output.raised_at"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.k",
+    "expr": "steps.gate.output.key",
+    "expected": [
+     "steps.gate.output.key"
+    ],
+    "got": [
+     "steps.gate.output.key"
+    ],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.tell.text",
+    "expr": "steps.ticket.output.rowcount > 0 ? 'angelegt' : 'vorhanden'",
+    "expected": [
+     "steps.ticket.output.rowcount"
+    ],
+    "got": [
+     "steps.ticket.output.rowcount"
+    ],
+    "match": true
+   },
+   {
+    "group": "extra",
+    "where": "map-index",
+    "expr": "trigger.data['subject'] + steps.a.output.x",
+    "expected": [
+     "steps.a.output.x",
+     "trigger.data.subject"
+    ],
+    "got": [
+     "steps.a.output.x",
+     "trigger.data.subject"
+    ],
+    "match": true
+   },
+   {
+    "group": "extra",
+    "where": "dynamic-index",
+    "expr": "steps.a.output.rows[trigger.data.n].id",
+    "expected": [
+     "steps.a.output.rows",
+     "trigger.data.n"
+    ],
+    "got": [
+     "steps.a.output.rows",
+     "trigger.data.n"
+    ],
+    "match": true
+   },
+   {
+    "group": "extra",
+    "where": "comprehension",
+    "expr": "steps.a.output.rows.all(r, r.id > 0)",
+    "expected": [
+     "steps.a.output.rows"
+    ],
+    "got": [
+     "steps.a.output.rows"
+    ],
+    "match": true
+   }
+  ]
+ },
+ "common-expression-language": {
+  "syntax_tree": false,
+  "r1_x1_matched": 2,
+  "r1_x1_total": 31,
+  "extra_matched": 0,
+  "rows": [
+   {
+    "group": "R1",
+    "where": "spec.concurrency.key",
+    "expr": "trigger.data.thread_id",
+    "expected": [
+     "trigger.data.thread_id"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "triggers.mail-in.when",
+    "expr": "!trigger.data.auto_submitted",
+    "expected": [
+     "trigger.data.auto_submitted"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.model",
+    "expr": "env.default_model",
+    "expected": [],
+    "got": [],
+    "match": true
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.input.subject",
+    "expr": "trigger.data.subject",
+    "expected": [
+     "trigger.data.subject"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.classify.input.body",
+    "expr": "trigger.data.text",
+    "expected": [
+     "trigger.data.text"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.route.cases[0].when",
+    "expr": "steps.classify.output.intent == 'spam'",
+    "expected": [
+     "steps.classify.output.intent"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.archive.input.message",
+    "expr": "trigger.data.ref",
+    "expected": [
+     "trigger.data.ref"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.locate.input.need",
+    "expr": "steps.classify.output.need",
+    "expected": [
+     "steps.classify.output.need"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.when",
+    "expr": "size(steps.locate.output.sources) > 0",
+    "expected": [
+     "steps.locate.output.sources"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.server",
+    "expr": "steps.locate.output.sources[0].access[0].target",
+    "expected": [
+     "steps.locate.output.sources[0].access[0].target"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.lookup.tool",
+    "expr": "steps.locate.output.sources[0].access[0].key_tools[0]",
+    "expected": [
+     "steps.locate.output.sources[0].access[0].key_tools[0]"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.draft.input.context",
+    "expr": "steps.lookup.output",
+    "expected": [
+     "steps.lookup.output"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.release.title",
+    "expr": "trigger.data.from",
+    "expected": [
+     "trigger.data.from"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.release.form.initial.draft",
+    "expr": "steps.draft.output.text",
+    "expected": [
+     "steps.draft.output.text"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.when",
+    "expr": "steps.release.output.decision == 'approved'",
+    "expected": [
+     "steps.release.output.decision"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.input.in_reply_to",
+    "expr": "trigger.data.message_id",
+    "expected": [
+     "trigger.data.message_id"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.send.input.body",
+    "expr": "steps.release.output.form.draft",
+    "expected": [
+     "steps.release.output.form.draft"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.when",
+    "expr": "has(steps.lookup.output)",
+    "expected": [
+     "steps.lookup.output"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.input.source_id",
+    "expr": "steps.locate.output.sources[0].id",
+    "expected": [
+     "steps.locate.output.sources[0].id"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "R1",
+    "where": "steps.feedback.input.outcome",
+    "expr": "steps.release.output.decision == 'approved' ? 'answered' : 'partial'",
+    "expected": [
+     "steps.release.output.decision"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "triggers.alarm.when",
+    "expr": "trigger.data.value == true && trigger.data.status == 'Good'",
+    "expected": [
+     "trigger.data.status",
+     "trigger.data.value"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.machine.input.params.n",
+    "expr": "trigger.subject",
+    "expected": [
+     "trigger.subject"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.raised_at",
+    "expr": "trigger.time",
+    "expected": [
+     "trigger.time"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.key",
+    "expr": "trigger.id",
+    "expected": [
+     "trigger.id"
+    ],
+    "got": [
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.machine_id",
+    "expr": "steps.machine.output.rows[0].id",
+    "expected": [
+     "steps.machine.output.rows[0].id"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.input.hits",
+    "expr": "size(steps.machine.output.rows)",
+    "expected": [
+     "steps.machine.output.rows"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.gate.rules[0]",
+    "expr": "timestamp(input.raised_at) > now - duration('1h')",
+    "expected": [],
+    "got": [],
+    "match": true
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.m",
+    "expr": "steps.gate.output.machine_id",
+    "expected": [
+     "steps.gate.output.machine_id"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.t",
+    "expr": "steps.gate.output.raised_at",
+    "expected": [
+     "steps.gate.output.raised_at"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.ticket.input.params.k",
+    "expr": "steps.gate.output.key",
+    "expected": [
+     "steps.gate.output.key"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "X1",
+    "where": "steps.tell.text",
+    "expr": "steps.ticket.output.rowcount > 0 ? 'angelegt' : 'vorhanden'",
+    "expected": [
+     "steps.ticket.output.rowcount"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   },
+   {
+    "group": "extra",
+    "where": "map-index",
+    "expr": "trigger.data['subject'] + steps.a.output.x",
+    "expected": [
+     "steps.a.output.x",
+     "trigger.data.subject"
+    ],
+    "got": [
+     "steps",
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "extra",
+    "where": "dynamic-index",
+    "expr": "steps.a.output.rows[trigger.data.n].id",
+    "expected": [
+     "steps.a.output.rows",
+     "trigger.data.n"
+    ],
+    "got": [
+     "steps",
+     "trigger"
+    ],
+    "match": false
+   },
+   {
+    "group": "extra",
+    "where": "comprehension",
+    "expr": "steps.a.output.rows.all(r, r.id > 0)",
+    "expected": [
+     "steps.a.output.rows"
+    ],
+    "got": [
+     "steps"
+    ],
+    "match": false
+   }
+  ]
+ }
+}

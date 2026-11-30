@@ -1,0 +1,48 @@
+# Prometheus of papaia Flow (OP-27, OP-76; ADR 0081).
+#
+# Same image, retention and token scheme as the platform's own Prometheus.
+# Each Flow process serves /metrics on port 9464 of its own metrics network,
+# which only this container shares; each has a bearer token of its own,
+# created by flow-pki-init. The series carry no person and no payload.
+# The shipped provider hosts keep exactly one network (B-04); this container
+# joins that network instead (ADR 0098). A provider answers the scrape
+# itself, so its jobs follow no redirect and are bounded in size.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/flow-prometheus/flow-slo.rules.yml
+
+scrape_configs:
+  - job_name: flow-control
+    static_configs: [{targets: ["flow-control:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-control.token}
+  - job_name: flow-api
+    static_configs: [{targets: ["flow-api:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-api.token}
+  - job_name: flow-ingress
+    static_configs: [{targets: ["flow-ingress:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-ingress.token}
+  - job_name: flow-worker
+    static_configs: [{targets: ["flow-worker:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-worker.token}
+  - job_name: flow-poller
+    static_configs: [{targets: ["flow-poller:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-poller.token}
+  - job_name: provider-files
+    static_configs: [{targets: ["provider-files:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-provider-files.token}
+    follow_redirects: false
+    sample_limit: 2000
+    label_limit: 10
+    label_value_length_limit: 200
+    body_size_limit: 1MB
+  - job_name: provider-schedule
+    static_configs: [{targets: ["provider-schedule:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-provider-schedule.token}
+    follow_redirects: false
+    sample_limit: 2000
+    label_limit: 10
+    label_value_length_limit: 200
+    body_size_limit: 1MB

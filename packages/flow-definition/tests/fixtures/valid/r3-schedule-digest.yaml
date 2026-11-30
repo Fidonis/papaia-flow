@@ -1,0 +1,39 @@
+# R3: weekly digest of open tickets, started by the schedule provider.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: weekly-ticket-digest
+  folder: operations
+  title: "Weekly digest of open tickets"
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-operations}
+  timeout: 1h
+  concurrency: {key: "weekly-digest", max: 1, on_conflict: queue}
+  triggers:
+    - id: every-monday
+      type: schedule/cron@1
+      config:
+        cron: "0 7 * * 1"
+        timezone: Europe/Berlin
+        catch_up: latest
+        business_days_only: true
+  steps:
+    - id: tickets
+      type: sql/query@1
+      connection: helpdesk-db
+      input:
+        statement: "SELECT id, title FROM tickets WHERE state = 'open'"
+        params: {}
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: summary
+      type: llm@1
+      title: Summarise
+      model: "${env.default_model}"
+      system: "Summarise the open tickets in five bullet points."
+      input: {rows: "${steps.tickets.output.rows}"}
+    - id: deliver
+      type: notify@1
+      when: "${size(steps.tickets.output.rows) > 0}"
+      to: {groups: [operations-lead]}
+      text: "Open tickets (${size(steps.tickets.output.rows)}): ${steps.summary.output.text}"

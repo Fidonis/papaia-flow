@@ -1,0 +1,61 @@
+format: flow.regression/1
+cases:
+  - name: the cost center owner releases the invoice in time
+    trigger: requested
+    event:
+      id: rel-0001
+      data: &invoice {invoice_id: INV-2026-0451, supplier: "Example Supplies", total: 1785.0, cost_center: "4100"}
+    results:
+      release: {output: {decision: approve, form: {}, decided_by: [owner-1]}}
+      pay: {output: {status: released}}
+    expect:
+      steps: [release, "route[0]/pay"]
+      outcome: succeeded
+  - name: after escalation the added department head releases the invoice
+    trigger: requested
+    event: {id: rel-0002, data: *invoice}
+    results:
+      release: {output: {decision: approve, form: {}, decided_by: [head-1]}}
+      pay: {output: {status: released}}
+    expect:
+      steps: [release, "route[0]/pay"]
+      outcome: succeeded
+  - name: the last escalation level rejects an overdue release and the invoice is blocked
+    trigger: requested
+    event: {id: rel-0003, data: *invoice}
+    results:
+      release: {output: {decision: reject, form: null, decided_by: []}}
+      overdue: {output: {status: blocked}}
+      tell-overdue: {output: {}}
+    expect:
+      steps: [release, "route[1]/overdue", "route[1]/tell-overdue"]
+      outcome: succeeded
+  - name: a rejection with a reason blocks the invoice and tells accounting
+    trigger: requested
+    event: {id: rel-0004, data: *invoice}
+    results:
+      release: {output: {decision: reject, form: {reason: "Goods not received"}, decided_by: [owner-1]}}
+      held: {output: {status: blocked}}
+      tell-rejected: {output: {}}
+    expect:
+      steps: [release, route/default/held, route/default/tell-rejected]
+      outcome: succeeded
+  - name: a failing release in the ERP fails the run
+    trigger: requested
+    event: {id: rel-0005, data: *invoice}
+    results:
+      release: {output: {decision: approve, form: {}, decided_by: [owner-1]}}
+      pay: {status: failed, error: {class: conflict, detail: "invoice already paid"}}
+    expect:
+      steps: [release, "route[0]/pay"]
+      outcome: failed
+  - name: a rejection without a reason still blocks the invoice
+    trigger: requested
+    event: {id: rel-0006, data: *invoice}
+    results:
+      release: {output: {decision: reject, form: {}, decided_by: [owner-1]}}
+      held: {output: {status: blocked}}
+      tell-rejected: {output: {}}
+    expect:
+      steps: [release, route/default/held, route/default/tell-rejected]
+      outcome: succeeded

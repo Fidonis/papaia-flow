@@ -1,0 +1,115 @@
+# R2: a purchase order arrives in the document archive, its fields are
+# extracted, the customer is looked up in the CRM and the order is booked in
+# the ERP. The archive, the CRM and the ERP are not shipped with Flow: their
+# steps are provider types with placeholder connections that an installation
+# binds to its own providers.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: document-order-intake
+  folder: sales
+  title: "Archived purchase orders into the ERP"
+  description: "Extract a purchase order from the document archive and book it in the ERP."
+spec:
+  data_class: partner_contact
+  compliance: {ai_act: minimal}
+  run_as: {mode: service, identity: svc-flow-order-intake}
+  timeout: 1h
+  concurrency: {key: "${string(trigger.data.document_id)}", max: 1, on_conflict: queue}
+  triggers:
+    - id: archived
+      type: paperless/document_added@1
+      connection: document-archive
+      when: "${trigger.data.document_type == 'purchase-order'}"
+  steps:
+    - id: text
+      type: paperless/get_content@1
+      connection: document-archive
+      input: {document_id: "${trigger.data.document_id}"}
+    - id: extract
+      type: llm@1
+      model: "${env.default_model}"
+      system: "Extract the purchase order. Answer only in the schema; leave unknown fields empty."
+      input: {text: "${steps.text.output.content}"}
+      output_schema:
+        type: object
+        required: [customer_number, order_number, lines]
+        properties:
+          customer_number: {type: string}
+          order_number: {type: string}
+          lines:
+            type: array
+            items:
+              type: object
+              required: [article, quantity]
+              properties:
+                article: {type: string}
+                quantity: {type: integer}
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: check
+      type: try@1
+      steps:
+        - id: gate
+          type: validate@1
+          input:
+            customer_number: "${steps.extract.output.customer_number}"
+            order_number: "${steps.extract.output.order_number}"
+            lines: "${steps.extract.output.lines}"
+          schema:
+            type: object
+            required: [customer_number, order_number, lines]
+            properties:
+              customer_number: {type: string, pattern: "^C[0-9]{5}$"}
+              order_number: {type: string, minLength: 1, maxLength: 40}
+              lines:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [article, quantity]
+                  properties:
+                    article: {type: string, minLength: 1}
+                    quantity: {type: integer, minimum: 1}
+          on_reject: fail
+      catch:
+        - id: flag
+          type: paperless/add_tag@1
+          connection: document-archive
+          idempotency_key: "${trigger.id}"
+          input: {document_id: "${trigger.data.document_id}", tag: needs-review}
+        - {id: tell, type: notify@1, to: {groups: [sales-backoffice]},
+           text: "Purchase order document ${trigger.data.document_id} could not be read; tagged for review."}
+        - {id: stop, type: end@1, outcome: skipped}
+    - id: customer
+      type: crm/find_account@1
+      connection: crm-main
+      input: {customer_number: "${steps.gate.output.value.customer_number}"}
+    - id: order
+      type: erp/create_order@1
+      connection: erp-main
+      idempotency_key: "${trigger.id}"
+      input:
+        account: "${steps.customer.output.account_id}"
+        reference: "${steps.gate.output.value.order_number}"
+        lines: "${steps.gate.output.value.lines}"
+      compensate:
+        - id: cancel
+          type: erp/cancel_order@1
+          connection: erp-main
+          idempotency_key: "${trigger.id}-cancel"
+          input: {order_id: "${steps.order.output.order_id}"}
+    - id: activity
+      type: crm/add_activity@1
+      connection: crm-main
+      idempotency_key: "${trigger.id}"
+      input:
+        account: "${steps.customer.output.account_id}"
+        text: "Order ${steps.order.output.order_id} booked from document ${trigger.data.document_id}"
+    - id: mark
+      type: paperless/update_document@1
+      connection: document-archive
+      idempotency_key: "${trigger.id}"
+      input:
+        document_id: "${trigger.data.document_id}"
+        tags: [booked]
+        note: "ERP order ${steps.order.output.order_id}"

@@ -1,0 +1,12 @@
+[project]
+name = "spike-h-backup"
+version = "0.0.0"
+description = "M0 spike (h): UNLOGGED token table across restore paths, freeze by docker pause"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.30",
+    "aiohttp>=3.12",
+]
+
+[tool.uv]
+package = false

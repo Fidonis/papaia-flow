@@ -1,0 +1,77 @@
+# R5: a person starts the workflow from the chat. The chat client lists it as
+# a typed tool (ADR 0092). The first section runs as that person (`caller`)
+# and reads the invoice with the person's own rights; the rest is declared
+# `service`, because it waits for an approval that the person's token would
+# not outlive (AR-06).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: chat-credit-note
+  folder: accounting
+  title: "Credit note request from the chat"
+  description: "Request a credit note for an invoice from the chat; accounting approves it."
+spec:
+  data_class: partner_contact
+  run_as: {mode: caller, identity: svc-flow-accounting}
+  triggers:
+    - id: chat
+      type: mcp@1
+      title: "Request a credit note"
+      input_schema:
+        type: object
+        required: [invoice_number, amount, reason]
+        additionalProperties: false
+        properties:
+          invoice_number: {type: string, pattern: "^INV-[0-9]{4,10}$"}
+          amount: {type: number, exclusiveMinimum: 0}
+          reason: {type: string, maxLength: 500}
+  steps:
+    - id: invoice
+      type: mcp@1
+      server: erp
+      tool: get_invoice
+      input: {number: "${trigger.data.invoice_number}"}
+      timeout: 60s
+    - id: later
+      type: block@1
+      as: service
+      steps:
+        - id: gate
+          type: validate@1
+          input:
+            amount: "${trigger.data.amount}"
+            open_total: "${steps.invoice.output.total}"
+            status: "${steps.invoice.output.status}"
+          schema:
+            type: object
+            required: [amount, open_total, status]
+            properties:
+              amount: {type: number}
+              open_total: {type: number}
+              status: {enum: [paid, open]}
+          rules:
+            - "${input.amount <= input.open_total}"
+          on_reject: fail
+        - id: approve
+          type: approval@1
+          title: "Credit note of ${trigger.data.amount} EUR on ${trigger.data.invoice_number}"
+          assignees: {groups: [accounting-lead]}
+          outcomes: [approved, rejected]
+          escalation:
+            - {after: 1bd, remind: assignees}
+            - {after: 3bd, then: reject}
+        - id: book
+          type: erp/create_credit_note@1
+          when: "${steps.approve.output.decision == 'approved'}"
+          connection: erp-main
+          idempotency_key: "${trigger.id}"
+          input:
+            invoice: "${trigger.data.invoice_number}"
+            amount: "${steps.gate.output.value.amount}"
+            reason: "${trigger.data.reason}"
+        - id: record
+          type: set@1
+          values:
+            invoice: "${trigger.data.invoice_number}"
+            decision: "${steps.approve.output.decision}"
+            credit_note: "${steps.approve.output.decision == 'approved' ? steps.book.output.credit_note_id : ''}"

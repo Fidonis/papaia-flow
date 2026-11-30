@@ -1,0 +1,21 @@
+# Desired state of the realm for Flow (ADR 0057, ADR 0069, ADR 0129), applied
+# by the action idp-setup on a core without the platform's realm sync. On a
+# core with it, the realm sync owns Flow's clients and the action refuses to
+# run. Key paths are relative to --keys-dir (flow-control's directory in the
+# volume flow-pki, mounted read only); the key of flow-control's IdP client
+# belongs to flow-engine. Add one [[identities]] block per service identity
+# listed in PAPAIA_FLOW_SERVICE_IDENTITIES.
+realm = "papaia"
+engine_client_jwks = "idp-client-jwks.json"
+# The console (ADR 0147): flow-console with private_key_jwt; the core's realm
+# sync registers it from client_keys of the manifest.
+console_client_jwks = "flow-console-jwks.json"
+resources = []
+# Flow clients that may ask for flow:approval.decide (SE-48 b): the console,
+# for one decision at a time (decision_clients of the manifest). A foreign
+# client holding the scope is reported, never changed.
+decision_clients = ["flow-console"]
+
+# Directory reconciliation of flow-control (ADR 0061): reads users only.
+[directory]
+jwks = "idp-directory/flow-directory-jwks.json"

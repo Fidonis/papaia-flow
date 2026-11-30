@@ -1,0 +1,33 @@
+{
+  "name": "spike-d-editor",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "M0 spike (d): editor round trip, keyboard path and layout. Throw-away code.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 56410 --strictPort",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "licenses": "node scripts/licenses.mjs"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.3",
+    "@xyflow/react": "12.12.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  }
+}

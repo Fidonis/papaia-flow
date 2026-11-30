@@ -1,0 +1,64 @@
+"""The conformance job: the levels of ``flow-provider-test`` against this
+provider, in process. Keep it green; Flow's operators look for it."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import httpx
+
+from papaia_flow_contract_core import spec
+from papaia_flow_sdk.conformance import Report, Target, run_suite
+
+from @@PACKAGE@@.provider import provider
+
+TARGET = Target(
+    action="lookup",
+    input={"key": "k-{n}"},
+    invalid_input={"key": ""},
+    trigger="changes",
+    trigger_config={"prefix": "t"},
+)
+
+
+def _suite(levels: list[str]) -> Report:
+    async def go() -> Report:
+        transport = httpx.ASGITransport(app=provider.app())
+        async with httpx.AsyncClient(transport=transport, base_url="http://provider") as http:
+            return await run_suite(http, TARGET, levels)
+
+    return asyncio.run(go())
+
+
+def test_manifest_is_valid() -> None:
+    assert spec.manifest_errors(provider.manifest()) == []
+
+
+def test_passes_core() -> None:
+    report = _suite(["core"])
+    assert report.passed, [r for r in report.results if not r.passed]
+
+
+def test_passes_pull() -> None:
+    report = _suite(["pull"])
+    assert report.passed, [r for r in report.results if not r.passed]
+
+
+def test_registration_file_is_current() -> None:
+    """``make manifest`` writes the file the add-on brings (OP-108)."""
+    root = Path(__file__).resolve().parents[1]
+    shipped = root / "integration" / "flow" / "providers" / "@@NAME@@.yaml"
+    env = {**os.environ, "PYTHONPATH": str(root / "src")}
+    printed = subprocess.run(
+        [sys.executable, "-m", "@@PACKAGE@@", "manifest"],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=env,
+    ).stdout
+    assert json.loads(shipped.read_text("utf-8")) == json.loads(printed), "run make manifest"

@@ -1,0 +1,608 @@
+{
+  "scenario": "workerkill",
+  "started": "2026-11-16T00:41:41.312981+00:00",
+  "finished": "2026-11-16T00:47:11.668157+00:00",
+  "result": {
+    "tasks_measured": 93,
+    "restart_s_max": 46.98,
+    "restart_s_p50": 33.97,
+    "recovery": [
+      {
+        "run_id": 232,
+        "step": 1,
+        "restart_s": 31.85,
+        "completed_s": 35.89
+      },
+      {
+        "run_id": 233,
+        "step": 1,
+        "restart_s": 31.85,
+        "completed_s": 35.89
+      },
+      {
+        "run_id": 234,
+        "step": 1,
+        "restart_s": 31.85,
+        "completed_s": 35.89
+      },
+      {
+        "run_id": 235,
+        "step": 1,
+        "restart_s": 31.95,
+        "completed_s": 35.97
+      },
+      {
+        "run_id": 239,
+        "step": 1,
+        "restart_s": 32.96,
+        "completed_s": 36.99
+      },
+      {
+        "run_id": 240,
+        "step": 1,
+        "restart_s": 33.86,
+        "completed_s": 37.9
+      },
+      {
+        "run_id": 241,
+        "step": 1,
+        "restart_s": 33.86,
+        "completed_s": 37.9
+      },
+      {
+        "run_id": 242,
+        "step": 1,
+        "restart_s": 33.86,
+        "completed_s": 37.9
+      },
+      {
+        "run_id": 281,
+        "step": 0,
+        "restart_s": 31.85,
+        "completed_s": 35.9
+      },
+      {
+        "run_id": 249,
+        "step": 1,
+        "restart_s": 34.95,
+        "completed_s": 39.0
+      },
+      {
+        "run_id": 250,
+        "step": 1,
+        "restart_s": 34.95,
+        "completed_s": 39.0
+      },
+      {
+        "run_id": 251,
+        "step": 1,
+        "restart_s": 34.95,
+        "completed_s": 39.0
+      },
+      {
+        "run_id": 282,
+        "step": 0,
+        "restart_s": 31.95,
+        "completed_s": 35.98
+      },
+      {
+        "run_id": 283,
+        "step": 0,
+        "restart_s": 31.95,
+        "completed_s": 35.98
+      },
+      {
+        "run_id": 284,
+        "step": 0,
+        "restart_s": 31.95,
+        "completed_s": 35.98
+      },
+      {
+        "run_id": 286,
+        "step": 0,
+        "restart_s": 33.86,
+        "completed_s": 37.91
+      },
+      {
+        "run_id": 287,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 37.98
+      },
+      {
+        "run_id": 288,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 38.99
+      },
+      {
+        "run_id": 289,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 38.99
+      },
+      {
+        "run_id": 290,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 38.99
+      },
+      {
+        "run_id": 291,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 38.99
+      },
+      {
+        "run_id": 292,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 38.99
+      },
+      {
+        "run_id": 293,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 38.99
+      },
+      {
+        "run_id": 294,
+        "step": 0,
+        "restart_s": 33.97,
+        "completed_s": 39.0
+      },
+      {
+        "run_id": 295,
+        "step": 0,
+        "restart_s": 34.87,
+        "completed_s": 38.91
+      },
+      {
+        "run_id": 296,
+        "step": 0,
+        "restart_s": 34.87,
+        "completed_s": 38.91
+      },
+      {
+        "run_id": 297,
+        "step": 0,
+        "restart_s": 34.95,
+        "completed_s": 39.0
+      },
+      {
+        "run_id": 298,
+        "step": 0,
+        "restart_s": 34.95,
+        "completed_s": 39.01
+      },
+      {
+        "run_id": 299,
+        "step": 0,
+        "restart_s": 34.95,
+        "completed_s": 39.01
+      },
+      {
+        "run_id": 300,
+        "step": 0,
+        "restart_s": 34.95,
+        "completed_s": 39.01
+      },
+      {
+        "run_id": 301,
+        "step": 0,
+        "restart_s": 34.95,
+        "completed_s": 39.01
+      },
+      {
+        "run_id": 302,
+        "step": 0,
+        "restart_s": 36.01,
+        "completed_s": 41.05
+      },
+      {
+        "run_id": 1136,
+        "step": 0,
+        "restart_s": 41.83,
+        "completed_s": 45.86
+      },
+      {
+        "run_id": 1137,
+        "step": 0,
+        "restart_s": 41.83,
+        "completed_s": 45.86
+      },
+      {
+        "run_id": 1138,
+        "step": 0,
+        "restart_s": 41.84,
+        "completed_s": 46.87
+      },
+      {
+        "run_id": 1141,
+        "step": 0,
+        "restart_s": 42.93,
+        "completed_s": 46.97
+      },
+      {
+        "run_id": 1152,
+        "step": 0,
+        "restart_s": 44.26,
+        "completed_s": 48.29
+      },
+      {
+        "run_id": 1153,
+        "step": 0,
+        "restart_s": 44.26,
+        "completed_s": 48.29
+      },
+      {
+        "run_id": 1154,
+        "step": 0,
+        "restart_s": 45.26,
+        "completed_s": 50.3
+      },
+      {
+        "run_id": 1155,
+        "step": 0,
+        "restart_s": 45.26,
+        "completed_s": 50.3
+      },
+      {
+        "run_id": 1159,
+        "step": 0,
+        "restart_s": 46.98,
+        "completed_s": 51.97
+      },
+      {
+        "run_id": 1016,
+        "step": 1,
+        "restart_s": 41.83,
+        "completed_s": 45.85
+      },
+      {
+        "run_id": 1017,
+        "step": 1,
+        "restart_s": 41.83,
+        "completed_s": 45.85
+      },
+      {
+        "run_id": 1018,
+        "step": 1,
+        "restart_s": 41.9,
+        "completed_s": 46.88
+      },
+      {
+        "run_id": 1019,
+        "step": 1,
+        "restart_s": 41.9,
+        "completed_s": 46.88
+      },
+      {
+        "run_id": 1020,
+        "step": 1,
+        "restart_s": 41.9,
+        "completed_s": 46.88
+      },
+      {
+        "run_id": 1021,
+        "step": 1,
+        "restart_s": 41.9,
+        "completed_s": 46.88
+      },
+      {
+        "run_id": 1022,
+        "step": 1,
+        "restart_s": 41.9,
+        "completed_s": 46.88
+      },
+      {
+        "run_id": 1026,
+        "step": 1,
+        "restart_s": 44.26,
+        "completed_s": 48.28
+      },
+      {
+        "run_id": 1027,
+        "step": 1,
+        "restart_s": 44.26,
+        "completed_s": 48.28
+      },
+      {
+        "run_id": 1028,
+        "step": 1,
+        "restart_s": 44.26,
+        "completed_s": 48.28
+      },
+      {
+        "run_id": 1029,
+        "step": 1,
+        "restart_s": 44.26,
+        "completed_s": 48.29
+      },
+      {
+        "run_id": 1030,
+        "step": 1,
+        "restart_s": 44.26,
+        "completed_s": 48.29
+      },
+      {
+        "run_id": 1031,
+        "step": 1,
+        "restart_s": 44.26,
+        "completed_s": 48.29
+      },
+      {
+        "run_id": 1032,
+        "step": 1,
+        "restart_s": 44.26,
+        "completed_s": 48.29
+      },
+      {
+        "run_id": 1033,
+        "step": 1,
+        "restart_s": 44.97,
+        "completed_s": 48.99
+      },
+      {
+        "run_id": 1034,
+        "step": 1,
+        "restart_s": 44.97,
+        "completed_s": 48.99
+      },
+      {
+        "run_id": 1035,
+        "step": 1,
+        "restart_s": 44.97,
+        "completed_s": 49.0
+      },
+      {
+        "run_id": 1036,
+        "step": 1,
+        "restart_s": 44.97,
+        "completed_s": 49.0
+      },
+      {
+        "run_id": 1037,
+        "step": 1,
+        "restart_s": 45.26,
+        "completed_s": 49.27
+      },
+      {
+        "run_id": 1038,
+        "step": 1,
+        "restart_s": 45.26,
+        "completed_s": 49.28
+      },
+      {
+        "run_id": 1039,
+        "step": 1,
+        "restart_s": 45.26,
+        "completed_s": 49.28
+      },
+      {
+        "run_id": 1040,
+        "step": 1,
+        "restart_s": 45.85,
+        "completed_s": 49.87
+      },
+      {
+        "run_id": 1044,
+        "step": 1,
+        "restart_s": 45.85,
+        "completed_s": 49.88
+      },
+      {
+        "run_id": 1882,
+        "step": 1,
+        "restart_s": 27.59,
+        "completed_s": 31.64
+      },
+      {
+        "run_id": 1883,
+        "step": 1,
+        "restart_s": 27.59,
+        "completed_s": 31.64
+      },
+      {
+        "run_id": 1884,
+        "step": 1,
+        "restart_s": 27.59,
+        "completed_s": 31.64
+      },
+      {
+        "run_id": 1871,
+        "step": 1,
+        "restart_s": 27.59,
+        "completed_s": 31.64
+      },
+      {
+        "run_id": 1888,
+        "step": 1,
+        "restart_s": 28.6,
+        "completed_s": 32.62
+      },
+      {
+        "run_id": 1889,
+        "step": 1,
+        "restart_s": 28.6,
+        "completed_s": 32.62
+      },
+      {
+        "run_id": 1885,
+        "step": 1,
+        "restart_s": 28.6,
+        "completed_s": 32.62
+      },
+      {
+        "run_id": 1890,
+        "step": 1,
+        "restart_s": 28.6,
+        "completed_s": 32.62
+      },
+      {
+        "run_id": 1891,
+        "step": 1,
+        "restart_s": 28.6,
+        "completed_s": 32.62
+      },
+      {
+        "run_id": 1892,
+        "step": 1,
+        "restart_s": 28.6,
+        "completed_s": 32.62
+      },
+      {
+        "run_id": 1899,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.62
+      },
+      {
+        "run_id": 1900,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.63
+      },
+      {
+        "run_id": 1901,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.63
+      },
+      {
+        "run_id": 1902,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.63
+      },
+      {
+        "run_id": 1903,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.64
+      },
+      {
+        "run_id": 1904,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.64
+      },
+      {
+        "run_id": 1905,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.64
+      },
+      {
+        "run_id": 1906,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.64
+      },
+      {
+        "run_id": 1907,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.64
+      },
+      {
+        "run_id": 1908,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.64
+      },
+      {
+        "run_id": 1909,
+        "step": 1,
+        "restart_s": 29.61,
+        "completed_s": 33.64
+      },
+      {
+        "run_id": 1913,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.63
+      },
+      {
+        "run_id": 1914,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.64
+      },
+      {
+        "run_id": 1915,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.64
+      },
+      {
+        "run_id": 1916,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.64
+      },
+      {
+        "run_id": 1917,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.64
+      },
+      {
+        "run_id": 1918,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.64
+      },
+      {
+        "run_id": 1919,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.64
+      },
+      {
+        "run_id": 1920,
+        "step": 1,
+        "restart_s": 30.62,
+        "completed_s": 34.64
+      }
+    ],
+    "settle_seconds": 0.0,
+    "runs": 1920,
+    "states": {
+      "succeeded": 1920
+    },
+    "queue_states": {},
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 30,
+    "needs_review": 0,
+    "needs_review_by_reason": {},
+    "claims_released_client_gone": 0,
+    "effects_of_needs_review_steps": 0,
+    "state_formats": {
+      "1": 1920
+    }
+  },
+  "events": [
+    {
+      "t": 1794789745.502327,
+      "kind": "kill",
+      "target": "worker-1",
+      "repeatable_in_flight": 32
+    },
+    {
+      "t": 1794789860.89432,
+      "kind": "kill",
+      "target": "worker-2",
+      "repeatable_in_flight": 32
+    },
+    {
+      "t": 1794789976.259834,
+      "kind": "kill",
+      "target": "worker-1",
+      "repeatable_in_flight": 29
+    }
+  ]
+}

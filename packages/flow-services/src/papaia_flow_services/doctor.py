@@ -1,0 +1,299 @@
+"""``flow-doctor``: is egress enforced for every provider? (OP-86, T-68, B-15)
+
+Runs on the Docker host against a Compose project. Errors:
+
+* ``flow-egress`` is not running (no enforced exit at all);
+* a provider container is attached to more than one network;
+* a provider network is not ``internal``;
+* a provider network gives the Docker host an address (gateway mode not
+  ``isolated``): the host and every service listening on it is reachable;
+* a provider network has members other than the provider, ``flow-egress``
+  and containers labelled ``de.fidonis.flow.role`` ``worker``, ``ingress``,
+  ``poller`` or ``metrics``; the first three speak only mTLS with the Flow
+  CA and refuse provider certificates where a provider must not call
+  (ADR 0036); ``metrics`` is flow-prometheus, which only scrapes and
+  listens on its own loopback (ADR 0098). ``flow-control`` holds the
+  database connection and is never a member (ADR 0038);
+* the provider container has an IPv4 or IPv6 default route.
+
+Providers of add-ons (OP-108, ADR 0101) run in compose projects of their
+own. Every running container with the label ``de.fidonis.flow.provider`` is
+checked the same way; only containers of Flow's own project count as
+``flow-egress``, worker, ingress or poller, whatever labels another project
+sets. In addition:
+
+* a provider of another project must carry the trust label ``operator``
+  (only Flow's own providers are ``platform``);
+* its network must hold a Flow worker, poller or ingress (warning: Flow
+  cannot reach the provider; run ``flow-provider-networks``).
+
+Warnings (no effect on the exit code): a provider container sets
+``FLOW_CONTEXT_MODE`` to ``log`` or ``off``. An OIDC resource then accepts a
+call without a valid context assertion (ADR 0056); the default is
+``enforce``.
+
+``--activate <provider>`` is the activation gate: a provider of trust level
+``external`` is refused (exit 2) while any error concerns it or egress.
+
+``--realm <name> --idp <url> --admin-token-file <path>`` checks the IdP
+instead (``realm_doctor``: T-14, T-17, ISB-P01, PLT-16; ADR 0056, ADR 0129);
+for development and the standalone delivery, never in the stack. With
+``--first-admin NAME`` (a realm Flow owns: the bundled identity provider) it
+also checks the person roles (``realm_doctor.check_person_roles``): the four
+catalog roles exist and are in the scope of Flow's clients, and the first
+administrator holds ``flow-admin``; a missing role is named.
+
+``--services`` is the diagnosis of the connected services (FLO-12-A3): in
+the environment of a Flow service, the same report as the page "Angebundene
+Dienste", one line per service and the report as JSON; exit 1 when one is
+disturbed (``connected_services``).
+
+``--chain`` verifies the governance chain and its anchors in the environment
+of flow-control (``chain_doctor``, SE-60, FLO-20-A1 "Prüfkette"): exit 0
+intact, 1 with findings, 2 not checked.
+
+``--directory`` is the checkpoint "Verzeichnis gefüllt" in the environment
+of flow-control (``directory_doctor``, FLO-18): exit 0 when the directory
+holds an active person who is not a check person, 1 when it holds none, 2
+not checked.
+
+``--secrets`` is the checkpoint "Geheimnisse wie im Vertrag" in the
+environment of flow-control (``secrets_doctor``, FLOW-112): exit 0 when no
+connection holds a secret its contract does not declare, 1 with the names
+(never a value), 2 not checked.
+
+``--bundle`` is the diagnosis of the installed bundle in the stack
+(``bundle_doctor``, FLO-44-A2): catalog, roles, realm discovery and halt
+folder, without any credential (``--admin-token-file`` is refused there).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from papaia_flow_services import (
+    bundle_doctor,
+    chain_doctor,
+    connected_services,
+    directory_doctor,
+    realm_doctor,
+    secrets_doctor,
+)
+
+Docker = Callable[..., str]
+PROVIDER_LABEL = "de.fidonis.flow.provider"
+TRUST_LABEL = "de.fidonis.flow.trust"
+SERVICE_LABEL = "com.docker.compose.service"
+ROLE_LABEL = "de.fidonis.flow.role"
+PEER_ROLES = {"worker", "ingress", "poller", "metrics"}
+IPV6_ROUTE_FIELDS = 10
+
+
+def docker(*args: str) -> str:  # pragma: no cover - needs a Docker host
+    return subprocess.run(  # noqa: S603
+        ["docker", *args],  # noqa: S607
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
+@dataclass
+class Report:
+    egress: list[str] = field(default_factory=list)
+    providers: dict[str, list[str]] = field(default_factory=dict)
+    trust: dict[str, str] = field(default_factory=dict)
+    warnings: dict[str, list[str]] = field(default_factory=dict)
+
+    @property
+    def failed(self) -> bool:
+        return bool(self.egress) or any(self.providers.values())
+
+
+def _inspect(run: Docker, kind: str, names: list[str]) -> list[dict[str, Any]]:
+    if not names:
+        return []
+    result: list[dict[str, Any]] = json.loads(run(kind, "inspect", *names))
+    return result
+
+
+def _default_routes(run: Docker, container: str) -> list[str]:
+    errors = []
+    routes = run("exec", container, "cat", "/proc/net/route").splitlines()[1:]
+    if any(len(r.split()) > 1 and r.split()[1] == "00000000" for r in routes):
+        errors.append("IPv4 default route present")
+    v6 = run("exec", container, "cat", "/proc/net/ipv6_route").splitlines()
+    for line in v6:
+        f = line.split()
+        if len(f) >= IPV6_ROUTE_FIELDS and f[0] == "0" * 32 and f[1] == "00" and f[9] != "lo":
+            errors.append("IPv6 default route present")
+            break
+    return errors
+
+
+def check(project: str, run: Docker = docker) -> Report:
+    ids = run("ps", "-q", "--filter", f"label=com.docker.compose.project={project}").split()
+    containers = _inspect(run, "container", ids)
+    own = {c["Id"] for c in containers}
+    # Providers that add-ons bring run in projects of their own (OP-108).
+    foreign_ids = [
+        i for i in run("ps", "-q", "--filter", f"label={PROVIDER_LABEL}").split() if i not in own
+    ]
+    foreign = [c for c in _inspect(run, "container", foreign_ids) if c["Id"] not in own]
+    report = Report()
+    egress = [
+        c
+        for c in containers
+        if c["Config"]["Labels"].get(SERVICE_LABEL) == "flow-egress" and c["State"]["Running"]
+    ]
+    if not egress:
+        report.egress.append("flow-egress is not running: no enforced exit")
+    egress_names = {c["Name"].lstrip("/") for c in egress}
+    peers = {
+        c["Name"].lstrip("/")
+        for c in containers
+        if c["Config"]["Labels"].get(ROLE_LABEL) in PEER_ROLES
+    }
+    for c in [*containers, *foreign]:
+        labels = c["Config"]["Labels"]
+        provider = labels.get(PROVIDER_LABEL)
+        if not provider:
+            continue
+        report.trust[provider] = labels.get(TRUST_LABEL, "unknown")
+        errors = report.providers.setdefault(provider, [])
+        cname = c["Name"].lstrip("/")
+        addon = c["Id"] not in own
+        if addon and report.trust[provider] != "operator":
+            errors.append(
+                f"provider of another project labelled {report.trust[provider]!r};"
+                " a provider an add-on brings is 'operator'"
+            )
+        nets = list(c["NetworkSettings"]["Networks"])
+        if len(nets) != 1:
+            errors.append(f"attached to {len(nets)} networks {sorted(nets)}; exactly one allowed")
+        for net in _inspect(run, "network", nets):
+            name = net["Name"]
+            if not net["Internal"]:
+                errors.append(f"network {name} is not internal")
+            mode = (net.get("Options") or {}).get("com.docker.network.bridge.gateway_mode_ipv4")
+            if mode != "isolated":
+                errors.append(
+                    f"network {name} gives the Docker host an address "
+                    f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable"
+                )
+            members = {m["Name"] for m in (net.get("Containers") or {}).values()}
+            others = members - {cname} - egress_names - peers
+            if others:
+                errors.append(f"network {name} has other members {sorted(others)}")
+            if addon and not members & peers:
+                report.warnings.setdefault(provider, []).append(
+                    f"no Flow worker, poller or ingress on network {name}: Flow cannot reach"
+                    " the provider (flow-provider-networks, ADR 0101)"
+                )
+        errors.extend(_default_routes(run, cname))
+        env = dict(e.split("=", 1) for e in c["Config"].get("Env") or [] if "=" in e)
+        mode = env.get("FLOW_CONTEXT_MODE", "enforce")
+        if mode != "enforce":
+            report.warnings.setdefault(provider, []).append(
+                f"FLOW_CONTEXT_MODE={mode}: context assertion not enforced; "
+                "an OIDC resource must run in enforce (ADR 0056)"
+            )
+    return report
+
+
+def _bundle(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    """The diagnosis of the installed bundle (``bundle_doctor``), no credential."""
+    if args.admin_token_file is not None:
+        parser.error("--bundle reads no token (the realm belongs to the core)")
+    realm = args.realm or "papaia"
+    results = bundle_doctor.check(
+        catalog=args.catalog,
+        halt_dir=args.halt_dir,
+        discovery=bundle_doctor.fetch_discovery(args.idp, realm),
+        realm=realm,
+    )
+    lines, code = bundle_doctor.report(results)
+    for line in lines:
+        print(line)  # noqa: T201
+    return code
+
+
+def _realm(
+    parser: argparse.ArgumentParser, args: argparse.Namespace
+) -> int:  # pragma: no cover - needs an IdP
+    if args.admin_token_file is None:
+        parser.error("--realm needs --admin-token-file")
+    token = args.admin_token_file.read_text("utf-8").strip()
+    get = realm_doctor.http_get(args.idp, token)
+    problems = realm_doctor.check_realm(get, args.realm)
+    if args.first_admin is not None:
+        problems += realm_doctor.check_person_roles(get, args.realm, args.first_admin)
+    for err in problems:
+        print(f"ERROR realm {args.realm}: {err}")  # noqa: T201
+    if not problems:
+        print(f"OK    realm {args.realm}: clients, exchange and roles as required")  # noqa: T201
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None, run: Docker = docker) -> int:  # noqa: PLR0911, PLR0912 - one return per mode
+    parser = argparse.ArgumentParser(prog="flow-doctor")
+    parser.add_argument("--project", default="papaia-flow-dev")
+    parser.add_argument("--activate")
+    parser.add_argument("--realm")
+    parser.add_argument("--idp", default="http://localhost:8080")
+    parser.add_argument("--admin-token-file", type=Path)
+    parser.add_argument("--first-admin", help="with --realm: also check the person roles")
+    parser.add_argument("--bundle", action="store_true")
+    parser.add_argument("--catalog", type=Path, default=Path("/etc/flow/platform/services.json"))
+    parser.add_argument("--halt-dir", type=Path, default=Path("/run/papaia-halt"))
+    parser.add_argument("--services", action="store_true")
+    parser.add_argument("--chain", action="store_true")
+    parser.add_argument("--directory", action="store_true")
+    parser.add_argument("--secrets", action="store_true")
+    args = parser.parse_args(argv)
+    if args.chain:
+        return chain_doctor.main(os.environ)
+    if args.directory:
+        return directory_doctor.main()
+    if args.secrets:
+        return secrets_doctor.main()
+    if args.services:
+        return connected_services.services_main()
+    if args.bundle:
+        return _bundle(parser, args)
+    if args.realm:  # pragma: no cover - needs an IdP
+        return _realm(parser, args)
+    report = check(args.project, run)
+    for err in report.egress:
+        print(f"ERROR egress: {err}")  # noqa: T201
+    for provider, errors in sorted(report.providers.items()):
+        trust = report.trust[provider]
+        for err in errors:
+            print(f"ERROR provider {provider} ({trust}): {err}")  # noqa: T201
+        if not errors:
+            print(f"OK    provider {provider} ({trust}): egress enforced")  # noqa: T201
+        for warning in report.warnings.get(provider, []):
+            print(f"WARN  provider {provider} ({trust}): {warning}")  # noqa: T201
+    if args.activate:
+        p = args.activate
+        if p not in report.providers:
+            print(f"REFUSED: provider {p} is not running")  # noqa: T201
+            return 2
+        blocked = report.egress + report.providers[p]
+        if report.trust[p] == "external" and blocked:
+            print(f"REFUSED: provider {p} (external) is not activated: egress not enforced")  # noqa: T201
+            return 2
+        print(f"ACTIVATED: provider {p} ({report.trust[p]})")  # noqa: T201
+    return 1 if report.failed else 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

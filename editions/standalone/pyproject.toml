@@ -1,0 +1,72 @@
+# Standalone edition of papaia Flow (ADR 0109).
+#
+# Its own uv project: not a member of the root workspace, so the core builds,
+# locks and tests without it (`make core-isolated`). The edition may depend on
+# the core packages; the core never depends on the edition
+# (`scripts/check_edition_boundary.py`).
+
+[project]
+name = "papaia-flow-standalone"
+version = "0.1.0"
+description = "Standalone edition of papaia Flow (experimental): what an installation needs without the platform."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Fidonis GmbH" }]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "ruff>=0.12",
+    "mypy>=1.17",
+    "pyyaml>=6.0.2",
+    "types-pyyaml>=6.0.12",
+    # The archive program of the delivery runs in the Flow image; the tests
+    # run it here with the version that image carries.
+    "cryptography==50.0.2",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/papaia_flow_standalone"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "RET", "SIM", "ASYNC", "S", "PL"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "PLR2004"]
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+# The helpers of the smoke test belong to the core (deploy/flow-smoke) and
+# run in flow-api from the image; tests/live_persons.py imports them there.
+mypy_path = ["src", "tests", "../../deploy/flow-smoke"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+pythonpath = ["tests"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+filterwarnings = ["error"]

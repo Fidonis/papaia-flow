@@ -1,0 +1,19 @@
+# papaia-kit used by the repository checks (make check-words, check-static,
+# check-licenses).
+#
+# The same release as the services and the console: the wheel is a copy of
+# vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl (the kit's
+# reproducible release build of the commit below), so the bill of materials
+# names one kit version for Flow. scripts/tests/test_kit_lock.py checks that
+# both lock files name the same version, commit and sha256. A new kit version
+# needs the new wheel here and under vendor/papaia-kit, new entries in both
+# lock files and `uv lock --project tools/kit`. Check with:
+#   shasum -a 256 tools/kit/papaia_kit-0.1.0-py3-none-any.whl
+
+version = "0.1.0"
+commit = "b0d9d819b7eef89ad3efd3c9916d604c776663dc"
+source_date_epoch = 1795884962
+
+[[files]]
+path = "tools/kit/papaia_kit-0.1.0-py3-none-any.whl"
+sha256 = "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"

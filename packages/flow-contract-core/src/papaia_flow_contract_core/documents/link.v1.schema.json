@@ -1,0 +1,417 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.papaia/schemas/link.v1.schema.json",
+  "title": "The flow section of an add-on manifest (link, version 1)",
+  "description": "An add-on declares events that start or signal a flow and actions a flow can call (ADR 0115). Only Flow reads the section; nothing of it is in force before a second person approved it. Event data is always untrusted.",
+  "type": "object",
+  "required": [
+    "api",
+    "source"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "api": {
+      "const": 1
+    },
+    "source": {
+      "description": "Event source; it names the add-on that declares it.",
+      "type": "string",
+      "pattern": "^urn:papaia:addon:[a-z][a-z0-9-]{0,52}$"
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*$",
+      "maxLength": 63
+    },
+    "title": {
+      "type": "object",
+      "required": [
+        "en"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "propertyNames": {
+        "pattern": "^[a-z]{2}$"
+      }
+    },
+    "schema": {
+      "type": "object"
+    },
+    "described": {
+      "description": "Digest of the capability description in the platform catalog this entry was derived from. A hand-written section leaves it out.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "title",
+        "delivery",
+        "auth",
+        "format",
+        "data_schema"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "delivery": {
+          "description": "Version 1 knows the signed call of the receiver only.",
+          "const": "webhook"
+        },
+        "auth": {
+          "description": "Signature profile of the receiver; there is no unsigned mode.",
+          "const": "hmac"
+        },
+        "format": {
+          "enum": [
+            "plain",
+            "cloudevents"
+          ]
+        },
+        "map": {
+          "description": "Expressions of the flow expression language over input.body and input.headers; only for format plain.",
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "data": {
+              "type": "object",
+              "maxProperties": 64,
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          }
+        },
+        "data_schema": {
+          "description": "JSON Schema of the event data, inline or as a file inside the add-on.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/schema"
+            },
+            {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9._/-]+\\.json$"
+            }
+          ]
+        },
+        "described": {
+          "$ref": "#/$defs/described"
+        },
+        "data_class_hint": {
+          "enum": [
+            "public",
+            "internal",
+            "partner_contact",
+            "personal",
+            "employee",
+            "confidential",
+            "special",
+            "professional_secret"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "format": {
+                "const": "plain"
+              }
+            },
+            "required": [
+              "format"
+            ]
+          },
+          "then": {
+            "required": [
+              "map"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "map"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "title",
+        "via",
+        "identity",
+        "effect",
+        "input_schema",
+        "output_schema"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "via": {
+          "enum": [
+            "tools",
+            "rest"
+          ]
+        },
+        "server": {
+          "description": "via tools: name of the tool server.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
+        },
+        "tool": {
+          "description": "via tools: name of the tool.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "base_url": {
+          "description": "via rest: scheme, host and port; nothing else.",
+          "type": "string",
+          "pattern": "^https?://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$"
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "path": {
+          "description": "via rest: the one path that is called.",
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(?!.*/\\.\\.?(/|$))(/[A-Za-z0-9._~-]+)+/?$"
+        },
+        "operation": {
+          "description": "via rest: optional operation id of the application's own interface description.",
+          "type": "string",
+          "maxLength": 128
+        },
+        "identity": {
+          "enum": [
+            "person",
+            "service"
+          ]
+        },
+        "audience": {
+          "description": "identity person: audience of the run token.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+        },
+        "secret": {
+          "description": "identity service: name of the secret in the connection of the step (default api_key).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "effect": {
+          "enum": [
+            "read",
+            "write",
+            "send"
+          ]
+        },
+        "retry": {
+          "description": "Default at_most_once: never repeated automatically.",
+          "enum": [
+            "safe",
+            "idempotent",
+            "at_most_once"
+          ]
+        },
+        "input_schema": {
+          "$ref": "#/$defs/schema"
+        },
+        "output_schema": {
+          "$ref": "#/$defs/schema"
+        },
+        "data_class_max": {
+          "enum": [
+            "public",
+            "internal",
+            "partner_contact",
+            "personal",
+            "employee",
+            "confidential",
+            "special",
+            "professional_secret"
+          ]
+        },
+        "described": {
+          "$ref": "#/$defs/described"
+        },
+        "timeout": {
+          "type": "string",
+          "pattern": "^[0-9]+(ms|s|m)$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "via": {
+                "const": "tools"
+              }
+            },
+            "required": [
+              "via"
+            ]
+          },
+          "then": {
+            "required": [
+              "server",
+              "tool"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "base_url"
+                  ]
+                },
+                {
+                  "required": [
+                    "method"
+                  ]
+                },
+                {
+                  "required": [
+                    "path"
+                  ]
+                },
+                {
+                  "required": [
+                    "operation"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "via": {
+                "const": "rest"
+              }
+            },
+            "required": [
+              "via"
+            ]
+          },
+          "then": {
+            "required": [
+              "base_url",
+              "method",
+              "path"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "server"
+                  ]
+                },
+                {
+                  "required": [
+                    "tool"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "identity": {
+                "const": "service"
+              }
+            },
+            "required": [
+              "identity"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "audience"
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "secret"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

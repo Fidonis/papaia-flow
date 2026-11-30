@@ -1,0 +1,27 @@
+# Desired state of the dev realm for `flow-idp setup` (ADR 0057, ADR 0129);
+# the same tool and format as a standalone installation. Key paths are
+# relative to --keys-dir, which `make dev-idp` fills with the public keys
+# from flow-control. The key of flow-control's IdP client belongs to
+# flow-engine; flow stays the bearer-only audience of the API.
+realm = "flow-dev"
+engine_client_jwks = "idp-client-jwks.json"
+resources = ["provider-sql"]
+# Dev only: the CLI asks for the resource scope provider-sql by default.
+default_scope_clients = ["flow-dev-cli"]
+# The CLI may ask for flow:approval.decide (SE-48 b); no other client gets it.
+decision_clients = ["flow-dev-cli"]
+
+[[identities]]
+client_id = "svc-flow-demo"
+description = "Service identity of the demo workflows"
+jwks = "identities/svc-flow-demo-jwks.json"
+
+# Runs started by events of add-ons (ADR 0123, ADR 0133).
+[[identities]]
+client_id = "svc-flow-events"
+description = "Service identity of runs started by events of add-ons"
+jwks = "identities/svc-flow-events-jwks.json"
+
+# Directory reconciliation of flow-control (ADR 0061): reads users only.
+[directory]
+jwks = "directory/flow-directory-jwks.json"

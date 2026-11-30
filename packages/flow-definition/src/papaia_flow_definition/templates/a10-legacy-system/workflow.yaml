@@ -1,0 +1,85 @@
+# A10: a legacy system without a modern API. The old order system offers
+# three ways in: its database (`sql`), a SOAP service of its warehouse
+# module (`soap`) and an import directory it reads files from (`files`).
+# Every quarter of an hour the released orders are read from the database,
+# stock is reserved per order over SOAP and the order is marked as handed
+# over; then the delivery list is written as a CSV file into the import
+# directory. If a later step fails, the finished steps are undone in
+# reverse order: the marks are reset and the reservations released.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: legacy-order-handover
+  folder: logistics
+  title: Hand released orders to the legacy warehouse
+  description: Reserve stock over SOAP and drop a delivery list for the legacy system
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-logistics}
+  concurrency: {key: handover, max: 1, on_conflict: reject}
+  triggers:
+    - id: every-quarter-hour
+      type: schedule/cron@1
+      config: {cron: "*/15 6-20 * * 1-5", timezone: Europe/Berlin, catch_up: skip}
+  steps:
+    - id: released
+      type: sql/query@1
+      connection: legacy-db
+      input:
+        statement: >-
+          SELECT order_no, article_no, quantity FROM orders
+          WHERE status = :status ORDER BY order_no
+        params: {status: released}
+        max_rows: 100
+    - id: nothing
+      type: end@1
+      outcome: skipped
+      when: "${size(steps.released.output.rows) == 0}"
+    - id: each
+      type: for@1
+      items: "${steps.released.output.rows}"
+      steps:
+        - id: reserve
+          type: soap/call@1
+          connection: legacy-warehouse
+          idempotency_key: "reserve-${item.order_no}"
+          input:
+            operation: ReserveStock
+            namespace: "urn:legacy:warehouse"
+            params: {OrderNo: "${item.order_no}", ArticleNo: "${item.article_no}",
+                     Quantity: "${item.quantity}"}
+          compensate:
+            - id: release
+              type: soap/call@1
+              connection: legacy-warehouse
+              input:
+                operation: ReleaseStock
+                namespace: "urn:legacy:warehouse"
+                params: {ReservationId: "${steps.reserve.output.result.ReservationId}"}
+        - id: mark
+          type: sql/execute@1
+          connection: legacy-db
+          idempotency_key: "mark-${item.order_no}"
+          input:
+            statement: "UPDATE orders SET status = :next WHERE order_no = :no AND status = :status"
+            params: {next: handed_over, no: "${item.order_no}", status: released}
+          compensate:
+            - id: unmark
+              type: sql/execute@1
+              connection: legacy-db
+              input:
+                statement: "UPDATE orders SET status = :status WHERE order_no = :no AND status = :next"
+                params: {next: handed_over, no: "${item.order_no}", status: released}
+    - id: list
+      type: docs/csv_write@1
+      input:
+        rows: "${steps.released.output.rows}"
+        columns: [order_no, article_no, quantity]
+        delimiter: ";"
+    - id: drop
+      type: files/write_file@1
+      connection: legacy-import
+      idempotency_key: "drop-${trigger.id}"
+      input:
+        path: "import/delivery-${trigger.id}.csv"
+        text: "${steps.list.output.text}"

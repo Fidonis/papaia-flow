@@ -1,0 +1,33 @@
+# @@TITLE@@
+
+A provider for papaia Flow, made with `flow provider init` from the template
+of papaia-flow-sdk @@SDK_VERSION@@.
+
+| Path | What |
+|---|---|
+| `src/@@PACKAGE@@/provider.py` | The provider: actions and triggers as decorated functions |
+| `tests/test_conformance.py` | The conformance job (levels of `flow-provider-test`) |
+| `integration/flow/providers/@@NAME@@.yaml` | Registration file (the manifest) |
+| `Dockerfile` | Container, built from `wheels/` without internet |
+| `deploy/papaia-addon/` | Add-on bundle: `papaia-app.yaml`, `docker-compose.yml` |
+| `.github/workflows/provider.yml` | Conformance job and signing step |
+
+## Work on it
+
+```sh
+make wheels WHEELS_FROM=/path/to/offline/wheels
+make venv test        # unit tests and conformance
+make manifest         # after each change of an action or trigger
+make image
+```
+
+## Deliver it
+
+1. Push the image and sign it by digest with your own key: `make sign
+   SIGNING_KEY=... IMAGE_REF=registry/@@NAME@@-provider@sha256:...`.
+2. Give the public key to Flow's operators for the trust store.
+3. Ship `deploy/papaia-addon/` as an add-on, or the image through
+   `extraProviders` in Flow's chart.
+4. A flow-admin registers the provider from the registration file
+   (`flow provider register integration/flow/providers/@@NAME@@.yaml
+   --endpoint https://...:8443`); a second person approves it.

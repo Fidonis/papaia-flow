@@ -1,0 +1,82 @@
+{
+  "same_key": {
+    "first": {
+      "output": {
+        "command": "INSERT 0 1"
+      },
+      "status": "succeeded"
+    },
+    "second": {
+      "output": {
+        "command": "INSERT 0 1"
+      },
+      "status": "succeeded"
+    },
+    "same_answer": true,
+    "rows_written": 1
+  },
+  "at_most_once_unclear": {
+    "state": "needs_review",
+    "result": null,
+    "attempts": 1,
+    "history": [
+      {
+        "next": "needs_review",
+        "event": "worker_no_answer"
+      }
+    ],
+    "rows_written": 1
+  },
+  "idempotent_unclear": {
+    "state": "succeeded",
+    "result": {
+      "output": {
+        "command": "INSERT 0 1"
+      },
+      "status": "succeeded"
+    },
+    "attempts": 3,
+    "history": [
+      {
+        "next": "pending",
+        "event": "worker_no_answer"
+      },
+      {
+        "next": "pending",
+        "event": "worker_no_answer"
+      },
+      {
+        "next": "succeeded",
+        "event": "result"
+      }
+    ],
+    "rows_written": 1
+  },
+  "backchannel_abort_at_most_once": {
+    "state": "needs_review",
+    "result": null,
+    "attempts": 1,
+    "history": [
+      {
+        "next": "needs_review",
+        "event": "edge_lease_lost"
+      }
+    ],
+    "rows_written": 0
+  },
+  "backchannel_roundtrip": {
+    "state": "succeeded",
+    "result": {
+      "output": {
+        "command": "INSERT 0 1"
+      },
+      "status": "succeeded"
+    },
+    "attempts": 1,
+    "history": [],
+    "rows_written": 1
+  },
+  "ok": true,
+  "duration_s": 15.8,
+  "tag": "6dcbfd"
+}

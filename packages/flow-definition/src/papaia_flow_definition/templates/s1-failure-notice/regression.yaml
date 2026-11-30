@@ -1,0 +1,81 @@
+format: flow.regression/1
+cases:
+  - name: a failed run is reported to the owners and to its starter
+    trigger: failed
+    event:
+      id: failure-4711
+      data:
+        workflow: weekly-sales-report
+        folder: reporting
+        deployment_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        run_id: 4711
+        state: failed
+        failed_step: send
+        error_class: forbidden
+        error_code: null
+        started_by: P-1001
+        link: "https://flow.company.example/api/v1/runs/4711"
+    results:
+      owner: {output: {notification: 1, recipients: 2, accepted: true, delivered: false}}
+      starter: {output: {notification: 2, recipients: 1, accepted: true, delivered: false}}
+    expect:
+      steps: [owner, starter]
+      outcome: succeeded
+      config:
+        owner:
+          to: {roles: [flow-operator]}
+          subject: "Run 4711 of weekly-sales-report failed"
+          text: |-
+            Workflow: weekly-sales-report (folder reporting)
+            Run: 4711
+            Step: send
+            Error class: forbidden
+            https://flow.company.example/api/v1/runs/4711
+        starter:
+          to: {persons: [P-1001]}
+  - name: a run a schedule started that timed out is reported to the role the installation set
+    trigger: failed
+    settings: {owner_role: reporting-leads}
+    event:
+      id: failure-4712
+      data:
+        workflow: weekly-sales-report
+        folder: reporting
+        deployment_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        run_id: 4712
+        state: timed_out
+        failed_step: null
+        error_class: run_timeout
+        error_code: null
+        started_by: ""
+        link: "https://flow.company.example/api/v1/runs/4712"
+    results:
+      owner: {output: {notification: 3, recipients: 1, accepted: true, delivered: false}}
+    expect:
+      steps: [owner]
+      outcome: succeeded
+      config:
+        owner:
+          to: {roles: [reporting-leads]}
+          subject: "Run 4712 of weekly-sales-report timed out"
+  - name: an installation can leave the starter out
+    trigger: failed
+    settings: {tell_starter: false}
+    event:
+      id: failure-4713
+      data:
+        workflow: onboarding
+        folder: hr
+        deployment_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        run_id: 4713
+        state: failed
+        failed_step: account
+        error_class: permanent
+        error_code: E-DIRECTORY
+        started_by: P-1002
+        link: "https://flow.company.example/api/v1/runs/4713"
+    results:
+      owner: {output: {notification: 4, recipients: 2, accepted: true, delivered: false}}
+    expect:
+      steps: [owner]
+      outcome: succeeded

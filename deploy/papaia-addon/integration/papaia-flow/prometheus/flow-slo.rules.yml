@@ -1,0 +1,276 @@
+# SLOs and limits of papaia Flow as Prometheus rules (OP-76; ADR 0081).
+#
+# Targets of the service level table (spec part 2, ADR 0110): availability of
+# the entry points flow-api and flow-ingress (answers without 5xx) 99.95 % a
+# month for size class L and 99.9 % for size class M, never less; the alerts
+# burn the budget of 99.95 % (0.0005) for every class, so they never fire
+# later than the owner's minimum (multi-window, multi-burn-rate). Trigger to start within 2 s for
+# 99 %, schedule punctuality within 5 s for 99.9 %, queue age within 30 s in
+# 99 % of 5-minute windows, no lost run or event under the rule `block`,
+# audit export within 60 s for 99 %. Every alert links to its runbook (B-24).
+# The database quota is that of size class S; set 50e9 (M) or 200e9 (L) in
+# flow:db_quota_bytes for a larger installation (GW-42).
+groups:
+  - name: flow-slo-recording
+    interval: 30s
+    rules:
+      - record: flow:db_quota_bytes
+        expr: vector(10e9)
+      - record: flow:http_requests:ratio_5xx_rate5m
+        expr: >-
+          sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress",code_class="5xx"}[5m]))
+          / clamp_min(sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress"}[5m])), 1e-9)
+      - record: flow:http_requests:ratio_5xx_rate30m
+        expr: >-
+          sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress",code_class="5xx"}[30m]))
+          / clamp_min(sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress"}[30m])), 1e-9)
+      - record: flow:http_requests:ratio_5xx_rate1h
+        expr: >-
+          sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress",code_class="5xx"}[1h]))
+          / clamp_min(sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress"}[1h])), 1e-9)
+      - record: flow:http_requests:ratio_5xx_rate2h
+        expr: >-
+          sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress",code_class="5xx"}[2h]))
+          / clamp_min(sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress"}[2h])), 1e-9)
+      - record: flow:http_requests:ratio_5xx_rate6h
+        expr: >-
+          sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress",code_class="5xx"}[6h]))
+          / clamp_min(sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress"}[6h])), 1e-9)
+      - record: flow:http_requests:ratio_5xx_rate1d
+        expr: >-
+          sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress",code_class="5xx"}[1d]))
+          / clamp_min(sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress"}[1d])), 1e-9)
+      - record: flow:http_requests:ratio_5xx_rate3d
+        expr: >-
+          sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress",code_class="5xx"}[3d]))
+          / clamp_min(sum by (service) (rate(flow_http_requests_total{service=~"flow-api|flow-ingress"}[3d])), 1e-9)
+      - record: flow:trigger_start:ratio_within_2s_rate1h
+        expr: >-
+          sum(rate(flow_trigger_start_delay_seconds_bucket{le="2"}[1h]))
+          / clamp_min(sum(rate(flow_trigger_start_delay_seconds_count[1h])), 1e-9)
+      - record: flow:schedule_start:ratio_within_5s_rate1h
+        expr: >-
+          sum(rate(flow_schedule_start_delay_seconds_bucket{le="5"}[1h]))
+          / clamp_min(sum(rate(flow_schedule_start_delay_seconds_count[1h])), 1e-9)
+      - record: flow:queue_oldest_ready_seconds:max5m
+        expr: max(max_over_time(flow_queue_oldest_ready_seconds[5m]))
+
+  - name: flow-slo
+    rules:
+      - alert: FlowErrorBudgetBurnFast
+        expr: >-
+          (flow:http_requests:ratio_5xx_rate1h > (14.4 * 0.0005)
+          and flow:http_requests:ratio_5xx_rate5m > (14.4 * 0.0005))
+          or
+          (flow:http_requests:ratio_5xx_rate6h > (6 * 0.0005)
+          and flow:http_requests:ratio_5xx_rate30m > (6 * 0.0005))
+        for: 2m
+        labels: {severity: critical, slo: availability}
+        annotations:
+          summary: "{{ $labels.service }} answers with 5xx fast enough to use the monthly budget of 99.95 % within days"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowerrorbudgetburn
+      - alert: FlowErrorBudgetBurnSlow
+        expr: >-
+          (flow:http_requests:ratio_5xx_rate1d > (3 * 0.0005)
+          and flow:http_requests:ratio_5xx_rate2h > (3 * 0.0005))
+          or
+          (flow:http_requests:ratio_5xx_rate3d > (1 * 0.0005)
+          and flow:http_requests:ratio_5xx_rate6h > (1 * 0.0005))
+        for: 15m
+        labels: {severity: warning, slo: availability}
+        annotations:
+          summary: "{{ $labels.service }} uses the monthly budget of 99.95 % faster than it refills"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowerrorbudgetburn
+      - alert: FlowTriggerStartSlow
+        expr: >-
+          flow:trigger_start:ratio_within_2s_rate1h < 0.99
+          and sum(rate(flow_trigger_start_delay_seconds_count[1h])) > 0
+        for: 15m
+        labels: {severity: warning, slo: trigger_start}
+        annotations:
+          summary: "Fewer than 99 % of trigger runs start within 2 s of their event"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowtriggerstartslow
+      - alert: FlowScheduleLate
+        expr: >-
+          flow:schedule_start:ratio_within_5s_rate1h < 0.999
+          and sum(rate(flow_schedule_start_delay_seconds_count[1h])) > 0
+        for: 15m
+        labels: {severity: warning, slo: schedule}
+        annotations:
+          summary: "Fewer than 99.9 % of scheduled runs start within 5 s of their planned time"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowschedulelate
+      - alert: FlowQueueAgeHigh
+        expr: flow:queue_oldest_ready_seconds:max5m > 30
+        for: 5m
+        labels: {severity: warning, slo: queue_age}
+        annotations:
+          summary: "A ready step has waited longer than 30 s for a worker"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowqueueagehigh
+      - alert: FlowEventsLost
+        expr: max(flow_events_lost) > 0
+        labels: {severity: critical, slo: no_loss}
+        annotations:
+          summary: "Events were dropped under the overflow rule block"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#floweventslost
+      - alert: FlowAuditExportBehind
+        expr: max by (sink) (flow_audit_export_lag_seconds) > 60
+        for: 5m
+        labels: {severity: critical, slo: audit_export}
+        annotations:
+          summary: "The audit export to {{ $labels.sink }} is more than 60 s behind (OP-73, B-21)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowauditexportbehind
+      # Rows for papaia-audit wait in Flow's outbox (PLT-19, ADR 0132); the
+      # thresholds of `doctor audit` (warn from 10 000 rows or 15 min).
+      - alert: FlowAuditOutboxBehind
+        expr: max(flow_audit_outbox_depth) >= 10000 or max(flow_audit_outbox_oldest_seconds) > 900
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Audit rows wait for papaia-audit: at least 10 000 or older than 15 min"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowauditoutboxbehind
+      - alert: FlowBlockLogBacklog
+        expr: max(flow_block_log_backlog_entries) > 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Revocations are buffered: the block protocol cannot be written (OP-95)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowblocklogbacklog
+
+  - name: flow-limits
+    rules:
+      - alert: FlowNeedsReviewOld
+        expr: max(flow_needs_review_oldest_seconds) > 4 * 3600
+        labels: {severity: warning}
+        annotations:
+          summary: "A run has waited in needs_review for more than 4 hours (GW-27)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowneedsreviewold
+      - alert: FlowReviewRateHigh
+        expr: max by (workflow) (flow_review_rate) > 0.01
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 1 % of the runs of {{ $labels.workflow }} went to review in 24 h (GW-68)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowreviewratehigh
+      - alert: FlowReplicationLag
+        expr: max(flow_db_replication_lag_seconds) > 30
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "A standby of the Flow database is more than 30 s behind (GW-46)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowreplicationlag
+      - alert: FlowDatabaseQuotaWarning
+        expr: max(flow_db_size_bytes) / on() group_left() flow:db_quota_bytes > 0.8
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "The Flow database uses more than 80 % of its quota (GW-42)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowdatabasequota
+      - alert: FlowDatabaseQuotaReached
+        expr: max(flow_db_size_bytes) / on() group_left() flow:db_quota_bytes >= 1
+        labels: {severity: critical}
+        annotations:
+          summary: "The Flow database has reached its quota (GW-42)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowdatabasequota
+      - alert: FlowWaitingRunsNearLimit
+        expr: max(flow_runs{state="waiting"}) > 80000
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 80 % of the 100,000 waiting runs of GW-12"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowwaitingrunsnearlimit
+      - alert: FlowDeadLetter
+        expr: max by (subscription) (flow_subscription_dead_letter_events) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Events of subscription {{ $labels.subscription }} are in the dead letter (OP-33)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowdeadletter
+      - alert: FlowRecoveryHold
+        expr: max(flow_recovery_hold) == 1
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Flow is on hold after a restore and starts no run"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowrecoveryhold
+      - alert: FlowProcessFrozen
+        expr: increase(flow_freezes_total[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.job }} stood still for {{ $value }} freezes in 10 minutes (OP-93)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowprocessfrozen
+
+  # Notifications, links of add-ons, recovery and limits (ADR 0113 to 0118).
+  - name: flow-areas
+    rules:
+      - alert: FlowRunsStuck
+        expr: sum by (reason) (max by (reason, job) (flow_runs_stuck)) > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Runs are stuck for the reason {{ $labels.reason }} (ADR 0116)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowrunsstuck
+      - alert: FlowSchedulesMissed
+        expr: max(flow_schedules_late) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} schedules did not fire within their window (ADR 0116)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowschedulesmissed
+      - alert: FlowNotificationsFailing
+        expr: max by (kind) (flow_notification_deliveries{state="failed"}) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Notifications on the channel {{ $labels.kind }} could not be delivered (ADR 0113)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flownotificationsfailing
+      - alert: FlowNotificationSignatureRefused
+        expr: max(flow_notification_signature_refused) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "A receiver of notifications refused the signature of {{ $value }} deliveries (ADR 0120)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flownotificationsignaturerefused
+      - alert: FlowLinkEventsQuarantined
+        expr: max(flow_link_events{state="quarantined"}) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} events of add-ons wait in quarantine (ADR 0115)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowlinkeventsquarantined
+      - alert: FlowQuotaRefusals
+        expr: sum by (code) (increase(flow_quota_refused_total[15m])) > 20
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 20 run starts in 15 minutes were refused by a quota ({{ $labels.code }})"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowquotarefusals
+      - alert: FlowApiRateLimited
+        expr: sum(rate(flow_api_rate_limited_total[10m])) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "The API refuses more than one call a second for the rate limit (ADR 0117)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowapiratelimited
+      - alert: FlowWebhookAnswersTimingOut
+        expr: >-
+          sum(increase(flow_answer_waits_total{outcome="timeout"}[15m]))
+          > 0.5 * sum(increase(flow_answer_waits_total{outcome=~"answered|ended|timeout"}[15m]))
+          and sum(increase(flow_answer_waits_total[15m])) > 10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Most webhook callers got the fallback because their run did not answer in time (ADR 0121)"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowwebhookanswerstimingout
+
+  - name: flow-scrape
+    rules:
+      - alert: FlowTargetDown
+        expr: up{job=~"flow-.*"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot read the metrics of {{ $labels.job }}"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowtargetdown
+      - alert: FlowMetricsCollectorFailing
+        expr: increase(flow_metrics_collector_errors_total[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "A collector of {{ $labels.job }} failed; some series are stale"
+          runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowtargetdown

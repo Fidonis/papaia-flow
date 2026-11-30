@@ -1,0 +1,5 @@
+# Known accessibility findings of the Flow console below the impact
+# "serious", each with its ticket (PLT-75-A1). Format: the known list of the
+# kit's pk-audit (--known): a list of mappings with exactly rule, page, ticket
+# (<repo>#<number>) and reason. Critical and serious findings are never
+# listed here; they fail the audit. The list is empty.

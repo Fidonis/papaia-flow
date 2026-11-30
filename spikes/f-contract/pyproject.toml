@@ -1,0 +1,18 @@
+# M0 spike (f): provider contract v1alpha. Throw-away code (spikes/README.md).
+[project]
+name = "spike-f-contract"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.30",
+    "httpx>=0.28",
+    "starlette>=0.47",
+    "uvicorn>=0.35",
+    "paho-mqtt>=2.1",
+    "openapi-spec-validator>=0.7",
+    "jsonschema>=4.25",
+    "pyyaml>=6.0",
+]
+
+[tool.uv]
+package = false

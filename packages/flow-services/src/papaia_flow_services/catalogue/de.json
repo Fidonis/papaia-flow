@@ -1,0 +1,1687 @@
+{
+ "FLOW-ACCESS-BREAKGLASS-INACTIVE": {
+  "text": "Der Notfallzugang ist nicht aktiv.",
+  "cause": "Die Notfallrolle allein gewährt nichts; sie wird in Flow aktiviert und ist befristet.",
+  "next": "Notfallzugang mit Begründung aktivieren."
+ },
+ "FLOW-ACCESS-NO-BINDING": {
+  "text": "Sie haben keinen Zugang zu diesem Bereich.",
+  "cause": "Ihre Rolle erlaubt die Aktion, aber keine Ordner-Bindung deckt dieses Objekt in dieser Umgebung ab.",
+  "next": "Bei einem Besitzer des Ordners eine Bindung beantragen."
+ },
+ "FLOW-ACCESS-NO-ROLE": {
+  "text": "Ihre Rolle erlaubt diese Aktion nicht.",
+  "cause": "Keine Ihrer Rollen umfasst diese Aktion.",
+  "next": "Bei der Administration die nötige Rolle beantragen."
+ },
+ "FLOW-ACCESS-NO-USE-RIGHT": {
+  "text": "Sie haben kein Nutzungsrecht an dieser Verbindung.",
+  "cause": "Die Nutzung einer Verbindung braucht ein Nutzungsrecht.",
+  "next": "Bei der Administration das Nutzungsrecht beantragen."
+ },
+ "FLOW-ACCESS-OWN-RUN-ONLY": {
+  "text": "Das dürfen Sie nur bei eigenen Läufen.",
+  "cause": "Den Lauf hat jemand anderes gestartet.",
+  "next": "Den Betrieb oder die startende Person fragen."
+ },
+ "FLOW-ACCESS-OWN-WORK": {
+  "text": "Über eigene Arbeit können Sie nicht entscheiden.",
+  "cause": "Sie haben das zu Entscheidende eingereicht oder verfasst (Funktionstrennung).",
+  "next": "Eine andere prüfende Person fragen."
+ },
+ "FLOW-ACCESS-OWN-WORKFLOW-ONLY": {
+  "text": "Das dürfen Sie nur bei eigenen Workflows.",
+  "cause": "Sie sind kein Autor dieses Workflows.",
+  "next": "Den Betrieb oder einen Autor des Workflows fragen."
+ },
+ "FLOW-ACCESS-SECOND-PERSON": {
+  "text": "Notfallzugang zu Lauf-Daten braucht eine zweite Person.",
+  "cause": "Eine zweite Person hat den Zugang nicht bestätigt.",
+  "next": "Eine zweite berechtigte Person um Bestätigung bitten."
+ },
+ "FLOW-ACCESS-SERVICE-RUN-ONLY": {
+  "text": "Diese Aktion ist nur bei Läufen mit Dienst- oder Besitzer-Identität möglich.",
+  "cause": "Der Lauf handelt als Person.",
+  "next": "Die Person fragen, die den Lauf gestartet hat."
+ },
+ "FLOW-ACCESS-STAGE-G-ONLY": {
+  "text": "Das dürfen Sie nur bei Workflows der Risikostufe G.",
+  "cause": "Der Workflow hat eine höhere Risikostufe.",
+  "next": "Den Betrieb fragen."
+ },
+ "FLOW-API-ACCESS-CHANGE-REFUSED": {
+  "text": "Die Änderung an Ordnern oder Bindungen wurde abgelehnt.",
+  "cause": "Sie verletzt die Regeln des Ordnerbaums oder der Besitzer (zum Beispiel Ordner ohne Besitzer, geteilter Ordner mit nur einem Besitzer, unbekannter Ordner oder schon vorhandene Bindung); das Detail nennt die Regel.",
+  "next": "Anfrage korrigieren, zum Beispiel zuerst einen zweiten Besitzer eintragen."
+ },
+ "FLOW-API-BODY-TOO-LARGE": {
+  "text": "Die Anfrage ist zu groß.",
+  "cause": "Der Inhalt überschreitet die Größengrenze.",
+  "next": "Kleineren Inhalt senden."
+ },
+ "FLOW-API-CONCURRENCY-LIMIT": {
+  "text": "Die Nebenläufigkeitsgrenze weist den Lauf ab.",
+  "cause": "Der Workflow erlaubt mit diesem Schlüssel jetzt keinen weiteren Lauf.",
+  "next": "Ende des laufenden Laufs abwarten."
+ },
+ "FLOW-API-CONFLICT": {
+  "text": "Die Operation passt nicht zum aktuellen Zustand.",
+  "cause": "Zum Beispiel kann ein beendeter Lauf nicht abgebrochen werden.",
+  "next": "Aktuellen Zustand lesen und neu entscheiden."
+ },
+ "FLOW-API-CONTROL-UNAVAILABLE": {
+  "text": "Die Flow-Steuerung ist nicht erreichbar; die Änderung wurde nicht ausgeführt.",
+  "cause": "Gerade ist kein Leader von flow-control erreichbar (Neustart oder Übernahme). Lesen funktioniert weiter.",
+  "next": "Anfrage in Kürze mit demselben Idempotency-Key wiederholen."
+ },
+ "FLOW-API-DEFINITION-INVALID": {
+  "text": "Die Definition ist ungültig.",
+  "cause": "Die Prüfung hat Befunde; sie sind mit Code und Position aufgeführt.",
+  "next": "Befunde beheben und erneut senden."
+ },
+ "FLOW-API-FORBIDDEN": {
+  "text": "Nicht erlaubt.",
+  "cause": "Ihre Rollen erlauben diese Operation nicht.",
+  "next": "Benötigte Rolle bei der Administration anfragen."
+ },
+ "FLOW-API-IDEMPOTENCY-IN-PROGRESS": {
+  "text": "Eine Anfrage mit diesem Idempotency-Key läuft noch.",
+  "cause": "Die erste Anfrage ist noch nicht abgeschlossen.",
+  "next": "Anfrage später mit demselben Schlüssel wiederholen."
+ },
+ "FLOW-API-IDEMPOTENCY-KEY-REQUIRED": {
+  "text": "Ein Idempotency-Key-Header ist nötig.",
+  "cause": "Jede schreibende Anfrage braucht einen Schlüssel, damit eine Wiederholung keine zweite Wirkung hat.",
+  "next": "Je beabsichtigter Änderung einen eindeutigen Idempotency-Key senden."
+ },
+ "FLOW-API-IDEMPOTENCY-KEY-REUSED": {
+  "text": "Der Idempotency-Key wurde für eine andere Anfrage verwendet.",
+  "cause": "Derselbe Schlüssel kam mit anderer Methode, anderem Pfad oder Inhalt.",
+  "next": "Für eine neue Änderung einen neuen Schlüssel verwenden."
+ },
+ "FLOW-API-INVALID-REQUEST": {
+  "text": "Die Anfrage ist ungültig.",
+  "cause": "Ein Feld fehlt oder hat den falschen Typ.",
+  "next": "Anfrageinhalt korrigieren."
+ },
+ "FLOW-API-NOT-ACTIVE": {
+  "text": "Der Workflow hat kein aktives Deployment.",
+  "cause": "Er existiert nur als Entwurf oder wurde nie angewendet.",
+  "next": "Workflow zuerst anwenden."
+ },
+ "FLOW-API-NOT-FOUND": {
+  "text": "Nicht gefunden.",
+  "cause": "Die Ressource existiert nicht oder ist für Sie nicht sichtbar.",
+  "next": "Name oder Kennung prüfen."
+ },
+ "FLOW-API-NOT-RUNNABLE": {
+  "text": "Der Workflow ist in dieser Version nicht ausführbar.",
+  "cause": "Er nutzt einen Schritttyp, den M1 nicht ausführt.",
+  "next": "Schritt entfernen oder auf die Version warten, die ihn ausführt."
+ },
+ "FLOW-API-UNAUTHENTICATED": {
+  "text": "Nicht angemeldet.",
+  "cause": "Die Anfrage trägt kein gültiges Bearer-Token.",
+  "next": "Anmelden und das Zugriffstoken mitsenden."
+ },
+ "FLOW-DEF-DUPLICATE-ID": {
+  "text": "Eine Kennung kommt doppelt vor.",
+  "cause": "Schritt- und Auslöserkennungen sind im Workflow eindeutig.",
+  "next": "Eine davon umbenennen."
+ },
+ "FLOW-DEF-HOST": {
+  "text": "Ein Hostname in der Definition.",
+  "cause": "Hosts gehören in die Umgebung, nicht in die Definition (AR-12).",
+  "next": "Verbindung verwenden und den Host in der Umgebung binden."
+ },
+ "FLOW-DEF-SECRET": {
+  "text": "Etwas, das wie ein Geheimnis aussieht.",
+  "cause": "Geheimnisse gehören nie in eine Definition (AR-12).",
+  "next": "Entfernen und in einer Verbindung hinterlegen."
+ },
+ "FLOW-EXPR-EMPTY": {
+  "text": "Ein leerer Ausdruck.",
+  "cause": "${} enthält nichts.",
+  "next": "Ausdruck schreiben oder Platzhalter entfernen."
+ },
+ "FLOW-EXPR-FORWARD-REFERENCE": {
+  "text": "Ein Ausdruck liest einen späteren Schritt.",
+  "cause": "Ein Schritt liest nur Schritte, die vor ihm liefen.",
+  "next": "Schritt verschieben oder einen früheren lesen."
+ },
+ "FLOW-EXPR-INPUT-OUTSIDE": {
+  "text": "'input' außerhalb einer Prüfregel.",
+  "cause": "'input' gibt es nur in validate-Regeln.",
+  "next": "Wert aus trigger oder steps lesen."
+ },
+ "FLOW-EXPR-INVALID": {
+  "text": "Ein Ausdruck ist ungültig.",
+  "cause": "Die Ausdrucksprüfung hat ihn abgelehnt.",
+  "next": "Meldung lesen und Ausdruck korrigieren."
+ },
+ "FLOW-EXPR-ITEM-OUTSIDE": {
+  "text": "'item' außerhalb einer Schleife.",
+  "cause": "'item' gibt es nur in for und batch.",
+  "next": "Ausdruck in die Schleife verschieben."
+ },
+ "FLOW-EXPR-OUTSIDE-SUBSET": {
+  "text": "Ein Ausdruck nutzt eine Funktion außerhalb der erlaubten Teilmenge.",
+  "cause": "Flow erlaubt eine feste CEL-Teilmenge (AR-08).",
+  "next": "Mit den erlaubten Funktionen umschreiben."
+ },
+ "FLOW-EXPR-SYNTAX": {
+  "text": "Ein Ausdruck ist nicht lesbar.",
+  "cause": "Die CEL-Syntax ist falsch.",
+  "next": "Ausdruck korrigieren."
+ },
+ "FLOW-EXPR-TEXT-BYTES": {
+  "text": "Bytes können nicht zu Text werden.",
+  "cause": "Binärdaten wurden in Text eingesetzt.",
+  "next": "Stattdessen eine Artefakt-Referenz verwenden."
+ },
+ "FLOW-EXPR-TYPE": {
+  "text": "Typen im Ausdruck passen nicht.",
+  "cause": "Für diese Typen gibt es keine Operation.",
+  "next": "Werte umwandeln oder andere Funktion verwenden."
+ },
+ "FLOW-EXPR-UNDECLARED": {
+  "text": "Ein Ausdruck liest einen unbekannten Namen.",
+  "cause": "Bekannt sind nur trigger, steps, vars, env und die Schleifenvariable.",
+  "next": "Namen korrigieren."
+ },
+ "FLOW-EXPR-UNKNOWN-STEP": {
+  "text": "Ein Ausdruck liest einen Schritt, den es nicht gibt.",
+  "cause": "Die Schrittkennung ist unbekannt.",
+  "next": "Schrittkennung korrigieren."
+ },
+ "FLOW-EXPR-UNTERMINATED": {
+  "text": "Ein Ausdruck ist nicht geschlossen.",
+  "cause": "Zu ${ fehlt die schließende }.",
+  "next": "Ausdruck schließen."
+ },
+ "FLOW-IDENTITY-CALLER-WAITING": {
+  "text": "Ein Lauf als 'caller' kann nicht warten.",
+  "cause": "Das Token des Aufrufers läuft während des Wartens ab (ADR 0011).",
+  "next": "Wartende Schritte in einen Block 'as: service' setzen oder run_as mit Modus 'service' verwenden."
+ },
+ "FLOW-IDENTITY-MODE-UNAVAILABLE": {
+  "text": "Diese Lauf-Identität gibt es in dieser Version nicht.",
+  "cause": "Es gibt nur die Modi 'caller' und 'service' (ADR 0011). Eine Freigabe überträgt keine Rechte, daher gibt es keinen Modus 'approver'.",
+  "next": "Für Schritte, die nach einer Freigabe Rechte brauchen, Modus 'service' mit einem Dienstkonto svc-flow-<zweck> verwenden."
+ },
+ "FLOW-IDENTITY-NO-TOKEN-EXCHANGE": {
+  "text": "Der Anmeldedienst tauscht keine Token; ein Schritt als Person gegen ein OIDC-Ziel ist nicht möglich.",
+  "cause": "Der Anmeldedienst dieser Installation bietet keinen Token-Tausch nach RFC 8693; ohne ihn bekäme das Ziel kein Token der Person.",
+  "next": "Den Schritt über eine Verbindung oder unter einem Dienstkonto ausführen (Block 'as: service' oder run_as mit Modus 'service')."
+ },
+ "FLOW-IDENTITY-SERVICE-IDENTITY": {
+  "text": "Modus 'service' braucht eine Identität.",
+  "cause": "Es ist keine Dienst-Identität genannt.",
+  "next": "Dienst-Identität in run_as nennen."
+ },
+ "FLOW-IDENTITY-SERVICE-REQUIRED": {
+  "text": "Dieser Auslöser braucht Modus 'service'.",
+  "cause": "Von Anbietern oder Workflows gestartete Läufe haben keinen Aufrufer.",
+  "next": "run_as mit Modus 'service' verwenden."
+ },
+ "FLOW-IDENTITY-WEBHOOK-PERSON": {
+  "text": "Ein Webhook mit Personentoken läuft als diese Person.",
+  "cause": "Der Auslöser webhook@1 startet den Lauf mit dem Token der aufrufenden Person; ein Lauf unter einem Dienstkonto würde von der Person auf ein Konto ausweichen.",
+  "next": "run_as mit Modus 'caller' verwenden oder für Systeme den signierten Webhook webhook/receive@1 mit Dienstkonto."
+ },
+ "FLOW-REL-DYNAMIC-MODEL": {
+  "text": "Der Modellname wird berechnet.",
+  "cause": "Die Sperrdatei braucht einen festen Modellnamen.",
+  "next": "Namen oder eine einzelne Umgebungsvariable verwenden."
+ },
+ "FLOW-REL-KIND-MISMATCH": {
+  "text": "Eine Fähigkeit wird als falsche Art genutzt.",
+  "cause": "Ein Auslöser wurde als Aktion genutzt oder umgekehrt.",
+  "next": "Fähigkeit gemäß ihrer Art verwenden."
+ },
+ "FLOW-REL-UNKNOWN-CAPABILITY": {
+  "text": "Eine Fähigkeit ist nicht registriert.",
+  "cause": "Kein registrierter Anbieter bietet diesen Typ an.",
+  "next": "Anbieter registrieren oder Typ korrigieren."
+ },
+ "FLOW-REL-UNKNOWN-CONNECTION": {
+  "text": "Eine Verbindung ist in der Umgebung nicht gebunden.",
+  "cause": "Die Umgebung hat keine Verbindung dieses Namens.",
+  "next": "Verbindung in der Umgebung binden."
+ },
+ "FLOW-REL-UNRESOLVED-FORM": {
+  "text": "Ein Formular ist in der Umgebung unbekannt.",
+  "cause": "Die Sperrdatei braucht das Formularschema.",
+  "next": "Formular in der Umgebung ergänzen."
+ },
+ "FLOW-REL-UNRESOLVED-SUBFLOW": {
+  "text": "Ein Teil-Workflow ist in der Umgebung nicht freigegeben.",
+  "cause": "Die Sperrdatei braucht den Digest des Teil-Workflows.",
+  "next": "Teil-Workflow zuerst freigeben."
+ },
+ "FLOW-REL-UNRESOLVED-VARIABLE": {
+  "text": "Eine Variable ist in der Umgebung nicht gesetzt.",
+  "cause": "Die Definition liest eine Variable, die die Umgebung nicht definiert.",
+  "next": "Variable in der Umgebung setzen."
+ },
+ "FLOW-RELEASE-APPROVAL-REQUIRED": {
+  "text": "Diese Fassung ist nicht freigegeben.",
+  "cause": "Die Änderung berührt das Verhalten; die Risikostufe verlangt eine Freigabe. Die bisherige Fassung bleibt aktiv.",
+  "next": "Fassung einreichen und von den genannten Rollen freigeben lassen."
+ },
+ "FLOW-RELEASE-EXPRESS-NOT-ALLOWED": {
+  "text": "Der Eilweg ist für diese Fassung nicht zulässig.",
+  "cause": "Der Eilweg gilt nur bis Stufe H, nie für Stufe K und nie für eine Fassung, die ein Dienstkonto nennt.",
+  "next": "Die Fassung ohne Eilweg einreichen."
+ },
+ "FLOW-RELEASE-NOT-DESIGNATED": {
+  "text": "Für diese Freigabe sind Sie nicht benannt.",
+  "cause": "Die Freigabe verlangt eine Benennung als Datenverantwortliche oder Datenschutzbeauftragter.",
+  "next": "Die benannte Person fragen oder die Benennung beim Admin beantragen."
+ },
+ "FLOW-RELEASE-NOT-NEEDED": {
+  "text": "Für diese Änderung ist keine Freigabe nötig.",
+  "cause": "Die Änderung berührt das Verhalten nicht, oder der Workflow hat die Stufe G (Selbstfreigabe).",
+  "next": "Den Workflow direkt aktivieren."
+ },
+ "FLOW-RELEASE-PERSON-REQUIRED": {
+  "text": "Freigeben kann nur eine Person.",
+  "cause": "Die Anmeldung trägt kein Personenmerkmal, etwa bei einem Dienstkonto.",
+  "next": "Mit einem persönlichen Konto anmelden."
+ },
+ "FLOW-RELEASE-SAME-PERSON": {
+  "text": "Eine Person kann nur eine Freigabe je Fassung geben.",
+  "cause": "Sie haben für diese Fassung bereits in einer anderen Rolle entschieden.",
+  "next": "Eine weitere berechtigte Person fragen."
+ },
+ "FLOW-RELEASE-SLOT-TAKEN": {
+  "text": "Diese Freigabe ist schon erteilt.",
+  "cause": "Eine andere Person hat für diese Rolle bereits entschieden.",
+  "next": "Den aktuellen Stand der Fassung lesen."
+ },
+ "FLOW-RELEASE-SLOT-UNKNOWN": {
+  "text": "Diese Freigaberolle gibt es bei dieser Fassung nicht.",
+  "cause": "Die Risikostufe verlangt die angegebene Freigabe nicht.",
+  "next": "Die geforderten Freigaben in der Fassung nachsehen."
+ },
+ "FLOW-RELEASE-UNSIGNED-SUBMISSION": {
+  "text": "Diese Einreichung ist ohne benannte Autoren nicht zulässig.",
+  "cause": "Ein Dienstkonto reicht ohne signierte Commits ein; ab Stufe T ist das unzulässig.",
+  "next": "Die Fassung von einer Person einreichen lassen."
+ },
+ "FLOW-SCHEMA-INVALID": {
+  "text": "Die Definition verletzt das Format.",
+  "cause": "Eine Regel des Formatschemas ist nicht erfüllt.",
+  "next": "Meldung lesen und Feld korrigieren."
+ },
+ "FLOW-SCHEMA-ONE-OF": {
+  "text": "Das Objekt passt zu keiner zulässigen Form.",
+  "cause": "Ein Schritt oder Auslöser muss genau eine bekannte Form haben.",
+  "next": "Typ und Felder prüfen."
+ },
+ "FLOW-SCHEMA-PATTERN": {
+  "text": "Ein Wert passt nicht zu seinem Muster.",
+  "cause": "Namen und Dauern folgen festen Mustern.",
+  "next": "Wert korrigieren, etwa 30s oder ein kleingeschriebener Name."
+ },
+ "FLOW-SCHEMA-RANGE": {
+  "text": "Ein Wert liegt außerhalb des Bereichs.",
+  "cause": "Das Format begrenzt diese Zahl oder Liste.",
+  "next": "Wert innerhalb der Grenzen wählen."
+ },
+ "FLOW-SCHEMA-REQUIRED": {
+  "text": "Ein Pflichtfeld fehlt.",
+  "cause": "Das Format verlangt dieses Feld an dieser Stelle.",
+  "next": "Feld ergänzen."
+ },
+ "FLOW-SCHEMA-TYPE": {
+  "text": "Ein Wert hat den falschen Typ.",
+  "cause": "Das Format erwartet hier einen anderen Typ.",
+  "next": "Wert auf den erwarteten Typ ändern."
+ },
+ "FLOW-SCHEMA-UNKNOWN-FIELD": {
+  "text": "Unbekanntes Feld.",
+  "cause": "Das Format kennt dieses Feld an dieser Stelle nicht.",
+  "next": "Feld entfernen oder Schreibweise korrigieren."
+ },
+ "FLOW-SCHEMA-VALUE": {
+  "text": "Ein Wert ist nicht zulässig.",
+  "cause": "Hier sind nur die aufgeführten Werte zulässig.",
+  "next": "Einen der zulässigen Werte verwenden."
+ },
+ "FLOW-SQL-STATEMENT-DYNAMIC": {
+  "text": "Die SQL-Anweisung enthält einen Ausdruck.",
+  "cause": "Die Anweisung eines sql-Schritts ist fester Text der freigegebenen Definition; Ereignis, Formular oder Modell bestimmen nie den SQL-Text (PLT-63).",
+  "next": "Werte als benannte Parameter unter params übergeben und in der Anweisung mit :name lesen."
+ },
+ "FLOW-STEP-AUTHOR-CEILING": {
+  "text": "Das Release geht über die Rechte seiner Autoren hinaus.",
+  "cause": "Ein Autor hat kein Nutzungsrecht für etwas, das das Release deklariert.",
+  "next": "Das Release mit Risikostufe H oder höher freigeben lassen."
+ },
+ "FLOW-STEP-CALLER-FORBIDDEN": {
+  "text": "Die startende Person darf das nicht.",
+  "cause": "Die Rechte der startenden Person decken diesen Schritt nicht ab.",
+  "next": "Recht beantragen oder den Lauf von einer berechtigten Person starten lassen."
+ },
+ "FLOW-STEP-CHANGE-WINDOW": {
+  "text": "Der Schritt liegt außerhalb seines Änderungsfensters.",
+  "cause": "Wirkungen sind nur im Änderungsfenster erlaubt.",
+  "next": "Das Änderungsfenster abwarten."
+ },
+ "FLOW-STEP-CLASS": {
+  "text": "Die Datenklasse ist hier nicht zulässig.",
+  "cause": "Die Daten dieses Schritts haben eine Klasse, die das Ziel nicht erhalten darf.",
+  "next": "Ein für diese Datenklasse freigegebenes Ziel verwenden."
+ },
+ "FLOW-STEP-CONNECTION": {
+  "text": "Die Verbindung darf hier nicht genutzt werden.",
+  "cause": "Nutzungsrecht oder Freigabe der Verbindung fehlen.",
+  "next": "Bei der Administration das Nutzungsrecht beantragen."
+ },
+ "FLOW-STEP-CONSTRAINT": {
+  "text": "Eine Bedingung des Releases sperrt den Schritt.",
+  "cause": "Eine Grenze oder Bedingung des Releases ist nicht erfüllt.",
+  "next": "Die Bedingungen des Releases prüfen."
+ },
+ "FLOW-STEP-IDENTITY-FORBIDDEN": {
+  "text": "Die Lauf-Identität darf das nicht.",
+  "cause": "Die Identität des Laufs hat für diesen Schritt kein Recht.",
+  "next": "Die Administration bitten, die Rechte der Lauf-Identität zu prüfen."
+ },
+ "FLOW-STEP-KILLED": {
+  "text": "Der Schritt ist durch einen Kill-Switch gestoppt.",
+  "cause": "Ein Kill-Switch erfasst diesen Schritt.",
+  "next": "Beim Betrieb klären, ob der Kill-Switch aufgehoben werden kann."
+ },
+ "FLOW-STEP-RATE-LIMITED": {
+  "text": "Der Schritt ist gedrosselt.",
+  "cause": "Zu viele Aufrufe in kurzer Zeit.",
+  "next": "Später erneut versuchen."
+ },
+ "FLOW-STEP-SYNC-TIMEOUT": {
+  "text": "Ein synchroner Schritt läuft zu lange.",
+  "cause": "Synchrone Schritte haben eine Zeitobergrenze.",
+  "next": "Zeitlimit senken oder Schritt asynchron machen."
+ },
+ "FLOW-STEP-TAINT": {
+  "text": "Nicht vertrauenswürdige Daten dürfen diesen Schritt nicht erreichen.",
+  "cause": "Die Eingabe stammt aus einer nicht vertrauenswürdigen Quelle.",
+  "next": "Vor dem Schritt eine Prüfung oder Freigabe einfügen."
+ },
+ "FLOW-STEP-UNAPPROVED": {
+  "text": "Der Schritt ist in dieser Form nicht freigegeben.",
+  "cause": "Das Release ist nicht freigegeben, Inhalt oder Bindung haben sich geändert, oder es läuft in einer anderen Umgebung.",
+  "next": "Die Änderung zur Freigabe einreichen."
+ },
+ "FLOW-STEP-UNDECLARED": {
+  "text": "Der Schritt nutzt etwas, das sein Release nicht deklariert.",
+  "cause": "Die Fähigkeit steht nicht im Release.",
+  "next": "Fähigkeit deklarieren und ein neues Release einreichen."
+ },
+ "FLOW-STEP-UNKNOWN-TYPE": {
+  "text": "Unbekannter Schritt- oder Auslösertyp.",
+  "cause": "Weder eingebaut noch von einem Anbieter registriert.",
+  "next": "Typ korrigieren oder Anbieter registrieren."
+ },
+ "FLOW-TRIGGER-FIELD-UNKNOWN": {
+  "text": "Der Workflow liest ein Feld, das sein Auslöser nicht liefert.",
+  "cause": "Das Provider-Manifest des Auslösers kennt weder dieses Hüllenattribut noch dieses Datenfeld.",
+  "next": "Ein Feld aus dem Ereignisschema des Auslösers verwenden oder den Bezug entfernen."
+ },
+ "FLOW-YAML-ANCHOR": {
+  "text": "Anker und Aliase sind nicht erlaubt.",
+  "cause": "Sie verbergen Inhalt vor der Prüfung und ändern den Digest unbemerkt.",
+  "next": "Inhalt ausschreiben."
+ },
+ "FLOW-YAML-DUPLICATE-KEY": {
+  "text": "Ein Schlüssel kommt doppelt vor.",
+  "cause": "YAML würde nur einen der Werte behalten.",
+  "next": "Einen der Schlüssel entfernen oder umbenennen."
+ },
+ "FLOW-YAML-EMPTY": {
+  "text": "Die Definition ist leer.",
+  "cause": "Die Datei enthält kein Dokument.",
+  "next": "Definition mit apiVersion, kind, metadata und spec schreiben."
+ },
+ "FLOW-YAML-FLOAT": {
+  "text": "Unendliche Zahlen und NaN sind nicht erlaubt.",
+  "cause": "Sie haben keine stabile kanonische Form.",
+  "next": "Endliche Zahl verwenden."
+ },
+ "FLOW-YAML-KEY-TYPE": {
+  "text": "Ein Schlüssel ist kein Text.",
+  "cause": "Schlüssel müssen Text sein.",
+  "next": "Schlüssel in Anführungszeichen setzen."
+ },
+ "FLOW-YAML-MERGE-KEY": {
+  "text": "Merge-Schlüssel sind nicht erlaubt.",
+  "cause": "Der Schlüssel << mischt verborgenen Inhalt ein.",
+  "next": "Schlüssel ausschreiben."
+ },
+ "FLOW-YAML-MULTI-DOCUMENT": {
+  "text": "Mehr als ein YAML-Dokument.",
+  "cause": "Eine Definition ist genau ein Dokument.",
+  "next": "Datei je Workflow aufteilen."
+ },
+ "FLOW-YAML-ROOT": {
+  "text": "Die Wurzel ist keine Zuordnung.",
+  "cause": "Eine Definition beginnt mit Schlüsseln wie apiVersion.",
+  "next": "Oberste Ebene als Zuordnung schreiben."
+ },
+ "FLOW-YAML-SYNTAX": {
+  "text": "Der YAML-Text ist nicht lesbar.",
+  "cause": "Der Text ist kein gültiges YAML.",
+  "next": "Syntax an der genannten Zeile korrigieren."
+ },
+ "FLOW-YAML-TAG": {
+  "text": "YAML-Tags sind nicht erlaubt.",
+  "cause": "Tags ändern den Typ eines Werts am Schema vorbei.",
+  "next": "Tag entfernen und den einfachen Wert verwenden."
+ },
+ "action.auth": {
+  "text": "Der Anbieter kann sich am Ziel nicht anmelden.",
+  "cause": "Zugangsdaten der Verbindung fehlen oder sind abgelaufen.",
+  "next": "Zugangsdaten der Verbindung erneuern."
+ },
+ "action.conflict": {
+  "text": "Das Ziel ist in einem widersprüchlichen Zustand.",
+  "cause": "Zum Beispiel existiert das Objekt bereits.",
+  "next": "Im Workflow festlegen, wie der Konflikt behandelt wird."
+ },
+ "action.forbidden": {
+  "text": "Das Ziel verbietet die Aktion.",
+  "cause": "Dem Konto der Verbindung fehlt das Recht.",
+  "next": "Recht im Zielsystem vergeben."
+ },
+ "action.invalid_input": {
+  "text": "Der Anbieter weist die Eingabe ab.",
+  "cause": "Die Eingabe des Schritts passt nicht zum Aktionsschema.",
+  "next": "Eingabe des Schritts korrigieren."
+ },
+ "action.not_found": {
+  "text": "Das Zielobjekt existiert nicht.",
+  "cause": "Pfad oder Kennung ist falsch oder wurde entfernt.",
+  "next": "Eingabe des Schritts prüfen."
+ },
+ "action.permanent": {
+  "text": "Die Aktion ist dauerhaft fehlgeschlagen.",
+  "cause": "Eine Wiederholung würde genauso fehlschlagen.",
+  "next": "Detail lesen und Ursache beheben."
+ },
+ "action.rate_limited": {
+  "text": "Der Anbieter wird gedrosselt.",
+  "cause": "Das Zielsystem verlangt eine Pause.",
+  "next": "Nichts; Flow wiederholt nach der genannten Wartezeit."
+ },
+ "action.retryable": {
+  "text": "Der Anbieter meldet einen vorübergehenden Fehler.",
+  "cause": "Das Zielsystem war nicht erreichbar oder ausgelastet.",
+  "next": "Nichts; Flow wiederholt nach der Wiederholungsregel des Schritts."
+ },
+ "action.unknown_outcome": {
+  "text": "Das Ergebnis der Aktion ist unbekannt.",
+  "cause": "Die Verbindung brach nach dem Senden ab; die Wirkung kann eingetreten sein oder nicht.",
+  "next": "Lauf prüfen (needs_review) und entscheiden."
+ },
+ "event.dropped_overflow": {
+  "text": "Das Ereignis wurde durch die Überlaufregel verworfen.",
+  "cause": "Der Rückstau des Abonnements ist voll.",
+  "next": "Rückstau und Überlaufregel prüfen."
+ },
+ "event.invalid_event": {
+  "text": "Das Ereignis passt nicht zum Vertrag.",
+  "cause": "Umschlag oder Daten verletzen das Ereignisschema.",
+  "next": "Ereignis des Anbieters korrigieren."
+ },
+ "event.stale_lease": {
+  "text": "Die Zustellung nutzte eine alte Zuteilung.",
+  "cause": "Eine andere Instanz hält das Abonnement jetzt.",
+  "next": "Nichts; der Anbieter erhält die neue Zuteilung aus der Liste."
+ },
+ "event.too_large": {
+  "text": "Das Ereignis ist zu groß.",
+  "cause": "Großer Inhalt gehört in ein Artefakt.",
+  "next": "Inhalt als Artefakt hochladen und die Referenz senden."
+ },
+ "event.wrong_source": {
+  "text": "Das Ereignis trägt eine fremde Quelle.",
+  "cause": "Die Quelle muss zum Abonnement passen.",
+  "next": "Quelle aus der Abonnementliste verwenden."
+ },
+ "FLOW-PROMOTION-SAME-ENVIRONMENT": {
+  "text": "Die Promotion kommt aus derselben Umgebung.",
+  "cause": "Das Bündel stammt aus der Umgebung dieser Installation.",
+  "next": "Das Bündel aus der Quellumgebung exportieren und in der Zielumgebung einreichen."
+ },
+ "FLOW-PROMOTION-DIGEST-MISMATCH": {
+  "text": "Die Definition passt nicht zum genannten Digest.",
+  "cause": "Der Definitions-Digest im Bündel ist nicht der Digest der mitgelieferten Definition.",
+  "next": "Das Bündel neu exportieren; es darf unterwegs nicht verändert werden."
+ },
+ "FLOW-ROLLBACK-BLOCKED": {
+  "text": "Der frühere Stand nutzt eine inzwischen gesperrte Fähigkeit.",
+  "cause": "Ein Not-Aus oder ein nicht zugelassener Anbieter sperrt eine Fähigkeit dieses Stands.",
+  "next": "Die Sperre klären oder einen neuen Stand einreichen."
+ },
+ "FLOW-ROLLBACK-POLICY-CHANGED": {
+  "text": "Die Freigabe des früheren Stands deckt ihn heute nicht mehr.",
+  "cause": "Mit der heutigen Registratur oder Umgebung entsteht eine andere Sperrdatei.",
+  "next": "Den früheren Stand neu einreichen und freigeben lassen."
+ },
+ "FLOW-PROVIDER-NOT-PROPOSED": {
+  "text": "Für diesen Anbieter liegt keine Registrierung zur Entscheidung vor.",
+  "cause": "Der Anbieter ist nicht im Zustand vorgeschlagen: Er wurde schon freigegeben oder abgelehnt oder nicht über die API registriert.",
+  "next": "Registrieren Sie den Anbieter neu, wenn sich Manifest, Endpunkt oder Vertrauensstufe geändert haben."
+ },
+ "FLOW-PROVIDER-SAME-PERSON": {
+  "text": "Wer einen Anbieter registriert hat, gibt ihn nicht frei.",
+  "cause": "Registrierung und Freigabe brauchen zwei Personen.",
+  "next": "Bitten Sie eine andere Reviewerin oder einen anderen Reviewer."
+ },
+ "FLOW-PROVIDER-SIGNATURE-REFUSED": {
+  "text": "Das Image ist nicht vom eingetragenen Herausgeber dieses Anbieters signiert.",
+  "cause": "Kein eingetragener Schlüssel bestätigt die Signatur, oder die Signatur nennt ein anderes Repository oder einen anderen Image-Digest.",
+  "next": "Signieren Sie das Image per Digest mit dem Schlüssel des Herausgebers und senden Sie Nutzdaten und Signatur erneut. Ein neuer Schlüssel ist eine Änderung der Registrierung für eine zweite Person."
+ },
+ "FLOW-PROVIDER-NOT-MAINTAINABLE": {
+  "text": "Dieser Anbieter nimmt keine Wartungsänderung durch eine einzelne Administratorin oder einen einzelnen Administrator an.",
+  "cause": "Es gilt keine freigegebene Registrierung, ein Vorschlag ist offen, die Vertrauensstufe ist nicht operator, oder die Registrierung nennt keinen Herausgeber.",
+  "next": "Registrieren Sie den Anbieter mit Herausgeber zur Freigabe durch eine zweite Person."
+ },
+ "FLOW-CONNECTION-IDENTITY-CHANGED": {
+  "text": "Anbieter und Wirkungsklasse einer Verbindung ändern sich nicht.",
+  "cause": "Eine Verbindung gehört zu genau einem Anbieter und einer Wirkungsklasse; für eine andere braucht es eine eigene Verbindung.",
+  "next": "Legen Sie eine Verbindung mit neuem Namen an."
+ },
+ "FLOW-CONNECTION-SLOT-UNKNOWN": {
+  "text": "Diese Fassung hat keine solche Freigabe.",
+  "cause": "Die Freigabe ist für die Datenklasse der Verbindung nicht vorgesehen.",
+  "next": "Entscheiden Sie eine der Freigaben, die die Fassung nennt."
+ },
+ "FLOW-CONNECTION-NOT-PROPOSED": {
+  "text": "Diese Fassung wartet nicht auf eine Entscheidung.",
+  "cause": "Sie wurde schon freigegeben, abgelehnt oder durch eine neuere Fassung ersetzt.",
+  "next": "Entscheiden Sie die neueste vorgeschlagene Fassung."
+ },
+ "FLOW-CONNECTION-NOT-ENTITLED": {
+  "text": "Sie dürfen diese Freigabe nicht erteilen.",
+  "cause": "Die Administrator-Freigabe braucht die Administrator-Rolle, die Freigabe der Datenverantwortlichen die Benennung für den Ordner der Verbindung.",
+  "next": "Bitten Sie die Person mit dieser Rolle oder Benennung."
+ },
+ "FLOW-CONNECTION-SAME-PERSON": {
+  "text": "Eine Person gibt eine Fassung nur einmal frei und nie die eigene.",
+  "cause": "Sie haben die Fassung angelegt oder schon eine andere Freigabe dazu erteilt.",
+  "next": "Bitten Sie eine andere berechtigte Person."
+ },
+ "FLOW-CONNECTION-NOT-APPROVED": {
+  "text": "Die Verbindung hat keine freigegebene Fassung.",
+  "cause": "Keine Fassung der Verbindung hat bisher alle Freigaben.",
+  "next": "Warten Sie auf die Freigabe der Verbindung."
+ },
+ "FLOW-PROTECTED-HOST": {
+  "text": "Diese Verbindung ist nicht erlaubt.",
+  "cause": "Der Server ist als geschütztes Quellsystem eingetragen und nur über seine Anbindung aus dem Katalog erreichbar, oder die Liste der geschützten Systeme ist gerade nicht lesbar.",
+  "next": "Verwenden Sie den Baustein „Anbindung“ mit dieser Anbindung oder wenden Sie sich an Ihre Administration."
+ },
+ "FLOW-LOOKUP-SAME-PERSON": {
+  "text": "Eine Nachschlagetabelle gibt nie die Person frei, die sie vorgeschlagen hat.",
+  "cause": "Sie haben diese Fassung vorgeschlagen.",
+  "next": "Bitten Sie eine andere berechtigte Person."
+ },
+ "FLOW-LOOKUP-NOT-PROPOSED": {
+  "text": "Diese Fassung wartet nicht auf eine Entscheidung.",
+  "cause": "Sie wurde schon freigegeben, abgelehnt oder durch eine neuere Fassung ersetzt.",
+  "next": "Entscheiden Sie die neueste vorgeschlagene Fassung."
+ },
+ "FLOW-LOOKUP-PENDING": {
+  "text": "Für diese Tabelle wartet schon eine Fassung auf eine Entscheidung.",
+  "cause": "Je Tabelle ist nur ein offener Vorschlag erlaubt.",
+  "next": "Lassen Sie den offenen Vorschlag zuerst entscheiden."
+ },
+ "FLOW-APPROVAL-SCOPE-REQUIRED": {
+  "text": "Freigaben entscheiden Sie in Flow oder mit einem Token, das dafür ausgestellt ist.",
+  "cause": "Dem Token fehlt die Berechtigung flow:approval.decide. Chat- und Assistant-Anwendungen erhalten sie nie.",
+  "next": "Öffnen Sie die Aufgabe in Flow und melden Sie sich dort an."
+ },
+ "FLOW-APPROVAL-SCOPE-DECISION-ONLY": {
+  "text": "Dieses Token gilt nur für eine Entscheidung.",
+  "cause": "Es trägt die Berechtigung flow:approval.decide, die Flow nur bei der Entscheidung über eine Freigabe annimmt.",
+  "next": "Verwenden Sie für alles andere das Token Ihrer Sitzung; die Konsole tut das für Sie."
+ },
+ "FLOW-APPROVAL-CLIENT-REFUSED": {
+  "text": "Freigaben entscheiden Sie in Flow oder in einer App, die dafür eingerichtet ist.",
+  "cause": "Die Anwendung, die die Entscheidung gesendet hat, darf in Flow keine Freigaben entscheiden. Chat- und Assistant-Anwendungen entscheiden nie.",
+  "next": "Öffnen Sie die Aufgabe in Flow und entscheiden Sie dort."
+ },
+ "FLOW-APPROVAL-NOT-ASSIGNED": {
+  "text": "Diese Freigabe ist Ihnen nicht zugewiesen.",
+  "cause": "Sie gehören weder zu den benannten Personen noch zu den benannten Gruppen.",
+  "next": "Bitten Sie eine zugewiesene Person oder Ihre Vertretung."
+ },
+ "FLOW-APPROVAL-SELF": {
+  "text": "Den eigenen Lauf geben Sie nicht frei.",
+  "cause": "Sie haben diesen Lauf gestartet, oder er läuft für Sie. Das gilt auch für Verwaltende und für Ihre Vertretung; keine Einstellung hebt das auf.",
+  "next": "Bitten Sie eine andere zugewiesene Person."
+ },
+ "FLOW-APPROVAL-STALE": {
+  "text": "Die Angaben dieser Freigabe haben sich geändert.",
+  "cause": "Was Sie gesehen haben, ist nicht mehr das, was ausgeführt würde.",
+  "next": "Laden Sie die Aufgabe neu und prüfen Sie die aktuellen Angaben."
+ },
+ "FLOW-APPROVAL-NOT-OPEN": {
+  "text": "Diese Freigabe ist nicht mehr offen.",
+  "cause": "Sie wurde schon entschieden, eskaliert oder der Lauf ist beendet.",
+  "next": "Öffnen Sie Ihre Aufgabenliste neu."
+ },
+ "FLOW-APPROVAL-ALREADY-DECIDED": {
+  "text": "Sie haben diese Freigabe schon entschieden.",
+  "cause": "Je Person zählt eine Stimme.",
+  "next": "Es ist nichts weiter zu tun."
+ },
+ "FLOW-BATCH-CHUNK-RETRY": {
+  "text": "Dieser Lauf gehört zu einem Stapel und wird nicht einzeln wiederholt.",
+  "cause": "Ein zweiter Lauf würde die Zeilen dieses Teils ein zweites Mal verarbeiten.",
+  "next": "Prüfen Sie die Fehlerliste des Stapels und starten Sie die betroffenen Zeilen in einem neuen Lauf."
+ },
+ "FLOW-BATCH-NESTED": {
+  "text": "Ein Stapel steht in einem anderen Stapel.",
+  "cause": "Jede Zeile eines Stapels läuft in einem eigenen Teil-Lauf; ein Stapel darin ist nicht vorgesehen.",
+  "next": "Ziehen Sie den inneren Stapel heraus oder verarbeiten Sie die inneren Zeilen mit for."
+ },
+ "FLOW-BATCH-END": {
+  "text": "Ein end-Schritt steht in einem Stapel.",
+  "cause": "end würde einen ganzen Teil-Lauf beenden, und die übrigen Zeilen blieben liegen.",
+  "next": "Lassen Sie die Zeile fehlschlagen oder überspringen Sie sie mit when."
+ },
+ "FLOW-IDENTITY-SECTION-ORDER": {
+  "text": "Die Abschnitte des Laufs stehen nicht in der erlaubten Reihenfolge.",
+  "cause": "Ein Lauf als 'caller' beginnt mit dem Abschnitt der Person; danach folgen nur Blöcke 'as: service' auf oberster Ebene (ADR 0092).",
+  "next": "Stellen Sie die Schritte der Person an den Anfang und den Rest in Blöcke 'as: service' auf oberster Ebene."
+ },
+ "FLOW-SUBJECT-DPO-ONLY": {
+  "text": "Betroffenenanfragen bearbeitet nur die oder der Datenschutzbeauftragte.",
+  "cause": "Anfragen zu den Daten einer Person stellt und liest nur die als Datenschutzbeauftragte benannte Person der Installation.",
+  "next": "Wenden Sie sich an die Datenschutzbeauftragte, oder lassen Sie eine Person durch die Administration benennen."
+ },
+ "FLOW-SUBJECT-NOT-CONFIGURED": {
+  "text": "Betroffenenanfragen sind nicht eingerichtet.",
+  "cause": "flow-control hat keinen Pseudonym-Schlüssel; Zugriffsprotokoll und Nachweise lassen sich nicht durchsuchen.",
+  "next": "Richten Sie den Pseudonym-Schlüssel von flow-control ein und versuchen Sie es erneut."
+ },
+ "FLOW-SUBJECT-RUN-ACTIVE": {
+  "text": "Ein Lauf der Anfrage ist noch nicht beendet.",
+  "cause": "Nur die Daten beendeter Läufe lassen sich löschen; die Anfrage nennt einen Lauf oder einen seiner Teil- oder Unterläufe, der noch läuft.",
+  "next": "Brechen Sie den Lauf ab oder warten Sie sein Ende ab und stellen Sie die Löschung erneut."
+ },
+ "FLOW-SUBJECT-RUN-STATE": {
+  "text": "Ein Lauf der Anfrage lässt sich in seinem Zustand nicht einschränken.",
+  "cause": "Laufende, wartende, pausierte und beendete Läufe lassen sich einschränken; ein Lauf in der Warteschlange oder einer, der auf Prüfung oder neue Anmeldung wartet, nicht.",
+  "next": "Brechen Sie den Lauf ab, oder schränken Sie ihn ein, sobald er läuft oder beendet ist."
+ },
+ "FLOW-RUN-ERASED": {
+  "text": "Die Daten dieses Laufs wurden gelöscht.",
+  "cause": "Die Nutzdaten wurden auf Anfrage oder nach Ablauf der Aufbewahrungsfrist gelöscht; der Lauf lässt sich nicht wiederholen.",
+  "next": "Starten Sie einen neuen Lauf mit neuen Eingaben."
+ },
+ "FLOW-RUN-RESTRICTED": {
+  "text": "Die Verarbeitung dieses Laufs ist eingeschränkt.",
+  "cause": "Die oder der Datenschutzbeauftragte hat die Verarbeitung der Daten dieses Laufs eingeschränkt.",
+  "next": "Fragen Sie die Datenschutzbeauftragte, ob die Einschränkung aufgehoben werden kann."
+ },
+ "FLOW-RUN-RESUME-UNSOUND": {
+  "text": "Dieser Lauf kann nicht am fehlgeschlagenen Schritt fortgesetzt werden.",
+  "cause": "Ein Fortsetzen könnte eine Wirkung wiederholen oder auslassen: Die Schritte wurden durch Kompensation zurückgenommen, ein Aufruf endete ohne bekanntes Ergebnis, oder hinter dem Schritt steht ein Unterablauf oder eine Stapelverarbeitung. Das Detail nennt den Grund.",
+  "next": "Prüfen Sie, was der Schritt bewirkt hat, und wiederholen Sie den Lauf dann von vorn oder starten Sie einen neuen Lauf."
+ },
+ "FLOW-RUN-RESUME-NOTHING": {
+  "text": "Es gibt keinen Schritt, der erneut auszuführen wäre.",
+  "cause": "Mit den erfolgreichen Schritten endet der Lauf wieder genauso, zum Beispiel weil der Workflow ihn selbst als fehlgeschlagen beendet oder ein Ausdruck fehlschlägt.",
+  "next": "Korrigieren Sie den Workflow oder die Eingabe und starten Sie einen neuen Lauf."
+ },
+ "FLOW-RUN-BULK-OVER-MAX": {
+  "text": "Es passen mehr Läufe als die angegebene Obergrenze.",
+  "cause": "Eine Sammelaktion ändert höchstens so viele Läufe, wie 'max' angibt. Die Antwort nennt, wie viele Läufe passen.",
+  "next": "Grenzen Sie den Filter ein oder erhöhen Sie 'max', nachdem Sie die Anzahl mit 'dry_run' geprüft haben."
+ },
+ "FLOW-RUN-BULK-CALLER": {
+  "text": "Dieser Lauf wird nicht in einer Sammelaktion wiederholt.",
+  "cause": "Er läuft mit den Rechten der Person, die ihn gestartet hat, und braucht deren Anmeldung.",
+  "next": "Lassen Sie die Person den Lauf einzeln wiederholen."
+ },
+ "FLOW-REL-MODEL-NOT-CONFIGURED": {
+  "text": "Sprachmodell ist in dieser Installation nicht eingerichtet.",
+  "cause": "Der Ablauf enthält einen Baustein „Sprachmodell“, für diese Installation ist aber kein Modell-Gateway eingetragen.",
+  "next": "Entfernen Sie den Baustein oder bitten Sie den Betrieb, ein Modell-Gateway einzutragen."
+ },
+ "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
+  "text": "Das Sprachmodell ist für die Datenklasse des Workflows nicht zugelassen.",
+  "cause": "Die Modellroute der Suite erlaubt für diese Klasse nur andere Standorte (lokal, EU, Drittland) oder eine niedrigere Höchstklasse.",
+  "next": "Wählen Sie ein Modell, dessen Route für die Datenklasse zugelassen ist."
+ },
+ "FLOW-RELEASE-LLM-ROUTE-UNKNOWN": {
+  "text": "Für das Sprachmodell ist keine Modellroute hinterlegt.",
+  "cause": "Ohne Route ist offen, wo das Modell läuft; ein Prüfsatz-Lauf kann sie nicht belegen.",
+  "next": "Lassen Sie die Route in der Umgebung eintragen oder wählen Sie ein eingetragenes Modell."
+ },
+ "FLOW-RELEASE-LLM-PROMPT-DYNAMIC": {
+  "text": "Der Prompt eines Sprachmodell-Schritts liest Lauf-Daten.",
+  "cause": "Ein Prüfsatz ersetzt nur input; ein Prompt mit Ausdrücken lässt sich nicht mit festen Fällen prüfen.",
+  "next": "Geben Sie Lauf-Daten über input weiter und halten Sie system und prompt fest."
+ },
+ "FLOW-RELEASE-LLM-TESTSET-MISSING": {
+  "text": "Ein Sprachmodell-Schritt hat keinen Prüfsatz.",
+  "cause": "Ein Release mit Sprachmodell wird nur nach einem bestandenen Prüfsatz-Lauf freigegeben.",
+  "next": "Ergänzen Sie tests mit mindestens einem Fall."
+ },
+ "FLOW-RELEASE-LLM-EVALUATION-REQUIRED": {
+  "text": "Für dieses Release liegt kein bestandener Prüfsatz-Lauf vor.",
+  "cause": "Prompt, Modellroute und Prüfsatz sind im Lock-File gepinnt; nur ein bestandener Lauf gegen genau diese Pins erlaubt die Freigabe.",
+  "next": "Starten Sie den Prüfsatz-Lauf und warten Sie auf sein Ergebnis."
+ },
+ "FLOW-RELEASE-LLM-EVALUATION-STANDIN": {
+  "text": "Der Prüfsatz-Lauf lief gegen einen Platzhalter, nicht gegen das Modell.",
+  "cause": "Der Worker war mit dem Platzhalter für llm konfiguriert; er ruft kein Modell auf.",
+  "next": "Wiederholen Sie den Lauf mit einem Worker, der das Gateway der Plattform nutzt."
+ },
+ "FLOW-LLM-BUDGET-EXCEEDED": {
+  "text": "Das Sprachmodell-Budget des Workflows ist aufgebraucht.",
+  "cause": "Token oder Kosten je Lauf oder je Zeitraum haben die Grenze aus dem Release erreicht; der Schritt wurde nicht gesendet.",
+  "next": "Warten Sie auf den nächsten Zeitraum oder lassen Sie ein Release mit höherem Budget freigeben."
+ },
+ "FLOW-LLM-ROUTE-REFUSED": {
+  "text": "Das Sprachmodell darf für die Datenklasse dieses Laufs nicht aufgerufen werden.",
+  "cause": "Die geltenden Modellrouten der Suite kennen das Modell nicht oder erlauben seinen Standort für diese Klasse nicht; es wurde nichts gesendet.",
+  "next": "Prüfen Sie die Modellrouten der Umgebung oder wählen Sie in einem neuen Release ein zugelassenes Modell."
+ },
+ "FLOW-MODEL-CLASS": {
+  "text": "Die Datenklasse des Ablaufs liegt über der des Sprachmodells.",
+  "cause": "Der Modellkatalog der Plattform erlaubt für dieses Modell nur Daten bis zu einer niedrigeren Klasse; es wurde nichts gesendet.",
+  "next": "Ein Modell wählen, das die Klasse des Ablaufs erhalten darf, oder die Verwaltung der Plattform fragen."
+ },
+ "FLOW-MODEL-CLASS-INVALID": {
+  "text": "Die Datenklasse des Laufs ist für das Modell-Gateway ungültig.",
+  "cause": "Der Schritt trug keine Datenklasse der Plattform-Skala, oder das Modell-Gateway hat die genannte Klasse als ungültig abgelehnt; es wurde nichts an ein Modell gesendet.",
+  "next": "Die Datenklasse des Ablaufs prüfen und ein neues Release freigeben; tritt der Fehler bei gültiger Klasse auf, die Verwaltung der Plattform verständigen."
+ },
+ "FLOW-MODEL-ROUTE-CLASS-UNKNOWN": {
+  "text": "Das Modell-Gateway kennt die Datenklasse der Modellroute nicht.",
+  "cause": "Dem Modell-Gateway der Plattform fehlt die Klasse der Route dieses Modells, etwa weil die Routendatei fehlt oder ungültig ist; es hat die Anfrage abgelehnt, ohne sie an ein Modell zu senden.",
+  "next": "Die Verwaltung der Plattform verständigen; sobald das Gateway die Route wieder kennt, „Wiederholen ab diesem Schritt“ wählen."
+ },
+ "FLOW-MODEL-UNREACHABLE": {
+  "text": "Sprachmodell nicht erreichbar.",
+  "cause": "Das Modell-Gateway der Plattform hat auch nach den eingestellten Wiederholungen nicht geantwortet.",
+  "next": "Später erneut versuchen; dauert die Störung an, die Verwaltung der Plattform verständigen."
+ },
+ "FLOW-OUTPUT-INVALID": {
+  "text": "Ausgabe ungültig.",
+  "cause": "Die Antwort des Sprachmodells entspricht nicht dem Ausgabeschema des Schritts; sie wurde nicht weitergegeben.",
+  "next": "Den Fehlerweg des Schritts nutzen oder Anweisung und Schema prüfen."
+ },
+ "event.unknown_artifact": {
+  "text": "Das Ereignis nennt ein Artefakt, das Flow nicht kennt.",
+  "cause": "Jedes Artefakt in flowartifacts muss für dieses Abonnement hochgeladen und nicht verfallen sein.",
+  "next": "Inhalt für dieses Abonnement erneut hochladen und die neue Referenz senden."
+ },
+ "FLOW-VALIDATE-REVIEW-MISSING": {
+  "text": "Ein geprüfter Durchlass gibt abgewiesene Werte an einen Menschen, nennt aber niemanden.",
+  "cause": "on_reject: approval legt eine Prüfaufgabe an; ohne review.assignees könnte niemand sie entscheiden.",
+  "next": "Tragen Sie review.assignees ein (Rollen oder Personen) oder verwenden Sie on_reject: fail."
+ },
+ "FLOW-APPROVAL-REJECT-OUTCOME": {
+  "text": "Eine Eskalation lehnt ab, die Freigabe hat aber kein Ablehnungs-Ergebnis.",
+  "cause": "then: reject beendet die Aufgabe mit dem Ergebnis reject oder rejected; ein späterer Schritt sähe einen Wert, den er nicht erwartet.",
+  "next": "Ergänzen Sie reject oder rejected in outcomes oder verwenden Sie then: cancel."
+ },
+ "FLOW-SIGNAL-UNKNOWN": {
+  "text": "Ein Auslöser sendet ein Signal, auf das kein Schritt wartet.",
+  "cause": "Ein Ereignis dieses Auslösers würde nichts wecken: Kein wait_signal-Schritt des Workflows hat diesen Signalnamen.",
+  "next": "Verwenden Sie den Signalnamen eines wait_signal-Schritts dieses Workflows."
+ },
+ "FLOW-SIGNAL-TRIGGER-TYPE": {
+  "text": "Nur ein Anbieter-Auslöser kann ein Signal senden.",
+  "cause": "Eingebaute Auslöser starten Läufe; Personen und Systeme senden Signale über die Signal-API.",
+  "next": "Entfernen Sie signal an diesem Auslöser oder senden Sie das Signal mit POST /api/v1/workflows/{name}/signals."
+ },
+ "FLOW-EXPR-STARTED-BY-UNAVAILABLE": {
+  "text": "'trigger.started_by' ist nicht bei jedem Auslöser gesetzt.",
+  "cause": "Nur ein Start durch eine Person über die API (manual, api, mcp, form) nennt, wer den Lauf gestartet hat; Anbieter-, Zeitplan- und Workflow-Auslöser starten ohne Person.",
+  "next": "trigger.started_by nur in Workflows lesen, deren Auslöser alle von Personen gestartet werden."
+ },
+ "FLOW-EXPR-PREVIOUS-OUTSIDE": {
+  "text": "'previous' außerhalb des Rumpfs einer Wiederholung.",
+  "cause": "Nur ein Schritt im Rumpf eines repeat hat eine vorige Runde; der Kopf des repeat, Schritte danach und der Rumpf eines batch haben keine.",
+  "next": "previous.<id> nur in einem Schritt des repeat-Rumpfs lesen, oder nach dem repeat steps.<id> lesen."
+ },
+ "FLOW-EXPR-PREVIOUS-STEP": {
+  "text": "'previous' nennt einen Schritt außerhalb des repeat-Rumpfs.",
+  "cause": "previous.<id> enthält die Schritte des innersten umgebenden repeat-Rumpfs aus der vorigen Runde.",
+  "next": "Einen Schritt dieses Rumpfs nennen, oder für einen Schritt vor dem repeat steps.<id> lesen."
+ },
+ "FLOW-SECRETS-NOT-CONFIGURED": {
+  "text": "Diese Installation speichert keine Geheimnisse.",
+  "cause": "Für den eingebauten Geheimnisspeicher ist kein Hauptschlüssel eingerichtet.",
+  "next": "Bitten Sie den Betrieb, die Hauptschlüssel einzurichten."
+ },
+ "FLOW-REL-CONNECTION-PROVIDER": {
+  "text": "Die Verbindung gehört zu einem anderen Anbieter.",
+  "cause": "Eine Verbindung und ihr Geheimnis sind an genau einen Anbieter gebunden.",
+  "next": "Nutzen Sie eine Verbindung des Anbieters dieses Schritts."
+ },
+ "FLOW-REL-CONNECTION-EFFECT": {
+  "text": "Die Verbindung erlaubt diese Art des Zugriffs nicht.",
+  "cause": "Der Schritt schreibt oder sendet über eine Verbindung zum Lesen oder umgekehrt.",
+  "next": "Nutzen Sie eine Verbindung der Wirkungsklasse des Schritts."
+ },
+ "FLOW-IDENTITY-SECTION-LONG": {
+  "text": "Der 'caller'-Abschnitt ist lang.",
+  "cause": "Die Zeitlimits der Schritte ergeben mehr als 300 s. Ist die Anmeldung der Person älter, trägt sie den Lauf nicht mehr bis zum Ende, und er wartet auf eine neue Anmeldung (T-74).",
+  "next": "Zeitlimits kürzen oder den Lauf direkt nach der Anmeldung starten."
+ },
+ "FLOW-IDENTITY-SECTION-TOO-LONG": {
+  "text": "Der 'caller'-Abschnitt ist zu lang.",
+  "cause": "Ein Lauf als 'caller' darf höchstens 600 s dauern (P-05); die Zeitlimits der Schritte ergeben mehr.",
+  "next": "Zeitlimits kürzen oder run_as mit Modus 'service' verwenden."
+ },
+ "FLOW-IDENTITY-SUBJECT-REFUSED": {
+  "text": "Ihre Anmeldung kann diesen Lauf nicht tragen.",
+  "cause": "Ein Lauf als 'caller' braucht ein gültiges Token der Person, die ihn gestartet hat, mit genug Restlaufzeit (P-05, ADR 0055).",
+  "next": "Neu anmelden und den Lauf fortsetzen oder neu starten."
+ },
+ "FLOW-ACCESS-DELEGATION-SCOPE": {
+  "text": "Das ist in Vertretung nicht möglich.",
+  "cause": "Lauf-Daten, Verwaltung, Prüfung und Notfallzugang werden nicht vertreten (SE-28).",
+  "next": "Die vertretene Person nach ihrer Rückkehr oder den Betrieb fragen."
+ },
+ "FLOW-ACCESS-NO-DELEGATION": {
+  "text": "Sie vertreten diese Person hier nicht.",
+  "cause": "Es gibt keine gültige Vertretung für diesen Ordner (abgelaufen, beendet oder nie eingerichtet).",
+  "next": "Die Person oder die Administration um eine Vertretung bitten."
+ },
+ "FLOW-API-DELEGATION-REFUSED": {
+  "text": "Die Vertretung wurde abgelehnt.",
+  "cause": "Sie verletzt eine Regel der Vertretung: genau eine andere Person, höchstens die Vertretungsdauer der Installation (PAPAIA_DEPUTY_MAX_DAYS, Standard 90 Tage), nur eigene Rechte, keine Kette, die Administration setzt Vertretungen ein, vertritt aber nicht selbst; der Zusatz nennt die Regel.",
+  "next": "Die Anfrage anpassen, zum Beispiel einen kürzeren Zeitraum oder einen Ordner mit eigener Bindung wählen."
+ },
+ "FLOW-API-EMERGENCY-REFUSED": {
+  "text": "Die Anfrage für Break-Glass oder Fachbetreuer-Einsicht wurde abgelehnt.",
+  "cause": "Sie verletzt eine Regel: eine Begründung, Break-Glass höchstens 240 Minuten, nur eine Aktivierung zugleich, eine zweite Person, die nicht die aktivierende ist, eine Person statt eines Dienstes, eine Datenklasse, die die Installation für die Einsicht zulässt; der Zusatz nennt die Regel.",
+  "next": "Die Anfrage anpassen, eine zweite Person um Bestätigung bitten oder beim Datenschutzbeauftragten die Datenklasse klären."
+ },
+ "FLOW-API-HANDOVER-REFUSED": {
+  "text": "Die Übergabe des Laufs wurde abgelehnt.",
+  "cause": "Übergeben lässt sich nur ein Lauf als Person in 'needs_reauth', an eine andere Person, durch die Person selbst, ihre Vertretung oder die Administration des Ordners; der Zusatz nennt die Regel.",
+  "next": "Den Zustand des Laufs prüfen oder die Administration bitten."
+ },
+ "FLOW-ACCESS-RECERT-OVERDUE": {
+  "text": "Änderungen in diesem Ordner sind gesperrt.",
+  "cause": "Ein Recht in diesem Ordner oder darüber wurde nicht innerhalb der Nachfrist rezertifiziert.",
+  "next": "Die überfälligen Rechte bestätigen oder entziehen lassen (flow access recert list)."
+ },
+ "FLOW-ACCESS-RECERT-REFUSED": {
+  "text": "Diese Bestätigung ist nicht möglich.",
+  "cause": "Niemand bestätigt ein Recht, das ihn selbst nennt; eine Dienst-Identität braucht den Namen des Quellen-Verantwortlichen.",
+  "next": "Eine andere Person bestätigen lassen oder den Quellen-Verantwortlichen in der Notiz nennen."
+ },
+ "FLOW-COMPLIANCE-CATEGORY-MISSING": {
+  "text": "Einstufung nach der KI-Verordnung fehlt.",
+  "cause": "Der Ablauf hat Sprachmodell-Schritte, nennt aber keine Einstufung nach der Verordnung (EU) 2024/1689.",
+  "next": "Einstufung wählen, zum Beispiel 'minimales Risiko' oder 'Transparenzpflicht'."
+ },
+ "FLOW-COMPLIANCE-ANNEX-AREA": {
+  "text": "Bereich nach Anhang III fehlt oder passt nicht.",
+  "cause": "Ein Hochrisiko-Zweck braucht den Bereich nach Anhang III der Verordnung (EU) 2024/1689; ein Bereich ohne Hochrisiko-Einstufung ist widersprüchlich.",
+  "next": "Bereich wählen oder die Einstufung berichtigen."
+ },
+ "FLOW-COMPLIANCE-BASIS-CONFLICT": {
+  "text": "Die Rechtsgrundlage passt nicht zur Datenklasse.",
+  "cause": "'Keine personenbezogenen Daten' ist gewählt, die Datenklasse sagt aber, dass der Ablauf personenbezogene Daten verarbeitet.",
+  "next": "Rechtsgrundlage nach Art. 6 Abs. 1 DSGVO wählen oder die Datenklasse berichtigen."
+ },
+ "FLOW-COMPLIANCE-MISSING": {
+  "text": "Angaben zum Datenschutz fehlen.",
+  "cause": "Der Ablauf verarbeitet personenbezogene Daten (Datenklasse ab 'personal'). Zweck, Rechtsgrundlage, betroffene Personen und Aufbewahrung sind dann Pflicht (Art. 5, 6, 30 DSGVO). Im Editor ist das ein Hinweis, bei der Freigabe sperrt es.",
+  "next": "Unter 'Zweck und Rechtsgrundlage' die fehlenden Angaben eintragen."
+ },
+ "FLOW-COMPLIANCE-PROHIBITED": {
+  "text": "Verbotene Praktik nach der KI-Verordnung.",
+  "cause": "Der Ablauf ist als verbotene Praktik nach Art. 5 der Verordnung (EU) 2024/1689 eingestuft. Ein solcher Ablauf wird nie freigegeben.",
+  "next": "Zweck ändern oder den Ablauf nicht einsetzen."
+ },
+ "FLOW-COMPLIANCE-RETENTION": {
+  "text": "Angaben zur Aufbewahrung unvollständig.",
+  "cause": "Die Klasse 'eigene Frist' braucht die Jahre, die Klasse 'Aktenplan' das Aktenzeichen des Aktenplans; Jahre gibt es nur bei 'eigene Frist'.",
+  "next": "Fehlende Angabe ergänzen oder die Klasse ändern."
+ },
+ "FLOW-KNOWLEDGE-NEEDS-PERSON": {
+  "text": "Wissen nachschlagen geht nur als Person.",
+  "cause": "Die Wissenslandkarte antwortet nur mit dem Zugang einer Person; ein Dienstkonto des Ablaufs erhält dort keine Antwort.",
+  "next": "Den Schritt in einen Abschnitt verschieben, der mit den Rechten der startenden Person läuft, oder ohne Nachschlagen arbeiten."
+ },
+ "FLOW-KNOWLEDGE-NO-FEEDBACK": {
+  "text": "Ein Lauf meldet keine Ergebnisse an die Wissenslandkarte.",
+  "cause": "Rückmeldungen an die Karte laufen getrennt von den Läufen, damit keine Inhalte aus Läufen dorthin gelangen.",
+  "next": "Den Schritt entfernen."
+ },
+ "FLOW-MCP-UNPINNED": {
+  "text": "Feste Quellen fehlen.",
+  "cause": "Ein Schritt, dessen Ziel erst im Lauf feststeht, darf nur Quellen erreichen, die bei der Freigabe feststehen, jeweils als 'Server/Werkzeug'.",
+  "next": "Unter 'allow' die erlaubten Quellen eintragen."
+ },
+ "FLOW-COMPLIANCE-AUTOMATED-DECISION": {
+  "text": "Automatisierte Entscheidung ohne Person.",
+  "cause": "Der Ablauf trifft Entscheidungen mit rechtlicher Wirkung und hat keinen Freigabeschritt. Das ist nur mit einer Ausnahme nach Art. 22 Abs. 2 DSGVO erlaubt; bei besonderen Kategorien nur mit ausdrücklicher Einwilligung oder Gesetz (Abs. 4).",
+  "next": "Freigabeschritt einbauen oder die Ausnahme mit Nachweis angeben."
+ },
+ "FLOW-COMPLIANCE-BDSG26": {
+  "text": "§ 26 Abs. 1 Satz 1 BDSG trägt nicht allein.",
+  "cause": "Nach dem Urteil des EuGH vom 30. März 2023 (C-34/21) ist § 26 Abs. 1 Satz 1 BDSG keine eigenständige Rechtsgrundlage.",
+  "next": "Die Grundlage nach Art. 6 Abs. 1 DSGVO angeben, etwa Vertrag oder rechtliche Pflicht."
+ },
+ "FLOW-COMPLIANCE-CATEGORY-CONFLICT": {
+  "text": "'Kein KI-System' passt nicht.",
+  "cause": "Der Ablauf enthält Sprachmodell-Schritte; die Einstufung 'kein KI-System' ist deshalb falsch.",
+  "next": "Einstufung nach der Verordnung (EU) 2024/1689 wählen."
+ },
+ "FLOW-COMPLIANCE-CONSENT-EMPLOYMENT": {
+  "text": "Einwilligung von Beschäftigten ist selten freiwillig.",
+  "cause": "Im Beschäftigungsverhältnis ist eine Einwilligung nur ausnahmsweise freiwillig (Erwägungsgrund 43 DSGVO, § 26 Abs. 2 BDSG).",
+  "next": "Mit dem Datenschutz klären, ob Vertrag oder rechtliche Pflicht die bessere Grundlage ist."
+ },
+ "FLOW-COMPLIANCE-DISCLOSURE": {
+  "text": "Hinweis auf KI fehlt.",
+  "cause": "Bei Transparenzpflicht (Art. 50 Verordnung (EU) 2024/1689) müssen die betroffenen Personen erfahren, dass Inhalte erzeugt sind oder sie mit einem System zu tun haben.",
+  "next": "Bestätigen, dass der Hinweis gegeben wird, und ihn in die Nachricht aufnehmen."
+ },
+ "FLOW-COMPLIANCE-DPIA-MISSING": {
+  "text": "Datenschutz-Folgenabschätzung fehlt.",
+  "cause": "Ein Merkmal der Muss-Liste trifft zu (zum Beispiel besondere Kategorien, Daten von Kindern, automatisierte Entscheidung, Hochrisiko-KI, Sprachmodell mit Beschäftigtendaten). Art. 35 DSGVO verlangt die Abschätzung oder eine dokumentierte Schwellwertprüfung.",
+  "next": "Verweis auf die Folgenabschätzung oder die Schwellwertprüfung eintragen."
+ },
+ "FLOW-COMPLIANCE-HUMAN-OVERSIGHT": {
+  "text": "Hochrisiko-KI braucht menschliche Aufsicht.",
+  "cause": "Für Hochrisiko-Verwendungen verlangt die Verordnung (EU) 2024/1689 menschliche Aufsicht (Art. 14, 26). Der Ablauf hat keinen Freigabeschritt.",
+  "next": "Einen Freigabeschritt vor die Wirkung setzen."
+ },
+ "FLOW-COMPLIANCE-PURPOSE-CATEGORY": {
+  "text": "Zweckkategorie fehlt.",
+  "cause": "Der Ablauf verarbeitet Beschäftigtendaten. Die Zweckkategorie entscheidet, ob der Betriebsrat informiert wird oder zustimmen muss (§ 87 Abs. 1 Nr. 6 BetrVG).",
+  "next": "Zweckkategorie aus der Liste der Installation wählen."
+ },
+ "FLOW-COMPLIANCE-PURPOSE-FORBIDDEN": {
+  "text": "Dieser Zweck ist verboten.",
+  "cause": "Die Zweckkategorie steht auf der Verbotsliste der Installation oder der festen Liste der Suite (Ranking, Scoring, KI-Bewertung von Beschäftigten, Emotionserkennung, automatische Bewerberauswahl).",
+  "next": "Der Ablauf kann so nicht freigegeben werden."
+ },
+ "FLOW-COMPLIANCE-REFERENCE-MISSING": {
+  "text": "Ein Nachweis fehlt.",
+  "cause": "Die gewählte Grundlage braucht einen Verweis: die Rechtsvorschrift (Art. 6 Abs. 3, Art. 9 Abs. 2 DSGVO, § 35a VwVfG), die Interessenabwägung (Art. 6 Abs. 1 lit. f) oder wo die Einwilligungen dokumentiert sind (Art. 7 Abs. 1).",
+  "next": "Den Verweis eintragen, zum Beispiel '§ 147 AO' oder die Nummer der Abwägung."
+ },
+ "FLOW-COMPLIANCE-SPECIAL-CONDITION": {
+  "text": "Bedingung nach Art. 9 DSGVO fehlt oder passt nicht.",
+  "cause": "Besondere Kategorien (Gesundheit, Religion, Gewerkschaft usw.) dürfen nur unter einer Bedingung des Art. 9 Abs. 2 DSGVO verarbeitet werden. Eine Bedingung ohne Datenklasse 'besondere Kategorien' ist widersprüchlich.",
+  "next": "Bedingung wählen oder die Datenklasse berichtigen."
+ },
+ "FLOW-COMPLIANCE-SUBJECTS-CLASS": {
+  "text": "Beschäftigtendaten brauchen die Datenklasse 'Beschäftigtendaten'.",
+  "cause": "Unter den betroffenen Personen sind Beschäftigte oder Bewerbende. Die Datenklasse entscheidet über Risikostufe und Betriebsrat und muss deshalb mindestens 'Beschäftigtendaten' sein.",
+  "next": "Datenklasse auf 'Beschäftigtendaten' oder höher setzen."
+ },
+ "FLOW-COMPLIANCE-TRANSFER-MECHANISM": {
+  "text": "Grundlage der Übermittlung ins Drittland fehlt.",
+  "cause": "Daten gehen in ein Land außerhalb der EU und des EWR. Art. 44 bis 49 DSGVO verlangen eine Grundlage, etwa einen Angemessenheitsbeschluss oder Standardvertragsklauseln.",
+  "next": "Grundlage der Übermittlung wählen."
+ },
+ "FLOW-REL-COMPLIANCE-INCOMPLETE": {
+  "text": "Freigabe gesperrt: Compliance-Angaben fehlen.",
+  "cause": "Vor der Freigabe müssen alle Pflichtangaben zu Datenschutz, KI-Verordnung und Mitbestimmung vorliegen. Die Liste nennt, was fehlt.",
+  "next": "Angaben im Editor ergänzen und erneut einreichen."
+ },
+ "FLOW-VERSION-CHANGE-NOTE-REQUIRED": {
+  "text": "Eine neue Version braucht eine Änderungsnotiz.",
+  "cause": "Diese Installation läuft mit dem Sicherheitsprofil 'kritis'. Jede neue Version eines Ablaufs trägt eine Zeile, die sagt, was sich geändert hat.",
+  "next": "Änderungsnotiz (change_note, --note) bei der Aktivierung oder mit der Freigabe angeben."
+ },
+ "FLOW-BUNDLE-INVALID": {
+  "text": "Das Bündel ist nicht lesbar.",
+  "cause": "Die Datei ist kein Ablauf-Bündel im Format 2 in kanonischer Form: zu groß, zu tief verschachtelt, ein Feld doppelt, eine Zahl, die keine ganze Zahl ist, oder es fehlen die erwarteten Felder.",
+  "next": "Ablauf erneut exportieren und die Datei unverändert importieren."
+ },
+ "FLOW-BUNDLE-TAMPERED": {
+  "text": "Das Bündel wurde nach dem Signieren verändert.",
+  "cause": "Eine Prüfsumme im Manifest passt nicht zum Inhalt, oder die Signatur passt nicht zum Manifest. Es wurde nichts importiert; der Versuch ist protokolliert.",
+  "next": "Bündel erneut auf vertrauenswürdigem Weg vom Herausgeber beziehen."
+ },
+ "FLOW-BUNDLE-UNKNOWN-SIGNER": {
+  "text": "Das Bündel ist nicht von einem vertrauten Herausgeber signiert.",
+  "cause": "Das Bündel hat keine Signatur, oder sein Schlüssel ist im Vertrauensspeicher dieser Installation nicht angenommen.",
+  "next": "Schlüssel des Herausgebers vorschlagen und annehmen lassen, oder das Bündel durch einen Administrator, dem der Ordner gehört, als nicht vertraut importieren (accept_untrusted)."
+ },
+ "FLOW-BUNDLE-NO-KEY": {
+  "text": "Diese Installation hat keinen Schlüssel zum Signieren von Bündeln.",
+  "cause": "flow-control wurde ohne Exportschlüssel gestartet; ein Bündel kann nicht signiert werden.",
+  "next": "Schlüssel einrichten (FLOW_EXPORT_KEY oder FLOW_GOVERNANCE_KEY) und flow-control neu starten."
+ },
+ "FLOW-BUNDLE-PERSONS": {
+  "text": "Der Ablauf nennt Personen und wurde nicht exportiert.",
+  "cause": "Eine Definition des Bündels enthält selbst Personenkennungen: in einer persons-Liste eines Schritts oder als Vorgabewert einer Einstellung vom Typ person. Die Antwort nennt die Stellen. Ein Bündel enthält sie nur, wenn die exportierende Person das ausdrücklich verlangt.",
+  "next": "Die Personen durch eine Rolle ersetzen oder mit include_persons=true exportieren (flow workflow bundle --include-persons): Das Bündel wird dann gekennzeichnet und der Export protokolliert."
+ },
+ "FLOW-IMPORT-REQUIREMENTS-UNMET": {
+  "text": "Dem importierten Ablauf fehlt hier noch, was er braucht.",
+  "cause": "Der Entwurf stammt aus einem Bündel. Eine Anbieter-Aktion oder ein Auslösertyp, den er nutzt, ist hier nicht registriert, oder eine genannte Verbindung ist in dieser Umgebung nicht gebunden. Die Antwort nennt sie.",
+  "next": "Die genannten Anbieter registrieren und Verbindungen anlegen, dann erneut aktivieren."
+ },
+ "FLOW-CLONE-NAME-TAKEN": {
+  "text": "Ein Ablauf mit diesem Namen existiert bereits.",
+  "cause": "Eine Kopie beginnt einen neuen Ablauf; der Name wird schon von einem Ablauf oder Entwurf verwendet.",
+  "next": "Anderen Namen wählen."
+ },
+ "FLOW-PUBLISHER-NOT-PROPOSED": {
+  "text": "Der Herausgeberschlüssel wartet nicht auf eine Entscheidung.",
+  "cause": "Nur ein vorgeschlagener Schlüssel kann angenommen werden; ein angenommener kann nur abgelehnt werden.",
+  "next": "Schlüssel erneut vorschlagen, dann eine zweite Person entscheiden lassen."
+ },
+ "FLOW-PUBLISHER-SAME-PERSON": {
+  "text": "Wer den Schlüssel vorgeschlagen hat, kann ihn nicht annehmen.",
+  "cause": "Einem Herausgeberschlüssel wird erst vertraut, wenn eine zweite Person ihn angenommen hat.",
+  "next": "Eine andere prüfende Person entscheiden lassen."
+ },
+ "FLOW-NOTIFY-RUN-CAP": {
+  "text": "Dieser Lauf hat die höchste erlaubte Zahl von Benachrichtigungen erreicht.",
+  "cause": "Ein Lauf darf nur eine begrenzte Zahl von Benachrichtigungen erzeugen, damit eine Schleife niemanden mit Nachrichten überflutet.",
+  "next": "Senden Sie eine Zusammenfassung statt einer Nachricht je Zeile, oder bitten Sie den Betrieb, die Grenze der Installation anzuheben."
+ },
+ "FLOW-NOTIFY-UNDELIVERABLE": {
+  "text": "Die Benachrichtigung erreicht nicht alle genannten Personen.",
+  "cause": "Ein Empfänger ist im Verzeichnis nicht bekannt, hat keine Adresse für den Kanal, oder der Kanal steht nicht zur Verfügung, und der Schritt verlangt in diesem Fall einen Fehler.",
+  "next": "Prüfen Sie Empfänger und Kanal des Schritts; die Nachricht steht in der Aufgabenliste der gefundenen Personen."
+ },
+ "FLOW-NOTIFY-RECIPIENT-LIMIT": {
+  "text": "Die Benachrichtigung nennt zu viele Empfänger.",
+  "cause": "Eine einzelne Benachrichtigung geht an eine begrenzte Zahl von Personen.",
+  "next": "Nennen Sie eine kleinere Gruppe oder Rolle."
+ },
+ "FLOW-NOTIFY-CHANNEL-INVALID": {
+  "text": "Dieser Benachrichtigungskanal ist nicht bekannt.",
+  "cause": "Die Anfrage nennt einen Kanal, den die Installation nicht anbietet, oder eine Kanaleinstellung ist ungültig.",
+  "next": "Verwenden Sie einen der Kanäle, die in Ihren Einstellungen unter „available“ stehen."
+ },
+ "FLOW-NOTIFY-NOT-REDELIVERABLE": {
+  "text": "Diese Zustellung kann nicht erneut gesendet werden.",
+  "cause": "Nur eine fehlgeschlagene oder angehaltene Zustellung eines ausgehenden Kanals kann erneut gesendet werden, und nur solange die Daten ihres Laufs vorhanden sind.",
+  "next": "Listen Sie die Zustellungen nach Zustand auf und wählen Sie eine fehlgeschlagene."
+ },
+ "FLOW-PREVIEW-EVALUATION": {
+  "text": "Der Ausdruck ließ sich nicht auswerten.",
+  "cause": "Der Ausdruck ist gültig, liest aber einen Wert, den der Beispielkontext nicht enthält, oder die Typen der Werte passen nicht.",
+  "next": "Den fehlenden Wert im Beispielkontext ergänzen oder den Ausdruck korrigieren."
+ },
+ "FLOW-PREVIEW-TIMEOUT": {
+  "text": "Der Ausdruck brauchte zu lange.",
+  "cause": "Die Auswertung überschritt das Zeitlimit, das auch im Lauf gilt, und wurde abgebrochen.",
+  "next": "Den Ausdruck vereinfachen oder die Beispielwerte kürzen."
+ },
+ "FLOW-EXPR-SETTING-UNDECLARED": {
+  "text": "Einstellung nicht deklariert.",
+  "cause": "Ein Ausdruck liest settings.<name>, aber spec.settings deklariert keine Einstellung mit diesem Namen.",
+  "next": "Die Einstellung mit Typ und Vorgabe in spec.settings deklarieren oder den Namen korrigieren."
+ },
+ "FLOW-EXPR-SETTINGS-OUTSIDE": {
+  "text": "Einstellungen sind nur in Schritten lesbar.",
+  "cause": "Ein Auslöser-Filter, eine Signal-Zuordnung oder der Nebenläufigkeitsschlüssel wird ausgewertet, bevor ein Lauf existiert; ein Lauf hält seine Einstellungen beim Start fest.",
+  "next": "Die Einstellung in einem Schritt lesen, zum Beispiel in einer Verzweigung am Anfang des Workflows."
+ },
+ "FLOW-SETTING-INVALID": {
+  "text": "Deklaration einer Einstellung ist nicht stimmig.",
+  "cause": "Die Vorgabe oder ein Auswahlwert einer Einstellung passt nicht zum deklarierten Typ, oder die Vorgabe gehört nicht zu den Auswahlwerten.",
+  "next": "Vorgabe, Auswahlwerte oder Typ der Einstellung korrigieren."
+ },
+ "FLOW-SETTINGS-REFUSED": {
+  "text": "Werte der Einstellungen abgelehnt.",
+  "cause": "Ein Wert nennt eine Einstellung, die der Workflow nicht deklariert, passt nicht zum deklarierten Typ oder zu den Auswahlwerten oder nennt eine Verbindung, die nicht in Kraft ist. Die Liste nennt jeden Befund.",
+  "next": "Die in der Liste genannten Werte korrigieren und erneut vorschlagen."
+ },
+ "FLOW-SETTINGS-PENDING": {
+  "text": "Ein Vorschlag für diese Einstellungen ist noch offen.",
+  "cause": "Es kann nur eine vorgeschlagene Version der Werte eines Workflows auf ihre Entscheidung warten.",
+  "next": "Den offenen Vorschlag freigeben oder ablehnen lassen, dann erneut vorschlagen."
+ },
+ "FLOW-SETTINGS-NOT-PROPOSED": {
+  "text": "Diese Version der Einstellungen steht nicht zur Entscheidung.",
+  "cause": "Die Version wurde bereits freigegeben, abgelehnt oder ersetzt.",
+  "next": "Die Einstellungen des Workflows lesen und über die vorgeschlagene Version entscheiden, falls es eine gibt."
+ },
+ "FLOW-SETTINGS-SAME-PERSON": {
+  "text": "Wer vorschlägt, kann nicht über die Einstellungen entscheiden.",
+  "cause": "Werte von Einstellungen können einen Workflow steuern, zum Beispiel wer freigibt. Sie gelten erst, nachdem eine zweite Person sie freigegeben hat.",
+  "next": "Eine andere Person mit dem Recht zur Freigabe in diesem Ordner bitten."
+ },
+ "FLOW-API-RATE-LIMITED": {
+  "text": "Zu viele Aufrufe.",
+  "cause": "Das Limit der Aufrufe je Person oder Dienstidentität dieser Installation ist im Moment ausgeschöpft.",
+  "next": "Den Aufruf nach der in Retry-After genannten Zeit wiederholen; einen schreibenden Aufruf mit demselben Idempotenzschlüssel."
+ },
+ "FLOW-QUOTA-RUNS-EXCEEDED": {
+  "text": "Kontingent gestarteter Läufe ausgeschöpft.",
+  "cause": "Der Workflow oder einer seiner Ordner hat ein Limit gestarteter Läufe je Stunde oder je Tag, und es ist erreicht.",
+  "next": "Den Lauf nach der in Retry-After genannten Zeit starten oder die Besitzerin oder den Besitzer des Ordners um ein höheres Kontingent bitten."
+ },
+ "FLOW-QUOTA-CONCURRENT-EXCEEDED": {
+  "text": "Zu viele Ihrer Läufe sind noch offen.",
+  "cause": "Der Workflow oder einer seiner Ordner begrenzt die nicht beendeten Läufe je startender Person, und Ihre haben das Limit erreicht.",
+  "next": "Warten, bis einer Ihrer Läufe beendet ist, oder einen abbrechen, dann erneut starten."
+ },
+ "FLOW-LINK-NOT-PROPOSED": {
+  "text": "Für diese Anbindung ist nichts zu entscheiden.",
+  "cause": "Die Anbindung hat keine Erklärung, die auf eine Entscheidung wartet, oder ihr Add-on ist nicht mehr installiert.",
+  "next": "Zustand der Anbindung prüfen; eine Entscheidung ist möglich, sobald das Add-on etwas Neues erklärt."
+ },
+ "FLOW-LINK-SAME-PERSON": {
+  "text": "Entscheidung durch dieselbe Person abgelehnt.",
+  "cause": "Eine Anbindung wird von einer zweiten Person freigegeben oder fortgesetzt, nie von der Person, die sie vorgeschlagen oder ausgesetzt hat.",
+  "next": "Eine andere Person mit dem Recht zur Freigabe von Anbietern bitten."
+ },
+ "FLOW-LINK-NOT-ACTIVE": {
+  "text": "Die Anbindung ist nicht aktiv.",
+  "cause": "Nur eine aktive Anbindung kann ausgesetzt werden.",
+  "next": "Zustand der Anbindung prüfen."
+ },
+ "FLOW-LINK-NOT-QUARANTINED": {
+  "text": "Das Ereignis liegt nicht in der Quarantäne.",
+  "cause": "Nur ein Ereignis, das in der Quarantäne liegt, kann erneut übergeben werden; dieses wurde bereits übergeben, abgewiesen oder entfernt.",
+  "next": "Quarantäne der Anbindung auflisten und ein Ereignis wählen, das noch dort liegt."
+ },
+ "FLOW-LINK-SUSPENDED": {
+  "text": "Die Anbindung des Add-ons ist ausgesetzt.",
+  "cause": "Das Add-on wurde entfernt, seine Erklärung fehlt, oder eine Person hat die Anbindung ausgesetzt. Seine Aktionen werden nicht aufgerufen, seine Ereignisse nicht angenommen.",
+  "next": "Add-on wieder installieren oder die Anbindung erneut freigeben lassen; den Fehler im Ablauf abfangen, wenn er ohne den Schritt weiterlaufen kann."
+ },
+ "FLOW-CAPABILITY-CHANGED": {
+  "text": "Fähigkeit geändert, Freigabe nötig.",
+  "cause": "Der Plattformkatalog beschreibt diesen Baustein anders als die freigegebene Beschreibung oder bietet ihn nicht mehr an. Mit der früheren Beschreibung wurde nichts gesendet.",
+  "next": "Die geänderte Anbindung freigeben lassen und den Lauf danach erneut starten; die Eingaben des Schritts mit der neuen Beschreibung abgleichen."
+ },
+ "FLOW-BLOCK-GONE": {
+  "text": "Der Baustein ist nicht mehr verfügbar.",
+  "cause": "Das Add-on, das diesen Baustein angeboten hat, wurde aus der Installation entfernt. Abläufe, die ihn nutzen, stehen bei der Anbindung; keiner seiner Bausteine wird aufgerufen.",
+  "next": "Das Add-on wieder installieren und seine Anbindung freigeben lassen oder den Schritt aus dem Ablauf entfernen."
+ },
+ "FLOW-LINK-DATA-CLASS": {
+  "text": "Datenklasse für diese Aktion zu hoch.",
+  "cause": "Das Add-on erklärt die höchste Datenklasse, die seine Aktion annimmt. Die Datenklasse des Laufs liegt darüber; es wurde nichts gesendet.",
+  "next": "Die Aktion nur in Abläufen bis zur erklärten Datenklasse verwenden oder den Autor des Add-ons bitten, sie anzuheben."
+ },
+ "FLOW-LINK-IDENTITY": {
+  "text": "Aktion mit gemeinsamem Schlüssel abgelehnt.",
+  "cause": "Die Aktion handelt mit einem gemeinsamen Schlüssel der Anwendung. Der Schritt läuft mit den Rechten einer Person; die Anwendung könnte nicht erkennen, wer gehandelt hat. Es wurde nichts gesendet.",
+  "next": "Den Schritt in den Dienstabschnitt des Ablaufs verschieben oder eine Aktion verwenden, die als die Person handelt."
+ },
+ "FLOW-REL-LINK-IDENTITY": {
+  "text": "Aktion mit gemeinsamem Schlüssel in einem Schritt mit den Rechten einer Person.",
+  "cause": "Das Add-on erklärt, dass diese Aktion mit einem gemeinsamen Schlüssel handelt. Der Schritt läuft mit den Rechten einer Person.",
+  "next": "Den Schritt in einen Dienstabschnitt verschieben oder eine Aktion mit der Identität der Person verwenden."
+ },
+ "FLOW-REL-LINK-DATA-CLASS": {
+  "text": "Die Datenklasse des Ablaufs liegt über der Grenze der Aktion.",
+  "cause": "Das Add-on erklärt die höchste Datenklasse, die seine Aktion annimmt; der Ablauf ist höher eingestuft.",
+  "next": "Die Datenklasse des Ablaufs senken, wenn das zutrifft, oder auf diese Aktion verzichten."
+ },
+ "FLOW-EVENT-SOURCE-NOT-VISIBLE": {
+  "text": "Der Ablauf, auf dessen Ereignisse gewartet werden soll, ist für Sie nicht sichtbar.",
+  "cause": "Der Auslöser workflow/event nennt einen Ablauf, den es nicht gibt oder dessen Ordner Sie nicht einsehen dürfen.",
+  "next": "Prüfen Sie den Namen des Ablaufs oder lassen Sie sich das Leserecht auf seinen Ordner geben."
+ },
+ "FLOW-EVENT-CLASS-TOO-LOW": {
+  "text": "Die Datenklasse dieses Ablaufs ist niedriger als die der Ereignisse, auf die er wartet.",
+  "cause": "Ein Ereignis hat die Datenklasse des Ablaufs, der es meldet. Ein Ablauf mit niedrigerer Klasse darf es nicht verarbeiten.",
+  "next": "Heben Sie die Datenklasse dieses Ablaufs mindestens auf die des meldenden Ablaufs an."
+ },
+ "FLOW-NOTIFY-CHANNEL-SAME-PERSON": {
+  "text": "Sie haben diesen Kanal vorgeschlagen und können nicht selbst darüber entscheiden.",
+  "cause": "Ein Benachrichtigungskanal, der die Installation verlässt, braucht eine zweite Person.",
+  "next": "Bitten Sie eine andere Person mit dem Recht, Anbieter freizugeben, um die Entscheidung."
+ },
+ "FLOW-NOTIFY-CHANNEL-NOT-PROPOSED": {
+  "text": "Für diesen Kanal liegt kein offener Vorschlag vor.",
+  "cause": "Der Vorschlag wurde bereits entschieden, ersetzt oder nie gestellt.",
+  "next": "Listen Sie die Kanäle auf und entscheiden Sie über einen mit offenem Vorschlag."
+ },
+ "FLOW-LINK-DECLARATION-CHANGED": {
+  "text": "Die Erklärung hat sich seit dem Lesen geändert.",
+  "cause": "Die Entscheidung nennt eine andere Erklärung als die, die jetzt auf eine Entscheidung wartet: Das Add-on hat seine Datei zwischenzeitlich geändert, oder der Digest gehört nicht zu dieser Anbindung.",
+  "next": "Anbindung erneut lesen, die jetzt angezeigte Erklärung prüfen und mit deren decision_digest entscheiden."
+ },
+ "FLOW-AUTHORING-LIMIT": {
+  "text": "Der Test ist größer, als ein Aufruf sein darf.",
+  "cause": "Die Vorschau, der Probelauf oder der Schritttest hat mehr Ausdrücke ausgewertet, als ein Aufruf darf, oder wurde in seiner Zeit nicht fertig.",
+  "next": "Weniger Fälle in einem Aufruf oder eine kleinere Definition testen; ein Ausdruck, der in sein Zeitlimit läuft, zählt voll."
+ },
+ "FLOW-LINK-ACTION-NOT-DECLARED": {
+  "text": "Das Add-on erklärt diese Aktion nicht.",
+  "cause": "Der Schritt ruft eine Aktion auf, die in der freigegebenen Erklärung der Anbindung nicht oder, nach Freigabe einer neueren Erklärung, nicht mehr steht. Die Aktion wird nicht aufgerufen.",
+  "next": "Anbindung mit `flow link show <add-on>` ansehen und eine erklärte Aktion verwenden, oder das Add-on die Aktion erklären und eine zweite Person die Erklärung freigeben lassen."
+ },
+ "FLOW-LINK-NO-RUN-TOKEN": {
+  "text": "Kein Lauf-Token für eine Aktion als Person.",
+  "cause": "Die Aktion reicht das Token der Identität des Laufs an die Anwendung weiter: das der Person in einem Abschnitt einer Person, das der Dienst-Identität in einem Lauf, den ein Ereignis gestartet hat. Die Installation führt das Add-on nicht als Ressource von Lauf-Tokens; es gibt also kein Token für den Aufruf. Es wurde nichts gesendet.",
+  "next": "Den Betrieb bitten, das Add-on mit der Audience, die es angibt, in FLOW_OIDC_RESOURCES aufzunehmen und der Dienst-Identität diese Audience im Identitätsanbieter zu geben; oder das Nötige aus dem Ereignis nehmen."
+ },
+ "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
+  "text": "Die Entscheidung nennt nicht das interne Ziel des Vorschlags.",
+  "cause": "Der vorgeschlagene Kanal sendet an eine Adresse innerhalb der Installation, und die Freigabe nannte keine oder eine andere Adresse; oder die Freigabe nannte eine Adresse für einen Kanal, der keine hat. Der Vorschlag kann sich seit dem Lesen geändert haben. Es wurde nichts entschieden.",
+  "next": "Sehen Sie den Vorschlag mit `flow channel list` an und geben Sie ihn mit `--internal-target` und genau der dort gezeigten Adresse frei, oder lehnen Sie ihn ab."
+ },
+ "FLOW-ANSWER-TRIGGER-TYPE": {
+  "text": "Nur ein Webhook-Auslöser kann seinem Absender antworten.",
+  "cause": "Ein Auslöser, der nicht vom Typ webhook/receive@1 ist, erklärt das Feld answer.",
+  "next": "Entfernen Sie answer von diesem Auslöser oder verwenden Sie einen Webhook-Auslöser."
+ },
+ "FLOW-ANSWER-NO-WAITING-TRIGGER": {
+  "text": "Auf diese Antwort wartet kein Auslöser.",
+  "cause": "Der Ablauf hat einen Schritt answer@1, aber keinen Webhook-Auslöser mit answer: {mode: step}.",
+  "next": "Erklären Sie am Webhook-Auslöser answer mit mode: step oder entfernen Sie den Schritt."
+ },
+ "FLOW-ANSWER-CLASS-TOO-HIGH": {
+  "text": "Die Datenklasse des Ablaufs liegt über der Klasse, die der Absender des Webhooks erhalten darf.",
+  "cause": "Die Antwort geht an das System, das den Webhook aufgerufen hat. Der Auslöser erklärt dafür höchstens public oder internal (answer.data_class, Standard public); der Ablauf ist höher eingestuft. Personenbezogene Daten gehen nie als Antwort zurück.",
+  "next": "Setzen Sie answer.data_class auf internal, wenn das zutrifft, oder antworten Sie mit einer festen Bestätigung (mode: ack) statt mit Daten des Laufs."
+ },
+ "FLOW-ANSWER-TOO-LARGE": {
+  "text": "Die Antwort ist zu groß.",
+  "cause": "Eine Antwort an den Absender eines Webhooks hat höchstens 16 KiB.",
+  "next": "Kürzen Sie die Antwort, zum Beispiel auf eine Vorgangsnummer und einen Link."
+ },
+ "FLOW-ANSWER-OFF": {
+  "text": "Berechnete Antworten an Absender von Webhooks sind in dieser Installation ausgeschaltet.",
+  "cause": "Ein Schritt answer@1 gibt Daten des Laufs an den Absender zurück. Das ist unter dem Sicherheitsprofil standard eingeschaltet, solange der Betrieb nicht FLOW_ANSWER_COMPUTED=off setzt; unter kritis nie. Der Absender erhielt die Ersatzantwort.",
+  "next": "Antworten Sie mit einer festen Bestätigung (mode: ack mit fallback) oder bitten Sie den Betrieb, berechnete Antworten einzuschalten."
+ },
+ "FLOW-ANSWER-INVALID": {
+  "text": "Die Antwort hält die Grenzen nicht ein.",
+  "cause": "Status, Medientyp, Kopfzeilen oder Inhalt der Antwort liegen außerhalb der erlaubten Werte: Status 200, 201, 202, 204, 400, 404, 409 oder 422; application/json oder text/plain; nur die Kopfzeilen content-language, etag, last-modified und retry-after; höchstens 16 KiB.",
+  "next": "Prüfen Sie die berechneten Werte des Schritts, zum Beispiel mit dem Test eines einzelnen Schritts."
+ },
+ "FLOW-ME-SETTINGS-INVALID": {
+  "text": "Einige Einstellungen lassen sich nicht speichern.",
+  "cause": "Ein oder mehrere Werte verletzen die Erklärung der Gruppe oder die Auswahl, die Flow jetzt anbietet, zum Beispiel ein ausgeschalteter Kanal oder ein Ordner, für den Sie keine Vertretung bestimmen können. Jedes Feld steht in errors mit Zeiger und Code.",
+  "next": "Korrigieren Sie die genannten Felder und speichern Sie erneut."
+ },
+ "FLOW-ME-SETTINGS-STALE": {
+  "text": "Die Einstellungen wurden inzwischen geändert.",
+  "cause": "Die Gruppe wurde geändert, nachdem Sie sie gelesen haben, in einem anderen Fenster oder auf einem anderen Gerät. Es wurde nichts gespeichert, keine Änderung geht verloren.",
+  "next": "Laden Sie die Einstellungen neu, prüfen Sie sie und speichern Sie noch einmal."
+ },
+ "FLOW-ME-SETTINGS-PRECONDITION-REQUIRED": {
+  "text": "Die Fassung der Einstellungen fehlt.",
+  "cause": "Eine Gruppe von Einstellungen wird nur zusammen mit der Kennung ersetzt, mit der sie gelesen wurde (If-Match), damit keine anderswo gemachte Änderung überschrieben wird.",
+  "next": "Lesen Sie die Einstellungen zuerst und senden Sie ihre Kennung in If-Match."
+ },
+ "FLOW-ME-SETTINGS-COLLECTION": {
+  "text": "Diese Gruppe wird Eintrag für Eintrag geändert.",
+  "cause": "Vertretungen sind Einträge mit Lebenszyklus: Sie werden einzeln angelegt, verlängert und beendet, nicht als Ganzes ersetzt.",
+  "next": "Nutzen Sie die Einträge der Gruppe: eine Vertretung anlegen, beenden oder verlängern."
+ },
+ "FLOW-ME-STEP-UP-REQUIRED": {
+  "text": "Bitte melden Sie sich erneut an.",
+  "cause": "Eine Vertretung anzulegen oder zu verlängern lässt eine andere Person für Sie handeln. Flow nimmt das nur bis fünf Minuten nach einer Anmeldung an.",
+  "next": "Melden Sie sich erneut an und wiederholen Sie die Änderung."
+ },
+ "FLOW-REL-ANSWER-SOURCE-CLASS": {
+  "text": "Die Antwort an den Aufrufer bezieht Daten aus einer Quelle über seiner Datenklasse.",
+  "cause": "Ein Ablauf, der dem Aufrufer seines Webhooks antwortet, darf nur Verbindungen, Aktionen von Add-ons und Aktionen nutzen, deren Datenklasse höchstens die der Antwort ist; diese Quelle ist höher eingestuft oder nennt keine Datenklasse.",
+  "next": "Eine Verbindung mit passender Datenklasse wählen, die Antwort auf eine feste Antwort (mode: ack) umstellen oder die Abfrage in einen eigenen Ablauf ohne Antwort verlegen."
+ },
+ "FLOW-ARTIFACT-NOT-OF-RUN": {
+  "text": "Das Artefakt gehört nicht zu diesem Lauf.",
+  "cause": "Ein Schritt artifact.get liest nur ein Artefakt, das der Lauf selbst abgelegt hat, eines eines früheren Laufs seiner Kette (am fehlgeschlagenen Schritt fortgesetzt) oder eines, das das Ereignis des Laufs nennt. Das Artefakt gehört zu einem anderen Lauf, ist unbekannt, abgelaufen oder passt nicht mehr zu seiner Prüfsumme.",
+  "next": "Das Artefakt in dem Lauf lesen, der es abgelegt hat, seine Referenz einem Anbieter-Schritt dieses Laufs übergeben oder den Inhalt in diesem Lauf erneut ablegen."
+ },
+ "FLOW-ARTIFACT-NOT-TEXT": {
+  "text": "Das Artefakt ist weder Text noch JSON und kann nicht in den Lauf gelesen werden.",
+  "cause": "Ein Schritt artifact.get liest nur Text und JSON; binäre Inhalte wie ein PDF kommen nicht in die Aufzeichnung eines Laufs.",
+  "next": "Die Referenz des Artefakts einem Anbieter-Schritt übergeben, der solche Inhalte liest, etwa einem Leser des Anbieters docs."
+ },
+ "FLOW-ARTIFACT-TOO-LARGE": {
+  "text": "Das Artefakt ist für diesen Schritt zu groß.",
+  "cause": "Ein Schritt artifact.put legt höchstens 25 MiB ab (GW-02); ein Schritt artifact.get liest höchstens 256 KiB in den Lauf.",
+  "next": "Den Inhalt aufteilen oder die Referenz des Artefakts einem Anbieter-Schritt übergeben, statt ihn in den Lauf zu lesen."
+ },
+ "FLOW-RELAY-NOT-FORWARDED": {
+  "text": "Dieser Pfad wird nicht an papaia Flow weitergeleitet.",
+  "cause": "Das Relais für andere Module leitet nur die Wege aus contract/relay-routes.yaml weiter: Aufgaben, Entscheidung und Formular aus einer Studio-App, startbare Abläufe mit Eingabeschema, Start, Signale und das Lesen eines Laufs.",
+  "next": "Einen dieser Wege aufrufen oder die Flow-API innerhalb der Installation direkt nutzen."
+ },
+ "FLOW-RELAY-TOO-LARGE": {
+  "text": "Die Anfrage ist zu groß.",
+  "cause": "Das Relais für andere Module nimmt höchstens 1 MiB je Anfrage an.",
+  "next": "Eine kleinere Eingabe senden oder große Dokumente zuerst als Artefakt ablegen."
+ },
+ "FLOW-RELAY-UNAVAILABLE": {
+  "text": "papaia Flow ist nicht erreichbar.",
+  "cause": "Das Relais für andere Module hat flow-api nicht erreicht.",
+  "next": "Später erneut versuchen; der Betrieb prüft, ob flow-api läuft."
+ },
+ "FLOW-RUN-IDENTITY-MISSING": {
+  "text": "Dieser Lauf hat keine benannte Identität und wird nicht gestartet.",
+  "cause": "Jeder Lauf handelt als benannte Person oder als deklariertes Dienstkonto svc-flow-<zweck>; ein leerer oder Sammelwert wie „system“ zählt nicht.",
+  "next": "Den Ablauf als die Person starten oder unter „Identität“ ein Dienstkonto wählen."
+ },
+ "FLOW-SCHEDULE-NO-SA": {
+  "text": "Zeitgesteuerte Abläufe brauchen ein Dienstkonto.",
+  "cause": "Ein Zeitplan startet den Lauf ohne Person; er läuft nur unter einem deklarierten Dienstkonto.",
+  "next": "Unter „Weitere Einstellungen › Identität“ ein Dienstkonto svc-flow-<zweck> wählen."
+ },
+ "FLOW-EVENT-NO-SA": {
+  "text": "Abläufe, die von selbst starten, laufen unter einem Dienstkonto.",
+  "cause": "Ein Ereignis startet den Lauf ohne Person und bestimmt nie seine Identität; ohne Dienstkonto startet kein Lauf, das Ereignis wird abgewiesen und protokolliert.",
+  "next": "Unter „Weitere Einstellungen › Identität“ ein Dienstkonto svc-flow-<zweck> wählen."
+ },
+ "FLOW-IDENTITY-SERVICE-NAME": {
+  "text": "Dienstkonten von Flow heißen svc-flow-<zweck>.",
+  "cause": "Je Zweck gibt es ein eigenes Dienstkonto mit dem Namen aus dem Namensregister.",
+  "next": "Ein deklariertes Dienstkonto svc-flow-<zweck> eintragen."
+ },
+ "FLOW-EMERGENCY-STOP": {
+  "text": "Der Not-Aus ist gesetzt; es wird nichts gestartet.",
+  "cause": "Die Plattform ist angehalten oder der globale Not-Aus von Flow ist gesetzt. Es wird kein Schritt ausgeführt und kein Lauf gestartet; das Detail nennt 'platform' oder 'global'. Lesen funktioniert weiter.",
+  "next": "Warten, bis der Betrieb den Not-Aus aufhebt, dann erneut starten. Es wurde nichts gestartet und nichts wird von selbst wiederholt."
+ },
+ "FLOW-EXPR-TOO-LONG": {
+  "text": "Ein Ausdruck ist zu lang.",
+  "cause": "Ein Ausdruck hat höchstens 4096 Zeichen.",
+  "next": "Kürzen oder Teile vorher in einem Schritt „set“ berechnen und aus steps lesen."
+ },
+ "FLOW-EXPR-TOO-DEEP": {
+  "text": "Ein Ausdruck ist zu tief geschachtelt.",
+  "cause": "Ein Ausdruck hat höchstens 32 Ebenen aus Operatoren, Aufrufen, Feldzugriffen und Literalen ineinander.",
+  "next": "Aufteilen: den inneren Teil vorher in einem Schritt „set“ berechnen und aus steps lesen."
+ },
+ "FLOW-EXPR-MEMORY": {
+  "text": "Ein Ausdruck braucht zu viel Speicher.",
+  "cause": "Ein Ausdruck und die Laufdaten, die er liest, erhalten höchstens 16 MiB.",
+  "next": "Große Inhalte in einem Artefakt halten und dessen Verweis weitergeben; große Texte nicht in einem Ausdruck verketten."
+ },
+ "FLOW-DELEGATION-REQUIRED": {
+  "text": "Flow braucht Ihre Vollmacht, um Ihre Abläufe in Ihrem Namen auszuführen.",
+  "cause": "Ein Lauf mit Personenidentität ruft Zielsysteme in Ihrem Namen auf; dafür ist die Vollmacht „Schritte Ihrer Abläufe ausführen“ nötig, und sie fehlt oder ist abgelaufen.",
+  "next": "Die Vollmacht auf der Erteilungsseite von Flow mit Ihrem Kennwort erteilen; danach wird die Handlung einmal ausgeführt."
+ },
+ "FLOW-TRIAL-SIGN-IN-REQUIRED": {
+  "text": "Bitte melden Sie sich erneut an. Der Probelauf wurde nicht gestartet.",
+  "cause": "Ihre Anmeldung beim Anmeldedienst ist abgelaufen oder verlangt eine Eingabe. Ein Probelauf läuft nur, solange Sie angemeldet sind; er nutzt dafür weder eine Vollmacht noch ein Dienstkonto.",
+  "next": "Melden Sie sich in Flow neu an und starten Sie den Probelauf noch einmal."
+ },
+ "FLOW-TRIAL-SIGN-IN-FAILED": {
+  "text": "Die Anmeldung für den Probelauf ist fehlgeschlagen. Der Probelauf wurde nicht gestartet.",
+  "cause": "Der Anmeldedienst hat die stille Anmeldung für den Probelauf abgelehnt oder nicht beantwortet; die Meldung nennt die Art des Fehlers.",
+  "next": "Starten Sie den Probelauf später noch einmal. Bleibt der Fehler, nennen Sie der Betriebsstelle die Kennung dieser Meldung."
+ },
+ "FLOW-TRIAL-READ-FAILED": {
+  "text": "Der lesende Schritt hat im Zielsystem keine Daten geliefert.",
+  "cause": "Das Zielsystem hat den lesenden Schritt des Probelaufs mit einem Fehler beantwortet oder war nicht erreichbar; die Meldung nennt die Art des Fehlers. Es wurde nichts geschrieben.",
+  "next": "Eingabe und Zielsystem prüfen und den Probelauf noch einmal starten. Bleibt der Fehler, nennen Sie der Betriebsstelle die Kennung dieser Meldung."
+ },
+ "FLOW-TRIAL-READ-TIMEOUT": {
+  "text": "Der lesende Schritt hat nicht rechtzeitig geantwortet.",
+  "cause": "Das Zielsystem hat innerhalb der Zeitgrenze des Schritts nicht geantwortet, höchstens solange Ihre Anmeldung für den Probelauf gilt. Es wurde nichts geschrieben.",
+  "next": "Starten Sie den Probelauf später noch einmal."
+ },
+ "FLOW-TRIAL-READ-REFUSED": {
+  "text": "Für den lesenden Schritt gab es keinen Zugang in Ihrem Namen.",
+  "cause": "Der Anmeldedienst oder Flow hat den Zugang für diesen Schritt abgelehnt, zum Beispiel weil Ihre Anmeldung für den Probelauf abgelaufen ist oder das Zielsystem keinen Zugang in Ihrem Namen erlaubt. Flow nutzt dafür nie eine andere Identität.",
+  "next": "Melden Sie sich neu an und starten Sie den Probelauf noch einmal; fehlt Ihnen das Recht im Zielsystem, bitten Sie die verantwortliche Person darum."
+ },
+ "FLOW-TRIAL-WRITE-REFUSED": {
+  "text": "Ein Probelauf schreibt, sendet und löscht nie.",
+  "cause": "Der Schritt würde im Zielsystem etwas ändern oder senden. Im Probelauf zeigt er nur, was er senden würde.",
+  "next": "Keine Handlung nötig; schreibende Schritte laufen erst nach der Freigabe in einem echten Lauf."
+ },
+ "FLOW-PERSON-INACTIVE": {
+  "text": "Person nicht mehr aktiv.",
+  "cause": "Das Konto der Person ist gesperrt, gelöscht oder per Not-Halt gestoppt, oder ihre Vollmacht wurde entzogen; ihre Läufe sind mit identity_revoked angehalten und laufen nie unter einer anderen Identität weiter.",
+  "next": "Die verantwortliche Person des Ablaufs entscheidet über den Lauf; nach einer Reaktivierung erteilt die Person eine neue Vollmacht und startet einen neuen Lauf."
+ },
+ "FLOW-TARGET-FORBIDDEN": {
+  "text": "Keine Berechtigung im Zielsystem.",
+  "cause": "Das Zielsystem hat den Schritt für die Identität des Laufs (die Person oder das deklarierte Dienstkonto) abgelehnt. Flow wiederholt den Schritt nie unter einer anderen Identität.",
+  "next": "Die verantwortliche Person des Zielsystems um das Recht bitten oder den Ablauf als Person starten, die es hat."
+ },
+ "FLOW-SERVICE-ACCOUNT-NOT-ALLOWED": {
+  "text": "Dieses Dienstkonto dürfen Sie nicht wählen.",
+  "cause": "Als Identität eines Ablaufs lassen sich nur Dienstkonten wählen, für die Sie ein Nutzungsrecht haben.",
+  "next": "Ein Dienstkonto aus der Liste wählen oder bei der Verwaltung von Flow das Nutzungsrecht erbitten."
+ },
+ "FLOW-SERVICE-ACCOUNT-UNDECLARED": {
+  "text": "Dieses Dienstkonto ist in Flow nicht erklärt.",
+  "cause": "Ein Ablauf läuft nur unter einem Dienstkonto, das das Manifest von Flow unter exposes[].service_accounts mit verantwortlicher Person erklärt; die Plattform legt nur diese Konten an.",
+  "next": "Ein erklärtes Dienstkonto wählen oder den Betrieb bitten, das Konto im Manifest zu erklären."
+ },
+ "FLOW-WEBHOOK-PERSON-ONLY": {
+  "text": "Dieser Webhook startet Läufe nur mit dem Token einer Person.",
+  "cause": "Der Ablauf läuft als die Person, die den Webhook aufruft; das Token eines Dienstkontos startet ihn nie, auch nicht ersatzweise.",
+  "next": "Den Webhook mit dem eigenen Token aufrufen; Systeme senden an einen signierten Webhook eines Ablaufs mit Dienstkonto."
+ },
+ "FLOW-EDGE-NOT-SERVED": {
+  "text": "Diese Adresse bietet papaia Flow nicht an.",
+  "cause": "Über den Rand der Plattform erreichbar sind nur die Konsole, die API, die MCP-Flächen und security.txt von papaia Flow; Prüf- und Messadressen nie.",
+  "next": "Die Konsole oder eine Adresse unter /api/ oder /mcp/ aufrufen oder die Verwaltung der Installation fragen."
+ },
+ "FLOW-DELEGATION-PAGE-REFUSED": {
+  "text": "Diese Anfrage an die Seite der Vollmacht nimmt papaia Flow nicht an.",
+  "cause": "Die Seite der Vollmacht nimmt nur Aufruf und Formular in begrenzter Größe an; Rückmeldung des Anmeldedienstes nur als Aufruf.",
+  "next": "Die Seite „Vollmacht für Ihre Abläufe“ neu öffnen und erneut erteilen."
+ },
+ "FLOW-DELEGATION-PAGE-UNAVAILABLE": {
+  "text": "Die Seite der Vollmacht ist gerade nicht erreichbar.",
+  "cause": "Der Teil von papaia Flow, der Vollmachten verwahrt, antwortet nicht.",
+  "next": "In einigen Minuten erneut versuchen; bleibt es so, die Verwaltung der Installation fragen."
+ },
+ "FLOW-CONVERSATION-NOT-STARTABLE": {
+  "text": "Dieser Ablauf lässt sich nicht aus dem Gespräch starten.",
+  "cause": "Die freigegebene Version erklärt den Start aus dem Gespräch nicht (spec.conversation.startable).",
+  "next": "Den Ablauf in Flow starten oder eine Version mit Start aus dem Gespräch freigeben lassen."
+ },
+ "FLOW-CONVERSATION-PERSON-ONLY": {
+  "text": "Aus dem Gespräch startet nur eine angemeldete Person.",
+  "cause": "Das Token nennt keine Person oder gehört einem Dienstkonto.",
+  "next": "Mit dem getauschten Token der Person aufrufen."
+ },
+ "FLOW-CONVERSATION-REPLY-SCOPE": {
+  "text": "Die Antwort ins Gespräch liest nur Ausgaben von Schritten und den Auslöser.",
+  "cause": "Die Vorlage der Antwort nutzt einen anderen Wert, etwa item, input oder settings.",
+  "next": "In der Vorlage nur steps.<id>.output.<feld> oder trigger verwenden."
+ },
+ "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
+  "text": "Eine Antwort ins Gespräch braucht den Start aus dem Gespräch.",
+  "cause": "spec.conversation erklärt reply, aber startable ist nicht true.",
+  "next": "startable: true setzen oder reply entfernen."
+ },
+ "FLOW-REVIEW-SELF": {
+  "text": "Sie können Ihre eigene Version nicht prüfen. Es wurde nichts geändert.",
+  "cause": "Das Vier-Augen-Prinzip ist an (Profil kritis oder Einstellung der Installation); eine zweite Person prüft.",
+  "next": "Bitten Sie eine zweite Person mit der Rolle Flow-Prüfer um die Prüfung."
+ },
+ "FLOW-CONNECTION-WITHDRAWN": {
+  "text": "Verbindung nicht mehr freigegeben.",
+  "cause": "Die Verbindung des Schritts ist nicht mehr mit der Identität des Laufs geteilt: Das Nutzungsrecht wurde entzogen, oder das Verbindungsregister gibt das Konto der Person nicht mehr an Flow heraus (Freigabe oder Zustimmung fehlt). Der Lauf wartet vor dem Schritt; gehört das Konto des Verbindungsregisters einer anderen Person als der des Laufs, schlägt der Schritt stattdessen fehl, weil erneutes Teilen nicht hilft. Es wurde nichts gesendet.",
+  "next": "Bitten Sie die Eigentümerin der Verbindung um erneutes Teilen oder wählen Sie eine andere Verbindung. Ein wartender Lauf fragt alle 5 Minuten erneut."
+ },
+ "FLOW-UPSTREAM-UNAVAILABLE": {
+  "text": "Verbindungsregister nicht erreichbar.",
+  "cause": "Das Verbindungsregister hat die Zugangsdaten des Schritts nicht herausgegeben, weil es nicht antwortet oder gestört ist. Flow greift auf keinen eigenen Speicher mit denselben Zugangsdaten zurück; es wurde nichts gesendet.",
+  "next": "Wählen Sie „Wiederholen ab diesem Schritt“, sobald das Verbindungsregister wieder läuft; hält der Fehler an, informieren Sie den Betrieb."
+ },
+ "FLOW-CONNECTION-REGISTRY-LINKED": {
+  "text": "Die Zugangsdaten dieser Verbindung liegen im Verbindungsregister.",
+  "cause": "Die Verbindung ist mit einem Konto des Verbindungsregisters verknüpft. Flow legt dafür keinen zweiten Bestand an; es wurde nichts gespeichert.",
+  "next": "Ändern Sie die Zugangsdaten im Verbindungsregister."
+ },
+ "FLOW-FORM-INVALID": {
+  "text": "Das Formular ist noch nicht vollständig.",
+  "cause": "Ein Pflichtfeld ist leer oder ein Feld passt nicht zu seiner Regel; die Liste errors nennt Feld und Regel.",
+  "next": "Korrigieren Sie die markierten Felder und senden Sie erneut."
+ },
+ "FLOW-TARGET-UNREACHABLE": {
+  "text": "Zielsystem nicht erreichbar.",
+  "cause": "Das Zielsystem hat auf den Schritt nicht oder nicht rechtzeitig geantwortet; Flow hat den Schritt so oft versucht, wie der Ablauf es erlaubt.",
+  "next": "Wenn das Zielsystem wieder läuft, den Lauf in der Laufansicht fortsetzen; ohne dieses Recht den Betrieb von Flow fragen."
+ },
+ "FLOW-STEP-FAILED": {
+  "text": "Der Schritt ist fehlgeschlagen.",
+  "cause": "Der Schritt endete mit einem Fehler, den Flow nicht wiederholt; die technischen Angaben sieht die Verwaltung von Flow.",
+  "next": "Den Betrieb von Flow fragen und die Kennung nennen."
+ },
+ "FLOW-MODEL-DEPENDENT": {
+  "text": "Der Schritt hängt von der Antwort eines Sprachmodells ab.",
+  "cause": "Ein Wert oder eine Bedingung des Schritts kommt aus der Antwort eines Modellschritts. Das Ziel steht in der Definition fest; was geschrieben oder entschieden wird, bestimmt das Modell mit.",
+  "next": "Bei der Freigabe prüfen, ob der Schritt mit jeder möglichen Antwort vertretbar ist; die Ausgabe des Modellschritts an ein Schema binden."
+ },
+ "FLOW-MODEL-SELECTS-TARGET": {
+  "text": "Das Ziel darf nicht aus der Antwort eines Sprachmodells kommen.",
+  "cause": "Server, Werkzeug, Empfänger, Entscheidende oder Schlüssel eines Schritts werden aus der Antwort eines Modellschritts gelesen. Eine eingeschleuste Anweisung im gelesenen Inhalt könnte so ein anderes Ziel wählen.",
+  "next": "Das Ziel fest in die Definition schreiben; die Antwort des Modells nur als Wert verwenden."
+ },
+ "FLOW-ACCESS-SHARE-BEYOND-OWN": {
+  "text": "Sie können kein Recht vergeben, das Sie selbst nicht haben.",
+  "cause": "Die gewählte Stufe oder Dauer geht über Ihr eigenes Recht an diesem Ablauf oder Ordner hinaus.",
+  "next": "Eine Stufe wählen, die Sie selbst haben, oder eine Person mit diesem Recht um das Teilen bitten."
+ },
+ "FLOW-ACCESS-SHARE-UNTIL-PAST": {
+  "text": "Das Ende der Freigabe liegt in der Vergangenheit.",
+  "cause": "„Gültig bis“ muss nach dem jetzigen Zeitpunkt liegen.",
+  "next": "Ein späteres Datum wählen oder das Feld leer lassen."
+ },
+ "FLOW-ACCESS-SHARE-EXPIRED": {
+  "text": "Ihre Freigabe für diesen Ablauf ist abgelaufen.",
+  "cause": "Die Freigabe war nur bis zu einem Zeitpunkt gültig, der vorbei ist.",
+  "next": "Die Eigentümerin des Ablaufs um eine neue Freigabe bitten."
+ },
+ "FLOW-ACCESS-CHECK-FOLDER": {
+  "text": "Der Prüfordner bleibt, wie er ist.",
+  "cause": "Der Prüfordner des Rauchtests kann nicht umbenannt, verschoben, geteilt oder gelöscht werden, hat keine Unterordner, und kein Ablauf wird in ihn hinein oder aus ihm heraus verschoben.",
+  "next": "Den Ablauf in einem anderen Ordner neu anlegen; Freigaben und Bindungen in einem anderen Ordner vergeben."
+ },
+ "FLOW-REQUIRED-MISSING": {
+  "text": "Ein Pflichtwert eines Schritts fehlt.",
+  "cause": "Das Schema des Bausteins im Katalog verlangt diesen Wert.",
+  "next": "Den Schritt öffnen und das Feld ausfüllen."
+ },
+ "FLOW-REF-MISSING": {
+  "text": "Ein Schritt verwendet einen Wert, den es im Ablauf nicht mehr gibt.",
+  "cause": "Der Schritt, aus dem der Wert stammt, wurde gelöscht oder umbenannt.",
+  "next": "Den Wert im Schritt neu auswählen."
+ },
+ "FLOW-RELAY-UNAUTHENTICATED": {
+  "text": "Die Anmeldung fehlt.",
+  "cause": "Das Relais für andere Module nimmt nur Anfragen mit dem Token einer angemeldeten Person an.",
+  "next": "Den Token der Person für die Audience flow tauschen und mitsenden."
+ },
+ "FLOW-RELAY-CLIENT-REFUSED": {
+  "text": "Dieses Modul darf diesen Weg nicht aufrufen.",
+  "cause": "Der Client des Tokens ist für diesen Weg nicht in contract/relay-routes.yaml eingetragen.",
+  "next": "Nur die eingetragenen Wege des Moduls nutzen; neue Wege legt Flow im Vertrag fest."
+ },
+ "FLOW-RELAY-PERSON-ONLY": {
+  "text": "Über das Relais handeln nur Personen.",
+  "cause": "Der Token gehört zu einem Dienstkonto oder trägt keine Sitzung einer Person.",
+  "next": "Mit dem getauschten Token der angemeldeten Person aufrufen."
+ },
+ "FLOW-RELAY-INVALID-ORIGIN": {
+  "text": "Die Herkunftsangabe ist ungültig.",
+  "cause": "X-Papaia-Origin-Label ist eine Zeile ohne Steuerzeichen mit höchstens 120 Zeichen, etwa „Studio / Urlaubsantrag“.",
+  "next": "Die Herkunft kürzen oder ohne Steuerzeichen senden."
+ },
+ "FLOW-RUN-INPUT-INVALID": {
+  "text": "Die Eingabe passt nicht zum Ablauf.",
+  "cause": "Ein Pflichtfeld fehlt oder ein Feld verletzt seine Regel im Eingabeschema des Ablaufs; die Liste errors nennt Feld und Regel.",
+  "next": "Die genannten Felder korrigieren und erneut senden; es wurde kein Lauf gestartet."
+ },
+ "FLOW-TASK-NOT-A-FORM": {
+  "text": "Diese Aufgabe ist kein Formular.",
+  "cause": "Nur ein Schritt mit Formular nimmt Formulardaten an; eine Freigabe wird entschieden.",
+  "next": "Die Aufgabe über den Weg decision entscheiden."
+ },
+ "FLOW-DRAFT-CONFLICT": {
+  "text": "Jemand anderes hat diesen Entwurf inzwischen geändert.",
+  "cause": "Ihre letzte Änderung wurde nicht gespeichert; sie liegt noch in diesem Fenster.",
+  "next": "Wählen Sie „Neu laden“ und übernehmen Sie Ihre Änderung erneut."
+ },
+ "FLOW-DRAFT-LOCKED": {
+  "text": "Der Ablauf wird gerade von jemand anderem bearbeitet.",
+  "cause": "Sie sehen den Ablauf nur lesend; gespeichert wird nur, was die bearbeitende Person speichert.",
+  "next": "Versuchen Sie es später oder sprechen Sie die bearbeitende Person an."
+ },
+ "FLOW-DRAFT-PRECONDITION-REQUIRED": {
+  "text": "Die Fassung des Entwurfs fehlt.",
+  "cause": "Ein Entwurf wird nur zusammen mit der Fassung gespeichert, von der die Änderung ausgeht (If-Match), damit keine andere Änderung überschrieben wird.",
+  "next": "Lesen Sie den Entwurf zuerst und senden Sie seine Fassung in If-Match."
+ },
+ "FLOW-API-INTERNAL": {
+  "text": "Ein interner Fehler hat die Aktion abgebrochen.",
+  "cause": "Die Aktion ist mit einem Fehler gescheitert, der keine Antwort der API ist, zum Beispiel eine verlorene Datenbank- oder Netzwerkverbindung.",
+  "next": "Protokolle von flow-control mit der Korrelations-ID prüfen und die Anfrage mit demselben Idempotency-Key wiederholen."
+ },
+ "FLOW-DEPUTY-REQUIRED": {
+  "text": "Eine Vertretung fehlt.",
+  "cause": "Apps und Abläufe, die schreiben, senden oder löschen, brauchen eine Vertretung, die bei Ihrer Abwesenheit verantwortlich ist; ohne sie kann nicht eingereicht werden.",
+  "next": "Tragen Sie unter „Verantwortung“ eine aktive Person ein, die nicht Sie selbst sind."
+ },
+ "FLOW-CLASS-ABOVE-ROLE": {
+  "text": "Die Datenklasse liegt über der Grenze Ihrer Rolle.",
+  "cause": "Jede Rolle zum Bauen hat eine höchste Datenklasse; der Ablauf hat eine höhere. Darüber kann nicht eingereicht werden.",
+  "next": "Eine niedrigere Datenklasse wählen oder die Einreichung einer Person mit einer Rolle überlassen, deren Grenze die Klasse umfasst."
+ },
+ "FLOW-STUDIO-APP-LOCKED": {
+  "text": "Studio ist in dieser Installation nicht eingerichtet.",
+  "cause": "Der Baustein „Studio-App“ braucht papaia Studio. Flow läuft ohne die Plattform oder Studio steht nicht im Katalog der Plattform.",
+  "next": "Lassen Sie die Freigabe ohne Studio-App entscheiden oder bitten Sie den Betrieb, Studio einzurichten."
+ },
+ "FLOW-STUDIO-APPS-UNAVAILABLE": {
+  "text": "Studio ist gerade nicht erreichbar.",
+  "cause": "Studio ist angehalten, antwortet nicht oder antwortet nicht nach dem Vertrag; Flow bietet deshalb keine App zur Auswahl an.",
+  "next": "Versuchen Sie es in einigen Minuten erneut. Eine bereits gewählte App bleibt erhalten."
+ },
+ "FLOW-STUDIO-PERSON-ONLY": {
+  "text": "Nur eine angemeldete Person sieht die Abläufe, die sie aus Studio starten darf.",
+  "cause": "Das Token nennt keine Person oder gehört zu einem Dienstkonto.",
+  "next": "Rufen Sie mit dem getauschten Token der Person auf."
+ },
+ "FLOW-REL-STUDIO-NOT-CONFIGURED": {
+  "text": "Studio ist in dieser Installation nicht eingerichtet.",
+  "cause": "Eine Freigabe des Ablaufs nennt eine Studio-App (studio_app), Flow läuft aber ohne die Plattform und damit ohne Studio.",
+  "next": "Wählen Sie im Editor im Schritt der Freigabe bei „Studio-App“ die Auswahl „Keine Studio-App“; entschieden wird dann in Flow."
+ },
+ "FLOW-CHECK-GROUP-MISSING": {
+  "text": "Das Token des Prüfkontos nennt die Gruppe /flow-check nicht.",
+  "cause": "Der Anbieter gibt dem Prüfkonto die Gruppe nicht im Gruppen-Claim mit; ohne sie erreicht es keine Freigabe des Rauchtests.",
+  "next": "Beim Anbieter das Konto in die Gruppe flow-check aufnehmen und einen Gruppen-Mapper mit vollem Gruppenpfad für den Gruppen-Claim anlegen (Handbuch, Weg b)."
+ },
+ "FLOW-CONNECTION-SECRET-NOT-DECLARED": {
+  "text": "Der Vertrag der Verbindung sieht kein Geheimnis dieses Namens vor.",
+  "cause": "Der Anbieter der Verbindung erklärt in seinem Vertrag, welche Geheimnisse er braucht; dieses gehört nicht dazu. Er könnte es nie einlösen, und jeder Lauf mit der Verbindung endete mit der Fehlerklasse \"auth\". Ein so früher gespeichertes Geheimnis wird nie übergeben.",
+  "next": "Das Geheimnis weglassen oder löschen (POST /api/v1/connections/<Name>/secrets/<Geheimnis>/delete). Braucht das Ziel Zugangsdaten, eine Verbindung eines Vertrags anlegen, der sie vorsieht."
+ },
+ "FLOW-APPROVAL-ASSIGNEE-UNKNOWN": {
+  "text": "Wer die Freigabe entscheidet, ist in dieser Installation unbekannt.",
+  "cause": "Eine genannte Rolle ist keine Rolle von Flow, oder das Verzeichnis kennt die Person oder Gruppe nicht. Eine Rolle ist nie eine Gruppe gleichen Namens.",
+  "next": "Eine Person oder Gruppe aus dem Verzeichnis oder eine Rolle von Flow wählen."
+ },
+ "FLOW-APPROVAL-GROUP-UNCHECKED": {
+  "text": "Die genannte Gruppe ist hier nicht geprüft.",
+  "cause": "Die Installation hat kein Verzeichnis; nur die Anmeldung der Person entscheidet, ob sie zur Gruppe gehört.",
+  "next": "Beim Anbieter der Anmeldung prüfen, dass die Gruppe so heißt und Personen hat."
+ },
+ "FLOW-APPROVAL-ROLE-UNCHECKED": {
+  "text": "Die genannte Rolle ist hier nicht geprüft.",
+  "cause": "Das Verzeichnis führt die Rollen seiner Personen nicht (SCIM); nur die Anmeldung der Person entscheidet, ob sie die Rolle hat. Benachrichtigungen erreichen die Personen der Rolle deshalb nicht namentlich; die Aufgabe steht in ihrer Aufgabenliste.",
+  "next": "Beim Anbieter der Anmeldung prüfen, dass Personen die Rolle haben, oder eine Gruppe oder Person des Verzeichnisses nennen."
+ },
+ "FLOW-APPROVAL-ASSIGNEE-NOBODY": {
+  "text": "Die Freigabe erreicht keine aktive Person.",
+  "cause": "Keine aktive Person des Verzeichnisses hat die genannte Rolle oder Gruppe oder ist genannt; wer den Lauf startet, zählt nicht.",
+  "next": "Einer Person die Rolle oder Gruppe geben oder andere Entscheidende wählen."
+ }
+}

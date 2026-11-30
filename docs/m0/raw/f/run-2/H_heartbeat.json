@@ -1,0 +1,13 @@
+{
+  "heartbeat_intervals_s": [
+    0.5205669403076172,
+    12.098510980606079,
+    12.084506034851074,
+    12.09965205192566
+  ],
+  "max_heartbeat_interval_s": 12.09965205192566,
+  "disturbed_after_last_heartbeat_s": 45.42819786071777,
+  "disturbed_after_kill_s": 42.316444873809814,
+  "duration_s": 82.6,
+  "tag": "725a0b"
+}

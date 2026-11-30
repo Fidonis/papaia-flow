@@ -1,0 +1,5 @@
+control-1-1  | 2026-11-16T00:25:22.391903507Z 2026-11-16 00:25:22,391 control-1 INFO leader of epoch 1
+db-1         | 2026-11-16T00:25:21.382446798Z 2026-11-16 00:25:21.382 UTC [84] ERROR:  relation "leadership" does not exist at character 8
+db-1         | 2026-11-16T00:25:21.382467840Z 2026-11-16 00:25:21.382 UTC [84] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch
+db-1         | 2026-11-16T00:25:21.384974048Z 2026-11-16 00:25:21.384 UTC [85] ERROR:  relation "leadership" does not exist at character 8
+db-1         | 2026-11-16T00:25:21.384983590Z 2026-11-16 00:25:21.384 UTC [85] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch

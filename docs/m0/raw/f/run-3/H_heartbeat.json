@@ -1,0 +1,13 @@
+{
+  "heartbeat_intervals_s": [
+    0.5494611263275146,
+    12.171529054641724,
+    12.134505987167358,
+    12.113816022872925
+  ],
+  "max_heartbeat_interval_s": 12.171529054641724,
+  "disturbed_after_last_heartbeat_s": 45.04742097854614,
+  "disturbed_after_kill_s": 41.94107007980347,
+  "duration_s": 82.3,
+  "tag": "6dcbfd"
+}

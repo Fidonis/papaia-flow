@@ -1,0 +1,51 @@
+{
+  "run_id": "pause-600s-action2-20261116T001315",
+  "mode": "pause",
+  "requested_seconds": 600.0,
+  "action_seconds": 2.0,
+  "rate_per_s": 3,
+  "subject_ttl_s": 300,
+  "running_jobs_at_interruption": {
+    "amo": 2,
+    "caller": 1,
+    "idem": 3
+  },
+  "interruption": {
+    "pause_cmd_done": 0.0826258659362793,
+    "unpause_cmd": 0.07219719886779785,
+    "frozen_seconds_lower": 600.0031518936157,
+    "frozen_seconds_upper": 600.1579749584198
+  },
+  "drained": false,
+  "events_sent_and_acked": 2050,
+  "events_stored": 2050,
+  "lost_events": 0,
+  "runs": 2050,
+  "runs_not_terminal": 762,
+  "states": {
+    "amo:done": 533,
+    "caller:done": 256,
+    "idem:done": 496,
+    "caller:needs_reauth": 1,
+    "amo:needs_review": 2,
+    "idem:running": 302,
+    "caller:running": 139,
+    "amo:running": 321
+  },
+  "reasons": {
+    "subject token gone": 1,
+    "action failed or deadline passed: TimeoutError": 2
+  },
+  "duplicate_effects_amo": 0,
+  "amo_done_without_effect": 0,
+  "idem_or_caller_done_without_effect": 0,
+  "retried_idem_or_caller_attempts": 0,
+  "freeze_log": [
+    {
+      "gap_seconds": 599.329,
+      "leases_extended": 6
+    }
+  ],
+  "metric": "# TYPE flow_freeze_seconds gauge\nflow_freeze_seconds 599.329\nflow_freeze_seconds_total 599.329\n",
+  "command": "uv run --locked python run_freeze.py pause --seconds 600 --action-seconds 2 --rate 3 --subject-ttl 300"
+}

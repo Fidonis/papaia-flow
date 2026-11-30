@@ -1,0 +1,537 @@
+"""Shipped provider ``docs``: read and write documents (AR-51; A1, A7).
+
+Pure transformations without a connection and without network access: CSV
+read and write, XML read, Excel (``.xlsx``) read and PDF text. Every action
+is ``read`` and ``safe``: the same input gives the same output, nothing
+outside changes. Documents arrive base64-encoded in the input (``content``)
+or, for text formats, as ``text``. In place of ``content`` a reader takes
+``artifact``, an artifact of the run that Flow hands over with a fetch token
+(ADR 0096), at most :data:`CONTENT_MAX_BYTES` like inline content.
+
+Hostile documents are expected; every reader has limits:
+
+* input size :data:`CONTENT_MAX_BYTES`; rows :data:`ROWS_MAX`;
+* XML through :mod:`safe_xml` (no document type, no entities, depth);
+* ``.xlsx`` is a ZIP: entries, uncompressed size and compression ratio are
+  checked before anything is unpacked (ZIP bombs), and only the parts of the
+  workbook format are read;
+* PDF: at most :data:`PDF_MAX_PAGES` pages; encrypted files are refused;
+  extraction runs in a thread and is bounded by the call's deadline.
+
+``csv_read`` with ``export: true`` hands the rows over as artifact pages
+instead of inline (A9, ADR 0080): JSON lines, each page within GW-02, bound to
+the call's execution; the output carries ``pages``, the references
+``batch@1`` reads. An export needs a header row, since a batch row is an
+object.
+
+``csv_write`` neutralises cells that a spreadsheet would run as a formula
+(leading ``=``, ``+``, ``-``, ``@``, tab, carriage return) by a leading
+apostrophe, so data from an event cannot become a formula in a report.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import binascii
+import csv
+import io
+import os
+import posixpath
+import re
+import zipfile
+from typing import Any, Protocol
+
+import httpx
+import uvicorn
+from starlette.applications import Starlette
+
+from papaia_flow_providers import safe_xml
+from papaia_flow_providers.form_texts import with_texts
+from papaia_flow_sdk import ActionFailure, provider_app
+from papaia_flow_sdk.artifacts import PAGE_MAX_BYTES, Fetcher, PageWriter, Uploader, fetch_input
+
+CONTENT_MAX_BYTES = 10 * 1024 * 1024
+ROWS_MAX = 100_000
+CELL_MAX_CHARS = 32_767
+XLSX_ENTRIES_MAX = 1000
+XLSX_UNPACKED_MAX = 100 * 1024 * 1024
+XLSX_RATIO_MAX = 100
+PDF_MAX_PAGES = 500
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+_CELL_REF = re.compile(r"^([A-Z]{1,3})([0-9]+)$")
+_NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
+
+_CONTENT = {
+    "content": {"type": "string", "contentEncoding": "base64"},
+    # An artifact of the run in place of ``content`` (ADR 0096).
+    "artifact": {"type": "object", "required": ["ref"], "properties": {"ref": {"type": "string"}}},
+}
+_ONE_OF_CONTENT = [{"required": ["content"]}, {"required": ["artifact"]}]
+_ROWS = {"type": "array"}
+_PAGES = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "required": ["ref", "sha256", "size", "media_type"],
+        "properties": {
+            "ref": {"type": "string"},
+            "sha256": {"type": "string"},
+            "size": {"type": "integer"},
+            "media_type": {"type": "string"},
+        },
+    },
+}
+_ERRORS = ["invalid_input"]
+
+
+def _action(
+    name: str, en: str, de: str, inp: dict[str, Any], out: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "name": name,
+        "version": 1,
+        "title": {"en": en, "de": de},
+        "effect": "read",
+        "retry": "safe",
+        "timeout": "60s",
+        "input_schema": {"type": "object", **inp},
+        "output_schema": {"type": "object", "properties": out},
+        "errors": _ERRORS,
+    }
+
+
+MANIFEST: dict[str, Any] = {
+    "apiVersion": "provider.flow.papaia/v1alpha",
+    "kind": "Provider",
+    "metadata": {
+        "name": "docs",
+        "vendor": "fidonis",
+        "version": "0.1.0",
+        "license": "MIT",
+        "contract": "v1alpha",
+    },
+    "spec": {
+        "endpoint": {"base_path": "/v1", "auth": ["mtls"]},
+        "actions": [
+            _action(
+                "csv_read",
+                "Read CSV",
+                "CSV lesen",
+                {
+                    "properties": {
+                        **_CONTENT,
+                        "text": {"type": "string"},
+                        "delimiter": {"type": "string", "maxLength": 1},
+                        "header": {"type": "boolean"},
+                        "encoding": {"enum": ["utf-8", "utf-8-sig", "cp1252", "latin-1"]},
+                        "export": {"type": "boolean"},
+                    }
+                },
+                {
+                    "rows": _ROWS,
+                    "pages": _PAGES,
+                    "columns": {"type": "array"},
+                    "row_count": {"type": "integer"},
+                },
+            ),
+            _action(
+                "csv_write",
+                "Write CSV",
+                "CSV schreiben",
+                {
+                    "required": ["rows"],
+                    "properties": {
+                        "rows": _ROWS,
+                        "columns": {"type": "array", "items": {"type": "string"}},
+                        "delimiter": {"type": "string", "maxLength": 1},
+                    },
+                },
+                {"text": {"type": "string"}, "row_count": {"type": "integer"}},
+            ),
+            _action(
+                "xml_read",
+                "Read XML",
+                "XML lesen",
+                {"properties": {**_CONTENT, "text": {"type": "string"}}},
+                {"root": {"type": "string"}, "value": {}},
+            ),
+            _action(
+                "xlsx_read",
+                "Read Excel sheet",
+                "Excel-Tabelle lesen",
+                {
+                    "anyOf": _ONE_OF_CONTENT,
+                    "properties": {
+                        **_CONTENT,
+                        "sheet": {"type": "string"},
+                        "header": {"type": "boolean"},
+                    },
+                },
+                {"sheet": {"type": "string"}, "sheets": {"type": "array"}, "rows": _ROWS},
+            ),
+            _action(
+                "pdf_text",
+                "Read PDF text",
+                "PDF-Text lesen",
+                {
+                    "anyOf": _ONE_OF_CONTENT,
+                    "properties": {**_CONTENT, "max_pages": {"type": "integer", "minimum": 1}},
+                },
+                {
+                    "pages": {"type": "array"},
+                    "page_count": {"type": "integer"},
+                    "truncated": {"type": "boolean"},
+                },
+            ),
+        ],
+    },
+}
+MANIFEST = with_texts(MANIFEST)
+
+
+# -- input --------------------------------------------------------------------
+
+
+def _bytes(data: dict[str, Any], *, text_ok: bool = True) -> bytes:
+    if "content" in data and "text" in data:
+        raise ActionFailure("invalid_input", "give content or text, not both")
+    if "content" in data:
+        raw = data["content"]
+        if not isinstance(raw, str) or len(raw) > CONTENT_MAX_BYTES * 4 // 3 + 4:
+            raise ActionFailure("invalid_input", "content is base64 text within the size limit")
+        try:
+            out = base64.b64decode(raw, validate=True)
+        except binascii.Error as exc:
+            raise ActionFailure("invalid_input", "content is not base64") from exc
+    elif text_ok and "text" in data:
+        if not isinstance(data["text"], str):
+            raise ActionFailure("invalid_input", "text must be text")
+        out = data["text"].encode("utf-8")
+    else:
+        raise ActionFailure("invalid_input", "content is required")
+    if len(out) > CONTENT_MAX_BYTES:
+        raise ActionFailure("invalid_input", f"document larger than {CONTENT_MAX_BYTES} bytes")
+    return out
+
+
+def _object(data: Any) -> dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ActionFailure("invalid_input", "input must be an object")
+    return data
+
+
+def _delimiter(data: dict[str, Any]) -> str:
+    value = data.get("delimiter", ",")
+    if not isinstance(value, str) or len(value) != 1 or value in '\r\n"':
+        raise ActionFailure("invalid_input", "delimiter is one character")
+    return value
+
+
+# -- CSV ----------------------------------------------------------------------
+
+
+def csv_read(data: Any) -> dict[str, Any]:
+    data = _object(data)
+    raw = _bytes(data)
+    encoding = data.get("encoding", "utf-8-sig")
+    if encoding not in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
+        raise ActionFailure("invalid_input", "unknown encoding")
+    try:
+        # ``text`` is already text; ``encoding`` applies to ``content`` only.
+        text = data["text"] if "text" in data else raw.decode(encoding)
+    except UnicodeDecodeError as exc:
+        raise ActionFailure("invalid_input", f"not {encoding}") from exc
+    csv.field_size_limit(CELL_MAX_CHARS)
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=_delimiter(data), strict=True)
+    try:
+        table: list[list[str]] = []
+        for row in reader:
+            if len(table) > ROWS_MAX:
+                raise ActionFailure("invalid_input", f"more than {ROWS_MAX} rows")
+            table.append(row)
+    except csv.Error as exc:
+        raise ActionFailure("invalid_input", f"CSV not readable: {exc}") from exc
+    if data.get("header", True) and table:
+        columns = table[0]
+        rows: list[Any] = [
+            {col: (row[i] if i < len(row) else "") for i, col in enumerate(columns)}
+            for row in table[1:]
+        ]
+    else:
+        columns = []
+        rows = table
+    return {"columns": columns, "rows": rows, "row_count": len(rows)}
+
+
+def _neutral(value: Any) -> str:
+    text = "" if value is None else str(value)
+    if text.startswith(FORMULA_START):
+        return "'" + text
+    return text
+
+
+def csv_write(data: Any) -> dict[str, Any]:
+    data = _object(data)
+    rows = data.get("rows")
+    if not isinstance(rows, list) or len(rows) > ROWS_MAX:
+        raise ActionFailure("invalid_input", f"rows is a list of at most {ROWS_MAX}")
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=_delimiter(data), lineterminator="\r\n")
+    columns = data.get("columns")
+    if rows and all(isinstance(r, dict) for r in rows):
+        if columns is None:
+            columns = list(dict.fromkeys(k for r in rows for k in r))
+        writer.writerow([_neutral(c) for c in columns])
+        for row in rows:
+            writer.writerow([_neutral(row.get(c)) for c in columns])
+    elif all(isinstance(r, list) for r in rows):
+        if columns is not None:
+            writer.writerow([_neutral(c) for c in columns])
+        for row in rows:
+            writer.writerow([_neutral(v) for v in row])
+    else:
+        raise ActionFailure("invalid_input", "rows are all objects or all lists")
+    return {"text": out.getvalue(), "row_count": len(rows)}
+
+
+# -- XML ----------------------------------------------------------------------
+
+
+def xml_read(data: Any) -> dict[str, Any]:
+    root = safe_xml.parse(_bytes(_object(data)))
+    return {"root": safe_xml.local(root.tag), "value": safe_xml.to_value(root)}
+
+
+# -- Excel --------------------------------------------------------------------
+
+
+def _zip(raw: bytes) -> zipfile.ZipFile:
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile as exc:
+        raise ActionFailure("invalid_input", "not an .xlsx file") from exc
+    infos = archive.infolist()
+    if len(infos) > XLSX_ENTRIES_MAX:
+        raise ActionFailure("invalid_input", "too many parts in the file")
+    total = sum(i.file_size for i in infos)
+    if total > XLSX_UNPACKED_MAX:
+        raise ActionFailure("invalid_input", "unpacked file too large")
+    for info in infos:
+        if info.compress_size and info.file_size / info.compress_size > XLSX_RATIO_MAX:
+            raise ActionFailure("invalid_input", "suspicious compression ratio")
+    return archive
+
+
+def _part(archive: zipfile.ZipFile, name: str) -> Any:
+    try:
+        with archive.open(name) as fh:
+            raw = fh.read(XLSX_UNPACKED_MAX + 1)
+    except KeyError as exc:
+        raise ActionFailure("invalid_input", f"part {name} missing") from exc
+    return safe_xml.parse(raw, limit=XLSX_UNPACKED_MAX)
+
+
+def _column(letters: str) -> int:
+    n = 0
+    for ch in letters:
+        n = n * 26 + ord(ch) - 64
+    return n - 1
+
+
+def _cell_value(cell: Any, shared: list[str]) -> Any:  # noqa: PLR0911 - one return per cell type
+    kind = cell.get("t", "n")
+    if kind == "inlineStr":
+        return "".join(t.text or "" for t in cell.iter(f"{{{_NS_MAIN}}}t"))
+    v = cell.find(f"{{{_NS_MAIN}}}v")
+    text = v.text if v is not None and v.text is not None else None
+    if text is None:
+        return None
+    if kind == "s":
+        try:
+            return shared[int(text)]
+        except (ValueError, IndexError) as exc:
+            raise ActionFailure("invalid_input", "broken shared string index") from exc
+    if kind == "b":
+        return text == "1"
+    if kind in ("str", "e"):
+        return text
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    return int(number) if number.is_integer() and "." not in text and "E" not in text else number
+
+
+def xlsx_read(data: Any) -> dict[str, Any]:
+    data = _object(data)
+    archive = _zip(_bytes(data, text_ok=False))
+    book = _part(archive, "xl/workbook.xml")
+    rels = _part(archive, "xl/_rels/workbook.xml.rels")
+    targets = {
+        r.get("Id"): r.get("Target", "") for r in rels.iter(f"{{{_NS_PKG_REL}}}Relationship")
+    }
+    sheets = [
+        (s.get("name", ""), targets.get(s.get(f"{{{_NS_REL}}}id"), ""))
+        for s in book.iter(f"{{{_NS_MAIN}}}sheet")
+    ]
+    if not sheets:
+        raise ActionFailure("invalid_input", "the workbook has no sheet")
+    wanted = data.get("sheet", sheets[0][0])
+    target = next((t for name, t in sheets if name == wanted), None)
+    if target is None:
+        raise ActionFailure("invalid_input", f"no sheet {wanted!r}")
+    path = posixpath.normpath(posixpath.join("xl", target.lstrip("/").removeprefix("xl/")))
+    if not path.startswith("xl/worksheets/"):
+        raise ActionFailure("invalid_input", "sheet outside the worksheets part")
+    shared: list[str] = []
+    if "xl/sharedStrings.xml" in archive.namelist():
+        for item in _part(archive, "xl/sharedStrings.xml").iter(f"{{{_NS_MAIN}}}si"):
+            shared.append("".join(t.text or "" for t in item.iter(f"{{{_NS_MAIN}}}t")))
+    table: list[list[Any]] = []
+    for row in _part(archive, path).iter(f"{{{_NS_MAIN}}}row"):
+        if len(table) >= ROWS_MAX:
+            raise ActionFailure("invalid_input", f"more than {ROWS_MAX} rows")
+        values: list[Any] = []
+        for cell in row.iter(f"{{{_NS_MAIN}}}c"):
+            ref = _CELL_REF.match(cell.get("r", ""))
+            index = _column(ref[1]) if ref else len(values)
+            if index > 16_383:  # noqa: PLR2004 - last column of the format
+                raise ActionFailure("invalid_input", "cell outside the sheet")
+            values.extend([None] * (index - len(values)))
+            values.append(_cell_value(cell, shared))
+        table.append(values)
+    if data.get("header", True) and table:
+        columns = [str(c) if c is not None else "" for c in table[0]]
+        rows: list[Any] = [
+            {col: (row[i] if i < len(row) else None) for i, col in enumerate(columns) if col}
+            for row in table[1:]
+        ]
+    else:
+        rows = table
+    return {"sheet": wanted, "sheets": [name for name, _ in sheets], "rows": rows}
+
+
+# -- PDF ----------------------------------------------------------------------
+
+
+def _pdf_pages(raw: bytes, max_pages: int) -> dict[str, Any]:
+    from pypdf import PdfReader  # noqa: PLC0415 - only this action needs it
+    from pypdf.errors import PdfReadError  # noqa: PLC0415
+
+    try:
+        reader = PdfReader(io.BytesIO(raw), strict=False)
+        if reader.is_encrypted:
+            raise ActionFailure("invalid_input", "encrypted PDF files are not read")
+        count = len(reader.pages)
+        pages = [reader.pages[i].extract_text() or "" for i in range(min(count, max_pages))]
+    except ActionFailure:
+        raise
+    except (PdfReadError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ActionFailure("invalid_input", "PDF not readable") from exc
+    return {"pages": pages, "page_count": count, "truncated": count > max_pages}
+
+
+async def pdf_text(data: Any) -> dict[str, Any]:
+    data = _object(data)
+    raw = _bytes(data, text_ok=False)
+    if not raw.startswith(b"%PDF-"):
+        raise ActionFailure("invalid_input", "not a PDF file")
+    max_pages = data.get("max_pages", PDF_MAX_PAGES)
+    if not isinstance(max_pages, int) or not 1 <= max_pages <= PDF_MAX_PAGES:
+        raise ActionFailure("invalid_input", f"max_pages is 1 to {PDF_MAX_PAGES}")
+    # The toolkit bounds the call by its deadline; the thread keeps the loop free.
+    return await asyncio.to_thread(_pdf_pages, raw, max_pages)
+
+
+async def csv_export(
+    data: Any,
+    call: dict[str, Any],
+    artifacts: Uploader | None,
+    page_max_bytes: int = PAGE_MAX_BYTES,
+) -> dict[str, Any]:
+    """``csv_read`` with the rows as artifact pages bound to the execution."""
+    if artifacts is None:
+        raise ActionFailure("permanent", "no artifact channel to Flow is configured")
+    execution = str(call.get("execution_id") or "")
+    if not execution:
+        raise ActionFailure("invalid_input", "an export needs the call's execution id")
+    if not _object(data).get("header", True):
+        raise ActionFailure("invalid_input", "an export needs a header row (rows are objects)")
+    table = csv_read({k: v for k, v in data.items() if k != "export"})
+    writer = PageWriter(artifacts, execution, page_max_bytes)
+    try:
+        for row in table["rows"]:
+            await writer.add(row)
+        pages = await writer.close()
+    except ValueError as exc:
+        raise ActionFailure("invalid_input", str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise ActionFailure("retryable", f"artifact upload failed: {type(exc).__name__}") from exc
+    return {"columns": table["columns"], "pages": pages, "row_count": writer.rows}
+
+
+class _Channel(Uploader, Fetcher, Protocol):
+    """The Flow client: uploads export pages, fetches input artifacts."""
+
+
+async def _inline(data: Any, fetcher: Fetcher | None) -> Any:
+    """``artifact`` fetched and put in as ``content`` (ADR 0096)."""
+    if not isinstance(data, dict) or "artifact" not in data:
+        return data
+    if "content" in data or "text" in data:
+        raise ActionFailure("invalid_input", "give artifact, content or text, not two")
+    raw, _ = await fetch_input(fetcher, data["artifact"], CONTENT_MAX_BYTES)
+    rest = {k: v for k, v in data.items() if k != "artifact"}
+    return {**rest, "content": base64.b64encode(raw).decode("ascii")}
+
+
+def create_app(
+    artifacts: _Channel | None = None, page_max_bytes: int = PAGE_MAX_BYTES
+) -> Starlette:
+    """``artifacts``: the Flow client that uploads export pages and fetches
+    input artifacts (AR-62)."""
+
+    async def run_csv_read(data: Any, call: dict[str, Any]) -> Any:
+        data = await _inline(data, artifacts)
+        if isinstance(data, dict) and data.get("export") is True:
+            return await csv_export(data, call, artifacts, page_max_bytes)
+        if isinstance(data, dict) and data.get("export") not in (None, False):
+            raise ActionFailure("invalid_input", "export is true or false")
+        return csv_read(
+            {k: v for k, v in data.items() if k != "export"} if isinstance(data, dict) else data
+        )
+
+    async def run_csv_write(data: Any, _call: dict[str, Any]) -> Any:
+        return csv_write(data)
+
+    async def run_xml_read(data: Any, _call: dict[str, Any]) -> Any:
+        return xml_read(await _inline(data, artifacts))
+
+    async def run_xlsx_read(data: Any, _call: dict[str, Any]) -> Any:
+        return xlsx_read(await _inline(data, artifacts))
+
+    async def run_pdf_text(data: Any, _call: dict[str, Any]) -> Any:
+        return await pdf_text(await _inline(data, artifacts))
+
+    return provider_app(
+        MANIFEST,
+        actions={
+            "csv_read": run_csv_read,
+            "csv_write": run_csv_write,
+            "xml_read": run_xml_read,
+            "xlsx_read": run_xlsx_read,
+            "pdf_text": run_pdf_text,
+        },
+    )
+
+
+def main() -> None:  # pragma: no cover - process entry point
+    port = int(os.environ.get("FLOW_DOCS_PORT", "8080"))
+    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

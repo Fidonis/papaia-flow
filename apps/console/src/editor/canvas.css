@@ -1,0 +1,336 @@
+/* Editor canvas (FL-04). Colours, spacing and type come from the kit's tokens;
+   the graph library's own variables are pointed at them, nothing is defined here. */
+
+.flow-editor {
+  display: grid;
+  gap: var(--pk-space-3);
+}
+
+.flow-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+  align-items: center;
+}
+
+/* The submission of the draft (FL-06) at the end of the toolbar: one row with
+   the editing actions, so that catalogue, canvas and settings keep their room
+   in the window (FLO-13-A3); a band of the submission takes a line of its own. */
+.flow-editor-submit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2) var(--pk-space-3);
+  align-items: center;
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.flow-editor-submit-band {
+  flex-basis: 100%;
+}
+
+.flow-editor-canvas {
+  position: relative;
+  height: 70vh;
+  min-height: 24rem;
+  border: 1px solid var(--pk-color-border);
+}
+
+.flow-editor-canvas .react-flow {
+  --xy-background-color: var(--pk-color-surface-page);
+  --xy-edge-stroke: var(--pk-color-text-muted);
+  --xy-edge-stroke-width: 1.5;
+  --xy-attribution-background-color: var(--pk-color-surface-page);
+  color: var(--pk-color-text);
+}
+
+/* The library's notice keeps its link, in a colour of the kit that reads on
+   the page surface in both themes (its own grey does not, WCAG 1.4.3). */
+.flow-editor-canvas .react-flow__attribution a {
+  color: var(--pk-color-text-muted);
+}
+
+.flow-editor-canvas .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flow-editor-step {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+  padding: var(--pk-space-2) var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-editor-step-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-editor-note {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--pk-space-3));
+  width: 14rem;
+  margin: 0;
+  padding: var(--pk-space-2);
+  border-left: 3px solid var(--pk-color-info);
+  background: var(--pk-color-surface-raised);
+  font-size: var(--pk-text-sm);
+  white-space: pre-wrap;
+}
+
+.flow-editor-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  display: grid;
+  min-width: 12rem;
+  padding: var(--pk-space-1);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  box-shadow: var(--pk-shadow-peek);
+}
+
+.flow-editor-point {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+.flow-editor-popover {
+  display: grid;
+  gap: var(--pk-space-2);
+  max-width: 28rem;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  box-shadow: var(--pk-shadow-peek);
+}
+
+.flow-editor-popover ul {
+  display: grid;
+  gap: var(--pk-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Palette, settings and problem list (FL-04 no. 1, 2, 6, 7). */
+.flow-editor-body {
+  display: grid;
+  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr) minmax(0, 22rem);
+  gap: var(--pk-space-3);
+  align-items: start;
+}
+
+.flow-editor-palette,
+.flow-editor-panel {
+  display: grid;
+  gap: var(--pk-space-2);
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-editor-palette h2 {
+  margin: 0;
+  font-size: var(--pk-text-sm);
+}
+
+.flow-editor-palette ul,
+.flow-editor-problems ul {
+  display: grid;
+  gap: var(--pk-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-editor-block {
+  display: flex;
+  gap: var(--pk-space-2);
+  align-items: center;
+  width: 100%;
+}
+
+.flow-editor-block-text,
+.flow-editor-required {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-editor-step-problem {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: flex;
+  gap: var(--pk-space-1);
+  align-items: center;
+  margin: 0;
+  color: var(--pk-color-error);
+  font-size: var(--pk-text-sm);
+}
+
+/* The settings and, for a form, its preview beside the canvas (FLO-10-A1). */
+.flow-editor-side {
+  display: grid;
+  gap: var(--pk-space-3);
+  min-width: 0;
+}
+
+/* The preview at the narrowest width the console supports (320 px). */
+.flow-editor-preview-frame[data-narrow] {
+  box-sizing: border-box;
+  max-width: 320px;
+  border: 1px dashed var(--pk-color-border);
+  padding: var(--pk-space-2);
+}
+
+@media (max-width: 1023px) {
+  .flow-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Outline view (interface spec 6.1 no. 9): the same steps and insert points as
+   nested lists in workflow order; long names wrap instead of widening the page. */
+.flow-editor-outline {
+  min-width: 0;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  overflow-wrap: anywhere;
+}
+
+.flow-editor-outline ol {
+  display: grid;
+  gap: var(--pk-space-2);
+  margin: 0;
+  padding-left: var(--pk-space-4);
+}
+
+.flow-editor-outline > ol {
+  padding-left: 0;
+  list-style: none;
+}
+
+.flow-editor-outline > ol + ol {
+  margin-top: var(--pk-space-3);
+}
+
+.flow-editor-outline li > ol {
+  margin-top: var(--pk-space-2);
+  border-left: 1px solid var(--pk-color-border);
+}
+
+.flow-editor-outline .flow-editor-step {
+  height: auto;
+  flex-wrap: wrap;
+}
+
+.flow-editor-outline .flow-editor-step-name {
+  white-space: normal;
+}
+
+/* In the outline the note follows its step instead of standing beside it, and
+   the menu opens in the flow of the list, so nothing covers the next item. */
+.flow-editor-outline .flow-editor-note,
+.flow-editor-outline .flow-editor-menu {
+  position: static;
+  width: auto;
+  flex-basis: 100%;
+}
+
+.flow-editor-outline-point {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+
+/* Below 1024 px only the fixed sentence and the link back are shown (PLT-75-A8). */
+.flow-editor-narrow {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.flow-editor-popover {
+  max-width: min(28rem, 100%);
+  box-sizing: border-box;
+}
+
+/* Run tree of the run view (FL-07, FLOW-066): the editor's computed canvas,
+   read only, with the state of each step in this run. */
+.flow-run-tree {
+  height: 28rem;
+  min-height: 16rem;
+}
+
+.flow-run-tree-step {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: var(--pk-space-1);
+}
+
+/* The whole name of each step, also with the text spacing a person forces
+   (WCAG 1.4.12, PLT-75-A7): it wraps instead of being cut. */
+.flow-run-tree-step .flow-editor-step-name {
+  flex-basis: 100%;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.flow-run-tree-skipped {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+@media (max-width: 599px) {
+  .flow-run-tree {
+    height: 20rem;
+  }
+}
+
+/* "Technische Angaben" (FLO-08-A2): long ids and digests wrap instead of
+   widening the page (PLT-75, no sideways scrolling at 320 px). */
+.flow-technical {
+  min-width: 0;
+}
+
+.flow-technical code {
+  overflow-wrap: anywhere;
+}
+
+/* Value picker and preview of the step form (ADR 0168). */
+.flow-editor-picker ul {
+  list-style: none;
+  margin: var(--pk-space-2) 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+
+.flow-editor-picker li {
+  max-width: 100%;
+}
+
+.flow-editor-preview {
+  overflow-wrap: anywhere;
+}
+
+.flow-editor-advanced > summary {
+  margin-block: var(--pk-space-2);
+}

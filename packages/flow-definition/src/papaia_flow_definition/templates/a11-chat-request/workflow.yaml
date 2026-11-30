@@ -1,0 +1,86 @@
+# A11: a request from the chat. A person files a purchase request with a
+# chat tool. The first section runs as that person (`caller`): it reads the
+# person's own budget, which only the person may read, and checks the
+# amount against it. Everything after it is declared `service`: it waits
+# for the approval, which the person's token would not outlive, and files
+# the request in the ERP under the service identity (AR-06, ADR 0092).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: chat-purchase-request
+  folder: purchasing
+  title: Purchase request from the chat
+  description: File a purchase request from the chat and have it approved
+spec:
+  data_class: internal
+  run_as: {mode: caller, identity: svc-flow-purchasing}
+  triggers:
+    - id: chat
+      type: mcp@1
+      input_schema:
+        type: object
+        required: [item, amount, reason]
+        additionalProperties: false
+        properties:
+          item: {type: string, minLength: 1, maxLength: 200}
+          amount: {type: number, exclusiveMinimum: 0}
+          reason: {type: string, maxLength: 1000}
+  steps:
+    # Section 1, as the person: at most a few seconds, nothing waits here.
+    - id: budget
+      type: mcp@1
+      server: erp
+      tool: my_budget
+      input: {}
+      timeout: 30s
+    - id: check
+      type: validate@1
+      timeout: 5s
+      input:
+        item: "${trigger.data.item}"
+        amount: "${trigger.data.amount}"
+        available: "${steps.budget.output.structured.available}"
+        cost_center: "${steps.budget.output.structured.cost_center}"
+      schema:
+        type: object
+        required: [item, amount, available, cost_center]
+        properties:
+          amount: {type: number}
+          available: {type: number}
+          cost_center: {type: string, pattern: "^[0-9]{4,8}$"}
+      rules:
+        - "${input.amount <= input.available}"
+      on_reject: fail
+    # Section 2, declared service: waits and writes under the service identity.
+    - id: file
+      type: block@1
+      as: service
+      steps:
+        - id: approve
+          type: approval@1
+          assignees: {groups: [purchasing-lead]}
+          outcomes: [approved, rejected]
+          due: 3d
+          form:
+            schema:
+              type: object
+              properties:
+                note: {type: string, maxLength: 500}
+            initial: {note: ""}
+        - id: order
+          type: mcp@1
+          server: erp
+          tool: create_purchase_request
+          when: "${steps.approve.output.decision == 'approved'}"
+          idempotency_key: "purchase-${trigger.id}"
+          input:
+            item: "${steps.check.output.value.item}"
+            amount: "${steps.check.output.value.amount}"
+            cost_center: "${steps.check.output.value.cost_center}"
+            reason: "${trigger.data.reason}"
+        - id: tell
+          type: notify@1
+          to: {groups: [purchasing]}
+          text: >-
+            Purchase request for ${steps.check.output.value.item}:
+            ${steps.approve.output.decision}

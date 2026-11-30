@@ -1,0 +1,10 @@
+asyncpg==0.32.0
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+cryptography==50.0.2
+paho-mqtt==2.2.0
+pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+pymodbus==3.16.2
+pyspnego==0.12.4
+pyyaml==6.0.3
+smbprotocol==1.17.0
+sspilib==0.6.0 ; sys_platform == 'win32'

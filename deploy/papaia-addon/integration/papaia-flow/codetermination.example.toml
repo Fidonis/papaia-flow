@@ -1,0 +1,16 @@
+# Purpose categories of the installation (ADR 0073), in the form of the
+# works_council block of the papaia Studio preset in use. Copy to
+# $PAPAIA_CONFIG_DIR/addons/papaia-flow/codetermination.toml and set
+# PAPAIA_FLOW_CODETERMINATION_FILE=/etc/flow/config/codetermination.toml.
+# The five mandatory forbidden purposes of the suite must stay in `forbidden`.
+[codetermination]
+enabled = true
+allowed = []
+case_by_case = []
+forbidden = [
+  "employee_ranking",
+  "employee_scoring",
+  "llm_employee_evaluation",
+  "emotion_inference",
+  "recruitment_screening",
+]

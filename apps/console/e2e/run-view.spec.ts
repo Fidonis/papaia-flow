@@ -1,0 +1,105 @@
+// The run view (FLOW-066; FLO-08, FLO-31) against the stand-in API of
+// e2e/server.py: Anna's run 8 holds after three attempts of its writing step
+// "ablegen". The run tree on the computed canvas shows the state of each
+// step; only flow-admin (Dana) reads the "Technische Angaben", and flow-api
+// refuses them to Anna; "Fortsetzen" asks in the kit's dialog and continues
+// the run once, so the archive gets exactly one entry.
+import { expect, test, type Page } from "@playwright/test";
+
+async function signIn(page: Page, person: string, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.getByRole("button", { name: person }).click();
+}
+
+function node(page: Page, name: string) {
+  return page.getByRole("region", { name: "Schrittbaum" }).locator("[data-step]").filter({ hasText: name });
+}
+
+async function status(page: Page, path: string): Promise<number> {
+  return page.evaluate(async (url) => (await fetch(url, { credentials: "same-origin" })).status, path);
+}
+
+test("the run tree shows each step of the version with its state in this run", async ({ page }) => {
+  await signIn(page, "Anna Albrecht", "/runs/8");
+  const tree = page.getByRole("region", { name: "Schrittbaum" });
+  await expect(tree).toBeVisible();
+  await expect(node(page, "Von Hand")).toBeVisible();
+  await expect(node(page, "Rechnung lesen")).toContainText("Erfolgreich");
+  await expect(node(page, "Im Archiv ablegen")).toContainText("Noch nicht gestartet");
+  // The error path was not needed so far.
+  await expect(node(page, "Buchhaltung informieren")).toContainText("Nicht durchlaufen");
+  // Read only: nothing on the canvas can be pressed or moved.
+  await expect(tree.getByRole("button")).toHaveCount(0);
+  // The list of steps stays below the tree.
+  await expect(page.getByRole("table", { name: "Schritte" })).toBeVisible();
+  // The canvas's stylesheet comes with this page, after the kit's, and is in
+  // force: the graph library's variables point at the kit's tokens.
+  const css = await page.evaluate(() => [...document.styleSheets].map((s) => s.href));
+  expect(css).toEqual([
+    expect.stringMatching(/\/_kit\/[0-9.]+\/css\/papaia-kit\.css$/),
+    expect.stringMatching(/\/assets\/[A-Za-z0-9_-]+\.css$/),
+  ]);
+  const stroke = await tree.locator(".react-flow").evaluate((e) => getComputedStyle(e).getPropertyValue("--xy-edge-stroke-width"));
+  expect(stroke.trim()).toBe("1.5");
+});
+
+test("only flow-admin reads the technical details, and they carry no payload", async ({ page, browser }) => {
+  await signIn(page, "Anna Albrecht", "/runs/8");
+  await expect(page.getByRole("table", { name: "Schritte" })).toBeVisible();
+  await expect(page.getByText("Technische Angaben")).toHaveCount(0);
+  // The control is flow-api's, not the page's: it refuses the details to Anna.
+  expect(await status(page, "/api/v1/runs/8/details")).toBe(403);
+
+  const dana = await (await browser.newContext()).newPage();
+  await signIn(dana, "Dana Dietrich", "/runs/8");
+  const summary = dana.getByText("Technische Angaben", { exact: true });
+  await expect(summary).toBeVisible();
+  await summary.click();
+  const section = dana.locator("details.flow-technical");
+  await expect(section).toContainText("6f1c2d3e-4a5b-4c6d-8e7f-8091a2b3c4d5");
+  await expect(section).toContainText("4bf92f3577b34da6a3ce929d0e0e4736");
+  await expect(section).toContainText("HTTP-503");
+  await expect(section).toContainText("retries_exhausted");
+  await expect(section.getByRole("table", { name: "Technische Angaben je Schritt" })).toBeVisible();
+  const shown = (await section.textContent()) ?? "";
+  expect(shown).not.toContain("R-2026-0815");
+  expect(shown).not.toContain("1234");
+  expect(await status(dana, "/api/v1/runs/8/details")).toBe(200);
+  await dana.context().close();
+});
+
+test("Fortsetzen asks in the kit's dialog and ends the held run without a second write", async ({ page }) => {
+  const continued: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/v1/runs/8/continue")) {
+      continued.push(request.url());
+    }
+  });
+  await signIn(page, "Anna Albrecht", "/runs/8");
+  await expect(page.locator(".pk-error")).toContainText("Zielsystem nicht erreichbar.");
+
+  // Escape leaves the dialog and sends nothing.
+  await page.getByRole("button", { name: "Fortsetzen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Lauf fortsetzen?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Der Schritt „ablegen“ schreibt in archiv. Fortsetzen?");
+  await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(continued).toEqual([]);
+
+  await page.getByRole("button", { name: "Fortsetzen" }).click();
+  await dialog.getByRole("button", { name: "Ja, fortsetzen" }).click();
+  await expect(page.locator("dd .pk-badge")).toHaveText("Erfolgreich");
+  await expect(page.getByRole("button", { name: "Fortsetzen" })).toHaveCount(0);
+  await expect(node(page, "Im Archiv ablegen")).toContainText("Erfolgreich");
+  expect(continued).toHaveLength(1);
+  const archive = await page.evaluate(async () => (await fetch("/api/v1/test/archive")).json());
+  expect(archive).toEqual({ entries: 1 });
+
+  await page.reload();
+  await expect(page.locator("dd .pk-badge")).toHaveText("Erfolgreich");
+  await expect(page.getByRole("button", { name: "Fortsetzen" })).toHaveCount(0);
+  expect(continued).toHaveLength(1);
+});

@@ -1,0 +1,130 @@
+// Administration pages of Flow (FL-10; FLO-12): "Dienstkonten" and
+// "Einstellungen" with the connected services and the settings of a release
+// in force (FLO-58-A2). flow-api lets only flow-admin
+// read them; anyone else gets 403 there and "Kein Zugang" here (FLO-12-A5).
+// The console never decides access from the roles it was told.
+import { useEffect, useState } from "react";
+import { classes, type Language } from "@papaia/kit";
+import type { Fetch } from "./api";
+import { text } from "./i18n";
+import { Alert, ButtonLink, Card, Dl, Empty, Grid, List, ListRow, Loading, Message, Section, StatePage } from "./kit";
+import { serviceAccounts, settings, type Loaded, type ServiceAccount, type Settings } from "./startApi";
+
+function useLoaded<T>(load: () => Promise<Loaded<T>>): Loaded<T> | null {
+  const [state, setState] = useState<Loaded<T> | null>(null);
+  useEffect(() => {
+    void load().then(setState);
+  }, [load]);
+  return state;
+}
+
+export function Refused({ lang, state }: { readonly lang: Language; readonly state: Loaded<unknown> | null }) {
+  if (state === null) {
+    return <Loading lang={lang} />;
+  }
+  if (state.kind === "forbidden") {
+    return (
+      <StatePage lang={lang} role="alert" lines={[text(lang, "admin.noAccessText")]}>
+        <h2>{text(lang, "admin.noAccess")}</h2>
+      </StatePage>
+    );
+  }
+  return (
+    <Alert tone="error">
+      <Message>{text(lang, "unreachable.text")}</Message>
+    </Alert>
+  );
+}
+
+function list(values: readonly string[]): string {
+  return values.length === 0 ? "–" : values.join(", ");
+}
+
+export interface AdminProps {
+  readonly lang: Language;
+  readonly fetcher?: Fetch;
+}
+
+export function ServiceAccountsPage({ lang, fetcher }: AdminProps) {
+  const [load] = useState(() => () => serviceAccounts(fetcher));
+  const state = useLoaded<ServiceAccount[]>(load);
+  if (state === null || state.kind !== "ok") {
+    return <Refused lang={lang} state={state} />;
+  }
+  return (
+    <Section title={text(lang, "admin.accounts.title")} id="accounts-heading">
+      {state.value.length === 0 ? (
+        <Empty text={text(lang, "admin.accounts.empty")} symbol="user" />
+      ) : (
+        <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "admin.accounts.title")}>
+          <table className={classes.table}>
+            <thead>
+              <tr>
+                <th scope="col">{text(lang, "admin.accounts.name")}</th>
+                <th scope="col">{text(lang, "admin.accounts.purpose")}</th>
+                <th scope="col">{text(lang, "admin.accounts.responsible")}</th>
+                <th scope="col">{text(lang, "admin.accounts.targets")}</th>
+                <th scope="col">{text(lang, "admin.accounts.workflows")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.value.map((a) => (
+                <tr key={a.account}>
+                  <td>{a.account}</td>
+                  <td>{a.purpose}</td>
+                  <td>{list(a.responsible)}</td>
+                  <td>{list(a.targets)}</td>
+                  <td>{list(a.workflows)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+export function SettingsPage({ lang, fetcher }: AdminProps) {
+  const [load] = useState(() => () => settings(lang, fetcher));
+  const state = useLoaded<Settings>(load);
+  if (state === null || state.kind !== "ok") {
+    return <Refused lang={lang} state={state} />;
+  }
+  // The composed page "settings" of the kit: the groups as cards; the
+  // person's own settings are Mein Bereich's, named in the foot.
+  return (
+    <Grid>
+      <Card
+        title={text(lang, "admin.settings.services")}
+        id="settings-services"
+        level={2}
+        foot={text(lang, "admin.settings.personal")}
+        action={<ButtonLink href="/admin/settings/services">{text(lang, "admin.settings.details")}</ButtonLink>}
+      >
+        {state.value.suite ? (
+          <p>{text(lang, "admin.settings.suite")}</p>
+        ) : state.value.services.length === 0 ? (
+          <Empty text={text(lang, "admin.settings.none")} symbol="data" />
+        ) : (
+          <List label={text(lang, "admin.settings.services")}>
+            {state.value.services.map((s) => (
+              <ListRow key={s.id} primary={s.text} symbol="data" />
+            ))}
+          </List>
+        )}
+      </Card>
+      <Card title={text(lang, "admin.approvals.title")} id="settings-approvals" foot={text(lang, "admin.approvals.source")}>
+        <Dl
+          items={[
+            [text(lang, "admin.approvals.fourEyes"), text(lang, state.value.approvals.fourEyes ? "admin.approvals.on" : "admin.approvals.off")],
+            [
+              text(lang, "admin.approvals.releaseAtInstall"),
+              text(lang, state.value.approvals.releaseAtInstall ? "admin.approvals.on" : "admin.approvals.off"),
+            ],
+          ]}
+        />
+      </Card>
+    </Grid>
+  );
+}

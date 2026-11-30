@@ -1,0 +1,24 @@
+# Submitted by one check person in every smoke test: approving it oneself is
+# refused (FLO-20-A1 "Selbstfreigabe"), the second check person rejects it.
+# Its webhook trigger makes it level H: the data owner slot is never the
+# author's, whatever the four-eyes setting says. It is never activated and
+# lives in the check folder.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: smoke-self-approval
+  folder: pruefordner
+  title: Selbstfreigabe des Rauchtests
+spec:
+  data_class: internal
+  run_as: {mode: caller}
+  triggers:
+    - id: call
+      type: webhook@1
+  steps:
+    - id: mark
+      type: set@1
+      values: {checked: true}
+    - id: done
+      type: end@1
+      outcome: succeeded

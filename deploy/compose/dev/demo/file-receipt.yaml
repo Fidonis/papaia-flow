@@ -1,0 +1,30 @@
+# Demo of M1 (docs/m1/demo.md): every new PDF in incoming/ of the dev file
+# share starts a run that writes a receipt next to it under processed/.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: file-receipt
+  folder: demo
+  title: "Receipt for every new PDF"
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-demo}
+  timeout: 10m
+  triggers:
+    - id: new-pdf
+      type: files/new_file@1
+      connection: dev-files
+      config: {directory: incoming, pattern: "*.pdf", settle_s: 0}
+  steps:
+    - id: receipt
+      type: files/write_file@1
+      connection: dev-files
+      idempotency_key: "${trigger.id}"
+      input:
+        path: "processed/${trigger.data.path}.receipt.txt"
+        text: "received ${trigger.data.path} (${trigger.data.size} bytes), event ${trigger.id}"
+        overwrite: true
+      timeout: 1m
+    - id: done
+      type: end@1
+      outcome: succeeded

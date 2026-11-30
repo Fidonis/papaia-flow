@@ -1,0 +1,5 @@
+cel-expr-python==0.1.4
+cel-python==0.5.0
+common-expression-language==0.10.0
+google-re2==1.1.20251105
+PyYAML==6.0.3

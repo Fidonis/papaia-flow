@@ -1,0 +1,312 @@
+"""OP-108, SE-96, T-68 (ADR 0101): providers that add-ons bring.
+
+* ``flow-provider-networks`` writes, from the shipped add-on bundle, one
+  internal, isolated network per provider with worker, poller, ingress and
+  flow-egress attached and nothing else of Flow; the egress listener of the
+  provider has no static target;
+* names and subnets that collide are refused;
+* ``flow-doctor`` checks providers of other compose projects like Flow's
+  own, never trusts their role labels and refuses a ``platform`` label.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from papaia_flow_services import doctor
+from papaia_flow_services import provider_networks as pn
+
+REPO = Path(__file__).resolve().parents[3]
+BUNDLE = REPO / "deploy" / "papaia-addon"
+COMPOSE = yaml.safe_load((BUNDLE / "docker-compose.yml").read_text("utf-8"))
+EGRESS = json.loads((BUNDLE / "integration" / "papaia-flow" / "egress.json").read_text("utf-8"))
+SOURCE = "${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow/egress.json"
+
+
+def test_override_attaches_only_the_peers_and_egress() -> None:
+    meter = pn.AddonProvider.parse("meter=10.231.40.0/24")
+    doc = pn.override(COMPOSE, [meter], SOURCE)
+    assert set(doc["services"]) == {"flow-worker", "flow-poller", "flow-ingress", "flow-egress"}
+    for service in pn.PEERS:
+        nets = doc["services"][service]["networks"]
+        before = pn._service_networks(COMPOSE, service)
+        # Existing networks are kept, the provider network is added.
+        assert set(nets) == set(before) | {"flow-p-meter"}
+    egress = doc["services"]["flow-egress"]
+    assert egress["networks"]["flow-p-meter"] == {"ipv4_address": "10.231.40.10"}
+    assert egress["networks"]["flow-outside"] == {}
+    assert egress["volumes"] == [
+        {"type": "bind", "source": SOURCE, "target": "/etc/flow/egress.json", "read_only": True}
+    ]
+    net = doc["networks"]["flow-p-meter"]
+    assert net["name"] == "${PAPAIA_PROJECT:-papaia}-flow-p-meter"
+    assert net["internal"] is True
+    assert set(net["driver_opts"].values()) == {"isolated"}
+    assert net["ipam"] == {"config": [{"subnet": "10.231.40.0/24"}]}
+    # flow-control and flow-api hold the database; they never join (ADR 0038).
+    assert "flow-control" not in doc["services"]
+    assert "flow-api" not in doc["services"]
+
+
+def test_egress_listens_for_the_provider_without_targets() -> None:
+    meter = pn.AddonProvider.parse("meter=10.231.40.0/24")
+    out = pn.egress_config(EGRESS, [meter])
+    assert out["providers"]["meter"] == {"listen": "10.231.40.10", "connect": [], "forwards": []}
+    assert "10.231.40.0/24" in out["provider_subnets"]
+    assert out["providers"]["files"] == EGRESS["providers"]["files"]
+    assert "meter" not in EGRESS["providers"]  # the bundle's file is not changed
+
+
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["meter"],
+        ["Meter=10.231.40.0/24"],
+        ["meter=8.8.8.0/24"],
+        ["meter=10.231.40.0/30"],
+        ["meter=10.231.40.1/24"],
+        ["files=10.231.40.0/24"],  # a shipped provider's network
+        ["meter=10.231.21.0/25"],  # overlaps flow-p-files
+        ["meter=10.231.40.0/24", "gauge=10.231.40.128/25"],
+        ["meter=10.231.40.0/24", "meter=10.231.41.0/24"],
+    ],
+)
+def test_colliding_or_unsafe_networks_are_refused(texts: list[str]) -> None:
+    with pytest.raises(pn.NetworkError):
+        pn.override(COMPOSE, [pn.AddonProvider.parse(t) for t in texts], SOURCE)
+
+
+def test_command_writes_both_files_and_removes_the_override(tmp_path: Path) -> None:
+    out, egress = tmp_path / pn.OVERRIDE_NAME, tmp_path / "egress.json"
+    args = [
+        "--compose",
+        str(BUNDLE / "docker-compose.yml"),
+        "--egress",
+        str(BUNDLE / "integration" / "papaia-flow" / "egress.json"),
+        "--override-out",
+        str(out),
+        "--egress-out",
+        str(egress),
+    ]
+    assert pn.main([*args, "--provider", "meter=10.231.40.0/24"]) == 0
+    assert "flow-p-meter" in yaml.safe_load(out.read_text("utf-8"))["networks"]
+    assert json.loads(egress.read_text("utf-8"))["providers"]["meter"]["listen"] == "10.231.40.10"
+    assert pn.main([*args, "--provider", "meter=1.2.3.0/24"]) == 2
+    assert out.exists()
+    assert pn.main(args) == 0
+    assert not out.exists()
+
+
+def _bundle_args(tmp_path: Path, *extra: str) -> list[str]:
+    return [
+        "--compose",
+        str(BUNDLE / "docker-compose.yml"),
+        "--egress",
+        str(BUNDLE / "integration" / "papaia-flow" / "egress.json"),
+        "--override-out",
+        str(tmp_path / pn.OVERRIDE_NAME),
+        "--egress-out",
+        str(tmp_path / "egress.json"),
+        *extra,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("given", "env"),
+    [
+        (["--subnet-base", "172.20"], {}),
+        ([], {"PAPAIA_FLOW_SUBNET_BASE": "172.20"}),
+    ],
+)
+def test_overlaps_are_judged_in_the_subnet_base_of_the_installation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    given: list[str],
+    env: dict[str, str],
+) -> None:
+    """OPS-22: Flow's own networks lie where PAPAIA_FLOW_SUBNET_BASE puts them."""
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    # flow-p-files of that installation is 172.20.21.0/24.
+    assert pn.main(_bundle_args(tmp_path, *given, "--provider", "meter=172.20.21.0/25")) == 2
+    # The default layout is no longer taken there.
+    assert pn.main(_bundle_args(tmp_path, *given, "--provider", "meter=10.231.21.0/24")) == 0
+    written = json.loads((tmp_path / "egress.json").read_text("utf-8"))
+    assert written["providers"]["meter"]["listen"] == "10.231.21.10"
+    # The bundle's own entries keep the placeholder flow-egress resolves, and
+    # the override keeps the reference compose resolves.
+    assert written["providers"]["files"]["listen"] == "{subnet_base}.21.10"
+    override = yaml.safe_load((tmp_path / pn.OVERRIDE_NAME).read_text("utf-8"))
+    assert override["services"]["flow-egress"]["networks"]["flow-p-files"] == {
+        "ipv4_address": "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.10"
+    }
+
+
+def test_an_invalid_subnet_base_is_refused(tmp_path: Path) -> None:
+    args = _bundle_args(tmp_path, "--subnet-base", "8.8", "--provider", "meter=10.9.40.0/24")
+    assert pn.main(args) == 2
+    assert not (tmp_path / pn.OVERRIDE_NAME).exists()
+
+
+# --- flow-doctor with providers of other projects ---------------------------------------
+
+
+def _container(cid: str, nets: list[str], labels: dict[str, str]) -> dict[str, Any]:
+    return {
+        "Id": cid,
+        "Name": f"/{cid}",
+        "Config": {"Labels": labels},
+        "State": {"Running": True},
+        "NetworkSettings": {"Networks": dict.fromkeys(nets, {})},
+    }
+
+
+def _net(*members: str) -> dict[str, Any]:
+    return {
+        "Name": "papaia-flow-p-meter",
+        "Internal": True,
+        "Options": {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"},
+        "Containers": {m: {"Name": m} for m in members},
+    }
+
+
+def _fake(own: list[dict[str, Any]], other: list[dict[str, Any]], net: dict[str, Any]) -> Any:
+    every = {c["Id"]: c for c in [*own, *other]}
+
+    def run_docker(*args: str) -> str:
+        if args[0] == "ps":
+            if "label=com.docker.compose.project=papaia-flow" in args:
+                return "\n".join(c["Id"] for c in own)
+            return "\n".join(
+                c["Id"] for c in every.values() if doctor.PROVIDER_LABEL in c["Config"]["Labels"]
+            )
+        if args[:2] == ("container", "inspect"):
+            return json.dumps([every[i] for i in args[2:]])
+        if args[:2] == ("network", "inspect"):
+            return json.dumps([net])
+        if args[0] == "exec" and args[-1] == "/proc/net/route":
+            return "Iface Destination Gateway\n"
+        return ""
+
+    return run_docker
+
+
+EGRESS_C = _container("egress", ["papaia-flow-p-meter"], {doctor.SERVICE_LABEL: "flow-egress"})
+WORKER = _container("w1", ["papaia-flow-p-meter"], {doctor.ROLE_LABEL: "worker"})
+
+
+def _meter(trust: str = "operator") -> dict[str, Any]:
+    labels = {doctor.PROVIDER_LABEL: "meter", doctor.TRUST_LABEL: trust}
+    return _container("meter", ["papaia-flow-p-meter"], labels)
+
+
+def test_doctor_checks_a_provider_of_an_addon(capsys: pytest.CaptureFixture[str]) -> None:
+    run = _fake([EGRESS_C, WORKER], [_meter()], _net("meter", "egress", "w1"))
+    assert doctor.main(["--project", "papaia-flow"], run) == 0
+    assert "OK    provider meter (operator)" in capsys.readouterr().out
+
+
+def test_doctor_does_not_trust_role_labels_of_another_project(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake_worker = _container("intruder", ["papaia-flow-p-meter"], {doctor.ROLE_LABEL: "worker"})
+    run = _fake(
+        [EGRESS_C, WORKER], [_meter(), fake_worker], _net("meter", "egress", "w1", "intruder")
+    )
+    assert doctor.main(["--project", "papaia-flow"], run) == 1
+    assert "other members ['intruder']" in capsys.readouterr().out
+
+
+def test_doctor_refuses_a_platform_label_from_another_project(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = _fake([EGRESS_C, WORKER], [_meter("platform")], _net("meter", "egress", "w1"))
+    assert doctor.main(["--project", "papaia-flow"], run) == 1
+    assert "is 'operator'" in capsys.readouterr().out
+
+
+def test_doctor_warns_when_flow_cannot_reach_the_provider(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = _fake([EGRESS_C], [_meter()], _net("meter", "egress"))
+    assert doctor.main(["--project", "papaia-flow"], run) == 0
+    assert "WARN  provider meter (operator): no Flow worker" in capsys.readouterr().out
+
+
+# -- project prefix as a parameter (ADR 0109) -------------------------------------------------
+
+GOLDEN_COMPOSE = """services:
+  flow-worker: {networks: [flow-work]}
+  flow-poller: {networks: {flow-work: {}}}
+  flow-ingress: {networks: [flow-in]}
+  flow-egress: {networks: {flow-outside: {}}}
+networks:
+  flow-work: {ipam: {config: [{subnet: 10.231.10.0/24}]}}
+  flow-in: {}
+  flow-outside: {}
+"""
+# sha256 of the two files written before the prefix became a parameter.
+GOLDEN_OVERRIDE = "a3c88f2d75126c109ccb4501d3d57a262792112d5987a52695b7aa35febc20e1"
+GOLDEN_EGRESS = "ebfa6ba484f7d413d0072f6768d739e1dafc655031e60ae396e7a718bb8445ec"
+
+
+def _write_golden(tmp_path: Path, *extra: str) -> tuple[bytes, bytes]:
+    (tmp_path / "c.yml").write_text(GOLDEN_COMPOSE)
+    (tmp_path / "e.json").write_text(json.dumps({"provider_subnets": [], "providers": {}}))
+    args = [
+        "--compose",
+        str(tmp_path / "c.yml"),
+        "--egress",
+        str(tmp_path / "e.json"),
+        "--override-out",
+        str(tmp_path / "o.yml"),
+        "--egress-out",
+        str(tmp_path / "x.json"),
+        "--provider",
+        "meter=10.231.40.0/24",
+        "--provider",
+        "scale=10.231.41.0/28",
+        *extra,
+    ]
+    assert pn.main(args) == 0
+    return (tmp_path / "o.yml").read_bytes(), (tmp_path / "x.json").read_bytes()
+
+
+def test_default_output_is_byte_identical(tmp_path: Path) -> None:
+    import hashlib  # noqa: PLC0415
+
+    override, egress = _write_golden(tmp_path)
+    assert hashlib.sha256(override).hexdigest() == GOLDEN_OVERRIDE
+    assert hashlib.sha256(egress).hexdigest() == GOLDEN_EGRESS
+
+
+@pytest.mark.parametrize(
+    ("prefix", "name"),
+    [
+        ("flow", "flow-flow-p-meter"),
+        ("${FLOW_PROJECT:-flow}", "${FLOW_PROJECT:-flow}-flow-p-meter"),
+        (pn.DEFAULT_PREFIX, "${PAPAIA_PROJECT:-papaia}-flow-p-meter"),
+    ],
+)
+def test_project_prefix_is_a_parameter(prefix: str, name: str) -> None:
+    meter = pn.AddonProvider.parse("meter=10.231.40.0/24")
+    doc = pn.override(COMPOSE, [meter], SOURCE, prefix=prefix)
+    assert doc["networks"]["flow-p-meter"]["name"] == name
+
+
+def test_project_prefix_on_the_command_line(tmp_path: Path) -> None:
+    override, _ = _write_golden(tmp_path, "--project-prefix", "ops")
+    doc = yaml.safe_load(override.decode().split("\n", 1)[1])
+    assert doc["networks"]["flow-p-meter"]["name"] == "ops-flow-p-meter"
+
+
+@pytest.mark.parametrize("prefix", ["", "Ops", "a b", "${X", "${x:-y}", "-ops", "a;b"])
+def test_malformed_project_prefix_is_refused(prefix: str) -> None:
+    meter = pn.AddonProvider.parse("meter=10.231.40.0/24")
+    with pytest.raises(pn.NetworkError, match="prefix"):
+        pn.override(COMPOSE, [meter], SOURCE, prefix=prefix)

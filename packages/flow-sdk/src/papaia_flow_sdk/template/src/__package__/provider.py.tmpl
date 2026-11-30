@@ -1,0 +1,89 @@
+"""@@TITLE@@: a provider for papaia Flow, built on papaia-flow-sdk.
+
+Start here. The example has one action (``lookup``) and one pull trigger
+(``changes``). Replace them with the calls of the system you connect, keep
+the inputs and outputs as dataclasses (the manifest's schemas come from the
+type annotations), and keep ``make test`` green: it runs the conformance
+levels of ``flow-provider-test`` against this provider.
+
+The handbook of papaia Flow (docs/providers/handbook.md) explains each part.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Annotated
+
+from papaia_flow_sdk import ActionFailure
+from papaia_flow_sdk.provider import Call, Item, Page, PollRequest, Provider
+
+provider = Provider("@@NAME@@", vendor="@@VENDOR@@", version="0.1.0", license="@@LICENSE@@")
+
+# -- action ----------------------------------------------------------------------
+
+# Stands in for the system you connect.
+DATA = {"example": "a value"}
+
+
+@dataclass
+class LookupInput:
+    """What a step asks for."""
+
+    key: Annotated[str, {"minLength": 1, "maxLength": 200}]
+
+
+@dataclass
+class LookupOutput:
+    key: str
+    found: bool
+    value: str | None = None
+
+
+@provider.action(
+    effect="read",
+    retry="safe",
+    title={"en": "Look up a key", "de": "Schlüssel nachschlagen"},
+)
+async def lookup(data: LookupInput, call: Call) -> LookupOutput:
+    """A read without side effects; ``retry="safe"`` lets Flow repeat it."""
+    if data.key == "unavailable":
+        # Error classes tell Flow what to do: retryable, permanent, auth, ...
+        raise ActionFailure("retryable", "the system is not reachable")
+    value = DATA.get(data.key)
+    return LookupOutput(data.key, value is not None, value)
+
+
+# -- trigger ---------------------------------------------------------------------
+
+# Stands in for the change log of the system you connect.
+CHANGES = [{"n": n, "what": f"change {n}"} for n in range(1, 8)]
+
+
+@dataclass
+class ChangesConfig:
+    """Set per subscription in the workflow."""
+
+    prefix: Annotated[str, {"minLength": 1, "maxLength": 32}] = "change"
+
+
+@dataclass
+class Change:
+    n: int
+    what: str
+
+
+@provider.poll_trigger(
+    event_type="x.@@NAME@@.change.v1",
+    title={"en": "Changes", "de": "Änderungen"},
+)
+async def changes(req: PollRequest[ChangesConfig]) -> Page[Change]:
+    """Flow asks with the last position it confirmed and gets the next page.
+
+    The position is opaque to Flow; here it is the index of the next change.
+    The id of each item is stable, so a repeated page is removed by Flow.
+    """
+    start = int(req.position or 0)
+    chunk = CHANGES[start : start + req.limit]
+    items = [Item(Change(**c), id=f"{req.config.prefix}-{c['n']}") for c in chunk]
+    end = start + len(chunk)
+    return Page(items, str(end), more=end < len(CHANGES))

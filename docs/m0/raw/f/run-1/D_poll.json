@@ -1,0 +1,18 @@
+{
+  "rows": 2700,
+  "runs_after_kill_after_poll": 0,
+  "runs_after_kill_mid_page": 100,
+  "position_after_kill_mid_page": null,
+  "distinct_rows_with_run": 2700,
+  "missing": [],
+  "duplicates": {},
+  "ok": true,
+  "final_position": "eyJhZnRlciI6IDI3MDB9",
+  "final_position_bytes": 20,
+  "page_size": 500,
+  "default_interval_s": 60,
+  "test_interval_s": 5,
+  "position_and_events_one_transaction": "by construction: ingress.events() commits events, runs and position in one transaction",
+  "duration_s": 35.9,
+  "tag": "31fc46"
+}

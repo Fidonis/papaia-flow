@@ -1,0 +1,141 @@
+# promtool unit tests of the Flow rules (OP-76, B-24; ADR 0081).
+# Run: FLOW_PROMTOOL=1 uv run pytest deploy/tests/test_observability_static.py
+rule_files:
+  - /cfg/flow-slo.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'flow_http_requests_total{job="flow-ingress",service="flow-ingress",code_class="2xx"}'
+        values: '0+90x200'
+      - series: 'flow_http_requests_total{job="flow-ingress",service="flow-ingress",code_class="5xx"}'
+        values: '0+10x200'
+      - series: 'flow_events_lost{job="flow-control"}'
+        values: '0x10 1x20'
+      - series: 'flow_audit_export_lag_seconds{job="flow-control",sink="syslog"}'
+        values: '0x10 120x40'
+      - series: 'flow_audit_outbox_oldest_seconds{job="flow-control"}'
+        values: '0x10 1200x40'
+      - series: 'flow_audit_outbox_depth{job="flow-control"}'
+        values: '0x10 40x40'
+      - series: 'flow_queue_oldest_ready_seconds{job="flow-control"}'
+        values: '0x5 45x40'
+      - series: 'flow_db_size_bytes{job="flow-control"}'
+        values: '9e9x40'
+      - series: 'up{job="flow-worker"}'
+        values: '1x5 0x20'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: FlowErrorBudgetBurnFast
+        exp_alerts:
+          - exp_labels: {severity: critical, slo: availability, service: flow-ingress}
+            exp_annotations:
+              summary: "flow-ingress answers with 5xx fast enough to use the monthly budget of 99.95 % within days"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowerrorbudgetburn
+      - eval_time: 10m
+        alertname: FlowEventsLost
+        exp_alerts:
+          - exp_labels: {severity: critical, slo: no_loss}
+            exp_annotations:
+              summary: "Events were dropped under the overflow rule block"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#floweventslost
+      - eval_time: 3m
+        alertname: FlowEventsLost
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: FlowAuditExportBehind
+        exp_alerts:
+          - exp_labels: {severity: critical, slo: audit_export, sink: syslog}
+            exp_annotations:
+              summary: "The audit export to syslog is more than 60 s behind (OP-73, B-21)"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowauditexportbehind
+      - eval_time: 15m
+        alertname: FlowAuditOutboxBehind
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Audit rows wait for papaia-audit: at least 10 000 or older than 15 min"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowauditoutboxbehind
+      - eval_time: 4m
+        alertname: FlowAuditOutboxBehind
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: FlowQueueAgeHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, slo: queue_age}
+            exp_annotations:
+              summary: "A ready step has waited longer than 30 s for a worker"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowqueueagehigh
+      - eval_time: 18m
+        alertname: FlowDatabaseQuotaWarning
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "The Flow database uses more than 80 % of its quota (GW-42)"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowdatabasequota
+      - eval_time: 18m
+        alertname: FlowDatabaseQuotaReached
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: FlowTargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: flow-worker}
+            exp_annotations:
+              summary: "Prometheus cannot read the metrics of flow-worker"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowtargetdown
+
+  # ADR 0110: 0.2 % errors of flow-api burn the budget of 99.95 % three times
+  # too fast (slow alert); 0.02 % of flow-ingress stay inside it. Under the
+  # former intake target of 99.5 % neither would have alerted.
+  - interval: 5m
+    input_series:
+      - series: 'flow_http_requests_total{job="flow-api",service="flow-api",code_class="2xx"}'
+        values: '0+998x900'
+      - series: 'flow_http_requests_total{job="flow-api",service="flow-api",code_class="5xx"}'
+        values: '0+2x900'
+      - series: 'flow_http_requests_total{job="flow-ingress",service="flow-ingress",code_class="2xx"}'
+        values: '0+9998x900'
+      - series: 'flow_http_requests_total{job="flow-ingress",service="flow-ingress",code_class="5xx"}'
+        values: '0+2x900'
+    alert_rule_test:
+      - eval_time: 2d1h
+        alertname: FlowErrorBudgetBurnSlow
+        exp_alerts:
+          - exp_labels: {severity: warning, slo: availability, service: flow-api}
+            exp_annotations:
+              summary: "flow-api uses the monthly budget of 99.95 % faster than it refills"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowerrorbudgetburn
+      - eval_time: 2d1h
+        alertname: FlowErrorBudgetBurnFast
+        exp_alerts: []
+
+  # ADR 0121: 8 of 10 waits a minute end with the fallback after the wait;
+  # an hour where most callers get their answer stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'flow_answer_waits_total{job="flow-ingress",outcome="timeout"}'
+        values: '0+8x60'
+      - series: 'flow_answer_waits_total{job="flow-ingress",outcome="answered"}'
+        values: '0+2x60'
+      - series: 'flow_answer_waits_total{job="flow-ingress",outcome="busy"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: FlowWebhookAnswersTimingOut
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Most webhook callers got the fallback because their run did not answer in time (ADR 0121)"
+              runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowwebhookanswerstimingout
+  - interval: 1m
+    input_series:
+      - series: 'flow_answer_waits_total{job="flow-ingress",outcome="timeout"}'
+        values: '0+1x60'
+      - series: 'flow_answer_waits_total{job="flow-ingress",outcome="answered"}'
+        values: '0+9x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: FlowWebhookAnswersTimingOut
+        exp_alerts: []

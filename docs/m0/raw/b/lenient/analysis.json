@@ -1,0 +1,107 @@
+{
+  "caller1_service2": {
+    "runs": 500,
+    "states": {
+      "done": 500
+    },
+    "needs_reauth_share": 0.0,
+    "reasons": {},
+    "tokens_issued": 1500,
+    "token_lifetime_max_s": 300,
+    "token_lifetime_min_s": 300,
+    "audiences_per_token": {
+      "1": 1500
+    },
+    "caller_token_exp_equals_subject_exp": {
+      "f": 498,
+      "t": 2
+    },
+    "silent_switch_to_service": 0,
+    "runs_whose_caller_section_ended_after_subject_exp": 69,
+    "caller_tokens_issued_after_subject_exp": 0,
+    "consecutive_steps_on_same_worker": 0,
+    "step_gap_s_p50": 0.10611295700073242,
+    "step_gap_s_p95": 0.24987387657165527,
+    "needs_reauth_by_remaining_lifetime": {
+      "000-060s": {
+        "runs": 105,
+        "needs_reauth": 0,
+        "share": 0.0
+      },
+      "060-120s": {
+        "runs": 99,
+        "needs_reauth": 0,
+        "share": 0.0
+      },
+      "120-180s": {
+        "runs": 107,
+        "needs_reauth": 0,
+        "share": 0.0
+      },
+      "180-240s": {
+        "runs": 99,
+        "needs_reauth": 0,
+        "share": 0.0
+      },
+      "240-300s": {
+        "runs": 90,
+        "needs_reauth": 0,
+        "share": 0.0
+      }
+    }
+  },
+  "caller3": {
+    "runs": 500,
+    "states": {
+      "done": 389,
+      "needs_reauth": 111
+    },
+    "needs_reauth_share": 0.222,
+    "reasons": {
+      "section_deadline_passed": 110,
+      "subject_expired_on_receipt": 1
+    },
+    "tokens_issued": 1342,
+    "token_lifetime_max_s": 300,
+    "token_lifetime_min_s": 300,
+    "audiences_per_token": {
+      "1": 1342
+    },
+    "caller_token_exp_equals_subject_exp": {
+      "f": 1342
+    },
+    "silent_switch_to_service": 0,
+    "runs_whose_caller_section_ended_after_subject_exp": 162,
+    "caller_tokens_issued_after_subject_exp": 0,
+    "consecutive_steps_on_same_worker": 0,
+    "step_gap_s_p50": 0.1044769287109375,
+    "step_gap_s_p95": 0.24425005912780762,
+    "needs_reauth_by_remaining_lifetime": {
+      "000-060s": {
+        "runs": 99,
+        "needs_reauth": 87,
+        "share": 0.879
+      },
+      "060-120s": {
+        "runs": 102,
+        "needs_reauth": 24,
+        "share": 0.235
+      },
+      "120-180s": {
+        "runs": 102,
+        "needs_reauth": 0,
+        "share": 0.0
+      },
+      "180-240s": {
+        "runs": 97,
+        "needs_reauth": 0,
+        "share": 0.0
+      },
+      "240-300s": {
+        "runs": 100,
+        "needs_reauth": 0,
+        "share": 0.0
+      }
+    }
+  }
+}

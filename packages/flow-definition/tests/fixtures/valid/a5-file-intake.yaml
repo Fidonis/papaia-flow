@@ -1,0 +1,41 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: invoice-file-intake
+  folder: accounting
+  title: "File intake on the invoice share"
+  description: "A5: every new PDF on the share is stored and moved."
+spec:
+  data_class: confidential
+  run_as: {mode: service, identity: svc-flow-accounting}
+  timeout: 30m
+  triggers:
+    - id: new-file
+      type: files/new_file@1
+      connection: invoice-share
+      config: {path: incoming, pattern: "*.pdf"}
+  steps:
+    - id: keep
+      type: artifact.put@1
+      name: "${trigger.data.name}"
+      content: "${trigger.data.artifact}"
+      media_type: application/pdf
+    - id: guard
+      type: try@1
+      steps:
+        - id: move
+          type: files/move_file@1
+          connection: invoice-share
+          idempotency_key: "${trigger.id}"
+          input:
+            from: "${trigger.data.path}"
+            to: "processed/${trigger.data.name}"
+          timeout: 2m
+      catch:
+        - id: report
+          type: notify@1
+          to: {groups: [accounting-lead]}
+          text: "File ${trigger.data.name} could not be moved."
+    - id: done
+      type: end@1
+      outcome: succeeded

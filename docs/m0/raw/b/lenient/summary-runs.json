@@ -1,0 +1,57 @@
+{
+  "seed": 20261115,
+  "runs_per_cut": 500,
+  "section_rule": "lenient",
+  "section_margin_s": "5",
+  "wall_clock_s": 444.5,
+  "caller3": {
+    "states": {
+      "done": 389,
+      "needs_reauth": 111
+    },
+    "needs_reauth_share": 0.222
+  },
+  "caller1_service2": {
+    "states": {
+      "done": 500
+    },
+    "needs_reauth_share": 0.0
+  },
+  "canary": {
+    "subject_tokens_searched": 1000,
+    "places": {
+      "target-a.log": {
+        "bytes": 146712,
+        "subject_token_signature_hits": 0,
+        "any_jwt_hits": 0
+      },
+      "target-b.log": {
+        "bytes": 77596,
+        "subject_token_signature_hits": 0,
+        "any_jwt_hits": 0
+      },
+      "control.log": {
+        "bytes": 12832,
+        "subject_token_signature_hits": 0,
+        "any_jwt_hits": 0
+      },
+      "worker-w1.log": {
+        "bytes": 172931,
+        "subject_token_signature_hits": 0,
+        "any_jwt_hits": 0
+      },
+      "worker-w2.log": {
+        "bytes": 179151,
+        "subject_token_signature_hits": 0,
+        "any_jwt_hits": 0
+      },
+      "pg_dump(flow, including section_tokens)": {
+        "bytes": 743065,
+        "subject_token_signature_hits": 0,
+        "any_jwt_hits": 0
+      }
+    },
+    "worker_received_tokens": 2842,
+    "worker_received_subject_tokens": 0
+  }
+}

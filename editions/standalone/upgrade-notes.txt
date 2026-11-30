@@ -1,0 +1,7 @@
+# Incompatible changes of the delivery, read by ./flowctl upgrade: every
+# line after the installed version up to the new one is printed before the
+# upgrade starts and has to be confirmed with --yes.
+#
+#   VERSION|Deutscher Satz|English sentence
+#
+# Version 0.1.0 is the first delivery: no line.

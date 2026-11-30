@@ -1,0 +1,39 @@
+# Frozen baseline of `papaia-kit repo words` for this repository.
+#
+# Each entry is one place that already held a denied term when the baseline
+# was frozen: the file (relative to the repository root), the term as found,
+# the SHA-256 fingerprint of the line text without surrounding white space,
+# the number of hits of this term on lines with this text in that file
+# (`count`, default 1; a line that holds the term twice counts twice) and the
+# reason. A listed hit passes, also after its line moved; any other hit fails.
+# An entry whose hit disappeared fails as stale until it is removed.
+#
+# The file is written once with `repo words --write-baseline`. Removing an
+# entry needs no review; adding or changing one does, in its own reviewed
+# change with a reason for that place.
+
+version = 1
+
+[[entry]]
+path = "docs/clean-room.md"
+term = "AGENTS"
+fingerprint = "bf625e3ccb8d9e282845f6f3dc7cfb72950e1666ca5852f2a08153c1a0628e25"
+reason = "Rule 5 of the clean-room rules names this file next to the product documentation allowed at the root (PLT-55); a file name, no tool."
+
+[[entry]]
+path = "docs/traceability.md"
+term = "AGENTS"
+fingerprint = "b16568c06e7029530d34d27c5a6d9c7684652cd1834588bd80c9f72a3ac86594"
+reason = "The PLT-55 / RE-49 row names this file next to the product documentation allowed at the root; a file name, no tool."
+
+[[entry]]
+path = "scripts/check_root_markdown.py"
+term = "AGENTS"
+fingerprint = "c12469e6be7fd8b2b07cf3d0911b04c73d3efb0925ad0301369c4e127d62c974"
+reason = "Entry of the list of Markdown files allowed at the root (PLT-55); a file name, no tool."
+
+[[entry]]
+path = "scripts/tests/test_check_root_markdown.py"
+term = "AGENTS"
+fingerprint = "c12469e6be7fd8b2b07cf3d0911b04c73d3efb0925ad0301369c4e127d62c974"
+reason = "The test's copy of the list of Markdown files allowed at the root (PLT-55); a file name, no tool."

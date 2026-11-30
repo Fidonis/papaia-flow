@@ -1,0 +1,34 @@
+{
+  "scenario": "nonotify",
+  "started": "2026-11-15T23:51:03.389896+00:00",
+  "finished": "2026-11-15T23:53:12.528442+00:00",
+  "result": {
+    "sent": 1200,
+    "listen": false,
+    "trigger_to_start": {
+      "n": 2400,
+      "p50": 0.925,
+      "p95": 0.972,
+      "p99": 0.986,
+      "max": 1.076
+    },
+    "runs": 1200,
+    "states": {
+      "succeeded": 1200
+    },
+    "queue_states": {},
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 0,
+    "needs_review": 0,
+    "needs_review_by_reason": {},
+    "claims_released_client_gone": 0,
+    "effects_of_needs_review_steps": 0,
+    "state_formats": {
+      "1": 1200
+    }
+  },
+  "events": []
+}

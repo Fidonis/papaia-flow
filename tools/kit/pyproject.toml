@@ -1,0 +1,21 @@
+# papaia-kit as a repository check tool (word check, static suite, license
+# check of the npm lock files).
+#
+# Its own uv project: not a member of the root workspace, so the kit's
+# dependency ranges never constrain the product lock. The kit has no package
+# index yet; its wheel lies next to this file with its SHA-256 in kit.lock,
+# and uv.lock carries the same hash.
+#
+#   uv run --locked --project tools/kit papaia-kit --help
+
+[project]
+name = "papaia-flow-kit-tools"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["papaia-kit==0.1.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+papaia-kit = { path = "papaia_kit-0.1.0-py3-none-any.whl" }

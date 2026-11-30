@@ -1,0 +1,14 @@
+/* The dialog "Zur Prüfung einreichen" (FLOW-092). Colours come from the kit;
+   here only the width: a long line of the text compare scrolls inside its
+   own box, so the dialog stays within a narrow window (390 px). */
+
+.flow-submit {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.flow-submit .flow-compare {
+  max-width: 100%;
+  max-height: 40vh;
+  overflow: auto;
+}

@@ -1,0 +1,17 @@
+# Approved connections (stand-in for the registry in flow-control). Only a
+# connection whose protocol and port the provider's manifest declares becomes a
+# target; everything else is rejected by gen_targets.py.
+subnets:
+  flow-p-alpha: {subnet: 10.231.11.0/24, egress_ip: 10.231.11.10}
+  flow-p-beta: {subnet: 10.231.12.0/24, egress_ip: 10.231.12.10}
+  flow-p-gamma: {subnet: 10.231.13.0/24, egress_ip: 10.231.13.10}
+connections:
+  - {name: cmms-db, provider: alpha, protocol: postgresql, host: pg-standin, port: 5432, listen_port: 20001}
+  - {name: fileshare, provider: alpha, protocol: smb, host: smb-standin, port: 445, listen_port: 20002}
+  - {name: sftp-drop, provider: alpha, protocol: sftp, host: sftp-standin, port: 22, listen_port: 20003}
+  - {name: plant-broker, provider: beta, protocol: mqtt, host: mqtt-standin, port: 1883, listen_port: 20101}
+  - {name: plc-hall2, provider: beta, protocol: modbus, host: modbus-standin, port: 5020, listen_port: 20102}
+  - {name: mailbox, provider: beta, protocol: imap, host: imap-standin, port: 3143, listen_port: 20103}
+  - {name: web-api, provider: beta, protocol: https-connect, host: web-standin, port: 8080}
+  # Approved by mistake but not declared by beta's manifest: must be rejected.
+  - {name: stray-db, provider: beta, protocol: postgresql, host: pg-standin, port: 5432, listen_port: 20104}

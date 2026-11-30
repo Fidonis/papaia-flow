@@ -1,0 +1,177 @@
+# Pages of the Flow console for the page list of the consistency audit
+# (papaia.pages-part/1, contract/pages.md of the kit; interface spec 3.9 and
+# 6.1, FL-01).
+#
+# Check with: uv run --locked papaia-kit pages union ui/pages.yaml --out <file>,
+# or through packages/flow-services/tests/test_console_shell.py. Every path is
+# a page flow-api serves today; the rows with a nav_group are the navigation
+# of the frame (console_shell.NAV). The run list /runs (FLOW-052), the run
+# view /runs/{run_id} and the editor on a new draft and of a stored workflow
+# (/workflows/new, /workflows/{id}/edit; FL-04, ADR 0166) are the console's
+# (FL-07). The group "Verwaltung" starts with "Not-Aus" (PLT-63-A5); the
+# connected services are a page below the settings and /me is Mein Bereich
+# of the standalone edition (FLOW-063).
+#
+# signed_off_by: the product owner of Flow replaces this entry with name and
+# date when signing the list off; until then it names the open sign-off
+# instead of a person.
+format: papaia.pages-part/1
+module: flow
+signed_off_by: {name: Sign-off by the product owner pending, date: "2026-11-22"}
+pages:
+  - module: flow
+    path: /
+    title_key: flow.overview_title
+    kinds: [zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /help
+    title_key: flow.help_title
+    kinds: [liste]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /runs/{run_id}
+    title_key: flow.run_title
+    kinds: [tabelle, zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /_kit/specimen
+    title_key: flow.specimen_title
+    kinds: [tabelle, liste, formular]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /workflows
+    title_key: flow.workflows_title
+    kinds: [tabelle, formular]
+    needs_neighbours: false
+    person: anna
+    nav_group: flow.nav_build
+  - module: flow
+    path: /workflows/new
+    title_key: flow.new_workflow_title
+    kinds: [formular, zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /workflows/{id}/edit
+    title_key: flow.editor_title
+    kinds: [formular, zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /templates
+    title_key: flow.templates_title
+    kinds: [liste]
+    needs_neighbours: false
+    person: anna
+    nav_group: flow.nav_build
+  - module: flow
+    path: /tasks
+    title_key: flow.tasks_title
+    nav_group: flow.nav_work
+    kinds: [liste]
+    needs_neighbours: true
+    person: ben
+  - module: flow
+    path: /forms
+    title_key: flow.forms_title
+    nav_group: flow.nav_work
+    kinds: [liste]
+    needs_neighbours: false
+    person: cem
+  - module: flow
+    path: /runs
+    title_key: flow.runs_title
+    nav_group: flow.nav_work
+    kinds: [tabelle, formular, zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /admin/emergency-stop
+    title_key: flow.emergency_stop_title
+    nav_group: flow.nav_admin
+    kinds: [zustand, tabelle, formular]
+    needs_neighbours: false
+    person: dana
+  - module: flow
+    path: /admin/settings
+    title_key: flow.settings_title
+    nav_group: flow.nav_admin
+    kinds: [liste, zustand]
+    needs_neighbours: false
+    person: dana
+  - module: flow
+    path: /admin/connections
+    title_key: flow.connections_title
+    nav_group: flow.nav_admin
+    kinds: [tabelle, formular]
+    needs_neighbours: false
+    person: dana
+  - module: flow
+    path: /admin/service-accounts
+    title_key: flow.service_accounts_title
+    nav_group: flow.nav_admin
+    kinds: [tabelle]
+    needs_neighbours: false
+    person: dana
+  - module: flow
+    path: /admin/audit
+    title_key: flow.audit_title
+    nav_group: flow.nav_admin
+    kinds: [tabelle, formular]
+    needs_neighbours: false
+    person: dana
+  - module: flow
+    path: /admin/settings/services
+    title_key: flow.services_title
+    kinds: [tabelle, zustand]
+    needs_neighbours: false
+    person: dana
+  - module: flow
+    path: /me
+    title_key: flow.me_title
+    kinds: [formular, zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /start
+    title_key: flow.start_title
+    kinds: [formular]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /tasks/approvals/{task}
+    title_key: flow.tasks_title
+    kinds: [formular]
+    needs_neighbours: false
+    person: ben
+  - module: flow
+    path: /tasks/runs/{run}
+    title_key: flow.tasks_title
+    kinds: [zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
+    path: /forms/{name}
+    title_key: flow.forms_title
+    kinds: [formular]
+    needs_neighbours: false
+    person: cem
+  - module: flow
+    state: no_access
+    title_key: pk.states.no_access.title
+    kinds: [zustand]
+    needs_neighbours: false
+    person: carla
+leitweg:
+  - name: change_language
+    steps:
+      - {step: 1, action: Kontomenü öffnen und „Sprache“ wählen, path: /}
+      - {step: 2, action: „English“ wählen (303 zurück auf die Seite), path: /}
+  - name: read_the_terms
+    steps:
+      - {step: 1, action: Kontomenü öffnen und „Hilfe“ wählen, path: /help}

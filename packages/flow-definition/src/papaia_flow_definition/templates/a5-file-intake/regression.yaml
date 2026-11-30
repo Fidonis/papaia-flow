@@ -1,0 +1,59 @@
+format: flow.regression/1
+cases:
+  - name: a new PDF is moved and registered
+    trigger: new-file
+    event:
+      id: "incoming/invoice-0815.pdf@1763280000000000000:48213:1201"
+      subject: incoming/invoice-0815.pdf
+      data: {path: incoming/invoice-0815.pdf, size: 48213, mtime_ns: 1763280000000000000}
+    results:
+      move:
+        output: {from: incoming/invoice-0815.pdf, path: processed/incoming/invoice-0815.pdf, size: 48213, sha256: "sha256:0a1b"}
+      register: {output: {row_count: 1}}
+    expect:
+      steps: [guard/move, guard/register]
+      outcome: succeeded
+      output: {outcome: succeeded}
+  - name: a file with content seen before is moved but not registered twice
+    trigger: new-file
+    event:
+      id: "incoming/invoice-0815-copy.pdf@1763280060000000000:48213:1202"
+      data: {path: incoming/invoice-0815-copy.pdf, size: 48213, mtime_ns: 1763280060000000000}
+    results:
+      move:
+        output: {from: incoming/invoice-0815-copy.pdf, path: processed/incoming/invoice-0815-copy.pdf, size: 48213, sha256: "sha256:0a1b"}
+      register: {output: {row_count: 0}}
+      known: {output: {}}
+    expect:
+      steps: [guard/move, guard/register, guard/known]
+      outcome: succeeded
+  - name: a file that cannot be moved is reported
+    trigger: new-file
+    event:
+      id: "incoming/invoice-0816.pdf@1763280120000000000:51002:1203"
+      data: {path: incoming/invoice-0816.pdf, size: 51002, mtime_ns: 1763280120000000000}
+    results:
+      move: {status: failed, error: {class: conflict, detail: "target exists"}}
+      report: {output: {}}
+    expect:
+      steps: [guard/move, guard/catch/report]
+      outcome: succeeded
+  - name: a failed registration is reported as well
+    trigger: new-file
+    event:
+      id: "incoming/invoice-0817.pdf@1763280180000000000:40960:1204"
+      data: {path: incoming/invoice-0817.pdf, size: 40960, mtime_ns: 1763280180000000000}
+    results:
+      move:
+        output: {from: incoming/invoice-0817.pdf, path: processed/incoming/invoice-0817.pdf, size: 40960, sha256: "sha256:0c3d"}
+      register: {status: failed, error: {class: retryable, detail: "database unavailable"}}
+      report: {output: {}}
+    expect:
+      steps: [guard/move, guard/register, guard/catch/report]
+      outcome: succeeded
+  - name: an empty file starts no run
+    trigger: new-file
+    event:
+      id: "incoming/empty.pdf@1763280240000000000:0:1205"
+      data: {path: incoming/empty.pdf, size: 0, mtime_ns: 1763280240000000000}
+    expect: {started: false}

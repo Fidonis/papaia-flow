@@ -1,0 +1,10 @@
+{
+  "release.submit": "others",
+  "release.approve": "others",
+  "release.reject": "others",
+  "release.activate": "others",
+  "version.restore": "others",
+  "run.resume": "others",
+  "halt.set": "others",
+  "halt.clear": "others"
+}

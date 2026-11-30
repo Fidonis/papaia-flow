@@ -1,0 +1,200 @@
+// The block palette from the catalogue of usable types (FL-04, oberflaeche 6.1
+// no. 2; GET /api/v1/catalogue, ADR 0115). The server decides which blocks a
+// definition may use and refuses the others when it is saved; the palette only
+// offers what the catalogue lists and counts what it locks.
+
+import type { Language } from "@papaia/kit";
+import { isBlockType, type BlockChoice } from "./structure";
+
+export class CatalogueError extends Error {}
+
+export interface CatalogEntry {
+  readonly type: string;
+  readonly kind: "trigger" | "action";
+  readonly origin: "builtin" | "provider" | "link";
+  readonly group: string;
+  readonly title: Readonly<Record<Language, string>>;
+  readonly description: Readonly<Partial<Record<Language, string>>>;
+  readonly link: string;
+  readonly schema: Readonly<Record<string, unknown>> | undefined;
+  /** Where the settings live: on the step itself (built-in blocks) or in `input`/`config`. */
+  readonly settings: "step" | "own";
+  /** Data a trigger brings (its event's schema), for the value picker. */
+  readonly output: Readonly<Record<string, unknown>> | undefined;
+  readonly locked: Readonly<Record<Language, string>> | null;
+}
+
+/** Groups of the palette in the order it shows them. */
+export const GROUPS = ["triggers", "connections", "decisions", "control", "data"] as const;
+export type Group = (typeof GROUPS)[number];
+
+export interface Hidden {
+  readonly count: number;
+  readonly reason: string;
+}
+
+const MAX_ENTRIES = 2000;
+const MAX_TEXT = 200;
+const MAX_DESCRIPTION = 500;
+const NAME = /^[a-z][a-z0-9_.-]{0,62}$/;
+const DECISIONS = new Set(["approval", "switch", "validate"]);
+const CONTROL = new Set(["for", "repeat", "parallel", "try", "block", "batch", "wait", "wait_signal", "subflow", "end"]);
+// Container blocks start with their empty step lists, so they get insert points.
+const TEMPLATES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  "parallel@1": { branches: [{ steps: [] }, { steps: [] }] },
+  "for@1": { steps: [] },
+  "repeat@1": { steps: [] },
+  "block@1": { steps: [] },
+  "batch@1": { steps: [] },
+  "try@1": { steps: [], catch: [] },
+};
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function line(value: unknown, max: number): string | null {
+  return typeof value === "string" && value.trim() !== "" && value.length <= max && !/[\x00-\x1f\x7f]/.test(value)
+    ? value.trim()
+    : null;
+}
+
+function languages(value: unknown, max: number): Partial<Record<Language, string>> | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const out: Partial<Record<Language, string>> = {};
+  for (const lang of ["de", "en"] as const) {
+    if (value[lang] !== undefined) {
+      const text = line(value[lang], max);
+      if (text === null) {
+        return null;
+      }
+      out[lang] = text;
+    }
+  }
+  return out;
+}
+
+function bothLanguages(value: Partial<Record<Language, string>>): Partial<Record<Language, string>> {
+  const de = value.de ?? value.en;
+  const en = value.en ?? value.de;
+  return { ...(de === undefined ? {} : { de }), ...(en === undefined ? {} : { en }) };
+}
+
+function entry(raw: unknown): CatalogEntry | null {
+  if (!isRecord(raw) || !isBlockType(raw.type)) {
+    return null;
+  }
+  const { kind, origin } = raw;
+  if ((kind !== "trigger" && kind !== "action") || (origin !== "builtin" && origin !== "provider" && origin !== "link")) {
+    return null;
+  }
+  const title = languages(raw.title, MAX_TEXT);
+  const description = raw.description === undefined ? {} : languages(raw.description, MAX_DESCRIPTION);
+  const locked = isRecord(raw.locked) ? languages(raw.locked.reason, MAX_TEXT) : {};
+  // The provider and link contracts require only `en` in a title ($defs/title);
+  // the other language falls back to it, as for the reason of a lock.
+  if (title?.en === undefined || description === null || locked === null) {
+    return null;
+  }
+  const link = [raw.addon, raw.provider].find((name) => typeof name === "string" && NAME.test(name));
+  const schema = kind === "trigger" ? raw.config_schema : raw.input_schema;
+  return {
+    settings: raw.settings === "step" ? "step" : "own",
+    output: kind === "trigger" && isRecord(raw.output_schema) ? raw.output_schema : undefined,
+    type: raw.type,
+    kind,
+    origin,
+    group: typeof raw.group === "string" ? raw.group : kind,
+    title: { de: title.de ?? title.en, en: title.en },
+    description: bothLanguages(description),
+    link: typeof link === "string" ? link : "",
+    schema: isRecord(schema) ? schema : undefined,
+    locked: isRecord(raw.locked) ? { de: locked.de ?? locked.en ?? "", en: locked.en ?? locked.de ?? "" } : null,
+  };
+}
+
+/** The answer of GET /catalogue; entries the console does not understand are left out. */
+export function readCatalogue(value: unknown): CatalogEntry[] {
+  if (!isRecord(value) || !Array.isArray(value.entries) || value.entries.length > MAX_ENTRIES) {
+    throw new CatalogueError("the catalogue is an object with at most 2000 entries");
+  }
+  return value.entries.map(entry).filter((e): e is CatalogEntry => e !== null);
+}
+
+/** The defaults of the block's schema, where its settings live (`step`: on the step). */
+function defaults(entry: CatalogEntry): Readonly<Record<string, unknown>> {
+  const props = isRecord(entry.schema?.properties) ? entry.schema.properties : {};
+  const out: Record<string, unknown> = {};
+  for (const [name, prop] of Object.entries(props)) {
+    if (isRecord(prop) && prop.default !== undefined && /^[A-Za-z][A-Za-z0-9_]{0,62}$/.test(name)) {
+      out[name] = structuredClone(prop.default);
+    }
+  }
+  if (Object.keys(out).length === 0 || entry.settings === "step") {
+    return out;
+  }
+  return { [entry.kind === "trigger" ? "config" : "input"]: out };
+}
+
+function groupOf(entry: CatalogEntry): Group {
+  const name = entry.type.split("@")[0] ?? "";
+  if (entry.kind === "trigger") {
+    return "triggers";
+  }
+  if (entry.origin !== "builtin") {
+    return "connections";
+  }
+  if (DECISIONS.has(name)) {
+    return "decisions";
+  }
+  return CONTROL.has(name) || entry.group === "control" ? "control" : "data";
+}
+
+/** The blocks the person may insert, and the locked ones counted per reason. */
+export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { blocks: BlockChoice[]; hidden: Hidden[] } {
+  const blocks: BlockChoice[] = [];
+  const hidden = new Map<string, number>();
+  for (const e of entries) {
+    if (e.locked !== null) {
+      hidden.set(e.locked[lang], (hidden.get(e.locked[lang]) ?? 0) + 1);
+      continue;
+    }
+    const preset = { ...defaults(e), ...(TEMPLATES[e.type] ?? {}) };
+    const template = Object.keys(preset).length === 0 ? undefined : preset;
+    const description = e.description[lang];
+    blocks.push({
+      type: e.type,
+      kind: e.kind === "trigger" ? "trigger" : "step",
+      name: e.title[lang],
+      group: groupOf(e),
+      ...(description === undefined ? {} : { description }),
+      ...(e.link === "" ? {} : { link: e.link }),
+      ...(e.schema === undefined ? {} : { schema: e.schema }),
+      ...(e.settings === "step" ? { settings: "step" as const } : {}),
+      ...(e.output === undefined ? {} : { output: e.output }),
+      ...(template === undefined ? {} : { template }),
+    });
+  }
+  return { blocks, hidden: [...hidden].map(([reason, count]) => ({ count, reason })) };
+}
+
+function fold(value: string): string {
+  return value.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/** Blocks whose name, description or link holds every word of the query. */
+export function searchBlocks(blocks: readonly BlockChoice[], query: string): BlockChoice[] {
+  const words = fold(query).split(/\s+/).filter((w) => w !== "");
+  return blocks.filter((b) => {
+    const haystack = fold([b.name, b.description ?? "", b.link ?? ""].join(" "));
+    return words.every((w) => haystack.includes(w));
+  });
+}
+
+export function groupBlocks(blocks: readonly BlockChoice[]): { group: Group; blocks: BlockChoice[] }[] {
+  return GROUPS.map((group) => ({ group, blocks: blocks.filter((b) => (b.group ?? "data") === group) })).filter(
+    (g) => g.blocks.length > 0,
+  );
+}

@@ -1,0 +1,113 @@
+format: flow.regression/1
+cases:
+  - name: a document tagged for the wiki becomes a page that refers to it
+    trigger: added
+    event:
+      id: "88:added"
+      data:
+        document_id: 88
+        title: "Offer 2026-114 [[Example]] </nowiki>"
+        added: "2026-11-20"
+        owner: anna
+        correspondent: "Example GmbH"
+        document_type: Offer
+        tags: [wiki]
+        link: "https://docs.example.com/documents/88/"
+    results:
+      page: {output: {title: "Archive 88"}}
+    expect:
+      steps: [page]
+      outcome: succeeded
+      config:
+        page:
+          input:
+            title: "Archive 88"
+            source: >-
+              Document 88 in the archive:
+              <nowiki>Offer 2026-114 [[Example]] &lt;/nowiki&gt;</nowiki>, type
+              <nowiki>Offer</nowiki>, added <nowiki>2026-11-20</nowiki>.
+              [https://docs.example.com/documents/88/ Open in the archive]
+            comment: "Archive document 88"
+  - name: a document without the tag starts no run
+    trigger: added
+    event:
+      id: "89:added"
+      data:
+        document_id: 89
+        title: "Invoice"
+        added: ""
+        owner: ""
+        correspondent: ""
+        document_type: ""
+        tags: [invoice]
+        link: ""
+    expect: {started: false}
+  - name: what the archive left out is left out of the page
+    trigger: added
+    settings: {page_prefix: "Archiv"}
+    event:
+      id: "90:added"
+      data:
+        document_id: 90
+        title: ""
+        added: ""
+        owner: ""
+        correspondent: ""
+        document_type: ""
+        tags: [wiki]
+        link: ""
+    results:
+      page: {output: {title: "Archiv 90"}}
+    expect:
+      steps: [page]
+      outcome: succeeded
+      config:
+        page:
+          input:
+            title: "Archiv 90"
+            source: "Document 90 in the archive. The archive gave no link."
+            comment: "Archive document 90"
+  - name: a page whose title exists fails the run
+    trigger: added
+    event:
+      id: "91:added"
+      data:
+        document_id: 91
+        title: "Contract"
+        added: "2026-11-21"
+        owner: ""
+        correspondent: ""
+        document_type: ""
+        tags: [wiki, contracts]
+        link: "https://docs.example.com/documents/91/"
+    results:
+      page: {status: failed, error: {class: conflict}}
+    expect:
+      steps: [page]
+      outcome: failed
+  - name: a link of another shape than the archive's is never written into the page
+    trigger: added
+    event:
+      id: "92:added"
+      data:
+        document_id: 92
+        title: "Memo"
+        added: ""
+        owner: ""
+        correspondent: ""
+        document_type: ""
+        tags: [wiki]
+        link: "https://docs.example.com/documents/92/ [[Main Page]]"
+    results:
+      page: {output: {title: "Archive 92"}}
+    expect:
+      steps: [page]
+      outcome: succeeded
+      config:
+        page:
+          input:
+            title: "Archive 92"
+            source: >-
+              Document 92 in the archive: <nowiki>Memo</nowiki>.
+              The archive gave no usable link.
+            comment: "Archive document 92"

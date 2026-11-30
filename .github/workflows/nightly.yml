@@ -1,0 +1,156 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.28"
+  PYTHON_VERSION: "3.12"
+  BUILDKIT_IMAGE: moby/buildkit:v0.27.1@sha256:1e110c71d389d6d24f67b9438e2f7b8da749a6ff407b22a1631e025c95599368
+  BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+
+jobs:
+  # A schedule fires on the default branch only. This job starts the same
+  # workflow on every milestone branch (releases/x.y.z), so the development
+  # stack, the bundle and the images are checked there every night as well
+  # (FLO-48-A2). The started runs are no schedule, so they start nothing.
+  milestones:
+    name: Start the nightly run on every milestone branch
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Start
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --no-project python scripts/dispatch_nightly.py --workflow nightly.yml
+
+  model:
+    name: Run model, 1,000,000 sequences (AR-26)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make test-model-nightly
+        run: make test-model-nightly
+
+  # Pairing level (TS-11): the smoke test needs a running development stack,
+  # so it is not part of the pull request run.
+  dev-smoke:
+    name: Development environment smoke test (G0-4, pairing level)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Start
+        run: |
+          uv sync --locked
+          make dev-up
+      - name: Smoke test
+        run: make dev-smoke
+      - name: Stop
+        if: always()
+        run: make dev-reset
+
+  # FLO-48-A2: the add-on bundle as shipped, hardened, next to a throw-away
+  # identity provider with TLS; setup twice, doctor, directory and egress. The
+  # script removes its project, networks, volumes and files when it ends. The
+  # same job of the CI workflow takes the same lock.
+  bundle-smoke:
+    name: Bundle smoke test against an identity provider (FLO-48, pairing level)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make addon-smoke
+        run: flock --timeout 1800 /tmp/papaia-flow-bundle-smoke.lock make addon-smoke
+
+  # PLT-36-A9: the scan runs against the default branch every night, so a
+  # finding published after the last change still fails a run.
+  image-scan:
+    name: Image and dependency scan (FLO-47, PLT-36)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Builder for both platforms
+        run: |
+          docker run --rm --privileged "${BINFMT_IMAGE}" --install arm64
+          docker buildx create --name flow-release --driver docker-container \
+            --driver-opt "image=${BUILDKIT_IMAGE}" --use
+      - name: Build
+        run: make image-build
+      # The Debian packages with a fix the base does not carry yet are at
+      # least at the fixed version on both platforms (deploy/images/images.toml).
+      - name: Fixed Debian packages
+        run: make image-packages
+      # Seeded reports: the fixable findings must fail the gate, the ones
+      # without a fix must pass it; a gate that stopped gating fails here.
+      - name: Scan gate self test
+        run: make scan-gate-selftest
+      # A "critical" or "high" finding with a fix fails; one without a fix is
+      # listed in no-fix.txt and in the step summary (docs/operations/images.md).
+      - name: Scan the images
+        run: make image-scan
+      - name: Scan the lock files
+        run: make deps-scan
+      # The JSON reports, no-fix.txt and summary.md, also of a failed scan;
+      # the monthly review reads no-fix.txt of the latest run.
+      - name: Keep the scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/images/scan/
+          retention-days: 90
+          if-no-files-found: warn

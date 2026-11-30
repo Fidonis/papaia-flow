@@ -1,0 +1,765 @@
+// The overview with the welcome, the guided start and the template gallery
+// (FL-02; FLO-11). The welcome offers three ways to an author and can be
+// dismissed; "Hilfe › Begrüßung erneut zeigen" brings it back. A person
+// without the right of an author gets no offer of a new workflow but the
+// tasks and the workflows they may start. Every draft is stored by flow-api,
+// which checks the answers, the folder and the service account again.
+import { useEffect, useState, type ReactNode } from "react";
+import { classes, type Language } from "@papaia/kit";
+import type { Fetch } from "./api";
+import { readForms, type FormEntry } from "./Forms";
+import { getJson } from "./api";
+import { text, type TextKey } from "./i18n";
+import { Alert, ButtonLink, Card, Empty, Icon, List, ListRow, Lead, Loading, Message, Section } from "./kit";
+import { readProblemRuns, type RunEntry } from "./runs";
+import { runStateText, StateBadge } from "./runState";
+import type { CatalogEntry } from "./editor/catalog";
+import { fieldsOf, type Field as SettingField } from "./editor/form";
+import { createDraft, eventTriggers, templates, usableAccounts, type Loaded, type Template } from "./startApi";
+import { readTasks, TaskRows, type TaskList } from "./Tasks";
+
+export const AUTHOR_ROLES = ["flow-author", "flow-deployer", "flow-admin"];
+const DISMISSED = "flow.welcome.dismissed";
+
+/** Whether the person may build workflows; flow-api decides again on every call. */
+export function isAuthor(roles: readonly string[]): boolean {
+  return roles.some((r) => AUTHOR_ROLES.includes(r));
+}
+
+function dismissed(storage: Storage | null): boolean {
+  try {
+    return storage?.getItem(DISMISSED) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** A name of a workflow (or, with `_`, a field key) from a title. */
+export function slug(title: string, joiner: "-" | "_" = "-", limit = 63): string {
+  const plain = title
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, joiner)
+    .replace(new RegExp(`^[^a-z]+|\\${joiner}+$`, "g"), "");
+  return plain.slice(0, limit).replace(new RegExp(`\\${joiner}+$`), "");
+}
+
+export interface OverviewProps {
+  readonly lang: Language;
+  readonly name: string;
+  readonly roles: readonly string[];
+  readonly search?: string;
+  readonly storage?: Storage | null;
+  readonly fetcher?: Fetch;
+}
+
+export function Overview({ lang, name, roles, search = "", storage = browserStorage(), fetcher }: OverviewProps) {
+  const again = new URLSearchParams(search).get("welcome") === "1";
+  const [hidden, setHidden] = useState(() => !again && dismissed(storage));
+  const author = isAuthor(roles);
+  const dismiss = () => {
+    try {
+      storage?.setItem(DISMISSED, "1");
+    } catch {
+      // Without storage the welcome comes back on the next visit.
+    }
+    setHidden(true);
+  };
+  return (
+    <div>
+      <Lead>{text(lang, "start.signedInAs", { name })}</Lead>
+      {!hidden && (
+        <section aria-labelledby="welcome-heading" className={classes.welcome}>
+          <h2 id="welcome-heading">{text(lang, "welcome.title")}</h2>
+          <p>{text(lang, "welcome.text")}</p>
+          {/* A wrapping row of the cluster: without it, the kit's spacing between adjacent buttons indents a wrapped line. */}
+          <div className={`${classes.welcomeActions} ${classes.cluster}`}>
+            {author && (
+              <>
+                <ButtonLink href="/start" variant="primary">
+                  {text(lang, "welcome.guided")}
+                </ButtonLink>
+                <ButtonLink href="/templates">{text(lang, "welcome.template")}</ButtonLink>
+                <ButtonLink href="/workflows/new">{text(lang, "welcome.blank")}</ButtonLink>
+              </>
+            )}
+            <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={dismiss}>
+              {text(lang, "welcome.dismiss")}
+            </button>
+          </div>
+        </section>
+      )}
+      <OpenTasks lang={lang} fetcher={fetcher} />
+      <ProblemRuns lang={lang} fetcher={fetcher} />
+      {!author && <Startable lang={lang} fetcher={fetcher} />}
+    </div>
+  );
+}
+
+const OVERVIEW_TASKS = 5;
+
+/** FLO-11: "Was braucht mich" — the person's open tasks, the newest first as flow-api lists them. */
+function OpenTasks({ lang, fetcher }: { readonly lang: Language; readonly fetcher: Fetch | undefined }) {
+  const [list, setList] = useState<TaskList | "failed" | null>(null);
+  useEffect(() => {
+    void readTasks(fetcher).then(setList);
+  }, [fetcher]);
+  const counted = list !== null && list !== "failed" ? { count: list.count, countText: text(lang, "tasks.open") } : {};
+  return (
+    <Section
+      title={text(lang, "overview.tasks")}
+      id="tasks-heading"
+      {...counted}
+      action={<ButtonLink href="/tasks">{text(lang, "overview.allTasks")}</ButtonLink>}
+    >
+      {list === null ? (
+        <Loading lang={lang} />
+      ) : list === "failed" ? (
+        <Alert tone="error">
+          <Message>{text(lang, "tasks.failed")}</Message>
+        </Alert>
+      ) : list.tasks.length === 0 ? (
+        <Empty text={text(lang, "tasks.empty")} symbol="check" />
+      ) : (
+        <TaskRows lang={lang} tasks={list.tasks.slice(0, OVERVIEW_TASKS)} />
+      )}
+    </Section>
+  );
+}
+
+/** FLO-11: the runs with a problem the person may see; no block for a person who sees no runs. */
+function ProblemRuns({ lang, fetcher }: { readonly lang: Language; readonly fetcher: Fetch | undefined }) {
+  const [runs, setRuns] = useState<RunEntry[] | "hidden" | null | undefined>(undefined);
+  useEffect(() => {
+    void readProblemRuns(fetcher).then(setRuns);
+  }, [fetcher]);
+  if (runs === "hidden") {
+    return null;
+  }
+  return (
+    <Section
+      title={text(lang, "overview.problems")}
+      id="problems-heading"
+      action={<ButtonLink href="/runs">{text(lang, "overview.allRuns")}</ButtonLink>}
+    >
+      {runs === undefined ? (
+        <Loading lang={lang} />
+      ) : runs === null ? (
+        <Alert tone="error">
+          <Message>{text(lang, "unreachable.text")}</Message>
+        </Alert>
+      ) : runs.length === 0 ? (
+        <Empty text={text(lang, "overview.noProblems")} symbol="circle-check" />
+      ) : (
+        <List label={text(lang, "overview.problems")}>
+          {runs.map((r) => (
+            <ListRow
+              key={r.runId}
+              primary={r.title}
+              href={`/runs/${r.runId}`}
+              symbol="flow"
+              meta={
+                <>
+                  <StateBadge state={r.state} label={runStateText(lang, r.state)} />
+                  {r.startedAt !== null && " · "}
+                  {r.startedAt !== null && new Date(r.startedAt).toLocaleString(lang)}
+                </>
+              }
+            />
+          ))}
+        </List>
+      )}
+    </Section>
+  );
+}
+
+/** FLO-11-A4: the workflows the person may start, instead of a new workflow. */
+function Startable({ lang, fetcher }: { readonly lang: Language; readonly fetcher: Fetch | undefined }) {
+  const [forms, setForms] = useState<FormEntry[] | null>(null);
+  useEffect(() => {
+    void getJson("/api/v1/forms", fetcher).then((a) => setForms(a.status === 200 ? readForms(a.body) : []));
+  }, [fetcher]);
+  return (
+    <>
+      <Section title={text(lang, "overview.startable")} id="startable-heading">
+        {forms === null ? (
+          <Loading lang={lang} />
+        ) : forms.length === 0 ? (
+          <Empty text={text(lang, "overview.noStartable")} symbol="flow" />
+        ) : (
+          <List label={text(lang, "overview.startable")}>
+            {forms.map((f) => (
+              <ListRow
+                key={f.workflow}
+                primary={f.title}
+                href={`/forms/${encodeURIComponent(f.workflow)}`}
+                symbol="flow"
+                meta={f.description ?? undefined}
+              />
+            ))}
+          </List>
+        )}
+      </Section>
+    </>
+  );
+}
+
+// -- where the draft goes ------------------------------------------------------------
+
+interface Placement {
+  readonly title: string;
+  readonly name: string;
+  readonly folder: string;
+  readonly account: string;
+}
+
+const NAME = /^[a-z][a-z0-9-]{0,62}$/;
+const FOLDER = /^[a-z][a-z0-9-]{0,62}(\/[a-z][a-z0-9-]{0,62}){0,3}$/;
+
+function placementProblem(p: Placement, needsAccount: boolean): TextKey | null {
+  if (p.title.trim() === "" || p.title.length > 120 || p.title.includes("${")) {
+    return "start.problem.title";
+  }
+  if (!NAME.test(p.name)) {
+    return "start.problem.name";
+  }
+  if (!FOLDER.test(p.folder)) {
+    return "start.problem.folder";
+  }
+  return needsAccount && p.account === "" ? "start.problem.account" : null;
+}
+
+export function AccountChoice({
+  lang,
+  accounts,
+  value,
+  onChange,
+}: {
+  readonly lang: Language;
+  readonly accounts: readonly string[];
+  readonly value: string;
+  readonly onChange: (v: string) => void;
+}) {
+  return (
+    <div className={classes.field}>
+      <p id="start-account-why">{text(lang, "start.accountWhy")}</p>
+      {accounts.length === 0 ? (
+        <Alert tone="warning">
+          <Message>{text(lang, "start.noAccount")}</Message>
+        </Alert>
+      ) : (
+        <>
+          <label htmlFor="start-account">{text(lang, "start.account")}</label>
+          <select id="start-account" aria-describedby="start-account-why" value={value} onChange={(e) => onChange(e.target.value)}>
+            <option value="">{text(lang, "start.choose")}</option>
+            {accounts.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+    </div>
+  );
+}
+
+function PlacementFields({
+  lang,
+  value,
+  onChange,
+}: {
+  readonly lang: Language;
+  readonly value: Placement;
+  readonly onChange: (p: Placement) => void;
+}) {
+  // A stack: the kit's fields carry no gap of their own inside a card or section.
+  return (
+    <div className={classes.stack}>
+      <TextField id="start-title" label={text(lang, "start.titleField")} value={value.title} max={120} onChange={(title) => onChange({ ...value, title, name: slug(title) })} />
+      <TextField id="start-name" label={text(lang, "start.nameField")} value={value.name} max={63} onChange={(name) => onChange({ ...value, name })} />
+      <TextField id="start-folder" label={text(lang, "start.folderField")} value={value.folder} max={255} onChange={(folder) => onChange({ ...value, folder })} />
+    </div>
+  );
+}
+
+/** One text field of the kit: the label above the control, tied to it by its id. */
+function TextField({
+  id,
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly max: number;
+  readonly onChange: (v: string) => void;
+}) {
+  return (
+    <div className={classes.field}>
+      <label htmlFor={id}>{label}</label>
+      <input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function Done({ lang, workflow }: { readonly lang: Language; readonly workflow: string }) {
+  return (
+    <Alert tone="success">
+      <Message>
+        {text(lang, "start.created", { name: workflow })} <a href="/workflows">{text(lang, "start.toLibrary")}</a>
+      </Message>
+    </Alert>
+  );
+}
+
+function useAccounts(fetcher: Fetch | undefined): readonly string[] {
+  const [accounts, setAccounts] = useState<readonly string[]>([]);
+  useEffect(() => {
+    void usableAccounts(fetcher).then(setAccounts);
+  }, [fetcher]);
+  return accounts;
+}
+
+// -- guided start --------------------------------------------------------------------
+
+type Trigger = "form" | "schedule" | "event" | "manual";
+type Who = "none" | "person" | "group";
+
+interface Field {
+  readonly label: string;
+  readonly type: "text" | "date" | "number";
+  readonly required: boolean;
+}
+
+export interface StartPageProps {
+  readonly lang: Language;
+  readonly csrf: string;
+  readonly fetcher?: Fetch;
+}
+
+const QUESTIONS: readonly TextKey[] = ["guided.q.when", "guided.q.form", "guided.q.who", "guided.q.result", "guided.q.where"];
+
+function useEvents(lang: Language, fetcher: Fetch | undefined): readonly CatalogEntry[] {
+  const [events, setEvents] = useState<readonly CatalogEntry[]>([]);
+  useEffect(() => {
+    void eventTriggers(lang, fetcher).then(setEvents);
+  }, [lang, fetcher]);
+  return events;
+}
+
+/** The required plain settings of an event trigger the guided start asks for. */
+function eventFields(entry: CatalogEntry | undefined, lang: Language): SettingField[] {
+  const plain = new Set(["text", "number", "integer", "boolean", "choice"]);
+  return entry === undefined ? [] : fieldsOf(entry.schema, lang).filter((f) => f.required && plain.has(f.kind));
+}
+
+function settingValue(field: SettingField, raw: string): unknown {
+  if (field.kind === "boolean") {
+    return raw === "true";
+  }
+  return field.kind === "number" || field.kind === "integer" ? Number(raw) : raw.trim();
+}
+
+export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
+  const accounts = useAccounts(fetcher);
+  const events = useEvents(lang, fetcher);
+  const [event, setEvent] = useState("");
+  const [eventConfig, setEventConfig] = useState<Record<string, string>>({});
+  const [step, setStep] = useState(0);
+  const [trigger, setTrigger] = useState<Trigger | null>(null);
+  const [every, setEvery] = useState("weekly");
+  const [fields, setFields] = useState<Field[]>([{ label: "", type: "text", required: true }]);
+  const [approver, setApprover] = useState<Who>("none");
+  const [decider, setDecider] = useState("");
+  const [recipient, setRecipient] = useState<"person" | "group">("person");
+  const [reader, setReader] = useState("");
+  const [place, setPlace] = useState<Placement>({ title: "", name: "", folder: "", account: "" });
+  const [problem, setProblem] = useState("");
+  const [created, setCreated] = useState<string | null>(null);
+  const [key] = useState(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+
+  if (created !== null) {
+    return <Done lang={lang} workflow={created} />;
+  }
+  const needsAccount = trigger === "schedule" || trigger === "event" || approver !== "none";
+  const chosenEvent = events.find((e) => e.type === event);
+  const asked = eventFields(chosenEvent, lang);
+  const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
+  const problemOf = (at: number): TextKey | null => {
+    if (at === 0) {
+      if (trigger === "event") {
+        const filled = asked.every((f) => (eventConfig[f.name] ?? "").trim() !== "" && Number.isFinite(f.kind === "number" || f.kind === "integer" ? Number(eventConfig[f.name]) : 0));
+        return chosenEvent === undefined || !filled ? "guided.problem.event" : null;
+      }
+      return trigger === null ? "guided.problem.when" : null;
+    }
+    if (at === 1 && trigger === "form") {
+      const keys = fields.map((f) => slug(f.label, "_", 32));
+      return keys.some((k) => k === "") || new Set(keys).size !== keys.length ? "guided.problem.fields" : null;
+    }
+    if (at === 2) {
+      return approver !== "none" && !SUBJECT.test(decider) ? "guided.problem.who" : null;
+    }
+    if (at === 3) {
+      return SUBJECT.test(reader) ? null : "guided.problem.result";
+    }
+    return at === 4 ? placementProblem(place, needsAccount) : null;
+  };
+  const next = () => {
+    const found = problemOf(step);
+    setProblem(found === null ? "" : text(lang, found));
+    if (found === null) {
+      // Without a form there is nothing to ask about its fields.
+      setStep(step === 0 && trigger !== "form" ? 2 : step + 1);
+    }
+  };
+  const back = () => setStep(step === 2 && trigger !== "form" ? 0 : Math.max(0, step - 1));
+  const send = async () => {
+    const found = problemOf(4);
+    if (found !== null) {
+      setProblem(text(lang, found));
+      return;
+    }
+    setBusy(true);
+    const guided: Record<string, unknown> = {
+      trigger,
+      approver: approver === "none" ? { kind: "none" } : { kind: approver, subject: decider },
+      result: { kind: recipient, subject: reader },
+    };
+    if (trigger === "form") {
+      guided.fields = fields.map((f) => ({ key: slug(f.label, "_", 32), label: f.label.trim(), type: f.type, required: f.required }));
+    }
+    if (trigger === "schedule") {
+      guided.schedule = every;
+    }
+    if (trigger === "event" && chosenEvent !== undefined) {
+      const config = Object.fromEntries(asked.map((f) => [f.name, settingValue(f, eventConfig[f.name] ?? "")]));
+      guided.event = Object.keys(config).length === 0 ? { type: chosenEvent.type } : { type: chosenEvent.type, config };
+    }
+    const request: Record<string, unknown> = { guided, name: place.name, folder: place.folder, title: place.title.trim() };
+    if (needsAccount) {
+      request.service_account = place.account;
+    }
+    const answer = await createDraft(request, csrf, key, lang, fetcher);
+    setBusy(false);
+    if (answer.ok) {
+      setCreated(answer.workflow);
+    } else {
+      setProblem(answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
+    }
+  };
+
+  const choice = <T extends string>(value: T, current: T | null, set: (v: T) => void, label: TextKey, group: string): ReactNode => (
+    <label key={value} htmlFor={`${group}-${value}`}>
+      <input type="radio" id={`${group}-${value}`} name={group} value={value} checked={current === value} onChange={() => set(value)} />{" "}
+      {text(lang, label)}
+    </label>
+  );
+  // The question is the heading of the step; its choices are named by it,
+  // so it is not repeated as a legend.
+  const group = (children: ReactNode): ReactNode => (
+    <fieldset className={classes.field} role="radiogroup" aria-labelledby="guided-heading">
+      {children}
+    </fieldset>
+  );
+  return (
+    <Section
+      title={text(lang, QUESTIONS[step] ?? "guided.q.when")}
+      id="guided-heading"
+      description={text(lang, "guided.progress", { n: String(step + 1), of: String(QUESTIONS.length) })}
+    >
+      {step === 0 && (
+        <>
+          {group(
+            <>
+              {choice("form", trigger, setTrigger, "guided.when.form", "when")}
+              {choice("schedule", trigger, setTrigger, "guided.when.schedule", "when")}
+              {events.length > 0 && choice("event", trigger, setTrigger, "guided.when.event", "when")}
+              {choice("manual", trigger, setTrigger, "guided.when.manual", "when")}
+            </>,
+          )}
+          {trigger === "event" && (
+            <>
+              <div className={classes.field}>
+                <label htmlFor="guided-event">{text(lang, "guided.event")}</label>
+                <select id="guided-event" value={event} onChange={(e) => setEvent(e.target.value)}>
+                  <option value="">{text(lang, "editor.choose")}</option>
+                  {events.map((e) => (
+                    <option key={e.type} value={e.type}>
+                      {e.link === "" ? e.title[lang] : `${e.link}: ${e.title[lang]}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {asked.map((f) => (
+                <div key={f.name} className={classes.field}>
+                  <label htmlFor={`guided-event-${f.name}`}>{f.label}</label>
+                  {f.kind === "choice" || f.kind === "boolean" ? (
+                    <select
+                      id={`guided-event-${f.name}`}
+                      value={eventConfig[f.name] ?? ""}
+                      aria-describedby={f.help === "" ? undefined : `guided-event-${f.name}-help`}
+                      onChange={(e) => setEventConfig({ ...eventConfig, [f.name]: e.target.value })}
+                    >
+                      <option value="">{text(lang, "editor.choose")}</option>
+                      {(f.kind === "boolean" ? [{ value: "true", label: text(lang, "value.yes") }, { value: "false", label: text(lang, "value.no") }] : (f.options ?? [])).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id={`guided-event-${f.name}`}
+                      type="text"
+                      inputMode={f.kind === "text" ? undefined : "decimal"}
+                      maxLength={Math.min(f.maxLength ?? 500, 500)}
+                      value={eventConfig[f.name] ?? ""}
+                      aria-describedby={f.help === "" ? undefined : `guided-event-${f.name}-help`}
+                      onChange={(e) => setEventConfig({ ...eventConfig, [f.name]: e.target.value })}
+                    />
+                  )}
+                  {f.help !== "" && <p id={`guided-event-${f.name}-help`}>{f.help}</p>}
+                </div>
+              ))}
+            </>
+          )}
+          {trigger === "schedule" && (
+            <div className={classes.field}>
+              <label htmlFor="guided-every">{text(lang, "guided.every")}</label>
+              <select id="guided-every" value={every} onChange={(e) => setEvery(e.target.value)}>
+                <option value="daily">{text(lang, "guided.every.daily")}</option>
+                <option value="weekly">{text(lang, "guided.every.weekly")}</option>
+                <option value="monthly">{text(lang, "guided.every.monthly")}</option>
+              </select>
+            </div>
+          )}
+        </>
+      )}
+      {step === 1 &&
+        fields.map((f, i) => (
+          <div key={i} className={classes.cluster}>
+            <div className={classes.field}>
+              <label htmlFor={`guided-label-${i}`}>{text(lang, "guided.field.label", { n: String(i + 1) })}</label>
+              <input
+                id={`guided-label-${i}`}
+                value={f.label}
+                maxLength={80}
+                onChange={(e) => setFields(fields.map((g, j) => (j === i ? { ...g, label: e.target.value } : g)))}
+              />
+            </div>
+            <div className={classes.field}>
+              <label htmlFor={`guided-type-${i}`}>{text(lang, "guided.field.type", { n: String(i + 1) })}</label>
+              <select
+                id={`guided-type-${i}`}
+                value={f.type}
+                onChange={(e) => setFields(fields.map((g, j) => (j === i ? { ...g, type: e.target.value as Field["type"] } : g)))}
+              >
+                <option value="text">{text(lang, "guided.type.text")}</option>
+                <option value="date">{text(lang, "guided.type.date")}</option>
+                <option value="number">{text(lang, "guided.type.number")}</option>
+              </select>
+            </div>
+            <div className={classes.field}>
+              <label htmlFor={`guided-required-${i}`}>
+                <input
+                  id={`guided-required-${i}`}
+                  type="checkbox"
+                  checked={f.required}
+                  onChange={(e) => setFields(fields.map((g, j) => (j === i ? { ...g, required: e.target.checked } : g)))}
+                />{" "}
+                {text(lang, "guided.field.required", { n: String(i + 1) })}
+              </label>
+            </div>
+          </div>
+        ))}
+      {step === 1 && fields.length < 10 && (
+        <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setFields([...fields, { label: "", type: "text", required: false }])}>
+          {text(lang, "guided.field.add")}
+        </button>
+      )}
+      {step === 2 && (
+        <>
+          {group(
+            <>
+              {choice("none", approver, setApprover, "guided.who.none", "who")}
+              {choice("person", approver, setApprover, "guided.who.person", "who")}
+              {choice("group", approver, setApprover, "guided.who.group", "who")}
+            </>,
+          )}
+          {approver !== "none" && (
+            <TextField
+              id="guided-decider"
+              label={text(lang, approver === "person" ? "guided.who.personField" : "guided.who.groupField")}
+              value={decider}
+              max={128}
+              onChange={setDecider}
+            />
+          )}
+        </>
+      )}
+      {step === 3 && (
+        <>
+          {group(
+            <>
+              {choice("person", recipient, setRecipient, "guided.who.person", "result")}
+              {choice("group", recipient, setRecipient, "guided.who.group", "result")}
+            </>,
+          )}
+          <TextField
+            id="guided-reader"
+            label={text(lang, recipient === "person" ? "guided.who.personField" : "guided.who.groupField")}
+            value={reader}
+            max={128}
+            onChange={setReader}
+          />
+        </>
+      )}
+      {step === 4 && (
+        <>
+          <PlacementFields lang={lang} value={place} onChange={setPlace} />
+          {needsAccount && (
+            <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />
+          )}
+        </>
+      )}
+      {problem !== "" && (
+        <Alert tone="error">
+          <Message>{problem}</Message>
+        </Alert>
+      )}
+      <div className={classes.formActions}>
+        {step < 4 ? (
+          <button type="button" className={classes.btn} data-pk-variant="primary" onClick={next}>
+            {text(lang, "guided.next")}
+          </button>
+        ) : (
+          <button type="button" className={classes.btn} data-pk-variant="primary" disabled={busy} onClick={() => void send()}>
+            {text(lang, "start.create")}
+          </button>
+        )}
+        {step > 0 && (
+          <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={back}>
+            {text(lang, "guided.back")}
+          </button>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+// -- template gallery ----------------------------------------------------------------
+
+export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
+  const accounts = useAccounts(fetcher);
+  const [list, setList] = useState<Loaded<Template[]> | null>(null);
+  const [chosen, setChosen] = useState<Template | null>(null);
+  const [place, setPlace] = useState<Placement>({ title: "", name: "", folder: "", account: "" });
+  const [problem, setProblem] = useState("");
+  const [created, setCreated] = useState<string | null>(null);
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  useEffect(() => {
+    void templates(lang, fetcher).then(setList);
+  }, [lang, fetcher]);
+
+  if (list === null) {
+    return <Loading lang={lang} />;
+  }
+  if (list.kind !== "ok") {
+    return (
+      <Alert tone="error">
+        <Message>{text(lang, list.kind === "forbidden" ? "templates.forbidden" : "unreachable.text")}</Message>
+      </Alert>
+    );
+  }
+  if (created !== null) {
+    return <Done lang={lang} workflow={created} />;
+  }
+  const take = (t: Template) => {
+    setChosen(t);
+    setPlace({ title: t.title, name: slug(t.title), folder: "", account: "" });
+    setProblem("");
+    setKey(crypto.randomUUID());
+  };
+  const send = async () => {
+    if (chosen === null) {
+      return;
+    }
+    const found = placementProblem(place, true);
+    if (found !== null) {
+      setProblem(text(lang, found));
+      return;
+    }
+    const request = { template: chosen.id, name: place.name, folder: place.folder, title: place.title.trim(), service_account: place.account };
+    const answer = await createDraft(request, csrf, key, lang, fetcher);
+    if (answer.ok) {
+      setCreated(answer.workflow);
+    } else {
+      setProblem(answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
+    }
+  };
+  return (
+    <Section title={text(lang, "templates.title")} id="templates-heading">
+      <ul className={classes.tiles}>
+        {list.value.map((t) => (
+          <li key={t.id} className={classes.tile} data-pk-state={t.locked === null ? "open" : "no_access"}>
+            <span className={classes.tileSymbol}>
+              <Icon name="flow" />
+            </span>
+            <h3 className={classes.tileName}>{t.title}</h3>
+            {t.locked !== null ? (
+              <>
+                <p className={classes.tileStatus}>
+                  <Icon name="lock" /> {text(lang, "templates.locked")}
+                </p>{" "}
+                <p className={classes.tileContact}>{t.locked}</p>
+              </>
+            ) : (
+              <>
+                <p className={classes.tilePurpose}>{t.description}</p>
+                <p>
+                  <button type="button" className={classes.btn} data-pk-variant="secondary" aria-label={text(lang, "templates.takeNamed", { name: t.title })} onClick={() => take(t)}>
+                    {text(lang, "templates.take")}
+                  </button>
+                </p>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {chosen !== null && (
+        <Card title={text(lang, "templates.from", { name: chosen.title })} id="templates-chosen">
+          <PlacementFields lang={lang} value={place} onChange={setPlace} />
+          <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />
+          {problem !== "" && (
+            <Alert tone="error">
+              <Message>{problem}</Message>
+            </Alert>
+          )}
+          <div className={classes.formActions}>
+            <button type="button" className={classes.btn} data-pk-variant="primary" onClick={() => void send()}>
+              {text(lang, "start.create")}
+            </button>
+          </div>
+        </Card>
+      )}
+    </Section>
+  );
+}

@@ -1,0 +1,100 @@
+format: flow.regression/1
+cases:
+  - name: a document of one customer becomes a note with its link
+    trigger: added
+    event:
+      id: "88:added"
+      data:
+        document_id: 88
+        title: "Offer 2026-114"
+        added: "2026-11-16"
+        owner: anna
+        correspondent: "Example GmbH"
+        document_type: Offer
+        tags: []
+        link: "https://docs.example.com/documents/88/"
+    results:
+      customer: {output: {count: 1, customer_id: c-2041}}
+      note: {output: {note_id: n-9}}
+    expect:
+      steps: [customer, note]
+      outcome: succeeded
+      config:
+        customer:
+          input: {q: "Example GmbH", limit: 2}
+        note:
+          input:
+            customer: c-2041
+            text: >-
+              Archive: document 88 was added to the archive.
+              https://docs.example.com/documents/88/
+  - name: without a correspondent the title looks the customer up
+    trigger: added
+    event:
+      id: "87:added"
+      data:
+        document_id: 87
+        title: "Offer 2026-114 Example GmbH"
+        added: "2026-11-16"
+        owner: ""
+        correspondent: ""
+        document_type: ""
+        tags: []
+        link: ""
+    results:
+      customer: {output: {count: 1, customer_id: c-2041}}
+      note: {output: {note_id: n-8}}
+    expect:
+      steps: [customer, note]
+      outcome: succeeded
+      config:
+        customer:
+          input: {q: "Offer 2026-114 Example GmbH", limit: 2}
+        note:
+          input:
+            customer: c-2041
+            text: "Archive: document 87 was added to the archive."
+  - name: a document that fits two customers goes to the clerks and no note is written
+    trigger: added
+    settings: {clerk_role: branch-south-clerks}
+    event:
+      id: "89:added"
+      data:
+        document_id: 89
+        title: "Letter"
+        added: "2026-11-16"
+        owner: ""
+        correspondent: ""
+        document_type: ""
+        tags: []
+        link: ""
+    results:
+      customer: {output: {count: 2}}
+      ask: {output: {notification: 1, recipients: 3, accepted: true, delivered: false}}
+    expect:
+      steps: [customer, "match[0]/ask"]
+      outcome: succeeded
+      output: {outcome: skipped}
+      config:
+        "match[0]/ask":
+          to: {roles: [branch-south-clerks]}
+          text: "Document 89 in the archive fits 2 customers. Please add the note by hand."
+  - name: a CRM that refuses the note fails the run
+    trigger: added
+    event:
+      id: "90:added"
+      data:
+        document_id: 90
+        title: "Contract"
+        added: "2026-11-17"
+        owner: ""
+        correspondent: "Example GmbH"
+        document_type: ""
+        tags: []
+        link: ""
+    results:
+      customer: {output: {count: 1, customer_id: c-2041}}
+      note: {status: failed, error: {class: forbidden}}
+    expect:
+      steps: [customer, note]
+      outcome: failed

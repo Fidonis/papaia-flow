@@ -1,0 +1,56 @@
+# @@TITLE@@: conformance job and signing step.
+#
+# The job runs on every change: unit tests and the conformance levels of
+# flow-provider-test, a check that the registration file is current, and the
+# image build from wheels/. On a version tag the image is pushed and signed
+# with your own key; the public key goes into Flow's trust store.
+name: provider
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Wheels
+        # Fill wheels/ from your mirror of the offline package.
+        run: make wheels WHEELS_FROM="${{ vars.WHEELS_FROM }}"
+      - name: Conformance
+        run: make venv test
+      - name: Image
+        run: make image
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: conformance
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Wheels
+        run: make wheels WHEELS_FROM="${{ vars.WHEELS_FROM }}"
+      - name: Build and push
+        id: push
+        run: |
+          ref="${{ vars.REGISTRY }}/@@NAME@@-provider:${GITHUB_REF_NAME#v}"
+          make image IMAGE="$ref"
+          docker push "$ref"
+          echo "digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$ref")" >> "$GITHUB_OUTPUT"
+      - name: Sign
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.PROVIDER_SIGNING_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.PROVIDER_SIGNING_PASSWORD }}
+        run: make sign SIGNING_KEY=env://COSIGN_PRIVATE_KEY IMAGE_REF="${{ steps.push.outputs.digest }}"

@@ -1,0 +1,358 @@
+"""The relay of the Flow API for other modules (ADR 0127, FLOW-P01)."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import functools
+import json
+from collections.abc import Callable, Coroutine
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import yaml
+
+from papaia_flow_services import relay_routes, security_profile
+from papaia_flow_services.module_relay import MAX_BODY, ModuleRelay
+from papaia_flow_services.relay_routes import ASSISTANT, ME, STUDIO
+
+UPSTREAM = "https://flow-api:8444"
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _part(data: Any) -> str:
+    return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
+
+
+def bearer(azp: str | None = STUDIO, **claims: Any) -> dict[str, str]:
+    """A token as the relay sees it: it reads the claims, flow-api verifies
+    the signature. A person token carries ``sub`` and ``sid``; a claim set to
+    None is left out."""
+    merged = {"sub": "ben", "sid": "s-1", "azp": azp} | claims
+    body = {k: v for k, v in merged.items() if v is not None}
+    token = f"{_part({'alg': 'RS256', 'kid': 'k1'})}.{_part(body)}.c2ln"
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _sync(fn: Callable[..., Coroutine[Any, Any, None]]) -> Callable[..., None]:
+    @functools.wraps(fn)
+    def run(*args: Any, **kwargs: Any) -> None:
+        asyncio.run(fn(*args, **kwargs))
+
+    return run
+
+
+class Upstream:
+    """flow-api as the relay sees it: records what arrives."""
+
+    def __init__(self) -> None:
+        self.seen: list[httpx.Request] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.seen.append(request)
+        if request.url.path == "/api/v1/runs":
+            return httpx.Response(
+                201,
+                json={"run_id": 7, "state": "running"},
+                headers={"content-type": "application/json", "x-internal": "no"},
+            )
+        if request.url.path.endswith("/signals"):
+            return httpx.Response(200, json={"workflow": "leave", "signal": "s", "woken": 1})
+        return httpx.Response(
+            401, json={"code": "FLOW-API-UNAUTHENTICATED"}, headers={"www-authenticate": "Bearer"}
+        )
+
+
+async def _call(method: str, path: str, **kwargs: Any) -> tuple[httpx.Response, Upstream]:
+    upstream = Upstream()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(upstream.handle)) as inner:
+        relay = ModuleRelay(UPSTREAM, inner)
+        transport = httpx.ASGITransport(app=relay.app())
+        async with httpx.AsyncClient(transport=transport, base_url="http://relay") as client:
+            answer = await client.request(method, path, **kwargs)
+    return answer, upstream
+
+
+@_sync
+async def test_a_start_reaches_flow_api_with_the_token_and_only_the_needed_headers() -> None:
+    body = {"workflow": "leave-request", "input": {"days": 3}}
+    answer, upstream = await _call(
+        "POST",
+        "/api/v1/runs",
+        content=json.dumps(body),
+        headers={
+            **bearer(),
+            "Content-Type": "application/json",
+            "X-Request-Id": "req-1",
+            "X-Forwarded-User": "someone",
+            "Cookie": "a=b",
+        },
+    )
+    assert answer.status_code == 201  # noqa: PLR2004
+    assert answer.json() == {"run_id": 7, "state": "running"}
+    assert "x-internal" not in answer.headers
+    (sent,) = upstream.seen
+    assert str(sent.url) == UPSTREAM + "/api/v1/runs"
+    assert json.loads(sent.content) == body
+    assert sent.headers["authorization"] == bearer()["Authorization"]
+    assert sent.headers["x-request-id"] == "req-1"
+    assert "x-forwarded-user" not in sent.headers
+    assert "cookie" not in sent.headers
+
+
+@_sync
+async def test_a_signal_reaches_the_workflow_of_the_path() -> None:
+    body = {"signal": "leave-approved", "correlation": "req-7", "payload": {}}
+    answer, upstream = await _call(
+        "POST", "/api/v1/workflows/leave-request/signals", json=body, headers=bearer()
+    )
+    assert answer.json()["woken"] == 1
+    assert upstream.seen[0].url.path == "/api/v1/workflows/leave-request/signals"
+
+
+@_sync
+async def test_flow_apis_refusal_passes_unchanged() -> None:
+    answer, _ = await _call("GET", "/api/v1/runs/12", headers=bearer())
+    assert answer.status_code == 401  # noqa: PLR2004
+    assert answer.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/metrics"),
+        ("GET", "/readyz"),
+        ("GET", "/healthz"),
+        ("POST", "/mcp/use"),
+        ("GET", "/api/v1/runs"),
+        ("DELETE", "/api/v1/runs/12"),
+        ("POST", "/api/v1/runs/12/cancel"),
+        ("POST", "/api/v1/workflows"),
+        ("POST", "/api/v1/access/delegations"),
+        ("GET", "/api/v1/me/settings"),
+        ("POST", "/internal/commands"),
+        ("GET", "/api/v1/runs/12%2F..%2Fadmin"),
+        ("POST", "/api/v1/workflows/a%2Fb/signals"),
+        ("GET", "/api/v1/tasks/x1"),
+        ("POST", "/api/v1/tasks/12/cancel"),
+        ("GET", "/api/v1/approvals/12"),
+        ("GET", "/api/v1/workflows?startable=true&channel=mail"),
+        ("GET", "/api/v1/me/tasks?all=true"),
+        ("GET", "/api/v1/me/notifications"),
+    ],
+)
+@_sync
+async def test_nothing_else_is_forwarded(method: str, path: str) -> None:
+    answer, upstream = await _call(method, path, headers=bearer())
+    assert answer.status_code == 404  # noqa: PLR2004
+    assert answer.json()["code"] == "FLOW-RELAY-NOT-FORWARDED"
+    assert upstream.seen == []
+
+
+@_sync
+async def test_a_body_beyond_the_limit_is_refused() -> None:
+    answer, upstream = await _call(
+        "POST", "/api/v1/runs", content=b"x" * (MAX_BODY + 1), headers=bearer()
+    )
+    assert answer.status_code == 413  # noqa: PLR2004
+    assert upstream.seen == []
+
+
+@_sync
+async def test_an_unreachable_flow_api_is_unavailable() -> None:
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(down)) as inner:
+        transport = httpx.ASGITransport(app=ModuleRelay(UPSTREAM, inner).app())
+        async with httpx.AsyncClient(transport=transport, base_url="http://relay") as client:
+            answer = await client.post("/api/v1/runs", json={"workflow": "x"}, headers=bearer())
+    assert answer.status_code == 503  # noqa: PLR2004
+
+
+def test_kritis_refuses_a_relay_without_tls() -> None:
+    env = {
+        "FLOW_SECURITY_PROFILE": "kritis",
+        "FLOW_RELAY_UPSTREAM": UPSTREAM,
+        "FLOW_RELAY_UPSTREAM_CA": "/run/flow/api-ca.pem",
+    }
+    with pytest.raises(security_profile.ProfileError, match="FLOW_RELAY_CERT"):
+        security_profile.enforce(env)
+    security_profile.enforce({**env, "FLOW_RELAY_CERT": "/c.pem", "FLOW_RELAY_KEY": "/k.pem"})
+    with pytest.raises(security_profile.ProfileError, match="FLOW_RELAY_UPSTREAM"):
+        security_profile.enforce(
+            {
+                **env,
+                "FLOW_RELAY_UPSTREAM": "http://flow-api:8444",
+                "FLOW_RELAY_CERT": "/c",
+                "FLOW_RELAY_KEY": "/k",
+            }  # fmt: skip
+        )
+
+
+# -- the published list of routes and who may call them (FL-22, FLO-36-A3) -----------
+
+
+def _contract() -> dict[str, Any]:
+    loaded: dict[str, Any] = yaml.safe_load((ROOT / "contract/relay-routes.yaml").read_text())
+    return loaded
+
+
+def test_the_contract_lists_exactly_the_routes_of_the_relay() -> None:
+    contract = _contract()
+    assert contract["format"] == "papaia.flow.relay-routes/1"
+    assert contract["identity"] == "person"
+    published = {
+        (
+            r["method"],
+            r["path"],
+            tuple(sorted((r.get("query") or {}).items())),
+            *sorted(r["callers"]),
+        )
+        for r in contract["routes"]
+    }
+    # A route with more than one query string is one line per query.
+    relayed = {
+        (r.method, r.full_path, query, *sorted(r.callers))
+        for r in relay_routes.ROUTES
+        for query in (r.queries or ((),))
+    }
+    assert published == relayed
+
+
+def test_the_allowlist_names_every_caller_of_the_contract_and_no_other() -> None:
+    allow = json.loads((ROOT / "security/azp-allowlist.json").read_text())
+    assert allow["format"] == "papaia.flow.azp-allowlist/1"
+    assert set(allow["relay"]) == relay_routes.clients() == {STUDIO, ASSISTANT, ME}
+    named = {c for r in _contract()["routes"] for c in r["callers"]}
+    assert named == set(allow["relay"])
+
+
+def _example(path: str) -> str:
+    return path.replace("{task}", "12").replace("{run_id}", "7").replace("{name}", "leave")
+
+
+ROUTE_CASES = [
+    (r, pairs, caller)
+    for r in relay_routes.ROUTES
+    for pairs in (r.queries or ((),))
+    for caller in sorted(relay_routes.clients())
+]
+
+
+@pytest.mark.parametrize(
+    ("route", "pairs", "caller"),
+    ROUTE_CASES,
+    ids=[f"{r.method} {r.path} {dict(q)} {c}" for r, q, c in ROUTE_CASES],
+)
+@_sync
+async def test_every_listed_route_behaves_as_published(
+    route: relay_routes.RelayRoute, pairs: tuple[tuple[str, str], ...], caller: str
+) -> None:
+    """A listed caller reaches flow-api on the same path; any other module
+    client gets 403 and nothing reaches flow-api."""
+    query = "&".join(f"{k}={v}" for k, v in pairs)
+    path = _example(route.full_path) + (f"?{query}" if query else "")
+    kwargs: dict[str, Any] = {"headers": bearer(caller)}
+    if route.method == "POST":
+        kwargs["json"] = {}
+    answer, upstream = await _call(route.method, path, **kwargs)
+    if caller in route.callers:
+        (sent,) = upstream.seen
+        assert sent.method == route.method
+        assert sent.url.raw_path.decode() == path
+    else:
+        assert (answer.status_code, answer.json()["code"]) == (403, "FLOW-RELAY-CLIENT-REFUSED")
+        assert upstream.seen == []
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": "Basic YTpi"},
+        {"Authorization": "Bearer "},
+        {"Authorization": "Bearer not-a-token"},
+        {"Authorization": "Bearer a.%%%.c"},
+        {"Authorization": f"Bearer {_part({'alg': 'none'})}.{_part(['x'])}.c2ln"},
+    ],
+)
+@_sync
+async def test_a_call_without_a_person_token_is_unauthenticated(headers: dict[str, str]) -> None:
+    answer, upstream = await _call("GET", "/api/v1/me/tasks", headers=headers)
+    assert answer.status_code == 401  # noqa: PLR2004
+    assert answer.headers["www-authenticate"] == "Bearer"
+    assert answer.json()["code"] == "FLOW-RELAY-UNAUTHENTICATED"
+    assert upstream.seen == []
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        bearer("papaia-data-ui"),  # a module client not in the list
+        bearer("flow-console"),  # Flow's own console never comes this way
+        bearer(None),  # no authorised party
+        bearer("svc-flow-demo", sid=None, client_id="svc-flow-demo"),  # a service account
+        bearer(STUDIO, sid=None),  # a person client without a session
+    ],
+)
+@_sync
+async def test_a_client_not_listed_or_a_service_account_is_refused(token: dict[str, str]) -> None:
+    answer, upstream = await _call("GET", "/api/v1/me/tasks", headers=token)
+    assert answer.status_code == 403  # noqa: PLR2004
+    assert answer.json()["code"] in {"FLOW-RELAY-CLIENT-REFUSED", "FLOW-RELAY-PERSON-ONLY"}
+    assert upstream.seen == []
+
+
+@_sync
+async def test_the_assistant_starts_a_run_by_the_same_rule_as_studio() -> None:
+    """FLO-36-A6: no module-specific path in Flow; the assistant's start is
+    forwarded exactly like Studio's."""
+    body = {"workflow": "leave-request", "input": {"days": 2}}
+    for caller in (STUDIO, ASSISTANT):
+        answer, upstream = await _call("POST", "/api/v1/runs", json=body, headers=bearer(caller))
+        assert answer.status_code == 201  # noqa: PLR2004
+        assert upstream.seen[0].url.path == "/api/v1/runs"
+
+
+@_sync
+async def test_the_origin_label_passes_as_one_plain_line_only() -> None:
+    label = {"X-Papaia-Origin-Label": "Studio / Urlaubsantrag"}
+    _, upstream = await _call("POST", "/api/v1/runs", json={}, headers=bearer() | label)
+    assert upstream.seen[0].headers["x-papaia-origin-label"] == "Studio / Urlaubsantrag"
+    bad = {"X-Papaia-Origin-Label": "x" * 200}
+    answer, upstream = await _call("POST", "/api/v1/runs", json={}, headers=bearer() | bad)
+    assert (answer.status_code, answer.json()["code"]) == (400, "FLOW-RELAY-INVALID-ORIGIN")
+    assert upstream.seen == []
+
+
+def test_the_origin_label_rule() -> None:
+    assert relay_routes.origin_label(None) is None
+    assert relay_routes.origin_label(" Studio / App ") == "Studio / App"
+    assert relay_routes.origin_label("a\nb") is None
+    assert relay_routes.origin_label("") is None
+    assert relay_routes.callers_of("POST", "/tasks/{task}/decision") == {STUDIO}
+    assert relay_routes.callers_of("DELETE", "/runs/{run_id}") == frozenset()
+
+
+@_sync
+async def test_studio_lists_the_workflows_it_may_start_by_the_same_rule() -> None:
+    """``channel=studio`` (FL-22): the listing of startable workflows passes
+    for Studio and the assistant like the conversation listing; another
+    channel or an extra parameter is not forwarded."""
+    path = "/api/v1/workflows?channel=studio&startable=true"
+    for caller in (STUDIO, ASSISTANT):
+        answer, upstream = await _call("GET", path, headers=bearer(caller))
+        (sent,) = upstream.seen
+        assert sent.url.raw_path.decode() == "/api/v1/workflows?channel=studio&startable=true"
+    refused, upstream = await _call("GET", path, headers=bearer(ME))
+    assert (refused.status_code, upstream.seen) == (403, [])
+    for other in (
+        "/api/v1/workflows?channel=mail&startable=true",
+        "/api/v1/workflows?channel=studio",
+        "/api/v1/workflows?channel=studio&startable=true&limit=5",
+    ):
+        answer, upstream = await _call("GET", other, headers=bearer(STUDIO))
+        assert (answer.status_code, upstream.seen) == (404, []), other

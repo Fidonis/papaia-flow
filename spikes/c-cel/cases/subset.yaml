@@ -1,0 +1,105 @@
+# Own subset test set for M0 spike (c). NOT the official CEL conformance suite
+# (not available offline); expected values follow the CEL language definition.
+#
+# Each case: id, expr, optional data (merged over the default activation in
+# run_subset.py), and either `expect: <value>` or `error: true` (an error at
+# compile time or at evaluation time; the phase is reported, not judged).
+# Timestamps and durations are compared as strings: RFC 3339 UTC / "<n>s".
+
+# --- literals and arithmetic -----------------------------------------------
+- {id: lit-int, expr: "42", expect: 42}
+- {id: lit-neg, expr: "-7", expect: -7}
+- {id: lit-double, expr: "1.5", expect: 1.5}
+- {id: lit-string-single, expr: "'abc'", expect: abc}
+- {id: lit-string-double, expr: '"a''b"', expect: "a'b"}
+- {id: lit-string-escape, expr: "'a\\nb'", expect: "a\nb"}
+- {id: lit-bool, expr: "true", expect: true}
+- {id: lit-null, expr: "null", expect: null}
+- {id: lit-list, expr: "[1, 2, 3]", expect: [1, 2, 3]}
+- {id: lit-map, expr: "{'a': 1}", expect: {a: 1}}
+- {id: add-int, expr: "1 + 2 * 3", expect: 7}
+- {id: sub-int, expr: "10 - 4 - 3", expect: 3}
+- {id: div-trunc, expr: "-7 / 2", expect: -3}
+- {id: mod-sign, expr: "-7 % 2", expect: -1}
+- {id: div-zero, expr: "1 / 0", error: true}
+- {id: add-double, expr: "1.5 + 2.0", expect: 3.5}
+- {id: mixed-num, expr: "1 + 1.0", error: true}
+- {id: concat-string, expr: "'Re: ' + 'x'", expect: "Re: x"}
+- {id: concat-string-int, expr: "'x' + 1", error: true}
+- {id: concat-list, expr: "[1, 2] + [3]", expect: [1, 2, 3]}
+- {id: int-overflow, expr: "9223372036854775807 + 1", error: true}
+
+# --- comparison and logic ----------------------------------------------------
+- {id: eq-string, expr: "'spam' == 'spam'", expect: true}
+- {id: ne-int, expr: "1 != 2", expect: true}
+- {id: lt, expr: "1 < 2", expect: true}
+- {id: le, expr: "2 <= 2", expect: true}
+- {id: gt, expr: "3 > 2", expect: true}
+- {id: ge, expr: "1 >= 2", expect: false}
+- {id: lt-string, expr: "'a' < 'b'", expect: true}
+- {id: eq-list, expr: "[1, 2] == [1, 2]", expect: true}
+- {id: eq-map, expr: "{'a': 1} == {'a': 1}", expect: true}
+- {id: eq-null, expr: "trigger.data.ref == null", data: {trigger: {data: {ref: null}}}, expect: true}
+- {id: not, expr: "!false", expect: true}
+- {id: and, expr: "true && false", expect: false}
+- {id: or, expr: "false || true", expect: true}
+- {id: and-absorbs-error, expr: "false && (1 / 0 == 1)", expect: false}
+- {id: and-absorbs-error-right, expr: "(1 / 0 == 1) && false", expect: false}
+- {id: or-absorbs-error, expr: "true || (1 / 0 == 1)", expect: true}
+- {id: and-error, expr: "true && (1 / 0 == 1)", error: true}
+- {id: not-on-int, expr: "!1", error: true}
+
+# --- conditional -------------------------------------------------------------
+- {id: cond-true, expr: "true ? 'answered' : 'partial'", expect: answered}
+- {id: cond-false, expr: "1 > 2 ? 'a' : 'b'", expect: b}
+- {id: cond-lazy, expr: "true ? 1 : 1 / 0", expect: 1}
+- {id: cond-non-bool, expr: "1 ? 'a' : 'b'", error: true}
+
+# --- field selection, index, has, size, in -----------------------------------
+- {id: select, expr: "trigger.data.subject", expect: "Quote request"}
+- {id: select-deep, expr: "steps.locate.output.sources[0].access[0].target", expect: Wiki}
+- {id: select-missing, expr: "trigger.data.missing", error: true}
+- {id: index-list, expr: "steps.machine.output.rows[0].id", expect: 17}
+- {id: index-list-out-of-range, expr: "steps.machine.output.rows[5]", error: true}
+- {id: index-negative, expr: "steps.machine.output.rows[-1]", error: true}
+- {id: index-map, expr: "trigger.data['subject']", expect: "Quote request"}
+- {id: index-map-missing, expr: "trigger.data['nope']", error: true}
+- {id: has-present, expr: "has(steps.lookup.output)", expect: true}
+- {id: has-absent, expr: "has(trigger.data.missing)", expect: false}
+- {id: has-absent-parent, expr: "has(steps.unknown.output)", error: true}
+- {id: has-non-select, expr: "has(trigger)", error: true}
+- {id: size-list, expr: "size(steps.locate.output.sources)", expect: 1}
+- {id: size-list-gt, expr: "size(steps.locate.output.sources) > 0", expect: true}
+- {id: size-string, expr: "size('Pres')", expect: 4}
+- {id: size-string-unicode, expr: "size('ä€')", expect: 2}
+- {id: size-map, expr: "size({'a': 1, 'b': 2})", expect: 2}
+- {id: size-method, expr: "'abc'.size()", expect: 3}
+- {id: size-int, expr: "size(1)", error: true}
+- {id: in-list, expr: "'spam' in ['spam', 'offer']", expect: true}
+- {id: in-map, expr: "'subject' in trigger.data", expect: true}
+
+# --- strings -------------------------------------------------------------------
+- {id: starts-with, expr: "trigger.subject.startsWith('ns=2;')", expect: true}
+- {id: ends-with, expr: "trigger.subject.endsWith('.Alarm')", expect: true}
+- {id: contains, expr: "trigger.data.subject.contains('request')", expect: true}
+- {id: matches, expr: "trigger.subject.matches('^ns=2;s=Press[0-9]{1,2}\\\\.Alarm$')", expect: true}
+- {id: matches-no, expr: "'Press44x'.matches('^Press[0-9]{1,2}$')", expect: false}
+- {id: matches-bad-regex, expr: "'a'.matches('(')", error: true}
+- {id: string-of-int, expr: "string(12)", expect: "12"}
+- {id: string-of-bool, expr: "string(true)", expect: "true"}
+- {id: int-of-string, expr: "int('42')", expect: 42}
+- {id: int-of-bad-string, expr: "int('4x')", error: true}
+- {id: double-of-string, expr: "double('2.5')", expect: 2.5}
+
+# --- timestamps and durations (X1 rule) ----------------------------------------
+- {id: ts-parse, expr: "timestamp('2026-11-15T11:30:00Z')", expect: "2026-11-15T11:30:00Z"}
+- {id: dur-parse, expr: "duration('1h')", expect: "3600s"}
+- {id: ts-minus-dur, expr: "now - duration('1h')", expect: "2026-11-15T11:00:00Z"}
+- {id: ts-compare, expr: "timestamp(input.raised_at) > now - duration('1h')", expect: true}
+- {id: ts-compare-old, expr: "timestamp('2026-11-15T10:00:00Z') > now - duration('1h')", expect: false}
+- {id: ts-bad, expr: "timestamp('yesterday')", error: true}
+
+# --- parse errors -----------------------------------------------------------
+- {id: parse-unclosed, expr: "size(steps.locate.output.sources", error: true}
+- {id: parse-bad-token, expr: "trigger.data.value === true", error: true}
+- {id: parse-assign, expr: "x = 1", error: true}

@@ -1,0 +1,524 @@
+openapi: 3.1.0
+info:
+  title: papaia Flow provider contract, Flow side
+  version: v1alpha
+  summary: Endpoints that Flow offers to providers (part 1.7, AR-56, AR-62, AR-63).
+  description: |
+    Draft `v1alpha` of the provider contract (ADR 0008, ADR 0009). It is not
+    frozen; it becomes `v1` after the third-party build probe (AR-35, AR-59).
+
+    Served by `flow-ingress`; remote providers and edge devices reach it through
+    `flow-edge`. The list of endpoints is closed for v1.
+
+    Session protocol:
+
+    1. `POST /provider/v1/sessions` opens a session for one provider instance
+       and returns a session token.
+    2. `GET /provider/v1/subscriptions` is a long poll. Every call counts as a
+       heartbeat **when it arrives** and renews the leases of the instance. The
+       wait is at most the heartbeat interval. Three missed heartbeats mark the
+       instance as disturbed (GW-58).
+    3. Every subscription is leased to exactly one instance with an epoch.
+       `POST /provider/v1/events` carries subscription and epoch; a stale epoch
+       is answered with `rejected: stale_lease` for every event (AR-63).
+
+    Transport security (SE-91, ADR 0034): mTLS with a provider certificate of
+    the Flow CA (`<id>.provider.flow.internal`), and every request with a body
+    is signed after the Standard Webhooks profile (`webhook-id`,
+    `webhook-timestamp`, `webhook-signature` with `v1` HMAC-SHA256 or `v1a`
+    ed25519 over `<id>.<timestamp>.<body>`; window 300 s; an id is accepted
+    once in 24 h). Providers of trust level `external` sign only with `v1a`.
+    The session token identifies the instance inside that channel and must
+    belong to the provider of the certificate.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /provider/v1
+security:
+  - session: []
+paths:
+  /sessions:
+    post:
+      operationId: openSession
+      summary: Register a provider instance and open a session (AR-56, AR-59).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SessionRequest"}
+      responses:
+        "201":
+          description: Session opened.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Session"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+  /subscriptions:
+    get:
+      operationId: listSubscriptions
+      summary: Long poll for the subscriptions leased to this instance; heartbeat (AR-56, AR-63).
+      parameters:
+        - name: wait
+          in: query
+          description: Seconds to wait for a change; at most the heartbeat interval.
+          schema: {type: number, minimum: 0, maximum: 15}
+        - name: revision
+          in: query
+          description: Revision of the last answer; the call returns early when it changes.
+          schema: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: Current subscriptions of the instance.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SubscriptionList"}
+        "401": {$ref: "#/components/responses/Problem"}
+  /events:
+    post:
+      operationId: deliverEvents
+      summary: Deliver a batch of events with an optional position marker (AR-52 to AR-55).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Delivery"}
+      responses:
+        "200":
+          description: >-
+            Answer after durable storage (GW-55). One result per event, in the
+            order of the request.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DeliveryResult"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Backpressure"}
+  /answers:
+    get:
+      operationId: awaitAnswer
+      summary: Long poll for the answer a run gives to the caller of a webhook (ADR 0121).
+      description: |
+        Only for a subscription whose config declares `answer` with
+        `mode: step`, and only for an event of that subscription that Flow
+        accepted. The call returns when the run that the event started gave
+        its answer, when that run ended without one, or after the wait.
+        `answered` carries the answer (base64 body, status, media type and
+        allowed headers); every other state means: send the fallback of the
+        declaration. The same event id gets the same answer while it is kept.
+      parameters:
+        - name: subscription
+          in: query
+          required: true
+          schema: {type: string, maxLength: 200}
+        - name: event
+          in: query
+          required: true
+          description: Id of the delivered event.
+          schema: {type: string, maxLength: 256}
+        - name: wait
+          in: query
+          description: >-
+            Seconds to wait, bounded by `timeout_s` of the declaration and the
+            ceiling of the installation (GW-05).
+          schema: {type: number, minimum: 0, maximum: 30}
+      responses:
+        "200":
+          description: State of the answer.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnswerState"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /artifacts:
+    post:
+      operationId: uploadArtifact
+      summary: Upload a large payload before the delivery (AR-62).
+      parameters:
+        - name: subscription
+          in: query
+          schema: {type: string, maxLength: 128}
+        - name: execution
+          in: query
+          schema: {type: string, maxLength: 128}
+        - name: X-Flow-Checksum
+          in: header
+          required: true
+          schema: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, contentMediaType: application/octet-stream}
+      responses:
+        "201":
+          description: >-
+            Stored; the reference goes into `data` of an event or an action
+            answer. An event names its artifacts in `flowartifacts`
+            (claim-check, ADR 0090); Flow accepts it only when each one was
+            uploaded for that subscription and has not expired, and keeps them
+            from then on.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Artifact"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "413": {$ref: "#/components/responses/Problem"}
+  /artifacts/{ref}:
+    get:
+      operationId: fetchArtifact
+      summary: Fetch an input artifact with a short-lived token bound to the execution (AR-62).
+      description: >-
+        Flow puts the token into the artifact reference of the call (`token`).
+        It is bound to one artifact and one execution; flow-control issues it
+        only for artifacts of the same run (ADR 0096).
+      security:
+        - artifact: []
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: The artifact.
+          content:
+            application/octet-stream:
+              schema: {type: string, contentMediaType: application/octet-stream}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+  /actions:
+    get:
+      operationId: fetchActionJobs
+      summary: Back channel, long poll for action jobs (AR-61); later served by flow-edge.
+      security:
+        - session: []
+      parameters:
+        - name: max
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 1}
+        - name: wait
+          in: query
+          description: Seconds to wait for a job (long poll), at most 30.
+          schema: {type: number, minimum: 0, maximum: 30, default: 0}
+      responses:
+        "200":
+          description: >-
+            Jobs leased to this instance until the deadline of their call. A job
+            not answered by then is lost: `safe` and `idempotent` jobs are
+            assigned again, `at_most_once` goes to review.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items: {$ref: "#/components/schemas/ActionJob"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+  /actions/{id}/result:
+    post:
+      operationId: postActionResult
+      summary: Back channel, answer of an action job (AR-61); later served by flow-edge.
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "provider-side.v1alpha.yaml#/components/schemas/ActionAnswer"}
+      responses:
+        "204": {description: Accepted.}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409":
+          description: "`stale_lease`: the job is no longer leased to this instance."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Problem"}
+  /callbacks/{id}:
+    post:
+      operationId: postCallback
+      summary: Result of an asynchronous action with its one-time token (AR-57, P-29).
+      description: >-
+        The token is valid once and until the deadline of the step, and only for
+        the provider of the call (identity of the client certificate).
+      security:
+        - callback: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "provider-side.v1alpha.yaml#/components/schemas/ActionAnswer"}
+      responses:
+        "204": {description: Accepted.}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403":
+          description: "`wrong_provider`, `callback_expired`, `mtls_required`."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409":
+          description: "`callback_used`: the token was used."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Problem"}
+  /secret-redemptions:
+    post:
+      operationId: postSecretRedemption
+      summary: Redeem a secret reference of an action call or poll, or the lease of a subscription (SE-93, P-41).
+      description: >-
+        Only over mTLS with the provider certificate the reference is bound to.
+        The request is signed with the key of that certificate; the answer is
+        sealed to the ephemeral X25519 key of the request (X25519, HKDF-SHA256,
+        AES-256-GCM, bound to reference and provider). flow-ingress relays to
+        flow-control and never sees a value. A reference is spent by its first
+        redemption and expires after 30 s. A trigger provider with a standing
+        connection names its lease instead (`lease.<epoch>.<unix time>.<subscription>`,
+        ADR 0089) at every connection setup: answered only for the provider
+        holding that lease at that epoch, within 30 s of the time; the answer
+        also carries the name and settings of the trigger's connection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference, public_key, signature]
+              additionalProperties: false
+              properties:
+                reference:
+                  type: string
+                  pattern: "^([A-Za-z0-9_-]{43}|lease\\.[0-9]{1,19}\\.[0-9]{1,12}\\.[A-Za-z0-9._:-]{1,128})$"
+                public_key: {type: string, description: X25519 public key, base64.}
+                signature: {type: string, description: "ECDSA P-256/SHA-256 over context, reference and key, base64."}
+      responses:
+        "200":
+          description: The values, sealed to the provider.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sealed]
+                properties:
+                  connection:
+                    description: Name and settings of the connection (lease redemptions only).
+                    type: object
+                    properties:
+                      name: {type: string}
+                      config: {type: object}
+                  sealed:
+                    type: object
+                    required: [enc, nonce, ciphertext]
+                    properties:
+                      enc: {type: string}
+                      nonce: {type: string}
+                      ciphertext: {type: string}
+        "400": {$ref: "#/components/responses/Problem"}
+        "403":
+          description: >-
+            `invalid_request`, `unknown_or_spent`, `expired`, `wrong_provider`,
+            `connection`, `provider`, `no_secret`, `secret_unavailable`, `mtls_required`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      description: Session token from `POST /sessions`.
+    artifact:
+      type: http
+      scheme: bearer
+      description: Short-lived fetch token bound to one execution (AR-62).
+    callback:
+      type: http
+      scheme: bearer
+      description: One-time token bound to one step (P-29).
+  responses:
+    Problem:
+      description: Error with a machine-readable reason.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Problem"}
+    Backpressure:
+      description: Backlog or rate limit reached (GW-53, GW-54); retry after the given seconds.
+      headers:
+        Retry-After:
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 60}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Problem"}
+  schemas:
+    ActionJob:
+      type: object
+      required: [id, action, call]
+      additionalProperties: false
+      properties:
+        id: {type: string, maxLength: 128}
+        action: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$"}
+        call: {$ref: "provider-side.v1alpha.yaml#/components/schemas/ActionCall"}
+    Problem:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, maxLength: 64}
+        detail: {type: string, maxLength: 1024}
+    SessionRequest:
+      type: object
+      required: [provider, instance, manifest_digest, contract]
+      additionalProperties: false
+      properties:
+        provider: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$"}
+        instance: {type: string, pattern: "^[A-Za-z0-9._-]{1,128}$"}
+        manifest_digest: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+        contract:
+          description: Contract versions the instance speaks; Flow picks one.
+          type: array
+          minItems: 1
+          items: {type: string, maxLength: 16}
+    Session:
+      type: object
+      required: [session, token, contract, heartbeat_interval_s, lease_s]
+      properties:
+        session: {type: string}
+        token: {type: string, description: Bearer token of the session; shown once.}
+        contract: {const: v1alpha}
+        heartbeat_interval_s: {type: number}
+        lease_s: {type: number}
+    SubscriptionList:
+      type: object
+      required: [revision, heartbeat_interval_s, lease_s, subscriptions]
+      properties:
+        revision: {type: string}
+        heartbeat_interval_s: {type: number}
+        lease_s: {type: number}
+        subscriptions:
+          type: array
+          items: {$ref: "#/components/schemas/Subscription"}
+    Subscription:
+      type: object
+      required: [id, trigger, trigger_version, config, source, position, epoch, lease_until]
+      properties:
+        id: {type: string}
+        source:
+          description: The `source` every event of this subscription carries.
+          type: string
+        trigger: {type: string}
+        trigger_version: {type: integer}
+        config: {type: object}
+        position:
+          description: Last confirmed position marker, opaque to Flow (AR-54, GW-57).
+          type: [string, "null"]
+          maxLength: 4096
+        epoch: {type: integer, minimum: 1}
+        lease_until: {type: string, format: date-time}
+        connection:
+          description: >-
+            Name of the approved connection of the trigger (ADR 0089). Its
+            settings and secrets come from a lease redemption at
+            `/secret-redemptions`, at every connection setup of the provider.
+          type: string
+          pattern: "^[a-z][a-z0-9-]{0,62}$"
+    Delivery:
+      type: object
+      required: [subscription, epoch, events]
+      additionalProperties: false
+      properties:
+        subscription: {type: string, maxLength: 128}
+        epoch: {type: integer, minimum: 1}
+        events:
+          type: array
+          maxItems: 100
+          items: {$ref: "event.v1alpha.schema.json"}
+        position:
+          description: >-
+            New position marker, stored atomically with the accepted events
+            (AR-54). Sent only with the last batch of a page.
+          type: string
+          maxLength: 4096
+    DeliveryResult:
+      type: object
+      required: [results, position_stored]
+      properties:
+        results:
+          type: array
+          items: {$ref: "#/components/schemas/EventResult"}
+        position_stored: {type: boolean}
+    EventResult:
+      type: object
+      required: [id, status]
+      properties:
+        id: {type: string}
+        status: {enum: [accepted, duplicate, rejected]}
+        reason:
+          enum:
+            - stale_lease
+            - invalid_event
+            - too_large
+            - wrong_source
+            - dropped_overflow
+            - unknown_artifact
+        sequence:
+          description: Number of the event within its subscription, in order of acceptance.
+          type: integer
+    AnswerState:
+      type: object
+      required: [state]
+      properties:
+        state:
+          description: >-
+            `answered`: the run gave its answer. `ended`: the run ended, or no
+            run started, without an answer. `pending`: no answer within the
+            wait. `busy`: too many callers wait already. `none`: the
+            subscription waits for no answer.
+          enum: [answered, ended, pending, busy, none]
+        answer:
+          type: object
+          required: [status, media_type, headers, body]
+          properties:
+            status: {enum: [200, 201, 202, 204, 400, 404, 409, 422]}
+            media_type: {enum: [application/json, text/plain]}
+            headers:
+              type: object
+              propertyNames: {enum: [content-language, etag, last-modified, retry-after]}
+              additionalProperties: {type: string, maxLength: 200}
+            body: {type: string, contentEncoding: base64}
+    Artifact:
+      type: object
+      required: [ref, size, sha256, media_type, expires_at]
+      properties:
+        ref: {type: string}
+        size: {type: integer}
+        sha256: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+        media_type: {type: string}
+        expires_at:
+          description: An artifact no event or answer refers to is deleted after this time.
+          type: string
+          format: date-time

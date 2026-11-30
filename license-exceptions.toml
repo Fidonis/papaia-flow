@@ -1,0 +1,21 @@
+# License exceptions of papaia Flow for `papaia-kit licenses check`
+# (make check-licenses, npm lock files; PLT-40).
+#
+# The Python environments are checked by scripts/check_licenses.py against
+# license-allowlist.toml; the npm lock files are checked by the kit against
+# the shared policy of the platform. An exception lets one package version
+# pass in one scope although its license class needs an exception there:
+#
+#   [[exception]]
+#   package = "<name>"           # as in the lock file
+#   version = "<exact version>"  # a new version needs a new entry
+#   license = "<SPDX expression>"
+#   scope = "runtime"            # runtime | build | test | service
+#   reason = "<why no permissive alternative fits; how it stays unmodified>"
+#   adr = "<ADR number in this repository>"
+#   expires = 2027-06-30
+#   approved_by = "<role that countersigned>"
+#
+# No exception is needed today.
+
+version = 1

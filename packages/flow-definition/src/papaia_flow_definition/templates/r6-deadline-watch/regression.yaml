@@ -1,0 +1,50 @@
+format: flow.regression/1
+# The clock is virtual: both waits elapse at once.
+cases:
+  - name: a case closed before the reminder ends the run quietly
+    trigger: filed
+    started_at: "2026-11-16T08:00:00Z"
+    event:
+      id: deadline-0001
+      data: {case_id: CASE-17, deadline: "2026-12-01T12:00:00Z"}
+    results:
+      early: {output: {state: closed}}
+    expect:
+      steps: [before, early]
+      outcome: succeeded
+      output: {outcome: succeeded}
+  - name: an open case is reminded and closed by the deadline
+    trigger: filed
+    started_at: "2026-11-16T08:00:00Z"
+    event:
+      id: deadline-0002
+      data: {case_id: CASE-18, deadline: "2026-12-01T12:00:00Z"}
+    results:
+      early: {output: {state: open}}
+      remind: {output: {}}
+      final: {output: {state: closed}}
+    expect:
+      steps: [before, early, remind, due, final]
+      outcome: succeeded
+  - name: a case still open at the deadline is escalated and the run fails
+    trigger: filed
+    started_at: "2026-11-16T08:00:00Z"
+    event:
+      id: deadline-0003
+      data: {case_id: CASE-19, deadline: "2026-12-01T12:00:00Z"}
+    results:
+      early: {output: {state: open}}
+      remind: {output: {}}
+      final: {output: {state: open}}
+      escalate: {output: {}}
+      mark: {output: {}}
+    expect:
+      steps: [before, early, remind, due, final, escalate, mark]
+      outcome: failed
+  - name: a deadline in the past starts no run
+    trigger: filed
+    started_at: "2026-11-16T08:00:00Z"
+    event:
+      id: deadline-0004
+      data: {case_id: CASE-20, deadline: "2026-11-01T12:00:00Z"}
+    expect: {started: false}

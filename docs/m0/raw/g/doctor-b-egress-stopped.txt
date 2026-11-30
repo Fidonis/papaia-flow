@@ -1,0 +1,4 @@
+ERROR egress: flow-egress is not running: no enforced exit
+OK    provider alpha (platform): egress enforced
+OK    provider beta (platform): egress enforced
+exit=1

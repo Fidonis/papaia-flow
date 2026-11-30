@@ -1,0 +1,107 @@
+{
+  "measured_at": "2026-11-16T23:29:56Z",
+  "host": {
+    "machine": "arm64",
+    "system": "macOS-26.3-arm64-arm-64bit"
+  },
+  "parameters": {
+    "items": 10000,
+    "every": 500,
+    "checkpoint": true
+  },
+  "decisions": 10001,
+  "recorded_steps": 10000,
+  "total_planning_s": 24.311,
+  "last_decision_s": 2.3e-05,
+  "worst_decision_s": 0.006869,
+  "samples": [
+    {
+      "history": 0,
+      "seconds": 0.006869
+    },
+    {
+      "history": 500,
+      "seconds": 0.002444
+    },
+    {
+      "history": 1000,
+      "seconds": 0.002416
+    },
+    {
+      "history": 1500,
+      "seconds": 0.00241
+    },
+    {
+      "history": 2000,
+      "seconds": 0.002543
+    },
+    {
+      "history": 2500,
+      "seconds": 0.002385
+    },
+    {
+      "history": 3000,
+      "seconds": 0.002385
+    },
+    {
+      "history": 3500,
+      "seconds": 0.002356
+    },
+    {
+      "history": 4000,
+      "seconds": 0.002403
+    },
+    {
+      "history": 4500,
+      "seconds": 0.002403
+    },
+    {
+      "history": 5000,
+      "seconds": 0.002469
+    },
+    {
+      "history": 5500,
+      "seconds": 0.002488
+    },
+    {
+      "history": 6000,
+      "seconds": 0.002463
+    },
+    {
+      "history": 6500,
+      "seconds": 0.002441
+    },
+    {
+      "history": 7000,
+      "seconds": 0.002368
+    },
+    {
+      "history": 7500,
+      "seconds": 0.002399
+    },
+    {
+      "history": 8000,
+      "seconds": 0.002356
+    },
+    {
+      "history": 8500,
+      "seconds": 0.002387
+    },
+    {
+      "history": 9000,
+      "seconds": 0.002408
+    },
+    {
+      "history": 9500,
+      "seconds": 0.002387
+    },
+    {
+      "history": 10000,
+      "seconds": 2.3e-05
+    },
+    {
+      "history": 10000,
+      "seconds": 2.3e-05
+    }
+  ]
+}

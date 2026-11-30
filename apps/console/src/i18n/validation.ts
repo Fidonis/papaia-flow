@@ -1,0 +1,50 @@
+// Plain texts of the codes of the definition check (FL-04 no. 12, FL-11):
+// part 1 (what is wrong), the consequence sentence from the kit's closed list
+// and part 2 (what to do) of pattern 8. `make lint` compares the codes with
+// the list flow-definition exports (FLO-05-A4).
+import type { Language } from "@papaia/kit";
+import { text } from "./index";
+import de from "./validation.de.json";
+import en from "./validation.en.json";
+
+interface Entry {
+  readonly what: string;
+  readonly consequence: string;
+  readonly todo: string;
+}
+
+interface Catalogue {
+  readonly consequences: Readonly<Record<string, string>>;
+  readonly codes: Readonly<Record<string, Entry>>;
+}
+
+const CATALOGUES: Readonly<Record<Language, Catalogue>> = { de, en };
+
+export interface Message {
+  readonly what: string;
+  readonly consequence: string;
+  readonly todo: string;
+}
+
+function fill(template: string, values: Readonly<Record<string, string>>): string {
+  return template.replace(/\{([a-z]+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
+/** The message of a check code; a code without text gets the general one. */
+export function validationMessage(lang: Language, code: string, values: Readonly<Record<string, string>>): Message {
+  const catalogue = CATALOGUES[lang];
+  const all = { contact: text(lang, "validation.contact"), ...values };
+  const entry = Object.prototype.hasOwnProperty.call(catalogue.codes, code) ? catalogue.codes[code] : undefined;
+  if (entry === undefined) {
+    return {
+      what: text(lang, "validation.unknown"),
+      consequence: catalogue.consequences.submit_blocked ?? "",
+      todo: text(lang, "validation.unknownTodo"),
+    };
+  }
+  return {
+    what: fill(entry.what, all),
+    consequence: catalogue.consequences[entry.consequence] ?? "",
+    todo: fill(entry.todo, all),
+  };
+}

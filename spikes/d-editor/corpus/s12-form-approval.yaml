@@ -1,0 +1,30 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s12-form-approval, folder: demo}
+spec:
+  triggers:
+    - id: form
+      type: form@1 # manual start with a form
+      form:
+        schema:
+          type: object
+          required: [amount]
+          properties:
+            amount: {type: number, minimum: 0} # euros
+            reason: {type: string}
+  steps:
+    - id: ok
+      type: approval@1
+      title: "Approve ${trigger.data.amount} EUR"
+      assignees: {roles: [controller]}
+      outcomes: [approved, rejected]
+      escalation:
+        - {after: 4bh, remind: assignees} # reminder
+        - {after: 1bd, then: cancel}
+    - id: notify
+      type: notify@1
+      when: "${steps.ok.output.decision == 'approved'}"
+      to: {person: "${run.started_by}"}
+      text: "Approved"
+...
+# comment after the document end marker

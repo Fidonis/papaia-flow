@@ -1,0 +1,22 @@
+{
+  "status": 403,
+  "headers": {
+    "content-type": "application/json",
+    "x-papaia-error-code": "class_exceeded",
+    "x-papaia-correlation-id": "0193f0a2-7c1e-7d40-9b3a-5e2f6a7b8c9d"
+  },
+  "body": {
+    "error": {
+      "message": "{'error': {'code': 'class_exceeded', 'message': 'Die Datenklasse der Anfrage liegt über der Klasse der Modell-Route. The data class of the request is above the class of the model route.'}}",
+      "type": "None",
+      "param": "None",
+      "code": "403",
+      "provider_specific_fields": {
+        "error": {
+          "code": "class_exceeded",
+          "message": "Die Datenklasse der Anfrage liegt über der Klasse der Modell-Route. The data class of the request is above the class of the model route."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,135 @@
+# Spike (g): egress enforcement on Compose. Throw-away (spikes/README.md).
+#
+# outside       non-internal network that stands in for the internet and the
+#               customer networks (all target stand-ins live here)
+# flow-p-alpha  internal network of provider alpha (only alpha and flow-egress)
+# flow-p-beta   internal network of provider beta (only beta and flow-egress)
+# flow-p-gamma  profile "misconfig": provider gamma (trust external) that is
+#               additionally attached to "outside" — doctor must refuse it
+name: flow-spike-g
+
+x-tools: &tools
+  image: flow-spike-g-tools:dev
+  build:
+    context: .
+    dockerfile: image/Dockerfile
+  restart: unless-stopped
+
+x-provider: &provider
+  <<: *tools
+  # Same hardening as the provider template in part 2.3.2.
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  command: ["python", "-m", "http.server", "8022", "--bind", "0.0.0.0"]
+
+services:
+  flow-egress:
+    <<: *tools
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    command:
+      - sh
+      - -c
+      - python gen_targets.py manifests /tmp/egress.json >/dev/null && exec python flow_egress.py /tmp/egress.json
+    networks:
+      outside: {ipv4_address: 10.231.10.10}
+      flow-p-alpha: {ipv4_address: 10.231.11.10}
+      flow-p-beta: {ipv4_address: 10.231.12.10}
+
+  provider-alpha:
+    <<: *provider
+    labels:
+      de.fidonis.flow.provider: alpha
+      de.fidonis.flow.trust: platform
+    networks:
+      flow-p-alpha: {ipv4_address: 10.231.11.21}
+
+  provider-beta:
+    <<: *provider
+    labels:
+      de.fidonis.flow.provider: beta
+      de.fidonis.flow.trust: platform
+    networks:
+      flow-p-beta: {ipv4_address: 10.231.12.21}
+
+  provider-gamma:
+    <<: *provider
+    profiles: [misconfig]
+    labels:
+      de.fidonis.flow.provider: gamma
+      de.fidonis.flow.trust: external
+    networks:
+      flow-p-gamma: {ipv4_address: 10.231.13.21}
+      outside: {}
+
+  # A service on the Docker host itself, listening on all interfaces of the
+  # host network namespace (inside the Docker Desktop VM on the reference host).
+  # Tests whether a provider reaches the host through its network's gateway.
+  host-service:
+    <<: *tools
+    network_mode: host
+    command: ["python", "host_service.py"]
+
+  # --- stand-ins for targets outside the deployment ------------------------
+  web-standin:
+    <<: *tools
+    command: ["python", "web_standin.py"]
+    # Published on loopback only, to test the host.docker.internal bypass.
+    ports: ["127.0.0.1:56601:8080"]
+    networks:
+      outside: {ipv4_address: 10.231.10.20}
+
+  pg-standin:
+    image: postgres:18.3
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: spike
+      POSTGRES_PASSWORD: spike-only
+      POSTGRES_DB: spike
+    networks: [outside]
+
+  smb-standin:
+    <<: *tools
+    command: ["smbd", "--foreground", "--no-process-group", "--debug-stdout"]
+    networks: [outside]
+
+  sftp-standin:
+    <<: *tools
+    command: ["/usr/sbin/sshd", "-D", "-e"]
+    networks: [outside]
+
+  mqtt-standin:
+    <<: *tools
+    command: ["mosquitto", "-c", "/etc/mosquitto/spike.conf"]
+    networks: [outside]
+
+  modbus-standin:
+    <<: *tools
+    command: ["python", "modbus_server.py"]
+    networks: [outside]
+
+  imap-standin:
+    <<: *tools
+    command: ["python", "imap_standin.py"]
+    networks: [outside]
+
+networks:
+  outside:
+    ipam:
+      config: [{subnet: 10.231.10.0/24}]
+  flow-p-alpha:
+    internal: true
+    ipam:
+      config: [{subnet: 10.231.11.0/24}]
+  flow-p-beta:
+    internal: true
+    ipam:
+      config: [{subnet: 10.231.12.0/24}]
+  flow-p-gamma:
+    internal: true
+    ipam:
+      config: [{subnet: 10.231.13.0/24}]

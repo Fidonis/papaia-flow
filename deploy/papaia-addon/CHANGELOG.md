@@ -1,0 +1,243 @@
+# Changelog
+
+All notable changes to the papaia Flow add-on bundle.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-26
+
+The first release of the bundle: Flow installed as an add-on of the papaia
+platform, with its own database, egress, providers, metrics and maintenance
+actions (`idp-setup`, `doctor`, `smoke`, backup and restore through the core).
+
+### Added
+
+- The smoke test ships with the bundle as the maintenance action `smoke`
+  (`papaia-ctl addon run papaia-flow smoke`, service `flow-smoke`, fixed
+  arguments; FLO-20, FLO-44-A1): the list of `./flowctl smoke` against the
+  addresses of the stack, with the same titles, protocol line and exit code.
+  The installer asks for three check accounts of the platform realm
+  (`PAPAIA_FLOW_CHECK_ACCOUNTS`); flow-api and flow-control take them as
+  `FLOW_CHECK_ACCOUNTS`, so the directory reconciliation gives them the check
+  grant only. Their passwords lie in `check/accounts` of the add-on's
+  configuration folder (uid 10002, 0600), mounted read-only into the action
+  only. flow-pki-init writes the action's own directory `smoke` (trust of
+  flow-api, public anchor key, database password for the read-only check of
+  the chain). The bundle smoke of CI runs the action with throw-away accounts
+  and once more with the database stopped. README section "Rauchtest".
+
+- The manifest declares the sign-in addresses of `flow-console` and
+  `flow-engine` under `client_addresses` and requires contract generation
+  18 (`requires.addon_api: [18]`): the core's realm sync sets them on the
+  host of `integration.nginx`, including the callback of the silent sign-in
+  of a test run, `/auth/test-run/callback` (ADR 0179). Nobody enters an
+  address in the realm any more.
+
+- flow-api takes the decision clients of the manifest
+  (`decision_clients: [flow-console]`) as `FLOW_DECISION_CLIENTS` and
+  refuses a decision of any other client except the module clients the
+  relay contract names for a decision route (FLO-30-A6). The value is fixed
+  in the compose file; no setting of the installation widens it.
+
+- One base for Flow's fixed networks (OPS-22, PLT-65-A6): every fixed
+  subnet, fixed address and proxy address of the compose file and of
+  `integration/papaia-flow/egress.json` derives from
+  `PAPAIA_FLOW_SUBNET_BASE` (first two octets of a private /16, default
+  `10.231`, so an installation that does not set it keeps its addresses).
+  The installer asks for it with a pattern that accepts private /16 ranges
+  only; flow-egress resolves `{subnet_base}` from `FLOW_EGRESS_SUBNET_BASE`
+  and does not start without a valid base. A copy of the bundle with other
+  subnets no longer fails with `could not bind` in flow-egress.
+  `make check-bundle` refuses a literal private address and a reference to
+  the base with another default; `flow-provider-networks --subnet-base`
+  checks provider subnets against the networks of that base.
+- The console (ADR 0147): flow-api gets the client key of `flow-console`
+  (`FLOW_CONSOLE_CLIENT_KEY`, made once by flow-pki-init in flow-api's own
+  directory) and serves the console of the image at `FLOW_HOST`. The
+  manifest declares the public key under `client_keys`
+  (`keys/flow-console.jwks.json`). The way in passes the console's pages,
+  `/auth/` (10 requests per second per client address, burst 20) and
+  `/assets/`; probes, metrics and other `/.well-known/` addresses stay closed.
+- `decision_clients: [flow-console]` in the manifest and in the realm setup
+  outside the stack (SE-48 b, ADR 0147): the console asks for
+  `flow:approval.decide` for one decision at a time. flow-pki-init hands the
+  public key of `flow-console` to flow-control's directory for that setup.
+
+### Changed
+
+- `flow-module-relay` and the network `${PAPAIA_PROJECT}-papaia-flow-modules`
+  run whenever Flow runs; the profile `flow-modules` is gone (ADR 0173).
+  The catalog entry `flow.runs` names an address that resolves in a default
+  install, and a consuming module joins the network through the core key
+  `networks.join_addons[].network` instead of a hand-made external network.
+  The relay stays Flow's only member of the network; routes and callers are
+  unchanged.
+
+- `PAPAIA_FLOW_CONNECTIONS_CLIENT_SECRET` has a question in the manifest
+  (empty while `PAPAIA_FLOW_CONNECTIONS_URL` is empty): the installer
+  asked for it without a label. The bundle check fails on any `CHANGE_ME` of
+  `.env.example` without a question.
+- The smoke test answers the installer's questions from the manifest
+  (`env_prompts`) instead of a fixed list and names any question it cannot
+  answer; it runs on every pull request and every push to a milestone branch.
+
+- The notification preference of the core reaches Flow in the stack
+  (FL-25, FLO-38, PLT-84): `prefs` is attached, the link `flow-prefs-link`
+  on the internal network `flow-prefs` is flow-control's only way there, and
+  `FLOW_PREFS_URL` defaults to `http://prefs:8080` without a question (empty
+  switches it off for a core without the profile `me`). The manifest
+  declares the service account `svc-flow-notify` (role `prefs-read`,
+  audience `papaia-prefs`, effect `read`); the core's realm sync creates it
+  and `flow-pki-init` copies its key apart from the workflow identities. New
+  installer questions `PAPAIA_FLOW_NOTIFY_OWNER` and
+  `PAPAIA_FLOW_NOTIFY_DEPUTY`.
+- Installation through the core installer without manual steps (FLO-44,
+  FLO-49): `integration.nginx` is the ingress list of generation 12 (host key
+  `flow` to `flow-api:8080`); the core creates the proxy host. The fragment
+  `integration/infra/nginx/papaia-flow.conf` is removed.
+- flow-api opens the way in for the core's proxy on `FLOW_API_EDGE_PORT`
+  (8080): only `/api/`, `/mcp/` and security.txt pass. Plain HTTP in
+  `standard`, as the core's proxy forwards add-on ingress, also with
+  `PAPAIA_PKI_DIR` set; TLS of the suite PKI under `kritis` only, required
+  there. The manifest requests a server certificate for `flow-api`.
+- New catalog entry `flow.console` (kind `ui`) with the roles `flow-member`,
+  `flow-author`, `flow-reviewer`, `flow-admin`; new installer question
+  `FLOW_HOST` for its public address.
+- The action `idp-setup` and the service `flow-idp-setup` are removed: in the
+  stack the realm sync of the core owns the realm. No action reads a realm
+  administration token from the host any more.
+- The action `doctor` runs `flow-doctor --bundle`: catalog entry, roles,
+  realm scope `aud-flow` and halt folder, without any credential.
+
+- flow-control reads the platform catalog of the core
+  (`$PAPAIA_CONFIG_DIR/platform`, read-only, `FLOW_PLATFORM_CATALOG`) as
+  the one source of what other add-ons offer to flows (ADR 0136). The
+  directory `integration/papaia-flow/addons`, its mount and the variable
+  `PAPAIA_FLOW_ADDON_DIR` are removed; copied manifests are no longer read.
+- The manifest requires contract generation 12 (`requires.addon_api: [12]`,
+  core 1.10.0 or later) and names the meaning of every generation it uses;
+  the undecided marker for the knowledge map is gone (ADR 0130).
+- The offer `flow.runs` under `exposes:` is an entry of kind `rest` with the
+  operations `start_run`, `send_signal` and `list_tasks`, address
+  `flow-module-relay:8080`, audience `flow`, persons only. The fields of the
+  earlier kind `flow_provider` (`url`, `auth`, `token_exchange`, `max_class`,
+  `data_owner_group`, `consumable`) are removed.
+- flow-egress has no route out of its own any more (ADR 0131): its outside
+  network is the internal network `${PAPAIA_PROJECT}-papaia-flow-egress`,
+  declared as `networks.egress` with an empty allow list, and every tunnel
+  goes through the exit of the platform (`egress-papaia-flow:3128`).
+  Uses add-on API generation 7 (`networks.egress`). Outside targets of approved connections
+  and of the SIEM export must be added to `networks.egress.allow`.
+- flow-control and flow-egress mount `$PAPAIA_CONFIG_DIR/security`
+  read-only and refuse the protected hosts of the platform
+  (`protected-hosts.yaml`); an unreadable list closes every outbound
+  connection.
+- Every image is pinned by version and digest (`name:version@sha256:...`) in
+  `docker-compose.yml` and `.env.example`; a mirror keeps the version and the
+  digest. PostgreSQL 18.7 (was 18.3) and socat 1.8.1.3 (was 1.8.0.3) replace
+  images with known critical findings; both are patch updates.
+- `flow-db` uses PostgreSQL 18.7 at the digest upstream rebuilt with the
+  Kerberos and zlib fixes (`PAPAIA_FLOW_POSTGRES_IMAGE`, same version, new
+  digest); an installation that sets the variable itself takes the new pin
+  from `.env.example`.
+- `PAPAIA_FLOW_POSTGRES_IMAGE` names the digest the tag `postgres:18.7` names
+  now; upstream rebuilt only its linux/riscv64 image, so the images of
+  linux/amd64 and linux/arm64 are unchanged.
+- The bundle mounts nothing of the backup target and no longer asks for
+  `PAPAIA_BACKUP_DIR` (core 1.10.0 refuses an add-on that does; ADR 0182).
+  The core binds the journal `erasure-journal/papaia-flow.jsonl` into
+  `flow-lifecycle` and `flow-api`. `flow-lifecycle` now runs all the time
+  as the journal service, as the account of `PAPAIA_FLOW_JOURNAL_UID`
+  (asked at install, taken from `UID` of the core's `.env`), with the new
+  volume `flow-journal` (never backed up); flow-control starts after it.
+  `post-restore` runs in `flow-post-restore`.
+- The manifest declares the MCP surface `use` as the catalog entry
+  `flow.use` (kind `mcp`, audience `flow`): the core derives the chat's
+  tool server `flow` from it, and the knowledge source names that server
+  and its operation `find_workflows`, which core 1.10.0 requires.
+- The variables of the connection registry follow its name in core 1.10.0,
+  `papaia-connect`: `PAPAIA_FLOW_CONNECT_URL`, `PAPAIA_FLOW_CONNECT_CLIENT_ID`,
+  `PAPAIA_FLOW_CONNECT_CLIENT_SECRET`, `PAPAIA_FLOW_CONNECT_ALLOW_PLAINTEXT`,
+  `PAPAIA_FLOW_CONNECT_CA_FILE`, `PAPAIA_FLOW_CONNECT_CLIENT_CERT` and
+  `PAPAIA_FLOW_CONNECT_CLIENT_KEY` (were `PAPAIA_FLOW_CONNECTIONS_*`);
+  flow-pki-init writes the client secret to `control/connect-client.secret`.
+  The manifest attaches no `connect`: flow-control joins no shared network
+  and the bundle has no link container to the registry yet (ADR 0108).
+
+### Added
+
+- `PAPAIA_MODE` (ADR 0132): `suite` in the papaia stack. Flow then writes its
+  audit rows to the audit of the platform and has no route that reads them;
+  flow-control then needs `PAPAIA_PKI_DIR`.
+
+- Halt of the whole platform (ADR 0134): flow-control and flow-worker mount
+  `$PAPAIA_CONFIG_DIR/state` read-only at `/run/papaia-halt` and read
+  `halt.json` there (`FLOW_HALT_DIR`). The folder must exist (the core
+  creates it); the bundle does not create it and does not start without it.
+
+- Section `personal_settings:` in the manifest (ADR 0124): groups
+  notifications and deputies of a person for the settings area.
+- Requires add-on API generation 4 and attaches `me-web`; `flow-pki-init`
+  writes the public trust bundle of flow-api to
+  `$PAPAIA_CONFIG_DIR/personal-settings/module-ca/papaia-flow.pem`.
+
+- Profile `flow-notice` (ADR 0120): `provider-http` for notification
+  channels with an approved internal target and the relay `flow-notice-out`
+  to one receiver on the shared network, for example the assistant module;
+  settings `PAPAIA_FLOW_NOTICE_UPSTREAM`, `_PORT`, `_NAME`, `_TARGETS`,
+  `_CA`; alert `FlowNotificationSignatureRefused`. The provider has no leg
+  of flow-egress.
+- `flow-prometheus` (Prometheus v3.16.0, as pinned by the platform): reads
+  `/metrics` of every Flow process over a metrics network of its own with a
+  token per process, keeps 15 days and evaluates the SLO rules; each alert
+  links to its runbook (ADR 0081).
+- flow-prometheus also scrapes the providers `files` and `schedule` on their
+  one network, with a token each, without redirects and with bounds
+  (ADR 0098).
+- SIEM export in the bundle: `PAPAIA_FLOW_SIEM_TARGET` and files in
+  `siem/` of the configuration directory; flow-control reaches only the
+  channel `siem` of flow-egress over the new internal network `flow-siem-out`
+  (ADR 0098).
+- OTLP span export of every process and provider, off until
+  `PAPAIA_FLOW_OTLP_ENDPOINT` is set; no collector in the bundle (ADR 0098).
+- Federated governance events delivered into the volume
+  `${PAPAIA_PROJECT}-papaia-flow-federation`; action `federation-key` prints
+  the public key for the receiver (ADR 0099).
+
+### Changed
+
+- `idp-setup` (ADR 0129): `flow` is bearer-only, `flow-engine` holds
+  flow-control's IdP key and exchanges, no client policy is created and the
+  retired `flow-downscope` and scope `flow` are removed; no foreign client
+  is changed (`exchange_clients` is gone): while a client of another module
+  still holds the scope `flow`, the scope stays and the action names the
+  client (exit 1). On a core with the realm sync the action refuses to run
+  and the core creates Flow's clients.
+
+- `PAPAIA_FLOW_ANSWER_COMPUTED` is empty by default: computed answers to
+  webhook callers are on under `standard` and off under `kritis` (ADR 0121,
+  amended).
+
+- `PAPAIA_FLOW_INSTALLATION_ID` is required (ADR 0099).
+
+### Security
+
+- flow-worker names the data class of the run in every request to the model
+  gateway (`x-papaia-data-class`), so runs below the class Flow declares for
+  an alias pass the gateway's class check; its refusals end the step with a
+  named error (`FLOW-MODEL-CLASS`, `FLOW-MODEL-CLASS-INVALID`,
+  `FLOW-MODEL-ROUTE-CLASS-UNKNOWN`) (FLO-45-A8, PLT-06-A3, ADR 0155).
+- flow-api and flow-control read the model routes of the platform catalog
+  again before every release check and claim, so a class lowered for an
+  alias applies without a restart; a missing or invalid catalog leaves no
+  route of the earlier version (FLO-45-A8, ADR 0155).
+
+### Added
+
+- First bundle: flow-control, flow-api, flow-ingress, worker, poller, egress,
+  the files and schedule providers and PostgreSQL 18.3, hardened, without
+  published ports (ADR 0074).
+- Link container to the core's Keycloak, so flow-control never joins the
+  shared network.
+- Actions `idp-setup` and `doctor`; knowledge-map entry `papaia-flow.workflows`
+  answered by `find_workflows`; LibreChat fragment for the MCP surface "use".

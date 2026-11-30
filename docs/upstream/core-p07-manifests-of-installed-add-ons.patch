@@ -1,0 +1,946 @@
+diff --git a/README.md b/README.md
+index 39bb7e6..3fbf649 100644
+--- a/README.md
++++ b/README.md
+@@ -535,7 +535,8 @@ rather than recreated.
+ ### `addon`
+ 
+ ```bash
+-tools/papaia-ctl addon install   <name> --path=PATH [--version=VER] [--force] [--config-dir=PATH]
++tools/papaia-ctl addon install   <name> --path=PATH [--version=VER] [--force] [--config-dir=PATH] \
++  [--approve-flow-link] [--flow-token-file=PATH]
+ tools/papaia-ctl addon start     <name> [--force] [--config-dir=PATH]
+ tools/papaia-ctl addon stop      <name> [--clean-up] [--config-dir=PATH]
+ tools/papaia-ctl addon remove    <name> [--config-dir=PATH]
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 1af6451..e4fbdd5 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -319,13 +319,33 @@ applies to the manifest (name, version, path) apply to it too.
+   keeps working (readers ignore unknown manifest keys). No `addon_api` step
+   is needed; an add-on with the section still installs on a core without
+   papaia Flow.
+-- **A declaration is a proposal.** Flow reads the section from the add-on
+-  directory it is given read-only (`FLOW_ADDON_DIR`). Nothing in it takes
+-  effect until a second person approved it in Flow; a changed section is a
+-  new proposal while the approved one stays in force.
+-- **Removal.** When the add-on is uninstalled its link in Flow is suspended
+-  and, after a grace time, retired. `papaia-ctl addon uninstall` should name
+-  the workflows Flow lists as affected before it goes on.
++- **The core keeps the manifests.** `papaia-ctl addon install` and `addon
++  start` copy the add-on's `papaia-app.yaml` and the files below
++  `integration/flow/` (regular files only) to
++  `$PAPAIA_CONFIG_DIR/addon-manifests/<name>/`; nothing else, no `.env`, no
++  compose file. `addon remove` and `addon uninstall` delete the copy. Flow
++  mounts that directory read-only (`PAPAIA_FLOW_ADDON_DIR`) and never sees
++  an add-on's secrets.
++- **A declaration is a proposal.** Flow reads the section from that
++  directory. Nothing in it takes effect until it is approved in Flow; a
++  changed section is a new proposal while the approved one stays in force.
++- **Approval at install.** When papaia Flow is installed, `addon install`
++  waits until Flow shows the proposal of this version, prints what the link
++  may do (events, actions with identity, effect, data class and address) and
++  asks for a confirmation (`--approve-flow-link` without a terminal). It then
++  asks Flow to approve exactly that declaration (its digest and the add-on
++  version) with the person token of the installing Flow administrator
++  (`--flow-token-file=PATH` or `PAPAIA_FLOW_TOKEN`; the token is passed in
++  the environment of `docker exec`, never as an argument). Flow decides by
++  its own policy whether one administrator may approve: under the security
++  profile `standard` up to a data class ceiling and without actions that
++  leave the installation; under `kritis` never. Otherwise the declaration
++  stays a proposal for a second person, and the install reports why. Without
++  Flow, without a token, or when Flow is not reachable, the install still
++  completes and prints how to approve later. An upgrade (`addon install` of
++  an installed add-on) with a changed section is decided the same way again.
++- **Removal.** When the add-on is removed or uninstalled its link in Flow is
++  suspended and, after a grace time, retired.
+ - **Paths** in the section (`data_schema`) are relative to the add-on
+   directory and stay inside it.
+ - **Secrets never appear in it.** The signing secret of the receiver and the
+@@ -488,7 +508,7 @@ No Core changes required.
+ | `papaia-ctl keycloak-role-sync` | Reconcile the bundled Keycloak's realm roles, composites and protocol mappers against the rendered realm template, and grant `papaia-admin` to every holder of the legacy `admin` role. Runs on every `start`; no-op with an external OIDC provider |
+ | `papaia-ctl status [--json] [--profiles=LIST] [--addons]` | Read-only. Match the services the Compose files declare for the active profiles against the containers Docker reports, per `de.fidonis.module` and per profile. A declared service without a container is `missing` ("not deployed"); an unreachable Docker daemon is reported as such, not as an outage. |
+ | `papaia-ctl doctor [--json] [--skip=CHECK[,CHECK]]` | Read-only preflight and diagnostics: Docker/Compose version, disk space, what Docker's data takes (`docker_usage`, a report that never `warn`s or `fail`s), memory, CPU load, GPU (for a LocalAI GPU variant), published ports, DNS, clock synchronization, certificate expiry, the mail relay and its mail server (`smtp`, only while the `smtp` profile is on), add-on compatibility and container health, each `pass`, `warn`, `fail` or `skip`. Exit 2 if any check fails. Works before `setup`. |
+-| `papaia-ctl addon install <name> --path=` | Seed config bundle → register in `deployment.yaml` → generate override → render Core → print Keycloak checklist. **Starts nothing.** |
++| `papaia-ctl addon install <name> --path=` | Seed config bundle → register in `deployment.yaml` → generate override → render Core → print Keycloak checklist → keep the manifest in `addon-manifests/` and, with papaia Flow installed, show and approve the `flow:` section on confirmation (`--approve-flow-link`, `--flow-token-file=`). **Starts nothing.** |
+ | `papaia-ctl addon check [--target-core=PATH]` | Evaluate all active add-ons against the current — or a candidate — Core and print OK / INCOMPATIBLE / UNKNOWN. Exit 2 if any are incompatible. |
+ | `papaia-ctl addon start <name>` | Copy `.env` from config bundle into checkout → render Core → `docker compose up -d` |
+ | `papaia-ctl addon stop <name>` | `docker compose stop` (stop containers, do not remove) |
+diff --git a/tools/lib/cli.py b/tools/lib/cli.py
+index ae19665..b1056ba 100644
+--- a/tools/lib/cli.py
++++ b/tools/lib/cli.py
+@@ -704,6 +704,10 @@ def build_parser() -> argparse.ArgumentParser:
+     p_addon_install.add_argument("--path", default=None)
+     p_addon_install.add_argument("--version", default=None)
+     p_addon_install.add_argument("--force", action="store_true")
++    # The add-on's `flow:` section: approve it as shown, with the person
++    # token of a Flow administrator from this file (or PAPAIA_FLOW_TOKEN).
++    p_addon_install.add_argument("--approve-flow-link", action="store_true")
++    p_addon_install.add_argument("--flow-token-file", default=None)
+     p_addon_install.set_defaults(func=cli_addon.cmd_addon_install)
+ 
+     p_addon_start = sub.add_parser("addon-start")
+diff --git a/tools/lib/cli_addon.py b/tools/lib/cli_addon.py
+index ae2021a..4d87e55 100644
+--- a/tools/lib/cli_addon.py
++++ b/tools/lib/cli_addon.py
+@@ -19,6 +19,7 @@ from . import (
+     compat,
+     deployment,
+     envtree,
++    flow_link,
+     gen_override,
+     render_core,
+     reporting,
+@@ -132,10 +133,50 @@ def cmd_addon_install(args: argparse.Namespace) -> int:
+     gen_override.generate_addon_ssl_cert_overrides(config_dir, auth_provider, repo_root)
+ 
+     reporting.print_keycloak_checklist(name, manifest, addon_path, config_dir)
++    _link_flow(name, manifest, addon_path, config_dir, deployed, args)
+     print(f"Addon installed: {name}")
+     return 0
+ 
+ 
++def _link_flow(
++    name: str,
++    manifest: dict,
++    addon_path: Path,
++    config_dir: Path,
++    deployed: dict,
++    args: argparse.Namespace,
++) -> str:
++    """Keep the manifest for the workflow module and, when it is installed,
++    let the operator approve the add-on's `flow:` section. A failure there
++    is reported and leaves the install done."""
++    flow_link.keep_manifest(addon_path, config_dir, name)
++    if not manifest.get(flow_link.SECTION):
++        return "none"
++    if not flow_link.flow_installed(deployed):
++        print(
++            f"NOTE: {name} declares a Flow link; Flow is not installed. The declaration is"
++            f" kept in {flow_link.MANIFESTS_DIR}/{name} and becomes a proposal once Flow"
++            " reads that directory."
++        )
++        return "skipped"
++    try:
++        token = flow_link.token_from(getattr(args, "flow_token_file", None))
++    except OSError as exc:
++        print(f"WARNING: Flow token file not readable: {exc.strerror}", file=sys.stderr)
++        token = ""
++    ask = input if sys.stdin.isatty() else None
++    return flow_link.link_at_install(
++        name,
++        manifest,
++        flow_link.client,
++        approve=bool(getattr(args, "approve_flow_link", False)),
++        ask=ask,
++        token=token,
++        out=sys.stdout,
++        poll_s=flow_link.POLL_S,
++    )
++
++
+ def cmd_addon_start(args: argparse.Namespace) -> int:
+     """Materialize .env into checkout and re-render. Docker compose up is done by bash."""
+     config_dir = Path(args.config_dir)
+@@ -167,6 +208,9 @@ def cmd_addon_start(args: argparse.Namespace) -> int:
+         return 2
+ 
+     addons.materialize_addon_env(config_dir, addon_path, name)
++    # Refreshed on every start: a changed `flow:` section reaches the
++    # workflow module as a proposal for a second person, never approved here.
++    flow_link.keep_manifest(addon_path, config_dir, name)
+     render_core.render(config_dir, repo_root)
+     gen_override.generate_overrides(config_dir, repo_root)
+     return 0
+@@ -288,6 +332,8 @@ def cmd_addon_remove(args: argparse.Namespace) -> int:
+ 
+     entry["active"] = False
+     deployment.save(config_dir, deployed)
++    # Without the manifest the workflow module suspends the add-on's link.
++    flow_link.drop_manifest(config_dir, name)
+ 
+     override_file = config_dir / "overrides" / f"docker-compose.{name}.override.yml"
+     override_file.unlink(missing_ok=True)
+@@ -333,6 +379,7 @@ def cmd_addon_uninstall(args: argparse.Namespace) -> int:
+     bundle_dir = config_dir / "addons" / name
+     if bundle_dir.is_dir():
+         shutil.rmtree(bundle_dir)
++    flow_link.drop_manifest(config_dir, name)
+ 
+     deployed["addons"] = [a for a in addon_entries if a.get("name") != name]
+     deployment.save(config_dir, deployed)
+diff --git a/tools/lib/flow_link.py b/tools/lib/flow_link.py
+new file mode 100644
+index 0000000..b8a9ee7
+--- /dev/null
++++ b/tools/lib/flow_link.py
+@@ -0,0 +1,317 @@
++"""The `flow:` section of an add-on at its installation.
++
++Two things happen when an add-on is installed:
++
++1. Its `papaia-app.yaml` and the files below `integration/flow/` are kept in
++   `$PAPAIA_CONFIG_DIR/addon-manifests/<name>/` -- nothing else, no `.env`,
++   no compose file -- so the workflow module can read the declaration
++   without seeing the add-on's secrets. Removing the add-on removes the copy;
++   the workflow module then suspends the link.
++2. When the workflow module (add-on `papaia-flow`) is installed, the
++   operator is shown what the link may do and, on confirmation, the module is
++   asked to approve exactly that declaration, named by its digest and the
++   version of the add-on. The module decides by its own policy whether one
++   administrator may approve it; otherwise it stays a proposal for a second
++   person. The call carries the person token of the installing administrator
++   (`--flow-token-file` or `PAPAIA_FLOW_TOKEN`) and runs the module's own
++   command line inside its API container.
++
++The core copies files and interprets none of the section beyond printing it.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import shutil
++import subprocess
++import time
++from collections.abc import Callable
++from pathlib import Path
++from typing import Any, Protocol, TextIO
++
++FLOW_ADDON = "papaia-flow"
++SECTION = "flow"
++MANIFEST = "papaia-app.yaml"
++MANIFESTS_DIR = "addon-manifests"
++FLOW_FILES = Path("integration") / "flow"
++TOKEN_ENV = "PAPAIA_FLOW_TOKEN"
++REASON = "approved at the installation of the add-on"
++# How long the installer waits for the workflow module to read the copy.
++WAIT_S = 60.0
++POLL_S = 2.0
++# Inside the API container of the workflow module.
++API_URL = "https://flow-api:8444"
++API_CA = "/run/flow/api-ca.pem"
++API_LABELS = ("de.fidonis.module=papaia-flow", "de.fidonis.flow.role=api")
++
++
++class FlowError(Exception):
++    """The workflow module could not be asked or refused the request."""
++
++
++class FlowApi(Protocol):
++    def show(self, addon: str) -> dict | None: ...
++
++    def approve(self, addon: str, digest: str, version: str, reason: str) -> dict: ...
++
++
++# ── the copy of the manifest ──────────────────────────────────────────────────
++
++
++def manifests_dir(config_dir: Path) -> Path:
++    return Path(config_dir) / MANIFESTS_DIR
++
++
++def keep_manifest(addon_path: Path, config_dir: Path, name: str) -> Path | None:
++    """Replace the kept copy of `name` with the manifest of `addon_path` and
++    its regular files below `integration/flow/`. Linked files are skipped:
++    a link could point at a secret outside the add-on."""
++    source = Path(addon_path) / MANIFEST
++    if source.is_symlink() or not source.is_file():
++        return None
++    dest = manifests_dir(config_dir) / name
++    drop_manifest(config_dir, name)
++    dest.mkdir(parents=True)
++    shutil.copyfile(source, dest / MANIFEST)
++    flow_dir = Path(addon_path) / FLOW_FILES
++    if flow_dir.is_dir() and not flow_dir.is_symlink():
++        root = flow_dir.resolve()
++        for path in sorted(flow_dir.rglob("*")):
++            if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
++                continue
++            target = dest / FLOW_FILES / path.relative_to(flow_dir)
++            target.parent.mkdir(parents=True, exist_ok=True)
++            shutil.copyfile(path, target)
++    return dest
++
++
++def drop_manifest(config_dir: Path, name: str) -> None:
++    dest = manifests_dir(config_dir) / name
++    if dest.is_dir() and not dest.is_symlink():
++        shutil.rmtree(dest)
++    elif dest.exists() or dest.is_symlink():
++        dest.unlink()
++
++
++# ── the workflow module ───────────────────────────────────────────────────────
++
++
++def flow_installed(deployed: dict) -> bool:
++    return any(
++        a.get("name") == FLOW_ADDON and a.get("active")
++        for a in (deployed or {}).get("addons") or []
++    )
++
++
++def token_from(token_file: str | None) -> str:
++    """The person token of the installing administrator; never an argument
++    on the command line (process list, shell history)."""
++    if token_file:
++        return Path(token_file).read_text(encoding="utf-8").strip()
++    return os.environ.get(TOKEN_ENV, "").strip()
++
++
++class DockerFlow:
++    """The command line of the workflow module inside its API container."""
++
++    def __init__(self, token: str, runner: Callable[..., Any] = subprocess.run) -> None:
++        self.token = token
++        self.runner = runner
++        self._found = ""
++
++    def _container(self) -> str:
++        if self._found:
++            return self._found
++        argv = ["docker", "ps", "-q"]
++        for label in API_LABELS:
++            argv += ["--filter", f"label={label}"]
++        done = self.runner(argv, capture_output=True, text=True, check=False)
++        found = (done.stdout or "").split()
++        if done.returncode != 0 or not found:
++            raise FlowError("the API container of the workflow module is not running")
++        self._found = found[0]
++        return self._found
++
++    def _flow(self, *args: str) -> tuple[int, str, str]:
++        argv = ["docker", "exec", "-i", "-e", "FLOW_TOKEN", self._container()]
++        argv += ["flow", "--api", API_URL, "--ca", API_CA, *args]
++        env = {**os.environ, "FLOW_TOKEN": self.token}
++        done = self.runner(argv, capture_output=True, text=True, check=False, env=env)
++        return done.returncode, done.stdout or "", done.stderr or ""
++
++    @staticmethod
++    def _json(stdout: str) -> dict:
++        try:
++            data = json.loads(stdout)
++        except ValueError as exc:
++            raise FlowError("the workflow module gave no readable answer") from exc
++        if not isinstance(data, dict):
++            raise FlowError("the workflow module gave no readable answer")
++        return data
++
++    def show(self, addon: str) -> dict | None:
++        status, stdout, stderr = self._flow("link", "show", addon)
++        if status != 0:
++            if "FLOW-API-NOT-FOUND" in stderr:
++                return None
++            raise FlowError(stderr.strip().splitlines()[0] if stderr.strip() else "failed")
++        return self._json(stdout)
++
++    def approve(self, addon: str, digest: str, version: str, reason: str) -> dict:
++        status, stdout, stderr = self._flow(
++            "link",
++            "approve",
++            addon,
++            "--at-install",
++            "--digest",
++            digest,
++            "--addon-version",
++            version,
++            "--reason",
++            reason,
++        )
++        if status != 0:
++            raise FlowError(stderr.strip() or "failed")
++        return self._json(stdout)
++
++
++def client(token: str) -> FlowApi:
++    return DockerFlow(token)
++
++
++# ── the link at installation ─────────────────────────────────────────────────
++
++
++def summary(shown: dict) -> list[str]:
++    """What the link may do, from the declaration as the module read it."""
++    declaration = shown.get("declaration") or {}
++    lines = [
++        f"Flow link of {shown.get('addon')} {shown.get('addon_version')}"
++        f" (declaration {shown.get('declaration_digest')}):"
++    ]
++    events = declaration.get("events") or []
++    lines.append("  events (start or signal a workflow; their data stays untrusted):")
++    for event in events:
++        hint = event.get("data_class_hint", "none")
++        lines.append(f"    - {event.get('name')} ({event.get('format')}, data class hint {hint})")
++    if not events:
++        lines.append("    (none)")
++    actions = declaration.get("actions") or []
++    lines.append("  actions (a workflow may call them):")
++    for action in actions:
++        if action.get("via") == "rest":
++            where = f"rest {action.get('method')} {action.get('base_url')}{action.get('path')}"
++        else:
++            where = f"tools {action.get('server')}/{action.get('tool')}"
++        limit = action.get("data_class_max", "no limit")
++        lines.append(
++            f"    - {action.get('name')}: {where}, identity {action.get('identity')},"
++            f" effect {action.get('effect')}, data class up to {limit}"
++        )
++    if not actions:
++        lines.append("    (none)")
++    return lines
++
++
++def _later(name: str, out: TextIO) -> None:
++    print(
++        f"  Approve later as an administrator of Flow: flow link show {name}, then"
++        f" flow link approve {name} --at-install --digest <declaration_digest>"
++        " --addon-version <version> --reason <text>",
++        file=out,
++    )
++
++
++def _wait(
++    api: FlowApi, name: str, version: str, wait_s: float, poll_s: float, sleep
++) -> dict | None:
++    """The link as the module shows it once it has read this version."""
++    attempts = int(wait_s // poll_s) + 1 if poll_s > 0 else 1
++    for attempt in range(attempts):
++        shown = api.show(name)
++        if shown is not None and str(shown.get("addon_version")) == version:
++            return shown
++        if attempt + 1 < attempts:
++            sleep(poll_s)
++    return None
++
++
++def link_at_install(  # noqa: PLR0911, PLR0913 - one outcome per case
++    name: str,
++    manifest: dict,
++    make_client: Callable[[str], FlowApi | None],
++    *,
++    approve: bool,
++    ask: Callable[[str], str] | None,
++    token: str,
++    out: TextIO,
++    wait_s: float = WAIT_S,
++    poll_s: float = POLL_S,
++    sleep: Callable[[float], None] = time.sleep,
++) -> str:
++    """Show the link of `name` and ask the module to approve it. Returns the
++    outcome: none, no_token, not_read, unchanged, refused, approved,
++    proposal or error. Nothing is approved without a confirmation (`approve`
++    or a `y` from `ask`); a failure is reported and never fails the install."""
++    if not manifest.get(SECTION):
++        return "none"
++    if not token:
++        print(
++            f"NOTE: {name} declares a Flow link; without a token of a Flow administrator"
++            f" ({TOKEN_ENV} or --flow-token-file) it stays a proposal.",
++            file=out,
++        )
++        _later(name, out)
++        return "no_token"
++    version = str(manifest.get("version", ""))[:64]
++    api = make_client(token)
++    try:
++        shown = _wait(api, name, version, wait_s, poll_s, sleep)
++        if shown is None:
++            print(
++                f"WARNING: Flow did not show the link of {name} {version}; is"
++                f" PAPAIA_FLOW_ADDON_DIR the directory {MANIFESTS_DIR} of the config dir?",
++                file=out,
++            )
++            _later(name, out)
++            return "not_read"
++        if not shown.get("pending"):
++            print(
++                f"Flow link of {name}: nothing to approve (state {shown.get('state')});"
++                " the declaration in force stays.",
++                file=out,
++            )
++            return "unchanged"
++        for line in summary(shown):
++            print(line, file=out)
++        confirmed = approve
++        if not confirmed and ask is not None:
++            reply = ask(f"Approve the Flow link of {name} as shown? [y/N] ")
++            confirmed = reply.strip().lower() in ("y", "yes")
++        if not confirmed:
++            print(
++                f"Flow link of {name} not approved; it stays a proposal. Run the install"
++                " again with --approve-flow-link to approve it as shown.",
++                file=out,
++            )
++            _later(name, out)
++            return "refused"
++        answer = api.approve(name, str(shown["declaration_digest"]), version, REASON)
++    except FlowError as exc:
++        print(f"WARNING: Flow link of {name} not approved: {exc}", file=out)
++        _later(name, out)
++        return "error"
++    if answer.get("approved_at_install"):
++        print(f"Flow link of {name} approved at install.", file=out)
++        return "approved"
++    print(
++        f"Flow link of {name} stays a proposal for a second person:"
++        f" {', '.join(answer.get('reasons') or [])}",
++        file=out,
++    )
++    if answer.get("widened"):
++        print(
++            f"  widened against the approved declaration: {', '.join(answer['widened'])}", file=out
++        )
++    return "proposal"
+diff --git a/tools/lib/sh/addon.sh b/tools/lib/sh/addon.sh
+index 05bc03e..c96c7da 100644
+--- a/tools/lib/sh/addon.sh
++++ b/tools/lib/sh/addon.sh
+@@ -10,12 +10,15 @@ _addon_path() {
+ 
+ cmd_addon_install() {
+     local config_dir="$DEFAULT_CONFIG_DIR" addon_name="" addon_path="" addon_version="" force=0
++    local approve_flow_link=0 flow_token_file=""
+     while [ $# -gt 0 ]; do
+         case "$1" in
+             --config-dir=*) config_dir="${1#*=}" ;;
+             --path=*) addon_path="${1#*=}" ;;
+             --version=*) addon_version="${1#*=}" ;;
+             --force) force=1 ;;
++            --approve-flow-link) approve_flow_link=1 ;;
++            --flow-token-file=*) flow_token_file="${1#*=}" ;;
+             -h|--help) usage; exit 0 ;;
+             -*) error "Unknown option: $1"; exit 2 ;;
+             *) addon_name="$1" ;;
+@@ -23,7 +26,8 @@ cmd_addon_install() {
+         shift
+     done
+     if [ -z "$addon_name" ]; then
+-        error "Usage: papaia-ctl addon install <name> --path=PATH [--version=VER] [--force]"
++        error "Usage: papaia-ctl addon install <name> --path=PATH [--version=VER] [--force]" \
++            "[--approve-flow-link] [--flow-token-file=PATH]"
+         exit 2
+     fi
+     CONFIG_DIR="$config_dir"
+@@ -32,6 +36,8 @@ cmd_addon_install() {
+     [ -n "$addon_path" ]    && extra+=(--path="$addon_path")
+     [ -n "$addon_version" ] && extra+=(--version="$addon_version")
+     [ "$force" -eq 1 ]      && extra+=(--force)
++    [ "$approve_flow_link" -eq 1 ] && extra+=(--approve-flow-link)
++    [ -n "$flow_token_file" ] && extra+=(--flow-token-file="$flow_token_file")
+     py_cli addon-install --name="$addon_name" "${extra[@]}"
+     success "addon install complete: $addon_name"
+ }
+diff --git a/tools/papaia-ctl b/tools/papaia-ctl
+index fe28e34..3f41537 100755
+--- a/tools/papaia-ctl
++++ b/tools/papaia-ctl
+@@ -48,6 +48,7 @@
+ #   papaia-ctl status        [--json] [--profiles=LIST] [--addons] [--config-dir=PATH]
+ #   papaia-ctl doctor        [--json] [--skip=CHECK[,CHECK]] [--config-dir=PATH]
+ #   papaia-ctl addon install   <name> --path=PATH [--version=VER] [--force] [--config-dir=PATH]
++#                              [--approve-flow-link] [--flow-token-file=PATH]
+ #   papaia-ctl addon start     <name> [--force] [--config-dir=PATH]
+ #   papaia-ctl addon check     [--target-core=PATH] [--target-version=X.Y.Z]
+ #                              [--target-addon-api=N [--target-min-addon-api=M]]
+@@ -69,7 +70,7 @@ COMPOSE_FILE="$REPO_ROOT/src/docker-compose.yml"
+ usage() {
+     # Prints the header block above verbatim -- keep this range in step with it
+     # whenever a command or flag line is added.
+-    sed -n '2,62p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
++    sed -n '2,63p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+ }
+ 
+ # --- command libraries --------------------------------------------------------
+diff --git a/tools/tests/test_flow_link.py b/tools/tests/test_flow_link.py
+new file mode 100644
+index 0000000..446c2ed
+--- /dev/null
++++ b/tools/tests/test_flow_link.py
+@@ -0,0 +1,384 @@
++"""The `flow:` section of an add-on at its installation.
++
++`papaia-ctl addon install` keeps the manifest of every installed add-on in
++`$PAPAIA_CONFIG_DIR/addon-manifests/<name>/` and, when the workflow module is
++installed, shows the operator what the link of the add-on may do and asks the
++module to approve exactly that declaration. The module itself is a stand-in
++here: no container is started and no request leaves the test.
++"""
++
++from __future__ import annotations
++
++import argparse
++import io
++import shutil
++from pathlib import Path
++from typing import Any
++
++import pytest
++import yaml
++
++from lib import cli, cli_addon, envtree, flow_link
++
++FIXTURES_DIR = Path(__file__).parent / "fixtures"
++ADDON_PAPERLESS = FIXTURES_DIR / "addon-paperless"
++DIGEST = "sha256:" + "a" * 64
++FLOW_SECTION: dict[str, Any] = {
++    "api": 1,
++    "source": "urn:papaia:addon:paperless",
++    "events": [
++        {
++            "name": "document.added",
++            "version": 1,
++            "title": {"en": "Document added"},
++            "delivery": "webhook",
++            "auth": "hmac",
++            "format": "cloudevents",
++            "data_schema": "integration/flow/schemas/document-added.v1.json",
++            "data_class_hint": "internal",
++        }
++    ],
++    "actions": [
++        {
++            "name": "get-document",
++            "version": 1,
++            "title": {"en": "Read a document"},
++            "via": "tools",
++            "server": "paperless-mcp",
++            "tool": "get_document",
++            "identity": "person",
++            "effect": "read",
++            "input_schema": {"type": "object"},
++            "output_schema": {"type": "object"},
++            "data_class_max": "internal",
++        }
++    ],
++}
++
++
++def _addon(tmp_path: Path, version: str = "1.0.0", flow: dict | None = FLOW_SECTION) -> Path:
++    """A copy of the paperless fixture with a `flow:` section, a schema
++    file the section names, and files that must never be copied."""
++    path = tmp_path / f"addon-{version}"
++    if path.exists():
++        shutil.rmtree(path)
++    shutil.copytree(ADDON_PAPERLESS, path)
++    manifest = yaml.safe_load((path / "papaia-app.yaml").read_text(encoding="utf-8"))
++    manifest["version"] = version
++    if flow is not None:
++        manifest["flow"] = flow
++    (path / "papaia-app.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
++    schemas = path / "integration" / "flow" / "schemas"
++    schemas.mkdir(parents=True)
++    (schemas / "document-added.v1.json").write_text('{"type": "object"}', encoding="utf-8")
++    (path / ".env").write_text("PAPERLESS_DBPASS=secret\n", encoding="utf-8")
++    (path / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
++    return path
++
++
++class FakeFlow:
++    """The API of the workflow module as the installer uses it."""
++
++    def __init__(self, shown: list[dict | None], answer: dict | None = None) -> None:
++        self.shown = shown
++        self.answer = answer or {
++            "addon": "paperless",
++            "state": "active",
++            "pending": False,
++            "approved_at_install": True,
++            "reasons": [],
++            "widened": [],
++        }
++        self.approvals: list[tuple[str, str, str, str]] = []
++
++    def show(self, addon: str) -> dict | None:
++        return self.shown.pop(0) if len(self.shown) > 1 else self.shown[0]
++
++    def approve(self, addon: str, digest: str, version: str, reason: str) -> dict:
++        self.approvals.append((addon, digest, version, reason))
++        return self.answer
++
++
++def _proposal(version: str = "1.0.0", **changes: Any) -> dict:
++    shown = {
++        "addon": "paperless",
++        "state": "proposed",
++        "pending": True,
++        "addon_version": version,
++        "declaration_digest": DIGEST,
++        "approved_digest": None,
++        "declaration": FLOW_SECTION,
++    }
++    shown.update(changes)
++    return shown
++
++
++def _link(fake: FakeFlow | None, **kwargs: Any) -> tuple[str, str]:
++    out = io.StringIO()
++    manifest = {"name": "paperless", "version": "1.0.0", "flow": FLOW_SECTION}
++    manifest.update(kwargs.pop("manifest", {}))
++    options: dict[str, Any] = {
++        "approve": False,
++        "ask": None,
++        "token": "person-token",
++        "wait_s": 3.0,
++        "poll_s": 1.0,
++        "sleep": lambda _s: None,
++    }
++    options.update(kwargs)
++    outcome = flow_link.link_at_install(
++        "paperless", manifest, lambda _token: fake, out=out, **options
++    )
++    return outcome, out.getvalue()
++
++
++# ── the copy of the manifest (CORE-P07) ──────────────────────────────────────
++
++
++def test_only_the_manifest_and_its_flow_files_are_kept(tmp_path):
++    addon = _addon(tmp_path)
++    (addon / "integration" / "flow" / "linked.json").symlink_to(addon / ".env")
++    config_dir = tmp_path / "config"
++    kept = flow_link.keep_manifest(addon, config_dir, "paperless")
++    assert kept == config_dir / "addon-manifests" / "paperless"
++    files = sorted(str(p.relative_to(kept)) for p in kept.rglob("*") if p.is_file())
++    assert files == ["integration/flow/schemas/document-added.v1.json", "papaia-app.yaml"]
++    # A later version replaces the copy as a whole.
++    newer = _addon(tmp_path, "1.1.0")
++    shutil.rmtree(newer / "integration" / "flow")
++    flow_link.keep_manifest(newer, config_dir, "paperless")
++    assert sorted(p.name for p in kept.rglob("*") if p.is_file()) == ["papaia-app.yaml"]
++    assert "1.1.0" in (kept / "papaia-app.yaml").read_text(encoding="utf-8")
++    flow_link.drop_manifest(config_dir, "paperless")
++    assert not kept.exists()
++    flow_link.drop_manifest(config_dir, "paperless")  # nothing there: nothing to do
++
++
++def test_install_keeps_the_manifest_and_skips_the_link_without_flow(
++    repo_root, config_dir, tmp_path, monkeypatch, capsys
++):
++    envtree.init(config_dir, repo_root, env_name="papaia")
++    called: list[str] = []
++    monkeypatch.setattr(flow_link, "client", lambda token: called.append(token))
++    args = argparse.Namespace(
++        config_dir=str(config_dir),
++        repo_root=str(repo_root),
++        name="paperless",
++        path=str(_addon(tmp_path)),
++        version=None,
++        force=False,
++        approve_flow_link=True,
++        flow_token_file=None,
++    )
++    assert cli_addon.cmd_addon_install(args) == 0
++    kept = config_dir / "addon-manifests" / "paperless" / "papaia-app.yaml"
++    assert kept.is_file()
++    assert "Flow is not installed" in capsys.readouterr().out
++    assert called == []
++    # Removing the integration takes the copy away: the module suspends the link.
++    remove = argparse.Namespace(
++        config_dir=str(config_dir), repo_root=str(repo_root), name="paperless"
++    )
++    assert cli_addon.cmd_addon_remove(remove) == 0
++    assert not kept.exists()
++    assert cli_addon.cmd_addon_install(args) == 0
++    assert kept.is_file()
++    assert cli_addon.cmd_addon_uninstall(remove) == 0
++    assert not kept.parent.exists()
++
++
++def test_install_with_flow_asks_flow_with_the_token_from_the_file(
++    repo_root, config_dir, tmp_path, monkeypatch, capsys
++):
++    envtree.init(config_dir, repo_root, env_name="papaia")
++    fake = FakeFlow([_proposal()])
++    tokens: list[str] = []
++
++    def client(token: str) -> FakeFlow:
++        tokens.append(token)
++        return fake
++
++    monkeypatch.setattr(flow_link, "client", client)
++    monkeypatch.setattr(flow_link, "flow_installed", lambda deployed: True)
++    monkeypatch.setattr(flow_link, "POLL_S", 0.0)
++    token_file = tmp_path / "token"
++    token_file.write_text("person-token\n", encoding="utf-8")
++    monkeypatch.delenv("PAPAIA_FLOW_TOKEN", raising=False)
++    args = cli.build_parser().parse_args(
++        [
++            "--config-dir",
++            str(config_dir),
++            "--repo-root",
++            str(repo_root),
++            "addon-install",
++            "--name=paperless",
++            f"--path={_addon(tmp_path)}",
++            "--approve-flow-link",
++            f"--flow-token-file={token_file}",
++        ]
++    )
++    assert args.func(args) == 0
++    assert tokens == ["person-token"]
++    assert fake.approvals == [("paperless", DIGEST, "1.0.0", flow_link.REASON)]
++    assert "approved at install" in capsys.readouterr().out
++
++
++# ── the link at installation ────────────────────────────────────────────────
++
++
++def test_a_confirmed_summary_is_approved_by_its_digest_and_version():
++    fake = FakeFlow([None, _proposal(version="0.9.0"), _proposal()])
++    outcome, text = _link(fake, approve=True)
++    assert outcome == "approved"
++    assert fake.approvals == [("paperless", DIGEST, "1.0.0", flow_link.REASON)]
++    # What the operator is shown before anything is approved.
++    for part in (
++        DIGEST,
++        "document.added",
++        "data class hint internal",
++        "get-document",
++        "tools paperless-mcp/get_document",
++        "identity person",
++        "effect read",
++        "data class up to internal",
++    ):
++        assert part in text, part
++
++
++@pytest.mark.parametrize(
++    ("ask", "approve"),
++    [(lambda _q: "n", False), (lambda _q: "", False), (None, False)],
++)
++def test_a_refused_or_missing_confirmation_approves_nothing(ask, approve):
++    fake = FakeFlow([_proposal()])
++    outcome, text = _link(fake, ask=ask, approve=approve)
++    assert (outcome, fake.approvals) == ("refused", [])
++    assert "--approve-flow-link" in text
++    assert "flow link approve paperless --at-install" in text
++
++
++def test_an_answered_question_approves():
++    fake = FakeFlow([_proposal()])
++    asked: list[str] = []
++    outcome, _ = _link(fake, ask=lambda q: asked.append(q) or "y")
++    assert outcome == "approved"
++    assert len(asked) == 1
++
++
++def test_a_declaration_above_the_policy_stays_a_proposal():
++    answer = {
++        "addon": "paperless",
++        "state": "proposed",
++        "pending": True,
++        "approved_at_install": False,
++        "reasons": ["data_class:get-document"],
++        "widened": ["data_class:get-document"],
++    }
++    fake = FakeFlow([_proposal()], answer)
++    outcome, text = _link(fake, approve=True)
++    assert outcome == "proposal"
++    assert "second person" in text
++    assert "data_class:get-document" in text
++
++
++@pytest.mark.parametrize(
++    ("shown", "outcome"),
++    [
++        # The module never read the copy (another add-on directory, not running).
++        ([None], "not_read"),
++        ([_proposal(version="0.9.0")], "not_read"),
++        # The same section as approved before: nothing to decide.
++        (
++            [_proposal(pending=False, state="active", approved_digest=DIGEST)],
++            "unchanged",
++        ),
++    ],
++)
++def test_nothing_is_approved_without_a_proposal_of_this_version(shown, outcome):
++    fake = FakeFlow(shown)
++    assert _link(fake, approve=True)[0] == outcome
++    assert fake.approvals == []
++
++
++def test_without_a_section_a_token_or_a_reachable_module():
++    assert _link(FakeFlow([_proposal()]), manifest={"flow": None})[0] == "none"
++    fake = FakeFlow([_proposal()])
++    outcome, text = _link(fake, approve=True, token="")
++    assert (outcome, fake.approvals) == ("no_token", [])
++    assert "PAPAIA_FLOW_TOKEN" in text
++
++    class Broken(FakeFlow):
++        def approve(self, addon: str, digest: str, version: str, reason: str) -> dict:
++            raise flow_link.FlowError("FLOW-API-CONFLICT")
++
++    outcome, text = _link(Broken([_proposal()]), approve=True)
++    assert outcome == "error"
++    assert "FLOW-API-CONFLICT" in text
++
++
++def test_the_module_is_asked_inside_its_api_container_with_the_token_in_the_environment():
++    calls: list[tuple[list[str], dict[str, str]]] = []
++
++    def runner(argv: list[str], **kwargs: Any) -> Any:
++        calls.append((argv, kwargs.get("env") or {}))
++        if argv[:2] == ["docker", "ps"]:
++            return _Done(0, "c0ffee\n")
++        if "show" in argv:
++            return _Done(1, "", "FLOW-API-NOT-FOUND: not found\n")
++        return _Done(0, '{"approved_at_install": true}')
++
++    api = flow_link.DockerFlow("person-token", runner=runner)
++    assert api.show("paperless") is None
++    assert api.approve("paperless", DIGEST, "1.0.0", "installed") == {"approved_at_install": True}
++    ps, show, approve = calls
++    assert "label=de.fidonis.flow.role=api" in ps[0]
++    assert approve[0][:6] == ["docker", "exec", "-i", "-e", "FLOW_TOKEN", "c0ffee"]
++    assert approve[0][6:] == [
++        "flow",
++        "--api",
++        "https://flow-api:8444",
++        "--ca",
++        "/run/flow/api-ca.pem",
++        "link",
++        "approve",
++        "paperless",
++        "--at-install",
++        "--digest",
++        DIGEST,
++        "--addon-version",
++        "1.0.0",
++        "--reason",
++        "installed",
++    ]
++    # The token travels in the environment of the call, never as an argument.
++    assert all("person-token" not in arg for argv, _ in calls for arg in argv)
++    assert approve[1]["FLOW_TOKEN"] == "person-token"
++    assert show[1]["FLOW_TOKEN"] == "person-token"
++
++    def failing(argv: list[str], **kwargs: Any) -> Any:
++        return _Done(0, "") if argv[:2] == ["docker", "ps"] else _Done(0, "{}")
++
++    with pytest.raises(flow_link.FlowError, match="not running"):
++        flow_link.DockerFlow("t", runner=failing).show("paperless")
++
++
++def test_the_token_comes_from_a_file_or_the_environment(tmp_path, monkeypatch):
++    monkeypatch.setenv("PAPAIA_FLOW_TOKEN", "from-env")
++    assert flow_link.token_from(None) == "from-env"
++    token_file = tmp_path / "t"
++    token_file.write_text(" from-file \n", encoding="utf-8")
++    assert flow_link.token_from(str(token_file)) == "from-file"
++    monkeypatch.delenv("PAPAIA_FLOW_TOKEN")
++    assert flow_link.token_from(None) == ""
++
++
++def test_flow_is_installed_when_its_add_on_is_active():
++    assert flow_link.flow_installed({"addons": [{"name": "papaia-flow", "active": True}]})
++    assert not flow_link.flow_installed({"addons": [{"name": "papaia-flow", "active": False}]})
++    assert not flow_link.flow_installed({"addons": [{"name": "paperless", "active": True}]})
++    assert not flow_link.flow_installed({})
++
++
++class _Done:
++    def __init__(self, returncode: int, stdout: str, stderr: str = "") -> None:
++        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr

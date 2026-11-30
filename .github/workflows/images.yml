@@ -1,0 +1,191 @@
+name: Images
+
+# Every run builds the Flow image for both platforms, lists its contents
+# (CycloneDX) and scans it and the lock files; nothing is pushed. On a release
+# branch the build must give the digest the deliveries pin. Only a version tag
+# on the default branch pushes the image, and only after the build gave the
+# digest the deliveries pin; it is then signed and its lists are attached
+# (docs/operations/images.md).
+on:
+  push:
+    branches: [main, "releases/**"]
+    tags: ["v*"]
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.11.28"
+  PYTHON_VERSION: "3.12"
+  # The builder is fixed as well: another BuildKit may pack the same files differently.
+  BUILDKIT_IMAGE: moby/buildkit:v0.27.1@sha256:1e110c71d389d6d24f67b9438e2f7b8da749a6ff407b22a1631e025c95599368
+  BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541
+
+jobs:
+  images:
+    name: Build, list and scan (FLO-47, PLT-36)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # One builder per run: on a shared Docker host a fixed name or the
+      # current builder of the user would collide between runs.
+      BUILDX_BUILDER: flow-release-${{ github.run_id }}-${{ github.run_attempt }}-images
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Builder for both platforms
+        run: |
+          docker run --rm --privileged "${BINFMT_IMAGE}" --install arm64
+          docker buildx create --name "${BUILDX_BUILDER}" --driver docker-container \
+            --driver-opt "image=${BUILDKIT_IMAGE}"
+      # On a release branch (a push, a pull request or the merge queue into
+      # it) the build must give the digest the deliveries pin; a stale pin
+      # fails here with the command to re-pin, not first at the version tag.
+      # The default branch may lag behind the pin; a tag is verified by the
+      # job `release`.
+      - name: Build
+        env:
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_ref }}
+        run: |
+          flags=
+          for ref in "${GITHUB_REF}" "refs/heads/${GITHUB_BASE_REF:-}" "${MERGE_GROUP_BASE:-}"; do
+            case "${ref}" in
+              refs/heads/releases/*) flags=--verify-pin ;;
+            esac
+          done
+          make image-build IMAGE_BUILD_FLAGS="${flags}"
+      - name: List the contents
+        run: make image-sbom
+      # The Debian packages with a fix the base does not carry yet are at
+      # least at the fixed version on both platforms (deploy/images/images.toml).
+      - name: Fixed Debian packages
+        run: make image-packages
+      # History, settings and every layer, also files a later layer deletes
+      # (PLT-65-A4); the kit's static suite over the shipped code (PLT-63-A1).
+      - name: Secrets in the image
+        run: make image-secrets
+      - name: Static suite over the image
+        run: make image-static
+      # Seeded reports: the fixable findings must fail the gate, the ones
+      # without a fix must pass it; a gate that stopped gating fails here.
+      - name: Scan gate self test
+        run: make scan-gate-selftest
+      # A "critical" or "high" finding with a fix fails; one without a fix is
+      # listed in no-fix.txt and in the step summary (docs/operations/images.md).
+      - name: Scan the images
+        run: make image-scan
+      - name: Scan the lock files
+        run: make deps-scan
+      # The JSON reports, no-fix.txt and summary.md, also of a failed scan;
+      # the monthly review reads no-fix.txt of the latest run.
+      - name: Keep the scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/images/scan/
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Remove the builder
+        if: always()
+        run: |
+          if docker buildx inspect "${BUILDX_BUILDER}" >/dev/null 2>&1; then
+            docker buildx rm --force "${BUILDX_BUILDER}"
+          fi
+
+  release:
+    name: Push and sign (version tag only)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The signing secrets belong to this environment. Its protection (and the
+    # protection of `v*` tags) is set in the repository settings: the check of
+    # the tag below is part of the tagged commit and no lock on its own.
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_PUSH_PREFIX: ${{ vars.IMAGE_PUSH_PREFIX }}
+      BUILDX_BUILDER: flow-release-${{ github.run_id }}-${{ github.run_attempt }}-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history: the tag is placed against the default branch.
+          fetch-depth: 0
+      - name: The tag is on the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git rev-parse --verify --quiet "refs/remotes/origin/${DEFAULT_BRANCH}" >/dev/null \
+            || { echo "default branch ${DEFAULT_BRANCH} not found"; exit 1; }
+          git merge-base --is-ancestor "${GITHUB_SHA}" "origin/${DEFAULT_BRANCH}" \
+            || { echo "the tagged commit is not on ${DEFAULT_BRANCH}; nothing is pushed or signed"; exit 1; }
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: The tag is the version of the manifest and the image
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          uv run --locked python scripts/release_images.py tag "${TAG}"
+          make check-images
+      # A milestone branch may carry exception entries that wait for the
+      # countersignature of the security officer; a version tag may not
+      # (security/exceptions.yaml, docs/operations/images.md "Release").
+      - name: No exception waits for its countersignature
+        run: make check-exceptions-signed
+      # Between two releases the changelogs collect entries under
+      # [Unreleased]; the tagged commit must have moved them into its dated
+      # section (scripts/check_release.py --final).
+      - name: The changelogs are released
+        run: make check-release-final
+      - name: Builder for both platforms
+        run: |
+          docker run --rm --privileged "${BINFMT_IMAGE}" --install arm64
+          docker buildx create --name "${BUILDX_BUILDER}" --driver docker-container \
+            --driver-opt "image=${BUILDKIT_IMAGE}"
+      - name: Sign in to the registry
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "${REGISTRY_TOKEN}" | docker login "${IMAGE_PUSH_PREFIX%%/*}" -u "${REGISTRY_USER}" --password-stdin
+      # `make image-push` builds the archive again and compares its digest with
+      # the pin before any command names the registry; a different digest fails
+      # the job with nothing published. The registry build is compared as well.
+      - name: Build, list and push
+        run: |
+          make image-build IMAGE_BUILD_FLAGS=--verify-pin
+          make image-sbom image-scan
+          make image-push
+      - name: Sign and attach the lists
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: make image-sign
+      - name: Remove the builder
+        if: always()
+        run: |
+          if docker buildx inspect "${BUILDX_BUILDER}" >/dev/null 2>&1; then
+            docker buildx rm --force "${BUILDX_BUILDER}"
+          fi

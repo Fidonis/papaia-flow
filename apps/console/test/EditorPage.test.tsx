@@ -1,0 +1,417 @@
+// The editor pages (FL-04 no. 9 and 14, FLO-04-A1, A4, A8; ADR 0166): the
+// routes, the draft saved under its revision, the conflict notice, the lock
+// and the refusal of a block the person may not use. A stand-in of flow-api
+// keeps the stored versions and the lock as the server does.
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import { BLOCK_TYPE } from "../src/editor/Canvas";
+import type { CatalogEntry } from "../src/editor/catalog";
+import type { Definition } from "../src/editor/structure";
+import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
+import { EditWorkflowPage, NewWorkflowPage, workflowFolder } from "../src/EditorPage";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function entry(type: string, kind: "trigger" | "action", de: string, extra: Partial<CatalogEntry> = {}): CatalogEntry {
+  return {
+    type,
+    kind,
+    origin: type.includes("/") ? "provider" : "builtin",
+    group: kind,
+    title: { de, en: de },
+    description: {},
+    link: "",
+    schema: undefined,
+    settings: "own",
+    output: undefined,
+    locked: null,
+    ...extra,
+  };
+}
+
+const CATALOGUE: CatalogEntry[] = [
+  entry("form@1", "trigger", "Formular ausgefüllt"),
+  entry("approval@1", "action", "Genehmigung"),
+  entry("mail/send@1", "action", "E-Mail senden"),
+  entry("set@1", "action", "Werte setzen"),
+  entry("crm/note@1", "action", "Notiz im CRM", {
+    locked: { de: "Sie dürfen „K2“ nicht nutzen.", en: "You may not use “K2”." },
+  }),
+];
+
+/** flow-api as far as the editor uses it: versions, revisions, one lock. */
+class StandIn implements DraftApi {
+  versions = new Map<string, { revision: string; document: Definition }[]>();
+  locks = new Map<string, string>();
+  saves: { workflow: string; revision: string }[] = [];
+  released: string[] = [];
+  next = 1;
+  refuse: Saved | null = null;
+
+  constructor(readonly person: string) {}
+
+  catalogue = async (): Promise<CatalogEntry[]> => CATALOGUE;
+
+  read = async (workflow: string): Promise<Draft | "missing"> => {
+    const newest = this.versions.get(workflow)?.at(-1);
+    if (newest === undefined) {
+      return "missing";
+    }
+    const holder = this.locks.get(workflow);
+    const lock = holder === undefined ? null : { holder, mine: holder === this.person };
+    return { workflow, revision: newest.revision, document: newest.document, lock };
+  };
+
+  save = async (workflow: string, definition: Definition, revision: string): Promise<Saved> => {
+    this.saves.push({ workflow, revision });
+    if (this.refuse !== null) {
+      return this.refuse;
+    }
+    const holder = this.locks.get(workflow);
+    if (holder !== undefined && holder !== this.person) {
+      return { kind: "locked", holder };
+    }
+    const stored = this.versions.get(workflow) ?? [];
+    const current = stored.at(-1)?.revision ?? "";
+    if (current !== revision) {
+      return { kind: "conflict", by: "Ben Becker", revision: current };
+    }
+    const next = String(this.next++);
+    this.versions.set(workflow, [...stored, { revision: next, document: JSON.parse(JSON.stringify(definition)) as Definition }]);
+    this.locks.set(workflow, this.person);
+    return { kind: "saved", revision: next, at: "2026-11-23T09:15:00Z" };
+  };
+
+  lock = async (workflow: string): Promise<Lock> => {
+    const holder = this.locks.get(workflow) ?? this.person;
+    this.locks.set(workflow, holder);
+    return { holder, mine: holder === this.person };
+  };
+
+  release = (workflow: string): void => {
+    this.released.push(workflow);
+    if (this.locks.get(workflow) === this.person) {
+      this.locks.delete(workflow);
+    }
+  };
+}
+
+function transfer(value: string): { dataTransfer: Partial<DataTransfer> } {
+  return { dataTransfer: { types: [BLOCK_TYPE], getData: (t: string) => (t === BLOCK_TYPE ? value : ""), dropEffect: "none" } };
+}
+
+async function drop(point: string, block: string): Promise<void> {
+  const target = await screen.findByRole("button", { name: point });
+  fireEvent.dragOver(target, transfer(block));
+  fireEvent.drop(target, transfer(block));
+}
+
+async function savedOnce(server: StandIn, count: number): Promise<void> {
+  await waitFor(() => expect(server.saves.length).toBe(count), { timeout: 4000 });
+  await screen.findByText("Gespeichert 10:15", undefined, { timeout: 4000 }).catch(async () => {
+    // The time is shown in the browser's time zone; any saved line will do.
+    await screen.findByText(/^Gespeichert /);
+  });
+}
+
+const STORED: Definition = {
+  apiVersion: "flow.papaia/v1beta1",
+  kind: "Workflow",
+  metadata: { name: "leave", folder: "hr", title: "Urlaubsantrag" },
+  spec: {
+    data_class: "internal",
+    run_as: { mode: "caller" },
+    triggers: [{ id: "form", type: "form@1" }],
+    steps: [{ id: "set", type: "set@1" }],
+  },
+};
+
+describe("routes of the editor", () => {
+  function stubbed(): ReturnType<typeof vi.fn> {
+    const calls = vi.fn(async (input: string) => {
+      if (input === "/api/v1/catalogue") {
+        const set = { type: "set@1", kind: "action", origin: "builtin", group: "action", title: { de: "Werte setzen", en: "Set values" } };
+        return new Response(JSON.stringify({ entries: [set] }), { status: 200 });
+      }
+      if (input === "/api/v1/workflows/leave/draft") {
+        return new Response(JSON.stringify({ revision: "4", document: STORED, lock: null }), { status: 200 });
+      }
+      if (input === "/api/v1/workflows/leave/edit-lock") {
+        return new Response(JSON.stringify({ lock: { holder: "Anna", mine: true } }), { status: 200 });
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", calls);
+    return calls;
+  }
+
+  it("opens the editor on a new draft at /workflows/new", async () => {
+    stubbed();
+    render(<App lang="de" read={async () => ({ kind: "signed-in", name: "Anna", roles: ["flow-author"], csrf: "c" })} path="/workflows/new" />);
+    expect(await screen.findByLabelText("Titel")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ablauf anlegen" })).toBeTruthy();
+  });
+
+  it("opens a stored workflow at /workflows/{id}/edit and takes its lock", async () => {
+    const calls = stubbed();
+    render(<App lang="de" read={async () => ({ kind: "signed-in", name: "Anna", roles: ["flow-author"], csrf: "c" })} path="/workflows/leave/edit" />);
+    expect(await screen.findByRole("button", { name: "Aktionen für Werte setzen" })).toBeTruthy();
+    const lock = calls.mock.calls.find(([address]) => address === "/api/v1/workflows/leave/edit-lock");
+    expect((lock?.[1] as RequestInit).method).toBe("POST");
+    expect(((lock?.[1] as RequestInit).headers as Record<string, string>)["X-Flow-CSRF"]).toBe("c");
+  });
+
+  it("keeps a path that is no workflow name away from the API", async () => {
+    const calls = stubbed();
+    render(<App lang="de" read={async () => ({ kind: "signed-in", name: "Anna", roles: [], csrf: "c" })} path="/workflows/..%2Fadmin/edit" />);
+    expect(await screen.findByText("Angemeldet als Anna")).toBeTruthy();
+    expect(calls).not.toHaveBeenCalled();
+  });
+});
+
+describe("RA1 in the editor", () => {
+  it("creates, builds, saves under the revision and reopens the same workflow", async () => {
+    const user = userEvent.setup();
+    const server = new StandIn("anna");
+    const rename = vi.fn();
+    render(<NewWorkflowPage lang="de" csrf="c" api={server} rename={rename} />);
+    await user.type(await screen.findByLabelText("Titel"), "Urlaubsantrag");
+    expect(screen.getByLabelText("Kurzname")).toHaveProperty("value", "urlaubsantrag");
+    await user.type(screen.getByLabelText("Ordner"), "personal");
+    await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
+
+    await drop("Auslöser einfügen", "form@1");
+    await drop("Schritt nach Formular ausgefüllt einfügen", "approval@1");
+    await drop("Schritt nach Genehmigung einfügen", "mail/send@1");
+    await drop("Schritt nach E-Mail senden einfügen", "set@1");
+    // One save a second after the last change: the first one creates it.
+    await savedOnce(server, 1);
+    expect(server.saves[0]).toEqual({ workflow: "urlaubsantrag", revision: "" });
+    expect(rename).toHaveBeenCalledWith("/workflows/urlaubsantrag/edit");
+
+    // A further change goes under the revision just stored.
+    await user.click(screen.getByRole("button", { name: "Rückgängig" }));
+    await savedOnce(server, 2);
+    expect(server.saves[1]).toEqual({ workflow: "urlaubsantrag", revision: "1" });
+    await user.click(screen.getByRole("button", { name: "Wiederholen" }));
+    await savedOnce(server, 3);
+    cleanup();
+    expect(server.released).toEqual(["urlaubsantrag"]);
+
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="urlaubsantrag" />);
+    expect(await screen.findByRole("button", { name: "Aktionen für Werte setzen" })).toBeTruthy();
+    const stored = server.versions.get("urlaubsantrag")?.at(-1)?.document as { metadata: unknown; spec: unknown };
+    expect(stored.metadata).toEqual({ name: "urlaubsantrag", folder: "personal", title: "Urlaubsantrag" });
+    expect(stored.spec).toEqual({
+      data_class: "internal",
+      run_as: { mode: "caller" },
+      triggers: [{ id: "form", type: "form@1" }],
+      steps: [
+        { id: "approval", type: "approval@1" },
+        { id: "mail-send", type: "mail/send@1" },
+        { id: "set", type: "set@1" },
+      ],
+    });
+    expect(server.locks.get("urlaubsantrag")).toBe("anna");
+  }, 20000);
+
+  it("checks title, short name and folder before the editor opens", async () => {
+    const user = userEvent.setup();
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} />);
+    await user.click(await screen.findByRole("button", { name: "Ablauf anlegen" }));
+    expect(screen.getByText("Geben Sie einen Titel mit höchstens 120 Zeichen an.")).toBeTruthy();
+    await user.type(screen.getByLabelText("Titel"), "Bestellung");
+    await user.type(screen.getByLabelText("Ordner"), "Einkauf EU");
+    await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
+    expect(screen.getByText("Geben Sie einen Ordner wie „personal“ oder „personal/urlaub“ an.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Auslöser einfügen" })).toBeNull();
+  });
+
+  it("runs a new workflow under a chosen service account (FLO-05-A2)", async () => {
+    const user = userEvent.setup();
+    const server = new StandIn("anna");
+    render(<NewWorkflowPage lang="de" csrf="c" api={server} accountsOf={async () => ["svc-flow-office"]} />);
+    await user.type(await screen.findByLabelText("Titel"), "Rechnungen");
+    await user.type(screen.getByLabelText("Ordner"), "office");
+    await user.selectOptions(await screen.findByLabelText("Dienstkonto"), "svc-flow-office");
+    await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
+    await drop("Auslöser einfügen", "form@1");
+    await savedOnce(server, 1);
+    const stored = server.versions.get("rechnungen")?.at(-1)?.document as { spec: { run_as: unknown } };
+    expect(stored.spec.run_as).toEqual({ mode: "service", identity: "svc-flow-office" });
+    // Same budget as the RA1 build above: one save waits out the debounce of a
+    // second and savedOnce alone may wait up to eight seconds on a busy runner.
+  }, 20000);
+});
+
+describe("saving safely", () => {
+  function storedIn(server: StandIn): void {
+    server.versions.set("leave", [{ revision: "4", document: STORED }]);
+  }
+
+  it("shows the conflict notice and keeps the change in the window", async () => {
+    const user = userEvent.setup();
+    const server = new StandIn("anna");
+    storedIn(server);
+    const reload = vi.fn();
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" reload={reload} />);
+    await screen.findByRole("button", { name: "Aktionen für Werte setzen" });
+    // Ben stores a version in between.
+    server.versions.set("leave", [...(server.versions.get("leave") ?? []), { revision: "5", document: STORED }]);
+    await drop("Schritt nach Werte setzen einfügen", "approval@1");
+    const notice = await screen.findByRole("alert", undefined, { timeout: 4000 });
+    expect(within(notice).getByText("Ben Becker hat diesen Entwurf inzwischen geändert.", { exact: false })).toBeTruthy();
+    expect(within(notice).getByText("Ihre letzte Änderung wurde nicht gespeichert; sie liegt noch in diesem Fenster.")).toBeTruthy();
+    expect(server.saves).toEqual([{ workflow: "leave", revision: "4" }]);
+    expect(screen.getByRole("button", { name: "Aktionen für Genehmigung" })).toBeTruthy();
+    await user.click(within(notice).getByRole("button", { name: "Neu laden" }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("only shows a workflow another person edits, and takes no lock", async () => {
+    const server = new StandIn("ben");
+    storedIn(server);
+    server.locks.set("leave", "Anna Albrecht");
+    const lock = vi.spyOn(server, "lock");
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    expect(await screen.findByText("Wird von Anna Albrecht bearbeitet. Sie sehen den Ablauf nur lesend.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Aktionen für Werte setzen" })).toBeNull();
+    expect(lock).not.toHaveBeenCalled();
+    cleanup();
+    expect(server.released).toEqual([]);
+  });
+
+  it("turns read-only when the server names another holder at the save", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    await screen.findByRole("button", { name: "Aktionen für Werte setzen" });
+    server.locks.set("leave", "Ben Becker");
+    await drop("Schritt nach Werte setzen einfügen", "approval@1");
+    expect(await screen.findByText("Wird von Ben Becker bearbeitet. Sie sehen den Ablauf nur lesend.", undefined, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it("counts a block the person may not use and shows the server's refusal", async () => {
+    const server = new StandIn("cem");
+    storedIn(server);
+    server.refuse = { kind: "refused", status: 403, problem: "Sie haben kein Nutzungsrecht an dieser Verbindung.", issues: 0 };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    expect(await screen.findByText("1 Baustein ist ausgeblendet: Sie dürfen „K2“ nicht nutzen.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Notiz im CRM/ })).toBeNull();
+    await drop("Schritt nach Werte setzen einfügen", "crm/note@1");
+    await drop("Schritt nach Werte setzen einfügen", "approval@1");
+    expect(
+      await screen.findByText("Nicht gespeichert: Sie haben kein Nutzungsrecht an dieser Verbindung.", undefined, { timeout: 4000 }),
+    ).toBeTruthy();
+  });
+
+  it("says an incomplete draft is not saved yet", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    server.refuse = { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 2 };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    await drop("Schritt nach Werte setzen einfügen", "approval@1");
+    expect(await screen.findByText(/^Noch nicht gespeichert/, undefined, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says when the workflow is not there", async () => {
+    render(<EditWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} workflow="gone" />);
+    expect(await screen.findByText("Diesen Ablauf gibt es nicht, oder Sie dürfen ihn nicht sehen.")).toBeTruthy();
+  });
+});
+
+describe("draft API", () => {
+  function recording(status: number, body: unknown) {
+    const calls: [string, RequestInit][] = [];
+    const fetcher = async (input: string, init?: RequestInit): Promise<Response> => {
+      calls.push([input, init ?? {}]);
+      return new Response(JSON.stringify(body), { status });
+    };
+    return { calls, api: draftApi(fetcher) };
+  }
+
+  it("saves under If-Match, or If-None-Match for a new workflow, with the session token", async () => {
+    const { calls, api } = recording(200, { revision: "8", saved_at: "2026-11-23T09:00:00Z" });
+    expect(await api.save("leave", STORED, "7", "tok", "de")).toEqual({ kind: "saved", revision: "8", at: "2026-11-23T09:00:00Z" });
+    await api.save("leave", STORED, "", "tok", "de");
+    const [first, second] = calls;
+    expect(first?.[0]).toBe("/api/v1/workflows/leave/draft");
+    const headers = first?.[1].headers as Record<string, string>;
+    expect([first?.[1].method, headers["If-Match"], headers["X-Flow-CSRF"]]).toEqual(["PUT", '"7"', "tok"]);
+    expect(headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.parse(JSON.parse(String(first?.[1].body)).definition)).toEqual(STORED);
+    const fresh = second?.[1].headers as Record<string, string>;
+    expect([fresh["If-None-Match"], fresh["If-Match"]]).toEqual(["*", undefined]);
+  });
+
+  it("asks for the connections of the workflow's folder and keeps only plain names (FLO-12-A1)", async () => {
+    const { calls, api } = recording(200, { folder: "/sales", connections: [{ name: "crm-read" }, { name: "Bad Name" }, { name: 3 }] });
+    expect(await api.connections?.("/sales/leads")).toEqual(["crm-read"]);
+    expect(calls[0]?.[0]).toBe("/api/v1/editor/connections?folder=%2Fsales%2Fleads");
+    expect(workflowFolder(STORED)).toBe("/hr");
+    expect(workflowFolder({ metadata: { folder: "../x" } })).toBeNull();
+    const refused = recording(403, { code: "FLOW-ACCESS-DENIED" });
+    expect(await refused.api.connections?.("/sales")).toEqual([]);
+  });
+
+  it("asks flow-api about the assignees of the draft and keeps only findings it understands (FLO-30)", async () => {
+    const issues = [
+      { code: "FLOW-APPROVAL-ASSIGNEE-UNKNOWN", step: "approve", field: "assignees", severity: "error", values: { step: "Freigabe", kind: "role", name: "einkauf" } },
+      { code: "FLOW-APPROVAL-GROUP-UNCHECKED", step: "approve", field: "assignees", severity: "warning", values: { step: "Freigabe", kind: "group", name: "/sales/clerk" } },
+      { code: "FLOW-APPROVAL-ROLE-UNCHECKED", step: "approve", field: "assignees", severity: "warning", values: { step: "Freigabe", kind: "role", name: "flow-reviewer" } },
+      { code: "FLOW-OTHER", step: "approve", field: "assignees", severity: "error", values: {} },
+      { code: "FLOW-APPROVAL-ASSIGNEE-UNKNOWN", step: 7, field: "assignees", severity: "error", values: {} },
+    ];
+    const { calls, api } = recording(200, { issues });
+    expect(await api.assignees?.(STORED, "tok", "de")).toEqual([
+      { code: "FLOW-APPROVAL-ASSIGNEE-UNKNOWN", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "einkauf" } },
+      { code: "FLOW-APPROVAL-GROUP-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Gruppe", name: "/sales/clerk" } },
+      { code: "FLOW-APPROVAL-ROLE-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "flow-reviewer" } },
+    ]);
+    expect(calls[0]?.[0]).toBe("/api/v1/workflows/assignees");
+    expect((calls[0]?.[1].headers as Record<string, string>)["X-Flow-CSRF"]).toBe("tok");
+    const refused = recording(403, { code: "FLOW-ACCESS-DENIED" });
+    expect(await refused.api.assignees?.(STORED, "tok", "de")).toEqual([]);
+  });
+
+  it("builds addresses from workflow names only", async () => {
+    const { api } = recording(200, {});
+    await expect(api.read("../admin")).rejects.toThrow();
+    expect(() => api.release("a/b", "tok")).toThrow();
+  });
+
+  it("ends the lock with a request that outlives the page", () => {
+    const { calls, api } = recording(200, { released: true });
+    api.release("leave", "tok");
+    expect(calls[0]?.[0]).toBe("/api/v1/workflows/leave/edit-lock/release");
+    expect(calls[0]?.[1].keepalive).toBe(true);
+  });
+
+  it("reads conflict, lock and refusal from the problem", () => {
+    expect(savedOf({ status: 412, body: { code: "FLOW-DRAFT-CONFLICT", by: "Ben", revision: "9" } })).toEqual({
+      kind: "conflict",
+      by: "Ben",
+      revision: "9",
+    });
+    expect(savedOf({ status: 409, body: { code: "FLOW-DRAFT-LOCKED", holder: "Anna" } })).toEqual({ kind: "locked", holder: "Anna" });
+    expect(savedOf({ status: 403, body: { code: "FLOW-ACCESS-NO-USE-RIGHT", title: "Kein Recht." } })).toEqual({
+      kind: "refused",
+      status: 403,
+      problem: "Kein Recht.",
+      issues: 0,
+    });
+    expect(savedOf({ status: 200, body: { revision: "x" } }).kind).toBe("refused");
+  });
+
+  it("reads the lock of another person when taking it is refused", async () => {
+    const { api } = recording(409, { code: "FLOW-DRAFT-LOCKED", holder: "Anna" });
+    expect(await api.lock("leave", "tok")).toEqual({ holder: "Anna", mine: false });
+  });
+});

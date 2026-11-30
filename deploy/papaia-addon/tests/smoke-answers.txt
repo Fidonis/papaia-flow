@@ -1,0 +1,17 @@
+# Answers of the bundle smoke (tests/smoke.sh) to the installer's questions
+# without a default, as an operator would type them at `papaia-ctl addon
+# install`. Every other question is answered from the manifest: the value of
+# the core, the default of the question, or a throw-away secret of the run.
+# A new question without a default fails the smoke with its name until it is
+# answered here. Identifiers only; no secret belongs in this file.
+PAPAIA_FLOW_PUBLIC_URL=https://flow.example.com
+FLOW_HOST=https://flow.example.com
+PAPAIA_FLOW_TENANT=smoke
+PAPAIA_FLOW_BOOTSTRAP_ADMIN=00000000-0000-4000-8000-000000000001
+PAPAIA_FLOW_NOTIFY_OWNER=00000000-0000-4000-8000-000000000001
+PAPAIA_FLOW_NOTIFY_DEPUTY=00000000-0000-4000-8000-000000000002
+PAPAIA_FLOW_INSTALLATION_ID=smoke
+# No connection registry in the smoke (PAPAIA_FLOW_CONNECT_URL is empty).
+PAPAIA_FLOW_CONNECT_CLIENT_SECRET=
+# The three check accounts the smoke creates in its throw-away realm.
+PAPAIA_FLOW_CHECK_ACCOUNTS=flow-smoke-a,flow-smoke-b,flow-smoke-c

@@ -1,0 +1,37 @@
+# Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
+# `gallery` describes it; `spec` becomes the draft with the name, folder,
+# title and service account the author gives. Roles are placeholders.
+# The trigger is the event of the archive link; standalone the template is
+# locked until the link and a model gateway are there.
+gallery:
+  title: {de: Neues Dokument verschlagworten, en: Tag a new document}
+  description:
+    de: >-
+      Kommt im Archiv ein Dokument hinzu, schlägt ein Sprachmodell Schlagworte
+      vor und die Ablage wird benachrichtigt.
+    en: >-
+      When a document is added in the archive, a language model proposes tags
+      and the office is notified.
+  blocks:
+    paperless/document_added@1: {de: "Archiv: Dokument hinzugefügt", en: "Archive: document added"}
+spec:
+  data_class: internal
+  compliance: {ai_act: minimal}
+  llm_budget: {run_tokens: 2000, period_tokens: 100000, period: day}
+  triggers:
+    - id: added
+      type: paperless/document_added@1
+  steps:
+    - id: tags
+      type: llm@1
+      title: Schlagworte vorschlagen
+      model: "${env.default_model}"
+      system: "Nenne bis zu fünf Schlagworte zum Titel, durch Komma getrennt."
+      input: {title: "${trigger.data.title}"}
+      max_tokens: 100
+    - id: tell
+      type: notify@1
+      to: {groups: [office]}
+      text: >-
+        Schlagworte für Dokument ${string(trigger.data.document_id)}:
+        ${steps.tags.output.text}

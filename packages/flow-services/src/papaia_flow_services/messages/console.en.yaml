@@ -1,0 +1,40 @@
+# Fixed texts of the pages flow-api renders around the console (FL-01,
+# FLO-02; ADR 0148). The frame itself (switcher, account menu, footer) takes
+# its texts from the kit. Placeholders in braces: {contact} (contact point of
+# the installation). Both language files carry exactly the same keys.
+version: 1
+lang: en
+
+texts:
+  overview_title: Overview
+  help_title: Help
+  help_terms: Terms in Flow
+  help_intro: Flow uses these terms on every page and in every message.
+  help_contact: Questions go to {contact}.
+  help_contact_missing: No contact point is set.
+  run_title: Run
+  editor_title: Edit workflow
+  new_workflow_title: New workflow
+  nav_build: Build
+  workflows_title: Workflows
+  specimen_title: Specimen page
+  loading: Loading Flow …
+  nav_work: Work
+  tasks_title: My tasks
+  forms_title: Forms
+  runs_title: Runs
+  start_title: Guided setup
+  templates_title: Templates
+  nav_admin: Administration
+  settings_title: Settings
+  service_accounts_title: Service accounts
+  help_welcome: Show the welcome again
+  help_topics: Help topics
+  help_contact_title: Contact point
+  help_welcome_title: Welcome
+  new_workflow: New workflow
+  emergency_stop_title: Emergency stop
+  connections_title: Connections
+  services_title: Connected services
+  audit_title: Audit log
+  me_title: My area

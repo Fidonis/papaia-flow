@@ -1,0 +1,63 @@
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.python-venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# --- Node -----------------------------------------------------------------
+node_modules/
+*.tsbuildinfo
+.vite/
+coverage/
+npm-debug.log*
+
+# --- Playwright -----------------------------------------------------------
+playwright-report/
+test-results/
+test-results-a11y/
+# The kit's browser tool of the design check (scripts/design-tools.sh) and its report.
+.pk/
+design-report.json
+blob-report/
+playwright/.cache/
+
+# --- Secrets and local configuration -------------------------------------
+.env
+.env.*
+# Public IdP keys copied out of the dev stack by `make dev-idp`.
+.idp-keys/
+!.env.example
+*.pem
+*.key
+
+# --- Editors and OS -------------------------------------------------------
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Measurement output (raw data is committed under docs/m0/raw only) ----
+spikes/**/out/
+
+# State of a standalone installation started from the checkout (flowctl).
+editions/standalone/config/
+editions/standalone/secrets/
+editions/standalone/logs/
+editions/standalone/run/
+editions/standalone/backups/

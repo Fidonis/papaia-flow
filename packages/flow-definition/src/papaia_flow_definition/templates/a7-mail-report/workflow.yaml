@@ -1,0 +1,55 @@
+# A7: reporting by mail. Every Monday morning the sales figures of last week
+# go to a list of recipients as a table in the mail body. The template stage
+# of Flow renders the body (AR-09, ADR 0103): `table` as aligned text,
+# `htmlTable` as an HTML table with every cell escaped. The mail is sent by
+# `mail`. The recipients come from a lookup value of the folder, so the
+# template names no address.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: weekly-sales-report
+  folder: reporting
+  title: Weekly sales report by mail
+  description: Send last week's sales by region as a table in a mail
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-reporting}
+  concurrency: {key: weekly, max: 1, on_conflict: reject}
+  triggers:
+    - id: weekly
+      type: schedule/cron@1
+      config: {cron: "0 7 * * 1", timezone: Europe/Berlin, catch_up: latest}
+  steps:
+    - id: figures
+      type: sql/query@1
+      connection: sales-db
+      input:
+        statement: "SELECT region, order_count, revenue FROM sales_last_week ORDER BY region"
+        max_rows: 200
+    - id: nothing
+      type: end@1
+      outcome: skipped
+      when: "${size(steps.figures.output.rows) == 0}"
+    - id: recipients
+      type: state.get@1
+      scope: folder
+      key: weekly-sales-recipients
+    - id: send
+      type: mail/send@1
+      connection: reporting-mail
+      idempotency_key: "${trigger.id}"
+      input:
+        to: "${steps.recipients.output.value}"
+        subject: "Weekly sales by region: ${size(steps.figures.output.rows)} regions"
+        text: |-
+          Sales of last week by region:
+
+          ${table(steps.figures.output.rows, ['region', 'order_count', 'revenue'])}
+
+          ${steps.figures.output.truncated == true ? 'The list is cut at 200 rows.' : 'The list is complete.'}
+          This mail is sent automatically every Monday.
+        html: >-
+          <p>Sales of last week by region:</p>
+          ${htmlTable(steps.figures.output.rows, ['region', 'order_count', 'revenue'])}
+          <p>${steps.figures.output.truncated == true ? 'The list is cut at 200 rows.' : 'The list is complete.'}
+          This mail is sent automatically every Monday.</p>

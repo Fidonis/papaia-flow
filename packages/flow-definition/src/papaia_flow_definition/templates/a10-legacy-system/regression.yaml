@@ -1,0 +1,98 @@
+format: flow.regression/1
+cases:
+  - name: two released orders are reserved, marked and dropped as a delivery list
+    trigger: every-quarter-hour
+    event: {id: tick-0715, data: {}}
+    results:
+      released:
+        output:
+          rows:
+            - {order_no: "A-1", article_no: "4711", quantity: 2}
+            - {order_no: "A-2", article_no: "0815", quantity: 1}
+          row_count: 2
+          truncated: false
+      reserve:
+        - {output: {operation: ReserveStock, result: {ReservationId: "R-1"}}}
+        - {output: {operation: ReserveStock, result: {ReservationId: "R-2"}}}
+      mark:
+        - {output: {row_count: 1}}
+        - {output: {row_count: 1}}
+      list: {output: {text: "order_no;article_no;quantity\nA-1;4711;2\nA-2;0815;1\n", row_count: 2}}
+      drop: {output: {path: import/delivery-tick-0715.csv, size: 52, sha256: "00"}}
+    expect:
+      steps: ["released", "each[0]/reserve", "each[0]/mark", "each[1]/reserve", "each[1]/mark", "list", "drop"]
+      outcome: succeeded
+  - name: no released order touches nothing
+    trigger: every-quarter-hour
+    event: {id: tick-0730, data: {}}
+    results:
+      released: {output: {rows: [], row_count: 0, truncated: false}}
+    expect:
+      steps: [released]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: a failed drop undoes the marks and reservations in reverse order
+    trigger: every-quarter-hour
+    event: {id: tick-0745, data: {}}
+    results:
+      released:
+        output:
+          rows:
+            - {order_no: "A-3", article_no: "4711", quantity: 1}
+            - {order_no: "A-4", article_no: "0815", quantity: 3}
+          row_count: 2
+          truncated: false
+      reserve:
+        - {output: {operation: ReserveStock, result: {ReservationId: "R-3"}}}
+        - {output: {operation: ReserveStock, result: {ReservationId: "R-4"}}}
+      mark:
+        - {output: {row_count: 1}}
+        - {output: {row_count: 1}}
+      list: {output: {text: "order_no;article_no;quantity\nA-3;4711;1\nA-4;0815;3\n", row_count: 2}}
+      drop: {status: failed, error: {class: permanent, detail: import directory not writable}}
+      unmark:
+        - {output: {row_count: 1}}
+        - {output: {row_count: 1}}
+      release:
+        - {output: {operation: ReleaseStock, result: {}}}
+        - {output: {operation: ReleaseStock, result: {}}}
+    expect:
+      steps:
+        - released
+        - "each[0]/reserve"
+        - "each[0]/mark"
+        - "each[1]/reserve"
+        - "each[1]/mark"
+        - list
+        - drop
+        - "each[1]/mark/compensate/unmark"
+        - "each[1]/reserve/compensate/release"
+        - "each[0]/mark/compensate/unmark"
+        - "each[0]/reserve/compensate/release"
+      outcome: compensated
+  - name: a SOAP fault on the second order undoes the first one
+    trigger: every-quarter-hour
+    event: {id: tick-0800, data: {}}
+    results:
+      released:
+        output:
+          rows:
+            - {order_no: "A-5", article_no: "4711", quantity: 1}
+            - {order_no: "A-6", article_no: "9999", quantity: 1}
+          row_count: 2
+          truncated: false
+      reserve:
+        - {output: {operation: ReserveStock, result: {ReservationId: "R-5"}}}
+        - {status: failed, error: {class: invalid_input, detail: "Client: unknown article"}}
+      mark: {output: {row_count: 1}}
+      unmark: {output: {row_count: 1}}
+      release: {output: {operation: ReleaseStock, result: {}}}
+    expect:
+      steps:
+        - released
+        - "each[0]/reserve"
+        - "each[0]/mark"
+        - "each[1]/reserve"
+        - "each[0]/mark/compensate/unmark"
+        - "each[0]/reserve/compensate/release"
+      outcome: compensated

@@ -1,0 +1,783 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.papaia.dev/flow-personal-export.v1.schema.json",
+  "title": "papaia Flow: own data export of a person",
+  "description": "The file flow-personal-data.json that GET /api/v1/me/data/export answers to the signed-in person (contract of the personal area v2, ME-10-A5; ADR 0124, ADR 0175). One JSON object: a head, then one part per kind of data, each a list of rows tied to the person by their identifier. Payloads, state entries, the governance chain and evidence found by business key are not part of it (through_request).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "module",
+    "person_id",
+    "generated_at",
+    "through_request",
+    "runs",
+    "notifications",
+    "notification_settings",
+    "rate_limit",
+    "workflow_settings",
+    "approval_tasks",
+    "approval_votes",
+    "delegations",
+    "handovers",
+    "bindings",
+    "designations",
+    "access_log",
+    "requests",
+    "approval_evidence"
+  ],
+  "properties": {
+    "format": {
+      "const": "papaia-flow-personal-export/1"
+    },
+    "module": {
+      "const": "papaia-flow"
+    },
+    "person_id": {
+      "$ref": "#/$defs/person"
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "through_request": {
+      "description": "Parts given only through a request to the data protection officer, because they may hold data of other persons.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "run_payloads",
+          "state_entries",
+          "governance",
+          "approval_evidence_by_key"
+        ]
+      }
+    },
+    "runs": {
+      "description": "Runs the person started, as a listing without input, output or journal (category runs).",
+      "type": "array",
+      "items": {
+        "description": "One run.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "workflow",
+          "folder",
+          "state",
+          "started_at",
+          "finished"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "integer"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "started_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "finished": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "notifications": {
+      "description": "Notifications delivered to the person (category notifications).",
+      "type": "array",
+      "items": {
+        "description": "One delivery with its notification.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notification_id",
+          "channel",
+          "state",
+          "mode",
+          "attempts",
+          "error",
+          "created_at",
+          "updated_at",
+          "kind",
+          "workflow",
+          "run_id",
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "notification_id": {
+            "type": "integer"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "held",
+              "sent",
+              "failed",
+              "suppressed",
+              "read"
+            ]
+          },
+          "mode": {
+            "enum": [
+              "full",
+              "pointer"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "notification_settings": {
+      "description": "The notification preferences and the address of the person, if stored (category settings).",
+      "type": "array",
+      "items": {
+        "description": "The preferences.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "channels",
+          "mute_info",
+          "locale",
+          "quiet_hours",
+          "digest",
+          "mail"
+        ],
+        "properties": {
+          "channels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "mute_info": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quiet_hours": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "digest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "rate_limit": {
+      "description": "The bucket of the rate limit of the person: tokens left and the last charged call (category records).",
+      "type": "array",
+      "items": {
+        "description": "One bucket.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tokens",
+          "updated_at"
+        ],
+        "properties": {
+          "tokens": {
+            "type": "number"
+          },
+          "updated_at": {
+            "$ref": "#/$defs/timestamp"
+          }
+        }
+      }
+    },
+    "workflow_settings": {
+      "description": "The group 'Abläufe' of the personal area, if stored (category settings).",
+      "type": "array",
+      "items": {
+        "description": "The values.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "greeting",
+          "default_folder"
+        ],
+        "properties": {
+          "greeting": {
+            "type": "boolean"
+          },
+          "default_folder": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "maxItems": 1
+    },
+    "approval_tasks": {
+      "description": "Approval tasks the person is assigned to or whose run they started, without the title of the step (category decisions).",
+      "type": "array",
+      "items": {
+        "description": "One task.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "run_id",
+          "step",
+          "workflow",
+          "folder",
+          "state",
+          "decision",
+          "since",
+          "decided_at",
+          "started",
+          "assignee"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "step": {
+            "type": "string"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "decided",
+              "cancelled",
+              "closed"
+            ]
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "decided_at": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started": {
+            "type": "boolean"
+          },
+          "assignee": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "approval_votes": {
+      "description": "Votes the person cast, also as a deputy (category decisions).",
+      "type": "array",
+      "items": {
+        "description": "One vote.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "person",
+          "deputy",
+          "outcome",
+          "form",
+          "comment",
+          "decided_at"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "integer"
+          },
+          "person": {
+            "type": "string"
+          },
+          "deputy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "form": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_at": {
+            "$ref": "#/$defs/timestamp"
+          }
+        }
+      }
+    },
+    "delegations": {
+      "description": "Deputy records in which the person is delegator or deputy, without the reason (category deputies).",
+      "type": "array",
+      "items": {
+        "description": "One record.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "delegator",
+          "delegate",
+          "folder",
+          "environment",
+          "roles",
+          "created_by",
+          "created_at",
+          "valid_from",
+          "until",
+          "ended_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "delegator": {
+            "type": "string"
+          },
+          "delegate": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "environment": {
+            "enum": [
+              "prod",
+              "dev",
+              "test"
+            ]
+          },
+          "roles": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "valid_from": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "until": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "ended_at": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "handovers": {
+      "description": "Hand-overs of runs from, to or by the person, without the reason (category deputies).",
+      "type": "array",
+      "items": {
+        "description": "One hand-over.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "run_id",
+          "from_person",
+          "to_person",
+          "handed_by",
+          "handed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "from_person": {
+            "type": "string"
+          },
+          "to_person": {
+            "type": "string"
+          },
+          "handed_by": {
+            "type": "string"
+          },
+          "handed_at": {
+            "$ref": "#/$defs/timestamp"
+          }
+        }
+      }
+    },
+    "bindings": {
+      "description": "The person's own bindings to folders (category permissions).",
+      "type": "array",
+      "items": {
+        "description": "One binding.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "folder",
+          "role",
+          "environment",
+          "created_at",
+          "revoked_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "revoked_at": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "designations": {
+      "description": "Designations of the person as data owner or data protection officer (category permissions).",
+      "type": "array",
+      "items": {
+        "description": "One designation.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "folder",
+          "created_at",
+          "revoked_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "data_owner",
+              "dpo"
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "revoked_at": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "access_log": {
+      "description": "Calls of steps that acted for the person, by pseudonym, without arguments (category records).",
+      "type": "array",
+      "items": {
+        "description": "One call.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "workflow",
+          "run_id",
+          "step_id",
+          "attempt",
+          "run_mode",
+          "scope",
+          "decision",
+          "outcome"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "integer"
+          },
+          "step_id": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer"
+          },
+          "run_mode": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "allow",
+              "deny"
+            ]
+          },
+          "outcome": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "requests": {
+      "description": "Data-subject requests about the person (category records).",
+      "type": "array",
+      "items": {
+        "description": "One request.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "reference",
+          "requested_at",
+          "done_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "access",
+              "erasure",
+              "restriction",
+              "lift_restriction"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "requested_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "done_at": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "approval_evidence": {
+      "description": "Evidence of release decisions by the person or as a deputy, by name or pseudonym (category decisions).",
+      "type": "array",
+      "items": {
+        "description": "One decision.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seq",
+          "release_id",
+          "workflow",
+          "folder",
+          "environment",
+          "slot",
+          "decision",
+          "person",
+          "deputy",
+          "decided_at",
+          "pseudonymised_at"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "release_id": {
+            "type": "integer"
+          },
+          "workflow": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject",
+              "self",
+              "adopt"
+            ]
+          },
+          "person": {
+            "type": "string"
+          },
+          "deputy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "pseudonymised_at": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "description": "A point in time with zone offset (ISO 8601; a space may separate date and time).",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "person": {
+      "description": "The person id of the platform.",
+      "type": "string",
+      "pattern": "^[!-~]{1,255}$"
+    }
+  }
+}

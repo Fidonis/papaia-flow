@@ -1,0 +1,38 @@
+{
+  "run_id": "crash-5s-action2-20261116T010710",
+  "mode": "crash",
+  "requested_seconds": 5.0,
+  "action_seconds": 2.0,
+  "rate_per_s": 3,
+  "subject_ttl_s": 300,
+  "running_jobs_at_interruption": {
+    "amo": 3,
+    "caller": 4,
+    "idem": 1
+  },
+  "interruption": {
+    "db_down_seconds": 5.3731560707092285
+  },
+  "drained": true,
+  "events_sent_and_acked": 285,
+  "events_stored": 285,
+  "lost_events": 0,
+  "runs": 285,
+  "runs_not_terminal": 0,
+  "states": {
+    "amo:done": 117,
+    "idem:done": 105,
+    "caller:done": 55,
+    "caller:needs_reauth": 8
+  },
+  "reasons": {
+    "subject token gone": 8
+  },
+  "duplicate_effects_amo": 0,
+  "amo_done_without_effect": 0,
+  "idem_or_caller_done_without_effect": 0,
+  "retried_idem_or_caller_attempts": 112,
+  "freeze_log": [],
+  "metric": "# TYPE flow_freeze_seconds gauge\nflow_freeze_seconds 0.000\nflow_freeze_seconds_total 0.000\n",
+  "command": "uv run --locked python run_freeze.py crash --seconds 5 --action-seconds 2 --rate 3 --subject-ttl 300 --drain 240"
+}

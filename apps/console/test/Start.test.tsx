@@ -1,0 +1,291 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { GuidedStartPage, Overview, slug, TemplatesPage } from "../src/Start";
+import { readTemplates } from "../src/startApi";
+import catalogue from "./fixtures/catalogue.json";
+
+afterEach(cleanup);
+
+type Route = { status: number; body: unknown };
+
+/** A flow-api stand-in: answers by path and records every POST. */
+function api(routes: Record<string, Route>) {
+  const posts: { path: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      posts.push({ path, body: JSON.parse(String(init.body)), headers: init.headers as Record<string, string> });
+    }
+    const route = routes[`${init?.method ?? "GET"} ${path}`] ?? { status: 404, body: {} };
+    return new Response(JSON.stringify(route.body), { status: route.status });
+  });
+  return { fetcher, posts };
+}
+
+class MemoryStorage {
+  readonly items = new Map<string, string>();
+  getItem(k: string) {
+    return this.items.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.items.set(k, v);
+  }
+}
+
+const ACCOUNTS = { "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr"] } } };
+const CREATED = { "POST /api/v1/start/drafts": { status: 201, body: { workflow: "urlaubsantrag", state: "draft", start: "guided" } } };
+
+describe("Overview", () => {
+  it("welcomes an author with three ways and can be dismissed and brought back", () => {
+    const storage = new MemoryStorage() as unknown as Storage;
+    render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={storage} />);
+    expect(screen.getByRole("heading", { name: "Willkommen in Flow" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Geführt einrichten" }).getAttribute("href")).toBe("/start");
+    expect(screen.getByRole("link", { name: "Aus Vorlage" }).getAttribute("href")).toBe("/templates");
+    expect(screen.getByRole("link", { name: "Leer beginnen" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Nicht mehr anzeigen" }));
+    expect(screen.queryByRole("heading", { name: "Willkommen in Flow" })).toBeNull();
+    cleanup();
+    render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={storage} />);
+    expect(screen.queryByRole("heading", { name: "Willkommen in Flow" })).toBeNull();
+    cleanup();
+    // "Hilfe › Begrüßung erneut zeigen" opens /?welcome=1.
+    render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={storage} search="?welcome=1" />);
+    expect(screen.getByRole("heading", { name: "Willkommen in Flow" })).toBeTruthy();
+  });
+
+  it("offers no new workflow without the right of an author, but tasks and startable workflows", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/forms": { status: 200, body: { forms: [{ workflow: "urlaubsantrag", title: "Urlaubsantrag", fields: [] }] } },
+    });
+    render(<Overview lang="de" name="Cem" roles={["flow-user"]} storage={null} fetcher={fetcher} />);
+    expect(screen.queryByRole("link", { name: "Geführt einrichten" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Leer beginnen" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Alle Aufgaben" }).getAttribute("href")).toBe("/tasks");
+    const link = await screen.findByRole("link", { name: "Urlaubsantrag" });
+    expect(link.getAttribute("href")).toBe("/forms/urlaubsantrag");
+  });
+});
+
+describe("GuidedStartPage", () => {
+  it("walks all questions inside the guide and creates a draft with trigger, step and approval", async () => {
+    const { fetcher, posts } = api({ ...ACCOUNTS, ...CREATED });
+    render(<GuidedStartPage lang="de" csrf="c" fetcher={fetcher} />);
+    expect(screen.getByRole("heading", { name: "Wann soll der Ablauf starten?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(screen.getByRole("alert").textContent).toBe("Wählen Sie, wann der Ablauf starten soll.");
+    fireEvent.click(screen.getByLabelText("Wenn jemand ein Formular ausfüllt"));
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(screen.getByRole("heading", { name: "Was fragt das Formular?" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Bezeichnung von Feld 1"), { target: { value: "Von" } });
+    fireEvent.change(screen.getByLabelText("Art von Feld 1"), { target: { value: "date" } });
+    fireEvent.click(screen.getByRole("button", { name: "Feld hinzufügen" }));
+    fireEvent.change(screen.getByLabelText("Bezeichnung von Feld 2"), { target: { value: "Grund" } });
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(screen.getByRole("heading", { name: "Wer entscheidet?" })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Eine bestimmte Person"));
+    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-ben" } });
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(screen.getByRole("heading", { name: "Wer erfährt das Ergebnis?" })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Eine Person aus einer Gruppe"));
+    fireEvent.change(screen.getByLabelText("Name der Gruppe"), { target: { value: "hr" } });
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(screen.getByRole("heading", { name: "Wie heißt der Ablauf?" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Urlaubsantrag" } });
+    expect((screen.getByLabelText("Kurzname") as HTMLInputElement).value).toBe("urlaubsantrag");
+    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "personal" } });
+    expect(screen.getByText(/laufen unter einem Dienstkonto/)).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    });
+
+    expect(posts).toHaveLength(1);
+    expect(posts[0]?.path).toBe("/api/v1/start/drafts");
+    expect(posts[0]?.headers["X-Flow-CSRF"]).toBe("c");
+    expect(posts[0]?.body).toEqual({
+      guided: {
+        trigger: "form",
+        fields: [
+          { key: "von", label: "Von", type: "date", required: true },
+          { key: "grund", label: "Grund", type: "text", required: false },
+        ],
+        approver: { kind: "person", subject: "P-ben" },
+        result: { kind: "group", subject: "hr" },
+      },
+      name: "urlaubsantrag",
+      folder: "personal",
+      title: "Urlaubsantrag",
+      service_account: "svc-flow-hr",
+    });
+    expect(screen.getByRole("status").textContent).toContain("Entwurf „urlaubsantrag“ angelegt.");
+  });
+
+  it("skips the form question, needs no account without waiting, and shows the refusal of flow-api", async () => {
+    const { fetcher, posts } = api({
+      ...ACCOUNTS,
+      "POST /api/v1/start/drafts": { status: 403, body: { code: "FLOW-ACCESS-DENIED", title: "Kein Recht für diesen Ordner." } },
+    });
+    render(<GuidedStartPage lang="de" csrf="c" fetcher={fetcher} />);
+    fireEvent.click(screen.getByLabelText("Wenn ich ihn starte"));
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(screen.getByRole("heading", { name: "Wer entscheidet?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Zurück" }));
+    expect(screen.getByRole("heading", { name: "Wann soll der Ablauf starten?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Bericht" } });
+    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    expect(screen.getByRole("alert").textContent).toContain("Geben Sie einen Ordner");
+    expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "team" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    });
+    expect(posts[0]?.body).toEqual({
+      guided: { trigger: "manual", approver: { kind: "none" }, result: { kind: "person", subject: "P-anna" } },
+      name: "bericht",
+      folder: "team",
+      title: "Bericht",
+    });
+    expect(screen.getByRole("alert").textContent).toBe("Kein Recht für diesen Ordner.");
+  });
+
+  it("offers the events of the integrations from the catalogue and asks their required settings", async () => {
+    const entries: unknown[] = catalogue.entries;
+    const archive = catalogue.entries.find((e) => e.type === "paperless/document_added@1");
+    const tagged = {
+      ...archive,
+      config_schema: {
+        type: "object",
+        required: ["tag"],
+        properties: {
+          tag: { type: "string", "x-title": { de: "Schlagwort", en: "Tag" }, "x-description": { de: "Nur Dokumente mit diesem Schlagwort.", en: "x" } },
+          limit: { type: "integer" },
+        },
+      },
+    };
+    const { fetcher, posts } = api({
+      ...ACCOUNTS,
+      ...CREATED,
+      // A provider trigger and the schedule are not "something new in an integration".
+      "GET /api/v1/catalogue": { status: 200, body: { entries: [...entries.filter((e) => e !== archive), tagged] } },
+    });
+    render(<GuidedStartPage lang="de" csrf="c" fetcher={fetcher} />);
+    fireEvent.click(await screen.findByLabelText("Wenn in einer Anbindung etwas Neues eingeht"));
+    const what = screen.getByLabelText("Was geht ein?");
+    expect(within(what).getAllByRole("option").map((o) => o.textContent)).toEqual(["Bitte wählen", "paperless: Dokument hinzugefügt"]);
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(screen.getByRole("alert").textContent).toBe("Wählen Sie, was eingeht, und füllen Sie die Pflichtfelder aus.");
+    fireEvent.change(what, { target: { value: "paperless/document_added@1" } });
+    expect(screen.queryByLabelText("limit")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Schlagwort"), { target: { value: "Rechnung" } });
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Rechnungen" } });
+    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "office" } });
+    // Starting by itself, the workflow runs under a service account.
+    fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    });
+    expect(posts[0]?.body.guided).toEqual({
+      trigger: "event",
+      approver: { kind: "none" },
+      result: { kind: "person", subject: "P-anna" },
+      event: { type: "paperless/document_added@1", config: { tag: "Rechnung" } },
+    });
+    expect(posts[0]?.body.service_account).toBe("svc-flow-hr");
+  });
+
+  it("offers no event when the catalogue has no integration with one", async () => {
+    const { fetcher } = api({ ...ACCOUNTS, "GET /api/v1/catalogue": { status: 200, body: { entries: [] } } });
+    render(<GuidedStartPage lang="de" csrf="c" fetcher={fetcher} />);
+    await screen.findByLabelText("Wenn ich ihn starte");
+    await act(async () => Promise.resolve());
+    expect(screen.queryByLabelText("Wenn in einer Anbindung etwas Neues eingeht")).toBeNull();
+  });
+});
+
+const GALLERY = {
+  templates: [
+    {
+      template: "leave-request",
+      title: { de: "Urlaubsantrag", en: "Leave request" },
+      description: { de: "Von, Bis, Grund.", en: "From, to, reason." },
+    },
+    {
+      template: "weekly-overview",
+      title: { de: "Wöchentliche Übersicht per Benachrichtigung", en: "Weekly overview by notification" },
+      description: { de: "Montags.", en: "Mondays." },
+      locked: {
+        block: "schedule/cron@1",
+        reason: { de: "Nicht verfügbar: Zu festen Zeiten ist in dieser Installation nicht vorhanden.", en: "x" },
+      },
+    },
+    { template: "Bad Id", title: { de: "x" } },
+  ],
+};
+
+describe("TemplatesPage", () => {
+  it("locks a template with its reason and takes another into a draft", async () => {
+    const { fetcher, posts } = api({
+      ...ACCOUNTS,
+      ...CREATED,
+      "GET /api/v1/start/templates": { status: 200, body: GALLERY },
+    });
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
+    const items = within(await screen.findByRole("list")).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(within(items[1]!).queryByRole("button")).toBeNull();
+    expect(items[1]!.textContent).toContain("Gesperrt Nicht verfügbar: Zu festen Zeiten ist in dieser Installation nicht vorhanden.");
+    fireEvent.click(screen.getByRole("button", { name: "Urlaubsantrag übernehmen" }));
+    expect((screen.getByLabelText("Titel") as HTMLInputElement).value).toBe("Urlaubsantrag");
+    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "personal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    expect(screen.getByRole("alert").textContent).toBe("Wählen Sie ein Dienstkonto.");
+    fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    });
+    expect(posts[0]?.body).toEqual({
+      template: "leave-request",
+      name: "urlaubsantrag",
+      folder: "personal",
+      title: "Urlaubsantrag",
+      service_account: "svc-flow-hr",
+    });
+    expect(screen.getByRole("status").textContent).toContain("angelegt");
+  });
+
+  it("tells a person without the right of an author that they cannot create workflows", async () => {
+    const { fetcher } = api({ "GET /api/v1/start/templates": { status: 403, body: { code: "FLOW-ACCESS-DENIED" } } });
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Sie können keine neuen Abläufe anlegen.");
+  });
+});
+
+describe("helpers", () => {
+  it("makes names from titles", () => {
+    expect(slug("Urlaubsantrag 2026")).toBe("urlaubsantrag-2026");
+    expect(slug("Größe & Maß", "_")).toBe("groesse_mass");
+    expect(slug("Café résumé")).toBe("cafe-resume");
+    expect(slug("123 Start")).toBe("start");
+    expect(slug("!!!")).toBe("");
+  });
+
+  it("reads templates in the page language and drops malformed entries", () => {
+    expect(readTemplates(GALLERY, "en").map((t) => [t.id, t.title, t.locked])).toEqual([
+      ["leave-request", "Leave request", null],
+      ["weekly-overview", "Weekly overview by notification", "x"],
+    ]);
+  });
+});

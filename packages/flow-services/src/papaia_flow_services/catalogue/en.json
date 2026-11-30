@@ -1,0 +1,1687 @@
+{
+ "FLOW-ACCESS-BREAKGLASS-INACTIVE": {
+  "text": "Emergency access is not active.",
+  "cause": "The emergency role alone grants nothing; it must be activated in Flow and is limited in time.",
+  "next": "Activate emergency access with a reason."
+ },
+ "FLOW-ACCESS-NO-BINDING": {
+  "text": "You have no access to this area.",
+  "cause": "Your role allows the action, but no folder binding covers this object in this environment.",
+  "next": "Ask an owner of the folder for a binding."
+ },
+ "FLOW-ACCESS-NO-ROLE": {
+  "text": "Your role does not allow this action.",
+  "cause": "None of your roles includes this action.",
+  "next": "Ask an administrator for the role you need."
+ },
+ "FLOW-ACCESS-NO-USE-RIGHT": {
+  "text": "You have no right to use this connection.",
+  "cause": "Using a connection needs a right of use.",
+  "next": "Ask an administrator for the right of use."
+ },
+ "FLOW-ACCESS-OWN-RUN-ONLY": {
+  "text": "You may do this only for your own runs.",
+  "cause": "The run was started by someone else.",
+  "next": "Ask an operator or the person who started the run."
+ },
+ "FLOW-ACCESS-OWN-WORK": {
+  "text": "You cannot decide about your own work.",
+  "cause": "You submitted or authored what is to be decided (separation of duties).",
+  "next": "Ask another reviewer."
+ },
+ "FLOW-ACCESS-OWN-WORKFLOW-ONLY": {
+  "text": "You may do this only for your own workflows.",
+  "cause": "You are not an author of this workflow.",
+  "next": "Ask an operator or an author of the workflow."
+ },
+ "FLOW-ACCESS-SECOND-PERSON": {
+  "text": "Emergency access to run data needs a second person.",
+  "cause": "A second person has not confirmed the access.",
+  "next": "Ask a second authorised person to confirm."
+ },
+ "FLOW-ACCESS-SERVICE-RUN-ONLY": {
+  "text": "This action is possible only for runs under a service or owner identity.",
+  "cause": "The run acts as a person.",
+  "next": "Ask the person who started the run."
+ },
+ "FLOW-ACCESS-STAGE-G-ONLY": {
+  "text": "You may do this only for workflows of risk level G.",
+  "cause": "The workflow has a higher risk level.",
+  "next": "Ask an operator."
+ },
+ "FLOW-API-ACCESS-CHANGE-REFUSED": {
+  "text": "The change of folders or bindings was refused.",
+  "cause": "It would break the rules of the folder tree or the owner rules (for example a folder without owner, a shared folder with only one owner, an unknown folder or a binding that exists already); the detail names the rule.",
+  "next": "Correct the request, for example add a second owner first."
+ },
+ "FLOW-API-BODY-TOO-LARGE": {
+  "text": "The request is too large.",
+  "cause": "The body exceeds the size limit.",
+  "next": "Send a smaller body."
+ },
+ "FLOW-API-CONCURRENCY-LIMIT": {
+  "text": "The concurrency limit rejects the run.",
+  "cause": "The workflow allows no further run with this key now.",
+  "next": "Wait for the running run to finish."
+ },
+ "FLOW-API-CONFLICT": {
+  "text": "The operation does not fit the current state.",
+  "cause": "For example, a finished run cannot be cancelled.",
+  "next": "Read the current state and decide again."
+ },
+ "FLOW-API-CONTROL-UNAVAILABLE": {
+  "text": "Flow control is not reachable; the change was not made.",
+  "cause": "No leader of flow-control is reachable at the moment (restart or takeover). Reading still works.",
+  "next": "Repeat the request with the same Idempotency-Key in a moment."
+ },
+ "FLOW-API-DEFINITION-INVALID": {
+  "text": "The definition is invalid.",
+  "cause": "The validator found issues; they are listed with codes and positions.",
+  "next": "Fix the listed issues and send it again."
+ },
+ "FLOW-API-FORBIDDEN": {
+  "text": "Not allowed.",
+  "cause": "Your roles do not permit this operation.",
+  "next": "Ask an administrator for the needed role."
+ },
+ "FLOW-API-IDEMPOTENCY-IN-PROGRESS": {
+  "text": "A request with this Idempotency-Key is still running.",
+  "cause": "The first request has not finished.",
+  "next": "Repeat the request later with the same key."
+ },
+ "FLOW-API-IDEMPOTENCY-KEY-REQUIRED": {
+  "text": "An Idempotency-Key header is required.",
+  "cause": "Every writing request needs a key so that a repetition has no second effect.",
+  "next": "Send a unique Idempotency-Key per intended change."
+ },
+ "FLOW-API-IDEMPOTENCY-KEY-REUSED": {
+  "text": "The Idempotency-Key was used for another request.",
+  "cause": "The same key came with a different method, path or body.",
+  "next": "Use a new key for a new change."
+ },
+ "FLOW-API-INVALID-REQUEST": {
+  "text": "The request is invalid.",
+  "cause": "A field is missing or has the wrong type.",
+  "next": "Correct the request body."
+ },
+ "FLOW-API-NOT-ACTIVE": {
+  "text": "The workflow has no active deployment.",
+  "cause": "It exists only as a draft or was never applied.",
+  "next": "Apply the workflow first."
+ },
+ "FLOW-API-NOT-FOUND": {
+  "text": "Not found.",
+  "cause": "The resource does not exist or is not visible to you.",
+  "next": "Check the name or id."
+ },
+ "FLOW-API-NOT-RUNNABLE": {
+  "text": "The workflow cannot run in this release.",
+  "cause": "It uses a step type that M1 does not run.",
+  "next": "Remove the step or wait for the release that runs it."
+ },
+ "FLOW-API-UNAUTHENTICATED": {
+  "text": "Not signed in.",
+  "cause": "The request carries no valid bearer token.",
+  "next": "Sign in and send the access token."
+ },
+ "FLOW-DEF-DUPLICATE-ID": {
+  "text": "An id is used twice.",
+  "cause": "Step and trigger ids must be unique in a workflow.",
+  "next": "Rename one of them."
+ },
+ "FLOW-DEF-HOST": {
+  "text": "A host name in the definition.",
+  "cause": "Hosts belong to the environment, not the definition (AR-12).",
+  "next": "Use a connection and bind the host in the environment."
+ },
+ "FLOW-DEF-SECRET": {
+  "text": "Something that looks like a secret.",
+  "cause": "Secrets never belong in a definition (AR-12).",
+  "next": "Remove it and store it in a connection."
+ },
+ "FLOW-EXPR-EMPTY": {
+  "text": "An empty expression.",
+  "cause": "${} contains nothing.",
+  "next": "Write an expression or remove the placeholder."
+ },
+ "FLOW-EXPR-FORWARD-REFERENCE": {
+  "text": "An expression reads a later step.",
+  "cause": "A step can read only steps that ran before it.",
+  "next": "Move the step or read an earlier one."
+ },
+ "FLOW-EXPR-INPUT-OUTSIDE": {
+  "text": "'input' is used outside a validation rule.",
+  "cause": "'input' exists only in validate rules.",
+  "next": "Read the value from trigger or steps."
+ },
+ "FLOW-EXPR-INVALID": {
+  "text": "An expression is invalid.",
+  "cause": "The expression checker rejected it.",
+  "next": "Read the message and fix the expression."
+ },
+ "FLOW-EXPR-ITEM-OUTSIDE": {
+  "text": "'item' is used outside a loop.",
+  "cause": "'item' exists only inside for and batch.",
+  "next": "Move the expression into the loop."
+ },
+ "FLOW-EXPR-OUTSIDE-SUBSET": {
+  "text": "An expression uses a function outside the allowed subset.",
+  "cause": "Flow allows a fixed CEL subset (AR-08).",
+  "next": "Rewrite it with the allowed functions."
+ },
+ "FLOW-EXPR-SYNTAX": {
+  "text": "An expression cannot be parsed.",
+  "cause": "The CEL syntax is wrong.",
+  "next": "Fix the expression."
+ },
+ "FLOW-EXPR-TEXT-BYTES": {
+  "text": "Bytes cannot become text.",
+  "cause": "Binary data was interpolated into text.",
+  "next": "Use an artifact reference instead."
+ },
+ "FLOW-EXPR-TYPE": {
+  "text": "Types in an expression do not fit.",
+  "cause": "No operation exists for these types.",
+  "next": "Convert the values or use another function."
+ },
+ "FLOW-EXPR-UNDECLARED": {
+  "text": "An expression reads an unknown name.",
+  "cause": "Only trigger, steps, vars, env and the loop variable are known.",
+  "next": "Fix the name."
+ },
+ "FLOW-EXPR-UNKNOWN-STEP": {
+  "text": "An expression reads a step that does not exist.",
+  "cause": "The step id is unknown.",
+  "next": "Fix the step id."
+ },
+ "FLOW-EXPR-UNTERMINATED": {
+  "text": "An expression is not closed.",
+  "cause": "A ${ has no matching }.",
+  "next": "Close the expression."
+ },
+ "FLOW-IDENTITY-CALLER-WAITING": {
+  "text": "A 'caller' run cannot wait.",
+  "cause": "The caller's token expires while a run waits (ADR 0011).",
+  "next": "Put waiting steps into a block 'as: service', or use run_as mode 'service'."
+ },
+ "FLOW-IDENTITY-MODE-UNAVAILABLE": {
+  "text": "This run identity is not offered in this release.",
+  "cause": "Only the modes 'caller' and 'service' exist (ADR 0011). An approval lends no rights, so there is no mode 'approver'.",
+  "next": "Use mode 'service' with a service account svc-flow-<purpose> for steps that need rights after an approval."
+ },
+ "FLOW-IDENTITY-NO-TOKEN-EXCHANGE": {
+  "text": "The identity provider exchanges no token; a step as the person against an OIDC target is not possible.",
+  "cause": "The identity provider of this installation offers no token exchange (RFC 8693); without it the target would get no token of the person.",
+  "next": "Run the step over a connection or under a service account (block 'as: service' or run_as mode 'service')."
+ },
+ "FLOW-IDENTITY-SERVICE-IDENTITY": {
+  "text": "Mode 'service' needs an identity.",
+  "cause": "No service identity is named.",
+  "next": "Name the service identity in run_as."
+ },
+ "FLOW-IDENTITY-SERVICE-REQUIRED": {
+  "text": "This trigger needs mode 'service'.",
+  "cause": "Runs started by a provider or workflow have no caller.",
+  "next": "Use run_as mode 'service'."
+ },
+ "FLOW-IDENTITY-WEBHOOK-PERSON": {
+  "text": "A webhook with a person's token runs as that person.",
+  "cause": "The trigger webhook@1 starts the run with the token of the calling person; a run under a service account would fall back from the person to an account.",
+  "next": "Use run_as mode 'caller', or the signed webhook webhook/receive@1 with a service account for systems."
+ },
+ "FLOW-REL-DYNAMIC-MODEL": {
+  "text": "The model name is computed.",
+  "cause": "The lock file needs a fixed model name.",
+  "next": "Use a name or a single environment variable."
+ },
+ "FLOW-REL-KIND-MISMATCH": {
+  "text": "A capability is used as the wrong kind.",
+  "cause": "A trigger was used as an action or the other way round.",
+  "next": "Use the capability as its kind."
+ },
+ "FLOW-REL-UNKNOWN-CAPABILITY": {
+  "text": "A capability is not registered.",
+  "cause": "No registered provider offers this type.",
+  "next": "Register the provider or fix the type."
+ },
+ "FLOW-REL-UNKNOWN-CONNECTION": {
+  "text": "A connection is not bound in the environment.",
+  "cause": "The environment has no connection of this name.",
+  "next": "Bind the connection in the environment."
+ },
+ "FLOW-REL-UNRESOLVED-FORM": {
+  "text": "A form is unknown in the environment.",
+  "cause": "The lock file needs the form schema.",
+  "next": "Add the form to the environment."
+ },
+ "FLOW-REL-UNRESOLVED-SUBFLOW": {
+  "text": "A subflow is not released in the environment.",
+  "cause": "The lock file needs the digest of the child workflow.",
+  "next": "Release the child workflow first."
+ },
+ "FLOW-REL-UNRESOLVED-VARIABLE": {
+  "text": "A variable is not set in the environment.",
+  "cause": "The definition reads a variable the environment does not define.",
+  "next": "Set the variable in the environment."
+ },
+ "FLOW-RELEASE-APPROVAL-REQUIRED": {
+  "text": "This version is not approved.",
+  "cause": "The change touches the behaviour; its risk level needs an approval. The previous version stays active.",
+  "next": "Submit the version and have the named roles approve it."
+ },
+ "FLOW-RELEASE-EXPRESS-NOT-ALLOWED": {
+  "text": "The express path is not allowed for this version.",
+  "cause": "The express path is open up to level H, never for level K and never for a version that names a service account.",
+  "next": "Submit the version without the express path."
+ },
+ "FLOW-RELEASE-NOT-DESIGNATED": {
+  "text": "You are not designated for this approval.",
+  "cause": "The approval needs a designation as data owner or data protection officer.",
+  "next": "Ask the designated person or request the designation from an administrator."
+ },
+ "FLOW-RELEASE-NOT-NEEDED": {
+  "text": "This change needs no approval.",
+  "cause": "The change does not touch the behaviour, or the workflow has level G (self approval).",
+  "next": "Activate the workflow directly."
+ },
+ "FLOW-RELEASE-PERSON-REQUIRED": {
+  "text": "Only a person can approve.",
+  "cause": "The sign-in carries no person attribute, for example a service account.",
+  "next": "Sign in with a personal account."
+ },
+ "FLOW-RELEASE-SAME-PERSON": {
+  "text": "A person gives one approval per version.",
+  "cause": "You have already decided on this version in another role.",
+  "next": "Ask another authorised person."
+ },
+ "FLOW-RELEASE-SLOT-TAKEN": {
+  "text": "This approval is already given.",
+  "cause": "Another person has already decided for this role.",
+  "next": "Read the current state of the version."
+ },
+ "FLOW-RELEASE-SLOT-UNKNOWN": {
+  "text": "This version has no such approval role.",
+  "cause": "Its risk level does not ask for the approval given.",
+  "next": "Look up the approvals the version needs."
+ },
+ "FLOW-RELEASE-UNSIGNED-SUBMISSION": {
+  "text": "This submission is not allowed without named authors.",
+  "cause": "A service account submits without signed commits; from level T on that is not allowed.",
+  "next": "Have a person submit the version."
+ },
+ "FLOW-SCHEMA-INVALID": {
+  "text": "The definition breaks the format.",
+  "cause": "A rule of the format schema is not met.",
+  "next": "Read the message and correct the field."
+ },
+ "FLOW-SCHEMA-ONE-OF": {
+  "text": "The object matches no allowed form.",
+  "cause": "A step or trigger must have exactly one known shape.",
+  "next": "Check the type and its fields."
+ },
+ "FLOW-SCHEMA-PATTERN": {
+  "text": "A value does not match its pattern.",
+  "cause": "Names and durations follow fixed patterns.",
+  "next": "Correct the value, for example 30s or a lower-case name."
+ },
+ "FLOW-SCHEMA-RANGE": {
+  "text": "A value is out of range.",
+  "cause": "The format bounds this number or list.",
+  "next": "Choose a value within the bounds."
+ },
+ "FLOW-SCHEMA-REQUIRED": {
+  "text": "A required field is missing.",
+  "cause": "The format requires this field here.",
+  "next": "Add the field."
+ },
+ "FLOW-SCHEMA-TYPE": {
+  "text": "A value has the wrong type.",
+  "cause": "The format expects another type here.",
+  "next": "Change the value to the expected type."
+ },
+ "FLOW-SCHEMA-UNKNOWN-FIELD": {
+  "text": "Unknown field.",
+  "cause": "The format does not know this field here.",
+  "next": "Remove the field or fix its spelling."
+ },
+ "FLOW-SCHEMA-VALUE": {
+  "text": "A value is not allowed.",
+  "cause": "Only listed values are allowed here.",
+  "next": "Use one of the allowed values."
+ },
+ "FLOW-SQL-STATEMENT-DYNAMIC": {
+  "text": "The SQL statement contains an expression.",
+  "cause": "The statement of a sql step is fixed text of the released definition; an event, a form or a model never chooses the SQL text (PLT-63).",
+  "next": "Pass values as named parameters under params and read them with :name in the statement."
+ },
+ "FLOW-STEP-AUTHOR-CEILING": {
+  "text": "The release goes beyond the rights of its authors.",
+  "cause": "An author has no right of use for something the release declares.",
+  "next": "Have the release approved at risk level H or higher."
+ },
+ "FLOW-STEP-CALLER-FORBIDDEN": {
+  "text": "The person who started the run may not do this.",
+  "cause": "The rights of the starting person do not cover this step.",
+  "next": "Ask for the right or let someone with the right start the run."
+ },
+ "FLOW-STEP-CHANGE-WINDOW": {
+  "text": "The step is outside its change window.",
+  "cause": "Effects are allowed only in the change window.",
+  "next": "Wait for the change window."
+ },
+ "FLOW-STEP-CLASS": {
+  "text": "The data class is not allowed here.",
+  "cause": "The data of this step are of a class the target may not receive.",
+  "next": "Use a target approved for this data class."
+ },
+ "FLOW-STEP-CONNECTION": {
+  "text": "The connection may not be used here.",
+  "cause": "The right of use or the approval of the connection is missing.",
+  "next": "Ask an administrator for the right of use."
+ },
+ "FLOW-STEP-CONSTRAINT": {
+  "text": "A constraint of the release blocks the step.",
+  "cause": "A limit or condition of the release is not met.",
+  "next": "Check the constraints of the release."
+ },
+ "FLOW-STEP-IDENTITY-FORBIDDEN": {
+  "text": "The run identity may not do this.",
+  "cause": "The identity of the run has no right for this step.",
+  "next": "Ask an administrator to check the rights of the run identity."
+ },
+ "FLOW-STEP-KILLED": {
+  "text": "The step is stopped by a kill switch.",
+  "cause": "A kill switch covers this step.",
+  "next": "Ask an operator whether the kill switch can be lifted."
+ },
+ "FLOW-STEP-RATE-LIMITED": {
+  "text": "The step is rate limited.",
+  "cause": "Too many calls in a short time.",
+  "next": "Try again later."
+ },
+ "FLOW-STEP-SYNC-TIMEOUT": {
+  "text": "A synchronous step runs too long.",
+  "cause": "Synchronous steps have an upper time limit.",
+  "next": "Lower the timeout or make the step asynchronous."
+ },
+ "FLOW-STEP-TAINT": {
+  "text": "Untrusted data may not reach this step.",
+  "cause": "The input comes from an untrusted source.",
+  "next": "Add a check or an approval before the step."
+ },
+ "FLOW-STEP-UNAPPROVED": {
+  "text": "The step is not approved in this form.",
+  "cause": "The release is not approved, its content or a binding has changed, or it runs in another environment.",
+  "next": "Submit the change for approval."
+ },
+ "FLOW-STEP-UNDECLARED": {
+  "text": "The step uses something its release does not declare.",
+  "cause": "The capability is not in the release.",
+  "next": "Declare the capability and submit a new release."
+ },
+ "FLOW-STEP-UNKNOWN-TYPE": {
+  "text": "Unknown step or trigger type.",
+  "cause": "Neither built in nor registered by a provider.",
+  "next": "Fix the type or register the provider."
+ },
+ "FLOW-TRIGGER-FIELD-UNKNOWN": {
+  "text": "The workflow reads a field its trigger does not supply.",
+  "cause": "The trigger's provider manifest declares neither this envelope attribute nor this data field.",
+  "next": "Use a field listed in the trigger's event schema or remove the reference."
+ },
+ "FLOW-YAML-ANCHOR": {
+  "text": "Anchors and aliases are not allowed.",
+  "cause": "They hide content from review and change the digest silently.",
+  "next": "Write the content out in full."
+ },
+ "FLOW-YAML-DUPLICATE-KEY": {
+  "text": "A key appears twice.",
+  "cause": "YAML would keep only one of the values.",
+  "next": "Remove or rename one of the keys."
+ },
+ "FLOW-YAML-EMPTY": {
+  "text": "The definition is empty.",
+  "cause": "The file contains no document.",
+  "next": "Write a definition with apiVersion, kind, metadata and spec."
+ },
+ "FLOW-YAML-FLOAT": {
+  "text": "Infinite and NaN numbers are not allowed.",
+  "cause": "They have no stable canonical form.",
+  "next": "Use a finite number."
+ },
+ "FLOW-YAML-KEY-TYPE": {
+  "text": "A mapping key is not a string.",
+  "cause": "Keys must be text.",
+  "next": "Quote the key."
+ },
+ "FLOW-YAML-MERGE-KEY": {
+  "text": "Merge keys are not allowed.",
+  "cause": "The key << merges hidden content.",
+  "next": "Write the keys out in full."
+ },
+ "FLOW-YAML-MULTI-DOCUMENT": {
+  "text": "More than one YAML document.",
+  "cause": "A definition is exactly one document.",
+  "next": "Split the file into one file per workflow."
+ },
+ "FLOW-YAML-ROOT": {
+  "text": "The root is not a mapping.",
+  "cause": "A definition starts with keys such as apiVersion.",
+  "next": "Make the top level a mapping."
+ },
+ "FLOW-YAML-SYNTAX": {
+  "text": "The YAML text cannot be read.",
+  "cause": "The text is not valid YAML.",
+  "next": "Fix the syntax at the given line."
+ },
+ "FLOW-YAML-TAG": {
+  "text": "YAML tags are not allowed.",
+  "cause": "Tags change the type of a value outside the schema.",
+  "next": "Remove the tag and use the plain value."
+ },
+ "action.auth": {
+  "text": "The provider cannot authenticate at the target.",
+  "cause": "Credentials of the connection are missing or expired.",
+  "next": "Renew the connection's credentials."
+ },
+ "action.conflict": {
+  "text": "The target is in a conflicting state.",
+  "cause": "For example, the object already exists.",
+  "next": "Decide in the workflow how to handle the conflict."
+ },
+ "action.forbidden": {
+  "text": "The target forbids the action.",
+  "cause": "The connection's account lacks the right.",
+  "next": "Grant the right in the target system."
+ },
+ "action.invalid_input": {
+  "text": "The provider rejects the input.",
+  "cause": "The step's input does not fit the action schema.",
+  "next": "Fix the input of the step."
+ },
+ "action.not_found": {
+  "text": "The target object does not exist.",
+  "cause": "The path or id is wrong or was removed.",
+  "next": "Check the input of the step."
+ },
+ "action.permanent": {
+  "text": "The action failed permanently.",
+  "cause": "A repetition would fail the same way.",
+  "next": "Read the detail and fix the cause."
+ },
+ "action.rate_limited": {
+  "text": "The provider is rate limited.",
+  "cause": "The target system asks to slow down.",
+  "next": "Nothing; Flow retries after the given wait."
+ },
+ "action.retryable": {
+  "text": "The provider reports a temporary failure.",
+  "cause": "The target system was not reachable or busy.",
+  "next": "Nothing; Flow retries by the step's retry rule."
+ },
+ "action.unknown_outcome": {
+  "text": "The outcome of the action is unknown.",
+  "cause": "The connection broke after sending; the effect may or may not have happened.",
+  "next": "Review the run (needs_review) and decide."
+ },
+ "event.dropped_overflow": {
+  "text": "The event was dropped by the overflow rule.",
+  "cause": "The backlog of the subscription is full.",
+  "next": "Check the backlog and the overflow rule."
+ },
+ "event.invalid_event": {
+  "text": "The event does not fit the contract.",
+  "cause": "Envelope or data break the event schema.",
+  "next": "Fix the provider's event."
+ },
+ "event.stale_lease": {
+  "text": "The delivery used an old lease.",
+  "cause": "Another instance holds the subscription now.",
+  "next": "Nothing; the provider gets the new lease from the listing."
+ },
+ "event.too_large": {
+  "text": "The event is too large.",
+  "cause": "Large content belongs in an artifact.",
+  "next": "Upload the content as an artifact and send its reference."
+ },
+ "event.wrong_source": {
+  "text": "The event carries a foreign source.",
+  "cause": "The source must match the subscription.",
+  "next": "Use the source from the subscription listing."
+ },
+ "FLOW-PROMOTION-SAME-ENVIRONMENT": {
+  "text": "The promotion comes from the same environment.",
+  "cause": "The bundle comes from the environment of this installation.",
+  "next": "Export the bundle in the source environment and submit it in the target environment."
+ },
+ "FLOW-PROMOTION-DIGEST-MISMATCH": {
+  "text": "The definition does not match the digest named.",
+  "cause": "The definition digest in the bundle is not the digest of the definition it carries.",
+  "next": "Export the bundle again; it must not be changed on the way."
+ },
+ "FLOW-ROLLBACK-BLOCKED": {
+  "text": "The earlier version uses a capability that is blocked now.",
+  "cause": "A kill switch or a provider that is not accepted blocks a capability of this version.",
+  "next": "Resolve the block or submit a new version."
+ },
+ "FLOW-ROLLBACK-POLICY-CHANGED": {
+  "text": "The approval of the earlier version no longer covers it.",
+  "cause": "With today's registry or environment it gets another lock file.",
+  "next": "Submit the earlier version again for approval."
+ },
+ "FLOW-PROVIDER-NOT-PROPOSED": {
+  "text": "There is no registration of this provider to decide.",
+  "cause": "The provider is not in state proposed: it was already approved or rejected, or it was not registered over the API.",
+  "next": "Register the provider again if its manifest, endpoint or trust changed."
+ },
+ "FLOW-PROVIDER-SAME-PERSON": {
+  "text": "The person who registered a provider does not approve it.",
+  "cause": "Registration and approval need two people.",
+  "next": "Ask another reviewer."
+ },
+ "FLOW-PROVIDER-SIGNATURE-REFUSED": {
+  "text": "The image is not signed by the registered publisher of this provider.",
+  "cause": "No registered key verifies the signature, or the signature names another repository or another image digest.",
+  "next": "Sign the image by its digest with the publisher's key and send the payload and signature again. A new key is a registration change for a second person."
+ },
+ "FLOW-PROVIDER-NOT-MAINTAINABLE": {
+  "text": "This provider takes no maintenance change from one administrator.",
+  "cause": "There is no accepted registration in force, a proposal is pending, the trust level is not operator, or the registration names no publisher.",
+  "next": "Register the provider with its publisher for approval by a second person."
+ },
+ "FLOW-CONNECTION-IDENTITY-CHANGED": {
+  "text": "Provider and effect class of a connection do not change.",
+  "cause": "A connection is bound to one provider and one effect class; another one needs its own connection.",
+  "next": "Create a connection with a new name."
+ },
+ "FLOW-CONNECTION-SLOT-UNKNOWN": {
+  "text": "This version has no such approval.",
+  "cause": "The slot is not required for the data class of the connection.",
+  "next": "Decide one of the slots the version lists."
+ },
+ "FLOW-CONNECTION-NOT-PROPOSED": {
+  "text": "This version is not waiting for a decision.",
+  "cause": "It was already approved, rejected or replaced by a newer version.",
+  "next": "Decide the newest proposed version."
+ },
+ "FLOW-CONNECTION-NOT-ENTITLED": {
+  "text": "You may not decide this approval.",
+  "cause": "The administrator slot needs the administrator role, the data owner slot the designation for the folder of the connection.",
+  "next": "Ask the person with that role or designation."
+ },
+ "FLOW-CONNECTION-SAME-PERSON": {
+  "text": "A person approves a connection version once and never their own.",
+  "cause": "The version was created by you or you already decided another slot.",
+  "next": "Ask another authorised person."
+ },
+ "FLOW-CONNECTION-NOT-APPROVED": {
+  "text": "The connection has no approved version.",
+  "cause": "No version of the connection has all its approvals yet.",
+  "next": "Wait for the approval of the connection."
+ },
+ "FLOW-PROTECTED-HOST": {
+  "text": "This connection is not allowed.",
+  "cause": "The server is registered as a protected source system and is only reachable through its catalogue integration, or the list of protected systems cannot be read at the moment.",
+  "next": "Use the integration block with that integration, or contact your administrator."
+ },
+ "FLOW-LOOKUP-SAME-PERSON": {
+  "text": "A lookup table is never approved by the person who proposed it.",
+  "cause": "You proposed this version.",
+  "next": "Ask another authorised person."
+ },
+ "FLOW-LOOKUP-NOT-PROPOSED": {
+  "text": "This version is not waiting for a decision.",
+  "cause": "It was already approved, rejected or replaced by a newer version.",
+  "next": "Decide the newest proposed version."
+ },
+ "FLOW-LOOKUP-PENDING": {
+  "text": "A version of this table is already waiting for a decision.",
+  "cause": "Only one open proposal per table is allowed.",
+  "next": "Have the open proposal decided first."
+ },
+ "FLOW-APPROVAL-SCOPE-REQUIRED": {
+  "text": "Approvals are decided in Flow or with a token issued for that.",
+  "cause": "The token lacks the scope flow:approval.decide. Chat and assistant clients never get it.",
+  "next": "Open the task in Flow and sign in there."
+ },
+ "FLOW-APPROVAL-SCOPE-DECISION-ONLY": {
+  "text": "This token is valid for one decision only.",
+  "cause": "It carries the scope flow:approval.decide, which Flow accepts on the decision of an approval and nowhere else.",
+  "next": "Use the token of your session for everything else; the console does this for you."
+ },
+ "FLOW-APPROVAL-CLIENT-REFUSED": {
+  "text": "Approvals are decided in Flow or in an app made for it.",
+  "cause": "The application that sent the decision is not one that may decide approvals in Flow. Chat and assistant applications never decide.",
+  "next": "Open the task in Flow and decide there."
+ },
+ "FLOW-APPROVAL-NOT-ASSIGNED": {
+  "text": "This approval is not assigned to you.",
+  "cause": "You are neither one of the named persons nor in one of the named groups.",
+  "next": "Ask an assigned person or your deputy."
+ },
+ "FLOW-APPROVAL-SELF": {
+  "text": "You do not approve your own run.",
+  "cause": "You started this run, or it runs for you. This holds for administrators and for your deputy too; no setting lifts it.",
+  "next": "Ask another assigned person."
+ },
+ "FLOW-APPROVAL-STALE": {
+  "text": "The details of this approval have changed.",
+  "cause": "What you saw is no longer what would run.",
+  "next": "Reload the task and check the current details."
+ },
+ "FLOW-APPROVAL-NOT-OPEN": {
+  "text": "This approval is no longer open.",
+  "cause": "It was decided or escalated, or the run has ended.",
+  "next": "Reload your task list."
+ },
+ "FLOW-APPROVAL-ALREADY-DECIDED": {
+  "text": "You already decided this approval.",
+  "cause": "Each person has one vote.",
+  "next": "Nothing else to do."
+ },
+ "FLOW-BATCH-CHUNK-RETRY": {
+  "text": "This run belongs to a batch and is not retried on its own.",
+  "cause": "A second run would process the rows of this chunk a second time.",
+  "next": "Check the error list of the batch and start the affected rows in a new run."
+ },
+ "FLOW-BATCH-NESTED": {
+  "text": "A batch is inside another batch.",
+  "cause": "Each row of a batch runs in a chunk run of its own; a batch inside it is not supported.",
+  "next": "Move the inner batch out, or process the inner rows with for."
+ },
+ "FLOW-BATCH-END": {
+  "text": "An end step is inside a batch.",
+  "cause": "end would end a whole chunk run, and the other rows would be left over.",
+  "next": "Let the row fail, or skip it with when."
+ },
+ "FLOW-IDENTITY-SECTION-ORDER": {
+  "text": "The sections of the run are not in the allowed order.",
+  "cause": "A 'caller' run starts with the person's section; after it only top-level blocks 'as: service' follow (ADR 0092).",
+  "next": "Put the person's steps first and the rest into top-level blocks 'as: service'."
+ },
+ "FLOW-SUBJECT-DPO-ONLY": {
+  "text": "Only the data protection officer handles data-subject requests.",
+  "cause": "Requests about a person's data are filed and read by the person designated as data protection officer of the installation.",
+  "next": "Ask the data protection officer, or have an administrator designate one."
+ },
+ "FLOW-SUBJECT-NOT-CONFIGURED": {
+  "text": "Data-subject requests are not set up.",
+  "cause": "flow-control has no pseudonym key, so the access log and the evidence cannot be searched.",
+  "next": "Configure the pseudonym key of flow-control and try again."
+ },
+ "FLOW-SUBJECT-RUN-ACTIVE": {
+  "text": "A run of the request has not ended.",
+  "cause": "Only the data of an ended run can be erased; the request names a run, or a chunk or subflow run of it, that is still going.",
+  "next": "Cancel the run or wait until it ends, then file the erasure again."
+ },
+ "FLOW-SUBJECT-RUN-STATE": {
+  "text": "A run of the request cannot be restricted in its current state.",
+  "cause": "Running, waiting, paused and ended runs can be restricted; a queued run or one waiting for a review or a new sign-in cannot.",
+  "next": "Cancel the run, or restrict it once it runs or has ended."
+ },
+ "FLOW-RUN-ERASED": {
+  "text": "The data of this run was erased.",
+  "cause": "Its payload was erased on request or after its retention period, so it cannot be run again.",
+  "next": "Start a new run with new input."
+ },
+ "FLOW-RUN-RESTRICTED": {
+  "text": "Processing of this run is restricted.",
+  "cause": "The data protection officer restricted the processing of this run's data.",
+  "next": "Ask the data protection officer whether the restriction can be lifted."
+ },
+ "FLOW-RUN-RESUME-UNSOUND": {
+  "text": "This run cannot be continued at its failed step.",
+  "cause": "Continuing could repeat an effect or miss one: the steps were undone by compensation, a call ended without a known outcome, or a subflow or a batch stands behind the step. The detail names the reason.",
+  "next": "Check what the step did, then retry the run from the start or start a new run."
+ },
+ "FLOW-RUN-RESUME-NOTHING": {
+  "text": "There is no step to run again.",
+  "cause": "With the steps that succeeded the run ends the same way again, for example because the workflow itself ends it as failed or an expression fails.",
+  "next": "Correct the workflow or the input and start a new run."
+ },
+ "FLOW-RUN-BULK-OVER-MAX": {
+  "text": "More runs match than the stated maximum.",
+  "cause": "A bulk operation changes at most as many runs as 'max' states. The answer names how many runs match.",
+  "next": "Narrow the filter or raise 'max' after checking the count with 'dry_run'."
+ },
+ "FLOW-RUN-BULK-CALLER": {
+  "text": "This run is not retried in bulk.",
+  "cause": "It runs with the rights of the person who started it and needs that person's sign-in.",
+  "next": "Let the person retry the run on its own."
+ },
+ "FLOW-REL-MODEL-NOT-CONFIGURED": {
+  "text": "No language model is set up in this installation.",
+  "cause": "The workflow has a “Language model” block, but no model gateway is entered for this installation.",
+  "next": "Remove the block or ask the operator to enter a model gateway."
+ },
+ "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
+  "text": "The language model is not allowed for the data class of the workflow.",
+  "cause": "The suite model routes allow other locations (local, EU, third country) or a lower highest class for this class.",
+  "next": "Choose a model whose route is allowed for the data class."
+ },
+ "FLOW-RELEASE-LLM-ROUTE-UNKNOWN": {
+  "text": "No model route is listed for the language model.",
+  "cause": "Without a route it is unknown where the model runs; a test-set run cannot cover it.",
+  "next": "Have the route added to the environment or choose a listed model."
+ },
+ "FLOW-RELEASE-LLM-PROMPT-DYNAMIC": {
+  "text": "The prompt of a language-model step reads run data.",
+  "cause": "A test set replaces only input; a prompt with expressions cannot be checked with fixed cases.",
+  "next": "Pass run data through input and keep system and prompt fixed."
+ },
+ "FLOW-RELEASE-LLM-TESTSET-MISSING": {
+  "text": "A language-model step has no test set.",
+  "cause": "A release with a language model is approved only after a passed test-set run.",
+  "next": "Add tests with at least one case."
+ },
+ "FLOW-RELEASE-LLM-EVALUATION-REQUIRED": {
+  "text": "No passed test-set run exists for this release.",
+  "cause": "Prompt, model route and test set are pinned in the lock file; only a passed run against exactly these pins allows the approval.",
+  "next": "Start the test-set run and wait for its result."
+ },
+ "FLOW-RELEASE-LLM-EVALUATION-STANDIN": {
+  "text": "The test-set run used a stand-in, not the model.",
+  "cause": "The worker was configured with the stand-in for llm; it calls no model.",
+  "next": "Repeat the run with a worker that uses the gateway of the platform."
+ },
+ "FLOW-LLM-BUDGET-EXCEEDED": {
+  "text": "The language-model budget of the workflow is used up.",
+  "cause": "Tokens or cost per run or per period reached the limit of the release; the step was not sent.",
+  "next": "Wait for the next period or have a release with a higher budget approved."
+ },
+ "FLOW-LLM-ROUTE-REFUSED": {
+  "text": "The language model may not be called for the data class of this run.",
+  "cause": "The model routes of the suite in force do not list the model or do not allow its location for this class; nothing was sent.",
+  "next": "Check the model routes of the environment or choose an allowed model in a new release."
+ },
+ "FLOW-MODEL-CLASS": {
+  "text": "The data class of the workflow is above that of the language model.",
+  "cause": "The model catalog of the platform allows this model data up to a lower class only; nothing was sent.",
+  "next": "Choose a model that may receive the class of the workflow, or ask the platform administration."
+ },
+ "FLOW-MODEL-CLASS-INVALID": {
+  "text": "The data class of the run is not valid for the model gateway.",
+  "cause": "The step carried no data class of the platform scale, or the model gateway refused the class it named as invalid; nothing was sent to a model.",
+  "next": "Check the data class of the workflow and approve a new release; if it happens with a valid class, inform the platform administration."
+ },
+ "FLOW-MODEL-ROUTE-CLASS-UNKNOWN": {
+  "text": "The model gateway does not know the data class of the model route.",
+  "cause": "The model gateway of the platform lacks the class of this model's route, for example because its route file is missing or invalid; it refused the request without sending it to a model.",
+  "next": "Inform the platform administration; once the gateway knows the route again, choose “Retry from this step”."
+ },
+ "FLOW-MODEL-UNREACHABLE": {
+  "text": "Language model not reachable.",
+  "cause": "The model gateway of the platform did not answer, also after the configured repetitions.",
+  "next": "Try again later; if the outage persists, tell the platform administration."
+ },
+ "FLOW-OUTPUT-INVALID": {
+  "text": "Output invalid.",
+  "cause": "The answer of the language model does not match the output schema of the step; it was not passed on.",
+  "next": "Use the error path of the step or check the instruction and the schema."
+ },
+ "event.unknown_artifact": {
+  "text": "The event names an artifact Flow does not know.",
+  "cause": "Each artifact in flowartifacts must be uploaded for this subscription and not expired.",
+  "next": "Upload the content again for this subscription and send the new reference."
+ },
+ "FLOW-VALIDATE-REVIEW-MISSING": {
+  "text": "A checked pass hands rejected values to a person, but names nobody.",
+  "cause": "on_reject: approval opens a review task; without review.assignees nobody could decide it.",
+  "next": "Add review.assignees (roles or persons), or use on_reject: fail."
+ },
+ "FLOW-APPROVAL-REJECT-OUTCOME": {
+  "text": "An escalation rejects, but the approval has no reject outcome.",
+  "cause": "then: reject ends the task with the outcome reject or rejected; a later step would see a value it does not expect.",
+  "next": "Add reject or rejected to outcomes, or use then: cancel."
+ },
+ "FLOW-SIGNAL-UNKNOWN": {
+  "text": "A trigger signals a name no step waits for.",
+  "cause": "An event of this trigger would wake nothing: no wait_signal step of the workflow has this signal name.",
+  "next": "Use the signal name of a wait_signal step of this workflow."
+ },
+ "FLOW-SIGNAL-TRIGGER-TYPE": {
+  "text": "Only a provider trigger can signal.",
+  "cause": "Built-in triggers start runs; a person or a system signals through the signals API.",
+  "next": "Remove signal from this trigger, or send the signal with POST /api/v1/workflows/{name}/signals."
+ },
+ "FLOW-EXPR-STARTED-BY-UNAVAILABLE": {
+  "text": "'trigger.started_by' is not set for every trigger.",
+  "cause": "Only a start by a person through the API (manual, api, mcp, form) names who started the run; provider, schedule and workflow triggers start without a person.",
+  "next": "Read trigger.started_by only in workflows whose triggers are all started by a person."
+ },
+ "FLOW-EXPR-PREVIOUS-OUTSIDE": {
+  "text": "'previous' outside the body of a repeat.",
+  "cause": "Only a step in the body of a repeat has a round before; the header of the repeat, steps after it and the body of a batch have none.",
+  "next": "Read previous.<id> only in a step of the repeat body, or read steps.<id> after the repeat."
+ },
+ "FLOW-EXPR-PREVIOUS-STEP": {
+  "text": "'previous' names a step outside the repeat body.",
+  "cause": "previous.<id> holds the steps of the innermost enclosing repeat body in the round before.",
+  "next": "Name a step of that body, or read steps.<id> for a step before the repeat."
+ },
+ "FLOW-SECRETS-NOT-CONFIGURED": {
+  "text": "This installation stores no secrets.",
+  "cause": "No master key is configured for the built-in secret store.",
+  "next": "Ask the operator to configure the master keys."
+ },
+ "FLOW-REL-CONNECTION-PROVIDER": {
+  "text": "The connection belongs to another provider.",
+  "cause": "A connection and its secret are bound to one provider.",
+  "next": "Use a connection of the provider of this step."
+ },
+ "FLOW-REL-CONNECTION-EFFECT": {
+  "text": "The connection does not allow this kind of access.",
+  "cause": "The step writes or sends over a connection for reading, or the other way round.",
+  "next": "Use a connection of the effect class of the step."
+ },
+ "FLOW-IDENTITY-SECTION-LONG": {
+  "text": "The 'caller' section is long.",
+  "cause": "The step timeouts add up to more than 300 s. A person whose sign-in is older than that can no longer carry the run, which then waits for a new sign-in (T-74).",
+  "next": "Shorten the step timeouts, or start the run right after signing in."
+ },
+ "FLOW-IDENTITY-SECTION-TOO-LONG": {
+  "text": "The 'caller' section is too long.",
+  "cause": "A 'caller' run may take at most 600 s (P-05); the step timeouts add up to more.",
+  "next": "Shorten the step timeouts or use run_as mode 'service'."
+ },
+ "FLOW-IDENTITY-SUBJECT-REFUSED": {
+  "text": "Your sign-in cannot carry this run.",
+  "cause": "A 'caller' run needs a valid token of the person who started it, with enough remaining lifetime (P-05, ADR 0055).",
+  "next": "Sign in again and continue the run, or start it again."
+ },
+ "FLOW-ACCESS-DELEGATION-SCOPE": {
+  "text": "This is not possible as a deputy.",
+  "cause": "Run data, administration, audit and emergency access are never delegated (SE-28).",
+  "next": "Ask the person you stand in for after their return, or operations."
+ },
+ "FLOW-ACCESS-NO-DELEGATION": {
+  "text": "You do not stand in for this person here.",
+  "cause": "There is no valid delegation for this folder (expired, ended or never made).",
+  "next": "Ask the person or the administration for a delegation."
+ },
+ "FLOW-API-DELEGATION-REFUSED": {
+  "text": "The delegation was refused.",
+  "cause": "It breaks a rule of delegation: exactly one other person, at most the deputy period of the installation (PAPAIA_DEPUTY_MAX_DAYS, default 90 days), own rights only, no chain, the administration names deputies but does not stand in itself; the detail names the rule.",
+  "next": "Correct the request, for example a shorter period or a folder with an own binding."
+ },
+ "FLOW-API-EMERGENCY-REFUSED": {
+  "text": "The break-glass or support request was refused.",
+  "cause": "It breaks a rule of break-glass or support view: a reason, at most 240 minutes of break-glass, one activation at a time, a second person other than the activating one, a person rather than a service, a data class the installation allows for support views; the detail names the rule.",
+  "next": "Correct the request, ask a second person to confirm, or ask the data protection officer about the data class."
+ },
+ "FLOW-API-HANDOVER-REFUSED": {
+  "text": "The hand-over of the run was refused.",
+  "cause": "Only a 'caller' run in 'needs_reauth' can be handed over, to another person, by that person, their deputy or the administration of the folder; the detail names the rule.",
+  "next": "Check the state of the run or ask the administration."
+ },
+ "FLOW-ACCESS-RECERT-OVERDUE": {
+  "text": "Changes in this folder are locked.",
+  "cause": "A right in this folder or above was not recertified within the grace period.",
+  "next": "Have the overdue rights confirmed or revoked (flow access recert list)."
+ },
+ "FLOW-ACCESS-RECERT-REFUSED": {
+  "text": "This confirmation is not possible.",
+  "cause": "Nobody confirms a right that names themselves; a service identity needs the name of its source owner.",
+  "next": "Let another person confirm, or give the source owner in the note."
+ },
+ "FLOW-COMPLIANCE-CATEGORY-MISSING": {
+  "text": "Category under Regulation (EU) 2024/1689 missing.",
+  "cause": "The workflow has language-model steps but states no category under Regulation (EU) 2024/1689.",
+  "next": "Choose a category, for example 'minimal risk' or 'transparency duty'."
+ },
+ "FLOW-COMPLIANCE-ANNEX-AREA": {
+  "text": "Annex III area missing or not fitting.",
+  "cause": "A high-risk purpose needs its area under Annex III of Regulation (EU) 2024/1689; an area without the high-risk category is a contradiction.",
+  "next": "Choose the area or correct the category."
+ },
+ "FLOW-COMPLIANCE-BASIS-CONFLICT": {
+  "text": "The legal basis does not fit the data class.",
+  "cause": "'No personal data' is chosen, but the data class says the workflow processes personal data.",
+  "next": "Choose a legal basis under Art. 6 (1) GDPR or correct the data class."
+ },
+ "FLOW-COMPLIANCE-MISSING": {
+  "text": "Data protection statements are missing.",
+  "cause": "The workflow processes personal data (data class 'personal' or higher). Purpose, legal basis, data subjects and retention are then required (Art. 5, 6, 30 GDPR). In the editor this is a warning; at release it blocks.",
+  "next": "Fill in the missing statements under 'Purpose and legal basis'."
+ },
+ "FLOW-COMPLIANCE-PROHIBITED": {
+  "text": "Prohibited practice under Regulation (EU) 2024/1689.",
+  "cause": "The workflow is classified as a prohibited practice under Art. 5 of Regulation (EU) 2024/1689. Such a workflow is never released.",
+  "next": "Change the purpose or do not use the workflow."
+ },
+ "FLOW-COMPLIANCE-RETENTION": {
+  "text": "Retention details incomplete.",
+  "cause": "The class 'custom' needs the years, the class 'aktenplan' the reference of the filing plan; years exist only with 'custom'.",
+  "next": "Add the missing detail or change the class."
+ },
+ "FLOW-KNOWLEDGE-NEEDS-PERSON": {
+  "text": "Knowledge lookups run only as a person.",
+  "cause": "The knowledge map answers only with a person's access; a service account of the workflow gets no answer there.",
+  "next": "Move the step into a section that runs with the rights of the starting person, or work without the lookup."
+ },
+ "FLOW-KNOWLEDGE-NO-FEEDBACK": {
+  "text": "A run reports no outcomes to the knowledge map.",
+  "cause": "Feedback to the map is kept apart from runs so that no run content reaches it.",
+  "next": "Remove the step."
+ },
+ "FLOW-MCP-UNPINNED": {
+  "text": "Pinned sources missing.",
+  "cause": "A step whose target is known only during the run may reach only sources fixed at release, each as 'server/tool'.",
+  "next": "List the allowed sources under 'allow'."
+ },
+ "FLOW-COMPLIANCE-AUTOMATED-DECISION": {
+  "text": "Automated decision without a person.",
+  "cause": "The workflow takes decisions with legal effect and has no approval step. That is allowed only under an exception of Art. 22 (2) GDPR; with special categories only with explicit consent or a law (para. 4).",
+  "next": "Add an approval step or state the exception with its reference."
+ },
+ "FLOW-COMPLIANCE-BDSG26": {
+  "text": "§ 26 (1) sentence 1 BDSG does not stand alone.",
+  "cause": "Since the CJEU judgment of 30 March 2023 (C-34/21) § 26 (1) sentence 1 BDSG is no basis on its own.",
+  "next": "State the basis under Art. 6 (1) GDPR, e.g. contract or legal obligation."
+ },
+ "FLOW-COMPLIANCE-CATEGORY-CONFLICT": {
+  "text": "'No system' does not apply.",
+  "cause": "The workflow has language-model steps; the category 'no system under Regulation (EU) 2024/1689' is therefore wrong.",
+  "next": "Choose the category under Regulation (EU) 2024/1689."
+ },
+ "FLOW-COMPLIANCE-CONSENT-EMPLOYMENT": {
+  "text": "Consent of employees is rarely voluntary.",
+  "cause": "In employment consent is voluntary only in exceptional cases (Recital 43 GDPR, § 26 (2) BDSG).",
+  "next": "Check with data protection whether contract or legal obligation is the better basis."
+ },
+ "FLOW-COMPLIANCE-DISCLOSURE": {
+  "text": "Disclosure missing.",
+  "cause": "Under the transparency duty (Art. 50 Regulation (EU) 2024/1689) the people concerned must learn that content is generated or that they deal with a system.",
+  "next": "Confirm that the disclosure is given and include it in the message."
+ },
+ "FLOW-COMPLIANCE-DPIA-MISSING": {
+  "text": "Data protection impact assessment missing.",
+  "cause": "A criterion of the mandatory list applies (e.g. special categories, data of children, automated decision, high-risk use, language model with employee data). Art. 35 GDPR asks for the assessment or a documented threshold assessment.",
+  "next": "Reference the impact assessment or the threshold assessment."
+ },
+ "FLOW-COMPLIANCE-HUMAN-OVERSIGHT": {
+  "text": "High-risk use needs human oversight.",
+  "cause": "Regulation (EU) 2024/1689 asks for human oversight of high-risk uses (Art. 14, 26). The workflow has no approval step.",
+  "next": "Put an approval step before the effect."
+ },
+ "FLOW-COMPLIANCE-PURPOSE-CATEGORY": {
+  "text": "Purpose category missing.",
+  "cause": "The workflow processes employee data. The purpose category decides whether the works council is informed or has to agree (§ 87 (1) no. 6 BetrVG).",
+  "next": "Choose a purpose category from the installation's list."
+ },
+ "FLOW-COMPLIANCE-PURPOSE-FORBIDDEN": {
+  "text": "This purpose is forbidden.",
+  "cause": "The purpose category is on the installation's forbidden list or on the fixed list of the suite (ranking, scoring, automated evaluation of employees, emotion inference, automated screening of applicants).",
+  "next": "The workflow cannot be released like this."
+ },
+ "FLOW-COMPLIANCE-REFERENCE-MISSING": {
+  "text": "A reference is missing.",
+  "cause": "The chosen basis needs a reference: the provision of law (Art. 6 (3), Art. 9 (2) GDPR, § 35a VwVfG), the balancing test (Art. 6 (1) (f)) or where consents are recorded (Art. 7 (1)).",
+  "next": "Enter the reference, e.g. '§ 147 AO' or the number of the balancing test."
+ },
+ "FLOW-COMPLIANCE-SPECIAL-CONDITION": {
+  "text": "Condition of Art. 9 GDPR missing or out of place.",
+  "cause": "Special categories (health, religion, union membership etc.) may be processed only under a condition of Art. 9 (2) GDPR. A condition without data class 'special' is a contradiction.",
+  "next": "Choose a condition or correct the data class."
+ },
+ "FLOW-COMPLIANCE-SUBJECTS-CLASS": {
+  "text": "Employee data needs the data class 'employee'.",
+  "cause": "Employees or applicants are among the data subjects. The data class decides the risk level and the works council and must be 'employee' or higher.",
+  "next": "Set the data class to 'employee' or higher."
+ },
+ "FLOW-COMPLIANCE-TRANSFER-MECHANISM": {
+  "text": "Basis of the third-country transfer missing.",
+  "cause": "Data leaves the EU and the EEA. Art. 44 to 49 GDPR ask for a basis, e.g. an adequacy decision or standard contractual clauses.",
+  "next": "Choose the basis of the transfer."
+ },
+ "FLOW-REL-COMPLIANCE-INCOMPLETE": {
+  "text": "Release blocked: compliance statements missing.",
+  "cause": "Before a release every required statement on data protection, Regulation (EU) 2024/1689 and co-determination must be there. The list names what is missing.",
+  "next": "Complete the statements in the editor and submit again."
+ },
+ "FLOW-VERSION-CHANGE-NOTE-REQUIRED": {
+  "text": "A new version needs a change note.",
+  "cause": "This installation runs with the security profile 'kritis'. Every new version of a workflow carries one line that says what changed.",
+  "next": "Give a change note (change_note, --note) with the activation or with the release."
+ },
+ "FLOW-BUNDLE-INVALID": {
+  "text": "The bundle cannot be read.",
+  "cause": "The file is not a workflow bundle of format 2 in canonical form: it is too large, nested too deeply, names a member twice, holds a number that is not an integer, or does not have the expected members.",
+  "next": "Export the workflow again and import the file unchanged."
+ },
+ "FLOW-BUNDLE-TAMPERED": {
+  "text": "The bundle was changed after it was signed.",
+  "cause": "A digest in the manifest does not fit the content, or the signature does not fit the manifest. Nothing was imported; the attempt is recorded.",
+  "next": "Get the bundle again from its publisher over a trusted way."
+ },
+ "FLOW-BUNDLE-UNKNOWN-SIGNER": {
+  "text": "The bundle is not signed by a trusted publisher.",
+  "cause": "The bundle has no signature, or its key is not accepted in the trust store of this installation.",
+  "next": "Have the publisher's key proposed and accepted, or let an administrator who owns the folder import it as untrusted (accept_untrusted)."
+ },
+ "FLOW-BUNDLE-NO-KEY": {
+  "text": "This installation has no key to sign bundles.",
+  "cause": "flow-control was started without an export key, so a bundle cannot be signed.",
+  "next": "Configure the key (FLOW_EXPORT_KEY or FLOW_GOVERNANCE_KEY) and start flow-control again."
+ },
+ "FLOW-BUNDLE-PERSONS": {
+  "text": "The workflow names persons and was not exported.",
+  "cause": "A definition of the bundle states person identifiers itself: in a persons list of a step or as the default of a setting of type person. The answer names the places. A bundle carries them only when the exporter says so.",
+  "next": "Replace the persons by a role, or export with include_persons=true (flow workflow bundle --include-persons): the bundle is then marked and the export is recorded."
+ },
+ "FLOW-IMPORT-REQUIREMENTS-UNMET": {
+  "text": "The imported workflow still lacks what it needs here.",
+  "cause": "The draft came from a bundle. A provider action or trigger type it uses is not registered here, or a connection it names is not bound in this environment. The answer names them.",
+  "next": "Register the providers and create the connections named, then activate again."
+ },
+ "FLOW-CLONE-NAME-TAKEN": {
+  "text": "A workflow of this name already exists.",
+  "cause": "A clone starts a new workflow; the name is already used by a workflow or a draft.",
+  "next": "Choose another name."
+ },
+ "FLOW-PUBLISHER-NOT-PROPOSED": {
+  "text": "The publisher key is not waiting for a decision.",
+  "cause": "Only a proposed key can be accepted; an accepted key can only be rejected.",
+  "next": "Propose the key again, then let a second person decide."
+ },
+ "FLOW-PUBLISHER-SAME-PERSON": {
+  "text": "The person who proposed the key cannot accept it.",
+  "cause": "A publisher key is trusted only after a second person accepted it.",
+  "next": "Ask another reviewer to decide."
+ },
+ "FLOW-NOTIFY-RUN-CAP": {
+  "text": "This run has sent the highest number of notifications allowed.",
+  "cause": "A run may record only a limited number of notifications, so that a loop does not flood people with messages.",
+  "next": "Send one summary instead of one message per row, or ask the operator to raise the limit of the installation."
+ },
+ "FLOW-NOTIFY-UNDELIVERABLE": {
+  "text": "The notification cannot reach everyone it names.",
+  "cause": "A recipient is not known in the directory, has no address for the channel, or the channel is not available, and the step asks to fail in that case.",
+  "next": "Check the recipients and the channel of the step; the message is on the task list of those who were found."
+ },
+ "FLOW-NOTIFY-RECIPIENT-LIMIT": {
+  "text": "The notification names too many recipients.",
+  "cause": "A single notification goes to a limited number of persons.",
+  "next": "Name a smaller group or role."
+ },
+ "FLOW-NOTIFY-CHANNEL-INVALID": {
+  "text": "This notification channel is not known.",
+  "cause": "The request names a channel that the installation does not offer, or a channel setting is not valid.",
+  "next": "Use one of the channels listed under \"available\" in your preferences."
+ },
+ "FLOW-NOTIFY-NOT-REDELIVERABLE": {
+  "text": "This delivery cannot be sent again.",
+  "cause": "Only a failed or held delivery of an outbound channel can be sent again, and only while the data of its run exists.",
+  "next": "List the deliveries by state and choose a failed one."
+ },
+ "FLOW-PREVIEW-EVALUATION": {
+  "text": "The expression could not be evaluated.",
+  "cause": "The expression is valid, but it reads a value the sample context does not hold, or the types of the values do not fit.",
+  "next": "Add the missing value to the sample context or correct the expression."
+ },
+ "FLOW-PREVIEW-TIMEOUT": {
+  "text": "The expression took too long.",
+  "cause": "The evaluation exceeded the time limit that also applies in a run and was aborted.",
+  "next": "Simplify the expression or shorten the sample values."
+ },
+ "FLOW-EXPR-SETTING-UNDECLARED": {
+  "text": "Setting not declared.",
+  "cause": "An expression reads settings.<name>, but spec.settings declares no setting with this name.",
+  "next": "Declare the setting with type and default in spec.settings or correct the name."
+ },
+ "FLOW-EXPR-SETTINGS-OUTSIDE": {
+  "text": "Settings are only readable inside steps.",
+  "cause": "A trigger filter, a signal correlation or the concurrency key is evaluated before a run exists; a run pins its settings when it starts.",
+  "next": "Read the setting in a step, for example in a switch at the start of the workflow."
+ },
+ "FLOW-SETTING-INVALID": {
+  "text": "Declaration of a setting is not consistent.",
+  "cause": "The default or an enum value of a setting does not fit its declared type, or the default is not one of the enum values.",
+  "next": "Correct the default, the enum or the type of the setting."
+ },
+ "FLOW-SETTINGS-REFUSED": {
+  "text": "Values of the settings refused.",
+  "cause": "A value names a setting the workflow does not declare, does not fit the declared type or enum, or names a connection that is not in force. The list names each finding.",
+  "next": "Correct the values named in the list and propose them again."
+ },
+ "FLOW-SETTINGS-PENDING": {
+  "text": "A proposal for these settings is still open.",
+  "cause": "Only one proposed version of the values of a workflow can wait for its decision.",
+  "next": "Have the open proposal approved or rejected, then propose again."
+ },
+ "FLOW-SETTINGS-NOT-PROPOSED": {
+  "text": "This version of the settings is not open for a decision.",
+  "cause": "The version was already approved, rejected or replaced.",
+  "next": "Read the settings of the workflow and decide on the proposed version, if there is one."
+ },
+ "FLOW-SETTINGS-SAME-PERSON": {
+  "text": "The proposer cannot decide on the settings.",
+  "cause": "Values of settings can steer a workflow, for example who approves. They take effect only after a second person approved them.",
+  "next": "Ask another person with the right to approve releases in this folder."
+ },
+ "FLOW-API-RATE-LIMITED": {
+  "text": "Too many calls.",
+  "cause": "The limit of calls per person or service identity of this installation is used up for the moment.",
+  "next": "Repeat the call after the time named in Retry-After; a writing call with the same idempotency key."
+ },
+ "FLOW-QUOTA-RUNS-EXCEEDED": {
+  "text": "Quota of started runs used up.",
+  "cause": "The workflow or one of its folders has a limit of started runs per hour or per day, and it is reached.",
+  "next": "Start the run after the time named in Retry-After, or ask the owner of the folder to raise the quota."
+ },
+ "FLOW-QUOTA-CONCURRENT-EXCEEDED": {
+  "text": "Too many of your runs are still open.",
+  "cause": "The workflow or one of its folders limits the unfinished runs per starting person, and yours have reached the limit.",
+  "next": "Wait until one of your runs has ended or cancel one, then start again."
+ },
+ "FLOW-LINK-NOT-PROPOSED": {
+  "text": "Nothing to decide for this link.",
+  "cause": "The link has no declaration that awaits a decision, or its add-on is no longer installed.",
+  "next": "Check the state of the link; a decision is possible once the add-on declares something new."
+ },
+ "FLOW-LINK-SAME-PERSON": {
+  "text": "Decision by the same person refused.",
+  "cause": "A link is approved or resumed by a second person, never by the one who proposed or suspended it.",
+  "next": "Ask another person with the right to approve providers."
+ },
+ "FLOW-LINK-NOT-ACTIVE": {
+  "text": "The link is not active.",
+  "cause": "Only an active link can be suspended.",
+  "next": "Check the state of the link."
+ },
+ "FLOW-LINK-NOT-QUARANTINED": {
+  "text": "The event is not in quarantine.",
+  "cause": "Only an event that is held in quarantine can be handed over again; this one was already replayed, refused or removed.",
+  "next": "List the quarantine of the link and pick an event that is still held."
+ },
+ "FLOW-LINK-SUSPENDED": {
+  "text": "The link of the add-on is suspended.",
+  "cause": "The add-on was removed, its declaration is gone, or a person suspended the link. Its actions are not called and its events are not accepted.",
+  "next": "Install the add-on again or have the link approved again; catch the error in the workflow if it can go on without the step."
+ },
+ "FLOW-CAPABILITY-CHANGED": {
+  "text": "The capability changed and needs a new approval.",
+  "cause": "The platform catalog describes this block differently than the description that was approved, or no longer offers it. Nothing was sent with the earlier description.",
+  "next": "Have the changed link approved, then start the run again; check the inputs of the step against the new description."
+ },
+ "FLOW-BLOCK-GONE": {
+  "text": "The block is no longer available.",
+  "cause": "The add-on that offered this block was removed from the installation. Workflows that use it are listed with the link; none of its blocks is called.",
+  "next": "Install the add-on again and have its link approved, or remove the step from the workflow."
+ },
+ "FLOW-LINK-DATA-CLASS": {
+  "text": "Data class too high for this action.",
+  "cause": "The add-on declares the highest data class its action accepts. The data class of the run is above it; nothing was sent.",
+  "next": "Use the action only in workflows up to the declared data class, or ask the add-on's author to raise it."
+ },
+ "FLOW-LINK-IDENTITY": {
+  "text": "Action with a shared key refused.",
+  "cause": "The action acts with one shared key of the application. The step runs with the rights of a person, so the application could not tell who acted; nothing was sent.",
+  "next": "Move the step into the service section of the workflow, or use an action that acts as the person."
+ },
+ "FLOW-REL-LINK-IDENTITY": {
+  "text": "Action with a shared key in a step with a person's rights.",
+  "cause": "The add-on declares that this action acts with one shared key. The step runs with the rights of a person.",
+  "next": "Move the step into a service section, or use an action with the identity of the person."
+ },
+ "FLOW-REL-LINK-DATA-CLASS": {
+  "text": "The data class of the workflow is above the limit of the action.",
+  "cause": "The add-on declares the highest data class its action accepts; the workflow is classified higher.",
+  "next": "Lower the data class of the workflow if that is correct, or do without this action."
+ },
+ "FLOW-EVENT-SOURCE-NOT-VISIBLE": {
+  "text": "The workflow whose events this workflow waits for is not visible to you.",
+  "cause": "The trigger workflow/event names a workflow that does not exist or whose folder you may not view.",
+  "next": "Check the name of the workflow or ask for the right to view its folder."
+ },
+ "FLOW-EVENT-CLASS-TOO-LOW": {
+  "text": "The data class of this workflow is below the class of the events it waits for.",
+  "cause": "An event has the data class of the workflow that emits it. A workflow of a lower class may not process it.",
+  "next": "Raise the data class of this workflow at least to the class of the emitting workflow."
+ },
+ "FLOW-NOTIFY-CHANNEL-SAME-PERSON": {
+  "text": "You proposed this channel and cannot decide on it.",
+  "cause": "A notification channel that leaves the installation needs a second person.",
+  "next": "Ask another person with the right to approve providers to decide."
+ },
+ "FLOW-NOTIFY-CHANNEL-NOT-PROPOSED": {
+  "text": "There is no open proposal for this channel.",
+  "cause": "The proposal was already decided, replaced or never made.",
+  "next": "List the channels and decide on one that shows a proposal."
+ },
+ "FLOW-LINK-DECLARATION-CHANGED": {
+  "text": "The declaration changed since it was read.",
+  "cause": "The decision names another declaration than the one that awaits a decision now: the add-on changed its file in between, or the digest is not the one of this link.",
+  "next": "Read the link again, review the declaration it shows now and decide with its decision_digest."
+ },
+ "FLOW-AUTHORING-LIMIT": {
+  "text": "The test is larger than one call may be.",
+  "cause": "The preview, dry run or step test evaluated more expressions than one call may, or did not finish within its time.",
+  "next": "Test fewer cases in one call or a smaller definition; an expression that runs into its time limit counts fully."
+ },
+ "FLOW-LINK-ACTION-NOT-DECLARED": {
+  "text": "The add-on does not declare this action.",
+  "cause": "The step calls an action that the approved declaration of the add-on's link does not hold, or no longer holds after a newer declaration was approved. The action is not called.",
+  "next": "Look at the link with `flow link show <add-on>` and use a declared action, or have the add-on declare it and a second person approve the declaration."
+ },
+ "FLOW-LINK-NO-RUN-TOKEN": {
+  "text": "No run token for an action as the person.",
+  "cause": "The action forwards the token of the run's identity to the application: the person's in a section of a person, the service identity's in a run started by an event. The installation lists the add-on as no resource of run tokens, so there is no token the call could carry; nothing was sent.",
+  "next": "Ask operations to list the add-on in FLOW_OIDC_RESOURCES with the audience the add-on declares, and to give the service identity that audience in the identity provider; or take what the step needs from the event."
+ },
+ "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
+  "text": "The decision does not name the internal target of the proposal.",
+  "cause": "The proposed channel sends to an address inside the installation, and the approval named no address or another one; or the approval named an address for a channel that has none. The proposal may have changed since it was read. Nothing was decided.",
+  "next": "Look at the proposal with `flow channel list` and approve with `--internal-target` and exactly the address shown there, or reject the proposal."
+ },
+ "FLOW-ANSWER-TRIGGER-TYPE": {
+  "text": "Only a webhook trigger can answer its caller.",
+  "cause": "A trigger that is not of type webhook/receive@1 declares the field answer.",
+  "next": "Remove answer from this trigger or use a webhook trigger."
+ },
+ "FLOW-ANSWER-NO-WAITING-TRIGGER": {
+  "text": "No trigger waits for this answer.",
+  "cause": "The workflow has an answer@1 step but no webhook trigger with answer: {mode: step}.",
+  "next": "Declare answer with mode: step on the webhook trigger or remove the step."
+ },
+ "FLOW-ANSWER-CLASS-TOO-HIGH": {
+  "text": "The data class of the workflow is above the class the caller of the webhook may receive.",
+  "cause": "The answer goes to the system that called the webhook. The trigger declares at most public or internal for it (answer.data_class, default public); the workflow is classified higher. Personal data never goes back as an answer.",
+  "next": "Set answer.data_class to internal if that is correct, or answer with a fixed confirmation (mode: ack) instead of data of the run."
+ },
+ "FLOW-ANSWER-TOO-LARGE": {
+  "text": "The answer is too large.",
+  "cause": "An answer to the caller of a webhook has at most 16 KiB.",
+  "next": "Shorten the answer, for example to a reference number and a link."
+ },
+ "FLOW-ANSWER-OFF": {
+  "text": "Computed answers to callers of webhooks are switched off in this installation.",
+  "cause": "An answer@1 step gives data of the run back to the caller. That is on under the security profile standard unless operations set FLOW_ANSWER_COMPUTED=off; never under kritis. The caller got the fallback.",
+  "next": "Answer with a fixed confirmation (mode: ack with fallback) or ask operations to switch computed answers on."
+ },
+ "FLOW-ANSWER-INVALID": {
+  "text": "The answer is outside its bounds.",
+  "cause": "Status, media type, headers or body of the answer are outside the allowed values: status 200, 201, 202, 204, 400, 404, 409 or 422; application/json or text/plain; only the headers content-language, etag, last-modified and retry-after; at most 16 KiB.",
+  "next": "Check the computed values of the step, for example with the test of a single step."
+ },
+ "FLOW-ME-SETTINGS-INVALID": {
+  "text": "Some of the settings cannot be saved.",
+  "cause": "One or more values break the declaration of the group or the options Flow offers now, for example a channel that is switched off or a folder you cannot delegate. Each field is named in errors with a pointer and a code.",
+  "next": "Correct the named fields and save again."
+ },
+ "FLOW-ME-SETTINGS-STALE": {
+  "text": "The settings were changed in the meantime.",
+  "cause": "The group was changed after you read it, in another window or by another device. Nothing was saved, so no change is lost.",
+  "next": "Load the settings again, check them and save once more."
+ },
+ "FLOW-ME-SETTINGS-PRECONDITION-REQUIRED": {
+  "text": "The version of the settings is missing.",
+  "cause": "A group of settings is replaced only together with the entity tag it was read with (If-Match), so that no change made elsewhere is overwritten.",
+  "next": "Read the settings first and send their entity tag in If-Match."
+ },
+ "FLOW-ME-SETTINGS-COLLECTION": {
+  "text": "This group is changed one entry at a time.",
+  "cause": "Deputies are entries with a lifecycle: they are named, renewed and ended one by one, not replaced as a whole.",
+  "next": "Use the items of the group: name a deputy, or end or renew one."
+ },
+ "FLOW-ME-STEP-UP-REQUIRED": {
+  "text": "Please sign in again.",
+  "cause": "Naming or renewing a deputy lets another person act for you. Flow accepts that only within five minutes of a sign-in.",
+  "next": "Sign in again and repeat the change."
+ },
+ "FLOW-REL-ANSWER-SOURCE-CLASS": {
+  "text": "The answer to the caller takes data from a source above its data class.",
+  "cause": "A workflow that answers the caller of its webhook may only use connections, actions of add-ons and actions whose data class is at most that of the answer; this source is classified higher or names no data class.",
+  "next": "Choose a connection with a fitting data class, switch the answer to a fixed answer (mode: ack), or move the query into a workflow of its own without an answer."
+ },
+ "FLOW-ARTIFACT-NOT-OF-RUN": {
+  "text": "The artifact does not belong to this run.",
+  "cause": "An artifact.get step reads only an artifact the run put itself, one of an earlier run of its chain (continued at the failed step) or one the event of the run names. The artifact belongs to another run, is unknown, has expired or no longer matches its checksum.",
+  "next": "Read the artifact in the run that put it, hand its reference to a provider step of that run, or put the content again in this run."
+ },
+ "FLOW-ARTIFACT-NOT-TEXT": {
+  "text": "The artifact is not text or JSON and cannot be read into the run.",
+  "cause": "An artifact.get step reads text and JSON only; binary content such as a PDF does not go into the record of a run.",
+  "next": "Hand the reference of the artifact to a provider step that reads such content, for example a reader of the docs provider."
+ },
+ "FLOW-ARTIFACT-TOO-LARGE": {
+  "text": "The artifact is too large for this step.",
+  "cause": "An artifact.put step stores at most 25 MiB (GW-02); an artifact.get step reads at most 256 KiB into the run.",
+  "next": "Split the content, or hand the reference of the artifact to a provider step instead of reading it into the run."
+ },
+ "FLOW-RELAY-NOT-FORWARDED": {
+  "text": "This path is not forwarded to papaia Flow.",
+  "cause": "The relay for other modules forwards only the routes of contract/relay-routes.yaml: tasks, decision and form from a Studio app, startable workflows with their input schema, the start, signals and the read of one run.",
+  "next": "Call one of these routes, or the Flow API directly from inside the installation."
+ },
+ "FLOW-RELAY-TOO-LARGE": {
+  "text": "The request is too large.",
+  "cause": "The relay for other modules accepts at most 1 MiB per request.",
+  "next": "Send a smaller input, or put large documents into an artifact first."
+ },
+ "FLOW-RELAY-UNAVAILABLE": {
+  "text": "papaia Flow is not reachable.",
+  "cause": "The relay for other modules could not reach flow-api.",
+  "next": "Try again later; operators check that flow-api runs."
+ },
+ "FLOW-RUN-IDENTITY-MISSING": {
+  "text": "This run has no named identity and is not started.",
+  "cause": "Every run acts as a named person or as a declared service account svc-flow-<purpose>; an empty or collective value such as \"system\" does not count.",
+  "next": "Start the workflow as the person, or choose a service account under \"Identity\"."
+ },
+ "FLOW-SCHEDULE-NO-SA": {
+  "text": "Scheduled workflows need a service account.",
+  "cause": "A schedule starts the run without a person; it runs only under a declared service account.",
+  "next": "Choose a service account svc-flow-<purpose> under \"More settings › Identity\"."
+ },
+ "FLOW-EVENT-NO-SA": {
+  "text": "Workflows that start by themselves run under a service account.",
+  "cause": "An event starts the run without a person and never decides its identity; without a service account no run starts, and the event is refused and logged.",
+  "next": "Choose a service account svc-flow-<purpose> under \"More settings › Identity\"."
+ },
+ "FLOW-IDENTITY-SERVICE-NAME": {
+  "text": "Service accounts of Flow are named svc-flow-<purpose>.",
+  "cause": "Each purpose has its own service account, named after the naming register.",
+  "next": "Enter a declared service account svc-flow-<purpose>."
+ },
+ "FLOW-EMERGENCY-STOP": {
+  "text": "The emergency stop is on; nothing is started.",
+  "cause": "The platform is halted or the global kill switch of Flow is on. No step is executed and no run is started; the detail names 'platform' or 'global'. Reading still works.",
+  "next": "Wait until the operators lift the emergency stop, then start again. Nothing was started and nothing is repeated by itself."
+ },
+ "FLOW-EXPR-TOO-LONG": {
+  "text": "An expression is too long.",
+  "cause": "An expression has at most 4096 characters.",
+  "next": "Shorten it, or compute parts in a set step before and read them from steps."
+ },
+ "FLOW-EXPR-TOO-DEEP": {
+  "text": "An expression is nested too deeply.",
+  "cause": "An expression has at most 32 levels of operators, calls, member accesses and literals inside each other.",
+  "next": "Split it: compute the inner part in a set step before and read it from steps."
+ },
+ "FLOW-EXPR-MEMORY": {
+  "text": "An expression needs too much memory.",
+  "cause": "An expression and the run data it reads get at most 16 MiB.",
+  "next": "Keep large contents in an artifact and pass its reference; do not join large texts in an expression."
+ },
+ "FLOW-DELEGATION-REQUIRED": {
+  "text": "Flow needs your delegation to run your workflows in your name.",
+  "cause": "A run with a person identity calls target systems in your name; this needs the delegation \"Run the steps of your workflows\", which is missing or expired.",
+  "next": "Grant the delegation on the grant page of Flow with your password; the action then runs once."
+ },
+ "FLOW-TRIAL-SIGN-IN-REQUIRED": {
+  "text": "Please sign in again. The test run was not started.",
+  "cause": "Your session at the sign-in service has ended or asks for an input. A test run runs only while you are signed in; it uses neither a delegation nor a service account for that.",
+  "next": "Sign in to Flow again and start the test run once more."
+ },
+ "FLOW-TRIAL-SIGN-IN-FAILED": {
+  "text": "The sign-in for the test run failed. The test run was not started.",
+  "cause": "The sign-in service refused or did not answer the silent sign-in for the test run; the message names the kind of error.",
+  "next": "Start the test run again later. If the error stays, give the operations team the reference of this message."
+ },
+ "FLOW-TRIAL-READ-FAILED": {
+  "text": "The reading step got no data from the target.",
+  "cause": "The target answered the reading step of the test run with an error or could not be reached; the message names the kind of error. Nothing was written.",
+  "next": "Check the input and the target and start the test run again. If the error stays, give the operations team the reference of this message."
+ },
+ "FLOW-TRIAL-READ-TIMEOUT": {
+  "text": "The reading step did not answer in time.",
+  "cause": "The target did not answer within the time limit of the step, at most while your sign-in for the test run holds. Nothing was written.",
+  "next": "Start the test run again later."
+ },
+ "FLOW-TRIAL-READ-REFUSED": {
+  "text": "The reading step got no access in your name.",
+  "cause": "The sign-in service or Flow refused the access for this step, for example because your sign-in for the test run expired or the target allows no access in your name. Flow never uses another identity for it.",
+  "next": "Sign in again and start the test run again; if you lack the right at the target, ask the person responsible for it."
+ },
+ "FLOW-TRIAL-WRITE-REFUSED": {
+  "text": "A test run never writes, sends or deletes.",
+  "cause": "The step would change or send something at its target. In a test run it only shows what it would send.",
+  "next": "Nothing to do; writing steps run only in a real run after the release."
+ },
+ "FLOW-PERSON-INACTIVE": {
+  "text": "Person no longer active.",
+  "cause": "The person's account is locked, deleted or stopped by an emergency stop, or their delegation was revoked; their runs halted with identity_revoked and never continue under another identity.",
+  "next": "The person responsible for the workflow decides on the run; after a reactivation the person grants a new delegation and starts a new run."
+ },
+ "FLOW-TARGET-FORBIDDEN": {
+  "text": "No permission in the target system.",
+  "cause": "The target system refused the step for the identity of the run (the person or the declared service account). Flow never retries the step under another identity.",
+  "next": "Ask the owner of the target system for the right, or start the workflow as a person who has it."
+ },
+ "FLOW-SERVICE-ACCOUNT-NOT-ALLOWED": {
+  "text": "You may not choose this service account.",
+  "cause": "Only service accounts for which you hold a right of use can be chosen as the identity of a workflow.",
+  "next": "Choose a service account from the list, or ask an administrator of Flow for the right of use."
+ },
+ "FLOW-SERVICE-ACCOUNT-UNDECLARED": {
+  "text": "This service account is not declared in Flow.",
+  "cause": "A workflow runs only under a service account that Flow's manifest declares under exposes[].service_accounts with a responsible person; the platform creates only these accounts.",
+  "next": "Choose a declared service account, or ask the operators to declare the account in the manifest."
+ },
+ "FLOW-WEBHOOK-PERSON-ONLY": {
+  "text": "This webhook starts runs only with a person's token.",
+  "cause": "The workflow runs as the person who calls the webhook; the token of a service account never starts it, not even as a substitute.",
+  "next": "Call the webhook with your own token; systems send to a signed webhook of a workflow with a service account."
+ },
+ "FLOW-EDGE-NOT-SERVED": {
+  "text": "papaia Flow does not offer this address.",
+  "cause": "Through the edge of the platform only the console, the API, the MCP surfaces and security.txt of papaia Flow are reachable; probes and metrics never.",
+  "next": "Open the console or call an address under /api/ or /mcp/, or ask the administration of the installation."
+ },
+ "FLOW-DELEGATION-PAGE-REFUSED": {
+  "text": "papaia Flow does not accept this request to the delegation page.",
+  "cause": "The delegation page takes a call and a form of bounded size only; the answer of the identity provider only as a call.",
+  "next": "Open the page \"Delegation for your workflows\" again and grant it once more."
+ },
+ "FLOW-DELEGATION-PAGE-UNAVAILABLE": {
+  "text": "The delegation page cannot be reached right now.",
+  "cause": "The part of papaia Flow that keeps delegations does not answer.",
+  "next": "Try again in a few minutes; if it stays so, ask the administration of the installation."
+ },
+ "FLOW-CONVERSATION-NOT-STARTABLE": {
+  "text": "This workflow cannot be started from a conversation.",
+  "cause": "The released version does not declare the start from a conversation (spec.conversation.startable).",
+  "next": "Start the workflow in Flow, or have a version released that may be started from a conversation."
+ },
+ "FLOW-CONVERSATION-PERSON-ONLY": {
+  "text": "Only a signed-in person starts from a conversation.",
+  "cause": "The token names no person or belongs to a service account.",
+  "next": "Call with the exchanged token of the person."
+ },
+ "FLOW-CONVERSATION-REPLY-SCOPE": {
+  "text": "The reply into the conversation reads step outputs and the trigger only.",
+  "cause": "The template of the reply uses another value, such as item, input or settings.",
+  "next": "Use only steps.<id>.output.<field> or trigger in the template."
+ },
+ "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
+  "text": "A reply into the conversation needs the start from a conversation.",
+  "cause": "spec.conversation declares reply, but startable is not true.",
+  "next": "Set startable: true or remove reply."
+ },
+ "FLOW-REVIEW-SELF": {
+  "text": "You cannot review your own version. Nothing was changed.",
+  "cause": "The four-eyes rule is on (profile kritis or the installation setting); a second person reviews.",
+  "next": "Ask a second person with the role Flow reviewer to review it."
+ },
+ "FLOW-CONNECTION-WITHDRAWN": {
+  "text": "Connection no longer shared.",
+  "cause": "The connection of the step is no longer shared with the identity of the run: the right of use was revoked, or the connection registry no longer hands the person's account to Flow (sharing or consent missing). The run waits before the step; if the account of the connection registry belongs to a person other than the run's, the step fails instead, because sharing again cannot help. Nothing was sent.",
+  "next": "Ask the owner of the connection to share it again or choose another connection. A waiting run asks again every 5 minutes."
+ },
+ "FLOW-UPSTREAM-UNAVAILABLE": {
+  "text": "Connection registry not reachable.",
+  "cause": "The connection registry did not hand out the credentials of the step because it does not answer or is disturbed. Flow falls back to no store of its own with the same credentials; nothing was sent.",
+  "next": "Choose “Retry from this step” once the connection registry runs again; if the error persists, inform operations."
+ },
+ "FLOW-CONNECTION-REGISTRY-LINKED": {
+  "text": "The credentials of this connection are kept in the connection registry.",
+  "cause": "The connection is linked to an account of the connection registry. Flow keeps no second copy of it; nothing was stored.",
+  "next": "Change the credentials in the connection registry."
+ },
+ "FLOW-FORM-INVALID": {
+  "text": "The form is not complete yet.",
+  "cause": "A required field is empty or a field does not fit its rule; the list errors names field and rule.",
+  "next": "Correct the marked fields and send again."
+ },
+ "FLOW-TARGET-UNREACHABLE": {
+  "text": "Target system not reachable.",
+  "cause": "The target system did not answer the step, or not in time; Flow tried the step as often as the workflow allows.",
+  "next": "Once the target system is running again, resume the run in the run view; without that right, ask the operators of Flow."
+ },
+ "FLOW-STEP-FAILED": {
+  "text": "The step failed.",
+  "cause": "The step ended with an error Flow does not repeat; the administrators of Flow see the technical details.",
+  "next": "Ask the operators of Flow and give them the reference."
+ },
+ "FLOW-MODEL-DEPENDENT": {
+  "text": "The step depends on the answer of a language model.",
+  "cause": "A value or a condition of the step comes from the answer of a model step. The target is fixed in the definition; the model takes part in what is written or decided.",
+  "next": "At release, check that the step is acceptable with any answer; bind the output of the model step to a schema."
+ },
+ "FLOW-MODEL-SELECTS-TARGET": {
+  "text": "A target must not come from the answer of a language model.",
+  "cause": "The server, tool, recipients, deciders or key of a step are read from the answer of a model step. An instruction injected into the content read could then choose another target.",
+  "next": "Write the target into the definition; use the model's answer as a value only."
+ },
+ "FLOW-ACCESS-SHARE-BEYOND-OWN": {
+  "text": "You cannot grant a right you do not hold yourself.",
+  "cause": "The chosen level or period goes beyond your own right on this workflow or folder.",
+  "next": "Choose a level you hold, or ask a person with that right to share."
+ },
+ "FLOW-ACCESS-SHARE-UNTIL-PAST": {
+  "text": "The end of the share lies in the past.",
+  "cause": "\"Valid until\" must be later than now.",
+  "next": "Choose a later date or leave the field empty."
+ },
+ "FLOW-ACCESS-SHARE-EXPIRED": {
+  "text": "Your share of this workflow has ended.",
+  "cause": "The share was valid until a point in time that has passed.",
+  "next": "Ask the owner of the workflow for a new share."
+ },
+ "FLOW-ACCESS-CHECK-FOLDER": {
+  "text": "The check folder stays as it is.",
+  "cause": "The check folder of the smoke cannot be renamed, moved, shared or deleted, has no subfolders, and no workflow is moved into or out of it.",
+  "next": "Create the workflow anew in another folder; give shares and bindings in another folder."
+ },
+ "FLOW-REQUIRED-MISSING": {
+  "text": "A required value of a step is missing.",
+  "cause": "The schema of the block in the catalogue requires this value.",
+  "next": "Open the step and fill in the field."
+ },
+ "FLOW-REF-MISSING": {
+  "text": "A step uses a value that no longer exists in the workflow.",
+  "cause": "The step the value came from was deleted or renamed.",
+  "next": "Choose the value in the step again."
+ },
+ "FLOW-RELAY-UNAUTHENTICATED": {
+  "text": "Sign-in is missing.",
+  "cause": "The relay for other modules accepts only requests with the token of a signed-in person.",
+  "next": "Exchange the person's token for the audience flow and send it."
+ },
+ "FLOW-RELAY-CLIENT-REFUSED": {
+  "text": "This module may not call this route.",
+  "cause": "The client of the token is not listed for this route in contract/relay-routes.yaml.",
+  "next": "Use only the routes listed for the module; Flow adds routes in the contract."
+ },
+ "FLOW-RELAY-PERSON-ONLY": {
+  "text": "Only persons act through the relay.",
+  "cause": "The token belongs to a service account or carries no session of a person.",
+  "next": "Call with the exchanged token of the signed-in person."
+ },
+ "FLOW-RELAY-INVALID-ORIGIN": {
+  "text": "The origin label is invalid.",
+  "cause": "X-Papaia-Origin-Label is one line without control characters and at most 120 characters, for example “Studio / Leave request”.",
+  "next": "Shorten the origin or send it without control characters."
+ },
+ "FLOW-RUN-INPUT-INVALID": {
+  "text": "The input does not fit the workflow.",
+  "cause": "A required field is missing or a field breaks its rule in the input schema of the workflow; the list errors names field and rule.",
+  "next": "Correct the named fields and send again; no run was started."
+ },
+ "FLOW-TASK-NOT-A-FORM": {
+  "text": "This task is not a form.",
+  "cause": "Only a step with a form takes form data; an approval is decided.",
+  "next": "Decide the task through the decision route."
+ },
+ "FLOW-DRAFT-CONFLICT": {
+  "text": "Someone else has changed this draft in the meantime.",
+  "cause": "Your last change was not saved; it is still in this window.",
+  "next": "Choose “Reload” and make your change again."
+ },
+ "FLOW-DRAFT-LOCKED": {
+  "text": "Someone else is editing this workflow right now.",
+  "cause": "You can only view the workflow; only what the editing person saves is stored.",
+  "next": "Try again later or talk to the editing person."
+ },
+ "FLOW-DRAFT-PRECONDITION-REQUIRED": {
+  "text": "The version of the draft is missing.",
+  "cause": "A draft is saved only together with the version the change starts from (If-Match), so that no other change is overwritten.",
+  "next": "Read the draft first and send its version in If-Match."
+ },
+ "FLOW-API-INTERNAL": {
+  "text": "An internal error stopped the action.",
+  "cause": "The action failed with an error that is not an answer of the API, for example a lost database or network connection.",
+  "next": "Check the logs of flow-control with the correlation id and repeat the request with the same Idempotency-Key."
+ },
+ "FLOW-DEPUTY-REQUIRED": {
+  "text": "A deputy is missing.",
+  "cause": "Apps and workflows that write, send or delete need a deputy who is responsible while you are away; without one they cannot be submitted.",
+  "next": "Under \"Responsibility\" enter an active person who is not you."
+ },
+ "FLOW-CLASS-ABOVE-ROLE": {
+  "text": "The data class is above the ceiling of your role.",
+  "cause": "Every build role has a highest data class; the workflow has a higher one. Above it nothing can be submitted.",
+  "next": "Choose a lower data class or leave the submission to a person with a role whose ceiling covers the class."
+ },
+ "FLOW-STUDIO-APP-LOCKED": {
+  "text": "Studio is not set up in this installation.",
+  "cause": "The block “Studio app” needs papaia Studio. Flow runs without the platform, or Studio is not in the platform catalog.",
+  "next": "Let the approval be decided without a Studio app, or ask the operator to set up Studio."
+ },
+ "FLOW-STUDIO-APPS-UNAVAILABLE": {
+  "text": "Studio is not reachable right now.",
+  "cause": "Studio is stopped, does not answer or answers outside the contract; Flow therefore offers no app to choose.",
+  "next": "Try again in a few minutes. An app already chosen is kept."
+ },
+ "FLOW-STUDIO-PERSON-ONLY": {
+  "text": "Only a signed-in person sees the workflows she may start from Studio.",
+  "cause": "The token names no person or belongs to a service account.",
+  "next": "Call with the exchanged token of the person."
+ },
+ "FLOW-REL-STUDIO-NOT-CONFIGURED": {
+  "text": "Studio is not set up in this installation.",
+  "cause": "An approval of the workflow names a Studio app (studio_app), but Flow runs without the platform and so without Studio.",
+  "next": "In the editor, choose “No Studio app” under “Studio app” in the approval step; the decision is then made in Flow."
+ },
+ "FLOW-CHECK-GROUP-MISSING": {
+  "text": "The token of the check account does not name the group /flow-check.",
+  "cause": "The provider does not put the group into the groups claim of the check account; without it no approval of the smoke test reaches it.",
+  "next": "At the provider, add the account to the group flow-check and add a group membership mapper with the full group path for the groups claim (manual, way b)."
+ },
+ "FLOW-CONNECTION-SECRET-NOT-DECLARED": {
+  "text": "The contract of the connection declares no secret of this name.",
+  "cause": "The provider of the connection declares in its contract which secrets it needs; this is not one of them. It could never redeem it, and every run with the connection would end with the error class \"auth\". Such a secret stored earlier is never handed over.",
+  "next": "Leave the secret out or delete it (POST /api/v1/connections/<name>/secrets/<secret>/delete). If the target needs credentials, create a connection of a contract that declares them."
+ },
+ "FLOW-APPROVAL-ASSIGNEE-UNKNOWN": {
+  "text": "Who decides the approval is not known in this installation.",
+  "cause": "A named role is no role of Flow, or the directory does not know the person or group. A role is never a group of the same name.",
+  "next": "Choose a person or group of the directory or a role of Flow."
+ },
+ "FLOW-APPROVAL-GROUP-UNCHECKED": {
+  "text": "The named group is not checked here.",
+  "cause": "The installation has no directory; only the person's sign-in decides whether they belong to the group.",
+  "next": "Check at the sign-in provider that the group has this name and has members."
+ },
+ "FLOW-APPROVAL-ROLE-UNCHECKED": {
+  "text": "The named role is not checked here.",
+  "cause": "The directory does not record the roles of its persons (SCIM); only the person's sign-in decides whether they hold the role. Notices therefore do not reach the persons of the role by name; the task is on their task list.",
+  "next": "Check at the sign-in provider that persons hold the role, or name a group or person of the directory."
+ },
+ "FLOW-APPROVAL-ASSIGNEE-NOBODY": {
+  "text": "The approval reaches no active person.",
+  "cause": "No active person of the directory holds the named role or group or is named; whoever starts the run does not count.",
+  "next": "Give a person the role or group, or choose other deciders."
+ }
+}

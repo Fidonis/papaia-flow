@@ -1,0 +1,46 @@
+{
+  "run_id": "pause-240s-action2-20261116T004033",
+  "mode": "pause",
+  "requested_seconds": 240.0,
+  "action_seconds": 2.0,
+  "rate_per_s": 3,
+  "subject_ttl_s": 300,
+  "running_jobs_at_interruption": {
+    "amo": 2,
+    "caller": 3,
+    "idem": 1
+  },
+  "interruption": {
+    "pause_cmd_done": 0.0992438793182373,
+    "unpause_cmd": 0.14459490776062012,
+    "frozen_seconds_lower": 240.00263023376465,
+    "frozen_seconds_upper": 240.2464690208435
+  },
+  "drained": true,
+  "events_sent_and_acked": 982,
+  "events_stored": 982,
+  "lost_events": 0,
+  "runs": 982,
+  "runs_not_terminal": 0,
+  "states": {
+    "amo:done": 399,
+    "idem:done": 375,
+    "caller:done": 206,
+    "amo:needs_review": 2
+  },
+  "reasons": {
+    "action failed or deadline passed: TimeoutError": 2
+  },
+  "duplicate_effects_amo": 0,
+  "amo_done_without_effect": 0,
+  "idem_or_caller_done_without_effect": 0,
+  "retried_idem_or_caller_attempts": 0,
+  "freeze_log": [
+    {
+      "gap_seconds": 239.455,
+      "leases_extended": 6
+    }
+  ],
+  "metric": "# TYPE flow_freeze_seconds gauge\nflow_freeze_seconds 239.455\nflow_freeze_seconds_total 239.455\n",
+  "command": "uv run --locked python run_freeze.py pause --seconds 240 --action-seconds 2 --rate 3 --subject-ttl 300"
+}

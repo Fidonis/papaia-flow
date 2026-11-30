@@ -1,0 +1,3581 @@
+{
+ "entries": [
+  {
+   "config_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "group": "trigger",
+   "kind": "trigger",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Von Hand starten",
+    "en": "Start by hand"
+   },
+   "type": "manual@1"
+  },
+  {
+   "config_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "group": "trigger",
+   "kind": "trigger",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Start über die Schnittstelle",
+    "en": "Start over the interface"
+   },
+   "type": "api@1"
+  },
+  {
+   "config_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "group": "trigger",
+   "kind": "trigger",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Werkzeug",
+    "en": "Tool"
+   },
+   "type": "mcp@1"
+  },
+  {
+   "config_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "group": "trigger",
+   "kind": "trigger",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Formular",
+    "en": "Form"
+   },
+   "type": "form@1"
+  },
+  {
+   "config_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "group": "trigger",
+   "kind": "trigger",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Start durch einen Ablauf",
+    "en": "Start by a workflow"
+   },
+   "type": "workflow@1"
+  },
+  {
+   "config_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "group": "trigger",
+   "kind": "trigger",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "webhook",
+    "en": "webhook"
+   },
+   "type": "webhook@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Verzweigung",
+    "en": "Branch"
+   },
+   "type": "switch@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "items": {
+      "x-description": {
+       "de": "Die Liste, deren Elemente nacheinander bearbeitet werden. Wählen Sie einen Wert aus.",
+       "en": "The list whose items are handled one by one. Pick a value."
+      },
+      "x-title": {
+       "de": "Elemente",
+       "en": "Items"
+      },
+      "x-widget": "reference"
+     },
+     "max_parallel": {
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Elemente gleichzeitig bearbeitet werden dürfen.",
+       "en": "How many items may be handled at the same time."
+      },
+      "x-title": {
+       "de": "Gleichzeitig höchstens",
+       "en": "At most at once"
+      }
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Für jedes Element",
+    "en": "For each element"
+   },
+   "type": "for@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "max": {
+      "maximum": 10000,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Nach so vielen Durchläufen endet die Wiederholung in jedem Fall.",
+       "en": "The repetition ends after this many rounds in any case."
+      },
+      "x-title": {
+       "de": "Höchstens so oft",
+       "en": "At most this often"
+      }
+     },
+     "until": {
+      "x-description": {
+       "de": "Ein Ja/Nein-Wert; ist er „ja“, endet die Wiederholung.",
+       "en": "A yes/no value; when it is yes the repetition ends."
+      },
+      "x-title": {
+       "de": "Fertig, wenn",
+       "en": "Done when"
+      },
+      "x-widget": "reference"
+     }
+    },
+    "required": [
+     "until",
+     "max"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Wiederholen",
+    "en": "Repeat"
+   },
+   "type": "repeat@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "join": {
+      "enum": [
+       "all",
+       "any"
+      ],
+      "x-description": {
+       "de": "Ob alle Zweige oder der erste fertige Zweig den Ablauf fortsetzen.",
+       "en": "Whether all branches or the first branch done continue the workflow."
+      },
+      "x-enum-titles": {
+       "de": [
+        "alle Zweige fertig sind",
+        "ein Zweig fertig ist"
+       ],
+       "en": [
+        "all branches are done",
+        "one branch is done"
+       ]
+      },
+      "x-title": {
+       "de": "Weiter, wenn",
+       "en": "Continue when"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Gleichzeitig",
+    "en": "In parallel"
+   },
+   "type": "parallel@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {},
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Versuch mit Fehlerpfad",
+    "en": "Try with an error path"
+   },
+   "type": "try@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "as": {
+      "enum": [
+       "service",
+       "caller",
+       "approver",
+       "owner"
+      ],
+      "x-description": {
+       "de": "Mit wessen Rechten die Schritte des Abschnitts handeln.",
+       "en": "With whose rights the steps of the section act."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Dienstkonto",
+        "startende Person",
+        "entscheidende Person",
+        "Eigentümerin"
+       ],
+       "en": [
+        "service account",
+        "starting person",
+        "deciding person",
+        "owner"
+       ]
+      },
+      "x-title": {
+       "de": "Handelt als",
+       "en": "Acts as"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Abschnitt",
+    "en": "Section"
+   },
+   "type": "block@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "items": {
+      "x-description": {
+       "de": "Die Liste, deren Elemente nacheinander bearbeitet werden. Wählen Sie einen Wert aus.",
+       "en": "The list whose items are handled one by one. Pick a value."
+      },
+      "x-title": {
+       "de": "Elemente",
+       "en": "Items"
+      },
+      "x-widget": "reference"
+     },
+     "max_errors": {
+      "minimum": 0,
+      "type": "integer",
+      "x-description": {
+       "de": "Nach so vielen fehlerhaften Zeilen bricht der Stapel ab.",
+       "en": "The batch stops after this many rows with an error."
+      },
+      "x-title": {
+       "de": "Erlaubte Fehler",
+       "en": "Errors allowed"
+      }
+     },
+     "parallel": {
+      "maximum": 32,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Pakete gleichzeitig bearbeitet werden.",
+       "en": "How many chunks are handled at the same time."
+      },
+      "x-title": {
+       "de": "Pakete gleichzeitig",
+       "en": "Chunks at once"
+      }
+     },
+     "size": {
+      "maximum": 5000,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen ein Paket umfasst.",
+       "en": "How many rows one chunk holds."
+      },
+      "x-title": {
+       "de": "Zeilen je Paket",
+       "en": "Rows per chunk"
+      }
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Stapel",
+    "en": "Batch"
+   },
+   "type": "batch@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "duration": {
+      "type": "string",
+      "x-description": {
+       "de": "So lange wartet der Ablauf, bevor er weitergeht.",
+       "en": "The workflow waits this long before it continues."
+      },
+      "x-title": {
+       "de": "Dauer",
+       "en": "Duration"
+      },
+      "x-widget": "duration"
+     }
+    },
+    "required": [
+     "duration"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Warten",
+    "en": "Wait"
+   },
+   "type": "wait@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "correlation": {
+      "x-description": {
+       "de": "Der Wert, an dem das Signal diesem Lauf zugeordnet wird.",
+       "en": "The value by which the signal finds this run."
+      },
+      "x-title": {
+       "de": "Zuordnung",
+       "en": "Correlation"
+      },
+      "x-widget": "reference"
+     },
+     "signal": {
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Name des Signals, auf das der Ablauf wartet.",
+       "en": "Name of the signal the workflow waits for."
+      },
+      "x-title": {
+       "de": "Signal",
+       "en": "Signal"
+      }
+     }
+    },
+    "required": [
+     "signal",
+     "correlation"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Auf ein Signal warten",
+    "en": "Wait for a signal"
+   },
+   "type": "wait_signal@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "channel": {
+      "pattern": "^[a-z][a-z0-9-]{0,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Aus welchem Kanal der Installation die Version kommt, z. B. stable.",
+       "en": "The channel of the installation the version comes from, for example stable."
+      },
+      "x-title": {
+       "de": "Freigabekanal",
+       "en": "Release channel"
+      }
+     },
+     "workflow": {
+      "pattern": "^[a-z][a-z0-9-]{0,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Kurzname des Ablaufs, der als Teil dieses Ablaufs läuft.",
+       "en": "Short name of the workflow that runs as part of this one."
+      },
+      "x-title": {
+       "de": "Ablauf",
+       "en": "Workflow"
+      }
+     }
+    },
+    "required": [
+     "workflow",
+     "channel"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Unterablauf",
+    "en": "Subflow"
+   },
+   "type": "subflow@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "input": {
+      "x-description": {
+       "de": "Der Wert, der gegen die Regeln geprüft wird.",
+       "en": "The value that is checked against the rules."
+      },
+      "x-title": {
+       "de": "Zu prüfender Wert",
+       "en": "Value to check"
+      },
+      "x-widget": "reference"
+     },
+     "on_reject": {
+      "enum": [
+       "approval",
+       "fail"
+      ],
+      "x-description": {
+       "de": "Was geschieht, wenn der Wert die Regeln nicht erfüllt.",
+       "en": "What happens when the value does not meet the rules."
+      },
+      "x-enum-titles": {
+       "de": [
+        "eine Person entscheidet",
+        "Lauf scheitert"
+       ],
+       "en": [
+        "a person decides",
+        "the run fails"
+       ]
+      },
+      "x-title": {
+       "de": "Bei Abweichung",
+       "en": "When it does not match"
+      }
+     },
+     "schema": {
+      "x-description": {
+       "de": "Die Beschreibung, der der Wert entsprechen muss.",
+       "en": "The description the value has to meet."
+      },
+      "x-title": {
+       "de": "Regeln",
+       "en": "Rules"
+      },
+      "x-widget": "reference"
+     }
+    },
+    "required": [
+     "input",
+     "schema",
+     "on_reject"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Prüfen",
+    "en": "Validate"
+   },
+   "type": "validate@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "outcome": {
+      "enum": [
+       "succeeded",
+       "skipped",
+       "failed"
+      ],
+      "x-description": {
+       "de": "Mit welchem Ergebnis der Lauf hier endet.",
+       "en": "The outcome the run ends with here."
+      },
+      "x-enum-titles": {
+       "de": [
+        "erfolgreich",
+        "übersprungen",
+        "gescheitert"
+       ],
+       "en": [
+        "succeeded",
+        "skipped",
+        "failed"
+       ]
+      },
+      "x-title": {
+       "de": "Ergebnis",
+       "en": "Outcome"
+      }
+     }
+    },
+    "required": [
+     "outcome"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Ende",
+    "en": "End"
+   },
+   "type": "end@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "values": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile ein Name und sein Wert; spätere Schritte lesen sie unter dem Namen.",
+       "en": "One name and its value per row; later steps read them by the name."
+      },
+      "x-title": {
+       "de": "Werte",
+       "en": "Values"
+      },
+      "x-widget": "pairs"
+     }
+    },
+    "required": [
+     "values"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Werte setzen",
+    "en": "Set values"
+   },
+   "type": "set@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "output": {
+      "x-description": {
+       "de": "Der Wert, den dieser Schritt weitergibt.",
+       "en": "The value this step passes on."
+      },
+      "x-title": {
+       "de": "Ergebnis",
+       "en": "Result"
+      },
+      "x-widget": "reference"
+     }
+    },
+    "required": [
+     "output"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Umformen",
+    "en": "Transform"
+   },
+   "type": "transform@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "server": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Name des angebundenen Werkzeugdienstes.",
+       "en": "Name of the connected tool service."
+      },
+      "x-title": {
+       "de": "Werkzeugdienst",
+       "en": "Tool service"
+      }
+     },
+     "tool": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Name des Werkzeugs, das aufgerufen wird.",
+       "en": "Name of the tool that is called."
+      },
+      "x-title": {
+       "de": "Werkzeug",
+       "en": "Tool"
+      }
+     }
+    },
+    "required": [
+     "server",
+     "tool"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Werkzeug",
+    "en": "Tool"
+   },
+   "type": "mcp@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "max_tokens": {
+      "maximum": 32768,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Wortteile der Antwort.",
+       "en": "Largest number of tokens of the answer."
+      },
+      "x-title": {
+       "de": "Länge der Antwort",
+       "en": "Length of the answer"
+      }
+     },
+     "model": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Name des Sprachmodells aus der Liste der Installation.",
+       "en": "Name of the language model from the list of the installation."
+      },
+      "x-title": {
+       "de": "Modell",
+       "en": "Model"
+      }
+     },
+     "prompt": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Was das Modell tun soll; Werte fügen Sie mit der Werteauswahl ein.",
+       "en": "What the model is to do; insert values with the value picker."
+      },
+      "x-title": {
+       "de": "Auftrag",
+       "en": "Instruction"
+      }
+     },
+     "system": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Feste Vorgaben für jede Antwort des Modells.",
+       "en": "Fixed rules for every answer of the model."
+      },
+      "x-title": {
+       "de": "Rahmen",
+       "en": "Frame"
+      }
+     }
+    },
+    "required": [
+     "model"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Sprachmodell",
+    "en": "Language model"
+   },
+   "type": "llm@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "assignees": {
+      "type": "object",
+      "x-description": {
+       "de": "Eine Person, eine Gruppe des Verzeichnisses oder eine Rolle von Flow, die über den Schritt entscheidet. Eine Rolle ist nie eine Gruppe gleichen Namens.",
+       "en": "A person, a group of the directory or a role of Flow that decides on the step. A role is never a group of the same name."
+      },
+      "x-title": {
+       "de": "Wer entscheidet",
+       "en": "Who decides"
+      },
+      "x-widget": "principals"
+     },
+     "due": {
+      "type": "string",
+      "x-description": {
+       "de": "Wie lange die Personen Zeit für ihre Entscheidung haben.",
+       "en": "How long the persons have for their decision."
+      },
+      "x-title": {
+       "de": "Frist",
+       "en": "Due in"
+      },
+      "x-widget": "duration"
+     },
+     "outcomes": {
+      "default": [
+       "approve",
+       "reject"
+      ],
+      "items": {
+       "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+       "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "x-description": {
+       "de": "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt.",
+       "en": "The answers the person chooses from, separated by commas."
+      },
+      "x-title": {
+       "de": "Mögliche Entscheidungen",
+       "en": "Possible decisions"
+      }
+     },
+     "quorum": {
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Personen zustimmen müssen.",
+       "en": "How many persons have to approve."
+      },
+      "x-title": {
+       "de": "Nötige Zustimmungen",
+       "en": "Approvals needed"
+      }
+     },
+     "studio_app": {
+      "type": "object",
+      "x-description": {
+       "de": "Die App in papaia Studio, in der die Person entscheidet. Zur Wahl stehen nur Apps, die Sie in Studio nutzen dürfen.",
+       "en": "The app in papaia Studio in which the person decides. Only apps you may use in Studio are offered."
+      },
+      "x-title": {
+       "de": "Studio-App",
+       "en": "Studio app"
+      },
+      "x-widget": "studio_app"
+     }
+    },
+    "required": [
+     "assignees",
+     "outcomes"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Freigabe",
+    "en": "Approval"
+   },
+   "type": "approval@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "on_undeliverable": {
+      "enum": [
+       "continue",
+       "fail"
+      ],
+      "x-description": {
+       "de": "Ob der Lauf weitergeht, wenn die Nachricht niemanden erreicht.",
+       "en": "Whether the run goes on when the message reaches nobody."
+      },
+      "x-enum-titles": {
+       "de": [
+        "weiter",
+        "Lauf scheitert"
+       ],
+       "en": [
+        "continue",
+        "the run fails"
+       ]
+      },
+      "x-title": {
+       "de": "Wenn nicht zustellbar",
+       "en": "When undeliverable"
+      }
+     },
+     "subject": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Kurzer Betreff der Benachrichtigung.",
+       "en": "Short subject of the notification."
+      },
+      "x-title": {
+       "de": "Betreff",
+       "en": "Subject"
+      }
+     },
+     "text": {
+      "maxLength": 4000,
+      "type": "string",
+      "x-description": {
+       "de": "Der Text der Benachrichtigung; Werte fügen Sie mit der Werteauswahl ein.",
+       "en": "The text of the notification; insert values with the value picker."
+      },
+      "x-title": {
+       "de": "Nachricht",
+       "en": "Message"
+      }
+     },
+     "to": {
+      "type": "object",
+      "x-description": {
+       "de": "Eine Person, eine Gruppe des Verzeichnisses oder eine Rolle von Flow, die benachrichtigt wird.",
+       "en": "A person, a group of the directory or a role of Flow that is notified."
+      },
+      "x-title": {
+       "de": "Empfänger",
+       "en": "Recipients"
+      },
+      "x-widget": "principals"
+     },
+     "urgency": {
+      "enum": [
+       "info",
+       "action",
+       "urgent"
+      ],
+      "x-description": {
+       "de": "Wie dringend die Benachrichtigung ist.",
+       "en": "How urgent the notification is."
+      },
+      "x-enum-titles": {
+       "de": [
+        "zur Information",
+        "Handlung nötig",
+        "dringend"
+       ],
+       "en": [
+        "for information",
+        "action needed",
+        "urgent"
+       ]
+      },
+      "x-title": {
+       "de": "Dringlichkeit",
+       "en": "Urgency"
+      }
+     }
+    },
+    "required": [
+     "to",
+     "text"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Benachrichtigen",
+    "en": "Notify"
+   },
+   "type": "notify@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "content": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Was in der Datei steht; Werte fügen Sie mit der Werteauswahl ein.",
+       "en": "What the file holds; insert values with the value picker."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Content"
+      }
+     },
+     "media_type": {
+      "enum": [
+       "text/plain",
+       "application/json"
+      ],
+      "x-description": {
+       "de": "Ob die Datei Text oder strukturierte Daten enthält.",
+       "en": "Whether the file holds text or structured data."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Text",
+        "strukturierte Daten"
+       ],
+       "en": [
+        "text",
+        "structured data"
+       ]
+      },
+      "x-title": {
+       "de": "Art des Inhalts",
+       "en": "Kind of content"
+      }
+     },
+     "name": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Name, unter dem die Datei beim Lauf abgelegt wird.",
+       "en": "Name under which the file is kept with the run."
+      },
+      "x-title": {
+       "de": "Dateiname",
+       "en": "File name"
+      }
+     }
+    },
+    "required": [
+     "content"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Datei ablegen",
+    "en": "Store a file"
+   },
+   "type": "artifact.put@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "ref": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Datei eines früheren Schritts, die gelesen wird.",
+       "en": "The file of an earlier step that is read."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      },
+      "x-widget": "reference"
+     }
+    },
+    "required": [
+     "ref"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Datei lesen",
+    "en": "Read a file"
+   },
+   "type": "artifact.get@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "key": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Unter diesem Namen wird der Wert gespeichert.",
+       "en": "The value is kept under this name."
+      },
+      "x-title": {
+       "de": "Name des Werts",
+       "en": "Name of the value"
+      }
+     },
+     "scope": {
+      "enum": [
+       "workflow",
+       "folder"
+      ],
+      "x-description": {
+       "de": "Ob der Wert nur in diesem Ablauf oder im ganzen Ordner gilt.",
+       "en": "Whether the value holds for this workflow only or for the whole folder."
+      },
+      "x-enum-titles": {
+       "de": [
+        "diesen Ablauf",
+        "den Ordner"
+       ],
+       "en": [
+        "this workflow",
+        "the folder"
+       ]
+      },
+      "x-title": {
+       "de": "Gültig für",
+       "en": "Valid for"
+      }
+     }
+    },
+    "required": [
+     "scope",
+     "key"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Zustand lesen",
+    "en": "Read state"
+   },
+   "type": "state.get@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "key": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Unter diesem Namen wird der Wert gespeichert.",
+       "en": "The value is kept under this name."
+      },
+      "x-title": {
+       "de": "Name des Werts",
+       "en": "Name of the value"
+      }
+     },
+     "scope": {
+      "enum": [
+       "workflow",
+       "folder"
+      ],
+      "x-description": {
+       "de": "Ob der Wert nur in diesem Ablauf oder im ganzen Ordner gilt.",
+       "en": "Whether the value holds for this workflow only or for the whole folder."
+      },
+      "x-enum-titles": {
+       "de": [
+        "diesen Ablauf",
+        "den Ordner"
+       ],
+       "en": [
+        "this workflow",
+        "the folder"
+       ]
+      },
+      "x-title": {
+       "de": "Gültig für",
+       "en": "Valid for"
+      }
+     },
+     "value": {
+      "maxLength": 4000,
+      "type": "string",
+      "x-description": {
+       "de": "Der Wert, der gespeichert wird.",
+       "en": "The value that is kept."
+      },
+      "x-title": {
+       "de": "Wert",
+       "en": "Value"
+      }
+     }
+    },
+    "required": [
+     "scope",
+     "key",
+     "value"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Zustand schreiben",
+    "en": "Write state"
+   },
+   "type": "state.set@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "data": {
+      "x-description": {
+       "de": "Die Werte, die das Ereignis mitbringt.",
+       "en": "The values the event carries."
+      },
+      "x-title": {
+       "de": "Daten",
+       "en": "Data"
+      },
+      "x-widget": "reference"
+     },
+     "event_type": {
+      "maxLength": 100,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+      "type": "string",
+      "x-description": {
+       "de": "Kleingeschriebene Wörter mit Punkten, z. B. antrag.entschieden.",
+       "en": "Lower-case words with dots, for example request.decided."
+      },
+      "x-title": {
+       "de": "Art des Ereignisses",
+       "en": "Kind of event"
+      }
+     },
+     "subject": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Worauf sich das Ereignis bezieht, z. B. eine Antragsnummer.",
+       "en": "What the event is about, for example a request number."
+      },
+      "x-title": {
+       "de": "Betrifft",
+       "en": "Concerns"
+      }
+     }
+    },
+    "required": [
+     "event_type",
+     "data"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Ereignis melden",
+    "en": "Emit an event"
+   },
+   "type": "emit@1"
+  },
+  {
+   "group": "action",
+   "input_schema": {
+    "properties": {
+     "body": {
+      "x-description": {
+       "de": "Der Wert, den der Absender als Antwort erhält.",
+       "en": "The value the caller gets as the answer."
+      },
+      "x-title": {
+       "de": "Inhalt der Antwort",
+       "en": "Content of the answer"
+      },
+      "x-widget": "reference"
+     },
+     "media_type": {
+      "enum": [
+       "application/json",
+       "text/plain"
+      ],
+      "x-description": {
+       "de": "Ob die Antwort Text oder strukturierte Daten ist.",
+       "en": "Whether the answer is text or structured data."
+      },
+      "x-enum-titles": {
+       "de": [
+        "strukturierte Daten",
+        "Text"
+       ],
+       "en": [
+        "structured data",
+        "text"
+       ]
+      },
+      "x-title": {
+       "de": "Art der Antwort",
+       "en": "Kind of answer"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Dem Absender antworten",
+    "en": "Answer the caller"
+   },
+   "type": "answer@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object"
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string"
+     },
+     "delimiter": {
+      "maxLength": 1,
+      "type": "string"
+     },
+     "encoding": {
+      "enum": [
+       "utf-8",
+       "utf-8-sig",
+       "cp1252",
+       "latin-1"
+      ]
+     },
+     "export": {
+      "type": "boolean"
+     },
+     "header": {
+      "type": "boolean"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "columns": {
+      "type": "array"
+     },
+     "pages": {
+      "items": {
+       "properties": {
+        "media_type": {
+         "type": "string"
+        },
+        "ref": {
+         "type": "string"
+        },
+        "sha256": {
+         "type": "string"
+        },
+        "size": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "ref",
+        "sha256",
+        "size",
+        "media_type"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "row_count": {
+      "type": "integer"
+     },
+     "rows": {
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "title": {
+    "de": "CSV lesen",
+    "en": "Read CSV"
+   },
+   "type": "docs/csv_read@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "columns": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "delimiter": {
+      "maxLength": 1,
+      "type": "string"
+     },
+     "rows": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Zeilen der Tabelle, z. B. das Ergebnis eines früheren Schritts.",
+       "en": "The rows of the table, for example the result of an earlier step."
+      },
+      "x-title": {
+       "de": "Zeilen",
+       "en": "Rows"
+      }
+     }
+    },
+    "required": [
+     "rows"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "row_count": {
+      "type": "integer"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "title": {
+    "de": "CSV schreiben",
+    "en": "Write CSV"
+   },
+   "type": "docs/csv_write@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object"
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "root": {
+      "type": "string"
+     },
+     "value": {}
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "title": {
+    "de": "XML lesen",
+    "en": "Read XML"
+   },
+   "type": "docs/xml_read@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     }
+    ],
+    "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object"
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string"
+     },
+     "header": {
+      "type": "boolean"
+     },
+     "sheet": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "rows": {
+      "type": "array"
+     },
+     "sheet": {
+      "type": "string"
+     },
+     "sheets": {
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "title": {
+    "de": "Excel-Tabelle lesen",
+    "en": "Read Excel sheet"
+   },
+   "type": "docs/xlsx_read@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     }
+    ],
+    "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object"
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string"
+     },
+     "max_pages": {
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "page_count": {
+      "type": "integer"
+     },
+     "pages": {
+      "type": "array"
+     },
+     "truncated": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "title": {
+    "de": "PDF-Text lesen",
+    "en": "Read PDF text"
+   },
+   "type": "docs/pdf_text@1"
+  },
+  {
+   "config_schema": {
+    "properties": {
+     "directory": {
+      "type": "string"
+     },
+     "pattern": {
+      "type": "string"
+     },
+     "settle_s": {
+      "minimum": 0,
+      "type": "number"
+     }
+    },
+    "type": "object"
+   },
+   "data_class_hint": "internal",
+   "delivery": "pull",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "mtime_ns": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path",
+     "size",
+     "mtime_ns"
+    ],
+    "type": "object"
+   },
+   "provider": "files",
+   "title": {
+    "de": "Neue oder geänderte Datei",
+    "en": "New or changed file"
+   },
+   "trust": "untrusted",
+   "type": "files/new_file@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "write",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "content_base64": {
+      "type": "string"
+     },
+     "overwrite": {
+      "type": "boolean"
+     },
+     "path": {
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der Datei im freigegebenen Verzeichnis.",
+       "en": "Path of the file in the shared directory."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "sha256": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "files",
+   "repeatability": "idempotent",
+   "title": {
+    "de": "Datei schreiben",
+    "en": "Write file"
+   },
+   "type": "files/write_file@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "write",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "from": {
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der Datei, die verschoben wird.",
+       "en": "Path of the file that is moved."
+      },
+      "x-title": {
+       "de": "Von",
+       "en": "From"
+      }
+     },
+     "overwrite": {
+      "type": "boolean"
+     },
+     "to": {
+      "type": "string",
+      "x-description": {
+       "de": "Neuer Pfad der Datei.",
+       "en": "New path of the file."
+      },
+      "x-title": {
+       "de": "Nach",
+       "en": "To"
+      }
+     }
+    },
+    "required": [
+     "from",
+     "to"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "sha256": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "files",
+   "repeatability": "idempotent",
+   "title": {
+    "de": "Datei verschieben",
+    "en": "Move file"
+   },
+   "type": "files/move_file@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "headers": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "path": {
+      "type": "string"
+     },
+     "query": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
+     }
+    },
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "content_type": {
+      "type": "string"
+     },
+     "json": {},
+     "status": {
+      "type": "integer"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "type": "object"
+   },
+   "provider": "http",
+   "repeatability": "safe",
+   "title": {
+    "de": "Aus einer API lesen",
+    "en": "Read from an API"
+   },
+   "type": "http/get@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "send",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "headers": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "json": {},
+     "method": {
+      "enum": [
+       "POST",
+       "PUT",
+       "PATCH",
+       "DELETE"
+      ],
+      "x-description": {
+       "de": "Ob Daten angelegt, ersetzt, geändert oder gelöscht werden.",
+       "en": "Whether data is created, replaced, changed or deleted."
+      },
+      "x-title": {
+       "de": "Art der Anfrage",
+       "en": "Kind of request"
+      }
+     },
+     "path": {
+      "type": "string"
+     },
+     "query": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "content_type": {
+      "type": "string"
+     },
+     "json": {},
+     "status": {
+      "type": "integer"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "type": "object"
+   },
+   "provider": "http",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "An eine API senden",
+    "en": "Send to an API"
+   },
+   "type": "http/request@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "send",
+   "identity": null,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "data": {
+      "x-description": {
+       "de": "Die Werte, die das Ereignis mitbringt.",
+       "en": "The values the event carries."
+      },
+      "x-title": {
+       "de": "Daten",
+       "en": "Data"
+      }
+     },
+     "id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string",
+      "x-description": {
+       "de": "Eindeutige Kennung des Ereignisses.",
+       "en": "Unique identifier of the event."
+      },
+      "x-title": {
+       "de": "Kennung",
+       "en": "Identifier"
+      }
+     },
+     "path": {
+      "type": "string"
+     },
+     "source": {
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string",
+      "x-description": {
+       "de": "Woher das Ereignis stammt.",
+       "en": "Where the event comes from."
+      },
+      "x-title": {
+       "de": "Quelle",
+       "en": "Source"
+      }
+     },
+     "subject": {
+      "maxLength": 500,
+      "type": "string"
+     },
+     "time": {
+      "type": "string"
+     },
+     "type": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string",
+      "x-description": {
+       "de": "Art des Ereignisses, wie der Empfänger sie erwartet.",
+       "en": "Kind of the event as the receiver expects it."
+      },
+      "x-title": {
+       "de": "Art",
+       "en": "Kind"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "source",
+     "data"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "content_type": {
+      "type": "string"
+     },
+     "json": {},
+     "status": {
+      "type": "integer"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "type": "object"
+   },
+   "provider": "http",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "Ein signiertes Ereignis senden",
+    "en": "Send a signed event"
+   },
+   "type": "http/event@1"
+  },
+  {
+   "config_schema": {
+    "properties": {
+     "folder": {
+      "type": "string"
+     },
+     "start": {
+      "enum": [
+       "new",
+       "unseen",
+       "all"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "data_class_hint": "personal",
+   "delivery": "pull",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "attachments": {
+      "type": "array"
+     },
+     "auto_submitted": {
+      "type": "boolean"
+     },
+     "cc": {
+      "type": "array"
+     },
+     "date": {
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "from_name": {
+      "type": "string"
+     },
+     "in_reply_to": {
+      "type": "string"
+     },
+     "message_id": {
+      "type": "string"
+     },
+     "ref": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "text_truncated": {
+      "type": "boolean"
+     },
+     "thread_id": {
+      "type": "string"
+     },
+     "to": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "ref",
+     "message_id",
+     "from",
+     "subject"
+    ],
+    "type": "object"
+   },
+   "provider": "mail",
+   "title": {
+    "de": "Mail eingegangen",
+    "en": "Mail received"
+   },
+   "trust": "untrusted",
+   "type": "mail/received@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "send",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "attachments": {
+      "items": {
+       "properties": {
+        "content": {
+         "contentEncoding": "base64",
+         "type": "string"
+        },
+        "content_type": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "name",
+        "content"
+       ],
+       "type": "object"
+      },
+      "maxItems": 20,
+      "type": "array"
+     },
+     "bcc": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array"
+     },
+     "body": {
+      "type": "string"
+     },
+     "cc": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array"
+     },
+     "html": {
+      "type": "string"
+     },
+     "in_reply_to": {
+      "type": "string"
+     },
+     "reply_to": {
+      "type": "string"
+     },
+     "subject": {
+      "maxLength": 998,
+      "type": "string",
+      "x-description": {
+       "de": "Kurzer Betreff der Mail.",
+       "en": "Short subject of the mail."
+      },
+      "x-title": {
+       "de": "Betreff",
+       "en": "Subject"
+      }
+     },
+     "text": {
+      "type": "string"
+     },
+     "to": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array",
+      "x-description": {
+       "de": "Adressen, an die die Mail geht.",
+       "en": "Addresses the mail goes to."
+      },
+      "x-title": {
+       "de": "Empfänger",
+       "en": "Recipients"
+      }
+     }
+    },
+    "required": [
+     "to",
+     "subject"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "accepted": {
+      "type": "array"
+     },
+     "message_id": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "mail",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "Mail senden",
+    "en": "Send mail"
+   },
+   "type": "mail/send@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "write",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "folder": {
+      "type": "string",
+      "x-description": {
+       "de": "Ordner des Postfachs, in den die Mail kommt.",
+       "en": "Folder of the mailbox the mail goes to."
+      },
+      "x-title": {
+       "de": "Ordner",
+       "en": "Folder"
+      }
+     },
+     "message": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Mail, wie ein früherer Schritt sie geliefert hat.",
+       "en": "The mail as an earlier step delivered it."
+      },
+      "x-title": {
+       "de": "Nachricht",
+       "en": "Message"
+      }
+     }
+    },
+    "required": [
+     "message",
+     "folder"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "folder": {
+      "type": "string"
+     },
+     "moved": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "mail",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "Mail verschieben",
+    "en": "Move mail"
+   },
+   "type": "mail/move@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "index": {
+      "maximum": 49,
+      "minimum": 0,
+      "type": "integer",
+      "x-description": {
+       "de": "Welcher Anhang abgerufen wird; der erste hat die Nummer 0.",
+       "en": "Which attachment is fetched; the first has the number 0."
+      },
+      "x-title": {
+       "de": "Anhang Nummer",
+       "en": "Attachment number"
+      }
+     },
+     "message": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Mail, wie ein früherer Schritt sie geliefert hat.",
+       "en": "The mail as an earlier step delivered it."
+      },
+      "x-title": {
+       "de": "Nachricht",
+       "en": "Message"
+      }
+     }
+    },
+    "required": [
+     "message",
+     "index"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
+     "content_type": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "mail",
+   "repeatability": "safe",
+   "title": {
+    "de": "Mail-Anhang abrufen",
+    "en": "Fetch mail attachment"
+   },
+   "type": "mail/attachment@1"
+  },
+  {
+   "config_schema": {
+    "properties": {
+     "address": {
+      "maximum": 65535,
+      "minimum": 0,
+      "type": "integer",
+      "x-description": {
+       "de": "Nummer des ersten Registers.",
+       "en": "Number of the first register."
+      },
+      "x-title": {
+       "de": "Adresse",
+       "en": "Address"
+      }
+     },
+     "count": {
+      "maximum": 64,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "filter": {
+      "properties": {
+       "change_only": {
+        "type": "boolean"
+       },
+       "deadband": {
+        "minimum": 0,
+        "type": "number"
+       },
+       "min_interval": {
+        "type": "string"
+       },
+       "threshold": {
+        "properties": {
+         "index": {
+          "minimum": 0,
+          "type": "integer"
+         },
+         "op": {
+          "enum": [
+           "gt",
+           "ge",
+           "lt",
+           "le"
+          ]
+         },
+         "value": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "op",
+         "value"
+        ],
+        "type": "object"
+       }
+      },
+      "type": "object"
+     },
+     "table": {
+      "enum": [
+       "holding",
+       "input",
+       "coil",
+       "discrete"
+      ],
+      "x-description": {
+       "de": "Welche Art von Registern gelesen oder geschrieben wird.",
+       "en": "Which kind of registers is read or written."
+      },
+      "x-title": {
+       "de": "Bereich",
+       "en": "Area"
+      }
+     },
+     "type": {
+      "enum": [
+       "uint16",
+       "int16",
+       "uint32",
+       "int32",
+       "float32"
+      ]
+     },
+     "word_order": {
+      "enum": [
+       "big",
+       "little"
+      ]
+     }
+    },
+    "required": [
+     "table",
+     "address"
+    ],
+    "type": "object"
+   },
+   "data_class_hint": "internal",
+   "delivery": "pull",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "address": {
+      "type": "integer"
+     },
+     "previous": {
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "table": {
+      "type": "string"
+     },
+     "values": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "table",
+     "address",
+     "values"
+    ],
+    "type": "object"
+   },
+   "provider": "modbus",
+   "title": {
+    "de": "Register geändert",
+    "en": "Registers changed"
+   },
+   "trust": "untrusted",
+   "type": "modbus/registers@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "address": {
+      "maximum": 65535,
+      "minimum": 0,
+      "type": "integer",
+      "x-description": {
+       "de": "Nummer des ersten Registers.",
+       "en": "Number of the first register."
+      },
+      "x-title": {
+       "de": "Adresse",
+       "en": "Address"
+      }
+     },
+     "count": {
+      "maximum": 2000,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "table": {
+      "enum": [
+       "holding",
+       "input",
+       "coil",
+       "discrete"
+      ],
+      "x-description": {
+       "de": "Welche Art von Registern gelesen oder geschrieben wird.",
+       "en": "Which kind of registers is read or written."
+      },
+      "x-title": {
+       "de": "Bereich",
+       "en": "Area"
+      }
+     },
+     "type": {
+      "enum": [
+       "uint16",
+       "int16",
+       "uint32",
+       "int32",
+       "float32"
+      ]
+     },
+     "word_order": {
+      "enum": [
+       "big",
+       "little"
+      ]
+     }
+    },
+    "required": [
+     "table",
+     "address"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "values": {
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "modbus",
+   "repeatability": "safe",
+   "title": {
+    "de": "Register lesen",
+    "en": "Read registers"
+   },
+   "type": "modbus/read@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "write",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "address": {
+      "maximum": 65535,
+      "minimum": 0,
+      "type": "integer",
+      "x-description": {
+       "de": "Nummer des ersten Registers.",
+       "en": "Number of the first register."
+      },
+      "x-title": {
+       "de": "Adresse",
+       "en": "Address"
+      }
+     },
+     "table": {
+      "enum": [
+       "holding",
+       "coil"
+      ],
+      "x-description": {
+       "de": "Welche Art von Registern gelesen oder geschrieben wird.",
+       "en": "Which kind of registers is read or written."
+      },
+      "x-title": {
+       "de": "Bereich",
+       "en": "Area"
+      }
+     },
+     "type": {
+      "enum": [
+       "uint16",
+       "int16",
+       "uint32",
+       "int32",
+       "float32"
+      ]
+     },
+     "values": {
+      "minItems": 1,
+      "type": "array",
+      "x-description": {
+       "de": "Die Werte, die in die Register geschrieben werden.",
+       "en": "The values written to the registers."
+      },
+      "x-title": {
+       "de": "Werte",
+       "en": "Values"
+      }
+     },
+     "word_order": {
+      "enum": [
+       "big",
+       "little"
+      ]
+     }
+    },
+    "required": [
+     "table",
+     "address",
+     "values"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "written": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "modbus",
+   "repeatability": "idempotent",
+   "title": {
+    "de": "Register schreiben",
+    "en": "Write registers"
+   },
+   "type": "modbus/write@1"
+  },
+  {
+   "config_schema": {
+    "properties": {
+     "event_id": {
+      "enum": [
+       "assigned",
+       "content_hash",
+       "payload_field"
+      ]
+     },
+     "event_id_field": {
+      "type": "string"
+     },
+     "filter": {
+      "properties": {
+       "change_only": {
+        "type": "boolean"
+       },
+       "deadband": {
+        "minimum": 0,
+        "type": "number"
+       },
+       "min_interval": {
+        "type": "string"
+       },
+       "threshold": {
+        "properties": {
+         "op": {
+          "enum": [
+           "gt",
+           "ge",
+           "lt",
+           "le"
+          ]
+         },
+         "value": {
+          "type": "number"
+         }
+        },
+        "type": "object"
+       }
+      },
+      "type": "object"
+     },
+     "qos": {
+      "enum": [
+       0,
+       1,
+       2
+      ]
+     },
+     "topic": {
+      "type": "string",
+      "x-description": {
+       "de": "Das Thema der Nachricht beim Nachrichtenvermittler.",
+       "en": "The topic of the message at the broker."
+      },
+      "x-title": {
+       "de": "Thema",
+       "en": "Topic"
+      }
+     },
+     "value_path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "topic"
+    ],
+    "type": "object"
+   },
+   "data_class_hint": "internal",
+   "delivery": "stream",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "payload": {},
+     "retained": {
+      "type": "boolean"
+     },
+     "topic": {
+      "type": "string"
+     },
+     "value": {}
+    },
+    "required": [
+     "topic",
+     "payload"
+    ],
+    "type": "object"
+   },
+   "provider": "mqtt",
+   "title": {
+    "de": "MQTT-Nachricht empfangen",
+    "en": "MQTT message received"
+   },
+   "trust": "untrusted",
+   "type": "mqtt/message@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "send",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "payload": {
+      "x-description": {
+       "de": "Der Inhalt der Nachricht.",
+       "en": "The content of the message."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Content"
+      }
+     },
+     "qos": {
+      "enum": [
+       0,
+       1,
+       2
+      ]
+     },
+     "retain": {
+      "type": "boolean"
+     },
+     "topic": {
+      "type": "string",
+      "x-description": {
+       "de": "Das Thema der Nachricht beim Nachrichtenvermittler.",
+       "en": "The topic of the message at the broker."
+      },
+      "x-title": {
+       "de": "Thema",
+       "en": "Topic"
+      }
+     }
+    },
+    "required": [
+     "topic",
+     "payload"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "qos": {
+      "type": "integer"
+     },
+     "topic": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "mqtt",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "MQTT-Nachricht senden",
+    "en": "Publish MQTT message"
+   },
+   "type": "mqtt/publish@1"
+  },
+  {
+   "addon": "paperless",
+   "config_schema": {
+    "additionalProperties": false,
+    "type": "object"
+   },
+   "data_class_hint": "personal",
+   "delivery": "push",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "link",
+   "output_schema": {
+    "properties": {
+     "added": {
+      "format": "date",
+      "maxLength": 64,
+      "type": "string",
+      "x-description": {
+       "de": "",
+       "en": ""
+      },
+      "x-title": {
+       "de": "Hinzugefügt am",
+       "en": "Added on"
+      }
+     },
+     "document_id": {
+      "examples": [
+       88
+      ],
+      "type": "integer",
+      "x-description": {
+       "de": "",
+       "en": ""
+      },
+      "x-title": {
+       "de": "Dokumentnummer",
+       "en": "Document number"
+      }
+     },
+     "title": {
+      "examples": [
+       "Angebot 2026-114"
+      ],
+      "maxLength": 512,
+      "type": "string",
+      "x-description": {
+       "de": "",
+       "en": ""
+      },
+      "x-title": {
+       "de": "Titel",
+       "en": "Title"
+      }
+     }
+    },
+    "required": [
+     "document_id"
+    ],
+    "type": "object"
+   },
+   "provider": "paperless",
+   "title": {
+    "de": "Dokument hinzugefügt",
+    "en": "Document added"
+   },
+   "trust": "untrusted",
+   "type": "paperless/document_added@1"
+  },
+  {
+   "addon": "paperless",
+   "data_class_max": "personal",
+   "effect": "write",
+   "identity": "person",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "integer",
+      "x-description": {
+       "de": "Nummer des Dokuments im Archiv.",
+       "en": "Number of the document in the archive."
+      },
+      "x-title": {
+       "de": "Dokument",
+       "en": "Document"
+      }
+     },
+     "tags": {
+      "maxLength": 500,
+      "type": "string",
+      "x-description": {
+       "de": "Schlagworte, durch Komma getrennt.",
+       "en": "Tags, separated by commas."
+      },
+      "x-title": {
+       "de": "Schlagworte",
+       "en": "Tags"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "tags"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "link",
+   "output_schema": {
+    "type": "object"
+   },
+   "provider": "paperless",
+   "repeatability": "safe",
+   "title": {
+    "de": "Schlagworte setzen",
+    "en": "Set tags"
+   },
+   "type": "paperless/add_tags@1"
+  },
+  {
+   "addon": "paperless",
+   "data_class_max": "personal",
+   "effect": "read",
+   "identity": "person",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "integer",
+      "x-description": {
+       "de": "Nummer des Dokuments im Archiv.",
+       "en": "Number of the document in the archive."
+      },
+      "x-title": {
+       "de": "Dokument",
+       "en": "Document"
+      }
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "link",
+   "output_schema": {
+    "type": "object"
+   },
+   "provider": "paperless",
+   "repeatability": "safe",
+   "title": {
+    "de": "Dokument lesen",
+    "en": "Read document"
+   },
+   "type": "paperless/get_document@1"
+  },
+  {
+   "addon": "paperless",
+   "data_class_max": "personal",
+   "effect": "write",
+   "identity": "person",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "content": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Text, der abgelegt wird; Werte fügen Sie mit der Werteauswahl ein.",
+       "en": "Text that is filed; insert values with the value picker."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Content"
+      }
+     },
+     "title": {
+      "maxLength": 128,
+      "type": "string",
+      "x-description": {
+       "de": "Titel des Dokuments im Archiv.",
+       "en": "Title of the document in the archive."
+      },
+      "x-title": {
+       "de": "Titel",
+       "en": "Title"
+      }
+     }
+    },
+    "required": [
+     "title",
+     "content"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "link",
+   "output_schema": {
+    "type": "object"
+   },
+   "provider": "paperless",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "Dokument ablegen",
+    "en": "File document"
+   },
+   "type": "paperless/post_document@1"
+  },
+  {
+   "addon": "qdrant",
+   "data_class_max": "internal",
+   "effect": "read",
+   "identity": "service",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "collection": {
+      "maxLength": 100,
+      "type": "string",
+      "x-description": {
+       "de": "Die Sammlung, in der gesucht wird.",
+       "en": "The collection that is searched."
+      },
+      "x-title": {
+       "de": "Sammlung",
+       "en": "Collection"
+      }
+     },
+     "limit": {
+      "maximum": 50,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Treffer.",
+       "en": "Most hits."
+      },
+      "x-title": {
+       "de": "Treffer",
+       "en": "Hits"
+      }
+     },
+     "query": {
+      "maxLength": 2000,
+      "type": "string",
+      "x-description": {
+       "de": "Wonach gesucht wird; Werte fügen Sie mit der Werteauswahl ein.",
+       "en": "What is searched for; insert values with the value picker."
+      },
+      "x-title": {
+       "de": "Suchtext",
+       "en": "Search text"
+      }
+     }
+    },
+    "required": [
+     "collection",
+     "query"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "link",
+   "output_schema": {
+    "type": "object"
+   },
+   "provider": "qdrant",
+   "repeatability": "safe",
+   "title": {
+    "de": "Ähnliche Einträge suchen",
+    "en": "Search similar entries"
+   },
+   "type": "qdrant/search@1"
+  },
+  {
+   "addon": "qdrant",
+   "data_class_max": "personal",
+   "effect": "write",
+   "identity": "service",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "collection": {
+      "maxLength": 100,
+      "type": "string",
+      "x-description": {
+       "de": "Die Sammlung, in die gespeichert wird.",
+       "en": "The collection the entry is stored in."
+      },
+      "x-title": {
+       "de": "Sammlung",
+       "en": "Collection"
+      }
+     },
+     "text": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Der gespeicherte Text; Werte fügen Sie mit der Werteauswahl ein.",
+       "en": "The stored text; insert values with the value picker."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
+     }
+    },
+    "required": [
+     "collection",
+     "text"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "link",
+   "output_schema": {
+    "type": "object"
+   },
+   "provider": "qdrant",
+   "repeatability": "safe",
+   "title": {
+    "de": "Eintrag speichern",
+    "en": "Store entry"
+   },
+   "type": "qdrant/upsert@1"
+  },
+  {
+   "config_schema": {
+    "properties": {
+     "business_days_only": {
+      "type": "boolean"
+     },
+     "calendar": {
+      "properties": {
+       "holidays": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "workdays": {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       }
+      },
+      "type": "object"
+     },
+     "catch_up": {
+      "enum": [
+       "skip",
+       "latest",
+       "all"
+      ]
+     },
+     "catch_up_limit": {
+      "minimum": 1,
+      "type": "integer"
+     },
+     "cron": {
+      "type": "string",
+      "x-description": {
+       "de": "Wann der Ablauf startet; das Formular „Zeitplan“ stellt es ein.",
+       "en": "When the workflow starts; the schedule form sets it."
+      },
+      "x-title": {
+       "de": "Wiederholung",
+       "en": "Repetition"
+      }
+     },
+     "grace_s": {
+      "minimum": 0,
+      "type": "number"
+     },
+     "timezone": {
+      "type": "string",
+      "x-description": {
+       "de": "In dieser Zeitzone gilt die Uhrzeit, auch über Zeitumstellungen.",
+       "en": "The time holds in this time zone, also across clock changes."
+      },
+      "x-title": {
+       "de": "Zeitzone",
+       "en": "Time zone"
+      }
+     }
+    },
+    "required": [
+     "cron"
+    ],
+    "type": "object"
+   },
+   "data_class_hint": "public",
+   "delivery": "stream",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "local": {
+      "type": "string"
+     },
+     "scheduled": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "scheduled",
+     "local"
+    ],
+    "type": "object"
+   },
+   "provider": "schedule",
+   "title": {
+    "de": "Zeitplan",
+    "en": "Schedule"
+   },
+   "trust": "untrusted",
+   "type": "schedule/cron@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "send",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "namespace": {
+      "type": "string",
+      "x-description": {
+       "de": "Namensraum der Operation, wie ihn der Dienst beschreibt.",
+       "en": "Namespace of the operation as the service describes it."
+      },
+      "x-title": {
+       "de": "Namensraum",
+       "en": "Namespace"
+      }
+     },
+     "operation": {
+      "type": "string",
+      "x-description": {
+       "de": "Name der Operation des Dienstes.",
+       "en": "Name of the operation of the service."
+      },
+      "x-title": {
+       "de": "Operation",
+       "en": "Operation"
+      }
+     },
+     "params": {
+      "type": "object"
+     },
+     "soap_action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "operation",
+     "namespace"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "operation": {
+      "type": "string"
+     },
+     "result": {}
+    },
+    "type": "object"
+   },
+   "provider": "soap",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "SOAP-Operation aufrufen",
+    "en": "Call a SOAP operation"
+   },
+   "type": "soap/call@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "export": {
+      "type": "boolean"
+     },
+     "max_rows": {
+      "minimum": 1,
+      "type": "integer"
+     },
+     "params": {
+      "type": "object"
+     },
+     "statement": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Anweisung mit Platzhaltern für Werte; Werte stehen unter Parameter.",
+       "en": "The statement with placeholders for values; values go under parameters."
+      },
+      "x-title": {
+       "de": "SQL-Anweisung",
+       "en": "SQL statement"
+      }
+     }
+    },
+    "required": [
+     "statement"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "pages": {
+      "items": {
+       "properties": {
+        "media_type": {
+         "type": "string"
+        },
+        "ref": {
+         "type": "string"
+        },
+        "sha256": {
+         "type": "string"
+        },
+        "size": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "ref",
+        "sha256",
+        "size",
+        "media_type"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "row_count": {
+      "type": "integer"
+     },
+     "rows": {
+      "type": "array"
+     },
+     "truncated": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "sql",
+   "repeatability": "safe",
+   "title": {
+    "de": "Abfrage (nur lesen)",
+    "en": "Query (read only)"
+   },
+   "type": "sql/query@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "write",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "params": {
+      "type": "object"
+     },
+     "statement": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Anweisung mit Platzhaltern für Werte; Werte stehen unter Parameter.",
+       "en": "The statement with placeholders for values; values go under parameters."
+      },
+      "x-title": {
+       "de": "SQL-Anweisung",
+       "en": "SQL statement"
+      }
+     }
+    },
+    "required": [
+     "statement"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "row_count": {
+      "type": "integer"
+     },
+     "rows": {
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "sql",
+   "repeatability": "at_most_once",
+   "title": {
+    "de": "Zeilen ändern",
+    "en": "Change rows"
+   },
+   "type": "sql/execute@1"
+  },
+  {
+   "config_schema": {
+    "properties": {
+     "actors": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "algorithm": {
+      "enum": [
+       "sha256",
+       "sha512"
+      ]
+     },
+     "audience": {
+      "type": "string"
+     },
+     "client_fingerprints": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "client_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "encoding": {
+      "enum": [
+       "hex",
+       "base64"
+      ]
+     },
+     "header": {
+      "type": "string"
+     },
+     "headers": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "type": "array"
+     },
+     "id_header": {
+      "type": "string"
+     },
+     "issuer": {
+      "type": "string"
+     },
+     "jwks": {
+      "type": "object"
+     },
+     "jwks_url": {
+      "type": "string"
+     },
+     "leeway_s": {
+      "maximum": 60,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "max_body_bytes": {
+      "maximum": 1048576,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "path": {
+      "pattern": "^[a-z0-9][a-z0-9-]{7,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Der letzte Teil der Adresse, an die das andere System sendet.",
+       "en": "The last part of the address the other system sends to."
+      },
+      "x-title": {
+       "de": "Adresse",
+       "en": "Address"
+      }
+     },
+     "prefix": {
+      "type": "string"
+     },
+     "profile": {
+      "enum": [
+       "standard",
+       "hmac",
+       "oidc",
+       "mtls"
+      ]
+     },
+     "public_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "subjects": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "timestamp_header": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "data_class_hint": "internal",
+   "delivery": "stream",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "body": {},
+     "body_artifact": {
+      "required": [
+       "ref",
+       "size",
+       "sha256",
+       "media_type"
+      ],
+      "type": "object"
+     },
+     "caller": {
+      "description": "Verified facts of profile oidc.",
+      "type": "object"
+     },
+     "content_type": {
+      "type": "string"
+     },
+     "headers": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "content_type"
+    ],
+    "type": "object"
+   },
+   "provider": "webhook",
+   "title": {
+    "de": "Webhook empfangen",
+    "en": "Receive webhook"
+   },
+   "trust": "untrusted",
+   "type": "webhook/receive@1"
+  }
+ ]
+}

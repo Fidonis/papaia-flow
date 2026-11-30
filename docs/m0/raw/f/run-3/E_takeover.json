@@ -1,0 +1,23 @@
+{
+  "holder": "e1-6dcbfd",
+  "old_epoch": 1,
+  "new_lease": {
+    "instance": "e2-6dcbfd",
+    "epoch": 2,
+    "at": "1794785335.410218"
+  },
+  "assignment_after_kill_s": 8.183915138244629,
+  "first_event_from_new_instance_after_kill_s": 8.297275066375732,
+  "stale_delivery_result": {
+    "id": "stale-6dcbfd",
+    "status": "rejected",
+    "reason": "stale_lease"
+  },
+  "expected": 120,
+  "distinct_with_run": 120,
+  "missing": [],
+  "duplicates": {},
+  "ok": true,
+  "duration_s": 65.9,
+  "tag": "6dcbfd"
+}

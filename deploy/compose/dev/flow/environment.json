@@ -1,0 +1,13 @@
+{
+  "name": "dev",
+  "values": {"default_model": "standin-fixed"},
+  "model_routes": {
+    "preset": "local",
+    "models": [{"alias": "standin-fixed", "location": "local", "max_class": "professional_secret"}]
+  },
+  "llm_budget": {"run_tokens": 4000, "period_tokens": 200000, "period": "day"},
+  "connections": {
+    "dev-files": {"contract": "files@1", "endpoint": "provider-files"},
+    "helpdesk-db": {"contract": "sql@1", "endpoint": "provider-sql"}
+  }
+}

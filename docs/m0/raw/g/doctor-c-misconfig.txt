@@ -1,0 +1,29 @@
+$ doctor
+OK    provider alpha (platform): egress enforced
+OK    provider beta (platform): egress enforced
+ERROR provider gamma (external): attached to 2 networks ['flow-spike-g_flow-p-gamma', 'flow-spike-g_outside']; exactly one allowed
+ERROR provider gamma (external): network flow-spike-g_outside is not internal
+ERROR provider gamma (external): network flow-spike-g_outside gives the Docker host an address (gateway_mode_ipv4=nat); host services are reachable
+ERROR provider gamma (external): network flow-spike-g_outside has other members ['flow-spike-g-imap-standin-1', 'flow-spike-g-modbus-standin-1', 'flow-spike-g-mqtt-standin-1', 'flow-spike-g-pg-standin-1', 'flow-spike-g-sftp-standin-1', 'flow-spike-g-smb-standin-1', 'flow-spike-g-web-standin-1']
+ERROR provider gamma (external): IPv4 default route present
+exit=1
+$ doctor --activate gamma
+OK    provider alpha (platform): egress enforced
+OK    provider beta (platform): egress enforced
+ERROR provider gamma (external): attached to 2 networks ['flow-spike-g_flow-p-gamma', 'flow-spike-g_outside']; exactly one allowed
+ERROR provider gamma (external): network flow-spike-g_outside is not internal
+ERROR provider gamma (external): network flow-spike-g_outside gives the Docker host an address (gateway_mode_ipv4=nat); host services are reachable
+ERROR provider gamma (external): network flow-spike-g_outside has other members ['flow-spike-g-imap-standin-1', 'flow-spike-g-modbus-standin-1', 'flow-spike-g-mqtt-standin-1', 'flow-spike-g-pg-standin-1', 'flow-spike-g-sftp-standin-1', 'flow-spike-g-smb-standin-1', 'flow-spike-g-web-standin-1']
+ERROR provider gamma (external): IPv4 default route present
+REFUSED: provider gamma (external) is not activated: egress not enforced
+exit=2
+$ doctor --activate alpha
+OK    provider alpha (platform): egress enforced
+OK    provider beta (platform): egress enforced
+ERROR provider gamma (external): attached to 2 networks ['flow-spike-g_flow-p-gamma', 'flow-spike-g_outside']; exactly one allowed
+ERROR provider gamma (external): network flow-spike-g_outside is not internal
+ERROR provider gamma (external): network flow-spike-g_outside gives the Docker host an address (gateway_mode_ipv4=nat); host services are reachable
+ERROR provider gamma (external): network flow-spike-g_outside has other members ['flow-spike-g-imap-standin-1', 'flow-spike-g-modbus-standin-1', 'flow-spike-g-mqtt-standin-1', 'flow-spike-g-pg-standin-1', 'flow-spike-g-sftp-standin-1', 'flow-spike-g-smb-standin-1', 'flow-spike-g-web-standin-1']
+ERROR provider gamma (external): IPv4 default route present
+ACTIVATED: provider alpha (platform)
+exit=1

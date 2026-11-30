@@ -1,0 +1,18 @@
+# Places of the secret scan that are test values, not secrets. One fingerprint
+# per place, each with its reason above it; a new place needs its own entry
+# (make secrets). A fingerprint path:rule:line holds in every commit,
+# commit:path:rule:line in that commit only.
+
+# Synthetic directory key of the SCIM test; it opens nothing.
+packages/flow-services/tests/test_directory.py:generic-api-key:40
+
+# Synthetic connection password of the connection store test.
+packages/flow-services/tests/test_connections.py:generic-api-key:20
+
+# Probe value of AR-12: a definition holding a key-shaped value is refused.
+packages/flow-definition/tests/test_validator.py:aws-access-token:157
+
+# A comment that names the hash format of the broker's password file of the
+# provider tests ("PBKDF2-SHA512 with 101 rounds"); no value, the password is
+# generated per run.
+deploy/compose/providers/run.sh:generic-api-key:90

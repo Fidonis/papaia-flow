@@ -1,0 +1,124 @@
+format: flow.regression/1
+# The clock is virtual: the wait for the day before the start elapses at once.
+cases:
+  - name: a hire gets account and equipment and the team is told
+    trigger: hired
+    event:
+      id: hire-0001
+      data: {employee_id: E-1001, department: Sales, start_date: "2026-12-01T08:00:00Z",
+             equipment_kit: office, privileged_access: false, contract_signed: true}
+    results:
+      account: {output: {user_id: u-1001}}
+      equipment: {output: {request_id: AR-1}}
+      welcome: {output: {}}
+      report: {output: {}}
+    expect:
+      steps: [prepare/identity/account, prepare/workplace/equipment, eve, welcome, report]
+      outcome: succeeded
+  - name: privileged access is granted after IT security approves it
+    trigger: hired
+    event:
+      id: hire-0002
+      data: {employee_id: E-1002, department: IT, start_date: "2026-12-01T08:00:00Z",
+             equipment_kit: developer, privileged_access: true, contract_signed: true}
+    results:
+      account: {output: {user_id: u-1002}}
+      equipment: {output: {request_id: AR-2}}
+      security: {output: {decision: approved, decided_by: [person-security]}}
+      grant: {output: {}}
+      welcome: {output: {}}
+      report: {output: {}}
+    expect:
+      steps: [prepare/identity/account, prepare/workplace/equipment, "privileged[0]/security",
+              "privileged[0]/grant", eve, welcome, report]
+      outcome: succeeded
+  - name: refused privileged access leaves the normal account
+    trigger: hired
+    event:
+      id: hire-0003
+      data: {employee_id: E-1003, department: IT, start_date: "2026-12-01T08:00:00Z",
+             equipment_kit: developer, privileged_access: true, contract_signed: true}
+    results:
+      account: {output: {user_id: u-1003}}
+      equipment: {output: {request_id: AR-3}}
+      security: {output: {decision: rejected, decided_by: [person-security]}}
+      welcome: {output: {}}
+      report: {output: {}}
+    expect:
+      steps: [prepare/identity/account, prepare/workplace/equipment, "privileged[0]/security",
+              eve, welcome, report]
+      outcome: succeeded
+  - name: a failure after granted access revokes it before the account is disabled
+    trigger: hired
+    event:
+      id: hire-0008
+      data: {employee_id: E-1008, department: IT, start_date: "2026-12-01T08:00:00Z",
+             equipment_kit: developer, privileged_access: true, contract_signed: true}
+    results:
+      account: {output: {user_id: u-1008}}
+      equipment: {output: {request_id: AR-8}}
+      security: {output: {decision: approved, decided_by: [person-security]}}
+      grant: {output: {}}
+      welcome: {output: {}}
+      report: {status: failed, error: {class: permanent}}
+      revoke: {output: {}}
+      withdraw: {output: {}}
+      disable: {output: {}}
+    expect:
+      steps: [prepare/identity/account, prepare/workplace/equipment, "privileged[0]/security",
+              "privileged[0]/grant", eve, welcome, report, "privileged[0]/grant/compensate/revoke",
+              prepare/workplace/equipment/compensate/withdraw,
+              prepare/identity/account/compensate/disable]
+      outcome: compensated
+  - name: a hire without a signed contract starts no run
+    trigger: hired
+    event:
+      id: hire-0004
+      data: {employee_id: E-1004, contract_signed: false}
+    expect: {started: false}
+  - name: a failed equipment request disables the account again
+    trigger: hired
+    event:
+      id: hire-0005
+      data: {employee_id: E-1005, department: Sales, start_date: "2026-12-01T08:00:00Z",
+             equipment_kit: unknown-kit, privileged_access: false, contract_signed: true}
+    results:
+      account: {output: {user_id: u-1005}}
+      equipment: {status: failed, error: {class: invalid_input, detail: unknown kit}}
+      disable: {output: {}}
+    expect:
+      steps: [prepare/identity/account, prepare/workplace/equipment,
+              prepare/identity/account/compensate/disable]
+      outcome: compensated
+  - name: HR refusing the status undoes account and equipment in reverse order
+    trigger: hired
+    event:
+      id: hire-0006
+      data: {employee_id: E-1006, department: Sales, start_date: "2026-12-01T08:00:00Z",
+             equipment_kit: office, privileged_access: false, contract_signed: true}
+    results:
+      account: {output: {user_id: u-1006}}
+      equipment: {output: {request_id: AR-6}}
+      welcome: {output: {}}
+      report: {status: failed, error: {class: permanent, detail: employee record closed}}
+      withdraw: {output: {}}
+      disable: {output: {}}
+    expect:
+      steps: [prepare/identity/account, prepare/workplace/equipment, eve, welcome, report,
+              prepare/workplace/equipment/compensate/withdraw,
+              prepare/identity/account/compensate/disable]
+      outcome: compensated
+  - name: a failing compensation is reported
+    trigger: hired
+    event:
+      id: hire-0007
+      data: {employee_id: E-1007, department: Sales, start_date: "2026-12-01T08:00:00Z",
+             equipment_kit: unknown-kit, privileged_access: false, contract_signed: true}
+    results:
+      account: {output: {user_id: u-1007}}
+      equipment: {status: failed, error: {class: invalid_input, detail: unknown kit}}
+      disable: {status: failed, error: {class: unavailable}}
+    expect:
+      steps: [prepare/identity/account, prepare/workplace/equipment,
+              prepare/identity/account/compensate/disable]
+      outcome: compensation_failed

@@ -1,0 +1,31 @@
+# Client of the connection registry (papaia-connect), taken unchanged
+# from the commit below (on a release branch of the registry); written by
+# scripts/vendor_connect_client.py.
+
+version = "0.1.0"
+commit = "ff17460c60128af68d67819cc424056e95a5ee2f"
+
+[[files]]
+name = "papaia_connect_client-0.1.0-py3-none-any.whl"
+path = "vendor/papaia-connect/0.1.0/papaia_connect_client-0.1.0-py3-none-any.whl"
+sha256 = "1fda87273854a7b60fb373e086a722aed70df91d27e579713a9de53403bd63e5"
+
+[[sources]]
+path = "src/papaia_connect/__init__.py"
+sha256 = "e84b43ede4daae45cc69945f9ed58d9c7375bc720b4c82e28db3e8e8d38e51f1"
+
+[[sources]]
+path = "src/papaia_connect/client.py"
+sha256 = "b9fb2aee223bc738795ca5cc7b6996acf68d251355645b0d37007fe8a5b1aecc"
+
+[[sources]]
+path = "src/papaia_connect/model.py"
+sha256 = "32653e64d25d506af6419588f2d07f0bf6db1e25413448549697ce064cffb64b"
+
+[[sources]]
+path = "src/papaia_connect/py.typed"
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+[[sources]]
+path = "src/papaia_connect/sealing.py"
+sha256 = "e696f226dd106ff6033cf1a8f173fb23364f481daa203d90daa793bed41a2d33"

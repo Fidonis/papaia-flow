@@ -1,0 +1,9 @@
+# Fragment for the LibreChat configuration (Seam 3): the MCP surface "use"
+# of papaia Flow with the person's own token. The build surface is not
+# offered in chat; it never releases anything either (FA-20).
+mcpServers:
+  "papaia Flow":
+    type: streamable-http
+    url: "https://flow.example.com/mcp/use"
+    requiresOAuth: true
+    timeout: 60000

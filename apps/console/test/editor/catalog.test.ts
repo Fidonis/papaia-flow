@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { choicesOf, CatalogueError, groupBlocks, readCatalogue, searchBlocks } from "../../src/editor/catalog";
+import { ENGLISH_ONLY, ENTRIES, NEW_ENTRY } from "./catalog.fixtures";
+
+describe("catalogue reader", () => {
+  it("keeps the entries it understands and drops the others", () => {
+    const entries = readCatalogue({
+      entries: [
+        ...ENTRIES,
+        { type: "Bad Type", kind: "action", origin: "builtin", title: { de: "x", en: "x" } },
+        { type: "ok@1", kind: "nothing", origin: "builtin", title: { de: "x", en: "x" } },
+        { type: "ok@1", kind: "action", origin: "builtin", title: "no languages" },
+        { type: "ok@1", kind: "action", origin: "builtin", title: { de: "x".repeat(201), en: "x" } },
+        { type: "ok@1", kind: "action", origin: "builtin", title: { de: "nur deutsch" } },
+        "not an entry",
+      ],
+    });
+    expect(entries.map((e) => e.type)).toEqual(ENTRIES.map((e) => (e as { type: string }).type));
+  });
+
+  it("keeps an entry with only the English title the contract requires", () => {
+    const [entry] = readCatalogue({ entries: [ENGLISH_ONLY] });
+    expect(entry?.title).toEqual({ de: "Create a wiki page", en: "Create a wiki page" });
+    const { blocks, hidden } = choicesOf([entry!], "de");
+    expect(blocks.map((b) => [b.name, b.description, b.group])).toEqual([
+      ["Create a wiki page", "Adds a page to the wiki.", "connections"],
+    ]);
+    expect(hidden).toEqual([]);
+  });
+
+  it("refuses an answer that is not a catalogue", () => {
+    expect(() => readCatalogue([])).toThrow(CatalogueError);
+    expect(() => readCatalogue({ entries: "x" })).toThrow(CatalogueError);
+    expect(() => readCatalogue({ entries: new Array(2001).fill(NEW_ENTRY) })).toThrow(CatalogueError);
+  });
+});
+
+describe("palette", () => {
+  const { blocks, hidden } = choicesOf(readCatalogue({ entries: ENTRIES }), "de");
+
+  it("offers every usable block under its plain name and counts the locked ones with their reason", () => {
+    expect(blocks.map((b) => b.name)).toEqual([
+      "Formular",
+      "Freigabe",
+      "Gleichzeitig",
+      "Werte setzen",
+      "E-Mail senden",
+      "Kontakt angelegt",
+    ]);
+    expect(blocks.find((b) => b.type === "approval@1")?.kind).toBe("step");
+    expect(blocks.find((b) => b.type === "parallel@1")?.template).toEqual({ branches: [{ steps: [] }, { steps: [] }] });
+    expect(hidden).toEqual([{ count: 1, reason: "Sprachmodell ist nicht eingerichtet." }]);
+  });
+
+  it("shows a new catalogue entry without any change in the console", () => {
+    const later = choicesOf(readCatalogue({ entries: [...ENTRIES, NEW_ENTRY] }), "de");
+    const found = searchBlocks(later.blocks, "ticket");
+    expect(found.map((b) => b.name)).toEqual(["Ticket schließen"]);
+    expect(groupBlocks(found).map((g) => g.group)).toEqual(["connections"]);
+  });
+
+  it("finds blocks by name, description and link, and nothing else", () => {
+    expect(searchBlocks(blocks, "mail").map((b) => b.type)).toEqual(["mail/send@1"]);
+    expect(searchBlocks(blocks, "NACHRICHT adresse").map((b) => b.type)).toEqual(["mail/send@1"]);
+    expect(searchBlocks(blocks, "crm").map((b) => b.type)).toEqual(["crm/contact-added@1"]);
+    expect(searchBlocks(blocks, "send@1")).toEqual([]);
+    expect(searchBlocks(blocks, "  ")).toEqual(blocks);
+  });
+
+  it("groups the blocks in a fixed order", () => {
+    expect(groupBlocks(blocks).map((g) => [g.group, g.blocks.map((b) => b.name)])).toEqual([
+      ["triggers", ["Formular", "Kontakt angelegt"]],
+      ["connections", ["E-Mail senden"]],
+      ["decisions", ["Freigabe"]],
+      ["control", ["Gleichzeitig"]],
+      ["data", ["Werte setzen"]],
+    ]);
+  });
+
+  it("speaks the language of the page", () => {
+    expect(choicesOf(readCatalogue({ entries: ENTRIES }), "en").blocks[4]?.name).toBe("Send an e-mail");
+  });
+});

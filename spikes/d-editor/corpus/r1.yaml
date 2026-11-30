@@ -1,0 +1,97 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: inbox-reply-draft, folder: sales,
+           title: "Posteingang Vertrieb: Antwortentwurf mit Freigabe"}
+spec:
+  data_class: personal
+  run_as: {mode: service, identity: svc-flow-sales-inbox}
+  timeout: 7bd
+  concurrency: {key: "${trigger.data.thread_id}", max: 1, on_conflict: queue}
+  triggers:
+    - id: mail-in
+      type: mail/received@1            # trigger of the shipped provider "mail"
+      connection: sales-mailbox
+      config: {folder: INBOX}
+      when: "${!trigger.data.auto_submitted}"
+  steps:
+    - id: classify
+      type: llm@1
+      model: "${env.default_model}"
+      system: "Klassifiziere die Anfrage. Antworte nur im Schema."
+      input: {subject: "${trigger.data.subject}", body: "${trigger.data.text}"}
+      output_schema:
+        type: object
+        required: [intent, need]
+        properties:
+          intent: {enum: [offer, question, spam]}
+          need: {type: string, maxLength: 500}
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: route
+      type: switch@1
+      cases:
+        - when: "${steps.classify.output.intent == 'spam'}"
+          steps:
+            - {id: archive, type: mail/move@1, connection: sales-mailbox,
+               input: {message: "${trigger.data.ref}", folder: Junk}}
+            - {id: stop, type: end@1, outcome: skipped}
+    - id: locate
+      type: mcp@1
+      server: KnowledgeMap
+      tool: find_knowledge_source
+      input: {need: "${steps.classify.output.need}", domain: sales, k: 2}
+    - id: lookup
+      type: mcp@1
+      when: "${size(steps.locate.output.sources) > 0}"
+      server: "${steps.locate.output.sources[0].access[0].target}"
+      tool: "${steps.locate.output.sources[0].access[0].key_tools[0]}"
+      allow: [Wiki/search_pages, Qdrant/search, Paperless/search_documents]
+      input: {query: "${steps.classify.output.need}"}
+      on_error: continue
+    - id: draft
+      type: llm@1
+      model: "${env.default_model}"
+      system: "Schreibe einen Antwortentwurf. Nutze nur den Kontext."
+      input: {mail: "${trigger.data.text}", context: "${steps.lookup.output}"}
+    - id: release
+      type: approval@1
+      title: "Antwort an ${trigger.data.from} freigeben"
+      assignees: {roles: [sales-clerk]}
+      form:
+        schema:
+          type: object
+          required: [draft]
+          properties: {draft: {type: string, title: "Antworttext"}}
+        initial: {draft: "${steps.draft.output.text}"}
+      outcomes: [approved, rejected]
+      due: 1bd
+      escalation:
+        - {after: 4bh, remind: assignees}
+        - {after: 1bd, add: {roles: [sales-lead]}}
+        - {after: 3bd, then: cancel}
+    - id: send
+      type: mail/send@1
+      when: "${steps.release.output.decision == 'approved'}"
+      connection: sales-mailbox
+      input:
+        to: "${trigger.data.from}"
+        subject: "Re: ${trigger.data.subject}"
+        in_reply_to: "${trigger.data.message_id}"
+        body: "${steps.release.output.form.draft}"
+    - id: log
+      type: block@1
+      as: approver
+      of: release
+      when: "${steps.release.output.decision == 'approved'}"
+      steps:
+        - {id: crm-note, type: mcp@1, server: CRM, tool: add_note,
+           input: {contact: "${trigger.data.from}", text: "Anfrage beantwortet"}}
+    - id: feedback
+      type: mcp@1
+      when: "${has(steps.lookup.output)}"
+      server: KnowledgeMap
+      tool: report_outcome
+      input:
+        need: "${steps.classify.output.need}"
+        source_id: "${steps.locate.output.sources[0].id}"
+        outcome: "${steps.release.output.decision == 'approved' ? 'answered' : 'partial'}"
+      on_error: continue

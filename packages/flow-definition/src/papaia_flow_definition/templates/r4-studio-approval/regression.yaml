@@ -1,0 +1,91 @@
+format: flow.regression/1
+cases:
+  - name: a small purchase approved by the team lead is ordered
+    trigger: studio
+    event:
+      id: start-0001
+      type: manual
+      started_by: person-requester
+      data: {item: Monitor, amount: 280, cost_center: "4711", reason: Second screen}
+    results:
+      team: {output: {decision: approved, form: null, decided_by: [person-lead]}}
+      order: {output: {order_id: PO-501}}
+      done: {output: {}}
+    expect:
+      steps: [team, order, done]
+      outcome: succeeded
+      config:
+        done:
+          to: {persons: [person-requester]}
+          text: Purchase order PO-501 for Monitor was placed.
+  - name: a purchase above the limit needs finance as well
+    trigger: studio
+    event:
+      id: start-0002
+      type: manual
+      started_by: person-requester
+      data: {item: Laser cutter, amount: 12000, cost_center: "4711", reason: Prototype shop}
+    results:
+      team: {output: {decision: approved, decided_by: [person-lead]}}
+      finance: {output: {decision: approved, decided_by: [person-finance]}}
+      order: {output: {order_id: PO-502}}
+      done: {output: {}}
+    expect:
+      steps: [team, "decide[1]/finance", order, done]
+      outcome: succeeded
+  - name: the team lead rejects and nothing is ordered
+    trigger: studio
+    event:
+      id: start-0003
+      type: manual
+      started_by: person-requester
+      data: {item: Armchair, amount: 900, cost_center: "4711", reason: Comfort}
+    results:
+      team: {output: {decision: rejected, decided_by: [person-lead]}}
+      refused: {output: {}}
+    expect:
+      steps: [team, "decide[0]/refused"]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: finance rejects a large purchase the team lead approved
+    trigger: studio
+    event:
+      id: start-0004
+      type: manual
+      started_by: person-requester
+      data: {item: Company car, amount: 45000, cost_center: "4711", reason: Field service}
+    results:
+      team: {output: {decision: approved, decided_by: [person-lead]}}
+      finance: {output: {decision: rejected, decided_by: [person-finance]}}
+      refused-finance: {output: {}}
+    expect:
+      steps: [team, "decide[1]/finance", "decide[1]/finance-check[0]/refused-finance"]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: no decision within five working days counts as rejected
+    trigger: studio
+    event:
+      id: start-0005
+      type: manual
+      started_by: person-requester
+      data: {item: Headset, amount: 120, cost_center: "4711", reason: Calls}
+    results:
+      # The last escalation stage ends the task with the reject outcome.
+      team: {output: {decision: rejected, decided_by: []}}
+      refused: {output: {}}
+    expect:
+      steps: [team, "decide[0]/refused"]
+      outcome: succeeded
+  - name: the ERP refusing the order fails the run
+    trigger: studio
+    event:
+      id: start-0006
+      type: manual
+      started_by: person-requester
+      data: {item: Licence, amount: 600, cost_center: "9999", reason: Tooling}
+    results:
+      team: {output: {decision: approved, decided_by: [person-lead]}}
+      order: {status: failed, error: {class: invalid_input, detail: unknown cost center}}
+    expect:
+      steps: [team, order]
+      outcome: failed

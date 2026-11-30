@@ -1,0 +1,14 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: s11-unicode-quotes
+  folder: demo
+  title: 'Übersicht: Größe & Maße — "quoted"' # single-quoted title with umlauts
+spec:
+  steps:
+    - id: a
+      type: log@1
+      text: "Grüße an ${trigger.data.name}" # double-quoted with interpolation
+    - id: b
+      type: log@1
+      text: plain text without colon # plain scalar then comment

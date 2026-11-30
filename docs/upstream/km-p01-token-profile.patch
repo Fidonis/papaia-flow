@@ -1,0 +1,493 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1fea9f1..465c2ae 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -42,6 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ ### Changed
+ 
++- **Breaking:** token profile. `OIDC_AUDIENCE` takes exactly one audience;
++  a comma-separated list is refused at start. Another resource server that
++  wants to call the map exchanges its user's token for this audience.
++- **Breaking:** `OIDC_ALLOWED_AZP` is required. The server refuses to start
++  when it is empty or holds `*`; tokens without an `azp` claim or from an
++  unlisted client get 401. The admin map settings show `audience` and
++  `allowed_azp` instead of `audiences`.
+ - Governance metadata (any key starting with `governance`, plus
+   `classification`, `personal_data`, `data_subjects`, `ropa_ref`,
+   `exceptions` and the renderer's wiring facts `chat_menu`,
+diff --git a/README.md b/README.md
+index e574008..a22f787 100644
+--- a/README.md
++++ b/README.md
+@@ -221,8 +221,8 @@ assistant's own tool list.
+ | Variable | Default | Meaning |
+ |---|---|---|
+ | `OIDC_ISSUER_URL` | — (required) | Issuer / realm URL |
+-| `OIDC_AUDIENCE` | — (required) | Accepted `aud` value(s), comma-separated |
+-| `OIDC_ALLOWED_AZP` | — | Accept only tokens issued to these clients (comma-separated) |
++| `OIDC_AUDIENCE` | — (required) | The one accepted `aud` value; a list is refused at start |
++| `OIDC_ALLOWED_AZP` | — (required) | Clients (`azp`) whose tokens are accepted, comma-separated; empty or `*` is refused at start |
+ | `OIDC_JWKS_CACHE_TTL` | `3600` | JWKS cache, seconds |
+ | `OIDC_ROLES_CLAIM` | `roles` | Flat claim carrying realm roles (`realm_access.roles` fallback) |
+ | `KM_MAP_DIR` | `/map` | Rendered map directory (read-only) |
+@@ -315,6 +315,7 @@ cd src
+ uv sync
+ OIDC_ISSUER_URL=https://auth.example.org/realms/myrealm \
+ OIDC_AUDIENCE=mcp-knowledge-map \
++OIDC_ALLOWED_AZP=chat-client \
+ KM_MAP_DIR=/path/to/map \
+ uv run python main.py
+ ```
+diff --git a/docker/.env.example b/docker/.env.example
+index b3b0ebd..720e1ae 100644
+--- a/docker/.env.example
++++ b/docker/.env.example
+@@ -1,6 +1,9 @@
+ # Required: OIDC resource-server identity.
+ OIDC_ISSUER_URL=https://auth.example.org/realms/myrealm
+ OIDC_AUDIENCE=mcp-knowledge-map
++# Required: the clients (azp) whose tokens are accepted, comma-separated.
++# The server refuses to start when this is empty.
++OIDC_ALLOWED_AZP=CHANGE_ME
+ 
+ # Required: host directory holding the rendered map (index.yaml + manifests/).
+ KM_MAP_HOST_DIR=CHANGE_ME
+@@ -23,10 +26,6 @@ KM_MAP_HOST_DIR=CHANGE_ME
+ 
+ # LOG_LEVEL=INFO
+ 
+-# Optional: accept tokens of further resource servers (comma-separated) and
+-# restrict to named clients.
+-# OIDC_ALLOWED_AZP=librechat,team-assistant
+-
+ # Optional: telemetry, refinement and admin API.
+ # KM_ROUTE_UNDECLARED=true
+ # KM_TELEMETRY_RETENTION_DAYS=30
+diff --git a/eval/run_eval.py b/eval/run_eval.py
+index 3509896..74dfcb0 100644
+--- a/eval/run_eval.py
++++ b/eval/run_eval.py
+@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ 
+ os.environ.setdefault("OIDC_ISSUER_URL", "http://unused.invalid")
+ os.environ.setdefault("OIDC_AUDIENCE", "unused")
++os.environ.setdefault("OIDC_ALLOWED_AZP", "unused")
+ 
+ from config import get_settings  # noqa: E402
+ from evaluation import evaluate_split, load_goldset  # noqa: E402
+diff --git a/server.json b/server.json
+index c149643..4000b8c 100644
+--- a/server.json
++++ b/server.json
+@@ -26,7 +26,13 @@
+         },
+         {
+           "name": "OIDC_AUDIENCE",
+-          "description": "Expected aud claim of incoming access tokens, e.g. mcp-knowledge-map",
++          "description": "The one accepted aud value of incoming access tokens, e.g. mcp-knowledge-map",
++          "format": "string",
++          "isRequired": true
++        },
++        {
++          "name": "OIDC_ALLOWED_AZP",
++          "description": "Clients (azp) whose tokens are accepted, comma-separated; the server refuses to start when empty",
+           "format": "string",
+           "isRequired": true
+         },
+diff --git a/src/auth/oidc.py b/src/auth/oidc.py
+index 9fc60a7..5709214 100644
+--- a/src/auth/oidc.py
++++ b/src/auth/oidc.py
+@@ -1,7 +1,8 @@
+ """OIDC bearer-token validator backed by JWKS and OIDC discovery.
+ 
+-Deliberately minimal: validate signature, issuer, audience, expiry and token
+-type, then extract realm roles. The map server never writes anywhere on behalf
++Deliberately minimal: validate signature, issuer, the one audience, the
++authorized party (azp) against a mandatory allowlist, expiry and token type,
++then extract realm roles. The map server never writes anywhere on behalf
+ of the caller, so no downstream token is derived — the roles alone drive the
+ deterministic trimming of map entries.
+ """
+@@ -51,16 +52,22 @@ class OIDCValidator:
+         self,
+         *,
+         issuer_url: str,
+-        audience: str | Sequence[str],
++        audience: str,
++        allowed_azp: Sequence[str],
+         jwks_cache_ttl: int = 3600,
+         roles_claim: str = "roles",
+-        allowed_azp: Sequence[str] = (),
+     ) -> None:
+         self._issuer = issuer_url.rstrip("/")
+-        self._audiences = frozenset([audience] if isinstance(audience, str) else audience)
+-        if not self._audiences:
+-            raise ValueError("at least one accepted audience is required")
+-        self._allowed_azp = frozenset(allowed_azp)
++        # Exactly one audience: a second accepted audience would let any
++        # client of another resource server call the map with its tokens.
++        if not isinstance(audience, str) or not audience.strip():
++            raise ValueError("exactly one accepted audience is required")
++        self._audience = audience.strip()
++        # Fail closed: an empty allowlist would accept tokens of any client
++        # in the realm that carries this audience.
++        self._allowed_azp = frozenset(a for a in allowed_azp if a and a != "*")
++        if not self._allowed_azp:
++            raise ValueError("a non-empty client (azp) allowlist is required")
+         self._jwks_cache_ttl = jwks_cache_ttl
+         self._roles_claim = roles_claim
+         self._jwks: dict[str, Any] | None = None
+@@ -101,9 +108,8 @@ class OIDCValidator:
+                 issuer=self._issuer,
+                 # python-jose only validates exp when the claim is present; a
+                 # signed token WITHOUT it would never expire. The audience is
+-                # checked below against the accepted SET (python-jose takes a
+-                # single audience only, and its require_aud would silently
+-                # re-enable its own single-audience check). A token without
++                # checked below against the one accepted value (python-jose's
++                # require_aud would re-enable its own check). A token without
+                 # any aud yields an empty set there and is rejected.
+                 options={"require_exp": True, "verify_aud": False},
+             )
+@@ -114,9 +120,9 @@ class OIDCValidator:
+ 
+         aud = claims.get("aud")
+         token_audiences = {aud} if isinstance(aud, str) else set(aud or [])
+-        if not token_audiences & self._audiences:
++        if self._audience not in token_audiences:
+             raise InvalidTokenError("token audience is not accepted by this server")
+-        if self._allowed_azp and claims.get("azp") not in self._allowed_azp:
++        if claims.get("azp") not in self._allowed_azp:
+             raise InvalidTokenError("token was issued to a client that is not allowed here")
+ 
+         typ = claims.get("typ")
+diff --git a/src/config.py b/src/config.py
+index 4417bf2..f9dacb7 100644
+--- a/src/config.py
++++ b/src/config.py
+@@ -49,12 +49,13 @@ def _env_float(name: str, default: float) -> float:
+ class Settings:
+     # --- OIDC resource server ---
+     oidc_issuer_url: str
+-    # Accepted audiences. More than one lets another resource server (a team
+-    # assistant) forward its users' tokens here when the operator wants that;
+-    # the recommended path is still a token exchange to this audience.
+-    oidc_audiences: tuple[str, ...]
+-    # Optional allowlist of the authorized party (azp): only tokens issued to
+-    # these clients are accepted. Empty = any client.
++    # The one accepted audience. Another resource server that wants to call
++    # the map exchanges its user's token for this audience (RFC 8693); its
++    # own audience is never accepted here.
++    oidc_audience: str
++    # Allowlist of the authorized party (azp): only tokens issued to these
++    # clients are accepted. Required and non-empty; get_settings() and the
++    # validator refuse to start without it.
+     oidc_allowed_azp: tuple[str, ...] = ()
+     oidc_jwks_cache_ttl: int = 3600
+     oidc_roles_claim: str = "roles"
+@@ -149,13 +150,25 @@ def get_settings() -> Settings:
+     audiences = _csv(_env("OIDC_AUDIENCE"))
+     if not issuer or not audiences:
+         raise ConfigError("OIDC_ISSUER_URL and OIDC_AUDIENCE are required")
++    if len(audiences) != 1:
++        raise ConfigError(
++            "OIDC_AUDIENCE takes exactly one audience; other clients exchange "
++            "their tokens for it (RFC 8693)"
++        )
++    allowed_azp = _csv(_env("OIDC_ALLOWED_AZP"))
++    if not allowed_azp:
++        raise ConfigError(
++            "OIDC_ALLOWED_AZP is required: name the clients whose tokens this server accepts"
++        )
++    if "*" in allowed_azp:
++        raise ConfigError("OIDC_ALLOWED_AZP takes client ids, not a wildcard")
+     learning_mode = (_env("KM_LEARNING_MODE", "aggregate") or "aggregate").lower()
+     if learning_mode not in ("off", "aggregate", "full"):
+         raise ConfigError("KM_LEARNING_MODE must be one of off, aggregate, full")
+     return Settings(
+         oidc_issuer_url=issuer.rstrip("/"),
+-        oidc_audiences=audiences,
+-        oidc_allowed_azp=_csv(_env("OIDC_ALLOWED_AZP")),
++        oidc_audience=audiences[0],
++        oidc_allowed_azp=allowed_azp,
+         oidc_jwks_cache_ttl=_env_int("OIDC_JWKS_CACHE_TTL", 3600, minimum=1),
+         oidc_roles_claim=_env("OIDC_ROLES_CLAIM", "roles") or "roles",
+         map_dir=_env("KM_MAP_DIR", "/map") or "/map",
+diff --git a/src/mcp_app/http_api.py b/src/mcp_app/http_api.py
+index 8eedba4..af7b24c 100644
+--- a/src/mcp_app/http_api.py
++++ b/src/mcp_app/http_api.py
+@@ -405,6 +405,7 @@ def _public_settings(settings) -> dict:
+         "refine_min_occurrences": settings.refine_min_occurrences,
+         "embedder": "api" if settings.embedding_api_url else "lexical",
+         "embedding_model": settings.embedding_model if settings.embedding_api_url else None,
+-        "audiences": list(settings.oidc_audiences),
++        "audience": settings.oidc_audience,
++        "allowed_azp": list(settings.oidc_allowed_azp),
+         "goldset_configured": bool(settings.goldset_path),
+     }
+diff --git a/src/mcp_app/server.py b/src/mcp_app/server.py
+index 395b25a..5a1d565 100644
+--- a/src/mcp_app/server.py
++++ b/src/mcp_app/server.py
+@@ -72,7 +72,7 @@ def create_app(settings: Settings) -> Starlette:
+     """Build the ASGI app: MCP routes + auth middleware + /health."""
+     validator = OIDCValidator(
+         issuer_url=settings.oidc_issuer_url,
+-        audience=settings.oidc_audiences,
++        audience=settings.oidc_audience,
+         allowed_azp=settings.oidc_allowed_azp,
+         jwks_cache_ttl=settings.oidc_jwks_cache_ttl,
+         roles_claim=settings.oidc_roles_claim,
+diff --git a/src/tests/test_config.py b/src/tests/test_config.py
+new file mode 100644
+index 0000000..b95673f
+--- /dev/null
++++ b/src/tests/test_config.py
+@@ -0,0 +1,45 @@
++"""Token profile at start-up: one audience, a mandatory client allowlist."""
++
++from __future__ import annotations
++
++import pytest
++
++from config import ConfigError, get_settings
++
++
++@pytest.fixture
++def env(monkeypatch):
++    get_settings.cache_clear()
++    monkeypatch.setenv("OIDC_ISSUER_URL", "https://kc.test/realms/r")
++    monkeypatch.setenv("OIDC_AUDIENCE", "mcp-knowledge-map")
++    monkeypatch.setenv("OIDC_ALLOWED_AZP", "chat, flow-wf-invoice")
++    yield monkeypatch
++    get_settings.cache_clear()
++
++
++def test_profile_is_read(env):
++    settings = get_settings()
++    assert settings.oidc_audience == "mcp-knowledge-map"
++    assert settings.oidc_allowed_azp == ("chat", "flow-wf-invoice")
++
++
++@pytest.mark.parametrize("value", [None, "", " , "])
++def test_refuses_to_start_without_a_client_allowlist(env, value):
++    if value is None:
++        env.delenv("OIDC_ALLOWED_AZP")
++    else:
++        env.setenv("OIDC_ALLOWED_AZP", value)
++    with pytest.raises(ConfigError, match="OIDC_ALLOWED_AZP"):
++        get_settings()
++
++
++def test_refuses_a_wildcard_allowlist(env):
++    env.setenv("OIDC_ALLOWED_AZP", "chat,*")
++    with pytest.raises(ConfigError, match="wildcard"):
++        get_settings()
++
++
++def test_refuses_several_audiences(env):
++    env.setenv("OIDC_AUDIENCE", "mcp-knowledge-map,team-assistant")
++    with pytest.raises(ConfigError, match="exactly one audience"):
++        get_settings()
+diff --git a/src/tests/test_governance.py b/src/tests/test_governance.py
+index ec9b1a4..e307a64 100644
+--- a/src/tests/test_governance.py
++++ b/src/tests/test_governance.py
+@@ -161,7 +161,7 @@ def test_admin_map_view_strips_governance(tmp_path):
+             yaml.safe_dump(entry, allow_unicode=True), encoding="utf-8"
+         )
+     settings = replace(
+-        Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)),
++        Settings(oidc_issuer_url="https://kc.test", oidc_audience="km", oidc_allowed_azp=("chat",)),
+         map_dir=str(map_dir),
+         admin_token=ADMIN,
+     )
+@@ -275,6 +275,6 @@ async def test_every_suggestion_kind_needs_three_role_profiles(make_map, tmp_pat
+ 
+ 
+ def test_default_thresholds_are_five_occurrences_and_three_profiles():
+-    settings = Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",))
++    settings = Settings(oidc_issuer_url="https://kc.test", oidc_audience="km", oidc_allowed_azp=("chat",))
+     assert settings.refine_min_occurrences == 5
+     assert settings.refine_min_profiles == 3
+diff --git a/src/tests/test_hardening.py b/src/tests/test_hardening.py
+index 40d69a1..547d6b6 100644
+--- a/src/tests/test_hardening.py
++++ b/src/tests/test_hardening.py
+@@ -159,7 +159,7 @@ def test_admin_simulate_validates_roles_and_k(app_client):  # noqa: F811
+ 
+ 
+ async def test_mcp_tools_answer_bad_input_with_a_tool_error(make_map, monkeypatch):
+-    settings = Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",))
++    settings = Settings(oidc_issuer_url="https://kc.test", oidc_audience="km", oidc_allowed_azp=("chat",))
+     mcp = create_mcp(create_service(settings, make_map([WIKI])))
+     monkeypatch.setattr(tools_module, "_viewer", lambda: as_roles("staff"))
+     async with Client(mcp) as client:
+diff --git a/src/tests/test_http_api.py b/src/tests/test_http_api.py
+index 539db5b..f7fddda 100644
+--- a/src/tests/test_http_api.py
++++ b/src/tests/test_http_api.py
+@@ -57,7 +57,7 @@ def app_client(tmp_path, monkeypatch):
+             **overrides,
+         }
+         settings = replace(
+-            Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)), **params
++            Settings(oidc_issuer_url="https://kc.test", oidc_audience="km", oidc_allowed_azp=("chat",)), **params
+         )
+         return TestClient(create_app(settings))
+ 
+diff --git a/src/tests/test_mcp_surface.py b/src/tests/test_mcp_surface.py
+index f0368d2..a9c3389 100644
+--- a/src/tests/test_mcp_surface.py
++++ b/src/tests/test_mcp_surface.py
+@@ -13,7 +13,7 @@ from tests.test_service import WIKI
+ 
+ 
+ async def test_surface_lists_tools_resource_and_prompt(make_map):
+-    settings = replace(Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)))
++    settings = replace(Settings(oidc_issuer_url="https://kc.test", oidc_audience="km", oidc_allowed_azp=("chat",)))
+     mcp = create_mcp(create_service(settings, make_map([WIKI])))
+     async with Client(mcp) as client:
+         tools = {t.name: t for t in await client.list_tools()}
+diff --git a/src/tests/test_oidc.py b/src/tests/test_oidc.py
+index 3fd7e74..bfbfad5 100644
+--- a/src/tests/test_oidc.py
++++ b/src/tests/test_oidc.py
+@@ -24,6 +24,7 @@ def validator() -> OIDCValidator:
+     return OIDCValidator(
+         issuer_url="https://kc.example.test/realms/test",
+         audience="mcp-knowledge-map",
++        allowed_azp=["chat"],
+     )
+ 
+ 
+@@ -101,6 +102,7 @@ def _mint(private_pem: str, *, headers=None, **overrides) -> str:
+         "aud": AUDIENCE,
+         "exp": _dt.now(_UTC) + _td(minutes=5),
+         "sub": "user-1",
++        "azp": "chat",
+         "typ": "Bearer",
+         "roles": ["finance"],
+     }
+@@ -114,7 +116,7 @@ def _mint(private_pem: str, *, headers=None, **overrides) -> str:
+ @pytest.fixture
+ def live_validator(keypair, monkeypatch):
+     _, jwks = keypair
+-    v = OIDCValidator(issuer_url=ISSUER, audience=AUDIENCE)
++    v = OIDCValidator(issuer_url=ISSUER, audience=AUDIENCE, allowed_azp=["chat"])
+ 
+     async def _jwks_only(*, force: bool = False):
+         return _json.loads(_json.dumps(jwks))
+@@ -182,7 +184,7 @@ async def test_encryption_keys_never_verify_signatures(keypair, monkeypatch):
+     private_pem, jwks = keypair
+     enc_jwks = _json.loads(_json.dumps(jwks))
+     enc_jwks["keys"][0]["use"] = "enc"
+-    v = OIDCValidator(issuer_url=ISSUER, audience=AUDIENCE)
++    v = OIDCValidator(issuer_url=ISSUER, audience=AUDIENCE, allowed_azp=["chat"])
+ 
+     async def _jwks_only(*, force: bool = False):
+         return enc_jwks
+@@ -203,11 +205,13 @@ async def test_symmetric_algorithms_are_rejected(live_validator):
+         await live_validator.validate(hs_token)
+ 
+ 
+-# ---- several accepted audiences + authorized-party allowlist ----
++# ---- token profile: one audience, mandatory client allowlist ----
+ 
+ 
+ def _validator_for(keypair, monkeypatch, **kwargs) -> OIDCValidator:
+     _, jwks = keypair
++    kwargs.setdefault("audience", AUDIENCE)
++    kwargs.setdefault("allowed_azp", ["chat"])
+     v = OIDCValidator(issuer_url=ISSUER, **kwargs)
+ 
+     async def _jwks_only(*, force: bool = False):
+@@ -217,37 +221,57 @@ def _validator_for(keypair, monkeypatch, **kwargs) -> OIDCValidator:
+     return v
+ 
+ 
+-async def test_any_accepted_audience_passes(keypair, monkeypatch):
+-    """A team assistant's token is accepted when the operator lists its
+-    audience — the roles stay those of the user."""
++async def test_token_whose_aud_list_contains_the_audience_passes(keypair, monkeypatch):
++    """Realm tokens often carry further audiences; the map's own must be
++    among them."""
+     private_pem, _ = keypair
+-    v = _validator_for(keypair, monkeypatch, audience=[AUDIENCE, "team-assistant"])
+-    caller = await v.validate(_mint(private_pem, aud=["team-assistant", "account"]))
++    v = _validator_for(keypair, monkeypatch)
++    caller = await v.validate(_mint(private_pem, aud=[AUDIENCE, "account"]))
+     assert caller.roles == frozenset({"finance"})
+ 
+ 
+-async def test_unlisted_audience_is_rejected_with_several_accepted(keypair, monkeypatch):
++async def test_token_for_another_resource_server_is_rejected(keypair, monkeypatch):
++    """A second resource server's audience is no longer accepted: its
++    clients exchange tokens for the map's audience instead."""
+     private_pem, _ = keypair
+-    v = _validator_for(keypair, monkeypatch, audience=[AUDIENCE, "team-assistant"])
++    v = _validator_for(keypair, monkeypatch)
+     with pytest.raises(InvalidTokenError, match="audience"):
+-        await v.validate(_mint(private_pem, aud="some-other-api"))
++        await v.validate(_mint(private_pem, aud=["team-assistant", "account"]))
+ 
+ 
+-async def test_missing_aud_is_rejected_with_several_accepted(keypair, monkeypatch):
++async def test_missing_aud_is_rejected(keypair, monkeypatch):
+     private_pem, _ = keypair
+-    v = _validator_for(keypair, monkeypatch, audience=[AUDIENCE, "team-assistant"])
++    v = _validator_for(keypair, monkeypatch)
+     with pytest.raises(InvalidTokenError, match="audience"):
+         await v.validate(_mint(private_pem, aud=None))
+ 
+ 
+ async def test_azp_allowlist_rejects_other_clients(keypair, monkeypatch):
+     private_pem, _ = keypair
+-    v = _validator_for(keypair, monkeypatch, audience=AUDIENCE, allowed_azp=["librechat"])
+-    assert (await v.validate(_mint(private_pem, azp="librechat"))).sub == "user-1"
++    v = _validator_for(keypair, monkeypatch, allowed_azp=["chat"])
++    assert (await v.validate(_mint(private_pem, azp="chat"))).sub == "user-1"
+     with pytest.raises(InvalidTokenError, match="client"):
+         await v.validate(_mint(private_pem, azp="rogue-client"))
+ 
+ 
+-def test_empty_audience_set_is_a_configuration_error():
+-    with pytest.raises(ValueError):
+-        OIDCValidator(issuer_url=ISSUER, audience=[])
++async def test_token_without_azp_is_rejected(keypair, monkeypatch):
++    private_pem, _ = keypair
++    v = _validator_for(keypair, monkeypatch)
++    with pytest.raises(InvalidTokenError, match="client"):
++        await v.validate(_mint(private_pem, azp=None))
++
++
++def test_empty_audience_is_a_configuration_error():
++    with pytest.raises(ValueError, match="audience"):
++        OIDCValidator(issuer_url=ISSUER, audience="", allowed_azp=["chat"])
++
++
++def test_several_audiences_are_a_configuration_error():
++    with pytest.raises(ValueError, match="audience"):
++        OIDCValidator(issuer_url=ISSUER, audience=[AUDIENCE, "team-assistant"], allowed_azp=["chat"])
++
++
++@pytest.mark.parametrize("allowed", [[], [""], ["*"]])
++def test_empty_or_wildcard_azp_allowlist_is_a_configuration_error(allowed):
++    with pytest.raises(ValueError, match="allowlist"):
++        OIDCValidator(issuer_url=ISSUER, audience=AUDIENCE, allowed_azp=allowed)
+diff --git a/src/tests/test_service.py b/src/tests/test_service.py
+index 5c671ed..92dbf2b 100644
+--- a/src/tests/test_service.py
++++ b/src/tests/test_service.py
+@@ -82,7 +82,7 @@ OFFER_AGENT = {
+ 
+ def _settings(**kw) -> Settings:
+     return replace(
+-        Settings(oidc_issuer_url="https://kc.test", oidc_audiences=("km",)),
++        Settings(oidc_issuer_url="https://kc.test", oidc_audience="km", oidc_allowed_azp=("chat",)),
+         abstention_threshold=0.2,
+         lexical_abstention_threshold=0.2,
+         **kw,

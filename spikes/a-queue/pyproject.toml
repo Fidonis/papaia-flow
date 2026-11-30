@@ -1,0 +1,15 @@
+[project]
+name = "spike-a-queue"
+version = "0.0.0"
+description = "M0 spike (a): queue and engine on PostgreSQL (throw-away)"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.30",
+    "aiohttp>=3.11",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.4"]
+
+[tool.uv]
+package = false

@@ -1,0 +1,98 @@
+# A1 (FA-03): an invoice arrives by mail as a PDF attachment. Each PDF is
+# fetched from the mailbox as an artifact of the run (mail/attachment, ADR
+# 0096) and read (docs); its fields are extracted by an MCP tool, checked
+# against the supplier table and entered once (sql). Only PDFs leave the
+# mailbox. An attachment that cannot be read or matched goes to accounting
+# for manual entry; the other attachments go on.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: invoice-mail-intake
+  folder: accounting
+  title: "Invoice by mail"
+  description: "A1: PDF attachments of the invoice mailbox are read, checked and entered as incoming invoices."
+spec:
+  data_class: confidential
+  compliance:
+    purpose: "Enter incoming invoices received by mail"
+    legal_basis: legal_obligation
+    legal_reference: "Section 147 AO"
+    data_subjects: [suppliers]
+    retention: {class: buchungsbeleg}
+  run_as: {mode: service, identity: svc-flow-accounting}
+  timeout: 30m
+  triggers:
+    - id: mail-in
+      type: mail/received@1
+      connection: invoice-mailbox
+      config: {folder: INBOX}
+      when: "${!trigger.data.auto_submitted && size(trigger.data.attachments) > 0}"
+  steps:
+    - id: each
+      type: for@1
+      items: "${trigger.data.attachments}"
+      steps:
+        - id: invoice
+          type: try@1
+          when: "${item.content_type == 'application/pdf'}"
+          steps:
+            - id: fetch
+              type: mail/attachment@1
+              connection: invoice-mailbox
+              input: {message: "${trigger.data.ref}", index: "${item.index}"}
+            - id: text
+              type: docs/pdf_text@1
+              input: {artifact: "${steps.fetch.output.artifact}", max_pages: 10}
+            - id: fields
+              type: mcp@1
+              server: InvoiceReader
+              tool: extract_invoice
+              input: {pages: "${steps.text.output.pages}"}
+            - id: supplier
+              type: sql/query@1
+              connection: erp-db
+              input:
+                statement: "SELECT id FROM suppliers WHERE vat_id = :v AND blocked = false"
+                params: {v: "${steps.fields.output.vat_id}"}
+            - id: check
+              type: validate@1
+              input:
+                supplier_id: "${size(steps.supplier.output.rows) == 1 ? steps.supplier.output.rows[0].id : 0}"
+                invoice_no: "${steps.fields.output.invoice_no}"
+                invoice_date: "${steps.fields.output.invoice_date}"
+                total: "${steps.fields.output.total}"
+                currency: "${steps.fields.output.currency}"
+              schema:
+                type: object
+                required: [supplier_id, invoice_no, invoice_date, total, currency]
+                properties:
+                  supplier_id: {type: integer, minimum: 1}
+                  invoice_no: {type: string, minLength: 1, maxLength: 40}
+                  invoice_date: {type: string, format: date}
+                  total: {type: number, exclusiveMinimum: 0}
+                  currency: {enum: [EUR]}
+              on_reject: fail
+            - id: enter
+              type: sql/execute@1
+              connection: erp-db
+              idempotency_key: "${trigger.data.message_id}/${item.name}"
+              input:
+                statement: >-
+                  INSERT INTO incoming_invoices (supplier_id, invoice_no, invoice_date, total, source)
+                  VALUES (:s, :n, :d, :t, :m) ON CONFLICT (supplier_id, invoice_no) DO NOTHING
+                params:
+                  s: "${steps.check.output.value.supplier_id}"
+                  n: "${steps.check.output.value.invoice_no}"
+                  d: "${steps.check.output.value.invoice_date}"
+                  t: "${steps.check.output.value.total}"
+                  m: "${trigger.data.message_id}"
+            - id: duplicate
+              type: notify@1
+              when: "${steps.enter.output.row_count == 0}"
+              to: {groups: [accounting]}
+              text: "Invoice ${steps.check.output.value.invoice_no} from ${trigger.data.from} was entered before."
+          catch:
+            - id: manual
+              type: notify@1
+              to: {groups: [accounting]}
+              text: "Attachment ${item.name} of the mail '${trigger.data.subject}' from ${trigger.data.from} needs manual entry."

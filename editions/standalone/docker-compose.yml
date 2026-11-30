@@ -1,0 +1,924 @@
+# papaia Flow, standalone delivery (ADR 0109): Flow without the platform.
+#
+# Started by ./flowctl install, never by hand: flowctl writes the settings
+# (config/install.env) this file reads and the secrets (secrets/secrets.env,
+# mode 0600). No secret is an environment value of a container (FLO-53-A1):
+# flow-pki-init reads the secrets file and writes each secret as a file into
+# the directory of the one service that needs it; that service mounts the
+# directory read-only and names the file in a *_FILE setting. The delivery brings its own PostgreSQL (flow-db) and a TLS edge
+# (flow-edge). Identity is one of two ways (ADR 0140): the bundled identity
+# provider (profile idp-bundled: flow-idp with its one-shots, its database
+# in flow-db) or an external OIDC issuer, reached by flow-api and
+# flow-control through flow-egress only. Only the edge publishes ports; every
+# other network is internal. Certificates and keys are created at run time by flow-pki-init
+# into the volume flow-pki; each service mounts only its own directory.
+name: papaia-flow
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+x-labels: &labels
+  de.fidonis.module: papaia-flow
+  de.fidonis.flow.edition: standalone
+
+# Flow keeps and reads its own audit rows without the platform (ADR 0132).
+x-mode: &mode
+  PAPAIA_MODE: standalone
+
+# Time limits of database sessions (ADR 0110).
+x-db-limits: &db-limits
+  FLOW_DB_STATEMENT_TIMEOUT_S: ${FLOW_DB_STATEMENT_TIMEOUT_S:-60}
+  FLOW_DB_LOCK_TIMEOUT_S: ${FLOW_DB_LOCK_TIMEOUT_S:-5}
+  FLOW_DB_MIGRATION_STATEMENT_TIMEOUT_S: ${FLOW_DB_MIGRATION_STATEMENT_TIMEOUT_S:-1800}
+
+# Settings with "-" keep an empty value of the installation: an external
+# issuer leaves the endpoints empty and Flow reads them from its discovery
+# document.
+x-idp: &idp
+  FLOW_OIDC_ISSUER: ${FLOW_OIDC_ISSUER:?written by flowctl install}
+  FLOW_OIDC_JWKS_URL: >-
+    ${FLOW_OIDC_JWKS_URL-https://flow-idp:8443/idp/realms/flow/protocol/openid-connect/certs}
+  FLOW_OIDC_AUDIENCE: ${FLOW_OIDC_AUDIENCE:-flow}
+  FLOW_OIDC_ROLES_CLAIM: ${FLOW_OIDC_ROLES_CLAIM-}
+  FLOW_OIDC_GROUPS_CLAIM: ${FLOW_OIDC_GROUPS_CLAIM-}
+  FLOW_OIDC_PERSON_CLAIM: ${FLOW_OIDC_PERSON_CLAIM-}
+  # off: the identity provider exchanges no token (RFC 8693); a step as the
+  # person against an OIDC resource is then refused when a workflow is checked.
+  FLOW_OIDC_TOKEN_EXCHANGE: ${FLOW_OIDC_TOKEN_EXCHANGE:-on}
+  FLOW_OIDC_RESOURCES: ${FLOW_OIDC_RESOURCES-}
+  # Bundled: the Flow CA that issued the certificate of flow-idp. External:
+  # the CA file of the issuer or the certificate store of the image.
+  SSL_CERT_FILE: ${FLOW_IDP_TRUST-/run/flow/trust.pem}
+  # The way to an external issuer: the channel of flow-egress, which opens
+  # the address of the issuer and nothing else. Empty with the bundled provider.
+  HTTPS_PROXY: ${FLOW_ISSUER_PROXY-}
+  NO_PROXY: flow-control,flow-api,flow-ingress,flow-idp,flow-edge,provider-files,localhost,127.0.0.1
+  # The check accounts of an external issuer (flowctl check-accounts): they
+  # get the check grant only. Empty with the bundled provider, whose check
+  # persons are the members of the realm group flow-check.
+  FLOW_CHECK_ACCOUNTS: ${FLOW_CHECK_ACCOUNTS-}
+
+# The CA file of an external issuer (config/trust, empty with the bundled provider).
+x-issuer-trust: &issuer-trust
+  type: bind
+  source: ./config/trust
+  target: /etc/flow/trust
+  read_only: true
+
+# The model gateway the operator entered (flowctl model-gateway): flow-api
+# shows it on the page "Angebundene Dienste", flow-control lets the check
+# take a language-model step with one of its models. The key file is named
+# only; flow-worker alone reads it. Empty: no gateway (FLO-24-A2).
+x-gateway: &gateway
+  FLOW_LLM_GATEWAY_URL: ${FLOW_LLM_GATEWAY_URL-}
+  FLOW_LLM_GATEWAY_KEY_FILE: ${FLOW_LLM_GATEWAY_KEY_FILE-}
+  FLOW_LLM_GATEWAY_MODELS: ${FLOW_LLM_GATEWAY_MODELS-}
+
+services:
+  flow-db:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328}
+    # The entrypoint changes ownership of the data directory once and drops
+    # to the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: ["/tmp:size=64m,mode=1777", "/var/run/postgresql:size=8m,mode=2777"]
+    environment:
+      POSTGRES_DB: flow
+      POSTGRES_USER: flow_owner
+      POSTGRES_PASSWORD_FILE: /run/flow-db/password
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    volumes:
+      - flow-pgdata:/var/lib/postgresql
+      - {type: volume, source: flow-pki, target: /run/flow-db, read_only: true, volume: {subpath: db}}
+    networks: [flow-data, flow-idp-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flow_owner -d flow"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources: {limits: {memory: 2g}}
+    labels: *labels
+
+  # Role and database of the identity provider: creates what is missing.
+  flow-db-init:
+    <<: *hardened
+    profiles: [idp-bundled]
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328}
+    restart: "no"
+    user: "999:999"
+    depends_on:
+      flow-db:
+        condition: service_healthy
+    # The password of the new role is read from its file into the memory of
+    # this one process only; psql signs in with the password file.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        FLOW_IDP_DB_PASSWORD="$$(cat /run/flow-db-init/idp-db.password)"
+        exec psql --no-psqlrc --quiet --file /opt/flow/identity-provider.sql
+    environment:
+      PGHOST: flow-db
+      PGDATABASE: flow
+      PGUSER: flow_owner
+      PGPASSFILE: /run/flow-db-init/pgpass
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow-db-init, read_only: true, volume: {subpath: db-init}}
+      - type: bind
+        source: ./db/identity-provider.sql
+        target: /opt/flow/identity-provider.sql
+        read_only: true
+    networks: [flow-idp-data]
+    labels: *labels
+
+  flow-pki-init:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    restart: "no"
+    user: "0:0"
+    # Writes keys and hands directories to the users of the services.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    entrypoint: ["/bin/sh", "/opt/pki-init.sh"]
+    network_mode: none
+    environment:
+      <<: *mode
+      FLOW_SECRETS_FILE: /run/flow-install/secrets.env
+      FLOW_SECRET_ACTIVE_KID: ${FLOW_SECRET_ACTIVE_KID:-k1}
+      FLOW_PUBLIC_HOST: ${FLOW_PUBLIC_HOST:?written by flowctl install}
+      FLOW_SERVICE_IDENTITIES: ${FLOW_SERVICE_IDENTITIES:-}
+      # With an address the key of secrets/model-gateway goes to flow-worker.
+      FLOW_LLM_GATEWAY_URL: ${FLOW_LLM_GATEWAY_URL-}
+    volumes:
+      - flow-pki:/pki
+      - flow-files:/files
+      - flow-siem:/siem
+      - flow-block:/block
+      - flow-egress:/egress
+      - flow-federation:/federation
+      # The delegation key (ADR 0172): made once, handed to uid 10001, never
+      # backed up.
+      - flow-delegation-key:/delegation
+      # Handed to the user of the identity provider once.
+      - flow-idp-home:/idp-home
+      # The secrets of the installation: read here only, written per service.
+      - type: bind
+        source: ${FLOW_SECRETS_FILE:?set by flowctl}
+        target: /run/flow-install/secrets.env
+        read_only: true
+      - type: bind
+        source: ./pki/pki-init.sh
+        target: /opt/pki-init.sh
+        read_only: true
+      # Key and CA file of the model gateway, written by flowctl model-gateway.
+      - type: bind
+        source: ./secrets/model-gateway
+        target: /model-gateway
+        read_only: true
+    labels: *labels
+
+  # Builds the server of the identity provider once per version for
+  # PostgreSQL and the path /idp into a volume, so flow-idp itself runs from
+  # a read-only file system.
+  flow-idp-init:
+    <<: *hardened
+    profiles: [idp-bundled]
+    image: >-
+      ${PAPAIA_FLOW_IDP_IMAGE:-quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3}
+    restart: "no"
+    user: "1000:0"
+    entrypoint: ["/bin/bash", "/opt/flow/idp-build.sh"]
+    network_mode: none
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    volumes:
+      - flow-idp-home:/home/flow-idp
+      - type: bind
+        source: ./idp/idp-build.sh
+        target: /opt/flow/idp-build.sh
+        read_only: true
+    labels: *labels
+
+  flow-idp:
+    <<: *hardened
+    profiles: [idp-bundled]
+    image: >-
+      ${PAPAIA_FLOW_IDP_IMAGE:-quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3}
+    user: "1000:0"
+    # Both passwords are read from their files into the memory of the server
+    # process only, never into the settings of the container.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        KC_DB_PASSWORD="$$(< /run/flow-idp/db.password)"
+        KC_BOOTSTRAP_ADMIN_PASSWORD="$$(< /run/flow-idp/admin.password)"
+        exec /home/flow-idp/server/bin/kc.sh "$$@"
+      - kc.sh
+    command: ["start", "--optimized"]
+    depends_on:
+      flow-idp-init:
+        condition: service_completed_successfully
+      flow-pki-init:
+        condition: service_completed_successfully
+      flow-db-init:
+        condition: service_completed_successfully
+    environment:
+      KC_DB_URL: jdbc:postgresql://flow-db:5432/flow_idp
+      KC_DB_USERNAME: flow_idp
+      # The public address, as the edge serves it; services inside reach the
+      # same realm under the name flow-idp.
+      KC_HOSTNAME: ${FLOW_PUBLIC_URL:?written by flowctl install}/idp
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "false"
+      KC_HTTPS_PORT: "8443"
+      KC_HTTPS_CERTIFICATE_FILE: /run/tls/tls.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /run/tls/tls.key
+      KC_PROXY_HEADERS: xforwarded
+      # Readiness on the management port, inside the container only.
+      KC_HTTP_MANAGEMENT_SCHEME: http
+      # The first administrator of the identity provider; the password is a
+      # random secret of the installation, never a default (from its file).
+      KC_BOOTSTRAP_ADMIN_USERNAME: flow-install
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/flow-idp/server/data:size=256m,mode=0770,uid=1000,gid=0
+    volumes:
+      - {type: volume, source: flow-idp-home, target: /home/flow-idp, read_only: true}
+      - {type: volume, source: flow-pki, target: /run/tls, read_only: true, volume: {subpath: idp}}
+      - {type: volume, source: flow-pki, target: /run/flow-idp, read_only: true, volume: {subpath: idp-secrets}}
+    networks: [flow-idp-data, flow-idp, flow-web]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          { printf 'GET /idp/health/ready HTTP/1.0\r\n\r\n' >&0; grep -q 'HTTP/1.0 200'; }
+          0<>/dev/tcp/127.0.0.1/9000
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    deploy:
+      resources: {limits: {memory: 2g}}
+    labels: *labels
+
+  flow-control:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-control"]
+    stop_grace_period: 30s  # not ready, then drain (ADR 0110)
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+      flow-db:
+        condition: service_healthy
+      flow-idp:
+        condition: service_healthy
+        required: false  # absent with an external issuer
+    environment:
+      <<: [*db-limits, *mode, *idp, *gateway]
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      # /healthz and /readyz on loopback for the health check (ADR 0110).
+      FLOW_PROBE_PORT: "8447"
+      FLOW_DSN: postgresql://flow_owner@flow-db:5432/flow
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      FLOW_CONTROL_CERT: /run/flow/server-flow-control.pem
+      FLOW_CONTROL_KEY: /run/flow/server-flow-control.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_PROOF_KEY: /run/flow/proof.key
+      FLOW_IDP_TOKEN_URL: >-
+        ${FLOW_IDP_TOKEN_URL-https://flow-idp:8443/idp/realms/flow/protocol/openid-connect/token}
+      FLOW_IDP_CLIENT_ID: ${FLOW_IDP_CLIENT_ID:-flow-engine}
+      FLOW_IDP_CLIENT_KEY: /run/flow/idp-client.pem
+      FLOW_IDP_IDENTITY_KEYS: /run/flow/idp-identities
+      FLOW_CONTEXT_KEY: /run/flow/context.pem
+      FLOW_CONTEXT_ISSUER: urn:papaia:flow:${FLOW_TENANT:-flow}
+      FLOW_TENANT: ${FLOW_TENANT:-flow}
+      FLOW_ARTIFACT_KEY: /run/flow/artifact.key
+      FLOW_REVOCATIONS: /run/flow/revoked.txt
+      FLOW_INGRESS_DB_PASSWORD: /run/flow/ingress-db.password
+      FLOW_API_DB_PASSWORD: /run/flow/api-db.password
+      FLOW_CALLBACK_BASE: https://flow-ingress:8443
+      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule
+      FLOW_COMMAND_PORT: "8445"
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_GOVERNANCE_KEY: /run/flow/governance.pem
+      FLOW_PSEUDONYM_KEY: /run/flow/pseudonym.key
+      FLOW_SECRET_KEYS: /run/flow/secret-keys
+      FLOW_SECRET_ACTIVE_KID: ${FLOW_SECRET_ACTIVE_KID:-k1}
+      FLOW_SIEM_EXPORT: /var/lib/flow/siem/governance.jsonl
+      FLOW_FEDERATION_DIR: /var/lib/flow/federation
+      FLOW_INSTALLATION_ID: ${FLOW_INSTALLATION_ID:?written by flowctl install}
+      FLOW_BLOCK_LOG: /var/lib/flow/block/protocol.jsonl
+      FLOW_TIMEZONE: ${FLOW_TIMEZONE:-Europe/Berlin}
+      FLOW_RELEASE_ESCALATION_DAYS: "3"
+      FLOW_EVIDENCE_YEARS: "10"
+      FLOW_RUN_PAYLOAD_DAYS: "7"
+      FLOW_RUN_FAILED_PAYLOAD_DAYS: "30"
+      FLOW_RUN_METADATA_DAYS: "90"
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      FLOW_EGRESS_CONFIG: /etc/flow/egress.json
+      FLOW_EGRESS_TARGETS: /var/lib/flow/egress/targets.json
+      # Empty with an external issuer: roles and groups come with the token.
+      FLOW_DIRECTORY_SOURCE: ${FLOW_DIRECTORY_SOURCE-idp}
+      FLOW_DIRECTORY_SYNC_S: "300"
+      FLOW_DIRECTORY_IDP_KEYS: /run/flow/idp-directory
+      FLOW_IDP_ADMIN_BASE: https://flow-idp:8443/idp/admin/realms/flow
+      FLOW_CONSOLE_URL: ${FLOW_PUBLIC_URL:?written by flowctl install}
+      FLOW_PUBLIC_URL: ${FLOW_PUBLIC_URL:?written by flowctl install}
+      FLOW_NOTIFY_LOCALE: ${FLOW_NOTIFY_LOCALE:-de}
+      FLOW_EXPORT_KEY: /run/flow/export.pem
+      # Holder of the delegations flow.run (FL-15, ADR 0137, ADR 0172): the
+      # key in its own volume, read-only here, the sealed material in the
+      # database. The grant page and its callback listen on their own TLS
+      # port, which flow-api alone reaches (FLOW_DELEGATION_UPSTREAM); the
+      # browser signs in at the provider's public address, as for the console.
+      FLOW_DELEGATION_KEY_FILE: /var/lib/flow/delegation/delegation.key
+      FLOW_DELEGATION_PORT: "8448"
+      FLOW_DELEGATION_AUTHORIZE_URL: ${FLOW_CONSOLE_AUTHORIZE_URL-}
+      FLOW_DELEGATION_IDLE_DAYS: ${FLOW_DELEGATION_IDLE_DAYS:-}
+      FLOW_DELEGATION_MAX_DAYS: ${FLOW_DELEGATION_MAX_DAYS:-}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: control}}
+      - {type: volume, source: flow-delegation-key, target: /var/lib/flow/delegation, read_only: true}
+      - flow-siem:/var/lib/flow/siem
+      - flow-federation:/var/lib/flow/federation
+      - flow-block:/var/lib/flow/block
+      - flow-egress:/var/lib/flow/egress
+      - *issuer-trust
+      - &environment-file
+        type: bind
+        source: ./flow/environment.json
+        target: /etc/flow/environment.json
+        read_only: true
+      - &egress-file
+        type: bind
+        source: ./flow/egress.json
+        target: /etc/flow/egress.json
+        read_only: true
+    networks: [flow-data, flow-workers, flow-commands, flow-redeem, flow-idp, flow-issuer]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import urllib.request as u;
+          u.urlopen('http://127.0.0.1:8447/readyz', timeout=4)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    deploy:
+      resources: {limits: {memory: 1g}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.role: control
+
+  flow-api:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-api"]
+    stop_grace_period: 30s  # not ready, then drain (ADR 0110)
+    depends_on:
+      flow-control:
+        condition: service_healthy
+    environment:
+      <<: [*db-limits, *mode, *idp, *gateway]
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      # The page asks an outside gateway through the channel "model".
+      FLOW_LLM_GATEWAY_PROXY: ${FLOW_LLM_GATEWAY_PROXY-}
+      FLOW_DSN: postgresql://flow_api@flow-db:5432/flow
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      FLOW_API_PORT: "8444"
+      FLOW_API_RATE_PER_S: ${FLOW_API_RATE_PER_S:-20}
+      FLOW_API_RATE_BURST: ${FLOW_API_RATE_BURST:-40}
+      FLOW_API_CERT: /run/flow/server-flow-api.pem
+      FLOW_API_KEY: /run/flow/server-flow-api.key
+      FLOW_CONTROL_URL: https://flow-control:8445
+      # The grant page and its callback at the holder of the delegation key
+      # (ADR 0172): flow-api passes exactly these two paths there.
+      FLOW_DELEGATION_UPSTREAM: https://flow-control:8448
+      # Addresses of the installation: links on their hosts stay in the
+      # texts of the task list (ADR 0159).
+      FLOW_CONSOLE_URL: ${FLOW_PUBLIC_URL:?written by flowctl install}
+      FLOW_PUBLIC_URL: ${FLOW_PUBLIC_URL:?written by flowctl install}
+      FLOW_CLIENT_CERT: /run/flow/client-api.pem
+      FLOW_CLIENT_KEY: /run/flow/client-api.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_ENVIRONMENT: /etc/flow/environment.json
+      # The person who administers Flow first (id at the identity provider);
+      # empty until the operator names one.
+      FLOW_BOOTSTRAP_ADMIN: ${FLOW_BOOTSTRAP_ADMIN:-}
+      # The client that decides approvals: the console (decision_clients of
+      # idp/idp-setup.toml; FL-16, FLO-30-A6). Any other client is refused.
+      FLOW_DECISION_CLIENTS: flow-console
+      # The console (ADR 0147): flow-api signs persons in as flow-console (code
+      # flow, PKCE S256, private_key_jwt; no client secret) with the key
+      # flow-pki-init wrote into flow-api's own directory. Bundled: the browser
+      # goes to the public address of the provider (written by flowctl
+      # install), flow-api to flow-idp. External: empty, from discovery.
+      FLOW_CONSOLE_CLIENT_KEY: /run/flow/flow-console.pem
+      FLOW_CONSOLE_DIR: /opt/flow-console
+      FLOW_CONSOLE_AUTHORIZE_URL: ${FLOW_CONSOLE_AUTHORIZE_URL-}
+      FLOW_CONSOLE_LOGOUT_URL: ${FLOW_CONSOLE_LOGOUT_URL-}
+      FLOW_IDP_TOKEN_URL: >-
+        ${FLOW_IDP_TOKEN_URL-https://flow-idp:8443/idp/realms/flow/protocol/openid-connect/token}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: api}}
+      - *issuer-trust
+      - *environment-file
+    networks: [flow-data, flow-commands, flow-idp, flow-web, flow-issuer, flow-model]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import ssl, urllib.request as u;
+          c = ssl.create_default_context(cafile='/run/flow/trust.pem');
+          u.urlopen('https://flow-api:8444/readyz', context=c, timeout=4)
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources: {limits: {memory: 1g}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.role: api
+
+  flow-ingress:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-ingress"]
+    stop_grace_period: 30s  # not ready, then drain (ADR 0110)
+    depends_on:
+      flow-control:
+        condition: service_healthy
+    environment:
+      <<: [*db-limits, *mode]
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      # /healthz and /readyz on loopback for the health check (ADR 0110).
+      FLOW_PROBE_PORT: "8447"
+      FLOW_DSN: postgresql://flow_ingress@flow-db:5432/flow
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      FLOW_INGRESS_CERT: /run/flow/server-flow-ingress.pem
+      FLOW_INGRESS_KEY: /run/flow/server-flow-ingress.key
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      FLOW_ARTIFACT_KEY: /run/flow/artifact.key
+      FLOW_REVOCATIONS: /run/flow/revoked.txt
+      FLOW_SIGNING_SECRETS: /run/flow/secrets
+      FLOW_CONTROL_URL: https://flow-control:8445
+      FLOW_CLIENT_CERT: /run/flow/client-ingress.pem
+      FLOW_CLIENT_KEY: /run/flow/client-ingress.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      # Listener for signed events of add-ons; nothing reaches it standalone.
+      FLOW_LINK_PORT: "8446"
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
+    networks: [flow-data, flow-redeem, flow-p-files, flow-p-schedule]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import urllib.request as u;
+          u.urlopen('http://127.0.0.1:8447/readyz', timeout=4)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    deploy:
+      resources: {limits: {memory: 512m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.role: ingress
+
+  # Workers have no database connection (B-04).
+  flow-worker:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-worker"]
+    stop_grace_period: 15m  # drain (OP-20, GW-21)
+    depends_on:
+      flow-control:
+        condition: service_healthy
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_CONTROL_URL: https://flow-control:8443
+      FLOW_WORKER_CERT: /run/flow/worker-default-w1.pem
+      FLOW_WORKER_KEY: /run/flow/worker-default-w1.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      # notify@1 goes to the outbox of flow-control (ADR 0113).
+      FLOW_WORKER_NOTIFICATIONS: "1"
+      # llm@1 through the model gateway the operator entered (ADR 0084): its
+      # key and CA file come from flow-pki-init into the worker's directory;
+      # an outside gateway is reached through the channel "model" only.
+      FLOW_LLM_GATEWAY_URL: ${FLOW_LLM_GATEWAY_URL-}
+      FLOW_LLM_GATEWAY_KEY_FILE: ${FLOW_LLM_GATEWAY_KEY_FILE-}
+      FLOW_LLM_GATEWAY_CA_FILE: ${FLOW_LLM_GATEWAY_CA_FILE-}
+      FLOW_LLM_GATEWAY_PROXY: ${FLOW_LLM_GATEWAY_PROXY-}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: worker}}
+    networks: [flow-workers, flow-p-files, flow-model]
+    deploy:
+      resources: {limits: {memory: 1g}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.role: worker
+
+  flow-poller:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-poller"]
+    depends_on:
+      flow-control:
+        condition: service_healthy
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_CONTROL_URL: https://flow-control:8443
+      FLOW_POLLER_CERT: /run/flow/worker-poller-p1.pem
+      FLOW_POLLER_KEY: /run/flow/worker-poller-p1.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: poller}}
+    networks: [flow-workers, flow-p-files]
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.role: poller
+
+  provider-files:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: files
+      FLOW_FILES_ROOT: /data
+      FLOW_PROVIDER_CERT: /run/flow/provider-files.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-files.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      HTTPS_PROXY: http://10.231.21.10:3128
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-files}}
+      - flow-files:/data
+    networks:
+      flow-p-files: {ipv4_address: 10.231.21.21}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: files
+      de.fidonis.flow.trust: platform
+
+  provider-schedule:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: schedule
+      FLOW_INSTANCE: schedule-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-schedule.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-schedule.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-schedule}}
+    networks: [flow-p-schedule]
+    deploy:
+      resources: {limits: {memory: 128m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: schedule
+      de.fidonis.flow.trust: platform
+
+  # The only way out for providers: targets come from approved connections.
+  flow-egress:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-egress", "/etc/flow/egress.json", "/var/lib/flow/egress/targets.json"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      # The one target of the channel "issuer" (flow/egress.json): the
+      # address of an external issuer; empty opens no listener.
+      FLOW_ISSUER_TARGET: ${FLOW_ISSUER_TARGET-}
+      # The one target of the channel "model": the origin of an outside
+      # model gateway; empty opens no listener.
+      FLOW_MODEL_TARGET: ${FLOW_MODEL_TARGET-}
+    volumes:
+      - *egress-file
+      - {type: volume, source: flow-egress, target: /var/lib/flow/egress, read_only: true}
+    networks:
+      flow-outside: {}
+      flow-p-files: {ipv4_address: 10.231.21.10}
+      flow-issuer: {ipv4_address: 10.231.22.10}
+      flow-model: {ipv4_address: 10.231.23.10}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels: *labels
+
+  # TLS edge: the only service with published ports. It forwards the API,
+  # the MCP surfaces and the sign-in pages of the bundled identity provider;
+  # the administration of the identity provider and every probe stay inside.
+  # Port 80 (edge/http-port.compose.yml) answers with a redirect to https only.
+  flow-edge:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_EDGE_IMAGE:-nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc}
+    user: "101:101"
+    depends_on:
+      flow-api:
+        condition: service_healthy
+      flow-idp:
+        condition: service_healthy
+        required: false  # absent with an external issuer
+    ports:
+      - "${FLOW_HTTPS_BIND:-0.0.0.0}:${FLOW_HTTPS_PORT:-443}:8443"
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/tls, read_only: true, volume: {subpath: edge}}
+      - type: bind
+        source: ./edge/nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+      # What the edge forwards to the identity provider, by identity mode.
+      - type: bind
+        source: ${FLOW_EDGE_IDP_CONF-./edge/idp-bundled.conf}
+        target: /etc/nginx/idp.conf
+        read_only: true
+      # The redirect target of this installation, written by flowctl.
+      - type: bind
+        source: ./config/edge
+        target: /etc/nginx/flow
+        read_only: true
+    networks: [flow-front, flow-web]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    deploy:
+      resources: {limits: {memory: 128m}}
+    labels: *labels
+
+  # --- actions of flowctl (profile "actions") --------------------------------
+
+  # Creates the realm and brings it into the state Flow needs (ADR 0057).
+  # The administrator token stays in the memory of this container.
+  flow-idp-setup:
+    <<: *hardened
+    # check-persons create writes the passwords of the check persons to its
+    # standard output, which flowctl sends into a 0600 file: no log of the
+    # runtime keeps a copy. flowctl writes what the setup prints to its log.
+    logging: {driver: none}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+      flow-idp:
+        condition: service_healthy
+    entrypoint: ["python3", "/opt/flow/realm_setup.py"]
+    environment:
+      <<: *mode
+      FLOW_IDP_URL: https://flow-idp:8443/idp
+      FLOW_IDP_REALM: flow
+      FLOW_IDP_ADMIN_USER: flow-install
+      FLOW_IDP_ADMIN_PASSWORD_FILE: /run/flow-setup/idp-admin.password
+      # The first administrator of Flow, named at the installation; the first
+      # password is a random secret and has to be changed at the first sign-in.
+      FLOW_ADMIN_NAME: ${FLOW_ADMIN_NAME:-flow-admin}
+      FLOW_ADMIN_INITIAL_PASSWORD_FILE: /run/flow-setup/admin-initial.password
+      # The console's origin: redirect, web origin and logout addresses of
+      # flow-console (ADR 0147).
+      FLOW_CONSOLE_URL: ${FLOW_PUBLIC_URL:?written by flowctl install}
+      SSL_CERT_FILE: /run/flow/trust.pem
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: control}}
+      - {type: volume, source: flow-pki, target: /run/flow-setup, read_only: true, volume: {subpath: setup}}
+      - type: bind
+        source: ./idp/realm_setup.py
+        target: /opt/flow/realm_setup.py
+        read_only: true
+      - type: bind
+        source: ./idp/idp-setup.toml
+        target: /etc/flow/idp-setup.toml
+        read_only: true
+      # check-persons create|remove: the check persons of the smoke test.
+      - type: bind
+        source: ./idp/check_persons.py
+        target: /opt/flow/check_persons.py
+        read_only: true
+    networks: [flow-idp]
+    labels: *labels
+
+  # Reads keys, certificate authority and files of the installation into a
+  # backup archive (flowctl backup, upgrade). No network; every volume is
+  # mounted read-only; flowctl adds the directory the archive is written to.
+  flow-backup-pack:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    user: "0:0"
+    # Reads files of every service user, writes the archive into the
+    # directory of the caller and hands it to that user.
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    entrypoint: ["python3", "/opt/flow/archive.py"]
+    network_mode: none
+    environment:
+      <<: *mode
+    volumes:
+      - {type: volume, source: flow-pki, target: /volumes/flow-pki, read_only: true}
+      - {type: volume, source: flow-files, target: /volumes/flow-files, read_only: true}
+      - {type: volume, source: flow-siem, target: /volumes/flow-siem, read_only: true}
+      - {type: volume, source: flow-block, target: /volumes/flow-block, read_only: true}
+      - {type: volume, source: flow-egress, target: /volumes/flow-egress, read_only: true}
+      - {type: volume, source: flow-federation, target: /volumes/flow-federation, read_only: true}
+      - &archive-program
+        type: bind
+        source: ./backup/archive.py
+        target: /opt/flow/archive.py
+        read_only: true
+    labels: *labels
+
+  # Writes keys, certificate authority and files of a backup archive into
+  # the empty volumes of a new installation (flowctl restore). No network;
+  # flowctl adds the directory of the archive, read-only.
+  flow-backup-unpack:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    user: "0:0"
+    # Reads the archive of the caller and writes each file with the owner
+    # and mode it had.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    entrypoint: ["python3", "/opt/flow/archive.py"]
+    network_mode: none
+    environment:
+      <<: *mode
+    volumes:
+      - flow-pki:/volumes/flow-pki
+      - flow-files:/volumes/flow-files
+      - flow-siem:/volumes/flow-siem
+      - flow-block:/volumes/flow-block
+      - flow-egress:/volumes/flow-egress
+      - flow-federation:/volumes/flow-federation
+      - *archive-program
+    labels: *labels
+
+  # The action of a restore (flowctl restore, ADR 0143, ADR 0172): with the
+  # database up and before any other service starts, a new delegation key
+  # replaces the one of the volume, every delegation of the backup ends and
+  # every unfinished person run halts until the person grants again. The
+  # database and the key, nothing else.
+  flow-lifecycle:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    entrypoint: ["flow-lifecycle"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+      flow-db:
+        condition: service_healthy
+    environment:
+      <<: [*db-limits, *mode]
+      FLOW_DSN: postgresql://flow_owner@flow-db:5432/flow
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      FLOW_DELEGATION_KEY_FILE: /var/lib/flow/delegation/delegation.key
+    user: "10001:10001"
+    networks: [flow-data]
+    volumes:
+      # The owner password as a file of its own directory (FLO-53-A1).
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: lifecycle}}
+      - flow-delegation-key:/var/lib/flow/delegation
+    labels: *labels
+
+  # Checks the certificate and key the operator put into config/tls and
+  # hands the pair to the edge (flowctl edge-reload); without a pair the edge
+  # gets the certificate of the Flow CA again. The key of the operator is
+  # mounted here only, without a network.
+  flow-edge-cert:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_EDGE_IMAGE:-nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc}
+    profiles: [actions]
+    restart: "no"
+    user: "0:0"
+    # Reads the files of the operator and hands the pair to the user of the edge.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    entrypoint: ["/bin/sh", "/opt/flow/edge-cert.sh"]
+    network_mode: none
+    volumes:
+      - {type: volume, source: flow-pki, target: /pki/edge, volume: {subpath: edge}}
+      - type: bind
+        source: ./config/tls
+        target: /operator
+        read_only: true
+      - type: bind
+        source: ./edge/edge-cert.sh
+        target: /opt/flow/edge-cert.sh
+        read_only: true
+    labels: *labels
+
+networks:
+  # Carries the published port of the edge and nothing else.
+  flow-front: {}
+  # The edge to flow-api and flow-idp.
+  flow-web:
+    internal: true
+  flow-data:
+    internal: true
+  flow-idp-data:
+    internal: true
+  flow-workers:
+    internal: true
+  flow-commands:
+    internal: true
+  flow-idp:
+    internal: true
+  flow-redeem:
+    internal: true
+  flow-p-files:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.21.0/24
+  flow-p-schedule:
+    internal: true
+  # flow-api and flow-control to the channel of flow-egress that opens the
+  # address of an external issuer (flow/egress.json).
+  flow-issuer:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.22.0/24
+  # flow-worker and flow-api to the channel of flow-egress that opens the
+  # address of an outside model gateway; a test gateway of the local test
+  # profile joins it through config/compose.override.yml. Worker and API
+  # share this network only; the path between them is accepted (ADR 0177).
+  flow-model:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.23.0/24
+  # The way out of flow-egress.
+  flow-outside: {}
+
+volumes:
+  flow-pgdata:
+  flow-pki:
+  flow-files:
+  flow-siem:
+  flow-block:
+  flow-egress:
+  flow-federation:
+  flow-idp-home:
+  # Never in a backup (backup/archive.py VOLUMES): delegations of a backup
+  # end with a restore (ADR 0172).
+  flow-delegation-key:

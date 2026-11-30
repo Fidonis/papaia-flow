@@ -1,0 +1,44 @@
+# A11: a request from the chat. The person starts it in the chat client; the
+# first section runs as that person (`caller`) and reads what only the person
+# may read. The rest is declared `service`: it waits for an approval, which
+# the person's token would not outlive (AR-06, ADR 0092).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: chat-purchase-request
+  folder: purchasing
+  title: Purchase request from the chat
+  description: File a purchase request from the chat and have it approved
+spec:
+  data_class: internal
+  run_as: {mode: caller, identity: svc-flow-purchasing}
+  triggers:
+    - id: chat
+      type: mcp@1
+      input_schema:
+        type: object
+        required: [item, amount]
+        properties:
+          item: {type: string, maxLength: 200}
+          amount: {type: number, minimum: 0}
+  steps:
+    - id: budget
+      type: mcp@1
+      server: erp
+      tool: my_budget
+      input: {amount: "${trigger.data.amount}"}
+      timeout: 60s
+    - id: later
+      type: block@1
+      as: service
+      steps:
+        - id: approve
+          type: approval@1
+          assignees: {groups: [purchasing-lead]}
+          outcomes: [approved, rejected]
+        - id: record
+          type: set@1
+          values:
+            item: "${trigger.data.item}"
+            budget_left: "${steps.budget.output}"
+            decision: "${steps.approve.output.decision}"

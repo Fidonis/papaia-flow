@@ -1,0 +1,23 @@
+{
+  "holder": "e1-725a0b",
+  "old_epoch": 1,
+  "new_lease": {
+    "instance": "e2-725a0b",
+    "epoch": 2,
+    "at": "1794784957.556448"
+  },
+  "assignment_after_kill_s": 8.219750881195068,
+  "first_event_from_new_instance_after_kill_s": 8.361629962921143,
+  "stale_delivery_result": {
+    "id": "stale-725a0b",
+    "status": "rejected",
+    "reason": "stale_lease"
+  },
+  "expected": 120,
+  "distinct_with_run": 120,
+  "missing": [],
+  "duplicates": {},
+  "ok": true,
+  "duration_s": 66.0,
+  "tag": "725a0b"
+}

@@ -1,0 +1,173 @@
+"""The administration pages of the console over the API (FL-10, FL-34, FL-40;
+FLO-12-A1/A3/A5, FLO-55-A5, PLT-77).
+
+* ``GET /admin/connections``: the page "Verbindungen". Per connection its
+  folder, provider, effect class, hosts, data class, the version in force,
+  the newest version with its state and the active rights of use. A secret
+  is never part of it: secrets are set with ``POST
+  /connections/{name}/secrets`` and only their names are ever read
+  (FLO-12-A1).
+* ``GET /admin/emergency-stop``: the page "Not-Aus". Whether Flow is
+  stopped and every switch that is on. It needs the right to set a kill
+  switch at the root of the installation (``flow-admin``, or
+  ``flow-operator`` with a binding at the root); everyone else gets 403
+  before any store is read (FLO-55-A5). Setting and clearing go through the
+  existing ``POST /switches``.
+* ``GET /editor/connections?folder=/a/b``: what the editor offers under
+  "Verbindung" of a step in a workflow of that folder. A connection in force
+  whose folder holds the workflow's folder and which the caller may use
+  (a right of use of the person, one of their groups, or an administrator).
+  It names nothing else of the connection.
+
+Every page reads; every write behind them is one of the existing operations
+and leaves its audit row there.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from papaia_flow_access.matrix import Action
+from papaia_flow_access.model import FolderError, Target, folder_path, within
+from papaia_flow_services.connections import ConnectionStore, UseRights
+from papaia_flow_services.problems import ApiError
+
+if TYPE_CHECKING:
+    from papaia_flow_services.api import Call, FlowApi
+
+FOLDER_MAX = 255
+
+OPERATIONS: tuple[dict[str, Any], ...] = (
+    {
+        "method": "GET",
+        "path": "/admin/connections",
+        "name": "admin_connections",
+        "resource": "connections",
+        "summary": "Connections with folder, effect, hosts, data class, state and rights of"
+        " use; never a secret (FLO-12-A1)",
+        "action": Action.CREATE_CONNECTION,
+    },
+    {
+        "method": "GET",
+        "path": "/admin/emergency-stop",
+        "name": "admin_emergency_stop",
+        "resource": "switches",
+        "summary": "The emergency stop page: whether Flow is stopped and every switch that is"
+        " on; needs the kill switch at the root (FLO-55-A5)",
+        "action": Action.KILL_SWITCH,
+    },
+    {
+        "method": "GET",
+        "path": "/editor/connections",
+        "name": "editor_connections",
+        "resource": "connections",
+        "summary": "Connections in force the caller may choose for a step of a workflow in"
+        " the folder (FLO-12-A1)",
+        "action": Action.EDIT_DRAFT,
+        "query": ("folder",),
+    },
+)
+
+
+def _only(call: Call, *allowed: str) -> None:
+    unknown = sorted(set(call.query) - set(allowed))
+    if unknown:
+        raise ApiError("FLOW-API-INVALID-REQUEST", f"unknown query parameters {unknown}")
+
+
+def overview(
+    rows: list[dict[str, Any]], rights: dict[str, list[dict[str, Any]]]
+) -> list[dict[str, Any]]:
+    """One entry per connection from the rows of all its versions (oldest
+    first): what the page shows, never ``config`` or anything secret."""
+    out: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        entry = out.setdefault(row["name"], {"name": row["name"], "in_force": None})
+        if row["state"] == "approved":
+            entry["in_force"] = row["version"]
+        entry.update(
+            {
+                "latest": row["version"],
+                "state": row["state"],
+                "folder": row["folder"],
+                "provider": row["provider"],
+                "effect": row["effect"],
+                "hosts": list(row["hosts"]),
+                "data_class": row["data_class"],
+            }
+        )
+    return [
+        out[name]
+        | {
+            "use_rights": [
+                {"id": r["id"], "kind": r["kind"], "subject": r["subject"]}
+                for r in rights.get(name, [])
+            ]
+        }
+        for name in sorted(out)
+    ]
+
+
+async def admin_connections(api: FlowApi, call: Call) -> tuple[int, Any]:
+    _only(call)
+    store: ConnectionStore = api._connection_store()  # noqa: SLF001 - the API's own store
+    rows = await store.all_versions()
+    uses = UseRights(api.deployments.pool)
+    rights = {name: await uses.of_connection(name) for name in {r["name"] for r in rows}}
+    return 200, {"connections": overview(rows, rights)}
+
+
+async def admin_emergency_stop(api: FlowApi, call: Call) -> tuple[int, Any]:
+    _only(call)
+    call.guard.require(Action.KILL_SWITCH, Target(folder="/", environment=api.environment.name))
+    status, answer = await api.list_switches(call)
+    return status, {**answer, "switches": answer.get("switches", [])}
+
+
+def usable(rows: list[dict[str, Any]], folder: str, may_use: Any) -> list[dict[str, str]]:
+    """Connections in force whose folder holds ``folder`` and that
+    ``may_use(name)`` allows, by name."""
+    found: dict[str, dict[str, str]] = {}
+    for row in rows:
+        if row["state"] != "approved":
+            continue
+        try:
+            inside = within(folder, row["folder"])
+        except FolderError:
+            continue
+        if inside and may_use(row["name"]):
+            found[row["name"]] = {
+                "name": row["name"],
+                "provider": row["provider"],
+                "effect": row["effect"],
+            }
+    return [found[name] for name in sorted(found)]
+
+
+async def editor_connections(api: FlowApi, call: Call) -> tuple[int, Any]:
+    _only(call, "folder")
+    folder = str(call.query.get("folder") or "")
+    if not folder.startswith("/") or len(folder) > FOLDER_MAX:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "folder must be a path like /a/b")
+    try:
+        folder_path(folder)
+        target = api._wf(folder.strip("/"))  # noqa: SLF001 - the API's own target rule
+    except FolderError as exc:
+        raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+    call.guard.require(Action.EDIT_DRAFT, target)
+    store: ConnectionStore = api._connection_store()  # noqa: SLF001 - the API's own store
+    rows = await store.all_versions()
+
+    def may_use(name: str) -> bool:
+        return name in call.guard.principal.use_rights or call.guard.allows(
+            Action.USE_CONNECTION, target.replace(connection=name)
+        )
+
+    return 200, {"folder": folder, "connections": usable(rows, folder, may_use)}
+
+
+HANDLERS = {
+    "admin_connections": admin_connections,
+    "admin_emergency_stop": admin_emergency_stop,
+    "editor_connections": editor_connections,
+}

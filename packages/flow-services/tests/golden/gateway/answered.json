@@ -1,0 +1,27 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json",
+    "x-litellm-response-cost": "0.00012"
+  },
+  "body": {
+    "id": "chatcmpl-recorded",
+    "object": "chat.completion",
+    "model": "papaia-chat",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "offer"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 21,
+      "completion_tokens": 1,
+      "total_tokens": 22
+    }
+  }
+}

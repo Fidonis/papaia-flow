@@ -1,0 +1,201 @@
+# A12: classification by a language model with a follow-up question. A
+# customer request arrives in the support mailbox (provider mail). The
+# model assigns a category. When it is unsure, the customer gets the model's
+# question by mail and the run waits for the reply (FA-35): the reply wakes
+# exactly this run, because its correlation key is the Message-ID of the
+# question, which the reply names in In-Reply-To. With the reply the model
+# tries again, at most twice (FA-32). A request that stays unclear goes to
+# the support desk by hand.
+#
+# Each round asks the question of the round before: `previous.again` is the
+# answer of the model in the round before, and round 0 has none, so the
+# first question comes from `first` (ADR 0105).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: support-request-triage
+  folder: support
+  title: Classify support requests with a follow-up question
+  description: Classify a customer request and ask back by mail when unsure
+spec:
+  data_class: personal
+  compliance:
+    purpose: Route customer requests to the responsible team
+    legal_basis: contract
+    data_subjects: [customers]
+    retention: {class: handelsbrief}
+    ai_act: transparency
+    ai_disclosure: true
+  run_as: {mode: service, identity: svc-flow-support}
+  llm_budget: {run_tokens: 6000}
+  triggers:
+    # A new conversation starts a run; a reply wakes the run that asked
+    # (FA-35, ADR 0095). Both read the same support mailbox.
+    - id: request
+      type: mail/received@1
+      connection: support-mailbox
+      config: {folder: INBOX}
+      when: "${!trigger.data.auto_submitted && trigger.data.thread_id == trigger.data.message_id}"
+    - id: replies
+      type: mail/received@1
+      connection: support-mailbox
+      config: {folder: INBOX}
+      when: "${!trigger.data.auto_submitted && trigger.data.thread_id != trigger.data.message_id}"
+      signal: {name: mail-reply, correlation: "${trigger.data.in_reply_to}"}
+  steps:
+    - id: first
+      type: llm@1
+      model: "${env.default_model}"
+      system: >-
+        You sort customer requests of a trading company. Answer only with
+        JSON that matches the schema.
+      prompt: >-
+        Assign the request to one category: order, invoice, complaint or
+        other. Give your confidence between 0 and 1. When you are below 0.8,
+        write one short, polite question to the customer that would let you
+        decide; otherwise leave the question empty.
+      input: {subject: "${trigger.data.subject}", text: "${trigger.data.text}"}
+      output_schema:
+        type: object
+        required: [category, confidence, question]
+        additionalProperties: false
+        properties:
+          category: {enum: [order, invoice, complaint, other]}
+          confidence: {type: number, minimum: 0, maximum: 1}
+          question: {type: string, maxLength: 500}
+      max_tokens: 300
+      tests:
+        min_pass: 0.9
+        cases:
+          - name: invoice
+            input: {subject: Invoice 2026-118, text: The invoice shows 12 units but we received 10.}
+            expect: {schema: true, fields: {category: invoice}}
+          - name: order
+            input: {subject: New order, text: Please send 40 boxes of article 4711 to our usual address.}
+            expect: {schema: true, fields: {category: order}}
+          - name: complaint
+            input: {subject: Broken delivery, text: Half of the glasses arrived broken.}
+            expect: {schema: true, fields: {category: complaint}}
+          - name: unclear
+            input: {subject: Question, text: About last week.}
+            expect: {schema: true}
+    - id: guard
+      type: try@1
+      steps:
+        - id: clarify
+          type: repeat@1
+          when: "${steps.first.output.data.confidence < 0.8}"
+          max: 2
+          until: "${steps.again.output.data.confidence >= 0.8}"
+          steps:
+            - id: open
+              type: set@1
+              values:
+                question: >-
+                  ${has(previous.again) ? previous.again.output.data.question
+                  : steps.first.output.data.question}
+            - id: ask
+              type: mail/send@1
+              connection: support-mail
+              input:
+                to: ["${trigger.data.from}"]
+                subject: "Re: ${trigger.data.subject}"
+                text: |-
+                  ${steps.open.output.question}
+
+                  Please reply to this mail. This question was written with the help
+                  of a language model; a person reads your request as well.
+            - id: reply
+              type: wait_signal@1
+              signal: mail-reply
+              correlation: "${steps.ask.output.message_id}"
+              timeout: 5d
+            - id: again
+              type: llm@1
+              model: "${env.default_model}"
+              system: >-
+                You sort customer requests of a trading company. Answer only
+                with JSON that matches the schema.
+              prompt: >-
+                Assign the request to one category: order, invoice, complaint
+                or other, using the customer's answer to the question. Give
+                your confidence between 0 and 1. When you are below 0.8, write
+                one further short, polite question; otherwise leave it empty.
+              input:
+                subject: "${trigger.data.subject}"
+                text: "${trigger.data.text}"
+                question: "${steps.open.output.question}"
+                answer: "${steps.reply.output.text}"
+              output_schema:
+                type: object
+                required: [category, confidence, question]
+                additionalProperties: false
+                properties:
+                  category: {enum: [order, invoice, complaint, other]}
+                  confidence: {type: number, minimum: 0, maximum: 1}
+                  question: {type: string, maxLength: 500}
+              max_tokens: 300
+              tests:
+                min_pass: 0.9
+                cases:
+                  - name: answer-gives-invoice
+                    input:
+                      subject: Question
+                      text: About last week.
+                      question: Is your question about an order, an invoice or a delivery?
+                      answer: It is about invoice 2026-118, the amount is wrong.
+                    expect: {schema: true, fields: {category: invoice}}
+                  - name: answer-gives-complaint
+                    input:
+                      subject: Problem
+                      text: Not happy.
+                      question: What exactly went wrong?
+                      answer: The chairs you delivered on Monday are scratched.
+                    expect: {schema: true, fields: {category: complaint}}
+                  - name: answer-stays-unclear
+                    input:
+                      subject: Hello
+                      text: Call me.
+                      question: How can we help you?
+                      answer: Just call.
+                    expect: {schema: true}
+      catch:
+        - id: handover
+          type: notify@1
+          to: {groups: [support-desk]}
+          text: "Request '${trigger.data.subject}' stays unclear after the follow-up questions; please take it over."
+        - id: stop
+          type: end@1
+          outcome: skipped
+    - id: decided
+      type: set@1
+      values:
+        category: "${'again' in steps ? steps.again.output.data.category : steps.first.output.data.category}"
+    # Each category names its team in the definition: the answer of the
+    # model picks a branch, never a recipient (PLT-60, ADR 0159).
+    - id: route
+      type: switch@1
+      cases:
+        - when: "${steps.decided.output.category == 'order'}"
+          steps:
+            - id: to-order
+              type: notify@1
+              to: {groups: [support-order]}
+              text: "New order request: ${trigger.data.subject}"
+        - when: "${steps.decided.output.category == 'invoice'}"
+          steps:
+            - id: to-invoice
+              type: notify@1
+              to: {groups: [support-invoice]}
+              text: "New invoice request: ${trigger.data.subject}"
+        - when: "${steps.decided.output.category == 'complaint'}"
+          steps:
+            - id: to-complaint
+              type: notify@1
+              to: {groups: [support-complaint]}
+              text: "New complaint request: ${trigger.data.subject}"
+      default:
+        - id: to-other
+          type: notify@1
+          to: {groups: [support-other]}
+          text: "New other request: ${trigger.data.subject}"

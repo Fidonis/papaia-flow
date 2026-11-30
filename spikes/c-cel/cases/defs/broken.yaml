@@ -1,0 +1,15 @@
+# Faulty definition: one error of each kind (FA-14 test set).
+spec:
+  steps:
+    - id: a
+      when: "${size(steps.locate.output.sources > 0}"
+    - id: b
+      when: "${steps.x.output.n + 'a' == 1}"
+    - id: c
+      when: "${foo.bar == 1}"
+    - id: d
+      title: "Hello ${trigger.data.name"
+    - id: e
+      title: "Empty ${ } here"
+    - id: f
+      when: "${trigger.data.value === true}"

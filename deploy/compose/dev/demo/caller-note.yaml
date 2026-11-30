@@ -1,0 +1,27 @@
+# Demo of a 'caller' run (ADR 0055): started by a person, one synchronous
+# section bound to the person's token; flow-control holds the token.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: caller-note
+  folder: demo
+  title: "Note written on behalf of the person who starts it"
+spec:
+  data_class: internal
+  run_as: {mode: caller}
+  triggers:
+    - id: start
+      type: manual@1
+  steps:
+    - id: note
+      type: files/write_file@1
+      connection: dev-files
+      idempotency_key: "${trigger.id}"
+      input:
+        path: "caller/${trigger.id}.txt"
+        text: "written in a caller section, event ${trigger.id}"
+        overwrite: true
+      timeout: 30s
+    - id: done
+      type: end@1
+      outcome: succeeded

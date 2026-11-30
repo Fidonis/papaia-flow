@@ -1,0 +1,3922 @@
+[
+  {
+    "key": "console.loading",
+    "text": "Flow wird geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.signedInAs",
+    "text": "Angemeldet als {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.noAccess.text",
+    "text": "Sie haben keinen Zugang zu Flow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.noAccess.todo",
+    "text": "Zugang erhalten Sie über {contact}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.noAccess.todoWithoutContact",
+    "text": "Ansprechstelle nicht hinterlegt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.reference",
+    "text": "Kennung: {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.unreachable.text",
+    "text": "Flow ist gerade nicht erreichbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.unreachable.retry",
+    "text": "Erneut versuchen",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.canvas",
+    "text": "Zeichenfläche",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.insertTrigger",
+    "text": "Auslöser einfügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.insertStep",
+    "text": "Schritt {place} einfügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.moveHere",
+    "text": "„{step}“ {place} verschieben",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.place.after",
+    "text": "nach {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.place.start",
+    "text": "am Anfang des Ablaufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.place.branch",
+    "text": "am Anfang von Zweig {n} in {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.actions",
+    "text": "Aktionen für {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.move",
+    "text": "Verschieben …",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.note",
+    "text": "Notiz …",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.delete",
+    "text": "Löschen",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.chooseBlock",
+    "text": "Baustein wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noBlocks",
+    "text": "Für diese Stelle sind keine Bausteine verfügbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.close",
+    "text": "Schließen",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.noteTitle",
+    "text": "Notiz zu {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noteLabel",
+    "text": "Notiz",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noteSave",
+    "text": "Notiz speichern",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.cancel",
+    "text": "Abbrechen",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.moving",
+    "text": "Wählen Sie den Einfügepunkt für „{step}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.moveCancel",
+    "text": "Verschieben abbrechen",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.undo",
+    "text": "Rückgängig",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.redo",
+    "text": "Wiederholen",
+    "kind": "button"
+  },
+  {
+    "key": "console.editor.lockedBy",
+    "text": "Wird von {name} bearbeitet. Sie sehen den Ablauf nur lesend.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.inserted",
+    "text": "„{step}“ eingefügt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.insertFailed",
+    "text": "„{step}“ lässt sich hier nicht einfügen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removed",
+    "text": "„{step}“ gelöscht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.moved",
+    "text": "„{step}“ verschoben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noteSaved",
+    "text": "Notiz zu „{step}“ gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.undone",
+    "text": "Rückgängig gemacht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.redone",
+    "text": "Wiederholt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.more",
+    "text": "Weitere Einstellungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identity",
+    "text": "Identität",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityPerson",
+    "text": "Person, die den Lauf startet",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityAccount",
+    "text": "Dienstkonto {account}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityForeign",
+    "text": "Dienstkonto {account} (nicht wählbar)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityHint",
+    "text": "Ein Dienstkonto gibt eine zweite Person frei, die es vergeben darf. Zeitpläne und Ereignisse brauchen ein Dienstkonto.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityChanged",
+    "text": "Identität geändert: {who}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outline",
+    "text": "Gliederung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outlineView",
+    "text": "Gliederung des Ablaufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outlineTriggers",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outlineSteps",
+    "text": "Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outlineBranch",
+    "text": "Zweig {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.narrow",
+    "text": "Zum Bauen wird ein breiteres Fenster gebraucht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.back",
+    "text": "Zurück zu den Abläufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.notFound",
+    "text": "Diese Seite gibt es nicht, oder Sie dürfen sie nicht sehen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.version",
+    "text": "Version {version}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.versionLabel",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.state",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.origin",
+    "text": "Herkunft",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.identity",
+    "text": "Läuft als",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.startedAt",
+    "text": "Gestartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.steps",
+    "text": "Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.none",
+    "text": "–",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.step",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.state",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.duration",
+    "text": "Dauer",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.identity",
+    "text": "Identität",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.attempts",
+    "text": "Versuche",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.writes",
+    "text": "Schreibt",
+    "kind": "text"
+  },
+  {
+    "key": "console.step.writes",
+    "text": "schreibt",
+    "kind": "text"
+  },
+  {
+    "key": "console.duration.seconds",
+    "text": "{n} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.duration.minutes",
+    "text": "{n} min",
+    "kind": "text"
+  },
+  {
+    "key": "console.duration.hours",
+    "text": "{n} h",
+    "kind": "text"
+  },
+  {
+    "key": "console.duration.days",
+    "text": "{n} d",
+    "kind": "text"
+  },
+  {
+    "key": "console.identity.service",
+    "text": "Dienstkonto {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.identity.unknown",
+    "text": "Nicht benannt",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.manual",
+    "text": "Von Hand",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.form",
+    "text": "Formular",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.webhook",
+    "text": "Aufruf von außen",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.schedule",
+    "text": "Zeitplan",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.event",
+    "text": "Ereignis",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.module",
+    "text": "Aus einem Modul",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.assistant",
+    "text": "Assistant",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.queued",
+    "text": "Wartet auf Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.running",
+    "text": "Läuft",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.waiting",
+    "text": "Wartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.waitingApproval",
+    "text": "Wartet auf Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.needsReauth",
+    "text": "Erneute Anmeldung nötig",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.paused",
+    "text": "Angehalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.needsReview",
+    "text": "Prüfung nötig",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.succeeded",
+    "text": "Erfolgreich",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.failed",
+    "text": "Fehlgeschlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.cancelled",
+    "text": "Abgebrochen",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.compensating",
+    "text": "Wird rückgängig gemacht",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.compensated",
+    "text": "Rückgängig gemacht",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.compensationFailed",
+    "text": "Rückgängig machen fehlgeschlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.step.pending",
+    "text": "Noch nicht gestartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.step.running",
+    "text": "Läuft",
+    "kind": "text"
+  },
+  {
+    "key": "console.step.waiting",
+    "text": "Wartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.step.unclear",
+    "text": "Prüfung nötig",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.title",
+    "text": "Nutzdaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.withheld",
+    "text": "Nutzdaten: zurückgehalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.redacted",
+    "text": "Nutzdaten: gekürzt",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.input",
+    "text": "Eingabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.output",
+    "text": "Ergebnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.unreachable",
+    "text": "Zielsystem nicht erreichbar.",
+    "kind": "message"
+  },
+  {
+    "key": "console.problem.forbidden",
+    "text": "Keine Berechtigung im Zielsystem.",
+    "kind": "message"
+  },
+  {
+    "key": "console.problem.failed",
+    "text": "Der Schritt „{step}“ ist fehlgeschlagen.",
+    "kind": "message"
+  },
+  {
+    "key": "console.problem.connectionWithdrawn",
+    "text": "Verbindung nicht mehr freigegeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.consequence.pausedAfterAttempts",
+    "text": "Der Lauf wurde nach {n} Versuchen angehalten.",
+    "kind": "message"
+  },
+  {
+    "key": "console.consequence.noOtherIdentity",
+    "text": "Der Lauf ist angehalten; kein Schritt läuft unter einer anderen Identität.",
+    "kind": "message"
+  },
+  {
+    "key": "console.consequence.notExecuted",
+    "text": "Es wurde nichts ausgeführt.",
+    "kind": "message"
+  },
+  {
+    "key": "console.consequence.waitsBeforeStep",
+    "text": "Der Lauf wartet vor dem Schritt „{step}“; es wurde nichts gesendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.resume",
+    "text": "Wählen Sie „Fortsetzen“, sobald das Zielsystem wieder erreichbar ist.",
+    "kind": "message"
+  },
+  {
+    "key": "console.next.askOperator",
+    "text": "Fragen Sie den Betrieb von Flow.",
+    "kind": "message"
+  },
+  {
+    "key": "console.next.askTargetOwner",
+    "text": "Bitten Sie die Verantwortlichen des Zielsystems um das Recht.",
+    "kind": "message"
+  },
+  {
+    "key": "console.next.askConnectionOwner",
+    "text": "Bitten Sie die Eigentümerin der Verbindung, sie wieder zu teilen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.resume",
+    "text": "Fortsetzen",
+    "kind": "button"
+  },
+  {
+    "key": "console.action.cancel",
+    "text": "Abbrechen",
+    "kind": "button"
+  },
+  {
+    "key": "console.action.writes",
+    "text": "Der Schritt „{step}“ schreibt in {target}. Fortsetzen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.confirmResume",
+    "text": "Ja, fortsetzen",
+    "kind": "button"
+  },
+  {
+    "key": "console.action.back",
+    "text": "Zurück",
+    "kind": "button"
+  },
+  {
+    "key": "console.action.reason",
+    "text": "Grund",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.confirmCancel",
+    "text": "Lauf abbrechen",
+    "kind": "button"
+  },
+  {
+    "key": "console.action.resumed",
+    "text": "Der Lauf wird fortgesetzt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.newRun",
+    "text": "Zum neuen Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.refused",
+    "text": "Die Aktion wurde abgelehnt.",
+    "kind": "message"
+  },
+  {
+    "key": "console.action.reload",
+    "text": "Laden Sie die Seite neu und prüfen Sie den Zustand des Laufs.",
+    "kind": "message"
+  },
+  {
+    "key": "console.tree.title",
+    "text": "Schrittbaum",
+    "kind": "text"
+  },
+  {
+    "key": "console.tree.notRun",
+    "text": "Nicht durchlaufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.title",
+    "text": "Technische Angaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.steps",
+    "text": "Technische Angaben je Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.runId",
+    "text": "Laufnummer",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.state",
+    "text": "Zustand (technisch)",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.digest",
+    "text": "Prüfsumme der Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.correlation",
+    "text": "Korrelationskennung",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.trace",
+    "text": "Kennung der Ablaufverfolgung",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.startedAt",
+    "text": "Gestartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.position",
+    "text": "Position",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.retryOf",
+    "text": "Wiederholung von Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.originRun",
+    "text": "Erster Lauf der Kette",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.failedStep",
+    "text": "Fehlgeschlagener Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.errorClass",
+    "text": "Fehlerklasse",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.errorCode",
+    "text": "Fehlercode",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.errorReason",
+    "text": "Grund des Fehlers",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.reason",
+    "text": "Grund",
+    "kind": "text"
+  },
+  {
+    "key": "console.reason.secret_unredeemable",
+    "text": "Der Anbieter kann das Geheimnis der Verbindung nicht einlösen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.reason.redemption_refused",
+    "text": "Flow hat die Einlösung des Geheimnisses abgelehnt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.reason.redemption_unavailable",
+    "text": "Die Einlösung des Geheimnisses ist vorübergehend gestört.",
+    "kind": "text"
+  },
+  {
+    "key": "console.reason.redemption_unreachable",
+    "text": "Der Anbieter erreicht Flow zur Einlösung des Geheimnisses nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.reason.sealed_answer_invalid",
+    "text": "Die versiegelte Antwort mit dem Geheimnis ließ sich nicht öffnen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.holdCause",
+    "text": "Grund des Anhaltens",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.stuckReason",
+    "text": "Befund der Überwachung",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.type",
+    "text": "Typ",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.provider",
+    "text": "Anbindung",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.notSent",
+    "text": "Nicht gesendet",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.stepStarted",
+    "text": "Beginn",
+    "kind": "text"
+  },
+  {
+    "key": "console.tech.stepFinished",
+    "text": "Ende",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.resumeTitle",
+    "text": "Lauf fortsetzen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.resumesAt",
+    "text": "Der Lauf setzt beim Schritt „{step}“ fort.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound",
+    "text": "Diese Seite gibt es nicht, oder Sie dürfen sie nicht sehen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.title",
+    "text": "Meine Aufgaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.empty",
+    "text": "Sie haben keine offenen Aufgaben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.open",
+    "text": "offen",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.failed",
+    "text": "Ihre Aufgaben sind gerade nicht abrufbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.source",
+    "text": "aus {module}",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.due",
+    "text": "Fällig:",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.noDue",
+    "text": "ohne Fälligkeit",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.kind.approval",
+    "text": "Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.kind.form",
+    "text": "Formular ausfüllen",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.kind.reauth",
+    "text": "Erneut anmelden",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.kind.review",
+    "text": "Prüfung nötig",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.kind.release",
+    "text": "Version freigeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.approve",
+    "text": "Genehmigen",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.reject",
+    "text": "Ablehnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.done",
+    "text": "Erledigt. Der Lauf geht weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.refused",
+    "text": "Die Entscheidung wurde nicht angenommen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.reauth.text",
+    "text": "Der Lauf wartet, bis Sie sich erneut anmelden. Danach läuft er unter Ihrer Anmeldung weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.reauth.action",
+    "text": "Anmelden und fortsetzen",
+    "kind": "text"
+  },
+  {
+    "key": "console.reauth.done",
+    "text": "Erledigt. Der Lauf geht weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.title",
+    "text": "Formulare",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.empty",
+    "text": "Für Sie gibt es keine Formulare.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.send",
+    "text": "Senden",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.sent",
+    "text": "Gesendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.runs",
+    "text": "Stand unter „Läufe“ ansehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.unsupported",
+    "text": "Dieses Formular lässt sich hier nicht ausfüllen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.delegation",
+    "text": "Um dieses Formular zu senden, fehlt Ihre „Vollmacht für Ihre Abläufe“. Ihre Eingaben sind erhalten; erteilen Sie die Vollmacht und senden Sie danach erneut.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.delegationLink",
+    "text": "Vollmacht erteilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.incomplete",
+    "text": "Das Formular ist noch nicht vollständig. Ihre Eingaben sind erhalten. Korrigieren Sie die markierten Felder und senden Sie erneut.",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.required",
+    "text": "Bitte füllen Sie „{field}“ aus.",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.range",
+    "text": "„{field}“ muss zwischen {min} und {max} liegen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.length",
+    "text": "„{field}“ darf höchstens {max} Zeichen haben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.date",
+    "text": "„{field}“ ist kein gültiges Datum.",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.invalid",
+    "text": "„{field}“ passt nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.choose",
+    "text": "Bitte wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.form.requiredMark",
+    "text": "Pflichtfeld",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.search",
+    "text": "Suche in Titel und Beschreibung",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.status",
+    "text": "Status",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.trigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.all",
+    "text": "Alle",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.apply",
+    "text": "Anwenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.folders",
+    "text": "Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.empty",
+    "text": "Keine Abläufe gefunden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.more",
+    "text": "Weitere Aktionen für {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.table",
+    "text": "Abläufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.title",
+    "text": "Titel",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.status",
+    "text": "Status",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.trigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.lastRun",
+    "text": "Letzter Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.owner",
+    "text": "Eigentümerin",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.folder",
+    "text": "Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.status.draft",
+    "text": "Entwurf",
+    "kind": "text"
+  },
+  {
+    "key": "console.status.in_review",
+    "text": "Wartet auf Prüfung",
+    "kind": "text"
+  },
+  {
+    "key": "console.status.approved",
+    "text": "Geprüft, aber noch nicht aktiv",
+    "kind": "text"
+  },
+  {
+    "key": "console.status.active",
+    "text": "Aktiv",
+    "kind": "text"
+  },
+  {
+    "key": "console.status.rejected",
+    "text": "Abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.status.archived",
+    "text": "Archiviert",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.action",
+    "text": "Teilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.title",
+    "text": "{title} teilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.kind",
+    "text": "Teilen mit",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.group",
+    "text": "Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.subject",
+    "text": "Person oder Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.level",
+    "text": "Stufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.until",
+    "text": "Gültig bis",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.sentence",
+    "text": "{name} kann diesen Ablauf {level}. Rechte in den Zielsystemen bleiben unverändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.done",
+    "text": "Geteilt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.close",
+    "text": "Schließen",
+    "kind": "text"
+  },
+  {
+    "key": "console.level.run",
+    "text": "Ausführen",
+    "kind": "text"
+  },
+  {
+    "key": "console.level.edit",
+    "text": "Bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.level.review",
+    "text": "Prüfen",
+    "kind": "text"
+  },
+  {
+    "key": "console.verb.run",
+    "text": "ausführen",
+    "kind": "text"
+  },
+  {
+    "key": "console.verb.edit",
+    "text": "bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.verb.review",
+    "text": "prüfen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.palette",
+    "text": "Bausteine",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.search",
+    "text": "Bausteine suchen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noHits",
+    "text": "Kein Baustein passt zu Ihrer Suche.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hiddenOne",
+    "text": "1 Baustein ist ausgeblendet: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hiddenMany",
+    "text": "{n} Bausteine sind ausgeblendet: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.triggers",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.connections",
+    "text": "Anbindungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.decisions",
+    "text": "Entscheidungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.control",
+    "text": "Ablaufsteuerung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.data",
+    "text": "Daten und Werte",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.configure",
+    "text": "Einstellungen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.settingsTitle",
+    "text": "Einstellungen für {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.stepTitle",
+    "text": "Bezeichnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.required",
+    "text": "Pflichtfeld",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.choose",
+    "text": "Bitte wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noSettings",
+    "text": "Dieser Baustein hat keine weiteren Einstellungen im Formular.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.apply",
+    "text": "Übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.settingsSaved",
+    "text": "Einstellungen von „{step}“ übernommen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.studioApp.none",
+    "text": "Keine Studio-App",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.studioApp.loading",
+    "text": "Die Apps aus Studio werden geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.studioApp.locked",
+    "text": "Gesperrt: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.studioApp.ready",
+    "text": "{count} Apps aus Studio, die Sie nutzen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.studioApp.unavailable",
+    "text": "Studio ist gerade nicht erreichbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.keptValue",
+    "text": "Dieser Wert lässt sich hier nicht bearbeiten und bleibt unverändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.numberInvalid",
+    "text": "Geben Sie eine Zahl ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.numberRange",
+    "text": "Geben Sie eine Zahl von {min} bis {max} ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problems",
+    "text": "Probleme ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemOne",
+    "text": "1 Problem",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemMany",
+    "text": "{n} Probleme",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.toField",
+    "text": "Zum Feld",
+    "kind": "text"
+  },
+  {
+    "key": "console.validation.contact",
+    "text": "Ihre Ansprechstelle",
+    "kind": "text"
+  },
+  {
+    "key": "console.validation.unknown",
+    "text": "Im Ablauf stimmt etwas nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.validation.unknownTodo",
+    "text": "Prüfen Sie den markierten Schritt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.confirm.cancel",
+    "text": "Abbrechen",
+    "kind": "text"
+  },
+  {
+    "key": "console.consequence.notChanged",
+    "text": "Es wurde nichts geändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.consequence.notSubmitted",
+    "text": "Es wurde nichts eingereicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.action.reloadPage",
+    "text": "Laden Sie die Seite neu und prüfen Sie den Zustand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.inputLabel",
+    "text": "Beispieleingabe (JSON-Objekt)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.inputInvalid",
+    "text": "Die Beispieleingabe ist kein JSON-Objekt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.sample",
+    "text": "Beispiel",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.prefilled",
+    "text": "Vorbelegt mit Beispielwerten aus dem Auslöser „{name}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.placeholders",
+    "text": "Platzhalter in: {fields}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvals",
+    "text": "Freigaben im Probelauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approved",
+    "text": "genehmigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rejected",
+    "text": "abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.start",
+    "text": "Probelauf starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.refused",
+    "text": "Der Probelauf konnte nicht starten. Es wurde nichts ausgeführt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.signInAgain",
+    "text": "Bitte melden Sie sich erneut an. Der Probelauf wurde nicht gestartet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.signIn",
+    "text": "Erneut anmelden",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.signInFailed",
+    "text": "Die Anmeldung für den Probelauf ist fehlgeschlagen. Der Probelauf wurde nicht gestartet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.result",
+    "text": "Ergebnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.label",
+    "text": "Probelauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.nothingWritten",
+    "text": "Im Probelauf wird nichts geschrieben, gesendet oder gelöscht; er zählt nicht als Lauf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.input",
+    "text": "Eingabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.output",
+    "text": "Ausgabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.wouldSendState",
+    "text": "Nicht ausgeführt",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.wouldSend",
+    "text": "Würde senden:",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noSample",
+    "text": "Keine Beispielausgabe; der Probelauf endet hier.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReached",
+    "text": "Nicht erreicht",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.expression",
+    "text": "Ein Wert im Schritt lässt sich mit dieser Eingabe nicht berechnen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.readLive",
+    "text": "Gelesen in Ihrem Namen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.readFailed",
+    "text": "Das Zielsystem hat keine Daten geliefert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.readTimeout",
+    "text": "Das Zielsystem hat nicht rechtzeitig geantwortet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.readRefused",
+    "text": "Es gab keinen Zugang in Ihrem Namen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.readForbidden",
+    "text": "Das Zielsystem hat den Zugriff für Sie abgelehnt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.writeRefused",
+    "text": "Ein Probelauf schreibt, sendet und löscht nie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.waiting",
+    "text": "Wartet auf Prüfung seit {since}",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.approved",
+    "text": "Geprüft, aber noch nicht aktiv",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.activeSince",
+    "text": "Aktiv seit {since}",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.activeVersion",
+    "text": "Aktiv seit {since} (Version {version})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.rejected",
+    "text": "Abgelehnt von {person}",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.other",
+    "text": "Nicht mehr in Prüfung",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.reason",
+    "text": "Begründung:",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.changes",
+    "text": "Was ändert sich",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.against",
+    "text": "Verglichen mit Version {version}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.decisions",
+    "text": "Entscheidungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.decidedApprove",
+    "text": "Geprüft von {person}",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.decidedReject",
+    "text": "Abgelehnt von {person}",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.selfReviewed",
+    "text": "selbst geprüft",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.compare",
+    "text": "Textvergleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.added",
+    "text": "hinzugefügt",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.removed",
+    "text": "entfernt",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.cut",
+    "text": "Der Vergleich ist gekürzt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.modelDependent",
+    "text": "Modellabhängige Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.modelNotice",
+    "text": "Diese Schritte verwenden die Antwort eines Modells als Wert oder Bedingung. Das Ziel steht fest; prüfen Sie vor der Freigabe, ob jeder Schritt mit jeder möglichen Antwort vertretbar ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.modelMark",
+    "text": "modellabhängig",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.modelFrom",
+    "text": "Antwort von: {models}",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.selfWhat",
+    "text": "Sie können Ihre eigene Version nicht prüfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.selfTodo",
+    "text": "Bitten Sie eine zweite Person mit der Rolle Flow-Prüfer um die Prüfung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.reasonLabel",
+    "text": "Begründung (Pflicht bei Ablehnung)",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.approve",
+    "text": "Freigeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.reject",
+    "text": "Ablehnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.activate",
+    "text": "Jetzt aktivieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.approveTitle",
+    "text": "Version von „{name}“ freigeben?",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.rejectTitle",
+    "text": "Version von „{name}“ ablehnen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.activateTitle",
+    "text": "Version von „{name}“ aktivieren?",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.affects",
+    "text": "Betrifft den Ablauf „{name}“ und die einreichende Person {person}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.activateAffects",
+    "text": "Betrifft 1 Ablauf: „{name}“. Neue Läufe starten mit dieser Version; laufende Läufe enden auf ihrer Startversion.",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.firstVersion",
+    "text": "Erste Version des Ablaufs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.stepAdded",
+    "text": "Schritt hinzugefügt: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.stepRemoved",
+    "text": "Schritt entfernt: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.stepChanged",
+    "text": "Schritt geändert: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.stepMoved",
+    "text": "Schritt verschoben: {name} von {from} nach {to}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.triggerAdded",
+    "text": "Auslöser hinzugefügt: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.triggerRemoved",
+    "text": "Auslöser entfernt: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.triggerChanged",
+    "text": "Auslöser geändert: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.runAs",
+    "text": "Identität des Ablaufs geändert",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.dataClass",
+    "text": "Datenklasse geändert: von {from} nach {to}",
+    "kind": "text"
+  },
+  {
+    "key": "console.change.other",
+    "text": "Weitere Änderung",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.caption",
+    "text": "Versionen von „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.state",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.note",
+    "text": "Notiz",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.created",
+    "text": "Angelegt",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.active",
+    "text": "Aktiv",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.draft",
+    "text": "Entwurf",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.rejected",
+    "text": "Abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.restoredFrom",
+    "text": "Wiederhergestellt aus Version {version}",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.restore",
+    "text": "Wiederherstellen",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.restoreTitle",
+    "text": "Version {version} von „{name}“ wiederherstellen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.restoreSentence",
+    "text": "Version {version} wird als neuer Entwurf angelegt. Die aktive Version bleibt aktiv, bis der Entwurf geprüft und aktiviert ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.restoreSentenceNumbered",
+    "text": "Version {version} wird als neuer Entwurf {next} angelegt. Die aktive Version bleibt aktiv, bis {next} geprüft und aktiviert ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.affects",
+    "text": "Betrifft 1 Ablauf: „{name}“; der Entwurf geht zur Prüfung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.restored",
+    "text": "Der Entwurf ist zur Prüfung eingereicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toReview",
+    "text": "Zur Prüfung",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.from",
+    "text": "Version links",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.to",
+    "text": "Version rechts",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.compare",
+    "text": "Vergleichen",
+    "kind": "text"
+  },
+  {
+    "key": "console.welcome.title",
+    "text": "Willkommen in Flow",
+    "kind": "text"
+  },
+  {
+    "key": "console.welcome.text",
+    "text": "Mit Flow lassen Sie wiederkehrende Arbeit nach festen Regeln ablaufen: Ein Auslöser startet den Ablauf, Schritte erledigen die Arbeit, und wo nötig entscheidet eine zweite Person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.welcome.guided",
+    "text": "Geführt einrichten",
+    "kind": "text"
+  },
+  {
+    "key": "console.welcome.template",
+    "text": "Aus Vorlage",
+    "kind": "text"
+  },
+  {
+    "key": "console.welcome.blank",
+    "text": "Leer beginnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.welcome.dismiss",
+    "text": "Nicht mehr anzeigen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.tasks",
+    "text": "Meine Aufgaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.allTasks",
+    "text": "Alle Aufgaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.startable",
+    "text": "Startbare Abläufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.noStartable",
+    "text": "Es gibt keine Abläufe, die Sie starten können.",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.q.when",
+    "text": "Wann soll der Ablauf starten?",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.q.form",
+    "text": "Was fragt das Formular?",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.q.who",
+    "text": "Wer entscheidet?",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.q.result",
+    "text": "Wer erfährt das Ergebnis?",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.q.where",
+    "text": "Wie heißt der Ablauf?",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.progress",
+    "text": "Frage {n} von {of}",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.when.form",
+    "text": "Wenn jemand ein Formular ausfüllt",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.when.schedule",
+    "text": "Zu festen Zeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.when.manual",
+    "text": "Wenn ich ihn starte",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.every",
+    "text": "Wie oft?",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.every.daily",
+    "text": "Täglich um 7 Uhr",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.every.weekly",
+    "text": "Montags um 7 Uhr",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.every.monthly",
+    "text": "Am Monatsersten um 7 Uhr",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.field.label",
+    "text": "Bezeichnung von Feld {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.field.type",
+    "text": "Art von Feld {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.field.required",
+    "text": "Feld {n} ist Pflicht",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.field.add",
+    "text": "Feld hinzufügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.type.text",
+    "text": "Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.type.date",
+    "text": "Datum",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.type.number",
+    "text": "Zahl",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.who.none",
+    "text": "Niemand",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.who.person",
+    "text": "Eine bestimmte Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.who.group",
+    "text": "Eine Person aus einer Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.who.personField",
+    "text": "Kennung der Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.who.groupField",
+    "text": "Name der Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.next",
+    "text": "Weiter",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.back",
+    "text": "Zurück",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.problem.when",
+    "text": "Wählen Sie, wann der Ablauf starten soll.",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.problem.fields",
+    "text": "Geben Sie jedem Feld eine eigene Bezeichnung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.problem.who",
+    "text": "Geben Sie an, wer entscheidet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.problem.result",
+    "text": "Geben Sie an, wer das Ergebnis erfährt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.titleField",
+    "text": "Titel",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.nameField",
+    "text": "Kurzname",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.folderField",
+    "text": "Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.account",
+    "text": "Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.accountWhy",
+    "text": "Abläufe, die von selbst starten oder auf eine Entscheidung warten, laufen unter einem Dienstkonto.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.noAccount",
+    "text": "Ihnen steht kein Dienstkonto zur Verfügung. Bitten Sie die Ansprechstelle um eines.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.choose",
+    "text": "Bitte wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.create",
+    "text": "Entwurf anlegen",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.created",
+    "text": "Entwurf „{name}“ angelegt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.toLibrary",
+    "text": "Zu den Abläufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.title",
+    "text": "Geben Sie einen Titel mit höchstens 120 Zeichen an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.name",
+    "text": "Der Kurzname beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und Bindestriche.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.folder",
+    "text": "Geben Sie einen Ordner wie „personal“ oder „personal/urlaub“ an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.account",
+    "text": "Wählen Sie ein Dienstkonto.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.title",
+    "text": "Vorlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.take",
+    "text": "Übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.takeNamed",
+    "text": "{name} übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.locked",
+    "text": "Gesperrt",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.from",
+    "text": "Entwurf aus „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.forbidden",
+    "text": "Sie können keine neuen Abläufe anlegen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.noAccess",
+    "text": "Kein Zugang",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.noAccessText",
+    "text": "Diese Seite gehört zur Verwaltung von Flow. Zugang erhalten Sie über die Ansprechstelle.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.title",
+    "text": "Dienstkonten",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.empty",
+    "text": "Es gibt noch kein Dienstkonto.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.name",
+    "text": "Name",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.purpose",
+    "text": "Zweck",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.responsible",
+    "text": "Verantwortliche Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.targets",
+    "text": "Erlaubte Ziele",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.workflows",
+    "text": "Nutzende Abläufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.settings.title",
+    "text": "Einstellungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.settings.services",
+    "text": "Angebundene Dienste",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.settings.suite",
+    "text": "Die Dienste der Plattform zeigt die Diagnose der Lieferung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.settings.none",
+    "text": "Es ist noch kein Dienst angebunden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.settings.personal",
+    "text": "Ihre persönlichen Einstellungen finden Sie in Mein Bereich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.approvals.title",
+    "text": "Freigaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.approvals.fourEyes",
+    "text": "Vier-Augen-Prinzip",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.approvals.releaseAtInstall",
+    "text": "Freigabe bei Installation",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.approvals.on",
+    "text": "an",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.approvals.off",
+    "text": "aus",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.approvals.source",
+    "text": "Die Einstellungen kommen von der Plattform und vom Betrieb; Flow hat keine eigene.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.newLead",
+    "text": "Geben Sie dem Ablauf einen Titel und einen Ordner. Danach bauen Sie ihn aus Bausteinen; gespeichert wird, sobald er gültig ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.create",
+    "text": "Ablauf anlegen",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.missing",
+    "text": "Diesen Ablauf gibt es nicht, oder Sie dürfen ihn nicht sehen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.someone",
+    "text": "Jemand anderes",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.conflict",
+    "text": "{name} hat diesen Entwurf inzwischen geändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.conflictConsequence",
+    "text": "Ihre letzte Änderung wurde nicht gespeichert; sie liegt noch in diesem Fenster.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.conflictTodo",
+    "text": "Wählen Sie „Neu laden“ und übernehmen Sie Ihre Änderung erneut.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.reload",
+    "text": "Neu laden",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.notSaved",
+    "text": "Nicht gespeichert:",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.saving",
+    "text": "Wird gespeichert …",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.saved",
+    "text": "Gespeichert {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incomplete",
+    "text": "Noch nicht gespeichert: Der Ablauf ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche.",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.editTitle",
+    "text": "„{title}“ bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.due",
+    "text": "Fällig",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.request",
+    "text": "Antrag",
+    "kind": "text"
+  },
+  {
+    "key": "console.value.yes",
+    "text": "Ja",
+    "kind": "text"
+  },
+  {
+    "key": "console.value.no",
+    "text": "Nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.openCount",
+    "text": "{n} offen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.problems",
+    "text": "Läufe mit Problem",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.noProblems",
+    "text": "Kein Lauf braucht gerade Ihre Aufmerksamkeit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.started",
+    "text": "gestartet {when}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.lastRun",
+    "text": "Letzter Lauf: {when}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.folder",
+    "text": "Ordner: {folder}",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.filters",
+    "text": "Filter der Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.state",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.from",
+    "text": "Gestartet ab",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.to",
+    "text": "Gestartet bis",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.all",
+    "text": "Alle",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.apply",
+    "text": "Filter anwenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.reset",
+    "text": "Filter zurücksetzen",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.range",
+    "text": "„Gestartet ab“ liegt nach „Gestartet bis“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.invalid",
+    "text": "Ein Filter in der Adresse war ungültig und wurde nicht angewendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.rejected",
+    "text": "Flow hat die Filter nicht angenommen. Setzen Sie die Filter zurück.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.hidden",
+    "text": "Sie haben keine Einsicht in Läufe.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.empty",
+    "text": "Es gibt keine Läufe, die Sie sehen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noMatch",
+    "text": "Kein Lauf passt zu den Filtern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.emptySoFar",
+    "text": "Unter den neuesten Läufen ist keiner, den Sie sehen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noMatchSoFar",
+    "text": "Unter den neuesten Läufen passt keiner zu den Filtern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.older",
+    "text": "Ältere Läufe laden",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noMore",
+    "text": "Es gibt keine weiteren Läufe.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.more",
+    "text": "Weitere Läufe laden",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.table",
+    "text": "Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.number",
+    "text": "Nr. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.run",
+    "text": "Nr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.started",
+    "text": "Gestartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.startedBy",
+    "text": "Gestartet von",
+    "kind": "text"
+  },
+  {
+    "key": "console.state.timedOut",
+    "text": "Zeitlimit überschritten",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.allRuns",
+    "text": "Alle Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.run",
+    "text": "Stand des Laufs ansehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.advanced",
+    "text": "Erweitert",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.principalInvalid",
+    "text": "Geben Sie die Kennung einer Person oder den Namen einer Gruppe ein, ohne Leerzeichen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.pairsInvalid",
+    "text": "Schreiben Sie je Zeile einen Namen, ein Gleichheitszeichen und den Wert; jeder Name nur einmal.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.durationInvalid",
+    "text": "Geben Sie eine ganze Zahl größer als 0 ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.principalKind",
+    "text": "Art von „{field}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.principal.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.principal.group",
+    "text": "Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.principal.role",
+    "text": "Rolle",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.role.flow-member",
+    "text": "Mitglied",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.role.flow-author",
+    "text": "Autorin oder Autor",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.role.flow-reviewer",
+    "text": "Prüferin oder Prüfer",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.role.flow-admin",
+    "text": "Verwaltung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.durationUnit",
+    "text": "Einheit von „{field}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unit.m",
+    "text": "Minuten",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unit.h",
+    "text": "Stunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unit.d",
+    "text": "Tage",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unit.bd",
+    "text": "Arbeitstage",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.title",
+    "text": "Werte für „{field}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.none",
+    "text": "Der Auslöser bringt keine Werte mit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.item",
+    "text": "{label} (Beispiel: {sample})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.empty",
+    "text": "Noch kein Wert gewählt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.choose",
+    "text": "Wert für „{field}“ wählen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.insert",
+    "text": "Wert in „{field}“ einfügen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.preview",
+    "text": "Vorschau mit Beispielwerten: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule",
+    "text": "Zeitplan",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.scheduleKept",
+    "text": "Die bisherige Regel „{rule}“ lässt sich hier nicht darstellen. Sie bleibt, bis Sie eine Wiederholung wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.repeat",
+    "text": "Wiederholung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.daily",
+    "text": "täglich",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.weekdays",
+    "text": "werktags (Montag bis Freitag)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.weekly",
+    "text": "wöchentlich an einem Tag",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.monthly",
+    "text": "monatlich an einem Tag",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.weekday",
+    "text": "Wochentag",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.day",
+    "text": "Tag im Monat",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.time",
+    "text": "Uhrzeit",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.timezone",
+    "text": "Zeitzone",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.timezoneHelp",
+    "text": "Die Uhrzeit gilt in dieser Zeitzone, auch nach einer Zeitumstellung, z. B. Europe/Berlin.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.invalid.time",
+    "text": "Geben Sie eine Uhrzeit wie 08:00 ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.invalid.timezone",
+    "text": "Diese Zeitzone ist nicht bekannt. Geben Sie z. B. Europe/Berlin ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.invalid.weekday",
+    "text": "Wählen Sie einen Wochentag.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.invalid.day",
+    "text": "Wählen Sie einen Tag von 1 bis 28.",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.when.event",
+    "text": "Wenn in einer Anbindung etwas Neues eingeht",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.event",
+    "text": "Was geht ein?",
+    "kind": "text"
+  },
+  {
+    "key": "console.guided.problem.event",
+    "text": "Wählen Sie, was eingeht, und füllen Sie die Pflichtfelder aus.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.own",
+    "text": "Eigene Zahl für „{field}“ eingeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.saved",
+    "text": "Gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.failed",
+    "text": "Das hat nicht geklappt. Laden Sie die Seite neu und versuchen Sie es erneut.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.settings.details",
+    "text": "Angebundene Dienste",
+    "kind": "button"
+  },
+  {
+    "key": "console.admin.connections.title",
+    "text": "Verbindungen",
+    "kind": "title"
+  },
+  {
+    "key": "console.admin.connections.description",
+    "text": "Verbindungen zu Zielen außerhalb des Katalogs. Ein Geheimnis lässt sich eingeben, aber nie wieder lesen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.empty",
+    "text": "Es gibt noch keine Verbindung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.name",
+    "text": "Verbindung",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.nameHint",
+    "text": "Kleinbuchstaben, Ziffern und Bindestrich, zum Beispiel „crm-lesen“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.folder",
+    "text": "Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.folderHint",
+    "text": "Die Verbindung gilt für Abläufe in diesem Ordner und darunter, zum Beispiel „/vertrieb“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.provider",
+    "text": "Anbieter",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.contract",
+    "text": "Vertrag",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.contractHint",
+    "text": "Name und Version, zum Beispiel „http@1“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.effect",
+    "text": "Wirkung",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.hosts",
+    "text": "Ziele",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.hostsHint",
+    "text": "Ein oder mehrere Hosts, je mit Port, durch Komma getrennt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.dataClass",
+    "text": "Höchste Datenklasse",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.state",
+    "text": "Stand",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.shared",
+    "text": "Geteilt mit",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.inForce",
+    "text": "Freigegeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.proposed",
+    "text": "Wartet auf Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.change",
+    "text": "Verbindung anlegen und teilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.create",
+    "text": "Neue Verbindung",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.createButton",
+    "text": "Anlegen",
+    "kind": "button"
+  },
+  {
+    "key": "console.admin.connections.invalid",
+    "text": "Prüfen Sie Name, Ziele und Ordner. Es wurde nichts gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.share",
+    "text": "Verbindung teilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.shareText",
+    "text": "Wer die Verbindung nutzen darf, kann sie im Editor für Abläufe im Ordner der Verbindung wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.kind",
+    "text": "Teilen mit",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.kindGroup",
+    "text": "Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.kindPerson",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.subject",
+    "text": "Gruppe oder Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.shareButton",
+    "text": "Teilen",
+    "kind": "button"
+  },
+  {
+    "key": "console.admin.connections.shareInvalid",
+    "text": "Wählen Sie eine Verbindung und nennen Sie eine Gruppe oder Person. Es wurde nichts geteilt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.secret.title",
+    "text": "Geheimnis setzen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.secret.text",
+    "text": "Der Wert wird verschlüsselt gespeichert. Danach zeigt ihn keine Seite und keine Antwort mehr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.secret.name",
+    "text": "Name des Geheimnisses",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.secret.value",
+    "text": "Wert",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.secret.button",
+    "text": "Geheimnis speichern",
+    "kind": "button"
+  },
+  {
+    "key": "console.admin.secret.invalid",
+    "text": "Nennen Sie einen Namen aus Kleinbuchstaben und einen Wert. Es wurde nichts gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.effect.read",
+    "text": "Lesen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.effect.write",
+    "text": "Schreiben",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.effect.send",
+    "text": "Senden",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.public",
+    "text": "Öffentlich",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.internal",
+    "text": "Intern",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.partner_contact",
+    "text": "Kontaktdaten von Partnern",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.personal",
+    "text": "Personenbezogen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.employee",
+    "text": "Beschäftigtendaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.confidential",
+    "text": "Vertraulich",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.special",
+    "text": "Besondere Kategorien",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.dataClass.professional_secret",
+    "text": "Berufsgeheimnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.title",
+    "text": "Angebundene Dienste",
+    "kind": "title"
+  },
+  {
+    "key": "console.admin.services.description",
+    "text": "Der Zustand jedes Dienstes, wie ihn auch der Diagnosebefehl der Lieferung meldet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.service",
+    "text": "Dienst",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.state",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.reason",
+    "text": "Grund",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.state.connected",
+    "text": "Angebunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.state.not_connected",
+    "text": "Nicht angebunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.state.not_configured",
+    "text": "Nicht eingerichtet",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.state.absent",
+    "text": "Nicht vorhanden",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.services.state.disturbed",
+    "text": "Gestört",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.active",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.description",
+    "text": "Ein Not-Aus hält den gewählten Umfang an: Es beginnt dort kein neuer Schritt, Auslöser werden abgewiesen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.none",
+    "text": "Kein Not-Aus ist gesetzt. Flow arbeitet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.set",
+    "text": "Not-Aus setzen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.scope",
+    "text": "Umfang",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.scopeGlobal",
+    "text": "Ganz Flow",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.scopePlatform",
+    "text": "Ganze Plattform",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.scopeFolder",
+    "text": "Ordner {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.scopeWorkflow",
+    "text": "Ablauf {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.scopeProvider",
+    "text": "Anbindung {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.kindFolder",
+    "text": "Ordner …",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.kindWorkflow",
+    "text": "Ablauf …",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.folder",
+    "text": "Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.reason",
+    "text": "Grund",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.setButton",
+    "text": "Not-Aus setzen",
+    "kind": "button"
+  },
+  {
+    "key": "console.admin.halt.clear",
+    "text": "Not-Aus aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.clearButton",
+    "text": "Not-Aus aufheben",
+    "kind": "button"
+  },
+  {
+    "key": "console.admin.halt.invalid",
+    "text": "Nennen Sie einen Ordner wie „/vertrieb“ oder einen Ablauf. Es wurde nichts geändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.reasonRequired",
+    "text": "Ein Grund ist nötig. Es wurde nichts geändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.confirmSet",
+    "text": "Not-Aus für „{scope}“ setzen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.confirmSetText",
+    "text": "Im gewählten Umfang beginnt kein neuer Schritt mehr. Alle Personen sehen den Hinweis.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.confirmClear",
+    "text": "Not-Aus für „{scope}“ aufheben?",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.halt.confirmClearText",
+    "text": "Wartende Läufe setzen fort. Zurückgehaltene Zeitpläne werden nicht nachgeholt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.title",
+    "text": "Audit-Log",
+    "kind": "title"
+  },
+  {
+    "key": "console.admin.audit.description",
+    "text": "Was Personen und Dienste in Flow getan haben, das Neueste zuerst. Das Audit-Log lässt sich nur lesen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.filter",
+    "text": "Filter",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.action",
+    "text": "Aktion",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actor",
+    "text": "Person oder Dienst",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.run",
+    "text": "Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.scope",
+    "text": "Umfang",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.reason",
+    "text": "Grund",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.apply",
+    "text": "Filtern",
+    "kind": "button"
+  },
+  {
+    "key": "console.admin.audit.empty",
+    "text": "Kein Eintrag passt zu diesem Filter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.platform",
+    "text": "In dieser Installation führt der Manager das Audit-Log von Flow. Sie finden es dort unter „Audit-Log“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.at",
+    "text": "Zeit",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.object",
+    "text": "Gegenstand",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.result",
+    "text": "Ergebnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.task",
+    "text": "Freigabeaufgabe {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.version",
+    "text": "Version {version}",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.runStarted",
+    "text": "Lauf gestartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.approvalDecided",
+    "text": "Freigabe entschieden",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.cancel",
+    "text": "Lauf abgebrochen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.continue",
+    "text": "Lauf fortgesetzt",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.erase",
+    "text": "Daten des Laufs gelöscht",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.killOn",
+    "text": "Not-Aus gesetzt",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.killOff",
+    "text": "Not-Aus aufgehoben",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.restrictOn",
+    "text": "Verarbeitung eingeschränkt",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.actions.restrictOff",
+    "text": "Einschränkung aufgehoben",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.results.done",
+    "text": "Erledigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.results.denied",
+    "text": "Abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.results.error",
+    "text": "Fehlgeschlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.manual",
+    "text": "Von Hand",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.form",
+    "text": "Formular",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.webhook",
+    "text": "Webhook",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.schedule",
+    "text": "Zeitplan",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.event",
+    "text": "Ereignis",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.module",
+    "text": "Modul",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.assistant",
+    "text": "Assistant",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.ways.retry",
+    "text": "Wiederholung",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.notifications",
+    "text": "Benachrichtigungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.channels",
+    "text": "Kanäle",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.same",
+    "text": "Dieselben Einstellungen zeigt Mein Bereich, wenn Flow Teil der Plattform ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.platformDecides",
+    "text": "Ihre Kanäle wählen Sie in Mein Bereich der Plattform.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.noChannels",
+    "text": "In dieser Installation ist kein Kanal eingeschaltet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.save",
+    "text": "Speichern",
+    "kind": "button"
+  },
+  {
+    "key": "console.me.saved",
+    "text": "Gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.stale",
+    "text": "Die Einstellungen wurden inzwischen geändert. Die Seite zeigt jetzt den neuen Stand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.failed",
+    "text": "Das hat nicht geklappt. Es wurde nichts gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.deputies",
+    "text": "Vertretungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.deputiesCount",
+    "text": "Vertretungen, an denen Sie beteiligt sind",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.connection",
+    "text": "Verbindung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noConnection",
+    "text": "Keine Verbindung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.connectionHelp",
+    "text": "Die Verbindungen, die Sie in diesem Ordner nutzen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.escalated",
+    "text": "Eskaliert",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.dueOriginal",
+    "text": "Ursprünglich fällig",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.comment",
+    "text": "Kommentar (Pflicht bei Ablehnung)",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.commentRequired",
+    "text": "Bitte begründen Sie die Ablehnung im Kommentar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.commentLength",
+    "text": "Der Kommentar darf höchstens {max} Zeichen haben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.decisions",
+    "text": "Entscheidungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreachable",
+    "text": "Freigabe erreicht niemanden",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreachable.what",
+    "text": "Die Freigabe „{step}“ wartet, aber keine aktive Person kann sie entscheiden: {named}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreachable.role",
+    "text": "Rolle {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreachable.group",
+    "text": "Gruppe {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreachable.persons",
+    "text": "{n} genannte Personen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreachable.todo",
+    "text": "Geben Sie einer Person die Rolle oder Gruppe, oder ändern Sie die Entscheidenden des Ablaufs. Wer den Ablauf verantwortet, ist benachrichtigt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.decision.approved",
+    "text": "genehmigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.decision.rejected",
+    "text": "abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.decision.by",
+    "text": "{name} hat bei „{step}“ {outcome}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.decision.deputy",
+    "text": "in Vertretung: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.decision.withheld",
+    "text": "Kommentar zurückgehalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.formPreview",
+    "text": "Vorschau",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewNarrow",
+    "text": "Schmal (320 px)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewNote",
+    "text": "So sieht die ausfüllende Person das Formular. Aus der Vorschau wird nichts gesendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewOf",
+    "text": "Vorschau des Formulars „{step}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.action",
+    "text": "Zur Prüfung einreichen",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.again",
+    "text": "Neu einreichen",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.test",
+    "text": "Testen",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.preparing",
+    "text": "Die Einreichung wird vorbereitet …",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.title",
+    "text": "„{name}“ zur Prüfung einreichen",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.noCompare",
+    "text": "Die aktive Version dürfen Sie nicht sehen; darum fehlt der Vergleich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.level",
+    "text": "Risikostufe {level}",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.levelReasons",
+    "text": "Gründe der Risikostufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.noLevelReasons",
+    "text": "Keine besonderen Gründe.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.slots",
+    "text": "Prüfstellen",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.slotsLead",
+    "text": "Diese Prüfstellen entscheiden, in dieser Reihenfolge:",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.deputy",
+    "text": "Vertretung (Personenkennung)",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.deputyHint",
+    "text": "Der Ablauf schreibt, sendet oder löscht. Nennen Sie eine aktive Person, die Sie vertritt; sie wird mit der Einreichung gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.deputyProblem",
+    "text": "Nennen Sie eine Vertretung: die Kennung einer aktiven Person, nicht Ihre eigene.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.note",
+    "text": "Änderungsnotiz (freiwillig)",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.confirm",
+    "text": "Einreichen",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.refused",
+    "text": "Die Einreichung wurde abgelehnt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.keep",
+    "text": "Ihre Eingaben in diesem Dialog bleiben erhalten. Beheben Sie den Grund und reichen Sie erneut ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.waiting",
+    "text": "Wartet auf Prüfung durch {who} seit {since}",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.rejected",
+    "text": "Abgelehnt von {person} am {date}",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.done",
+    "text": "Eingereicht. {status}",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.no_edit_right",
+    "text": "Sie dürfen diesen Ablauf nicht bearbeiten und darum nicht einreichen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.deputy_missing",
+    "text": "Für diesen Ablauf fehlt eine Vertretung; Sie nennen sie beim Einreichen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.class_outside_role",
+    "text": "Die Datenklasse des Ablaufs liegt über dem, was Ihre Rolle bauen darf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.service_account_not_selectable",
+    "text": "Sie dürfen das Dienstkonto dieses Ablaufs nicht vergeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.already_in_review",
+    "text": "Eine Version dieses Ablaufs wartet bereits auf Prüfung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.definition_invalid",
+    "text": "Der Entwurf hat noch Probleme. Beheben Sie sie zuerst; sie stehen unter der Zeichenfläche.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.review_not_needed",
+    "text": "Diese Änderung braucht keine Prüfung durch eine zweite Person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.no_draft",
+    "text": "Es gibt keinen neuen Entwurf zum Einreichen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.self",
+    "text": "Selbstfreigabe durch Sie",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.reviewer",
+    "text": "Prüfung",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.data_owner",
+    "text": "Datenverantwortung",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.dpo",
+    "text": "Datenschutz",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.works_council",
+    "text": "Mitbestimmung",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.service_account",
+    "text": "Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.self",
+    "text": "Sie selbst",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.reviewer",
+    "text": "eine Person mit der Rolle Flow-Prüfer",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.data_owner",
+    "text": "die Datenverantwortung",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.dpo",
+    "text": "den Datenschutz",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.works_council",
+    "text": "die Mitbestimmung",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.service_account",
+    "text": "die Vergabe des Dienstkontos",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.and",
+    "text": " und ",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.data_class",
+    "text": "Datenklasse: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.run_as",
+    "text": "Läuft als: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.trigger",
+    "text": "Auslöser: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.write",
+    "text": "Schreibt in ein Zielsystem",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.send",
+    "text": "Sendet an Personen oder Systeme",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.send_without_approval",
+    "text": "Sendet ohne Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.llm_with_data",
+    "text": "Ein Modell erhält Daten",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.llm_step",
+    "text": "Enthält einen Modellschritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.provider_external",
+    "text": "Externer Anbieter: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.author_ceiling",
+    "text": "Verbindung über Ihrem Nutzungsrecht: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.shared_folder",
+    "text": "Ordner, den mehrere Personen erreichen",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.codetermination",
+    "text": "Mitbestimmung: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.not_only_manual",
+    "text": "Startet nicht nur von Hand",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.not_only_reading",
+    "text": "Liest nicht nur",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.exit",
+    "text": "Benachrichtigt Personen",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.other",
+    "text": "Weiterer Grund: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "flow.overview_title",
+    "text": "Übersicht",
+    "kind": "title"
+  },
+  {
+    "key": "flow.help_title",
+    "text": "Hilfe",
+    "kind": "title"
+  },
+  {
+    "key": "flow.help_terms",
+    "text": "Begriffe in Flow",
+    "kind": "title"
+  },
+  {
+    "key": "flow.help_intro",
+    "text": "Flow verwendet diese Begriffe in allen Seiten und Meldungen.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.help_contact",
+    "text": "Fragen beantwortet {contact}.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.help_contact_missing",
+    "text": "Ansprechstelle nicht hinterlegt.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.run_title",
+    "text": "Lauf",
+    "kind": "title"
+  },
+  {
+    "key": "flow.editor_title",
+    "text": "Ablauf bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "flow.new_workflow_title",
+    "text": "Neuer Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "flow.nav_build",
+    "text": "Bauen",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.workflows_title",
+    "text": "Abläufe",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.specimen_title",
+    "text": "Musterseite",
+    "kind": "title"
+  },
+  {
+    "key": "flow.loading",
+    "text": "Flow wird geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "flow.nav_work",
+    "text": "Arbeiten",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.tasks_title",
+    "text": "Meine Aufgaben",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.forms_title",
+    "text": "Formulare",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.runs_title",
+    "text": "Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "flow.start_title",
+    "text": "Geführt einrichten",
+    "kind": "title"
+  },
+  {
+    "key": "flow.templates_title",
+    "text": "Vorlagen",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.nav_admin",
+    "text": "Verwaltung",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.settings_title",
+    "text": "Einstellungen",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.service_accounts_title",
+    "text": "Dienstkonten",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.help_welcome",
+    "text": "Begrüßung erneut zeigen",
+    "kind": "text"
+  },
+  {
+    "key": "flow.help_topics",
+    "text": "Hilfethemen",
+    "kind": "title"
+  },
+  {
+    "key": "flow.help_contact_title",
+    "text": "Ansprechstelle",
+    "kind": "title"
+  },
+  {
+    "key": "flow.help_welcome_title",
+    "text": "Begrüßung",
+    "kind": "title"
+  },
+  {
+    "key": "flow.new_workflow",
+    "text": "Neuer Ablauf",
+    "kind": "button"
+  },
+  {
+    "key": "flow.emergency_stop_title",
+    "text": "Not-Aus",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.connections_title",
+    "text": "Verbindungen",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.services_title",
+    "text": "Angebundene Dienste",
+    "kind": "title"
+  },
+  {
+    "key": "flow.audit_title",
+    "text": "Audit-Log",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.me_title",
+    "text": "Mein Bereich",
+    "kind": "title"
+  },
+  {
+    "key": "flow.module",
+    "text": "Flow",
+    "kind": "nav"
+  }
+]

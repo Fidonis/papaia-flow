@@ -1,0 +1,136 @@
+# Exceptions of papaia Flow from `papaia-kit conformance static` (make check-static).
+#
+# The suite reads the server code (packages/*/src, editions/standalone/src) and
+# fails on code execution, query text assembled at runtime, `aud-` scopes built
+# outside the kit and hard-coded model names. Each entry below excepts exactly
+# one place: rule, file, the function or class it is in (`within`), the
+# reported subject and, for more than one finding at that place, their
+# `count`. A new finding elsewhere, or one more at the same place, fails.
+#
+# `input` says where the excepted text comes from: `fixed` (literals of this
+# repository and values the code derives from them) or `operator-config`
+# (configuration of the installation, including the released workflow
+# definitions its authors write and a second person approves). A value a
+# person, an event or a model feeds at runtime is never excepted: such values
+# travel as query parameters only. Entries expire; an expired or unused entry
+# fails the suite.
+#
+# Entries whose approved_by says "countersignature pending" hold until the
+# joint acceptance, which requires the security officer's countersignature for
+# every entry (`papaia-kit conformance static --require-approved`).
+
+version = 1
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-contract/src/papaia_flow_contract/artifact_holds.py"
+within = "<module>"
+subject = "query"
+count = 3
+input = "fixed"
+reason = "The sweep and the two delete statements are module constants joined from the fixed fragments _NAMES and _HELD of the same file; every value is a $n parameter."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-engine/src/papaia_flow_engine/migrate.py"
+within = "migrate"
+subject = "query"
+count = 2
+input = "fixed"
+reason = "Creates and reads the migration table public.<table>; the name is a package constant, checked against ^[a-z_][a-z0-9_]*$ before any statement is built."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-engine/src/papaia_flow_engine/migrate.py"
+within = "_apply"
+subject = "query"
+input = "fixed"
+reason = "Records an applied migration in public.<table>; migrate() checked the table name before it calls _apply, the values are $n parameters."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-engine/src/papaia_flow_engine/pg.py"
+within = "PgExecutionLayer._step_set"
+subject = "query"
+input = "fixed"
+reason = "The SET clause is a literal of the engine's own call sites (status names and $n parameters); step outputs and errors travel as parameters."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-engine/src/papaia_flow_engine/pg.py"
+within = "PgExecutionLayer.runs"
+subject = "query"
+input = "fixed"
+reason = "The run list filter joins fixed condition literals whose ? marks become $n; every filter value and the limit are parameters."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-engine/src/papaia_flow_engine/pg.py"
+within = "PgExecutionLayer.drop_runs"
+subject = "query"
+input = "fixed"
+reason = "Deletes the rows of dropped runs from five tables named by a literal tuple in the same loop; the run ids are a parameter."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "code-exec"
+path = "packages/flow-interpreter/src/papaia_flow_interpreter/evaluator.py"
+within = "Evaluator._spawn"
+subject = "subprocess.Popen"
+input = "fixed"
+reason = "Starts the expression helper with the fixed argv sys.executable -m papaia_flow_interpreter._helper and an empty environment; expressions reach it as data over the pipe, never as a command."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-providers/src/papaia_flow_providers/sql.py"
+within = "SqlProvider._in_transaction"
+subject = "query"
+count = 2
+input = "operator-config"
+reason = "statement_timeout is an integer from the call deadline. EXPLAIN wraps input.statement of the sql step: text of the released definition, written by its author and released under review, not a literal of this repository. The definition validator refuses any ${...} in it (FLOW-SQL-STATEMENT-DYNAMIC), so no event, form or model value reaches the text; the provider checks it again (one statement, no literals, no comments, named parameters only, table range by EXPLAIN). Runtime values are parameters only."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-providers/src/papaia_flow_providers/sql.py"
+within = "_send"
+subject = "query"
+input = "operator-config"
+reason = "Bounds input.statement of the sql step with a fixed SELECT ... LIMIT $n wrapper. The statement is text of the released definition, written by its author and released under review, not a literal of this repository; the definition validator refuses any ${...} in it (FLOW-SQL-STATEMENT-DYNAMIC) and the provider checks it as in SqlProvider._in_transaction. The row limit and all runtime values are parameters."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "query-build"
+path = "packages/flow-services/src/papaia_flow_services/api_store.py"
+within = "Deployments.by_digest"
+subject = "query"
+input = "fixed"
+reason = "The column comes from a literal tuple (deployment_digest, definition_digest) and the state clause is a literal; the digest is a parameter."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+
+[[exception]]
+rule = "code-exec"
+path = "packages/flow-services/src/papaia_flow_services/doctor.py"
+within = "docker"
+subject = "subprocess.run"
+input = "operator-config"
+reason = "Host-side flow-doctor runs docker without a shell; the arguments are literals of its checks, the Compose project the operator names with --project, and ids docker itself returned."
+expires = 2027-05-20
+approved_by = "flow maintainers (security officer countersignature pending)"
+

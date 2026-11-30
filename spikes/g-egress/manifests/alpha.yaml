@@ -1,0 +1,9 @@
+# Capability declaration of provider "alpha" (SQL and file transfer), egress part.
+provider: alpha
+trust: platform
+network: flow-p-alpha
+egress:
+  # Targets the provider may reach at all; a connection must also be approved.
+  - {protocol: postgresql, port: 5432}
+  - {protocol: smb, port: 445}
+  - {protocol: sftp, port: 22}

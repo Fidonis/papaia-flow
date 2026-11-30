@@ -1,0 +1,3 @@
+OK    provider alpha (platform): egress enforced
+OK    provider beta (platform): egress enforced
+exit=0

@@ -1,0 +1,7 @@
+# security.txt of papaia Flow (RFC 9116). The operator of an installation
+# may replace it with FLOW_SECURITY_TXT, for example to add an own contact.
+Contact: https://github.com/Fidonis/papaia-flow/security/advisories/new
+Contact: mailto:security@fidonis.de
+Expires: 2027-11-17T00:00:00Z
+Preferred-Languages: de, en
+Policy: https://github.com/Fidonis/papaia-flow/blob/main/SECURITY.md

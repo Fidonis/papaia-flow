@@ -1,0 +1,19 @@
+# Secret scan over the full history (make secrets; FLO-53-A5, PLT-38).
+#
+# The default rules of the scanner apply. The allowlist below is limited to
+# the matched text itself and to whole values: a type annotation such as
+# `key: Ed25519PrivateKey` looks like an assignment to the generic rule. Test
+# values that look like secrets are excepted one by one in .gitleaksignore.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Type names of key objects in annotations, not key material"
+regexTarget = "secret"
+regexes = ['''^Ed25519P(rivate|ublic)Key$''']
+
+[[allowlists]]
+description = "Idempotency keys of the golden personal-settings requests: request ids, not secrets"
+regexTarget = "secret"
+regexes = ['''^golden-put-[0-9]{3}$''']

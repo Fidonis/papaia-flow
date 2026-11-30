@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- A page with one planted violation for every check of the suite
+     (planted.spec.ts): each check must find its violation here. -->
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Planted</title>
+    <style>
+      body { margin: 0; font: 16px/1.4 sans-serif; background: white; color: black; }
+      .wide { width: 1000px; }
+      .cut { width: 6rem; height: 1.4em; overflow: hidden; white-space: nowrap; }
+      .over { position: relative; }
+      .over .lid { position: absolute; inset: 0; background: white; }
+      #bare:focus { outline: none; }
+      #thin:focus { outline: 1px solid black; }
+      #pale:focus { outline: 3px solid whitesmoke; }
+      .slide { transition: transform 1s; }
+    </style>
+  </head>
+  <body>
+    <button id="bare" type="button">Ohne Umriss</button>
+    <button id="thin" type="button">Dünn</button>
+    <button id="pale" type="button">Blass</button>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="10" height="10">
+    <button type="button" class="slide"></button>
+    <h3>Ebene drei ohne Ebene eins</h3>
+    <p class="cut">Ein Satz, der in seinem Kasten nicht Platz hat.</p>
+    <div class="over"><p>Verdeckter Text</p><div class="lid"></div></div>
+    <div class="wide">Zu breit</div>
+    <button id="early" type="button" tabindex="1">Früher</button>
+    <input id="trap" aria-label="Falle">
+    <script>
+      document.getElementById("trap").addEventListener("keydown", (e) => {
+        if (e.key === "Tab") e.preventDefault();
+      });
+    </script>
+  </body>
+</html>

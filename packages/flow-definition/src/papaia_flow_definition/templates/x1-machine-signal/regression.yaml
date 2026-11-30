@@ -1,0 +1,66 @@
+format: flow.regression/1
+cases:
+  - name: a good alarm opens a fault record and tells the shift
+    trigger: alarm
+    started_at: "2026-11-16T08:00:00Z"
+    event:
+      id: press4-alarm-0001
+      subject: ns=2;s=Press4.Alarm
+      time: "2026-11-16T07:59:30Z"
+      data: {value: true, status: Good}
+    results:
+      machine: {output: {rows: [{id: 4}]}}
+      ticket: {output: {row_count: 1}}
+      tell: {output: {}}
+    expect:
+      steps: [machine, ticket, tell]  # the gate passes without a task
+      outcome: succeeded
+  - name: a second delivery of the same alarm finds the record
+    trigger: alarm
+    event:
+      id: press4-alarm-0001
+      subject: ns=2;s=Press4.Alarm
+      time: "2026-11-16T07:59:30Z"
+      data: {value: true, status: Good}
+    results:
+      machine: {output: {rows: [{id: 4}]}}
+      ticket: {output: {row_count: 0}}
+      tell: {output: {}}
+    expect:
+      steps: [machine, ticket, tell]  # the gate passes without a task
+      outcome: succeeded
+  - name: the alarm going off starts no run
+    trigger: alarm
+    event: {id: press4-alarm-0002, data: {value: false, status: Good}}
+    expect: {started: false}
+  - name: a value of uncertain quality starts no run
+    trigger: alarm
+    event: {id: press4-alarm-0003, data: {value: true, status: Uncertain}}
+    expect: {started: false}
+  - name: a stale alarm goes to review and, refused, never reaches the sink
+    trigger: alarm
+    started_at: "2026-11-16T10:00:00Z"
+    event:
+      id: press4-alarm-0004
+      subject: ns=2;s=Press4.Alarm
+      time: "2026-11-16T07:59:30Z"
+      data: {value: true, status: Good}
+    results:
+      machine: {output: {rows: [{id: 4}]}}
+      gate/review: {output: {decision: reject, decided_by: [p-17]}}
+    expect:
+      steps: [machine, gate/review]
+      outcome: failed
+  - name: an unknown machine goes to review as well
+    trigger: alarm
+    event:
+      id: press4-alarm-0005
+      subject: ns=2;s=Press4.Alarm
+      time: "2026-11-16T07:59:30Z"
+      data: {value: true, status: Good}
+    results:
+      machine: {output: {rows: []}}
+      gate/review: {output: {decision: reject, decided_by: [p-17]}}
+    expect:
+      steps: [machine, gate/review]
+      outcome: failed

@@ -1,0 +1,6 @@
+Port 22
+PasswordAuthentication no
+PubkeyAuthentication yes
+AuthorizedKeysFile /etc/ssh/authorized_keys/%u
+Subsystem sftp internal-sftp
+PidFile /run/sshd.pid

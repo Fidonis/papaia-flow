@@ -1,0 +1,130 @@
+{
+  "at": "2026-11-16T00:18:04+0100",
+  "T-27": {
+    "subject_aud": [
+      "target-a",
+      "flow",
+      "target-b",
+      "account"
+    ],
+    "allowed: audience=target-a scope=target-a": {
+      "status": 200,
+      "aud": [
+        "target-a"
+      ],
+      "scope": "email target-a profile",
+      "lifetime_s": 300
+    },
+    "T-27 scope target-c (not in subject)": {
+      "status": 400,
+      "error": "invalid_scope",
+      "description": "Scopes [target-c] not present in the initial access token [flow-audience, openid, profile, target-a, email, target-b]"
+    },
+    "T-27 audience target-c (not in subject)": {
+      "status": 400,
+      "error": "invalid_scope",
+      "description": "Scopes [target-c] not present in the initial access token [flow-audience, openid, profile, target-a, email, target-b]"
+    },
+    "T-27 audience target-c, no scope": {
+      "status": 400,
+      "error": "invalid_request",
+      "description": "Requested audience not available: target-c"
+    },
+    "policy OFF: audience target-c scope target-c": {
+      "status": 200,
+      "aud": [
+        "target-c"
+      ],
+      "scope": "target-c email profile",
+      "lifetime_s": 300
+    },
+    "policy OFF: audience target-a scope target-c": {
+      "status": 400,
+      "error": "invalid_request",
+      "description": "Requested audience not available: target-a"
+    },
+    "policy restored: audience target-a scope target-c": {
+      "status": 400,
+      "error": "invalid_scope",
+      "description": "Scopes [target-c] not present in the initial access token [flow-audience, openid, profile, target-a, email, target-b]"
+    }
+  },
+  "T-04": {
+    "exchanged(target-a) at target-a": {
+      "status": 200,
+      "body": "ok"
+    },
+    "T-04 exchanged(target-a) at target-b": {
+      "status": 401,
+      "body": "wrong_audience"
+    },
+    "subject token at target-a": {
+      "status": 200,
+      "body": "ok"
+    }
+  },
+  "T-29": {
+    "T-29 fetch-pool worker asks for exec steps": 403,
+    "T-29 worker asks for a specific foreign step": 403,
+    "T-29 completion of a lease the pool does not hold": 403,
+    "T-29 foreign client other-pool exchanges the subject token": {
+      "status": 403,
+      "error": "access_denied",
+      "description": "Client is not within the token audience"
+    },
+    "T-29 flow_api role reads section_tokens": "ERROR:  permission denied for table section_tokens",
+    "T-29 flow_api role reads security_events": "ERROR:  permission denied for table security_events",
+    "T-29 flow_api role reads runs": "1000",
+    "security_events": [
+      "foreign_lease|1",
+      "foreign_pool_request|2"
+    ],
+    "section_tokens relpersistence (u = UNLOGGED)": "u"
+  },
+  "RR2": {
+    "refresh token typ": "Offline",
+    "exchange of access token issued with the offline grant": {
+      "status": 200,
+      "aud": [
+        "target-a"
+      ],
+      "scope": "email target-a profile",
+      "lifetime_s": 300
+    },
+    "delete online session": 404,
+    "offline sessions left": 1,
+    "online sessions left": 200,
+    "refresh with offline token": 200,
+    "access token from offline session: aud": [
+      "target-a",
+      "flow",
+      "target-b",
+      "account"
+    ],
+    "RR2: exchange of access token from offline session": {
+      "status": 200,
+      "aud": [
+        "target-a"
+      ],
+      "scope": "email target-a profile",
+      "lifetime_s": 300
+    }
+  },
+  "T-24/T-74": {
+    "remaining_at_handover_s": 120.0,
+    "state": "needs_reauth",
+    "reason": "section_deadline_passed",
+    "ended_after_s": 62.3,
+    "steps": [
+      "0|caller|done|ok",
+      "1|caller|cancelled|",
+      "2|caller|cancelled|",
+      "3|service|cancelled|"
+    ],
+    "exchange of the expired subject token (5 s after exp)": {
+      "status": 400,
+      "error": "invalid_request",
+      "description": "Invalid token"
+    }
+  }
+}

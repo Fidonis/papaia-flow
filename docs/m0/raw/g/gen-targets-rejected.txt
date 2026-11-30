@@ -1,0 +1,1 @@
+rejected: stray-db: not declared by manifest of beta

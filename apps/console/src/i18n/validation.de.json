@@ -1,0 +1,579 @@
+{
+  "consequences": {
+    "change_kept": "Ihre Änderung bleibt gespeichert.",
+    "not_submitted": "Es wurde nichts eingereicht.",
+    "submit_blocked": "Einreichen ist gesperrt."
+  },
+  "codes": {
+    "FLOW-ANSWER-CLASS-TOO-HIGH": {
+      "what": "Die Datenklasse des Ablaufs liegt über der Klasse, die der Absender des Webhooks erhalten darf.",
+      "consequence": "submit_blocked",
+      "todo": "Setzen Sie answer.data_class auf internal, wenn das zutrifft, oder antworten Sie mit einer festen Bestätigung (mode: ack) statt mit Daten des Laufs."
+    },
+    "FLOW-ANSWER-NO-WAITING-TRIGGER": {
+      "what": "Auf diese Antwort wartet kein Auslöser.",
+      "consequence": "submit_blocked",
+      "todo": "Erklären Sie am Webhook-Auslöser answer mit mode: step oder entfernen Sie den Schritt."
+    },
+    "FLOW-ANSWER-TOO-LARGE": {
+      "what": "Die Antwort ist zu groß.",
+      "consequence": "submit_blocked",
+      "todo": "Kürzen Sie die Antwort, zum Beispiel auf eine Vorgangsnummer und einen Link."
+    },
+    "FLOW-ANSWER-TRIGGER-TYPE": {
+      "what": "Nur ein Webhook-Auslöser kann seinem Absender antworten.",
+      "consequence": "submit_blocked",
+      "todo": "Entfernen Sie answer von diesem Auslöser oder verwenden Sie einen Webhook-Auslöser."
+    },
+    "FLOW-APPROVAL-ASSIGNEE-NOBODY": {
+      "what": "Der Schritt „{step}“ erreicht mit „{name}“ keine aktive Person; die Freigabe könnte niemand entscheiden.",
+      "consequence": "submit_blocked",
+      "todo": "Geben Sie einer Person die Rolle oder Gruppe, oder wählen Sie andere Entscheidende."
+    },
+    "FLOW-APPROVAL-ASSIGNEE-UNKNOWN": {
+      "what": "Der Schritt „{step}“ nennt als Entscheidende die {kind} „{name}“, die diese Installation nicht kennt.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie eine Person oder Gruppe aus dem Verzeichnis oder eine der Rollen von Flow. Eine Rolle ist nie eine Gruppe gleichen Namens."
+    },
+    "FLOW-APPROVAL-GROUP-UNCHECKED": {
+      "what": "Der Schritt „{step}“ nennt die {kind} „{name}“; diese Installation hat kein Verzeichnis, nur die Anmeldung der Person entscheidet, ob sie dazugehört.",
+      "consequence": "change_kept",
+      "todo": "Prüfen Sie beim Anbieter der Anmeldung, dass die Gruppe so heißt und Personen hat."
+    },
+    "FLOW-APPROVAL-REJECT-OUTCOME": {
+      "what": "Eine Eskalation lehnt ab, die Freigabe hat aber kein Ablehnungs-Ergebnis.",
+      "consequence": "submit_blocked",
+      "todo": "Ergänzen Sie reject oder rejected in outcomes oder verwenden Sie then: cancel."
+    },
+    "FLOW-APPROVAL-ROLE-UNCHECKED": {
+      "what": "Der Schritt „{step}“ nennt die {kind} „{name}“; das Verzeichnis führt keine Rollen, nur die Anmeldung der Person entscheidet, ob sie die Rolle hat.",
+      "consequence": "change_kept",
+      "todo": "Prüfen Sie beim Anbieter der Anmeldung, dass Personen die Rolle haben. Benachrichtigungen erreichen sie nicht namentlich; die Aufgabe steht in ihrer Aufgabenliste."
+    },
+    "FLOW-BATCH-END": {
+      "what": "Ein end-Schritt steht in einem Stapel.",
+      "consequence": "submit_blocked",
+      "todo": "Lassen Sie die Zeile fehlschlagen oder überspringen Sie sie mit when."
+    },
+    "FLOW-BATCH-NESTED": {
+      "what": "Ein Stapel steht in einem anderen Stapel.",
+      "consequence": "submit_blocked",
+      "todo": "Ziehen Sie den inneren Stapel heraus oder verarbeiten Sie die inneren Zeilen mit for."
+    },
+    "FLOW-COMPLIANCE-ANNEX-AREA": {
+      "what": "Bereich nach Anhang III fehlt oder passt nicht.",
+      "consequence": "submit_blocked",
+      "todo": "Bereich wählen oder die Einstufung berichtigen."
+    },
+    "FLOW-COMPLIANCE-AUTOMATED-DECISION": {
+      "what": "Automatisierte Entscheidung ohne Person.",
+      "consequence": "submit_blocked",
+      "todo": "Freigabeschritt einbauen oder die Ausnahme mit Nachweis angeben."
+    },
+    "FLOW-COMPLIANCE-BASIS-CONFLICT": {
+      "what": "Die Rechtsgrundlage passt nicht zur Datenklasse.",
+      "consequence": "submit_blocked",
+      "todo": "Rechtsgrundlage nach Art. 6 Abs. 1 DSGVO wählen oder die Datenklasse berichtigen."
+    },
+    "FLOW-COMPLIANCE-BDSG26": {
+      "what": "§ 26 Abs. 1 Satz 1 BDSG trägt nicht allein.",
+      "consequence": "submit_blocked",
+      "todo": "Die Grundlage nach Art. 6 Abs. 1 DSGVO angeben, etwa Vertrag oder rechtliche Pflicht."
+    },
+    "FLOW-COMPLIANCE-CATEGORY-CONFLICT": {
+      "what": "'Kein KI-System' passt nicht.",
+      "consequence": "submit_blocked",
+      "todo": "Einstufung nach der Verordnung (EU) 2024/1689 wählen."
+    },
+    "FLOW-COMPLIANCE-CATEGORY-MISSING": {
+      "what": "Einstufung nach der KI-Verordnung fehlt.",
+      "consequence": "submit_blocked",
+      "todo": "Einstufung wählen, zum Beispiel 'minimales Risiko' oder 'Transparenzpflicht'."
+    },
+    "FLOW-COMPLIANCE-CONSENT-EMPLOYMENT": {
+      "what": "Einwilligung von Beschäftigten ist selten freiwillig.",
+      "consequence": "submit_blocked",
+      "todo": "Mit dem Datenschutz klären, ob Vertrag oder rechtliche Pflicht die bessere Grundlage ist."
+    },
+    "FLOW-COMPLIANCE-DISCLOSURE": {
+      "what": "Hinweis auf KI fehlt.",
+      "consequence": "submit_blocked",
+      "todo": "Bestätigen, dass der Hinweis gegeben wird, und ihn in die Nachricht aufnehmen."
+    },
+    "FLOW-COMPLIANCE-DPIA-MISSING": {
+      "what": "Datenschutz-Folgenabschätzung fehlt.",
+      "consequence": "submit_blocked",
+      "todo": "Verweis auf die Folgenabschätzung oder die Schwellwertprüfung eintragen."
+    },
+    "FLOW-COMPLIANCE-HUMAN-OVERSIGHT": {
+      "what": "Hochrisiko-KI braucht menschliche Aufsicht.",
+      "consequence": "submit_blocked",
+      "todo": "Einen Freigabeschritt vor die Wirkung setzen."
+    },
+    "FLOW-COMPLIANCE-MISSING": {
+      "what": "Angaben zum Datenschutz fehlen.",
+      "consequence": "submit_blocked",
+      "todo": "Unter 'Zweck und Rechtsgrundlage' die fehlenden Angaben eintragen."
+    },
+    "FLOW-COMPLIANCE-PROHIBITED": {
+      "what": "Verbotene Praktik nach der KI-Verordnung.",
+      "consequence": "submit_blocked",
+      "todo": "Zweck ändern oder den Ablauf nicht einsetzen."
+    },
+    "FLOW-COMPLIANCE-PURPOSE-CATEGORY": {
+      "what": "Zweckkategorie fehlt.",
+      "consequence": "submit_blocked",
+      "todo": "Zweckkategorie aus der Liste der Installation wählen."
+    },
+    "FLOW-COMPLIANCE-PURPOSE-FORBIDDEN": {
+      "what": "Dieser Zweck ist verboten.",
+      "consequence": "submit_blocked",
+      "todo": "Der Ablauf kann so nicht freigegeben werden."
+    },
+    "FLOW-COMPLIANCE-REFERENCE-MISSING": {
+      "what": "Ein Nachweis fehlt.",
+      "consequence": "submit_blocked",
+      "todo": "Den Verweis eintragen, zum Beispiel '§ 147 AO' oder die Nummer der Abwägung."
+    },
+    "FLOW-COMPLIANCE-RETENTION": {
+      "what": "Angaben zur Aufbewahrung unvollständig.",
+      "consequence": "submit_blocked",
+      "todo": "Fehlende Angabe ergänzen oder die Klasse ändern."
+    },
+    "FLOW-COMPLIANCE-SPECIAL-CONDITION": {
+      "what": "Bedingung nach Art. 9 DSGVO fehlt oder passt nicht.",
+      "consequence": "submit_blocked",
+      "todo": "Bedingung wählen oder die Datenklasse berichtigen."
+    },
+    "FLOW-COMPLIANCE-SUBJECTS-CLASS": {
+      "what": "Beschäftigtendaten brauchen die Datenklasse 'Beschäftigtendaten'.",
+      "consequence": "submit_blocked",
+      "todo": "Datenklasse auf 'Beschäftigtendaten' oder höher setzen."
+    },
+    "FLOW-COMPLIANCE-TRANSFER-MECHANISM": {
+      "what": "Grundlage der Übermittlung ins Drittland fehlt.",
+      "consequence": "submit_blocked",
+      "todo": "Grundlage der Übermittlung wählen."
+    },
+    "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
+      "what": "Eine Antwort ins Gespräch braucht den Start aus dem Gespräch.",
+      "consequence": "submit_blocked",
+      "todo": "startable: true setzen oder reply entfernen."
+    },
+    "FLOW-CONVERSATION-REPLY-SCOPE": {
+      "what": "Die Antwort ins Gespräch liest nur Ausgaben von Schritten und den Auslöser.",
+      "consequence": "submit_blocked",
+      "todo": "In der Vorlage nur steps.<id>.output.<feld> oder trigger verwenden."
+    },
+    "FLOW-DEF-DUPLICATE-ID": {
+      "what": "Eine Kennung kommt doppelt vor.",
+      "consequence": "submit_blocked",
+      "todo": "Eine davon umbenennen."
+    },
+    "FLOW-DEF-HOST": {
+      "what": "Ein Hostname in der Definition.",
+      "consequence": "submit_blocked",
+      "todo": "Verbindung verwenden und den Host in der Umgebung binden."
+    },
+    "FLOW-DEF-SECRET": {
+      "what": "Etwas, das wie ein Geheimnis aussieht.",
+      "consequence": "submit_blocked",
+      "todo": "Entfernen und in einer Verbindung hinterlegen."
+    },
+    "FLOW-EVENT-NO-SA": {
+      "what": "Abläufe, die bei einem Ereignis starten, brauchen ein Dienstkonto.",
+      "consequence": "not_submitted",
+      "todo": "Wählen Sie unter ‚Weitere Einstellungen‘ ein Dienstkonto oder bitten Sie {contact} um eines."
+    },
+    "FLOW-EXPR-EMPTY": {
+      "what": "Ein leerer Ausdruck.",
+      "consequence": "submit_blocked",
+      "todo": "Ausdruck schreiben oder Platzhalter entfernen."
+    },
+    "FLOW-EXPR-FORWARD-REFERENCE": {
+      "what": "Ein Ausdruck liest einen späteren Schritt.",
+      "consequence": "submit_blocked",
+      "todo": "Schritt verschieben oder einen früheren lesen."
+    },
+    "FLOW-EXPR-INPUT-OUTSIDE": {
+      "what": "'input' außerhalb einer Prüfregel.",
+      "consequence": "submit_blocked",
+      "todo": "Wert aus trigger oder steps lesen."
+    },
+    "FLOW-EXPR-INVALID": {
+      "what": "Ein Ausdruck ist ungültig.",
+      "consequence": "submit_blocked",
+      "todo": "Meldung lesen und Ausdruck korrigieren."
+    },
+    "FLOW-EXPR-ITEM-OUTSIDE": {
+      "what": "'item' außerhalb einer Schleife.",
+      "consequence": "submit_blocked",
+      "todo": "Ausdruck in die Schleife verschieben."
+    },
+    "FLOW-EXPR-OUTSIDE-SUBSET": {
+      "what": "Ein Ausdruck nutzt eine Funktion außerhalb der erlaubten Teilmenge.",
+      "consequence": "submit_blocked",
+      "todo": "Mit den erlaubten Funktionen umschreiben."
+    },
+    "FLOW-EXPR-PREVIOUS-OUTSIDE": {
+      "what": "'previous' außerhalb des Rumpfs einer Wiederholung.",
+      "consequence": "submit_blocked",
+      "todo": "previous.<id> nur in einem Schritt des repeat-Rumpfs lesen, oder nach dem repeat steps.<id> lesen."
+    },
+    "FLOW-EXPR-PREVIOUS-STEP": {
+      "what": "'previous' nennt einen Schritt außerhalb des repeat-Rumpfs.",
+      "consequence": "submit_blocked",
+      "todo": "Einen Schritt dieses Rumpfs nennen, oder für einen Schritt vor dem repeat steps.<id> lesen."
+    },
+    "FLOW-EXPR-SETTING-UNDECLARED": {
+      "what": "Einstellung nicht deklariert.",
+      "consequence": "submit_blocked",
+      "todo": "Die Einstellung mit Typ und Vorgabe in spec.settings deklarieren oder den Namen korrigieren."
+    },
+    "FLOW-EXPR-SETTINGS-OUTSIDE": {
+      "what": "Einstellungen sind nur in Schritten lesbar.",
+      "consequence": "submit_blocked",
+      "todo": "Die Einstellung in einem Schritt lesen, zum Beispiel in einer Verzweigung am Anfang des Workflows."
+    },
+    "FLOW-EXPR-STARTED-BY-UNAVAILABLE": {
+      "what": "'trigger.started_by' ist nicht bei jedem Auslöser gesetzt.",
+      "consequence": "submit_blocked",
+      "todo": "trigger.started_by nur in Workflows lesen, deren Auslöser alle von Personen gestartet werden."
+    },
+    "FLOW-EXPR-SYNTAX": {
+      "what": "Ein Ausdruck ist nicht lesbar.",
+      "consequence": "submit_blocked",
+      "todo": "Ausdruck korrigieren."
+    },
+    "FLOW-EXPR-TEXT-BYTES": {
+      "what": "Bytes können nicht zu Text werden.",
+      "consequence": "submit_blocked",
+      "todo": "Stattdessen eine Artefakt-Referenz verwenden."
+    },
+    "FLOW-EXPR-TOO-DEEP": {
+      "what": "Ein Ausdruck ist zu tief geschachtelt.",
+      "consequence": "submit_blocked",
+      "todo": "Aufteilen: den inneren Teil vorher in einem Schritt „set“ berechnen und aus steps lesen."
+    },
+    "FLOW-EXPR-TOO-LONG": {
+      "what": "Ein Ausdruck ist zu lang.",
+      "consequence": "submit_blocked",
+      "todo": "Kürzen oder Teile vorher in einem Schritt „set“ berechnen und aus steps lesen."
+    },
+    "FLOW-EXPR-TYPE": {
+      "what": "Typen im Ausdruck passen nicht.",
+      "consequence": "submit_blocked",
+      "todo": "Werte umwandeln oder andere Funktion verwenden."
+    },
+    "FLOW-EXPR-UNDECLARED": {
+      "what": "Ein Ausdruck liest einen unbekannten Namen.",
+      "consequence": "submit_blocked",
+      "todo": "Namen korrigieren."
+    },
+    "FLOW-EXPR-UNKNOWN-STEP": {
+      "what": "Ein Ausdruck liest einen Schritt, den es nicht gibt.",
+      "consequence": "submit_blocked",
+      "todo": "Schrittkennung korrigieren."
+    },
+    "FLOW-EXPR-UNTERMINATED": {
+      "what": "Ein Ausdruck ist nicht geschlossen.",
+      "consequence": "submit_blocked",
+      "todo": "Ausdruck schließen."
+    },
+    "FLOW-IDENTITY-CALLER-WAITING": {
+      "what": "Ein Lauf als 'caller' kann nicht warten.",
+      "consequence": "submit_blocked",
+      "todo": "Wartende Schritte in einen Block 'as: service' setzen oder run_as mit Modus 'service' verwenden."
+    },
+    "FLOW-IDENTITY-MODE-UNAVAILABLE": {
+      "what": "Diese Lauf-Identität gibt es in dieser Version nicht.",
+      "consequence": "submit_blocked",
+      "todo": "Für Schritte, die nach einer Freigabe Rechte brauchen, Modus 'service' mit einem Dienstkonto svc-flow-<zweck> verwenden."
+    },
+    "FLOW-IDENTITY-SECTION-LONG": {
+      "what": "Der 'caller'-Abschnitt ist lang.",
+      "consequence": "submit_blocked",
+      "todo": "Zeitlimits kürzen oder den Lauf direkt nach der Anmeldung starten."
+    },
+    "FLOW-IDENTITY-SECTION-ORDER": {
+      "what": "Die Abschnitte des Laufs stehen nicht in der erlaubten Reihenfolge.",
+      "consequence": "submit_blocked",
+      "todo": "Stellen Sie die Schritte der Person an den Anfang und den Rest in Blöcke 'as: service' auf oberster Ebene."
+    },
+    "FLOW-IDENTITY-SECTION-TOO-LONG": {
+      "what": "Der 'caller'-Abschnitt ist zu lang.",
+      "consequence": "submit_blocked",
+      "todo": "Zeitlimits kürzen oder run_as mit Modus 'service' verwenden."
+    },
+    "FLOW-IDENTITY-SERVICE-IDENTITY": {
+      "what": "Modus 'service' braucht eine Identität.",
+      "consequence": "submit_blocked",
+      "todo": "Dienst-Identität in run_as nennen."
+    },
+    "FLOW-IDENTITY-SERVICE-NAME": {
+      "what": "Dienstkonten von Flow heißen svc-flow-<zweck>.",
+      "consequence": "submit_blocked",
+      "todo": "Ein deklariertes Dienstkonto svc-flow-<zweck> eintragen."
+    },
+    "FLOW-IDENTITY-SERVICE-REQUIRED": {
+      "what": "Dieser Auslöser braucht Modus 'service'.",
+      "consequence": "submit_blocked",
+      "todo": "run_as mit Modus 'service' verwenden."
+    },
+    "FLOW-IDENTITY-WEBHOOK-PERSON": {
+      "what": "Ein Webhook mit Personentoken läuft als diese Person.",
+      "consequence": "submit_blocked",
+      "todo": "Unter „Weitere Einstellungen › Identität“ die Person wählen, die den Lauf startet."
+    },
+    "FLOW-KNOWLEDGE-NEEDS-PERSON": {
+      "what": "„Wissensquelle finden“ geht nur mit der Identität einer Person.",
+      "consequence": "not_submitted",
+      "todo": "Stellen Sie unter ‚Weitere Einstellungen‘ die Identität auf „Person, die den Lauf startet“."
+    },
+    "FLOW-KNOWLEDGE-NO-FEEDBACK": {
+      "what": "Ein Lauf meldet keine Ergebnisse an die Wissenslandkarte.",
+      "consequence": "submit_blocked",
+      "todo": "Den Schritt entfernen."
+    },
+    "FLOW-MCP-UNPINNED": {
+      "what": "Feste Quellen fehlen.",
+      "consequence": "submit_blocked",
+      "todo": "Unter 'allow' die erlaubten Quellen eintragen."
+    },
+    "FLOW-MODEL-DEPENDENT": {
+      "what": "Der Schritt hängt von der Antwort eines Sprachmodells ab.",
+      "consequence": "submit_blocked",
+      "todo": "Bei der Freigabe prüfen, ob der Schritt mit jeder Antwort vertretbar ist."
+    },
+    "FLOW-MODEL-SELECTS-TARGET": {
+      "what": "Das Ziel kommt aus der Antwort eines Sprachmodells.",
+      "consequence": "submit_blocked",
+      "todo": "Das Ziel fest in die Definition schreiben."
+    },
+    "FLOW-REF-MISSING": {
+      "what": "Der Schritt „{step}“ verwendet „{value}“, den es im Ablauf nicht mehr gibt.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie den Wert im Schritt neu aus."
+    },
+    "FLOW-REL-ANSWER-SOURCE-CLASS": {
+      "what": "Die Antwort an den Absender nutzt eine Quelle mit höherer Datenklasse als die Antwort.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie eine Verbindung mit passender Datenklasse, antworten Sie sofort mit einer festen Antwort oder verlegen Sie die Abfrage in einen eigenen Ablauf."
+    },
+    "FLOW-REL-COMPLIANCE-INCOMPLETE": {
+      "what": "Angaben zu Datenschutz, KI-Verordnung oder Mitbestimmung fehlen.",
+      "consequence": "submit_blocked",
+      "todo": "Ergänzen Sie die fehlenden Angaben in den Einstellungen des Ablaufs und reichen Sie erneut ein."
+    },
+    "FLOW-REL-CONNECTION-EFFECT": {
+      "what": "Die Verbindung im Schritt „{step}“ erlaubt diese Art des Zugriffs nicht.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie eine Verbindung, die schreiben oder senden darf, wenn der Schritt das tut."
+    },
+    "FLOW-REL-CONNECTION-PROVIDER": {
+      "what": "Die Verbindung im Schritt „{step}“ gehört zu einer anderen Anbindung.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie eine Verbindung der Anbindung, aus der der Baustein stammt."
+    },
+    "FLOW-REL-DYNAMIC-MODEL": {
+      "what": "Das Sprachmodell im Schritt „{step}“ wird erst beim Lauf bestimmt.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie ein festes Modell aus der Liste der Installation."
+    },
+    "FLOW-REL-KIND-MISMATCH": {
+      "what": "Im Schritt „{step}“ steht ein Auslöser als Schritt oder ein Schritt als Auslöser.",
+      "consequence": "submit_blocked",
+      "todo": "Setzen Sie den Baustein an einen passenden Einfügepunkt."
+    },
+    "FLOW-REL-LINK-DATA-CLASS": {
+      "what": "Die Datenklasse des Ablaufs liegt über der Grenze des Bausteins im Schritt „{step}“.",
+      "consequence": "submit_blocked",
+      "todo": "Senken Sie die Datenklasse des Ablaufs, wenn das zutrifft, oder verzichten Sie auf diesen Baustein."
+    },
+    "FLOW-REL-LINK-IDENTITY": {
+      "what": "Der Baustein im Schritt „{step}“ handelt mit einem gemeinsamen Schlüssel, der Schritt aber mit den Rechten einer Person.",
+      "consequence": "submit_blocked",
+      "todo": "Verschieben Sie den Schritt in einen Abschnitt, der als Dienstkonto handelt, oder wählen Sie einen Baustein, der mit den Rechten der Person handelt."
+    },
+    "FLOW-REL-MODEL-NOT-CONFIGURED": {
+      "what": "In dieser Installation ist kein Sprachmodell eingerichtet.",
+      "consequence": "submit_blocked",
+      "todo": "Entfernen Sie den Baustein „Sprachmodell“ oder bitten Sie den Betrieb, ein Sprachmodell einzurichten."
+    },
+    "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
+      "what": "Das Sprachmodell im Schritt „{step}“ ist für die Datenklasse des Ablaufs nicht zugelassen.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie ein Modell, das für diese Datenklasse zugelassen ist."
+    },
+    "FLOW-REL-STUDIO-NOT-CONFIGURED": {
+      "what": "In dieser Installation ist Studio nicht eingerichtet; der Schritt „{step}“ kann keine Studio-App nutzen.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie im Schritt bei „Studio-App“ die Auswahl „Keine Studio-App“ und übernehmen Sie, oder bitten Sie den Betrieb, Studio einzurichten."
+    },
+    "FLOW-REL-UNKNOWN-CAPABILITY": {
+      "what": "Der Baustein im Schritt „{step}“ ist in dieser Installation nicht vorhanden.",
+      "consequence": "submit_blocked",
+      "todo": "Entfernen Sie den Schritt oder bitten Sie den Betrieb, die Anbindung einzurichten."
+    },
+    "FLOW-REL-UNKNOWN-CONNECTION": {
+      "what": "Die Verbindung im Schritt „{step}“ ist in dieser Installation nicht eingerichtet.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie eine eingerichtete Verbindung oder bitten Sie den Betrieb, sie einzurichten."
+    },
+    "FLOW-REL-UNRESOLVED-FORM": {
+      "what": "Das Formular im Schritt „{step}“ ist in dieser Installation nicht vorhanden.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie ein vorhandenes Formular oder legen Sie es zuerst an."
+    },
+    "FLOW-REL-UNRESOLVED-SUBFLOW": {
+      "what": "Der Unterablauf im Schritt „{step}“ hat in dieser Installation keine freigegebene Version.",
+      "consequence": "submit_blocked",
+      "todo": "Lassen Sie den Unterablauf zuerst prüfen und freigeben."
+    },
+    "FLOW-REL-UNRESOLVED-VARIABLE": {
+      "what": "Der Ablauf liest eine Einstellung, die in dieser Installation nicht gesetzt ist.",
+      "consequence": "submit_blocked",
+      "todo": "Bitten Sie den Betrieb, die Einstellung zu setzen, oder entfernen Sie den Bezug."
+    },
+    "FLOW-REQUIRED-MISSING": {
+      "what": "Im Schritt „{step}“ fehlt „{field}“.",
+      "consequence": "submit_blocked",
+      "todo": "Öffnen Sie den Schritt und füllen Sie das Feld aus."
+    },
+    "FLOW-SCHEDULE-NO-SA": {
+      "what": "Zeitgesteuerte Abläufe brauchen ein Dienstkonto.",
+      "consequence": "not_submitted",
+      "todo": "Wählen Sie unter ‚Weitere Einstellungen‘ ein Dienstkonto oder bitten Sie {contact} um eines."
+    },
+    "FLOW-SCHEMA-INVALID": {
+      "what": "Die Definition verletzt das Format.",
+      "consequence": "submit_blocked",
+      "todo": "Meldung lesen und Feld korrigieren."
+    },
+    "FLOW-SCHEMA-ONE-OF": {
+      "what": "Das Objekt passt zu keiner zulässigen Form.",
+      "consequence": "submit_blocked",
+      "todo": "Typ und Felder prüfen."
+    },
+    "FLOW-SCHEMA-PATTERN": {
+      "what": "Ein Wert passt nicht zu seinem Muster.",
+      "consequence": "submit_blocked",
+      "todo": "Wert korrigieren, etwa 30s oder ein kleingeschriebener Name."
+    },
+    "FLOW-SCHEMA-RANGE": {
+      "what": "Ein Wert liegt außerhalb des Bereichs.",
+      "consequence": "submit_blocked",
+      "todo": "Wert innerhalb der Grenzen wählen."
+    },
+    "FLOW-SCHEMA-REQUIRED": {
+      "what": "Ein Pflichtfeld fehlt.",
+      "consequence": "submit_blocked",
+      "todo": "Feld ergänzen."
+    },
+    "FLOW-SCHEMA-TYPE": {
+      "what": "Ein Wert hat den falschen Typ.",
+      "consequence": "submit_blocked",
+      "todo": "Wert auf den erwarteten Typ ändern."
+    },
+    "FLOW-SCHEMA-UNKNOWN-FIELD": {
+      "what": "Unbekanntes Feld.",
+      "consequence": "submit_blocked",
+      "todo": "Feld entfernen oder Schreibweise korrigieren."
+    },
+    "FLOW-SCHEMA-VALUE": {
+      "what": "Ein Wert ist nicht zulässig.",
+      "consequence": "submit_blocked",
+      "todo": "Einen der zulässigen Werte verwenden."
+    },
+    "FLOW-SETTING-INVALID": {
+      "what": "Deklaration einer Einstellung ist nicht stimmig.",
+      "consequence": "submit_blocked",
+      "todo": "Vorgabe, Auswahlwerte oder Typ der Einstellung korrigieren."
+    },
+    "FLOW-SIGNAL-TRIGGER-TYPE": {
+      "what": "Nur ein Anbieter-Auslöser kann ein Signal senden.",
+      "consequence": "submit_blocked",
+      "todo": "Entfernen Sie signal an diesem Auslöser oder senden Sie das Signal mit POST /api/v1/workflows/{name}/signals."
+    },
+    "FLOW-SIGNAL-UNKNOWN": {
+      "what": "Ein Auslöser sendet ein Signal, auf das kein Schritt wartet.",
+      "consequence": "submit_blocked",
+      "todo": "Verwenden Sie den Signalnamen eines wait_signal-Schritts dieses Workflows."
+    },
+    "FLOW-SQL-STATEMENT-DYNAMIC": {
+      "what": "Die SQL-Anweisung enthält einen Ausdruck.",
+      "consequence": "submit_blocked",
+      "todo": "Werte als benannte Parameter unter params übergeben und in der Anweisung mit :name lesen."
+    },
+    "FLOW-STEP-SYNC-TIMEOUT": {
+      "what": "Ein synchroner Schritt läuft zu lange.",
+      "consequence": "submit_blocked",
+      "todo": "Zeitlimit senken oder Schritt asynchron machen."
+    },
+    "FLOW-STEP-UNKNOWN-TYPE": {
+      "what": "Unbekannter Schritt- oder Auslösertyp.",
+      "consequence": "submit_blocked",
+      "todo": "Typ korrigieren oder Anbieter registrieren."
+    },
+    "FLOW-TRIGGER-FIELD-UNKNOWN": {
+      "what": "Der Ablauf liest ein Feld, das sein Auslöser nicht liefert.",
+      "consequence": "submit_blocked",
+      "todo": "Verwenden Sie ein Feld aus dem Ereignis des Auslösers oder entfernen Sie den Bezug."
+    },
+    "FLOW-VALIDATE-REVIEW-MISSING": {
+      "what": "Ein geprüfter Durchlass gibt abgewiesene Werte an einen Menschen, nennt aber niemanden.",
+      "consequence": "submit_blocked",
+      "todo": "Tragen Sie review.assignees ein (Rollen oder Personen) oder verwenden Sie on_reject: fail."
+    },
+    "FLOW-YAML-ANCHOR": {
+      "what": "Anker und Aliase sind nicht erlaubt.",
+      "consequence": "submit_blocked",
+      "todo": "Inhalt ausschreiben."
+    },
+    "FLOW-YAML-DUPLICATE-KEY": {
+      "what": "Ein Schlüssel kommt doppelt vor.",
+      "consequence": "submit_blocked",
+      "todo": "Einen der Schlüssel entfernen oder umbenennen."
+    },
+    "FLOW-YAML-EMPTY": {
+      "what": "Die Definition ist leer.",
+      "consequence": "submit_blocked",
+      "todo": "Definition mit apiVersion, kind, metadata und spec schreiben."
+    },
+    "FLOW-YAML-FLOAT": {
+      "what": "Unendliche Zahlen und NaN sind nicht erlaubt.",
+      "consequence": "submit_blocked",
+      "todo": "Endliche Zahl verwenden."
+    },
+    "FLOW-YAML-KEY-TYPE": {
+      "what": "Ein Schlüssel ist kein Text.",
+      "consequence": "submit_blocked",
+      "todo": "Schlüssel in Anführungszeichen setzen."
+    },
+    "FLOW-YAML-MERGE-KEY": {
+      "what": "Merge-Schlüssel sind nicht erlaubt.",
+      "consequence": "submit_blocked",
+      "todo": "Schlüssel ausschreiben."
+    },
+    "FLOW-YAML-MULTI-DOCUMENT": {
+      "what": "Mehr als ein YAML-Dokument.",
+      "consequence": "submit_blocked",
+      "todo": "Datei je Workflow aufteilen."
+    },
+    "FLOW-YAML-ROOT": {
+      "what": "Die Wurzel ist keine Zuordnung.",
+      "consequence": "submit_blocked",
+      "todo": "Oberste Ebene als Zuordnung schreiben."
+    },
+    "FLOW-YAML-SYNTAX": {
+      "what": "Der YAML-Text ist nicht lesbar.",
+      "consequence": "submit_blocked",
+      "todo": "Syntax an der genannten Zeile korrigieren."
+    },
+    "FLOW-YAML-TAG": {
+      "what": "YAML-Tags sind nicht erlaubt.",
+      "consequence": "submit_blocked",
+      "todo": "Tag entfernen und den einfachen Wert verwenden."
+    }
+  }
+}

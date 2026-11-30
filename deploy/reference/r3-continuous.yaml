@@ -1,0 +1,38 @@
+# R3 for the 14-day continuous operation (docs/m1/continuous-operation.md):
+# the dev-stack form with stand-ins, every minute, and catch_up: all so that
+# every due time must produce exactly one run, also across restarts.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: r3-continuous
+  folder: reference
+  title: "R3 continuous operation (stand-ins)"
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-demo}
+  timeout: 10m
+  concurrency: {key: "r3-continuous", max: 1, on_conflict: queue}
+  triggers:
+    - id: every-minute
+      type: schedule/cron@1
+      config: {cron: "* * * * *", timezone: Europe/Berlin, catch_up: all, catch_up_limit: 1440}
+  steps:
+    - id: tickets
+      type: sql/query@1
+      connection: helpdesk-db
+      idempotency_key: "${trigger.id}"
+      input:
+        statement: "SELECT id, title FROM tickets WHERE state = 'open'"
+        params: {due: "${trigger.time}"}
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: summary
+      type: llm@1
+      title: Summarise
+      model: "${env.default_model}"
+      system: "Summarise the open tickets in five bullet points."
+      input: {rows: "${steps.tickets.output.rows}"}
+    - id: deliver
+      type: notify@1
+      when: "${size(steps.tickets.output.rows) > 0}"
+      to: {roles: [flow-operator]}
+      text: "Open tickets (${size(steps.tickets.output.rows)}) at ${trigger.data.local}: ${steps.summary.output.text}"

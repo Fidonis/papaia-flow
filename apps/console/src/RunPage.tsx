@@ -1,0 +1,537 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { classes, type Language } from "@papaia/kit";
+import "./editor/canvas.css";
+import { Confirm } from "./Confirm";
+import { text, type TextKey } from "./i18n";
+import { Alert, Dl, ErrorBlock, Loading, Message, StatePage, type ErrorParts } from "./kit";
+import { formatDuration } from "./labels";
+import { outcomeState } from "./outcomes";
+import { RunTree } from "./RunTree";
+import { runStateText, StateBadge, who } from "./runState";
+import {
+  actRun,
+  readDetails,
+  readRun,
+  type Act,
+  type Action,
+  type ActResult,
+  type Decision,
+  type DetailsAnswer,
+  type Run,
+  type RunAnswer,
+  type RunDetails,
+  type RunStep,
+  type Unreachable,
+} from "./runs";
+
+// The run view (FL-07, FLO-08): header with version, origin and identity as
+// a description list with the state as a badge, the steps as a table with
+// state symbol, duration, identity, attempts and the "writes" flag, the error
+// of a failed or held run in pattern 8 of the kit with the next action, and
+// the actions flow-api allows. Every text is rendered as text, never as markup.
+// The frame around it (heading, navigation) is flow-api's (ADR 0148).
+// FLOW-066 adds the run tree on the computed canvas of the editor, the
+// "Technische Angaben" for flow-admin (read from their own endpoint, which
+// refuses everyone else) and asks before "Fortsetzen" in the kit's dialog.
+
+export interface RunPageProps {
+  readonly lang: Language;
+  readonly runId: string;
+  readonly csrf: string;
+  readonly read?: (runId: string) => Promise<RunAnswer>;
+  readonly act?: (runId: string, action: Act, csrf: string, reason: string) => Promise<ActResult>;
+  readonly details?: (runId: string) => Promise<DetailsAnswer>;
+}
+
+const STEP_STATES: Readonly<Record<string, TextKey>> = {
+  pending: "step.pending",
+  claimed: "step.running",
+  marked: "step.running",
+  waiting: "step.waiting",
+  unclear: "step.unclear",
+  succeeded: "state.succeeded",
+  failed: "state.failed",
+};
+
+const ORIGINS: Readonly<Record<string, TextKey>> = {
+  manual: "origin.manual",
+  form: "origin.form",
+  webhook: "origin.webhook",
+  schedule: "origin.schedule",
+  event: "origin.event",
+  module: "origin.module",
+  assistant: "origin.assistant",
+};
+
+function runState(lang: Language, run: Run): string {
+  if (run.state === "waiting" && run.waitReason === "approval") {
+    return text(lang, "state.waitingApproval");
+  }
+  return runStateText(lang, run.state);
+}
+
+function stepState(lang: Language, step: RunStep): string {
+  const key = STEP_STATES[step.status];
+  return key === undefined ? step.status : text(lang, key);
+}
+
+function origin(lang: Language, run: Run): string {
+  const key = run.origin === null ? undefined : ORIGINS[run.origin.trigger];
+  return key === undefined ? text(lang, "run.none") : text(lang, key);
+}
+
+function runProblem(lang: Language, run: Run): ErrorParts | null {
+  const found = run.problem;
+  if (found === null) {
+    return null;
+  }
+  const what =
+    found.code === "FLOW-TARGET-UNREACHABLE"
+      ? text(lang, "problem.unreachable")
+      : found.code === "FLOW-TARGET-FORBIDDEN"
+        ? text(lang, "problem.forbidden")
+        : found.code === "FLOW-CONNECTION-WITHDRAWN"
+          ? text(lang, "problem.connectionWithdrawn")
+          : text(lang, "problem.failed", { step: found.step });
+  const consequence =
+    found.code === "FLOW-TARGET-FORBIDDEN"
+      ? text(lang, "consequence.noOtherIdentity")
+      : found.code === "FLOW-CONNECTION-WITHDRAWN"
+        ? text(lang, "consequence.waitsBeforeStep", { step: found.step })
+        : text(lang, "consequence.pausedAfterAttempts", { n: String(found.attempts) });
+  const todo =
+    found.next === "resume"
+      ? text(lang, "next.resume")
+      : found.next === "ask_target_owner"
+        ? text(lang, "next.askTargetOwner")
+        : found.next === "ask_connection_owner"
+          ? text(lang, "next.askConnectionOwner")
+          : text(lang, "next.askOperator");
+  return { what, consequence, todo, reference: `${found.code} ${run.traceId ?? String(run.runId)}` };
+}
+
+function Payload({ lang, run }: { readonly lang: Language; readonly run: Run }) {
+  if (run.payloadView === "withheld") {
+    return (
+      <Alert tone="info">
+        <Message>{text(lang, "payload.withheld")}</Message>
+      </Alert>
+    );
+  }
+  return (
+    <div>
+      {run.payloadView === "redacted" && (
+        <Alert tone="info">
+          <Message>{text(lang, "payload.redacted")}</Message>
+        </Alert>
+      )}
+      <details>
+        <summary>{text(lang, "payload.input")}</summary>
+        <pre>{JSON.stringify(run.input, null, 2)}</pre>
+      </details>
+      {run.output !== null && (
+        <details>
+          <summary>{text(lang, "payload.output")}</summary>
+          <pre>{JSON.stringify(run.output, null, 2)}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+type Asking = { readonly action: Action } | null;
+type Outcome = { readonly kind: "resumed"; readonly runId: number | null } | { readonly kind: "refused"; readonly code: string } | null;
+
+function Actions({
+  lang,
+  run,
+  busy,
+  onAct,
+}: {
+  readonly lang: Language;
+  readonly run: Run;
+  readonly busy: boolean;
+  readonly onAct: (action: Action, reason: string) => void;
+}) {
+  const [asking, setAsking] = useState<Asking>(null);
+  const [reason, setReason] = useState("");
+  if (run.actions.length === 0) {
+    return null;
+  }
+  const failed = run.problem === null ? undefined : run.steps.find((s) => s.id === run.problem?.step);
+  const resume = (
+    <Confirm
+      lang={lang}
+      action="run.resume"
+      title={text(lang, "action.resumeTitle")}
+      confirm={text(lang, "action.confirmResume")}
+      busy={busy}
+      onConfirm={() => {
+        setAsking(null);
+        onAct("resume", "");
+      }}
+      onCancel={() => setAsking(null)}
+    >
+      <p>
+        {failed?.writes === true
+          ? text(lang, "action.writes", { step: failed.id, target: failed.provider ?? "" })
+          : text(lang, "action.resumesAt", { step: failed?.id ?? run.problem?.step ?? "" })}
+      </p>
+    </Confirm>
+  );
+  if (asking?.action === "cancel") {
+    return (
+      <div>
+        <div className={classes.field}>
+          <label htmlFor="run-cancel-reason">{text(lang, "action.reason")}</label>
+          <input id="run-cancel-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </div>
+        <div className={classes.formActions}>
+          <button
+            type="button"
+            className={classes.btn}
+            data-pk-variant="danger"
+            disabled={busy || reason.trim() === ""}
+            onClick={() => onAct("cancel", reason.trim())}
+          >
+            {text(lang, "action.confirmCancel")}
+          </button>
+          <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setAsking(null)}>
+            {text(lang, "action.back")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  // A writing step asks first (FL-07); a held run always asks, since
+  // "Fortsetzen" lets its step act on the target again (FL-41).
+  const asks = run.held || failed?.writes === true;
+  return (
+    <div className={classes.formActions}>
+      {run.actions.map((action) => (
+        <button
+          key={action}
+          type="button"
+          className={classes.btn}
+          data-pk-variant={action === "resume" ? "primary" : "secondary"}
+          disabled={busy}
+          onClick={() => {
+            if (action === "resume" && !asks) {
+              onAct("resume", "");
+            } else {
+              setAsking({ action });
+            }
+          }}
+        >
+          {text(lang, action === "resume" ? "action.resume" : "action.cancel")}
+        </button>
+      ))}
+      {asking?.action === "resume" && resume}
+    </div>
+  );
+}
+
+function Steps({ lang, steps }: { readonly lang: Language; readonly steps: readonly RunStep[] }) {
+  return (
+    <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "run.steps")}>
+      <table className={classes.table}>
+        <caption className={classes.srOnly}>{text(lang, "run.steps")}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{text(lang, "column.step")}</th>
+            <th scope="col">{text(lang, "column.state")}</th>
+            <th scope="col">{text(lang, "column.duration")}</th>
+            <th scope="col">{text(lang, "column.identity")}</th>
+            <th scope="col">{text(lang, "column.attempts")}</th>
+            <th scope="col">{text(lang, "column.writes")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {steps.map((step) => (
+            <tr key={step.id}>
+              <td>{step.id}</td>
+              <td>
+                <StateBadge state={step.status} label={stepState(lang, step)} />
+              </td>
+              <td>{formatDuration(lang, step.durationS)}</td>
+              <td>{who(lang, step.identity)}</td>
+              <td>{String(step.attempts)}</td>
+              <td>{step.writes ? text(lang, "step.writes") : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Reason codes of a provider's refusal the console explains (FLOW-112). */
+const REASONS: Readonly<Record<string, Parameters<typeof text>[1]>> = {
+  secret_unredeemable: "reason.secret_unredeemable",
+  redemption_refused: "reason.redemption_refused",
+  redemption_unavailable: "reason.redemption_unavailable",
+  redemption_unreachable: "reason.redemption_unreachable",
+  sealed_answer_invalid: "reason.sealed_answer_invalid",
+};
+
+function TechnicalDetails({ lang, details }: { readonly lang: Language; readonly details: RunDetails }) {
+  const none = text(lang, "run.none");
+  const shown = (value: string | number | null): string => (value === null ? none : String(value));
+  const reason = (code: string | null): string => {
+    const key = code === null ? undefined : REASONS[code];
+    return code === null ? none : key === undefined ? code : `${code}: ${text(lang, key)}`;
+  };
+  return (
+    <details className="flow-technical">
+      <summary>{text(lang, "tech.title")}</summary>
+      <Dl
+        items={[
+          [text(lang, "tech.runId"), shown(details.runId)],
+          [text(lang, "tech.state"), details.state],
+          [text(lang, "tech.digest"), <code key="digest">{shown(details.deploymentDigest)}</code>],
+          [text(lang, "tech.correlation"), <code key="correlation">{shown(details.correlationId)}</code>],
+          [text(lang, "tech.trace"), <code key="trace">{shown(details.traceId)}</code>],
+          [text(lang, "tech.startedAt"), shown(details.startedAt)],
+          [text(lang, "tech.position"), shown(details.position)],
+          [text(lang, "tech.retryOf"), shown(details.retryOf)],
+          [text(lang, "tech.originRun"), shown(details.originRun)],
+          [text(lang, "tech.failedStep"), shown(details.failedStep)],
+          [text(lang, "tech.errorClass"), shown(details.errorClass)],
+          [text(lang, "tech.errorCode"), shown(details.errorCode)],
+          [text(lang, "tech.errorReason"), reason(details.errorReason)],
+          [text(lang, "tech.holdCause"), shown(details.holdCause)],
+          [text(lang, "tech.stuckReason"), shown(details.stuckReason)],
+        ]}
+      />
+      <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "tech.steps")}>
+        <table className={classes.table}>
+          <caption className={classes.srOnly}>{text(lang, "tech.steps")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{text(lang, "column.step")}</th>
+              <th scope="col">{text(lang, "tech.state")}</th>
+              <th scope="col">{text(lang, "tech.type")}</th>
+              <th scope="col">{text(lang, "tech.provider")}</th>
+              <th scope="col">{text(lang, "column.attempts")}</th>
+              <th scope="col">{text(lang, "tech.notSent")}</th>
+              <th scope="col">{text(lang, "tech.stepStarted")}</th>
+              <th scope="col">{text(lang, "tech.stepFinished")}</th>
+              <th scope="col">{text(lang, "column.duration")}</th>
+              <th scope="col">{text(lang, "tech.errorClass")}</th>
+              <th scope="col">{text(lang, "tech.errorCode")}</th>
+              <th scope="col">{text(lang, "tech.reason")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {details.steps.map((step) => (
+              <tr key={step.id}>
+                <td>{step.id}</td>
+                <td>{step.status}</td>
+                <td>{shown(step.type)}</td>
+                <td>{step.provider === null ? none : step.capability === null ? step.provider : `${step.provider}/${step.capability}`}</td>
+                <td>{String(step.attempts)}</td>
+                <td>{String(step.notSent)}</td>
+                <td>{shown(step.startedAt)}</td>
+                <td>{shown(step.finishedAt)}</td>
+                <td>{formatDuration(lang, step.durationS)}</td>
+                <td>{shown(step.errorClass)}</td>
+                <td>{shown(step.errorCode)}</td>
+                <td>{reason(step.errorReason)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+/** Who decided the run's approvals, how and with which comment (FLO-09-A1). */
+function Decisions({ lang, decisions }: { readonly lang: Language; readonly decisions: readonly Decision[] }) {
+  if (decisions.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="run-decisions">
+      <h3 id="run-decisions">{text(lang, "run.decisions")}</h3>
+      <ul className={classes.stack}>
+        {decisions.map((d, i) => (
+          <li key={`${d.step}:${d.name}:${i}`}>
+            <p>
+              {text(lang, "run.decision.by", { name: d.name, step: d.step, outcome: outcomeState(lang, d.outcome) })}
+              {d.decidedAt !== null && (
+                <>
+                  {" · "}
+                  <time dateTime={d.decidedAt}>{new Date(d.decidedAt).toLocaleString(lang)}</time>
+                </>
+              )}
+              {d.deputy !== null && <> {"· "}{text(lang, "run.decision.deputy", { name: d.deputy })}</>}
+            </p>
+            {d.comment !== null && <blockquote>{d.comment}</blockquote>}
+            {d.withheld && <p>{text(lang, "run.decision.withheld")}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Waiting approvals nobody can decide any more (FLO-30): named in plain words, never silent. */
+function UnreachableApprovals({ lang, items }: { readonly lang: Language; readonly items: readonly Unreachable[] }) {
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="run-unreachable">
+      <h3 id="run-unreachable">{text(lang, "run.unreachable")}</h3>
+      <Alert tone="warning">
+        <ul className={classes.stack}>
+          {items.map((u, i) => {
+            const named = [
+              ...u.roles.map((r) => text(lang, "run.unreachable.role", { name: r })),
+              ...u.groups.map((g) => text(lang, "run.unreachable.group", { name: g })),
+              ...(u.persons > 0 ? [text(lang, "run.unreachable.persons", { n: String(u.persons) })] : []),
+            ].join(", ");
+            return (
+              <li key={`${u.step}:${i}`}>
+                <p>{text(lang, "run.unreachable.what", { step: u.step, named })}</p>
+              </li>
+            );
+          })}
+        </ul>
+        <Message>{text(lang, "run.unreachable.todo")}</Message>
+      </Alert>
+    </section>
+  );
+}
+
+export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, details = readDetails }: RunPageProps) {
+  const [answer, setAnswer] = useState<RunAnswer | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const [technical, setTechnical] = useState<RunDetails | null>(null);
+  const pending = useRef(false);
+  const load = useCallback(() => {
+    setAnswer(null);
+    void read(runId).then(setAnswer);
+  }, [read, runId]);
+  useEffect(load, [load]);
+
+  // "Technische Angaben" only when flow-api says the person has them
+  // (flow-admin); the endpoint checks the role again and refuses everyone else.
+  const wanted = answer?.kind === "found" && answer.run.technical;
+  useEffect(() => {
+    setTechnical(null);
+    if (!wanted) {
+      return;
+    }
+    let current = true;
+    void details(runId).then((got) => {
+      if (current && got.kind === "found") {
+        setTechnical(got.details);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [details, runId, wanted, answer]);
+
+  const badge = useCallback(
+    (stepId: string): ReactNode | null => {
+      const found = answer?.kind === "found" ? answer.run.steps.find((s) => s.id === stepId) : undefined;
+      return found === undefined ? null : <StateBadge state={found.status} label={stepState(lang, found)} />;
+    },
+    [answer, lang],
+  );
+
+  const onAct = useCallback(
+    (action: Action, reason: string) => {
+      // One action at a time: a second press while one is under way sends nothing.
+      if (pending.current) {
+        return;
+      }
+      pending.current = true;
+      setBusy(true);
+      // A held run continues in place (FL-41); a failed one resumes as a new run.
+      const held = answer?.kind === "found" && answer.run.held && action === "resume";
+      void act(runId, held ? "continue" : action, csrf, reason).then((result) => {
+        pending.current = false;
+        setBusy(false);
+        if (result.kind === "refused") {
+          setOutcome({ kind: "refused", code: result.code });
+        } else if (action === "resume" && !held) {
+          setOutcome({ kind: "resumed", runId: result.runId });
+        } else {
+          setOutcome(null);
+          load();
+        }
+      });
+    },
+    [act, answer, csrf, load, runId],
+  );
+
+  if (answer === null || answer.kind === "signed-out") {
+    return <Loading lang={lang} />;
+  }
+  if (answer.kind === "hidden") {
+    return <StatePage lang={lang} lines={[text(lang, "run.notFound")]} />;
+  }
+  if (answer.kind === "unreachable") {
+    return (
+      <Alert tone="error">
+        <Message>{text(lang, "unreachable.text")}</Message>
+        <button type="button" className={classes.btn} onClick={load}>
+          {text(lang, "unreachable.retry")}
+        </button>
+      </Alert>
+    );
+  }
+  const run = answer.run;
+  const problem = runProblem(lang, run);
+  return (
+    <div>
+      <Dl
+        items={[
+          [text(lang, "run.workflow"), run.workflowTitle ?? run.workflow],
+          [text(lang, "run.versionLabel"), run.version === null ? text(lang, "run.none") : text(lang, "run.version", { version: run.version })],
+          [text(lang, "run.state"), <StateBadge key="state" state={run.state} label={runState(lang, run)} />],
+          [text(lang, "run.origin"), origin(lang, run)],
+          [text(lang, "run.identity"), who(lang, run.identity)],
+          [text(lang, "run.startedAt"), run.startedAt === null ? text(lang, "run.none") : new Date(run.startedAt).toLocaleString(lang)],
+        ]}
+      />
+      {problem !== null && <ErrorBlock lang={lang} parts={problem} />}
+      {outcome?.kind === "refused" && (
+        <ErrorBlock
+          lang={lang}
+          parts={{
+            what: text(lang, "action.refused"),
+            consequence: text(lang, "consequence.notExecuted"),
+            todo: text(lang, "action.reload"),
+            reference: outcome.code,
+          }}
+        />
+      )}
+      {outcome?.kind === "resumed" ? (
+        <div>
+          <Alert tone="success">
+            <Message>{text(lang, "action.resumed")}</Message>
+          </Alert>
+          {outcome.runId !== null && (
+            <p>
+              <a href={`/runs/${outcome.runId}`}>{text(lang, "action.newRun")}</a>
+            </p>
+          )}
+        </div>
+      ) : (
+        <Actions lang={lang} run={run} busy={busy} onAct={onAct} />
+      )}
+      {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} />}
+      <UnreachableApprovals lang={lang} items={run.unreachable ?? []} />
+      <Steps lang={lang} steps={run.steps} />
+      <Decisions lang={lang} decisions={run.decisions ?? []} />
+      <Payload lang={lang} run={run} />
+      {technical !== null && <TechnicalDetails lang={lang} details={technical} />}
+    </div>
+  );
+}

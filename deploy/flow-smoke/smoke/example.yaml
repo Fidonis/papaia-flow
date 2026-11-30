@@ -1,0 +1,26 @@
+# The example workflow of the smoke test (FLO-20-A1): a person's webhook
+# starts it, one local step, the approval of a second person, done. It lives
+# in the check folder, calls no outside address and acts as the caller.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: smoke-example
+  folder: pruefordner
+  title: Beispielablauf des Rauchtests
+spec:
+  data_class: internal
+  run_as: {mode: caller}
+  triggers:
+    - id: call
+      type: webhook@1
+  steps:
+    - id: mark
+      type: set@1
+      values: {checked: true}
+    - id: release
+      type: approval@1
+      assignees: {groups: [/flow-check]}
+      outcomes: [approved, rejected]
+    - id: done
+      type: end@1
+      outcome: succeeded

@@ -1,0 +1,26 @@
+[project]
+name = "papaia-flow-definition"
+version = "0.1.0"
+description = "papaia Flow workflow definition format v1beta1: strict YAML, JSON Schema, CEL checks, digests."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Fidonis GmbH and contributors" }]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+dependencies = [
+    "PyYAML>=6.0.3,<7",
+    "jsonschema>=4.25,<5",
+    "cel-expr-python==0.1.4",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/papaia_flow_definition"]

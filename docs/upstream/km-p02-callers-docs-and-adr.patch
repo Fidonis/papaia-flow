@@ -1,0 +1,144 @@
+diff --git a/README.md b/README.md
+index e574008..0681e69 100644
+--- a/README.md
++++ b/README.md
+@@ -171,6 +171,10 @@ Rules the server applies:
+   `chat_menu`, `static_credentials`, `model` — they are stripped from
+   `describe_source`, the REST API and the admin map view, and they never
+   feed the routing text, the topic index or `list_topics`.
++- Consumers, including workflow steps, get the `handling` label and
++  nothing else of the governance data. A consumer that needs a
++  record-of-processing reference or the data subjects reads them from the
++  operator's governance file, not from the map.
+ 
+ ## Abstentions and the no-harm contract
+ 
+@@ -188,15 +192,29 @@ broader searching.
+ ## Integrating other assistants
+ 
+ Any MCP client or server — a team assistant, a bot, a workflow engine — can
+-use the map **with the identity of its user**, never with a service account:
+-the map must not become a way around role trimming.
++use the map with the identity of its user or with a per-workflow service
++principal ([ADR 0001](docs/adr/0001-persons-and-per-workflow-service-principals.md)).
++The map must not become a way around role trimming, so the rule is:
+ 
+-1. **Identity.** Either exchange the user's token for one with this server's
++> Never a shared or broad-role service account. Per-workflow service
++> principals with owner-approved narrow roles are allowed, declared as
++> caller type `service`.
++
++| Caller type | Who | Conditions |
++|---|---|---|
++| `person` | A user, through a client acting for them | Token exchanged for this server's audience; client listed in `OIDC_ALLOWED_AZP` |
++| `service` | One workflow, through its own client | One principal per workflow; each role approved by the owner of every source it opens; no role from the broad-role list; trimmed exactly like a person, `on_denied: acknowledge` acts as `hidden` |
++
++A shared account (one client for many workflows, a platform client itself,
++a token with admin roles) is refused. Until the server enforces the
++`service` conditions (see the ADR), grant map access to persons only.
++
++1. **Identity.** Exchange the user's token for one with this server's
+    audience (OAuth 2.0 Token Exchange, RFC 8693 — in Keycloak: enable token
+    exchange on the calling client and grant it the `mcp-knowledge-map`
+-   audience), or list the calling resource server's audience in
+-   `OIDC_AUDIENCE` (comma-separated) so its users' tokens are accepted here.
+-   `OIDC_ALLOWED_AZP` restricts tokens to named clients.
++   audience) and list the calling client in `OIDC_ALLOWED_AZP`. The server
++   accepts exactly one audience and refuses to start without a client
++   allowlist.
+ 2. **Surface.** MCP at `MCP_PATH`, or REST with the same bearer:
+ 
+    | Method | Path | Body |
+diff --git a/docs/adr/0001-persons-and-per-workflow-service-principals.md b/docs/adr/0001-persons-and-per-workflow-service-principals.md
+new file mode 100644
+index 0000000..6c630cb
+--- /dev/null
++++ b/docs/adr/0001-persons-and-per-workflow-service-principals.md
+@@ -0,0 +1,87 @@
++---
++status: proposed
++date: 2026-11-18
++decision-makers: papaia-knowledge-map maintainers
++consulted: papaia Flow maintainers
++---
++
++# Callers: persons and per-workflow service principals, never shared accounts
++
++## Context and problem statement
++
++The README allowed one kind of caller: a person, "never with a service
++account". A workflow that waits for an event or a deadline has no person
++behind it at run time. It runs as its own service principal and still needs
++to ask the map where knowledge lives. A blanket ban pushes such workflows to
++borrow a person's token or to use a shared account, and both are worse.
++
++The risk the ban guarded against is real: a service account with broad
++roles, shared by many workflows, would see more than any single person and
++turn the map into a way around role trimming.
++
++## Decision drivers
++
++- Role trimming must hold for every caller, with no exception.
++- A workflow must see no more than the people who approved its roles.
++- Telemetry and refinement must tell people and workflows apart.
++
++## Considered options
++
++1. Keep the ban: persons only.
++2. Allow per-workflow service principals under fixed conditions.
++3. Allow service accounts in general.
++
++## Decision outcome
++
++Chosen option 2. The rule is:
++
++> Never a shared or broad-role service account. Per-workflow service
++> principals with owner-approved narrow roles are allowed, declared as
++> caller type `service`.
++
++A token is a `service` caller only when all of these hold:
++
++- it carries the service marker role;
++- its issuer and its client (`azp`) are on the allowlist;
++- it carries a context assertion that binds it to one workflow.
++
++The server refuses with 403:
++
++- a platform client acting for many workflows;
++- a token without a workflow binding;
++- a token with an admin role or a role from the broad-role list.
++
++For an accepted `service` caller:
++
++- trimming is identical to a person with the same roles;
++- `on_denied: acknowledge` acts as `hidden`;
++- answers carry the principal's id as provenance;
++- telemetry records the caller type, and refinement reports both groups
++  separately.
++
++Only the owner of a source grants a service principal a role that opens
++that source. The management service reports a service principal that
++reaches a confidential source as a blocking finding.
++
++### Consequences
++
++- Good, because waiting workflows can use the map without borrowing a
++  person's identity.
++- Good, because every condition is checked by the server, not by
++  convention.
++- Bad, because the server needs a second caller type and the related
++  checks before the rule can be used.
++- Neutral, because person callers see no change.
++
++### Confirmation
++
++Tests for: acceptance with all conditions; one refusal per missing
++condition; identical result sets for a person and a service caller with the
++same roles; `acknowledge` hidden for `service`; broad role refused;
++provenance in answers; caller type in telemetry. Until these tests pass, the
++README tells operators to grant map access to persons only.
++
++## More information
++
++Depends on the token profile (exactly one audience, mandatory client
++allowlist).

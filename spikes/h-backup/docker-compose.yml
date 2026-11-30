@@ -1,0 +1,72 @@
+# Spike (h) prototype: flow-db, control and two workers are frozen together;
+# the trigger provider (feeder) and the SQL target are not.
+name: flow-spike-h
+
+x-spike: &spike
+  build: .
+  image: flow-spike-h:dev
+  restart: "no"
+
+services:
+  flow-db:
+    image: postgres:18.3
+    environment:
+      POSTGRES_PASSWORD: spike
+      POSTGRES_DB: flow
+    ports: ["127.0.0.1:56701:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d flow"]
+      interval: 2s
+      retries: 30
+
+  target:
+    image: postgres:18.3
+    environment:
+      POSTGRES_PASSWORD: spike
+      POSTGRES_DB: target
+    ports: ["127.0.0.1:56702:5432"]
+    volumes: ["./target-init:/docker-entrypoint-initdb.d:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d target"]
+      interval: 2s
+      retries: 30
+
+  control:
+    <<: *spike
+    command: ["python", "-m", "spike_h.control"]
+    environment:
+      FLOW_DSN: postgresql://postgres:spike@flow-db:5432/flow
+    ports: ["127.0.0.1:56780:8080"]
+    depends_on:
+      flow-db: {condition: service_healthy}
+
+  worker-1: &worker
+    <<: *spike
+    command: ["python", "-m", "spike_h.worker"]
+    environment:
+      TARGET_DSN: postgresql://postgres:spike@target:5432/target
+      ACTION_SECONDS: ${ACTION_SECONDS:-2}
+      STEP_DEADLINE: ${STEP_DEADLINE:-60}
+      WORKER_NAME: worker-1
+    depends_on:
+      control: {condition: service_started}
+      target: {condition: service_healthy}
+
+  worker-2:
+    <<: *worker
+    environment:
+      TARGET_DSN: postgresql://postgres:spike@target:5432/target
+      ACTION_SECONDS: ${ACTION_SECONDS:-2}
+      STEP_DEADLINE: ${STEP_DEADLINE:-60}
+      WORKER_NAME: worker-2
+
+  feeder:
+    <<: *spike
+    command: ["python", "-m", "spike_h.feeder"]
+    environment:
+      RATE: ${RATE:-4}
+      SUBJECT_TTL: ${SUBJECT_TTL:-600}
+      RUN_ID: ${RUN_ID:-run}
+    volumes: ["./out:/out"]
+    depends_on:
+      control: {condition: service_started}

@@ -1,0 +1,27 @@
+{
+  "body": {
+    "code": "step_up_required",
+    "correlation_id": "<correlation-id>",
+    "detail": "sign in again; at most 300 s ago",
+    "max_age": 300,
+    "module_code": "FLOW-ME-STEP-UP-REQUIRED",
+    "status": 403
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "body": {
+      "delegate": "P-xaver",
+      "folder": "/sales",
+      "until": "<today+14>"
+    },
+    "headers": {
+      "idempotency-key": "golden-create"
+    },
+    "method": "POST",
+    "path": "/api/v1/me/settings/deputies/items"
+  },
+  "status": 403
+}

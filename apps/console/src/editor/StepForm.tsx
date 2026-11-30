@@ -1,0 +1,742 @@
+// The settings of one step as a form (pattern 2) generated from the block's
+// schema, with the check's messages at their fields; and the problem list
+// below the canvas (pattern 8, parts 1 and 2). Required fields stand in the
+// standard view, the others behind "Erweitert". Values of the trigger come in
+// with the value picker and show their example in a preview (FLO-05-A5); a
+// timed trigger has the schedule form (FLO-05-A6). Findings of the editor's
+// own check have no correlation id: no request was made.
+
+import { classes, type Language } from "@papaia/kit";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { text } from "../i18n";
+import { validationMessage } from "../i18n/validation";
+import { preview, takesValues, type Field, type Problem, type Source, type Value } from "./form";
+import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
+import { loadStudioApps, type StudioApps } from "./studioApps";
+
+const TITLE_MAX = 200;
+const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
+const PAIR_NAME = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
+const DURATION = /^([1-9][0-9]{0,5})(m|h|d|bd)$/;
+const UNITS = ["m", "h", "d", "bd"] as const;
+// A value taken whole from the trigger or a step with the value picker.
+const WHOLE = /^\$\{[^}]{1,500}\}$/;
+// Fields the schedule form sets instead of the generated ones.
+const SCHEDULE_FIELDS = new Set(["cron", "timezone"]);
+
+export interface StepFormProps {
+  readonly lang: Language;
+  readonly step: string;
+  readonly title: string;
+  readonly fields: readonly Field[];
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly problems: readonly Problem[];
+  /** Field that gets the focus when the form opens; null for the name. */
+  readonly focus: string | null;
+  /** Values of the trigger the value picker offers. */
+  readonly sources?: readonly Source[];
+  /** The block is the schedule trigger: its rule is set with the schedule form. */
+  readonly schedule?: boolean;
+  /** The connection of the step and those the person may choose; null when the step names none. */
+  readonly connection?: { readonly options: readonly string[]; readonly value: string } | null;
+  /** The apps of the block "Studio-App" the person may use (FLO-37-A6); asked only when the block has the field. */
+  readonly studioApps?: () => Promise<StudioApps>;
+  readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string) => void;
+  readonly onCancel: () => void;
+}
+
+type Draft = Record<string, string | boolean>;
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+type PrincipalKind = "persons" | "groups" | "roles";
+const PRINCIPAL_KINDS: readonly PrincipalKind[] = ["persons", "groups", "roles"];
+/** The roles of Flow an approval can name (FL-16, FLO-30); a group is a group of the directory. */
+const FLOW_ROLES = ["flow-member", "flow-author", "flow-reviewer", "flow-admin"] as const;
+
+function isFlowRole(name: string): name is (typeof FLOW_ROLES)[number] {
+  return FLOW_ROLES.some((r) => r === name);
+}
+
+function isPrincipalKind(kind: string | undefined): kind is PrincipalKind {
+  return PRINCIPAL_KINDS.some((k) => k === kind);
+}
+
+function principal(stored: unknown): { kind: PrincipalKind; name: string } | null {
+  if (!isRecord(stored)) {
+    return null;
+  }
+  const keys = Object.keys(stored);
+  const kind = keys[0];
+  const list = kind === undefined ? undefined : stored[kind];
+  if (keys.length !== 1 || !isPrincipalKind(kind) || !Array.isArray(list) || list.length !== 1 || typeof list[0] !== "string") {
+    return null;
+  }
+  return { kind, name: list[0] };
+}
+
+/** The app of the block "Studio-App" as the step keeps it: `{app_ref}`. */
+function studioApp(stored: unknown): string | null {
+  if (!isRecord(stored) || Object.keys(stored).length !== 1 || typeof stored.app_ref !== "string") {
+    return null;
+  }
+  return stored.app_ref;
+}
+
+function pairsText(stored: unknown): string | null {
+  if (!isRecord(stored)) {
+    return null;
+  }
+  const lines: string[] = [];
+  for (const [name, value] of Object.entries(stored)) {
+    if (!["string", "number", "boolean"].includes(typeof value)) {
+      return null;
+    }
+    lines.push(`${name} = ${String(value)}`);
+  }
+  return lines.join("\n");
+}
+
+/** Whether the standard view can show and edit the stored value of a field. */
+function shown(field: Field, stored: unknown): boolean {
+  if (stored === undefined) {
+    return true;
+  }
+  switch (field.kind) {
+    case "boolean":
+      return typeof stored === "boolean";
+    case "number":
+    case "integer":
+      return typeof stored === "number" || (typeof stored === "string" && WHOLE.test(stored));
+    case "choice":
+    case "reference":
+      return typeof stored === "string";
+    case "text":
+      return typeof stored === "string" || typeof stored === "number";
+    case "list":
+      return Array.isArray(stored) && stored.every((v) => typeof v === "string" && !v.includes(","));
+    case "principals":
+      return principal(stored) !== null;
+    case "pairs":
+      return pairsText(stored) !== null;
+    case "duration":
+      return typeof stored === "string" && DURATION.test(stored);
+    case "studio_app":
+      return studioApp(stored) !== null;
+  }
+}
+
+function display(stored: unknown): string {
+  if (typeof stored === "string") {
+    return stored;
+  }
+  try {
+    return JSON.stringify(stored) ?? String(stored);
+  } catch {
+    return String(stored);
+  }
+}
+
+function initial(fields: readonly Field[], values: Readonly<Record<string, unknown>>): Draft {
+  const out: Draft = {};
+  for (const field of fields) {
+    const value = values[field.name];
+    const key = field.name;
+    if (!shown(field, value)) {
+      out[key] = "";
+      continue;
+    }
+    switch (field.kind) {
+      case "boolean":
+        out[key] = value === true;
+        break;
+      case "list":
+        out[key] = Array.isArray(value) ? value.join(", ") : "";
+        break;
+      case "principals": {
+        const found = principal(value);
+        out[key] = found?.name ?? "";
+        out[`${key}:kind`] = found?.kind ?? "persons";
+        break;
+      }
+      case "pairs":
+        out[key] = pairsText(value) ?? "";
+        break;
+      case "studio_app":
+        out[key] = studioApp(value) ?? "";
+        break;
+      case "duration": {
+        const [, amount = "", unit = "h"] = typeof value === "string" ? (DURATION.exec(value) ?? []) : [];
+        out[key] = amount;
+        out[`${key}:unit`] = unit;
+        break;
+      }
+      default:
+        out[key] = typeof value === "string" || typeof value === "number" ? String(value) : "";
+    }
+  }
+  return out;
+}
+
+function parsePairs(raw: string): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const line of raw.split("\n")) {
+    if (line.trim() === "") {
+      continue;
+    }
+    const at = line.indexOf("=");
+    const name = at < 0 ? "" : line.slice(0, at).trim();
+    if (!PAIR_NAME.test(name) || name in out) {
+      return null;
+    }
+    out[name] = line.slice(at + 1).trim();
+  }
+  return out;
+}
+
+function localError(field: Field, draft: Draft, lang: Language): string | null {
+  const raw = draft[field.name];
+  if (typeof raw !== "string" || raw.trim() === "") {
+    return null;
+  }
+  switch (field.kind) {
+    case "number":
+    case "integer": {
+      if (WHOLE.test(raw)) {
+        return null;
+      }
+      const value = Number(raw);
+      if (!Number.isFinite(value) || (field.kind === "integer" && !Number.isInteger(value))) {
+        return text(lang, "editor.numberInvalid");
+      }
+      if ((field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max)) {
+        return text(lang, "editor.numberRange", { min: String(field.min ?? "…"), max: String(field.max ?? "…") });
+      }
+      return null;
+    }
+    case "principals":
+      return SUBJECT.test(raw.trim()) ? null : text(lang, "editor.principalInvalid");
+    case "pairs":
+      return parsePairs(raw) === null ? text(lang, "editor.pairsInvalid") : null;
+    case "duration":
+      return DURATION.test(`${raw.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`) ? null : text(lang, "editor.durationInvalid");
+    default:
+      return null;
+  }
+}
+
+function valueOf(field: Field, draft: Draft, stored: unknown): Value {
+  const raw = draft[field.name];
+  if (typeof raw === "boolean") {
+    return raw;
+  }
+  const typed = raw ?? "";
+  if (typeof stored === "number" && typed === String(stored)) {
+    return stored; // an untouched number keeps its type, also in a text field
+  }
+  switch (field.kind) {
+    case "number":
+    case "integer":
+      return typed.trim() === "" ? "" : WHOLE.test(typed) ? typed : Number(typed);
+    case "list":
+      return typed
+        .split(",")
+        .map((v) => v.trim())
+        .filter((v) => v !== "");
+    case "principals":
+      return typed.trim() === "" ? "" : { [String(draft[`${field.name}:kind`] ?? "persons")]: [typed.trim()] };
+    case "pairs":
+      return parsePairs(typed) ?? {};
+    case "duration":
+      return typed.trim() === "" ? "" : `${typed.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`;
+    case "studio_app":
+      return typed === "" ? "" : { app_ref: typed };
+    default:
+      return typed;
+  }
+}
+
+function weekdayName(day: number, lang: Language): string {
+  // 23 November 2026 is a Monday.
+  return new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2026, 10, 22 + day));
+}
+
+function ScheduleFields(props: {
+  readonly lang: Language;
+  readonly id: string;
+  readonly answers: ScheduleAnswers | null;
+  readonly kept: string;
+  readonly error: string | null;
+  readonly onChange: (answers: ScheduleAnswers) => void;
+}): ReactElement {
+  const { lang, id, answers } = props;
+  const current: ScheduleAnswers = answers ?? { repeat: "weekdays", time: "08:00", timezone: defaultZone() };
+  const set = (change: Partial<ScheduleAnswers>) => props.onChange({ ...current, ...change });
+  return (
+    <fieldset className={classes.field}>
+      <legend>{text(lang, "editor.schedule")}</legend>
+      {answers === null && props.kept !== "" && <p>{text(lang, "editor.scheduleKept", { rule: props.kept })}</p>}
+      <div className={classes.field}>
+        <label htmlFor={`${id}-repeat`}>{text(lang, "editor.schedule.repeat")}</label>
+        <select
+          id={`${id}-repeat`}
+          value={answers === null ? "" : answers.repeat}
+          onChange={(e) => {
+            const repeat = e.target.value as Repeat;
+            set({ repeat, ...(repeat === "weekly" ? { weekday: current.weekday ?? 1 } : {}), ...(repeat === "monthly" ? { day: current.day ?? 1 } : {}) });
+          }}
+        >
+          {answers === null && <option value="">{text(lang, "editor.choose")}</option>}
+          {REPEATS.map((r) => (
+            <option key={r} value={r}>
+              {text(lang, `editor.schedule.${r}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {answers?.repeat === "weekly" && (
+        <div className={classes.field}>
+          <label htmlFor={`${id}-weekday`}>{text(lang, "editor.schedule.weekday")}</label>
+          <select id={`${id}-weekday`} value={String(answers.weekday ?? 1)} onChange={(e) => set({ weekday: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+              <option key={d} value={String(d)}>
+                {weekdayName(d, lang)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {answers?.repeat === "monthly" && (
+        <div className={classes.field}>
+          <label htmlFor={`${id}-day`}>{text(lang, "editor.schedule.day")}</label>
+          <select id={`${id}-day`} value={String(answers.day ?? 1)} onChange={(e) => set({ day: Number(e.target.value) })}>
+            {Array.from({ length: MONTH_DAY_MAX }, (_, i) => i + 1).map((d) => (
+              <option key={d} value={String(d)}>
+                {`${d}.`}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {answers !== null && (
+        <>
+          <div className={classes.field}>
+            <label htmlFor={`${id}-time`}>{text(lang, "editor.schedule.time")}</label>
+            <input id={`${id}-time`} type="time" value={answers.time} onChange={(e) => set({ time: e.target.value })} />
+          </div>
+          <div className={classes.field}>
+            <label htmlFor={`${id}-zone`}>{text(lang, "editor.schedule.timezone")}</label>
+            <input
+              id={`${id}-zone`}
+              type="text"
+              maxLength={64}
+              value={answers.timezone}
+              aria-describedby={`${id}-zone-help${props.error === null ? "" : ` ${id}-schedule-error`}`}
+              aria-invalid={props.error === null ? undefined : "true"}
+              onChange={(e) => set({ timezone: e.target.value.trim() })}
+            />
+            <p id={`${id}-zone-help`}>{text(lang, "editor.schedule.timezoneHelp")}</p>
+          </div>
+        </>
+      )}
+      {props.error !== null && (
+        <p id={`${id}-schedule-error`} className={classes.fieldError}>
+          {props.error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function Picker(props: {
+  readonly lang: Language;
+  readonly field: string;
+  readonly sources: readonly Source[];
+  readonly onPick: (source: Source) => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { lang, sources } = props;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector<HTMLButtonElement>("button")?.focus(), []);
+  return (
+    <div ref={box} role="group" aria-label={text(lang, "editor.picker.title", { field: props.field })} className="flow-editor-picker">
+      {sources.length === 0 ? (
+        <p>{text(lang, "editor.picker.none")}</p>
+      ) : (
+        <ul>
+          {sources.map((s) => (
+            <li key={s.reference}>
+              <button type="button" className={classes.btn} onClick={() => props.onPick(s)}>
+                {text(lang, "editor.picker.item", { label: s.label, sample: s.sample })}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className={classes.btn} onClick={props.onClose}>
+        {text(lang, "editor.close")}
+      </button>
+    </div>
+  );
+}
+
+export function StepForm(props: StepFormProps): ReactElement {
+  const { lang } = props;
+  const sources = props.sources ?? [];
+  const fields = props.schedule ? props.fields.filter((f) => !SCHEDULE_FIELDS.has(f.name)) : props.fields;
+  const id = useId();
+  const [title, setTitle] = useState(props.title);
+  const [values, setValues] = useState(() => initial(fields, props.values));
+  const [checked, setChecked] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
+  const [schedule, setSchedule] = useState<ScheduleAnswers | null>(() =>
+    props.schedule ? (fromConfig(props.values) ?? (props.values.cron === undefined ? { repeat: "weekdays", time: "08:00", timezone: defaultZone() } : null)) : null,
+  );
+  const [connection, setConnection] = useState(props.connection?.value ?? "");
+  // The apps of the block "Studio-App", asked once when the form has the field.
+  const [apps, setApps] = useState<StudioApps | null>(null);
+  const asksApps = fields.some((f) => f.kind === "studio_app");
+  const askApps = props.studioApps;
+  useEffect(() => {
+    if (!asksApps) {
+      return;
+    }
+    let open = true;
+    void (askApps ?? (() => loadStudioApps(fetch, lang)))().then((found) => {
+      if (open) {
+        setApps(found);
+      }
+    });
+    return () => {
+      open = false;
+    };
+  }, [asksApps, askApps, lang]);
+  // Fields whose stored value the form cannot show (an expression in a box or a
+  // number field, a list or object) are shown read-only and left as they are.
+  const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
+  const box = useRef<HTMLFormElement>(null);
+  const advancedFocus = props.focus !== null && fields.some((f) => f.name === props.focus && !f.required);
+  useEffect(() => {
+    const name = props.focus === null ? `${id}-title` : `${id}-f-${props.focus}`;
+    box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`)?.focus();
+  }, [id, props.focus]);
+
+  const local = (field: Field): string | null => (kept(field) ? null : localError(field, values, lang));
+  const scheduleError = (): string | null => {
+    if (!props.schedule || schedule === null) {
+      return null;
+    }
+    const found = problemOf(schedule);
+    return found === null ? null : text(lang, `editor.schedule.invalid.${found}`);
+  };
+  const errorOf = (field: Field): string | null => {
+    const own = checked ? local(field) : null;
+    if (own !== null) {
+      return own;
+    }
+    const found = props.problems.find((p) => p.field === field.name);
+    return found === null || found === undefined ? null : validationMessage(lang, found.code, found.values).what;
+  };
+
+  // Locked (standalone) an app stored before, for example by an import, can
+  // only be removed: the release check refuses it there (FLOW-REL-STUDIO-NOT-CONFIGURED).
+  const removable = (field: Field) => apps?.state === "locked" && studioApp(props.values[field.name]) !== null;
+
+  const apply = (event: FormEvent) => {
+    event.preventDefault();
+    setChecked(true);
+    if (fields.some((f) => local(f) !== null) || scheduleError() !== null) {
+      return;
+    }
+    const out: Record<string, Value> = {};
+    for (const field of fields) {
+      const stored = props.values[field.name];
+      if (kept(field) || (values[field.name] === false && stored === undefined)) {
+        continue; // left as stored; an unticked box the step never had stays unset
+      }
+      if (field.kind === "studio_app" && apps?.state !== "ready" && !(removable(field) && values[field.name] === "")) {
+        continue; // locked or Studio not reachable: the app stays as stored unless removed
+      }
+      out[field.name] = valueOf(field, values, stored);
+    }
+    if (props.schedule && schedule !== null) {
+      Object.assign(out, toConfig(schedule));
+    }
+    props.onApply(title.trim(), out, connection);
+  };
+
+  const pick = (field: Field, source: Source) => {
+    const current = values[field.name];
+    const before = typeof current === "string" ? current : "";
+    const next = field.kind !== "text" || before.trim() === "" ? source.reference : `${before.trimEnd()} ${source.reference}`;
+    setValues((old) => ({ ...old, [field.name]: next }));
+    setPicking(null);
+    box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(`${id}-f-${field.name}`)}"]`)?.focus();
+  };
+
+  const render = (field: Field): ReactNode => {
+    const fieldId = `${id}-f-${field.name}`;
+    const error = errorOf(field);
+    const value = values[field.name];
+    const typed = typeof value === "string" ? value : "";
+    const numeric = field.kind === "number" || field.kind === "integer";
+    const withPicker = !kept(field) && (field.kind === "text" || field.kind === "reference" || numeric);
+    const picked = numeric && WHOLE.test(typed);
+    const shownPreview = withPicker && takesValues(typed);
+    const described = [
+      kept(field) ? `${fieldId}-kept` : null,
+      field.kind === "studio_app" && !kept(field) ? `${fieldId}-lock` : null,
+      field.help === "" ? null : `${fieldId}-help`,
+      shownPreview ? `${fieldId}-preview` : null,
+      error === null ? null : `${fieldId}-error`,
+    ]
+      .filter((x) => x !== null)
+      .join(" ");
+    const common = {
+      id: fieldId,
+      "aria-invalid": error === null ? undefined : ("true" as const),
+      "aria-describedby": described === "" ? undefined : described,
+      required: field.required,
+      "aria-required": field.required ? ("true" as const) : undefined,
+    };
+    const set = (name: string, next: string | boolean) => setValues((old) => ({ ...old, [name]: next }));
+    const source = sources.find((s) => s.reference === typed);
+    let control: ReactNode;
+    if (kept(field)) {
+      control = <input {...common} type="text" readOnly value={display(props.values[field.name])} />;
+    } else if (field.kind === "boolean") {
+      control = <input {...common} type="checkbox" checked={value === true} onChange={(e) => set(field.name, e.target.checked)} />;
+    } else if (field.kind === "choice") {
+      control = (
+        <select {...common} value={typed} onChange={(e) => set(field.name, e.target.value)}>
+          <option value="">{text(lang, "editor.choose")}</option>
+          {field.options?.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      );
+    } else if (field.kind === "reference" || picked) {
+      control = <input {...common} type="text" readOnly value={typed === "" ? "" : (source?.label ?? typed)} placeholder={text(lang, "editor.picker.empty")} />;
+    } else if (field.kind === "pairs") {
+      control = <textarea {...common} rows={4} maxLength={4000} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
+    } else if (field.kind === "principals") {
+      control = (
+        <>
+          <select
+            id={`${fieldId}-kind`}
+            aria-label={text(lang, "editor.principalKind", { field: field.label })}
+            value={String(values[`${field.name}:kind`] ?? "persons")}
+            onChange={(e) => set(`${field.name}:kind`, e.target.value)}
+          >
+            <option value="persons">{text(lang, "editor.principal.person")}</option>
+            <option value="groups">{text(lang, "editor.principal.group")}</option>
+            <option value="roles">{text(lang, "editor.principal.role")}</option>
+          </select>
+          {values[`${field.name}:kind`] === "roles" ? (
+            // A role is one of the installation's roles, never free text (FLO-30).
+            <select {...common} value={typed} onChange={(e) => set(field.name, e.target.value)}>
+              <option value="">{text(lang, "editor.choose")}</option>
+              {FLOW_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {text(lang, `editor.role.${r}`)}
+                </option>
+              ))}
+              {typed !== "" && !isFlowRole(typed) && (
+                // A role stored before stays visible; flow-api names it unknown.
+                <option value={typed}>{typed}</option>
+              )}
+            </select>
+          ) : (
+            <input {...common} type="text" maxLength={128} value={typed} onChange={(e) => set(field.name, e.target.value)} />
+          )}
+        </>
+      );
+    } else if (field.kind === "studio_app") {
+      const offered = apps?.state === "ready" ? apps.apps : [];
+      // An app already chosen stays visible, also when Studio no longer offers it.
+      // Locked, the app stored before stays a choice after "Keine Studio-App" was picked.
+      const shownRef = typed !== "" ? typed : removable(field) ? (studioApp(props.values[field.name]) ?? "") : "";
+      const shownApps = shownRef === "" || offered.some((a) => a.app_ref === shownRef) ? offered : [...offered, { app_ref: shownRef, name: shownRef, description: "" }];
+      const state = apps === null ? text(lang, "editor.studioApp.loading") : apps.state === "locked" ? text(lang, "editor.studioApp.locked", { reason: apps.reason }) : apps.state === "unavailable" ? apps.reason : text(lang, "editor.studioApp.ready", { count: String(offered.length) });
+      control = (
+        <>
+          <select {...common} disabled={apps?.state !== "ready" && !removable(field)} value={typed} onChange={(e) => set(field.name, e.target.value)}>
+            <option value="">{text(lang, "editor.studioApp.none")}</option>
+            {shownApps.map((a) => (
+              <option key={a.app_ref} value={a.app_ref}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <p id={`${fieldId}-lock`} role="status">
+            {state}
+          </p>
+        </>
+      );
+    } else if (field.kind === "duration") {
+      control = (
+        <>
+          <input {...common} type="text" inputMode="numeric" maxLength={6} value={typed} onChange={(e) => set(field.name, e.target.value)} />
+          <select
+            id={`${fieldId}-unit`}
+            aria-label={text(lang, "editor.durationUnit", { field: field.label })}
+            value={String(values[`${field.name}:unit`] ?? "h")}
+            onChange={(e) => set(`${field.name}:unit`, e.target.value)}
+          >
+            {UNITS.map((u) => (
+              <option key={u} value={u}>
+                {text(lang, `editor.unit.${u}`)}
+              </option>
+            ))}
+          </select>
+        </>
+      );
+    } else {
+      control = (
+        <input
+          {...common}
+          type="text"
+          inputMode={field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined}
+          maxLength={field.maxLength ?? 2000}
+          value={typed}
+          onChange={(e) => set(field.name, e.target.value)}
+        />
+      );
+    }
+    return (
+      <div key={field.name} className={classes.field}>
+        <label htmlFor={fieldId}>{field.label}</label>
+        {field.required && <span className="flow-editor-required">{text(lang, "editor.required")}</span>}
+        {control}
+        {withPicker && (
+          <button
+            type="button"
+            className={classes.btn}
+            aria-expanded={picking === field.name}
+            onClick={() => setPicking(picking === field.name ? null : field.name)}
+          >
+            {text(lang, field.kind === "text" ? "editor.picker.insert" : "editor.picker.choose", { field: field.label })}
+          </button>
+        )}
+        {picked && (
+          <button type="button" className={classes.btn} onClick={() => set(field.name, "")}>
+            {text(lang, "editor.picker.own", { field: field.label })}
+          </button>
+        )}
+        {picking === field.name && (
+          <Picker lang={lang} field={field.label} sources={sources} onPick={(s) => pick(field, s)} onClose={() => setPicking(null)} />
+        )}
+        {kept(field) && <p id={`${fieldId}-kept`}>{text(lang, "editor.keptValue")}</p>}
+        {field.help !== "" && <p id={`${fieldId}-help`}>{field.help}</p>}
+        {shownPreview && (
+          <p id={`${fieldId}-preview`} className="flow-editor-preview">
+            {text(lang, "editor.preview", { value: preview(typed, sources) })}
+          </p>
+        )}
+        {error !== null && (
+          <p id={`${fieldId}-error`} className={classes.fieldError}>
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const required = fields.filter((f) => f.required);
+  const optional = fields.filter((f) => !f.required);
+  const label = text(lang, "editor.settingsTitle", { step: props.step });
+  return (
+    <form ref={box} className="flow-editor-panel" aria-label={label} onSubmit={apply} noValidate>
+      <div className={classes.field}>
+        <label htmlFor={`${id}-title`}>{text(lang, "editor.stepTitle")}</label>
+        <input id={`${id}-title`} type="text" maxLength={TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      {props.connection !== undefined && props.connection !== null && (
+        <div className={classes.field}>
+          <label htmlFor={`${id}-connection`}>{text(lang, "editor.connection")}</label>
+          <select id={`${id}-connection`} aria-describedby={`${id}-connection-help`} value={connection} onChange={(e) => setConnection(e.target.value)}>
+            <option value="">{text(lang, "editor.noConnection")}</option>
+            {[...new Set([...props.connection.options, ...(props.connection.value === "" ? [] : [props.connection.value])])].map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <p id={`${id}-connection-help`}>{text(lang, "editor.connectionHelp")}</p>
+        </div>
+      )}
+      {props.schedule && (
+        <ScheduleFields
+          lang={lang}
+          id={id}
+          answers={schedule}
+          kept={typeof props.values.cron === "string" ? props.values.cron : ""}
+          error={checked ? scheduleError() : null}
+          onChange={setSchedule}
+        />
+      )}
+      {fields.length === 0 && !props.schedule && <p>{text(lang, "editor.noSettings")}</p>}
+      {required.map(render)}
+      {optional.length > 0 && (
+        <details className="flow-editor-advanced" open={advancedFocus || undefined}>
+          <summary>{text(lang, "editor.advanced")}</summary>
+          {optional.map(render)}
+        </details>
+      )}
+      <div className={classes.formActions}>
+        <button type="submit" className={classes.btn} data-pk-variant="primary">
+          {text(lang, "editor.apply")}
+        </button>
+        <button type="button" className={classes.btn} onClick={props.onCancel}>
+          {text(lang, "editor.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function Problems(props: {
+  readonly lang: Language;
+  readonly problems: readonly Problem[];
+  readonly onJump: (problem: Problem) => void;
+}): ReactElement {
+  const { lang, problems } = props;
+  const summary = problems.length === 0 ? "" : text(lang, "editor.problems", { n: String(problems.length) });
+  // One polite status tells a change of the count; the items stay plain list
+  // entries so an edit does not read every open problem out again.
+  return (
+    <>
+      <p aria-live="polite" aria-atomic="true" className={classes.srOnly}>
+        {summary}
+      </p>
+      {problems.length > 0 && (
+        <section className="flow-editor-problems" aria-label={summary}>
+          <ul>
+            {problems.map((problem, index) => {
+              const message = validationMessage(lang, problem.code, problem.values);
+              return (
+                <li key={`${index}:${problem.code}:${problem.step}:${problem.field}:${problem.values.value ?? ""}`}>
+                  <div className={classes.error}>
+                    <p data-pk-part="what">
+                      {message.what} <span data-pk-part="consequence">{message.consequence}</span>
+                    </p>
+                    <p data-pk-part="todo">
+                      {message.todo}{" "}
+                      <button type="button" className={classes.btn} onClick={() => props.onJump(problem)}>
+                        {text(lang, "editor.toField")}
+                      </button>
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

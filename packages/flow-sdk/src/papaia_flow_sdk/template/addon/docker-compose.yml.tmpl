@@ -1,0 +1,42 @@
+# @@TITLE@@ as an add-on of the papaia platform.
+#
+# The provider gets a network of its own, which Flow's add-on creates and
+# owns (OP-108, ADR 0101): `flow-provider-networks --provider @@NAME@@=<subnet>`
+# attaches Flow's worker, poller, ingress and flow-egress to it, nothing else.
+# Start papaia-flow first. The provider has no way out but flow-egress at .10
+# of the subnet, and there only to targets of approved connections.
+# The certificate and key come from the Flow CA (`flow-pki issue provider
+# @@NAME@@`) and are mounted read-only; nothing is baked into the image.
+name: @@NAME@@-provider
+
+services:
+  provider:
+    image: ${PROVIDER_@@ENV@@_IMAGE:-@@NAME@@-provider:0.1.0}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    environment:
+      FLOW_INSTANCE: @@NAME@@-1
+      FLOW_PROVIDER_CERT: /run/flow/provider.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      HTTPS_PROXY: ${PROVIDER_@@ENV@@_EGRESS_PROXY:-}
+    volumes:
+      - ${PROVIDER_@@ENV@@_PKI_DIR:?set in .env}:/run/flow:ro
+    networks: [provider]
+    deploy:
+      resources: {limits: {memory: 256m}}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+    labels:
+      de.fidonis.flow.provider: @@NAME@@
+      de.fidonis.flow.trust: operator
+
+networks:
+  provider:
+    name: ${PAPAIA_PROJECT:-papaia}-flow-p-@@NAME@@
+    # Created by papaia-flow: internal, isolated gateway, fixed subnet.
+    external: true

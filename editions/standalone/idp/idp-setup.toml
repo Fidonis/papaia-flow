@@ -1,0 +1,19 @@
+# The state of the realm Flow needs at the bundled identity provider
+# (flow-idp setup, ADR 0057). Public keys only; the paths are relative to the
+# key directory of flow-control.
+realm = "flow"
+engine_client_jwks = "idp-client-jwks.json"
+# The console (ADR 0147): flow-console with private_key_jwt and PKCE; its
+# addresses come from FLOW_CONSOLE_URL (flow-idp setup --console-url).
+console_client_jwks = "flow-console-jwks.json"
+resources = []
+# The console asks for flow:approval.decide for one decision at a time
+# (SE-48 b, ADR 0147); no other client gets it.
+decision_clients = ["flow-console"]
+# The realm is Flow's own: flow-idp setup creates the four person roles,
+# puts them into the scope of the clients of Flow and gives flow-admin to the
+# first administrator (--first-admin, FLOW_ADMIN_NAME; FLO-17, FLO-35).
+person_roles = true
+
+[directory]
+jwks = "idp-directory/flow-directory-jwks.json"

@@ -1,0 +1,23 @@
+{
+  "holder": "e1-31fc46",
+  "old_epoch": 1,
+  "new_lease": {
+    "instance": "e2-31fc46",
+    "epoch": 2,
+    "at": "1794784580.139286"
+  },
+  "assignment_after_kill_s": 8.150360107421875,
+  "first_event_from_new_instance_after_kill_s": 8.249011993408203,
+  "stale_delivery_result": {
+    "id": "stale-31fc46",
+    "status": "rejected",
+    "reason": "stale_lease"
+  },
+  "expected": 120,
+  "distinct_with_run": 120,
+  "missing": [],
+  "duplicates": {},
+  "ok": true,
+  "duration_s": 65.8,
+  "tag": "31fc46"
+}

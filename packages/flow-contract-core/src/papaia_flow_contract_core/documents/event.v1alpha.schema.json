@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.papaia/schemas/event.v1alpha.schema.json",
+  "title": "Event envelope of the provider contract v1alpha",
+  "description": "CloudEvents 1.0.2 in JSON format (AR-52). `source` and `id` form the deduplication key (GW-26, AR-64). Taint and data class are set by Flow, never by the provider. The whole envelope is at most 64 KiB (GW-51); larger payloads go as artifacts (AR-62).",
+  "type": "object",
+  "required": ["specversion", "id", "source", "type"],
+  "properties": {
+    "specversion": {"const": "1.0"},
+    "id": {"type": "string", "minLength": 1, "maxLength": 512},
+    "source": {"type": "string", "minLength": 1, "maxLength": 512},
+    "type": {"type": "string", "minLength": 1, "maxLength": 256},
+    "subject": {"type": "string", "maxLength": 1024},
+    "time": {"type": "string", "format": "date-time"},
+    "datacontenttype": {"type": "string", "maxLength": 256},
+    "dataschema": {"type": "string", "format": "uri"},
+    "data": {},
+    "data_base64": {"type": "string"},
+    "flowsubscription": {"type": "string", "minLength": 1, "maxLength": 128},
+    "sequence": {"type": "string", "maxLength": 64},
+    "flowartifacts": {
+      "description": "Claim-check (AR-62, ADR 0090): space-separated references of artifacts this provider uploaded for the same subscription and that `data` points to. Flow accepts the event only when every one exists, and marks them referenced with it.",
+      "type": "string",
+      "pattern": "^art_[0-9a-f]{32}( art_[0-9a-f]{32}){0,7}$"
+    },
+    "flowtaint": false,
+    "flowdataclass": false
+  },
+  "not": {"required": ["data", "data_base64"]},
+  "propertyNames": {"pattern": "^[a-z0-9_]{1,64}$"}
+}

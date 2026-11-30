@@ -1,0 +1,18 @@
+db-1    | 2026-11-15T23:37:34.319247679Z 2026-11-15 23:37:34.319 UTC [84] ERROR:  relation "leadership" does not exist at character 8
+db-1    | 2026-11-15T23:37:34.319263179Z 2026-11-15 23:37:34.319 UTC [84] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch
+db-1    | 2026-11-15T23:37:34.338541804Z 2026-11-15 23:37:34.338 UTC [87] ERROR:  relation "leadership" does not exist at character 8
+db-1    | 2026-11-15T23:37:34.338555763Z 2026-11-15 23:37:34.338 UTC [87] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch
+control-2-1  | 2026-11-15T23:38:38.518638250Z 2026-11-15 23:38:38,518 control-2 INFO leader of epoch 2
+control-1-1  | 2026-11-15T23:37:35.327608222Z 2026-11-15 23:37:35,327 control-1 INFO leader of epoch 1
+control-2-1  | 2026-11-15T23:39:12.668323669Z 2026-11-15 23:39:12,666 control-2 WARNING leadership lost: TimeoutError()
+control-2-1  | 2026-11-15T23:39:19.637954714Z 2026-11-15 23:39:19,633 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:39:19.638009089Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:39:20.639607090Z 2026-11-15 23:39:20,639 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:39:20.639618090Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:39:22.643537924Z 2026-11-15 23:39:22,642 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:39:22.643550174Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:39:26.647822301Z 2026-11-15 23:39:26,647 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:39:26.647840301Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:39:34.650695430Z 2026-11-15 23:39:34,650 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:39:34.650705638Z Traceback (most recent call last):
+control-1-1  | 2026-11-15T23:39:20.315371089Z 2026-11-15 23:39:20,315 control-1 INFO leader of epoch 3

@@ -1,0 +1,426 @@
+{
+  "measured_at": "2026-11-16T11:26:33Z",
+  "host": {
+    "machine": "arm64",
+    "system": "macOS-26.3-arm64-arm-64bit"
+  },
+  "parameters": {
+    "items": 10000,
+    "every": 100
+  },
+  "decisions": 10001,
+  "recorded_steps": 10000,
+  "total_planning_s": 94.895,
+  "last_decision_s": 0.008185,
+  "worst_decision_s": 0.05526,
+  "samples": [
+    {
+      "history": 0,
+      "seconds": 0.007301
+    },
+    {
+      "history": 100,
+      "seconds": 0.006126
+    },
+    {
+      "history": 200,
+      "seconds": 0.006718
+    },
+    {
+      "history": 300,
+      "seconds": 0.006713
+    },
+    {
+      "history": 400,
+      "seconds": 0.006524
+    },
+    {
+      "history": 500,
+      "seconds": 0.006806
+    },
+    {
+      "history": 600,
+      "seconds": 0.00667
+    },
+    {
+      "history": 700,
+      "seconds": 0.00609
+    },
+    {
+      "history": 800,
+      "seconds": 0.006674
+    },
+    {
+      "history": 900,
+      "seconds": 0.006526
+    },
+    {
+      "history": 1000,
+      "seconds": 0.00661
+    },
+    {
+      "history": 1100,
+      "seconds": 0.009532
+    },
+    {
+      "history": 1200,
+      "seconds": 0.00726
+    },
+    {
+      "history": 1300,
+      "seconds": 0.007472
+    },
+    {
+      "history": 1400,
+      "seconds": 0.007952
+    },
+    {
+      "history": 1500,
+      "seconds": 0.007967
+    },
+    {
+      "history": 1600,
+      "seconds": 0.006743
+    },
+    {
+      "history": 1700,
+      "seconds": 0.006535
+    },
+    {
+      "history": 1800,
+      "seconds": 0.006908
+    },
+    {
+      "history": 1900,
+      "seconds": 0.006508
+    },
+    {
+      "history": 2000,
+      "seconds": 0.006917
+    },
+    {
+      "history": 2100,
+      "seconds": 0.007735
+    },
+    {
+      "history": 2200,
+      "seconds": 0.006999
+    },
+    {
+      "history": 2300,
+      "seconds": 0.007891
+    },
+    {
+      "history": 2400,
+      "seconds": 0.007393
+    },
+    {
+      "history": 2500,
+      "seconds": 0.007678
+    },
+    {
+      "history": 2600,
+      "seconds": 0.007874
+    },
+    {
+      "history": 2700,
+      "seconds": 0.008232
+    },
+    {
+      "history": 2800,
+      "seconds": 0.007292
+    },
+    {
+      "history": 2900,
+      "seconds": 0.007274
+    },
+    {
+      "history": 3000,
+      "seconds": 0.007935
+    },
+    {
+      "history": 3100,
+      "seconds": 0.007292
+    },
+    {
+      "history": 3200,
+      "seconds": 0.007803
+    },
+    {
+      "history": 3300,
+      "seconds": 0.007167
+    },
+    {
+      "history": 3400,
+      "seconds": 0.008076
+    },
+    {
+      "history": 3500,
+      "seconds": 0.008344
+    },
+    {
+      "history": 3600,
+      "seconds": 0.007879
+    },
+    {
+      "history": 3700,
+      "seconds": 0.015285
+    },
+    {
+      "history": 3800,
+      "seconds": 0.013208
+    },
+    {
+      "history": 3900,
+      "seconds": 0.024715
+    },
+    {
+      "history": 4000,
+      "seconds": 0.021785
+    },
+    {
+      "history": 4100,
+      "seconds": 0.008179
+    },
+    {
+      "history": 4200,
+      "seconds": 0.007619
+    },
+    {
+      "history": 4300,
+      "seconds": 0.008212
+    },
+    {
+      "history": 4400,
+      "seconds": 0.0079
+    },
+    {
+      "history": 4500,
+      "seconds": 0.013492
+    },
+    {
+      "history": 4600,
+      "seconds": 0.012223
+    },
+    {
+      "history": 4700,
+      "seconds": 0.013952
+    },
+    {
+      "history": 4800,
+      "seconds": 0.01401
+    },
+    {
+      "history": 4900,
+      "seconds": 0.017051
+    },
+    {
+      "history": 5000,
+      "seconds": 0.01727
+    },
+    {
+      "history": 5100,
+      "seconds": 0.012462
+    },
+    {
+      "history": 5200,
+      "seconds": 0.008328
+    },
+    {
+      "history": 5300,
+      "seconds": 0.009248
+    },
+    {
+      "history": 5400,
+      "seconds": 0.008666
+    },
+    {
+      "history": 5500,
+      "seconds": 0.009212
+    },
+    {
+      "history": 5600,
+      "seconds": 0.008546
+    },
+    {
+      "history": 5700,
+      "seconds": 0.008608
+    },
+    {
+      "history": 5800,
+      "seconds": 0.009141
+    },
+    {
+      "history": 5900,
+      "seconds": 0.008584
+    },
+    {
+      "history": 6000,
+      "seconds": 0.009275
+    },
+    {
+      "history": 6100,
+      "seconds": 0.009139
+    },
+    {
+      "history": 6200,
+      "seconds": 0.00971
+    },
+    {
+      "history": 6300,
+      "seconds": 0.009233
+    },
+    {
+      "history": 6400,
+      "seconds": 0.00973
+    },
+    {
+      "history": 6500,
+      "seconds": 0.009246
+    },
+    {
+      "history": 6600,
+      "seconds": 0.009449
+    },
+    {
+      "history": 6700,
+      "seconds": 0.009816
+    },
+    {
+      "history": 6800,
+      "seconds": 0.00931
+    },
+    {
+      "history": 6900,
+      "seconds": 0.009586
+    },
+    {
+      "history": 7000,
+      "seconds": 0.009616
+    },
+    {
+      "history": 7100,
+      "seconds": 0.009289
+    },
+    {
+      "history": 7200,
+      "seconds": 0.009597
+    },
+    {
+      "history": 7300,
+      "seconds": 0.009569
+    },
+    {
+      "history": 7400,
+      "seconds": 0.010011
+    },
+    {
+      "history": 7500,
+      "seconds": 0.010204
+    },
+    {
+      "history": 7600,
+      "seconds": 0.010551
+    },
+    {
+      "history": 7700,
+      "seconds": 0.009858
+    },
+    {
+      "history": 7800,
+      "seconds": 0.009792
+    },
+    {
+      "history": 7900,
+      "seconds": 0.009678
+    },
+    {
+      "history": 8000,
+      "seconds": 0.009985
+    },
+    {
+      "history": 8100,
+      "seconds": 0.009962
+    },
+    {
+      "history": 8200,
+      "seconds": 0.010251
+    },
+    {
+      "history": 8300,
+      "seconds": 0.010283
+    },
+    {
+      "history": 8400,
+      "seconds": 0.010359
+    },
+    {
+      "history": 8500,
+      "seconds": 0.010437
+    },
+    {
+      "history": 8600,
+      "seconds": 0.010506
+    },
+    {
+      "history": 8700,
+      "seconds": 0.009706
+    },
+    {
+      "history": 8800,
+      "seconds": 0.010168
+    },
+    {
+      "history": 8900,
+      "seconds": 0.010951
+    },
+    {
+      "history": 9000,
+      "seconds": 0.010875
+    },
+    {
+      "history": 9100,
+      "seconds": 0.010926
+    },
+    {
+      "history": 9200,
+      "seconds": 0.010678
+    },
+    {
+      "history": 9300,
+      "seconds": 0.011237
+    },
+    {
+      "history": 9400,
+      "seconds": 0.010656
+    },
+    {
+      "history": 9500,
+      "seconds": 0.011367
+    },
+    {
+      "history": 9600,
+      "seconds": 0.011015
+    },
+    {
+      "history": 9700,
+      "seconds": 0.010923
+    },
+    {
+      "history": 9800,
+      "seconds": 0.011401
+    },
+    {
+      "history": 9900,
+      "seconds": 0.010779
+    },
+    {
+      "history": 10000,
+      "seconds": 0.008185
+    },
+    {
+      "history": 10000,
+      "seconds": 0.008185
+    }
+  ]
+}

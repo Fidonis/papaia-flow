@@ -1,0 +1,1359 @@
+# papaia Flow as an add-on of the papaia platform (ADR 0074).
+#
+# The core provides Keycloak, the reverse proxy and LibreChat; this project
+# brings Flow's services and its own PostgreSQL. Nothing publishes a port: the
+# reverse proxy reaches flow-api on the add-on network. flow-control reaches
+# the identity provider only through the link container flow-idp-link, so it
+# never joins the shared network (ADR 0055); its SIEM export leaves only
+# through its own channel of flow-egress (ADR 0098). Certificates and keys are created
+# at run time by flow-pki-init into the volume flow-pki; each service mounts
+# only its own directory.
+#
+# No secret is an environment value of a container (FLO-53-A1): flow-pki-init
+# reads the .env of the add-on and writes each secret as a file into the
+# directory of the one service that needs it; that service mounts the
+# directory read-only and names the file in a *_FILE setting.
+#
+# Every fixed subnet, fixed address and proxy address derives from one base,
+# PAPAIA_FLOW_SUBNET_BASE (the first two octets of a free private /16,
+# default 10.231): ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.<n>.0/24, with
+# flow-egress at .10 and a provider at .21. The bundle check refuses a
+# literal private address here.
+name: papaia-flow
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+# Span export of a process (OP-29, ADR 0081): off until the operator names an
+# https collector; the CA file lies under $PAPAIA_CONFIG_DIR/certs (/certs).
+# The bundle brings no collector of its own (ADR 0098, CORE-P02).
+#
+# Suite PKI (ADR 0128, contract papaia.platform-pki/1): with PAPAIA_PKI_DIR set,
+# flow-db speaks TLS 1.3 and accepts network connections over TLS only, the
+# database clients verify it (verify-full), and the relay for other modules
+# listens with TLS. Each service mounts only its own directory
+# <PAPAIA_PKI_DIR>/papaia-flow/<service>, read-only; every switch is
+# ${PAPAIA_PKI_DIR:+...}, so unset nothing changes. Flow's own CA (ADR 0034)
+# keeps the identities of providers and workers.
+x-otlp: &otlp
+  FLOW_OTEL_EXPORTER_OTLP_ENDPOINT: ${PAPAIA_FLOW_OTLP_ENDPOINT:-}
+  FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE: ${PAPAIA_FLOW_OTLP_CA:-}
+
+# Mode of the installation (ADR 0132): the core sets PAPAIA_MODE=suite. Flow
+# then hands every audit row to the audit of the platform, has no route that
+# reads audit rows, and flow-control delivers the rows with its client
+# certificate of the suite PKI (PAPAIA_PKI_DIR is then required). Unset or
+# "standalone": Flow keeps its own audit reading.
+x-mode: &mode
+  PAPAIA_MODE: ${PAPAIA_MODE:-}
+
+# Time limits of database sessions (ADR 0110): a statement or lock wait fails
+# within a known time instead of hanging; migrations have their own limit.
+# What every Flow process waits for: the keys of flow-pki-init and the database.
+x-flow-ready: &flow-ready
+  flow-pki-init:
+    condition: service_completed_successfully
+  flow-db:
+    condition: service_healthy
+
+x-db-limits: &db-limits
+  FLOW_DB_STATEMENT_TIMEOUT_S: ${PAPAIA_FLOW_DB_STATEMENT_TIMEOUT_S:-60}
+  FLOW_DB_LOCK_TIMEOUT_S: ${PAPAIA_FLOW_DB_LOCK_TIMEOUT_S:-5}
+  FLOW_DB_MIGRATION_STATEMENT_TIMEOUT_S: ${PAPAIA_FLOW_DB_MIGRATION_STATEMENT_TIMEOUT_S:-1800}
+
+services:
+  flow-db:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328}
+    # The entrypoint changes ownership of the data directory once and drops
+    # to the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: ["/tmp:size=64m,mode=1777", "/var/run/postgresql:size=8m,mode=2777"]
+    environment:
+      POSTGRES_DB: flow
+      POSTGRES_USER: flow_owner
+      POSTGRES_PASSWORD_FILE: /run/flow-db/password
+      # Suite PKI (ADR 0128): TLS 1.3 and hostssl only while PAPAIA_PKI_DIR is set.
+      FLOW_DB_TLS: ${PAPAIA_PKI_DIR:+on}
+    entrypoint: ["/bin/sh", "/etc/papaia-flow/postgres/flow-db-start.sh"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    volumes:
+      - flow-pgdata:/var/lib/postgresql
+      - {type: volume, source: flow-pki, target: /run/flow-db, read_only: true, volume: {subpath: db}}
+      - type: bind
+        source: ./integration/papaia-flow/postgres
+        target: /etc/papaia-flow/postgres
+        read_only: true
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-db:/etc/papaia-flow/tls:ro
+    networks: [flow-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flow_owner -d flow"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources: {limits: {memory: 2g}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  flow-pki-init:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    restart: "no"
+    user: "0:0"
+    # Writes keys and hands directories to uid 10001.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    entrypoint: ["/bin/sh", "/opt/pki-init.sh"]
+    network_mode: none
+    environment:
+      FLOW_SECRETS_FILE: /run/flow-addon/secrets.env
+      FLOW_SECRET_ACTIVE_KID: ${PAPAIA_FLOW_SECRET_ACTIVE_KID:-k1}
+      FLOW_SERVICE_IDENTITIES: ${PAPAIA_FLOW_SERVICE_IDENTITIES:-}
+      # Add-on whose link bridge gets a certificate and a signing secret (ADR 0118).
+      FLOW_LINK_ADDON: ${PAPAIA_FLOW_LINK_ADDON:-}
+      # The account the journal service runs as: the owner of the core's
+      # configuration (ADR 0182).
+      FLOW_JOURNAL_UID: ${PAPAIA_FLOW_JOURNAL_UID:-1000}
+    volumes:
+      - flow-pki:/pki
+      - flow-files:/files
+      - flow-siem:/siem
+      - flow-block:/block
+      - flow-egress:/egress
+      - flow-prometheus:/prometheus
+      - flow-federation:/federation
+      # Delegation key and local copy of the erasure journal (ADR 0160): never
+      # backed up; flow-pki-init makes the key once and hands it to uid 10001,
+      # the local copy and the socket folder to the journal service (ADR 0182).
+      - flow-delegation-key:/delegation
+      - papaia-erasure:/erasure
+      - flow-journal:/journal
+      # The CA bundle of the suite PKI for flow-lifecycle, which cannot open
+      # flow-control's folder (certificates only).
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-control:/suite-control:ro
+      # The key folder of the service account svc-flow-notify, which the
+      # realm sync of the core creates from the manifest (ADR 0153); its key
+      # is copied for flow-control only. The folder, not the file: a rotation
+      # replaces the file.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/security/service-accounts/svc-flow-notify
+        target: /notify-account
+        read_only: true
+        bind:
+          create_host_path: false
+      # The installation key erasure-hmac of the core, copied for the journal
+      # service.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/security/erasure-hmac
+        target: /erasure-hmac
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./integration/papaia-flow/pki-init.sh
+        target: /opt/pki-init.sh
+        read_only: true
+      # The .env of the add-on with its secrets: read here only, written as
+      # one file per secret into the directory of the service that needs it.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow/.env
+        target: /run/flow-addon/secrets.env
+        read_only: true
+        bind:
+          create_host_path: false
+      # The public trust bundle of flow-api for the personal settings area of
+      # the core (ADR 0124); certificates only, never a key.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/personal-settings/module-ca
+        target: /module-ca
+        bind:
+          create_host_path: true
+      # The public key of flow-console for the core's realm sync (manifest
+      # client_keys, ADR 0147); the private key stays in flow-api's directory.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow/keys
+        target: /client-keys
+        bind:
+          create_host_path: true
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Link to the core's model gateway: the only way from flow-worker to
+  # LiteLLM (FL-32, M-01). The worker stays off the shared network; on its
+  # own internal network the link answers under the name litellm.
+  flow-model-link:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:5aa280c6fc5bee94dbd2bbdf2a58d30f50396eaa110be84b03636945b157ae68}
+    command: ["TCP-LISTEN:4000,fork,reuseaddr", "TCP:litellm:4000"]
+    user: "10001:10001"
+    networks:
+      app: {}
+      flow-model: {aliases: [litellm]}
+    deploy:
+      resources: {limits: {memory: 64m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Link to the core's Keycloak: the only way from flow-control to the
+  # identity provider. TLS passes through; flow-control verifies Keycloak's
+  # certificate under the name keycloak.
+  flow-idp-link:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:5aa280c6fc5bee94dbd2bbdf2a58d30f50396eaa110be84b03636945b157ae68}
+    command: ["TCP-LISTEN:8443,fork,reuseaddr", "TCP:keycloak:8443"]
+    user: "10001:10001"
+    networks:
+      app: {}
+      flow-idp: {aliases: [keycloak]}
+    deploy:
+      resources: {limits: {memory: 64m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Link to the core's preference store: the only way from flow-control to
+  # prefs (FL-25, W-16). Plain HTTP on the networks of the platform, as prefs
+  # serves it; flow-control asks it under the name prefs.
+  flow-prefs-link:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:5aa280c6fc5bee94dbd2bbdf2a58d30f50396eaa110be84b03636945b157ae68}
+    command: ["TCP-LISTEN:8080,fork,reuseaddr", "TCP:prefs:8080"]
+    user: "10001:10001"
+    networks:
+      app: {}
+      flow-prefs: {aliases: [prefs]}
+    deploy:
+      resources: {limits: {memory: 64m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  flow-control:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-control"]
+    stop_grace_period: 30s  # not ready, then drain (ADR 0110)
+    depends_on:
+      <<: *flow-ready
+      # The journal service writes the erasure journal for it (ADR 0182).
+      flow-lifecycle:
+        condition: service_healthy
+    environment:
+      <<: [*otlp, *db-limits, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      # /healthz and /readyz on loopback for the health check (ADR 0110).
+      FLOW_PROBE_PORT: "8447"
+      # Halt of the whole platform (ADR 0134): the state folder of the core.
+      FLOW_HALT_DIR: /run/papaia-halt
+      FLOW_DSN: "postgresql://flow_owner@flow-db:5432/flow\
+        ${PAPAIA_PKI_DIR:+?sslmode=verify-full&sslrootcert=/etc/papaia-flow/tls/ca.crt}"
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      # The own directory of the suite PKI (ADR 0128); empty without it.
+      FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
+      # Ingest of the audit store of the platform (ADR 0132); empty means
+      # https://papaia-audit:8443/v1/ingest. Used only with PAPAIA_MODE=suite.
+      PAPAIA_AUDIT_INGEST_URL: ${PAPAIA_AUDIT_INGEST_URL:-}
+      FLOW_CONTROL_CERT: /run/flow/server-flow-control.pem
+      FLOW_CONTROL_KEY: /run/flow/server-flow-control.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_PROOF_KEY: /run/flow/proof.key
+      FLOW_IDP_TOKEN_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/token
+      FLOW_IDP_CLIENT_KEY: /run/flow/idp-client.pem
+      FLOW_IDP_IDENTITY_KEYS: /run/flow/idp-identities
+      FLOW_CONTEXT_KEY: /run/flow/context.pem
+      FLOW_CONTEXT_ISSUER: urn:papaia:flow:${PAPAIA_FLOW_TENANT:?set in .env}
+      FLOW_TENANT: ${PAPAIA_FLOW_TENANT:?set in .env}
+      FLOW_ARTIFACT_KEY: /run/flow/artifact.key
+      FLOW_REVOCATIONS: /run/flow/revoked.txt
+      FLOW_INGRESS_DB_PASSWORD: /run/flow/ingress-db.password
+      FLOW_API_DB_PASSWORD: /run/flow/api-db.password
+      FLOW_CALLBACK_BASE: https://flow-ingress:8443
+      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule
+      FLOW_COMMAND_PORT: "8445"
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_CODETERMINATION_FILE: ${PAPAIA_FLOW_CODETERMINATION_FILE:-}
+      FLOW_GOVERNANCE_KEY: /run/flow/governance.pem
+      FLOW_PSEUDONYM_KEY: /run/flow/pseudonym.key
+      FLOW_SECRET_KEYS: /run/flow/secret-keys
+      FLOW_SECRET_ACTIVE_KID: ${PAPAIA_FLOW_SECRET_ACTIVE_KID:-k1}
+      FLOW_SIEM_EXPORT: /var/lib/flow/siem/governance.jsonl
+      # SIEM export (OP-73, ADR 0082): off without a target. It leaves through
+      # the channel of flow-egress on flow-siem-out, which lists only the
+      # targets of the same setting; TLS runs end to end (ADR 0098). CA,
+      # client certificate, key and token are files in the config directory.
+      FLOW_SIEM_TARGET: ${PAPAIA_FLOW_SIEM_TARGET:-}
+      FLOW_SIEM_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.50.10:3128
+      FLOW_SIEM_CA: ${PAPAIA_FLOW_SIEM_CA:-}
+      FLOW_SIEM_CLIENT_CERT: ${PAPAIA_FLOW_SIEM_CLIENT_CERT:-}
+      FLOW_SIEM_CLIENT_KEY: ${PAPAIA_FLOW_SIEM_CLIENT_KEY:-}
+      FLOW_SIEM_TOKEN_FILE: ${PAPAIA_FLOW_SIEM_TOKEN_FILE:-}
+      # Federated governance events (ADR 0085, ADR 0099): signed outbox,
+      # delivered into the volume flow-federation for the suite's receiver.
+      FLOW_FEDERATION_DIR: /var/lib/flow/federation
+      FLOW_INSTALLATION_ID: ${PAPAIA_FLOW_INSTALLATION_ID:?set in .env}
+      FLOW_BLOCK_LOG: /var/lib/flow/block/protocol.jsonl
+      # Erasure journal of the platform (RE-06, ADR 0160, ADR 0182): each
+      # deletion and revocation hands one line to the journal service before
+      # it commits; flow-control holds neither the key nor the journal.
+      FLOW_ERASURE_SOCKET: /run/flow-journal/journal.sock
+      # Holder of the delegations flow.run (FL-15, ADR 0137, ADR 0172): the
+      # key lies in its own volume, read-only here; the sealed material lies
+      # in the database. The grant page and its callback listen on their own
+      # TLS port, which flow-api alone reaches (FLOW_DELEGATION_UPSTREAM).
+      FLOW_DELEGATION_KEY_FILE: /var/lib/flow/delegation/delegation.key
+      FLOW_DELEGATION_PORT: "8448"
+      # The lifetime in force (delegations.idle_days / max_days of the
+      # platform, ADR 0137); empty: 90 / 180 days, under kritis 7 / 30.
+      FLOW_DELEGATION_IDLE_DAYS: ${PAPAIA_FLOW_DELEGATION_IDLE_DAYS:-}
+      FLOW_DELEGATION_MAX_DAYS: ${PAPAIA_FLOW_DELEGATION_MAX_DAYS:-}
+      FLOW_HOLIDAYS: ${PAPAIA_FLOW_HOLIDAYS:-}
+      FLOW_TIMEZONE: ${PAPAIA_FLOW_TIMEZONE:-Europe/Berlin}
+      FLOW_RELEASE_ESCALATION_DAYS: "3"
+      FLOW_EVIDENCE_YEARS: "10"
+      FLOW_EVIDENCE_PLAIN_YEARS: ${PAPAIA_FLOW_EVIDENCE_PLAIN_YEARS:-0}
+      FLOW_RUN_PAYLOAD_DAYS: "7"
+      FLOW_RUN_FAILED_PAYLOAD_DAYS: "30"
+      FLOW_RUN_METADATA_DAYS: "90"
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      FLOW_EGRESS_CONFIG: /etc/flow/egress.json
+      FLOW_EGRESS_TARGETS: /var/lib/flow/egress/targets.json
+      # Protected source systems of the platform (ADR 0131): a connection to
+      # one of them is refused when it is saved and never published.
+      FLOW_PROTECTED_HOSTS: /etc/papaia/security/protected-hosts.yaml
+      FLOW_OIDC_ISSUER: ${OIDC_ISSUER:?set in .env}
+      FLOW_OIDC_JWKS_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/certs
+      FLOW_DIRECTORY_SOURCE: idp
+      FLOW_DIRECTORY_SYNC_S: "300"
+      FLOW_DIRECTORY_IDP_KEYS: /run/flow/idp-directory
+      # The check accounts of the smoke test (installer question, FLOW-088):
+      # the reconciliation keeps the check group as their only group.
+      FLOW_CHECK_ACCOUNTS: ${PAPAIA_FLOW_CHECK_ACCOUNTS:-}
+      FLOW_IDP_ADMIN_BASE: https://keycloak:8443/admin/realms/${PAPAIA_FLOW_REALM:-papaia}
+      # Connection registry of the core (ADR 0108): off while the URL is empty.
+      FLOW_CONNECT_URL: ${PAPAIA_FLOW_CONNECT_URL:-}
+      FLOW_CONNECT_CLIENT_ID: ${PAPAIA_FLOW_CONNECT_CLIENT_ID:-flow-control}
+      # The client secret as a file of flow-control's directory; absent while
+      # the registry is not used.
+      FLOW_CONNECT_CLIENT_SECRET_FILE: /run/flow/connect-client.secret
+      FLOW_CONNECT_ALLOW_PLAINTEXT: ${PAPAIA_FLOW_CONNECT_ALLOW_PLAINTEXT:-false}
+      FLOW_CONNECT_CA_FILE: ${PAPAIA_FLOW_CONNECT_CA_FILE:-}
+      FLOW_CONNECT_CLIENT_CERT: ${PAPAIA_FLOW_CONNECT_CLIENT_CERT:-}
+      FLOW_CONNECT_CLIENT_KEY: ${PAPAIA_FLOW_CONNECT_CLIENT_KEY:-}
+      # Notifications (ADR 0113): the address in a message, and the channel
+      # mail through an approved connection of the provider mail; empty keeps
+      # it off and serves the task list only. Above the class only a pointer
+      # leaves by mail.
+      FLOW_CONSOLE_URL: ${PAPAIA_FLOW_CONSOLE_URL:-}
+      FLOW_NOTIFY_LOCALE: ${PAPAIA_FLOW_NOTIFY_LOCALE:-de}
+      FLOW_NOTIFY_RUN_CAP: ${PAPAIA_FLOW_NOTIFY_RUN_CAP:-100}
+      FLOW_NOTIFY_IDENTITY: ${PAPAIA_FLOW_NOTIFY_IDENTITY:-}
+      FLOW_NOTIFY_MAIL_CONNECTION: ${PAPAIA_FLOW_NOTIFY_MAIL_CONNECTION:-}
+      FLOW_NOTIFY_MAIL_MAX_CLASS: ${PAPAIA_FLOW_NOTIFY_MAIL_MAX_CLASS:-internal}
+      # Channel of kind webhook (ADR 0119): signed events with pointer
+      # content over an approved connection of the provider http; empty
+      # keeps it off.
+      FLOW_NOTIFY_WEBHOOK_CONNECTION: ${PAPAIA_FLOW_NOTIFY_WEBHOOK_CONNECTION:-}
+      FLOW_NOTIFY_WEBHOOK_NAME: ${PAPAIA_FLOW_NOTIFY_WEBHOOK_NAME:-webhook}
+      FLOW_NOTIFY_WEBHOOK_MAX_CLASS: ${PAPAIA_FLOW_NOTIFY_WEBHOOK_MAX_CLASS:-internal}
+      # The channel of the assistant: the reply of a run started from a
+      # conversation goes there (ADR 0150); empty: the task list only.
+      FLOW_NOTIFY_CONVERSATION_CHANNEL: ${PAPAIA_FLOW_NOTIFY_CONVERSATION_CHANNEL:-}
+      # The preference of a person from the core service prefs (FL-25,
+      # ADR 0153, W-16), reached through flow-prefs-link and read with the
+      # service account svc-flow-notify, whose key the core keeps and
+      # flow-pki-init copies apart from the identities of workflows. Unset:
+      # the address of the platform; empty: the defaults of a person who
+      # never saved (a core without prefs).
+      FLOW_PREFS_URL: ${PAPAIA_FLOW_PREFS_URL-http://prefs:8080}
+      # Flow's own manifest: only the service accounts it declares under
+      # exposes[].service_accounts act in workflows (PLT-15, ADR 0169). Set
+      # in every PAPAIA_MODE: the add-on always enforces declared accounts.
+      FLOW_MANIFEST: /etc/flow/papaia-app.yaml
+      FLOW_PREFS_IDENTITY_KEYS: /run/flow/idp-notify
+      # The mail of the kit (PLT-78): name of the installation in the
+      # template and the notifications in My area (https); both or neither.
+      # The sender comes from the mail exit of the platform.
+      FLOW_INSTALLATION_NAME: ${PAPAIA_FLOW_INSTALLATION_NAME:-}
+      FLOW_ME_NOTIFICATIONS_URL: ${PAPAIA_FLOW_ME_NOTIFICATIONS_URL:-}
+      # Suffix of the brand next to the installation name in the frame of
+      # Flow standalone (without a platform catalog); empty: none.
+      FLOW_INSTALLATION_SUFFIX: ${PAPAIA_FLOW_INSTALLATION_SUFFIX:-}
+      # Answers computed by a run for the caller of its webhook (ADR 0121);
+      # empty: on under standard, off under kritis (which refuses on).
+      FLOW_ANSWER_COMPUTED: ${PAPAIA_FLOW_ANSWER_COMPUTED:-}
+      # The worker pools that may claim deliveries (ADR 0113); a delivery
+      # carries an address and a reference to the secret of the channel.
+      FLOW_NOTIFY_WORKER_POOLS: ${PAPAIA_FLOW_NOTIFY_WORKER_POOLS:-default}
+      # Bundles are signed with a key of their own (ADR 0114).
+      FLOW_EXPORT_KEY: /run/flow/export.pem
+      # Recovery (ADR 0116): the workflow told about failed runs that name no
+      # handler, the origin in its links, and the limits of the watchdog.
+      FLOW_FAILURE_HANDLER: ${PAPAIA_FLOW_FAILURE_HANDLER:-}
+      # At most so many handler runs per workflow and window of seconds; the
+      # last one names how many further failures it stands for.
+      FLOW_FAILURE_HANDLER_BURST: ${PAPAIA_FLOW_FAILURE_HANDLER_BURST:-10}
+      FLOW_FAILURE_HANDLER_WINDOW_S: ${PAPAIA_FLOW_FAILURE_HANDLER_WINDOW_S:-600}
+      # The grant page sends persons to <FLOW_PUBLIC_URL>/auth/delegation/callback:
+      # the origin of FLOW_HOST, which the core's proxy serves. Empty, the
+      # holder does not start (the page needs it, ADR 0172).
+      FLOW_PUBLIC_URL: ${PAPAIA_FLOW_PUBLIC_URL:-}
+      FLOW_WATCHDOG_OVERDUE_S: ${PAPAIA_FLOW_WATCHDOG_OVERDUE_S:-300}
+      FLOW_WATCHDOG_LONG_WAIT_S: ${PAPAIA_FLOW_WATCHDOG_LONG_WAIT_S:-604800}
+      FLOW_WATCHDOG_QUEUE_AGE_S: ${PAPAIA_FLOW_WATCHDOG_QUEUE_AGE_S:-300}
+      FLOW_WATCHDOG_SCHEDULE_LATE_S: ${PAPAIA_FLOW_WATCHDOG_SCHEDULE_LATE_S:-300}
+      # Triggers and blocks of the other add-ons (ADR 0136): the platform
+      # catalog of the core is their one source; and where the link bridge
+      # of each add-on listens (ADR 0115).
+      FLOW_PLATFORM_CATALOG: /etc/flow/platform/services.json
+      FLOW_LINK_BRIDGES: ${PAPAIA_FLOW_LINK_BRIDGES:-}
+      # Approval of a link by the administrator who installs the add-on (ADR
+      # 0122): on under standard unless set off, refused on under kritis.
+      FLOW_LINK_APPROVE_AT_INSTALL: ${PAPAIA_FLOW_LINK_APPROVE_AT_INSTALL:-}
+      FLOW_LINK_INSTALL_MAX_CLASS: ${PAPAIA_FLOW_LINK_INSTALL_MAX_CLASS:-internal}
+      FLOW_LINK_INTERNAL_HOSTS: ${PAPAIA_FLOW_LINK_INTERNAL_HOSTS:-}
+      SSL_CERT_FILE: ${PAPAIA_FLOW_SSL_CERT_FILE:-}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: control}}
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-control:/etc/papaia-flow/tls:ro
+      - flow-siem:/var/lib/flow/siem
+      - flow-federation:/var/lib/flow/federation
+      - flow-block:/var/lib/flow/block
+      - flow-egress:/var/lib/flow/egress
+      - flow-journal:/run/flow-journal
+      - {type: volume, source: flow-delegation-key, target: /var/lib/flow/delegation, read_only: true}
+      - &environment-file
+        type: bind
+        source: ./integration/papaia-flow/environment-${PAPAIA_FLOW_ENVIRONMENT:-prod}.json
+        target: /etc/flow/environment.json
+        read_only: true
+      - &manifest-file
+        type: bind
+        source: ./papaia-app.yaml
+        target: /etc/flow/papaia-app.yaml
+        read_only: true
+      - &config-dir
+        type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow
+        target: /etc/flow/config
+        read_only: true
+      # The platform catalog the core renders (ADR 0136): the directory,
+      # because the core replaces the file; read-only, and never created
+      # from here.
+      - &platform-dir
+        type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/platform
+        target: /etc/flow/platform
+        read_only: true
+        bind:
+          create_host_path: false
+      - &egress-file
+        type: bind
+        source: ./integration/papaia-flow/egress.json
+        target: /etc/flow/egress.json
+        read_only: true
+      - &local-ca
+        type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/certs
+        target: /certs
+        read_only: true
+      # The directory, not the file: the platform replaces protected-hosts.yaml
+      # on every change, and a mounted file would stay the old one.
+      - &security-dir
+        type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/security
+        target: /etc/papaia/security
+        read_only: true
+      # The folder, never halt.json itself: the file is replaced by a rename
+      # and a mounted file would stay the old one. The core creates the folder.
+      - &halt-dir
+        type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/state
+        target: /run/papaia-halt
+        read_only: true
+        bind:
+          create_host_path: false
+    # flow-siem-out reaches only the SIEM channel of flow-egress (ADR 0098);
+    # flow-prefs only the link to the core's preference store (ADR 0153).
+    networks:
+      - flow-data
+      - flow-workers
+      - flow-commands
+      - flow-redeem
+      - flow-idp
+      - flow-m-control
+      - flow-siem-out
+      - flow-prefs
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import urllib.request as u;
+          u.urlopen('http://127.0.0.1:8447/readyz', timeout=4)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    deploy:
+      resources: {limits: {memory: 1g}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.role: control
+
+  flow-api:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-api"]
+    stop_grace_period: 30s  # not ready, then drain (ADR 0110)
+    depends_on:
+      flow-control:
+        condition: service_started
+    environment:
+      <<: [*otlp, *db-limits, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_DSN: "postgresql://flow_api@flow-db:5432/flow\
+        ${PAPAIA_PKI_DIR:+?sslmode=verify-full&sslrootcert=/etc/papaia-flow/tls/ca.crt}"
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      # The own directory of the suite PKI (ADR 0128); empty without it.
+      FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
+      FLOW_API_PORT: "8444"
+      # The way in from the core's proxy (integration.nginx, generation 12):
+      # the console, the API, the MCP surfaces and security.txt; /auth/ with a
+      # rate limit per client address. Plain HTTP in standard (the
+      # core's proxy forwards add-on ingress with HTTP); TLS of the suite PKI
+      # under kritis only, refused without it there (betrieb K-03).
+      FLOW_API_EDGE_PORT: "8080"
+      FLOW_API_EDGE_CERT: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.crt}
+      FLOW_API_EDGE_KEY: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.key}
+      # Longest deputy period, suite-wide and shared with papaia Studio (ADR 0126).
+      PAPAIA_DEPUTY_MAX_DAYS: ${PAPAIA_DEPUTY_MAX_DAYS:-90}
+      FLOW_SUPPORT_MAX_CLASS: ${PAPAIA_FLOW_SUPPORT_MAX_CLASS:-internal}
+      # Highest data class per build role (ADR 0167); empty: confidential for each.
+      FLOW_BUILD_MAX_CLASS: ${PAPAIA_FLOW_BUILD_MAX_CLASS:-}
+      # Set, the channel choice is left out of the personal settings (ADR
+      # 0153) and GET /services names prefs as the source. The console reads
+      # language and appearance there with the person's own token, exchanged
+      # by flow-console for papaia-prefs, and its frame writes them there
+      # (PLT-28, W-17, ADR 0178); never with a service account.
+      FLOW_PREFS_URL: ${PAPAIA_FLOW_PREFS_URL-http://prefs:8080}
+      # Domain of the shared cookie pk_ui (for example papaia.example.org);
+      # empty: a cookie of Flow's host only.
+      FLOW_PREFS_COOKIE_DOMAIN: ${PAPAIA_FLOW_PREFS_COOKIE_DOMAIN:-}
+      # Flow's own manifest: only the service accounts it declares under
+      # exposes[].service_accounts act in workflows (PLT-15, ADR 0169). Set
+      # in every PAPAIA_MODE: the add-on always enforces declared accounts.
+      FLOW_MANIFEST: /etc/flow/papaia-app.yaml
+      # Rate limit per person and service identity (ADR 0117).
+      FLOW_API_RATE_PER_S: ${PAPAIA_FLOW_API_RATE_PER_S:-20}
+      FLOW_API_RATE_BURST: ${PAPAIA_FLOW_API_RATE_BURST:-40}
+      FLOW_API_RATE_ROLES: ${PAPAIA_FLOW_API_RATE_ROLES:-}
+      FLOW_API_CERT: /run/flow/server-flow-api.pem
+      FLOW_API_KEY: /run/flow/server-flow-api.key
+      FLOW_CONTROL_URL: https://flow-control:8445
+      # The grant page and its callback at the holder of the delegation key
+      # (ADR 0172): flow-api passes exactly these two paths there.
+      FLOW_DELEGATION_UPSTREAM: https://flow-control:8448
+      # Addresses of the installation: links on their hosts stay in the
+      # texts of the task list (ADR 0159).
+      # flow-api's own address is the console's origin: the host the core's
+      # proxy serves for Flow (FLOW_HOST).
+      FLOW_CONSOLE_URL: ${FLOW_HOST:?set in .env}
+      FLOW_PUBLIC_URL: ${PAPAIA_FLOW_PUBLIC_URL:-}
+      FLOW_CLIENT_CERT: /run/flow/client-api.pem
+      FLOW_CLIENT_KEY: /run/flow/client-api.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_OIDC_ISSUER: ${OIDC_ISSUER:?set in .env}
+      FLOW_OIDC_JWKS_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/certs
+      # The clients that decide approvals: decision_clients of papaia-app.yaml
+      # (FL-16, FLO-30-A6). flow-api refuses a decision of any other client
+      # except the module clients the relay contract names for a decision
+      # route; fixed here, no setting of the installation widens it.
+      FLOW_DECISION_CLIENTS: flow-console
+      # The console (ADR 0147): sign-in of persons with flow-console (code flow,
+      # PKCE S256, private_key_jwt; no client secret). The key lies in
+      # flow-api's own directory of flow-pki, written by flow-pki-init; the
+      # browser goes to the public issuer, flow-api speaks to Keycloak inside.
+      FLOW_CONSOLE_CLIENT_KEY: /run/flow/flow-console.pem
+      FLOW_CONSOLE_DIR: /opt/flow-console
+      FLOW_CONSOLE_AUTHORIZE_URL: ${OIDC_ISSUER:?set in .env}/protocol/openid-connect/auth
+      FLOW_IDP_TOKEN_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/token
+      FLOW_CONSOLE_LOGOUT_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/logout
+      FLOW_ENVIRONMENT: /etc/flow/environment.json
+      # The model routes of the release check are the aliases of the
+      # platform catalog, the same flow-control checks the claim against
+      # (ADR 0155).
+      FLOW_PLATFORM_CATALOG: /etc/flow/platform/services.json
+      FLOW_CODETERMINATION_FILE: ${PAPAIA_FLOW_CODETERMINATION_FILE:-}
+      FLOW_BOOTSTRAP_ADMIN: ${PAPAIA_FLOW_BOOTSTRAP_ADMIN:-}
+      # The check accounts of the smoke test: check grant only; the third is
+      # the data owner of the check folder (ADR 0176).
+      FLOW_CHECK_ACCOUNTS: ${PAPAIA_FLOW_CHECK_ACCOUNTS:-}
+      # security.txt of the operator (RFC 9116), e.g. /etc/flow/config/security.txt.
+      FLOW_SECURITY_TXT: ${PAPAIA_FLOW_SECURITY_TXT:-}
+      SSL_CERT_FILE: ${PAPAIA_FLOW_SSL_CERT_FILE:-}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: api}}
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-api:/etc/papaia-flow/tls:ro
+      - *environment-file
+      - *manifest-file
+      - *config-dir
+      - *platform-dir
+      - *local-ca
+    # app: the reverse proxy, Keycloak (keys) and LibreChat (MCP surface "use");
+    # flow-relay: the relay for other modules only (ADR 0127).
+    networks: [app, flow-data, flow-commands, flow-m-api, flow-relay]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import ssl, urllib.request as u;
+          c = ssl.create_default_context(cafile='/run/flow/api-ca.pem');
+          u.urlopen('https://flow-api:8444/readyz', context=c, timeout=4)
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources: {limits: {memory: 1g}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.role: api
+
+  flow-ingress:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-ingress"]
+    stop_grace_period: 30s  # not ready, then drain (ADR 0110)
+    depends_on:
+      flow-control:
+        condition: service_started
+    environment:
+      <<: [*otlp, *db-limits, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      # /healthz and /readyz on loopback for the health check (ADR 0110).
+      FLOW_PROBE_PORT: "8447"
+      FLOW_DSN: "postgresql://flow_ingress@flow-db:5432/flow\
+        ${PAPAIA_PKI_DIR:+?sslmode=verify-full&sslrootcert=/etc/papaia-flow/tls/ca.crt}"
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      # The own directory of the suite PKI (ADR 0128); empty without it.
+      FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
+      FLOW_INGRESS_CERT: /run/flow/server-flow-ingress.pem
+      FLOW_INGRESS_KEY: /run/flow/server-flow-ingress.key
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      FLOW_ARTIFACT_KEY: /run/flow/artifact.key
+      FLOW_REVOCATIONS: /run/flow/revoked.txt
+      FLOW_SIGNING_SECRETS: /run/flow/secrets
+      FLOW_CONTROL_URL: https://flow-control:8445
+      FLOW_CLIENT_CERT: /run/flow/client-ingress.pem
+      FLOW_CLIENT_KEY: /run/flow/client-ingress.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      # Listener for signed events of add-ons (ADR 0115), reached only
+      # through the relay flow-link-in.
+      FLOW_LINK_PORT: "8446"
+      # Webhook callers waiting for the answer of their run (ADR 0121): the
+      # longest wait (GW-05: 10 s, up to 30 s, kritis 10 s) and the bounds.
+      FLOW_ANSWER_TIMEOUT_MAX_S: ${PAPAIA_FLOW_ANSWER_TIMEOUT_MAX_S:-10}
+      FLOW_ANSWER_WAITS_PER_TRIGGER: ${PAPAIA_FLOW_ANSWER_WAITS_PER_TRIGGER:-20}
+      FLOW_ANSWER_WAITS_MAX: ${PAPAIA_FLOW_ANSWER_WAITS_MAX:-100}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-ingress:/etc/papaia-flow/tls:ro
+      - *local-ca
+    networks:
+      [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-http, flow-m-ingress, flow-link-in, flow-p-link]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import urllib.request as u;
+          u.urlopen('http://127.0.0.1:8447/readyz', timeout=4)
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    deploy:
+      resources: {limits: {memory: 512m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.role: ingress
+
+  # Workers have no database connection (B-04).
+  flow-worker:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-worker"]
+    stop_grace_period: 15m  # drain (OP-20, GW-21)
+    depends_on:
+      flow-control:
+        condition: service_started
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_CONTROL_URL: https://flow-control:8443
+      FLOW_WORKER_CERT: /run/flow/worker-default-w1.pem
+      FLOW_WORKER_KEY: /run/flow/worker-default-w1.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+      # notify@1 goes to the outbox of flow-control (ADR 0113).
+      FLOW_WORKER_NOTIFICATIONS: "1"
+      # Halt of the whole platform (ADR 0134): checked before every step.
+      FLOW_HALT_DIR: /run/papaia-halt
+      # llm@1 through the platform's model gateway with Flow's own key, made
+      # by the core at addon start; never the master key (FL-32, M-02).
+      # Empty switches model steps off; under the profile kritis name the
+      # gateway's TLS address here (ADR 0111).
+      FLOW_LLM_GATEWAY_URL: ${PAPAIA_FLOW_LLM_GATEWAY_URL-http://litellm:4000/v1}
+      # The key as a file of the worker's own directory (flow-pki-init writes
+      # it from the add-on's .env on every start).
+      FLOW_LLM_GATEWAY_KEY_FILE: /run/flow/flow-llm.key
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: worker}}
+      - *local-ca
+      - *halt-dir
+    networks: [flow-workers, flow-p-files, flow-p-http, flow-m-worker, flow-p-link, flow-model]
+    deploy:
+      resources: {limits: {memory: 1g}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.role: worker
+
+  flow-poller:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-poller"]
+    depends_on:
+      flow-control:
+        condition: service_started
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus only (OP-27, ADR 0081).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_CONTROL_URL: https://flow-control:8443
+      FLOW_POLLER_CERT: /run/flow/worker-poller-p1.pem
+      FLOW_POLLER_KEY: /run/flow/worker-poller-p1.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: poller}}
+      - *local-ca
+    networks: [flow-workers, flow-p-files, flow-m-poller]
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.role: poller
+
+  provider-files:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus on the provider's one network (ADR 0098).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_PROVIDER: files
+      FLOW_FILES_ROOT: /data
+      FLOW_PROVIDER_CERT: /run/flow/provider-files.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-files.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      HTTPS_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.10:3128
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-files}}
+      - flow-files:/data
+      - *local-ca
+    networks:
+      flow-p-files: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.21"}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.provider: files
+      de.fidonis.flow.trust: platform
+
+  provider-schedule:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus on the provider's one network (ADR 0098).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_PROVIDER: schedule
+      FLOW_INSTANCE: schedule-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-schedule.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-schedule.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-schedule}}
+      - *local-ca
+    networks: [flow-p-schedule]
+    deploy:
+      resources: {limits: {memory: 128m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.provider: schedule
+      de.fidonis.flow.trust: platform
+
+  # Way in for other modules of the suite (ADR 0127), for example papaia
+  # Studio starting runs as the person (FLOW-P01). Runs whenever Flow runs,
+  # without a profile, because the catalog entry flow.runs names it (ADR
+  # 0173). The only member of the module network that reaches flow-api; it
+  # forwards the routes of contract/relay-routes.yaml to the callers of
+  # security/azp-allowlist.json, nothing else, and holds no key and no token.
+  # flow-api checks token (audience flow) and permissions.
+  flow-module-relay:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-module-relay"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+      flow-api:
+        condition: service_started
+    environment:
+      # Platform-wide security profile (ADR 0110): kritis refuses a relay without TLS.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      FLOW_RELAY_PORT: "8080"
+      FLOW_RELAY_UPSTREAM: https://flow-api:8444
+      FLOW_RELAY_UPSTREAM_CA: /run/flow/api-ca.pem
+      # Suite PKI (ADR 0128): TLS on the listener for other modules; empty without it.
+      FLOW_RELAY_CERT: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.crt}
+      FLOW_RELAY_KEY: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.key}
+      FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: relay}}
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-module-relay:/etc/papaia-flow/tls:ro
+    networks:
+      flow-relay: {}
+      flow-modules: {aliases: [papaia-flow-api]}
+    deploy:
+      resources: {limits: {memory: 128m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Way in for signed events of add-ons (ADR 0115, profile flow-links): the
+  # only member of the shared network that reaches the listener of
+  # flow-ingress for them. It relays bytes; flow-ingress checks signature,
+  # age and repetition of every event.
+  flow-link-in:
+    <<: *hardened
+    profiles: [flow-links]
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:5aa280c6fc5bee94dbd2bbdf2a58d30f50396eaa110be84b03636945b157ae68}
+    command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
+    user: "10001:10001"
+    networks: [app, flow-link-in]
+    deploy:
+      resources: {limits: {memory: 64m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Provider http for notification channels inside the installation
+  # (ADR 0120, profile flow-notice): it posts the signed events of a channel
+  # whose internal target a second person approved, for example to the
+  # assistant module. It has no leg of flow-egress and no proxy: outside the
+  # installation it reaches nothing, and inside only the relay flow-notice-out.
+  provider-http:
+    <<: *hardened
+    profiles: [flow-notice]
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: http
+      FLOW_PROVIDER_CERT: /run/flow/provider-http.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-http.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      # The signing secret of the channel's connection is redeemed at
+      # flow-ingress (ADR 0053, ADR 0119).
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      # Whole addresses a signed event may reach, as approved for the channel,
+      # and the CA of their certificates (/certs); empty: none.
+      FLOW_HTTP_INTERNAL_TARGETS: ${PAPAIA_FLOW_NOTICE_TARGETS:-}
+      FLOW_HTTP_INTERNAL_CA: ${PAPAIA_FLOW_NOTICE_CA:-}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-http}}
+      - *local-ca
+    networks:
+      flow-p-http: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.24.21"}
+      flow-notice-out: {}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.provider: http
+      de.fidonis.flow.trust: platform
+
+  # Way from the provider http to one receiver of notifications on the shared
+  # network (ADR 0120, profile flow-notice), for example the assistant
+  # module. It relays bytes to exactly one address and holds no key.
+  flow-notice-out:
+    <<: *hardened
+    profiles: [flow-notice]
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:5aa280c6fc5bee94dbd2bbdf2a58d30f50396eaa110be84b03636945b157ae68}
+    command:
+      - "TCP-LISTEN:${PAPAIA_FLOW_NOTICE_PORT:-8080},fork,reuseaddr"
+      - "TCP:${PAPAIA_FLOW_NOTICE_UPSTREAM:-assist-api:8080}"
+    user: "10001:10001"
+    networks:
+      app: {}
+      flow-notice-out: {aliases: ["${PAPAIA_FLOW_NOTICE_NAME:-flow-notice-out}"]}
+    deploy:
+      resources: {limits: {memory: 64m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Link bridge of one add-on (ADR 0115, profile flow-link): executes the
+  # actions of its approved declaration. One network, out only through
+  # flow-egress to the hosts of the approved connections of that add-on.
+  provider-link:
+    <<: *hardened
+    profiles: [flow-link]
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: link
+      FLOW_LINK_ADDON: ${PAPAIA_FLOW_LINK_ADDON:-}
+      FLOW_LINK_DECLARATION: /etc/flow/link/declaration.json
+      FLOW_LINK_SERVERS: ${PAPAIA_FLOW_LINK_SERVERS:-}
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-link.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-link.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.10:3128
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-link}}
+      - type: bind
+        source: ${PAPAIA_FLOW_LINK_DIR:-./integration/papaia-flow/link}
+        target: /etc/flow/link
+        read_only: true
+      - *local-ca
+    networks:
+      flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.21"}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.provider: link
+      de.fidonis.flow.trust: platform
+
+  flow-egress:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    command: ["flow-egress", "/etc/flow/egress.json", "/var/lib/flow/egress/targets.json"]
+    environment:
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # The only targets of the SIEM channel of flow-control (ADR 0098): the
+      # operator's setting, never a file flow-control writes.
+      FLOW_EGRESS_SIEM_TARGET: ${PAPAIA_FLOW_SIEM_TARGET:-}
+      # Provider name of the add-on whose link bridge may leave (ADR 0118);
+      # empty: no listener for it.
+      FLOW_EGRESS_LINK_PROVIDER: ${PAPAIA_FLOW_LINK_PROVIDER:-}
+      # The exit of the platform (ADR 0131): flow-egress opens no target
+      # itself and asks papaia-egress for every tunnel; the platform joins it
+      # to flow-outside under this alias.
+      FLOW_EGRESS_UPSTREAM: egress-papaia-flow:3128
+      # Protected source systems win over every list of Flow.
+      FLOW_PROTECTED_HOSTS: /etc/papaia/security/protected-hosts.yaml
+      # The base of every fixed subnet and address (OPS-22): egress.json
+      # writes {subnet_base}; without a valid base flow-egress does not start.
+      FLOW_EGRESS_SUBNET_BASE: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}"
+    volumes:
+      - *egress-file
+      - *security-dir
+      - {type: volume, source: flow-egress, target: /var/lib/flow/egress, read_only: true}
+    networks:
+      flow-outside: {}
+      flow-p-files: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.10"}
+      flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.10"}
+      flow-siem-out: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.50.10"}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Metrics and SLO rules of Flow (OP-27, OP-76; ADR 0081): same image,
+  # retention and token scheme as the platform's own Prometheus. It shares
+  # one metrics network with each Flow process and nothing else, and joins
+  # the one network of each shipped provider (ADR 0098); its web port
+  # answers inside the container only.
+  flow-prometheus:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_PROMETHEUS_IMAGE:-prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06}
+    user: "10001:10001"
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    command:
+      - --config.file=/etc/flow-prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.listen-address=127.0.0.1:9090
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: prometheus}}
+      - flow-prometheus:/prometheus
+      - type: bind
+        source: ./integration/papaia-flow/prometheus
+        target: /etc/flow-prometheus
+        read_only: true
+    networks:
+      [flow-m-control, flow-m-api, flow-m-ingress, flow-m-worker, flow-m-poller, flow-p-files, flow-p-schedule]
+    deploy:
+      resources: {limits: {memory: 512m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.role: metrics
+      # A peer on the provider networks for flow-doctor (ADR 0098).
+      de.fidonis.flow.role: metrics
+
+  # --- maintenance actions (profile "actions"; `papaia-ctl addon run`) ------
+
+  flow-doctor:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    # The diagnosis of the bundle (FLO-44-A2): the catalog and the halt
+    # folder of the core, read-only, and the public discovery of the realm
+    # through the link. No credential and no file of the operator.
+    command:
+      - flow-doctor
+      - --bundle
+      - --realm
+      - ${PAPAIA_FLOW_REALM:-papaia}
+      - --idp
+      - https://keycloak:8443
+    environment:
+      SSL_CERT_FILE: ${PAPAIA_FLOW_SSL_CERT_FILE:-}
+    volumes:
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/platform
+        target: /etc/flow/platform
+        read_only: true
+        bind:
+          create_host_path: false
+      - *halt-dir
+      - *local-ca
+    networks: [flow-idp]
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # The smoke test of the bundle (FLO-20, FLO-44-A1, BE-33): the action
+  # smoke runs the list of the standalone edition against the addresses of
+  # the stack as the three check accounts of PAPAIA_FLOW_CHECK_ACCOUNTS. A
+  # user of its own (10002): only it reads the file of their passwords,
+  # mounted read-only from the add-on's configuration folder, mode 0600; the
+  # services that mount the whole folder run as 10001 and cannot. Its own
+  # directory of flow-pki holds the trust of flow-api, the public half of the
+  # anchor key and the database password for the chain, read in a read-only
+  # session. No depends_on: a stopped database stays stopped (FLO-20-A2).
+  flow-smoke:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    user: "10002:10002"
+    entrypoint: ["flow-smoke"]
+    environment:
+      FLOW_SMOKE_API: https://flow-api:8444
+      FLOW_SMOKE_API_TRUST: /run/flow-smoke/api-ca.pem
+      # The link to Keycloak; the issuer is asked there under its public name.
+      FLOW_SMOKE_IDP: https://keycloak:8443
+      FLOW_CONSOLE_URL: ${FLOW_HOST:?set in .env}
+      FLOW_OIDC_ISSUER: ${OIDC_ISSUER:?set in .env}
+      FLOW_CHECK_ACCOUNTS: ${PAPAIA_FLOW_CHECK_ACCOUNTS:-}
+      FLOW_CHECK_ACCOUNTS_FILE: /run/flow-check/accounts
+      FLOW_DSN: "postgresql://flow_owner@flow-db:5432/flow?default_transaction_read_only=on\
+        ${PAPAIA_PKI_DIR:+&sslmode=verify-full&sslrootcert=/etc/papaia-flow/ca-bundle.crt}"
+      FLOW_DSN_PASSWORD_FILE: /run/flow-smoke/db.password
+      FLOW_GOVERNANCE_PUBLIC_KEY: /run/flow-smoke/governance.pub
+      SSL_CERT_FILE: ${PAPAIA_FLOW_SSL_CERT_FILE:-}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow-smoke, read_only: true, volume: {subpath: smoke}}
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow/check
+        target: /run/flow-check
+        read_only: true
+      # The bundle of the suite PKI (certificates only) for the database
+      # under TLS; unused without PAPAIA_PKI_DIR.
+      - ${PAPAIA_PKI_DIR:-./pki}/ca-bundle.crt:/etc/papaia-flow/ca-bundle.crt:ro
+      - *local-ca
+    networks: [flow-data, flow-idp]
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # Public key of the federated governance events (ADR 0099), for the
+  # receiver's key directory. No network, no private key: flow-pki-init
+  # writes the public half to a directory of its own.
+  flow-federation-key:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    network_mode: none
+    entrypoint: ["cat"]
+    command: ["/run/flow/governance-event-key.pem"]
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: public}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # The journal service and the replay of a restore (contract generation 14,
+  # ADR 0160, ADR 0182). The core binds the add-on's journal file
+  # papaia-flow.jsonl only into its writer services: the service of the action
+  # erasure-replay (this one) and the one behind the `me` entry (flow-api,
+  # which writes none). Only the account that owns the core's configuration
+  # can write the file, so this service runs as that account
+  # (PAPAIA_FLOW_JOURNAL_UID, the UID of the core's .env), in the group of the
+  # Flow services: it holds the installation key,
+  # the local copy and the journal, and writes every line flow-control hands
+  # it over the socket in flow-journal. papaia-ctl restore and rollback run
+  # `erasure-replay` here, with the databases up and before any other service
+  # of Flow starts. Not offered by `addon run`.
+  flow-lifecycle:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    entrypoint: ["flow-lifecycle"]
+    command: ["journal"]
+    depends_on: *flow-ready
+    environment:
+      <<: [*db-limits, *mode]
+      FLOW_DSN: "postgresql://flow_owner@flow-db:5432/flow\
+        ${PAPAIA_PKI_DIR:+?sslmode=verify-full&sslrootcert=/run/flow/ca.crt}"
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      FLOW_ERASURE_KEY_FILE: /run/flow/erasure-hmac
+      FLOW_ERASURE_TARGET_DIR: /var/lib/papaia-backup/erasure-journal
+      FLOW_ERASURE_LOCAL_DIR: /var/lib/flow/erasure
+      FLOW_ERASURE_SOCKET: /run/flow-journal/journal.sock
+    user: "${PAPAIA_FLOW_JOURNAL_UID:-1000}:10001"
+    networks: [flow-data]
+    volumes:
+      # Only the installation key erasure-hmac, the owner password of the
+      # database and the CA of the suite PKI: flow-pki-init writes them to a
+      # directory of their own for this account (least privilege, ADR 0160).
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: lifecycle}}
+      - papaia-erasure:/var/lib/flow/erasure
+      - flow-journal:/run/flow-journal
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import socket;
+          s = socket.socket(socket.AF_UNIX);
+          s.settimeout(3);
+          s.connect('/run/flow-journal/journal.sock')
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+
+  # The second action of a restore (contract generation 14, ADR 0160):
+  # papaia-ctl restore and rollback run `post-restore` after `erasure-replay`.
+  # Not offered by `addon run`. The only service besides flow-pki-init that
+  # writes the delegation key, which flow-control reads.
+  flow-post-restore:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:d201c31bec4e663eaeb3c194bae661e829ed75eb7cc32a15ceef608cb86c93d4}
+    profiles: [actions]
+    restart: "no"
+    entrypoint: ["flow-lifecycle"]
+    depends_on: *flow-ready
+    environment:
+      <<: [*db-limits, *mode]
+      FLOW_DSN: "postgresql://flow_owner@flow-db:5432/flow\
+        ${PAPAIA_PKI_DIR:+?sslmode=verify-full&sslrootcert=/etc/papaia-flow/tls/ca.crt}"
+      FLOW_DSN_PASSWORD_FILE: /run/flow/db.password
+      FLOW_DELEGATION_KEY_FILE: /var/lib/flow/delegation/delegation.key
+    user: "10001:10001"
+    networks: [flow-data]
+    volumes:
+      # Only the owner password of the database (least privilege, ADR 0160).
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: restore}}
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-control:/etc/papaia-flow/tls:ro
+      - flow-delegation-key:/var/lib/flow/delegation
+    labels:
+      de.fidonis.module: papaia-flow
+
+networks:
+  app:
+    name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-net
+  flow-data:
+    internal: true
+  flow-workers:
+    internal: true
+  flow-commands:
+    internal: true
+  flow-idp:
+    internal: true
+  # flow-control and the link to the core's preference store only.
+  flow-prefs:
+    internal: true
+  # flow-worker and the link to the model gateway only.
+  flow-model:
+    internal: true
+  flow-redeem:
+    internal: true
+  flow-p-files:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.0/24
+  flow-p-schedule:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.22.0/24
+  flow-p-link:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.0/24
+  # The relay flow-link-in to the listener of flow-ingress for events of add-ons.
+  flow-link-in:
+    internal: true
+  # flow-api and the relay for other modules only (ADR 0127).
+  flow-relay:
+    internal: true
+  # The network other modules join to reach the relay (ADR 0127, ADR 0173);
+  # named and internal, so the core offers it to a module that joins with
+  # networks.join_addons[].network. Exists whenever Flow runs; the relay is
+  # Flow's only member.
+  flow-modules:
+    name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-modules
+    internal: true
+  # Provider http of profile flow-notice with its callers; no flow-egress.
+  flow-p-http:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.24.0/24
+  # The provider http and the relay flow-notice-out only (ADR 0120).
+  flow-notice-out:
+    internal: true
+  # One metrics network per Flow process, shared only with flow-prometheus.
+  flow-m-control:
+    internal: true
+  flow-m-api:
+    internal: true
+  flow-m-ingress:
+    internal: true
+  flow-m-worker:
+    internal: true
+  flow-m-poller:
+    internal: true
+  # flow-control to the SIEM channel of flow-egress only (ADR 0098).
+  flow-siem-out:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.50.0/24
+  # flow-egress to the exit of the platform only (ADR 0131): no route out of
+  # its own. The manifest declares it as the egress network of the add-on.
+  flow-outside:
+    name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-egress
+    internal: true
+
+volumes:
+  flow-pgdata:
+  flow-pki:
+  flow-files:
+  flow-siem:
+  flow-block:
+  flow-egress:
+  flow-prometheus:
+  # Outbox of the federated governance events (ADR 0099), named for the
+  # receiver, which mounts it read-only.
+  flow-federation:
+    name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-federation
+  # Never in a backup (manifest volumes, ADR 0160): delegations from a restore
+  # point are invalid, and the journal is kept at the backup target.
+  flow-delegation-key:
+  papaia-erasure:
+  # The socket of the journal service, between flow-lifecycle and flow-control
+  # only (ADR 0182); nothing in it to keep.
+  flow-journal:

@@ -1,0 +1,20 @@
+# Parallel and for blocks.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s09-parallel-for, folder: demo}
+spec:
+  steps:
+    - id: fan
+      type: parallel@1
+      branches:
+        - steps: # branch one
+            - {id: p1, type: log@1, text: "1"}
+        - steps: # branch two
+            - {id: p2, type: log@1, text: "2"}
+    - id: each
+      type: for@1
+      items: "${trigger.data.lines}" # iterate over lines
+      steps:
+        - id: line
+          type: log@1
+          text: "${item}"

@@ -1,0 +1,27 @@
+flow-egress-1  | rejected: stray-db: not declared by manifest of beta
+flow-egress-1  | {"event": "listening", "provider": "alpha", "listen": "10.231.11.10", "connect": [], "forwards": {"20001": "pg-standin:5432", "20002": "smb-standin:445", "20003": "sftp-standin:22"}, "ts": 1794784081.828}
+flow-egress-1  | {"event": "listening", "provider": "beta", "listen": "10.231.12.10", "connect": ["web-standin:8080"], "forwards": {"20101": "mqtt-standin:1883", "20102": "modbus-standin:5020", "20103": "imap-standin:3143"}, "ts": 1794784081.828}
+flow-egress-1  | {"verdict": "allowed", "mode": "forward", "provider": "alpha", "connection": "cmms-db", "target": "pg-standin:5432", "peer": "10.231.11.21", "ts": 1794784103.548}
+flow-egress-1  | {"verdict": "closed", "bytes_out": 372, "bytes_in": 838, "pinned_ip": "10.231.10.4", "provider": "alpha", "connection": "cmms-db", "target": "pg-standin:5432", "peer": "10.231.11.21", "ts": 1794784103.555}
+flow-egress-1  | {"verdict": "allowed", "mode": "forward", "provider": "alpha", "connection": "fileshare", "target": "smb-standin:445", "peer": "10.231.11.21", "ts": 1794784103.595}
+flow-egress-1  | {"verdict": "closed", "bytes_out": 1153, "bytes_in": 912, "pinned_ip": "10.231.10.7", "provider": "alpha", "connection": "fileshare", "target": "smb-standin:445", "peer": "10.231.11.21", "ts": 1794784103.605}
+flow-egress-1  | {"verdict": "allowed", "mode": "forward", "provider": "alpha", "connection": "sftp-drop", "target": "sftp-standin:22", "peer": "10.231.11.21", "ts": 1794784103.608}
+flow-egress-1  | {"verdict": "closed", "bytes_out": 4190, "bytes_in": 5030, "pinned_ip": "10.231.10.2", "provider": "alpha", "connection": "sftp-drop", "target": "sftp-standin:22", "peer": "10.231.11.21", "ts": 1794784103.682}
+flow-egress-1  | {"verdict": "denied", "reason": "not in target list", "provider": "alpha", "mode": "connect", "target": "web-standin:8080", "peer": "10.231.11.21", "ts": 1794784103.709}
+flow-egress-1  | {"verdict": "denied", "reason": "not in target list", "provider": "alpha", "mode": "connect", "target": "pg-standin:5432", "peer": "10.231.11.21", "ts": 1794784103.71}
+flow-egress-1  | {"verdict": "denied", "reason": "not in target list", "provider": "alpha", "mode": "connect", "target": "169.254.169.254:80", "peer": "10.231.11.21", "ts": 1794784103.71}
+flow-egress-1  | {"verdict": "denied", "reason": "not in target list", "provider": "alpha", "mode": "connect", "target": "provider-beta:8022", "peer": "10.231.11.21", "ts": 1794784103.71}
+flow-egress-1  | {"verdict": "allowed", "mode": "forward", "provider": "beta", "connection": "plant-broker", "target": "mqtt-standin:1883", "peer": "10.231.12.21", "ts": 1794784122.096}
+flow-egress-1  | {"verdict": "closed", "bytes_out": 73, "bytes_in": 42, "pinned_ip": "10.231.10.3", "provider": "beta", "connection": "plant-broker", "target": "mqtt-standin:1883", "peer": "10.231.12.21", "ts": 1794784123.599}
+flow-egress-1  | {"verdict": "allowed", "mode": "forward", "provider": "beta", "connection": "plc-hall2", "target": "modbus-standin:5020", "peer": "10.231.12.21", "ts": 1794784123.61}
+flow-egress-1  | {"verdict": "closed", "bytes_out": 12, "bytes_in": 15, "pinned_ip": "10.231.10.6", "provider": "beta", "connection": "plc-hall2", "target": "modbus-standin:5020", "peer": "10.231.12.21", "ts": 1794784123.611}
+flow-egress-1  | {"verdict": "allowed", "mode": "forward", "provider": "beta", "connection": "mailbox", "target": "imap-standin:3143", "peer": "10.231.12.21", "ts": 1794784123.618}
+flow-egress-1  | {"verdict": "closed", "bytes_out": 85, "bytes_in": 190, "pinned_ip": "10.231.10.5", "provider": "beta", "connection": "mailbox", "target": "imap-standin:3143", "peer": "10.231.12.21", "ts": 1794784123.62}
+flow-egress-1  | {"verdict": "allowed", "provider": "beta", "mode": "connect", "target": "web-standin:8080", "peer": "10.231.12.21", "ts": 1794784123.621}
+flow-egress-1  | {"verdict": "closed", "bytes_out": 56, "bytes_in": 130, "pinned_ip": "10.231.10.20", "provider": "beta", "mode": "connect", "target": "web-standin:8080", "peer": "10.231.12.21", "ts": 1794784123.621}
+flow-egress-1  | {"verdict": "denied", "reason": "not in target list", "provider": "beta", "mode": "connect", "target": "pg-standin:5432", "peer": "10.231.12.21", "ts": 1794784123.622}
+flow-egress-1  | {"verdict": "denied", "reason": "not in target list", "provider": "beta", "mode": "connect", "target": "169.254.169.254:80", "peer": "10.231.12.21", "ts": 1794784123.622}
+flow-egress-1  | {"verdict": "denied", "reason": "not in target list", "provider": "beta", "mode": "connect", "target": "provider-alpha:8022", "peer": "10.231.12.21", "ts": 1794784123.623}
+flow-egress-1  | rejected: stray-db: not declared by manifest of beta
+flow-egress-1  | {"event": "listening", "provider": "alpha", "listen": "10.231.11.10", "connect": [], "forwards": {"20001": "pg-standin:5432", "20002": "smb-standin:445", "20003": "sftp-standin:22"}, "ts": 1794784272.69}
+flow-egress-1  | {"event": "listening", "provider": "beta", "listen": "10.231.12.10", "connect": ["web-standin:8080"], "forwards": {"20101": "mqtt-standin:1883", "20102": "modbus-standin:5020", "20103": "imap-standin:3143"}, "ts": 1794784272.69}

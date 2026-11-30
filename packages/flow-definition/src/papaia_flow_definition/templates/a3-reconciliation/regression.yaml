@@ -1,0 +1,105 @@
+format: flow.regression/1
+cases:
+  - name: every bank line settles an open item and the mark moves on
+    trigger: nightly
+    started_at: "2026-11-17T04:30:00Z"
+    event:
+      id: nightly-2026-11-17
+      time: "2026-11-17T04:30:00Z"
+      data: {scheduled: "2026-11-17T04:30:00Z", local: "2026-11-17T05:30:00+01:00"}
+    results:
+      mark: {output: {value: "2026-11-16T04:30:00Z"}}
+      lines: {output: {rows: [{line_id: 9001, reference: "INV-7", amount: 120.0}], row_count: 1, truncated: false}}
+      match/start: {output: {batch_id: 31}}
+      match:
+        output:
+          outcome: succeeded
+          output: {batch_id: 31, total: 1, processed: 1, failed: 0, skipped: 0, errors: [], errors_more: false}
+      advance: {output: {value: "2026-11-17T04:30:00Z"}}
+    expect:
+      steps: [mark, lines, match/start, match, advance]
+      outcome: succeeded
+  - name: the first run starts from the beginning
+    trigger: nightly
+    event:
+      id: nightly-2026-11-16
+      data: {scheduled: "2026-11-16T04:30:00Z", local: "2026-11-16T05:30:00+01:00"}
+    results:
+      mark: {output: {value: null}}
+      lines: {output: {rows: [], row_count: 0, truncated: false}}
+      match/start: {output: {batch_id: 30}}
+      match:
+        output:
+          outcome: succeeded
+          output: {batch_id: 30, total: 0, processed: 0, failed: 0, skipped: 0, errors: [], errors_more: false}
+      advance: {output: {value: "2026-11-16T04:30:00Z"}}
+    expect:
+      steps: [mark, lines, match/start, match, advance]
+      outcome: succeeded
+  - name: lines without a matching open item go to the error list for accounting
+    trigger: nightly
+    event:
+      id: nightly-2026-11-18
+      data: {scheduled: "2026-11-18T04:30:00Z", local: "2026-11-18T05:30:00+01:00"}
+    results:
+      mark: {output: {value: "2026-11-17T04:30:00Z"}}
+      lines:
+        output:
+          rows:
+            - {line_id: 9002, reference: "INV-8", amount: 75.0}
+            - {line_id: 9003, reference: "unknown", amount: 12.5}
+            - {line_id: 9004, reference: "INV-9", amount: 99.0}
+          row_count: 3
+          truncated: false
+      match/start: {output: {batch_id: 32}}
+      match:
+        output:
+          outcome: succeeded
+          output:
+            batch_id: 32
+            total: 3
+            processed: 2
+            failed: 1
+            skipped: 0
+            errors: [{row: 1, step: "match[1]/one", error: {class: invalid_input, detail: "1 was expected"}}]
+            errors_more: false
+      table: {output: {text: "row,step,error\n1,match[1]/one,invalid_input\n", row_count: 1}}
+      keep: {output: {ref: "sha256:0000"}}
+      report: {output: {}}
+      advance: {output: {value: "2026-11-18T04:30:00Z"}}
+    expect:
+      steps: [mark, lines, match/start, match, errors/table, errors/keep, errors/report, advance]
+      outcome: succeeded
+  - name: too many unmatched lines fail the run and keep the mark for the next night
+    trigger: nightly
+    event:
+      id: nightly-2026-11-19
+      data: {scheduled: "2026-11-19T04:30:00Z", local: "2026-11-19T05:30:00+01:00"}
+    results:
+      mark: {output: {value: "2026-11-18T04:30:00Z"}}
+      lines: {output: {rows: [{line_id: 9100, reference: "x", amount: 1.0}], row_count: 1, truncated: false}}
+      match/start: {output: {batch_id: 33}}
+      match:
+        output:
+          outcome: failed
+          output: {batch_id: 33, total: 500, processed: 399, failed: 101, skipped: 0, errors: [], errors_more: true}
+    expect:
+      steps: [mark, lines, match/start, match]
+      outcome: failed
+  - name: a mark moved by another run in between fails the compare-and-set
+    trigger: nightly
+    event:
+      id: nightly-2026-11-20
+      data: {scheduled: "2026-11-20T04:30:00Z", local: "2026-11-20T05:30:00+01:00"}
+    results:
+      mark: {output: {value: "2026-11-19T04:30:00Z"}}
+      lines: {output: {rows: [], row_count: 0, truncated: false}}
+      match/start: {output: {batch_id: 34}}
+      match:
+        output:
+          outcome: succeeded
+          output: {batch_id: 34, total: 0, processed: 0, failed: 0, skipped: 0, errors: [], errors_more: false}
+      advance: {status: failed, error: {class: conflict, detail: {value: "2026-11-20T04:30:00Z"}}}
+    expect:
+      steps: [mark, lines, match/start, match, advance]
+      outcome: failed

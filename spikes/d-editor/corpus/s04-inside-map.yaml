@@ -1,0 +1,20 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  # first key of metadata follows
+  name: s04-inside-map
+  # between name and folder
+  folder: demo
+spec:
+  run_as:
+    mode: service
+    # the identity below is synthetic
+    identity: svc-flow-demo
+  steps:
+    - id: a
+      # comment inside an item map before type
+      type: http/get@1
+      input:
+        url: "${env.base}/status"
+        # header block follows
+        headers: {accept: application/json}

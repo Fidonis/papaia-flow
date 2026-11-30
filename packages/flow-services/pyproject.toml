@@ -1,0 +1,73 @@
+[project]
+name = "papaia-flow-services"
+version = "0.1.0"
+description = "papaia Flow services: flow-control with the worker protocol, flow-api, flow-ingress, remote workers, flow-egress and doctor (part 2.3)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Fidonis GmbH and contributors" }]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+dependencies = [
+    "asyncpg>=0.30",
+    "cryptography>=46",
+    "httpx>=0.28",
+    "papaia-kit==0.1.0",  # audit writer (ADR 0132), catalog reader (ADR 0136), me-v2 suite, shell and macros (ADR 0148)
+    "papaia-connect-client==0.1.0",  # client of the connection registry (ADR 0158)
+    "starlette>=0.47",
+    "uvicorn==0.54.0",  # exact: MTLSProtocol subclasses its H11Protocol
+    "papaia-flow-contract",
+    "papaia-flow-engine",
+    "papaia-flow-interpreter",
+    "papaia-flow-providers",
+    "papaia-flow-release",
+    "papaia-flow-access",
+]
+
+[project.scripts]
+flow-control = "papaia_flow_services.control:main"
+flow-api = "papaia_flow_services.api_service:main"
+flow-ingress = "papaia_flow_services.ingress_service:main"
+flow-worker = "papaia_flow_services.worker:main"
+flow-poller = "papaia_flow_services.poller_service:main"
+flow-egress = "papaia_flow_services.egress:main"
+flow-doctor = "papaia_flow_services.doctor:main"
+flow-pki = "papaia_flow_services.pki_cli:main"
+flow-idp = "papaia_flow_services.idp_setup:main"
+flow-restore = "papaia_flow_services.blocklog:main"
+flow-lifecycle = "papaia_flow_services.stack_restore:main"
+flow-federation = "papaia_flow_services.federation:main"
+flow-outage = "papaia_flow_services.outage:main"
+flow-admin = "papaia_flow_services.retention_report:main"
+flow-keyring = "papaia_flow_services.keyring_cli:main"
+flow-persons = "papaia_flow_services.persons_cli:main"
+flow-provider-host = "papaia_flow_services.provider_host:main"
+flow-provider-networks = "papaia_flow_services.provider_networks:main"
+flow-module-relay = "papaia_flow_services.module_relay:main"
+flow-smoke = "papaia_flow_services.addon_smoke:main"
+flow = "papaia_flow_services.cli:run"
+
+[tool.uv.sources]
+# The contract package has no package index yet: its wheel lies under
+# vendor/papaia-kit/<version>/ with its SHA-256 in kit.lock and in uv.lock.
+papaia-kit = { path = "../../vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl" }
+# The client modules of the registry, unchanged, as a wheel under
+# vendor/papaia-connect/<version>/ with its SHA-256 in connect.lock.
+papaia-connect-client = { path = "../../vendor/papaia-connect/0.1.0/papaia_connect_client-0.1.0-py3-none-any.whl" }
+papaia-flow-contract = { workspace = true }
+papaia-flow-engine = { workspace = true }
+papaia-flow-interpreter = { workspace = true }
+papaia-flow-providers = { workspace = true }
+papaia-flow-release = { workspace = true }
+papaia-flow-access = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/papaia_flow_services"]

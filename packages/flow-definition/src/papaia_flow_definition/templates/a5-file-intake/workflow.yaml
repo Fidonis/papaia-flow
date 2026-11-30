@@ -1,0 +1,67 @@
+# A5 (FA-03): file intake on a share. Every new PDF in the incoming directory
+# is moved to the processed directory and registered once for further
+# processing. A file that cannot be moved or registered is reported to
+# accounting; empty files start no run. Based on the validator fixture
+# a5-file-intake, with the trigger configuration and event data of the
+# shipped files provider.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: invoice-file-intake
+  folder: accounting
+  title: "File intake on the invoice share"
+  description: "A5: every new PDF on the share is moved and registered."
+spec:
+  data_class: confidential
+  compliance:
+    purpose: "Take in invoice files from the share"
+    legal_basis: legal_obligation
+    legal_reference: "Section 147 AO"
+    data_subjects: [suppliers]
+    retention: {class: buchungsbeleg}
+  run_as: {mode: service, identity: svc-flow-accounting}
+  timeout: 30m
+  triggers:
+    - id: new-file
+      type: files/new_file@1
+      connection: invoice-share
+      config: {directory: incoming, pattern: "*.pdf", settle_s: 30}
+      when: "${trigger.data.size > 0}"
+  steps:
+    - id: guard
+      type: try@1
+      steps:
+        - id: move
+          type: files/move_file@1
+          connection: invoice-share
+          idempotency_key: "${trigger.id}"
+          input:
+            from: "${trigger.data.path}"
+            to: "processed/${trigger.data.path}"
+          timeout: 2m
+        - id: register
+          type: sql/execute@1
+          connection: intake-db
+          idempotency_key: "${trigger.id}"
+          input:
+            statement: >-
+              INSERT INTO file_intake (path, sha256, size, source_event)
+              VALUES (:p, :h, :s, :e) ON CONFLICT (sha256) DO NOTHING
+            params:
+              p: "${steps.move.output.path}"
+              h: "${steps.move.output.sha256}"
+              s: "${steps.move.output.size}"
+              e: "${trigger.id}"
+        - id: known
+          type: notify@1
+          when: "${steps.register.output.row_count == 0}"
+          to: {groups: [accounting]}
+          text: "File ${steps.move.output.path} has the same content as a file registered before."
+      catch:
+        - id: report
+          type: notify@1
+          to: {groups: [accounting-lead]}
+          text: "File ${trigger.data.path} could not be taken in."
+    - id: done
+      type: end@1
+      outcome: succeeded

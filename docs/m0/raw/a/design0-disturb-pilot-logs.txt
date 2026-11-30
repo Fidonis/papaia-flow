@@ -1,0 +1,84 @@
+worker-2-1  | 2026-11-15T23:03:50.815420715Z 2026-11-15 23:03:50,814 worker-2 INFO result fenced run=564 fence=1702
+worker-2-1  | 2026-11-15T23:03:50.821703006Z 2026-11-15 23:03:50,820 worker-2 INFO result fenced run=565 fence=1703
+worker-2-1  | 2026-11-15T23:03:50.823984048Z 2026-11-15 23:03:50,823 worker-2 INFO result fenced run=562 fence=1704
+worker-2-1  | 2026-11-15T23:03:50.827221631Z 2026-11-15 23:03:50,826 worker-2 INFO result fenced run=567 fence=1705
+worker-2-1  | 2026-11-15T23:03:50.828721173Z 2026-11-15 23:03:50,828 worker-2 INFO result fenced run=569 fence=1706
+worker-2-1  | 2026-11-15T23:03:50.830926340Z 2026-11-15 23:03:50,830 worker-2 INFO result fenced run=570 fence=1707
+worker-2-1  | 2026-11-15T23:03:50.833913673Z 2026-11-15 23:03:50,833 worker-2 INFO result fenced run=566 fence=1708
+worker-2-1  | 2026-11-15T23:03:50.836564673Z 2026-11-15 23:03:50,836 worker-2 INFO result fenced run=575 fence=1713
+worker-2-1  | 2026-11-15T23:03:50.840046881Z 2026-11-15 23:03:50,839 worker-2 INFO result fenced run=577 fence=1715
+worker-2-1  | 2026-11-15T23:03:50.842581840Z 2026-11-15 23:03:50,842 worker-2 INFO result fenced run=572 fence=1710
+worker-2-1  | 2026-11-15T23:03:50.844340048Z 2026-11-15 23:03:50,844 worker-2 INFO result fenced run=600 fence=1716
+worker-2-1  | 2026-11-15T23:03:50.846046881Z 2026-11-15 23:03:50,845 worker-2 INFO result fenced run=573 fence=1712
+worker-2-1  | 2026-11-15T23:03:50.847877215Z 2026-11-15 23:03:50,847 worker-2 INFO result fenced run=578 fence=1714
+worker-2-1  | 2026-11-15T23:03:50.849311215Z 2026-11-15 23:03:50,849 worker-2 INFO result fenced run=568 fence=1711
+worker-2-1  | 2026-11-15T23:03:50.851042923Z 2026-11-15 23:03:50,850 worker-2 INFO result fenced run=571 fence=1709
+worker-2-1  | 2026-11-15T23:03:50.852727673Z 2026-11-15 23:03:50,852 worker-2 INFO result fenced run=601 fence=1718
+worker-2-1  | 2026-11-15T23:03:50.854231381Z 2026-11-15 23:03:50,854 worker-2 INFO result fenced run=522 fence=1720
+worker-2-1  | 2026-11-15T23:03:50.856106090Z 2026-11-15 23:03:50,855 worker-2 INFO result fenced run=605 fence=1723
+worker-2-1  | 2026-11-15T23:03:51.861109507Z 2026-11-15 23:03:51,860 worker-2 INFO result fenced run=550 fence=1582
+worker-2-1  | 2026-11-15T23:03:51.864890049Z 2026-11-15 23:03:51,864 worker-2 INFO result fenced run=574 fence=1646
+worker-2-1  | 2026-11-15T23:03:51.868766882Z 2026-11-15 23:03:51,868 worker-2 INFO result fenced run=576 fence=1651
+worker-2-1  | 2026-11-15T23:03:51.872088132Z 2026-11-15 23:03:51,871 worker-2 INFO result fenced run=593 fence=1694
+worker-1-1  | 2026-11-15T23:04:31.047847803Z 2026-11-15 23:04:31,047 worker-1 INFO result fenced run=878 fence=2613
+worker-1-1  | 2026-11-15T23:04:31.049009261Z 2026-11-15 23:04:31,048 worker-1 INFO result fenced run=879 fence=2614
+worker-1-1  | 2026-11-15T23:04:31.049968053Z 2026-11-15 23:04:31,049 worker-1 INFO result fenced run=880 fence=2615
+worker-1-1  | 2026-11-15T23:04:31.050767553Z 2026-11-15 23:04:31,050 worker-1 INFO result fenced run=881 fence=2616
+worker-1-1  | 2026-11-15T23:04:31.051440636Z 2026-11-15 23:04:31,051 worker-1 INFO result fenced run=882 fence=2617
+worker-1-1  | 2026-11-15T23:04:31.052196803Z 2026-11-15 23:04:31,052 worker-1 INFO result fenced run=883 fence=2618
+worker-1-1  | 2026-11-15T23:04:31.053253970Z 2026-11-15 23:04:31,053 worker-1 INFO result fenced run=884 fence=2619
+worker-1-1  | 2026-11-15T23:04:31.054110928Z 2026-11-15 23:04:31,054 worker-1 INFO result fenced run=906 fence=2620
+worker-1-1  | 2026-11-15T23:04:31.055024720Z 2026-11-15 23:04:31,054 worker-1 INFO result fenced run=872 fence=2621
+worker-1-1  | 2026-11-15T23:04:31.055872470Z 2026-11-15 23:04:31,055 worker-1 INFO result fenced run=873 fence=2622
+worker-1-1  | 2026-11-15T23:04:31.057016678Z 2026-11-15 23:04:31,056 worker-1 INFO result fenced run=874 fence=2623
+worker-1-1  | 2026-11-15T23:04:31.058056595Z 2026-11-15 23:04:31,057 worker-1 INFO result fenced run=875 fence=2624
+worker-1-1  | 2026-11-15T23:04:31.059105261Z 2026-11-15 23:04:31,059 worker-1 INFO result fenced run=876 fence=2625
+worker-1-1  | 2026-11-15T23:04:31.060171011Z 2026-11-15 23:04:31,060 worker-1 INFO result fenced run=877 fence=2626
+worker-1-1  | 2026-11-15T23:04:31.061121178Z 2026-11-15 23:04:31,061 worker-1 INFO result fenced run=832 fence=2400
+worker-1-1  | 2026-11-15T23:04:31.062512595Z 2026-11-15 23:04:31,062 worker-1 INFO result fenced run=854 fence=2468
+worker-1-1  | 2026-11-15T23:04:31.063364136Z 2026-11-15 23:04:31,063 worker-1 INFO result fenced run=864 fence=2599
+worker-1-1  | 2026-11-15T23:04:31.064263761Z 2026-11-15 23:04:31,064 worker-1 INFO result fenced run=865 fence=2600
+worker-1-1  | 2026-11-15T23:04:31.065131178Z 2026-11-15 23:04:31,065 worker-1 INFO result fenced run=866 fence=2601
+worker-1-1  | 2026-11-15T23:04:31.066115011Z 2026-11-15 23:04:31,066 worker-1 INFO result fenced run=867 fence=2602
+worker-1-1  | 2026-11-15T23:04:31.067090261Z 2026-11-15 23:04:31,067 worker-1 INFO result fenced run=868 fence=2603
+worker-1-1  | 2026-11-15T23:04:31.067897553Z 2026-11-15 23:04:31,067 worker-1 INFO result fenced run=869 fence=2604
+worker-1-1  | 2026-11-15T23:04:31.068552928Z 2026-11-15 23:04:31,068 worker-1 INFO result fenced run=870 fence=2605
+worker-1-1  | 2026-11-15T23:04:31.069213470Z 2026-11-15 23:04:31,069 worker-1 INFO result fenced run=871 fence=2606
+worker-1-1  | 2026-11-15T23:04:31.069831928Z 2026-11-15 23:04:31,069 worker-1 INFO result fenced run=900 fence=2607
+worker-1-1  | 2026-11-15T23:04:31.070419095Z 2026-11-15 23:04:31,070 worker-1 INFO result fenced run=901 fence=2608
+worker-1-1  | 2026-11-15T23:04:31.071096470Z 2026-11-15 23:04:31,071 worker-1 INFO result fenced run=902 fence=2609
+worker-1-1  | 2026-11-15T23:04:31.071743636Z 2026-11-15 23:04:31,071 worker-1 INFO result fenced run=904 fence=2611
+worker-1-1  | 2026-11-15T23:04:31.072379386Z 2026-11-15 23:04:31,072 worker-1 INFO result fenced run=905 fence=2612
+worker-1-1  | 2026-11-15T23:04:31.073003428Z 2026-11-15 23:04:31,072 worker-1 INFO result fenced run=903 fence=2610
+control-2-1  | 2026-11-15T23:01:35.577751139Z 2026-11-15 23:01:35,577 control-2 INFO leader of epoch 1
+db-1         | 2026-11-15T23:01:34.568315055Z 2026-11-15 23:01:34.568 UTC [85] ERROR:  relation "leadership" does not exist at character 8
+db-1         | 2026-11-15T23:01:34.568332930Z 2026-11-15 23:01:34.568 UTC [85] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch
+db-1         | 2026-11-15T23:01:34.575392513Z 2026-11-15 23:01:34.575 UTC [88] ERROR:  relation "leadership" does not exist at character 8
+db-1         | 2026-11-15T23:01:34.575411805Z 2026-11-15 23:01:34.575 UTC [88] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch
+control-1-1  | 2026-11-15T23:03:00.829756303Z 2026-11-15 23:03:00,829 control-1 INFO leader of epoch 2
+control-1-1  | 2026-11-15T23:04:34.988737347Z 2026-11-15 23:04:34,987 control-1 WARNING Failed to restore the pool connection floor; retrying
+control-1-1  | 2026-11-15T23:04:34.988755513Z Traceback (most recent call last):
+control-1-1  | 2026-11-15T23:04:35.111021263Z 2026-11-15 23:04:35,110 control-1 WARNING leadership lost: InterfaceError('connection is closed')
+control-1-1  | 2026-11-15T23:04:36.006126514Z 2026-11-15 23:04:36,005 control-1 WARNING Failed to restore the pool connection floor; retrying
+control-1-1  | 2026-11-15T23:04:36.006143014Z Traceback (most recent call last):
+control-1-1  | 2026-11-15T23:04:38.023816792Z 2026-11-15 23:04:38,023 control-1 WARNING Failed to restore the pool connection floor; retrying
+control-1-1  | 2026-11-15T23:04:38.023834750Z Traceback (most recent call last):
+control-1-1  | 2026-11-15T23:05:26.213601592Z 2026-11-15 23:05:26,213 control-1 INFO leader of epoch 4
+control-2-1  | 2026-11-15T23:04:34.988411972Z 2026-11-15 23:04:34,987 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:04:34.988428805Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:04:36.006163305Z 2026-11-15 23:04:36,005 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:04:36.006177180Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:04:38.024428500Z 2026-11-15 23:04:38,023 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:04:38.024438625Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:04:38.707472209Z 2026-11-15 23:04:38,707 control-2 INFO leader of epoch 3
+control-2-1  | 2026-11-15T23:05:18.805873464Z 2026-11-15 23:05:18,805 control-2 WARNING leadership lost: TimeoutError()
+control-2-1  | 2026-11-15T23:05:25.807117842Z 2026-11-15 23:05:25,806 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:05:25.807130634Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:05:26.810494843Z 2026-11-15 23:05:26,809 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:05:26.810519801Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:05:28.813901844Z 2026-11-15 23:05:28,813 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:05:28.813920010Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:05:32.818074679Z 2026-11-15 23:05:32,817 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:05:32.818094846Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:05:40.822077168Z 2026-11-15 23:05:40,821 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:05:40.822100085Z Traceback (most recent call last):

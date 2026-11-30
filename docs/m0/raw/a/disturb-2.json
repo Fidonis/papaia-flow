@@ -1,0 +1,146 @@
+{
+  "scenario": "disturb-2",
+  "started": "2026-11-15T23:26:56.314059+00:00",
+  "finished": "2026-11-15T23:32:12.225009+00:00",
+  "result": {
+    "runs": 1000,
+    "states": {
+      "succeeded": 998,
+      "needs_review": 2
+    },
+    "queue_states": {
+      "needs_review": 2
+    },
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 5,
+    "needs_review": 2,
+    "needs_review_by_reason": {
+      "lease_expired": 1,
+      "unclear": 1
+    },
+    "claims_released_client_gone": 4,
+    "effects_of_needs_review_steps": 1,
+    "state_formats": {
+      "1": 1000
+    },
+    "sent": 1000,
+    "settle_seconds": 10.0,
+    "at_most_once_hits": 2,
+    "worker_restart_recovery_s": [
+      {
+        "run_id": 30,
+        "step": 0,
+        "restart_s": 50.85,
+        "completed_s": 62.88
+      },
+      {
+        "run_id": 911,
+        "step": 3,
+        "restart_s": 29.95,
+        "completed_s": 30.02
+      },
+      {
+        "run_id": 913,
+        "step": 3,
+        "restart_s": 29.95,
+        "completed_s": 30.02
+      },
+      {
+        "run_id": 916,
+        "step": 3,
+        "restart_s": 30.95,
+        "completed_s": 31.02
+      }
+    ],
+    "fenced_results_rejected": 4
+  },
+  "events": [
+    {
+      "t": 1794785237.275486,
+      "kind": "kill",
+      "target": "worker-1",
+      "epoch": 1,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 1
+    },
+    {
+      "t": 1794785257.2736719,
+      "kind": "kill",
+      "target": "control-2",
+      "epoch": 1,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 5
+    },
+    {
+      "t": 1794785262.6775098,
+      "kind": "leader_after",
+      "epoch": 2,
+      "seconds": 5.4
+    },
+    {
+      "t": 1794785277.276192,
+      "kind": "pause",
+      "target": "worker-2",
+      "epoch": 2,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 2
+    },
+    {
+      "t": 1794785332.275497,
+      "kind": "netcut",
+      "target": "worker-1",
+      "epoch": 2,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 2
+    },
+    {
+      "t": 1794785382.2754428,
+      "kind": "kill",
+      "target": "sink",
+      "epoch": 2,
+      "amo_in_flight_hit": 1,
+      "repeatable_in_flight": 3
+    },
+    {
+      "t": 1794785402.2710981,
+      "kind": "kill",
+      "target": "db",
+      "epoch": 2,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 4
+    },
+    {
+      "t": 1794785422.277686,
+      "kind": "kill",
+      "target": "control-1",
+      "epoch": 3,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 2
+    },
+    {
+      "t": 1794785427.70481,
+      "kind": "leader_after",
+      "epoch": 3,
+      "seconds": 5.43
+    },
+    {
+      "t": 1794785442.273725,
+      "kind": "netcut",
+      "target": "control-2",
+      "epoch": 3,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 3
+    },
+    {
+      "t": 1794785492.272295,
+      "kind": "kill",
+      "target": "worker-2",
+      "epoch": 4,
+      "amo_in_flight_hit": 1,
+      "repeatable_in_flight": 3
+    }
+  ]
+}

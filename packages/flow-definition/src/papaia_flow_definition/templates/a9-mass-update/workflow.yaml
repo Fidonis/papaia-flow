@@ -1,0 +1,64 @@
+# A9: a mass data run. Every night the new prices from the import table go
+# into the article table of the shop database, row by row (FA-33, ADR 0078).
+# The export hands the rows over as artifact pages; `batch` runs them in
+# chunk runs of 500 rows. A row that fails its check or its update goes on
+# the error list and the next row goes on; above 50 failed rows no further
+# chunk starts and the run fails. The pricing team gets the summary.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: nightly-price-update
+  folder: pricing
+  title: Nightly price update
+  description: Apply the imported prices to every article, row by row
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-pricing}
+  concurrency: {key: prices, max: 1, on_conflict: reject}
+  triggers:
+    - id: nightly
+      type: schedule/cron@1
+      config: {cron: "30 1 * * *", timezone: Europe/Berlin, catch_up: latest}
+  steps:
+    - id: export
+      type: sql/query@1
+      connection: pricing-db
+      input:
+        statement: "SELECT sku, price, currency FROM price_import ORDER BY sku"
+        export: true
+    - id: prices
+      type: batch@1
+      items: "${steps.export.output.pages}"
+      size: 500
+      parallel: 4
+      max_errors: 50
+      timeout: 6h
+      steps:
+        - id: check
+          type: validate@1
+          input: {sku: "${item.sku}", price: "${item.price}", currency: "${item.currency}"}
+          schema:
+            type: object
+            required: [sku, price, currency]
+            properties:
+              sku: {type: string, pattern: "^[A-Z0-9-]{1,32}$"}
+              price: {type: number, exclusiveMinimum: 0}
+              currency: {type: string, pattern: "^[A-Z]{3}$"}
+          on_reject: fail
+        - id: apply
+          type: sql/execute@1
+          connection: shop-db
+          idempotency_key: "price-${trigger.id}-${steps.check.output.value.sku}"
+          input:
+            statement: "UPDATE articles SET price = :price, currency = :currency WHERE sku = :sku"
+            params:
+              sku: "${steps.check.output.value.sku}"
+              price: "${steps.check.output.value.price}"
+              currency: "${steps.check.output.value.currency}"
+    - id: report
+      type: notify@1
+      to: {groups: [pricing-team]}
+      text: >-
+        Price update: ${string(steps.prices.output.processed)} of
+        ${string(steps.prices.output.total)} rows applied,
+        ${string(steps.prices.output.failed)} on the error list.

@@ -1,0 +1,7 @@
+{"path":"source","session_tokens":1000,"runs":1000,"note":"filled before backups"}
+{"path":"A-papaia-ctl-backup-equivalent","session_tokens":0,"runs":1000,"note":"pause+tar of live volume, restored by untar"}
+{"path":"B-pg_basebackup","session_tokens":0,"runs":1000,"note":"plain base backup with streamed WAL"}
+{"path":"C-point-in-time","session_tokens":0,"runs":1500,"note":"target 2026-11-15 22:54:00.029549+00; rows after target present: 0"}
+{"path":"D-cold-copy","session_tokens":2000,"runs":1502,"note":"docker stop (clean shutdown), tar, untar"}
+{"path":"X0-after-clean-restart","session_tokens":2000,"runs":1502,"note":"same server after clean stop and start"}
+{"path":"X-crash-sigkill","session_tokens":0,"runs":1502,"note":"docker kill -s KILL, start"}

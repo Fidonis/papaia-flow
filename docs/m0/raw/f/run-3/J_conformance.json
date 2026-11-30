@@ -1,0 +1,173 @@
+{
+  "good_provider_all_pass": true,
+  "good_report": {
+    "manifest_license": {
+      "level": "core",
+      "pass": true,
+      "detail": "MIT"
+    },
+    "manifest_retry_classes": {
+      "level": "core",
+      "pass": true,
+      "detail": {
+        "query": "safe",
+        "execute": "idempotent"
+      }
+    },
+    "connections_check": {
+      "level": "core",
+      "pass": true,
+      "detail": {
+        "valid": {
+          "ok": true
+        },
+        "invalid": {
+          "ok": false,
+          "error": "permanent"
+        }
+      }
+    },
+    "idempotent_same_answer": {
+      "level": "core",
+      "pass": true,
+      "detail": [
+        {
+          "status": "succeeded",
+          "output": {
+            "command": "INSERT 0 1"
+          }
+        },
+        {
+          "output": {
+            "command": "INSERT 0 1"
+          },
+          "status": "succeeded"
+        }
+      ]
+    },
+    "deadline_respected": {
+      "level": "core",
+      "pass": true,
+      "detail": {
+        "took_s": 1.0,
+        "result": {
+          "status": "failed",
+          "error": "retryable",
+          "message": "deadline"
+        }
+      }
+    },
+    "cancel": {
+      "level": "core",
+      "pass": true,
+      "detail": {
+        "took_s": 1.01,
+        "result": {
+          "status": "cancelled"
+        }
+      }
+    },
+    "error_classes": {
+      "level": "core",
+      "pass": true,
+      "detail": {
+        "syntax": "invalid_input",
+        "missing_table": "not_found",
+        "duplicate": "conflict"
+      }
+    },
+    "no_secret_echo": {
+      "level": "core",
+      "pass": true,
+      "detail": {
+        "probe_in_answer": false
+      }
+    },
+    "pull_stable_ids": {
+      "level": "pull",
+      "pass": true,
+      "detail": {
+        "same_ids": true,
+        "overlap_next_page": 0
+      }
+    },
+    "pull_limits": {
+      "level": "pull",
+      "pass": true,
+      "detail": {
+        "page": 500,
+        "page_for_10": 10,
+        "position_bytes": 20,
+        "more": true
+      }
+    }
+  },
+  "violations": {
+    "missing_license": {
+      "failed_checks": [
+        "manifest_license"
+      ],
+      "detected": true
+    },
+    "bad_retry_class": {
+      "failed_checks": [
+        "manifest_retry_classes"
+      ],
+      "detected": true
+    },
+    "check_always_ok": {
+      "failed_checks": [
+        "connections_check"
+      ],
+      "detected": true
+    },
+    "key_ignored": {
+      "failed_checks": [
+        "idempotent_same_answer"
+      ],
+      "detected": true
+    },
+    "deadline_ignored": {
+      "failed_checks": [
+        "deadline_respected"
+      ],
+      "detected": true
+    },
+    "cancel_ignored": {
+      "failed_checks": [
+        "cancel"
+      ],
+      "detected": true
+    },
+    "unknown_error_class": {
+      "failed_checks": [
+        "deadline_respected",
+        "error_classes"
+      ],
+      "detected": true
+    },
+    "secret_echo": {
+      "failed_checks": [
+        "no_secret_echo"
+      ],
+      "detected": true
+    },
+    "unstable_ids": {
+      "failed_checks": [
+        "pull_stable_ids"
+      ],
+      "detected": true
+    },
+    "page_limit_ignored": {
+      "failed_checks": [
+        "pull_stable_ids",
+        "pull_limits"
+      ],
+      "detected": true
+    }
+  },
+  "detected": 10,
+  "of": 10,
+  "duration_s": 39.5,
+  "tag": "6dcbfd"
+}

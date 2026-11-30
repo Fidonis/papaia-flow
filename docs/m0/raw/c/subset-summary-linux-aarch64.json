@@ -1,0 +1,28 @@
+{
+ "platform": "Linux-6.12.68-linuxkit-aarch64-with-glibc2.41",
+ "summary": {
+  "cel-expr-python": {
+   "total": 84,
+   "passed": 84,
+   "failed": []
+  },
+  "common-expression-language": {
+   "total": 84,
+   "passed": 82,
+   "failed": [
+    "size-string-unicode",
+    "string-of-bool"
+   ]
+  },
+  "cel-python": {
+   "total": 84,
+   "passed": 80,
+   "failed": [
+    "index-negative",
+    "has-absent-parent",
+    "has-non-select",
+    "string-of-bool"
+   ]
+  }
+ }
+}

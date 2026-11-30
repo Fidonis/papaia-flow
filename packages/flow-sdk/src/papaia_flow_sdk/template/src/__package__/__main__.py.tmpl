@@ -1,0 +1,17 @@
+"""``@@NAME@@-provider [serve|manifest]``: the process of the container."""
+
+from __future__ import annotations
+
+import sys
+
+from papaia_flow_sdk.runtime import main as run
+
+from @@PACKAGE@@.provider import provider
+
+
+def main() -> int:
+    return run(provider, sys.argv[1:])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

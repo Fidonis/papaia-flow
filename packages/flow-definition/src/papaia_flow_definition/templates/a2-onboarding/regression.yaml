@@ -1,0 +1,152 @@
+format: flow.regression/1
+cases:
+  - name: a new employee with a laptop is onboarded
+    trigger: hire
+    event:
+      id: hire-0001
+      data: &hire
+        personnel_no: "100234"
+        given_name: Alex
+        family_name: Example
+        start_date: "2026-12-01"
+        department: sales
+        laptop: true
+    results:
+      record: {output: {employee_id: E-100234}}
+      account: {output: {account_id: aexample}}
+      badge: {output: {badge_id: B-77}}
+      laptop: {output: {order_id: PO-501}}
+      contract: {output: {status: signed}}
+      payroll: {output: {payroll_id: P-100234}}
+      welcome: {output: {}}
+    expect:
+      steps: [record, account, provision/building/badge, provision/equipment/laptop, contract, payroll, welcome]
+      outcome: succeeded
+  - name: without a laptop no equipment is ordered
+    trigger: hire
+    event:
+      id: hire-0002
+      data: {<<: *hire, laptop: false}
+    results:
+      record: {output: {employee_id: E-100234}}
+      account: {output: {account_id: aexample}}
+      badge: {output: {badge_id: B-77}}
+      contract: {output: {status: signed}}
+      payroll: {output: {payroll_id: P-100234}}
+      welcome: {output: {}}
+    expect:
+      steps: [record, account, provision/building/badge, contract, payroll, welcome]
+      outcome: succeeded
+  - name: "AR-17: a forced error in the third step compensates in reverse order"
+    trigger: hire
+    event: {id: hire-0003, data: *hire}
+    results:
+      record: {output: {employee_id: E-100234}}
+      account: {output: {account_id: aexample}}
+      badge: {output: {badge_id: B-77}}
+      laptop: {status: failed, error: {class: permanent, detail: "item not orderable"}}
+      revoke_badge: {output: {}}
+      disable_account: {output: {}}
+      drop_record: {output: {}}
+    expect:
+      steps:
+        - record
+        - account
+        - provision/building/badge
+        - provision/equipment/laptop
+        - provision/building/badge/compensate/revoke_badge
+        - account/compensate/disable_account
+        - record/compensate/drop_record
+      outcome: compensated
+  - name: a withdrawn contract undoes the laptop order, badge, account and record
+    trigger: hire
+    event: {id: hire-0004, data: *hire}
+    results:
+      record: {output: {employee_id: E-100234}}
+      account: {output: {account_id: aexample}}
+      badge: {output: {badge_id: B-77}}
+      laptop: {output: {order_id: PO-501}}
+      contract: {output: {status: withdrawn}}
+      cancel_order: {output: {}}
+      revoke_badge: {output: {}}
+      disable_account: {output: {}}
+      drop_record: {output: {}}
+    expect:
+      steps:
+        - record
+        - account
+        - provision/building/badge
+        - provision/equipment/laptop
+        - contract
+        - provision/equipment/laptop/compensate/cancel_order
+        - provision/building/badge/compensate/revoke_badge
+        - account/compensate/disable_account
+        - record/compensate/drop_record
+      outcome: compensated
+  - name: "ADR 0107: no signed contract before the deadline undoes the onboarding"
+    trigger: hire
+    event: {id: hire-0006, data: *hire}
+    results:
+      record: {output: {employee_id: E-100234}}
+      account: {output: {account_id: aexample}}
+      badge: {output: {badge_id: B-77}}
+      laptop: {output: {order_id: PO-501}}
+      contract: {status: failed, error: {class: timeout, detail: "no signal before the deadline"}}
+      cancel_order: {output: {}}
+      revoke_badge: {output: {}}
+      disable_account: {output: {}}
+      drop_record: {output: {}}
+    expect:
+      steps:
+        - record
+        - account
+        - provision/building/badge
+        - provision/equipment/laptop
+        - contract
+        - provision/equipment/laptop/compensate/cancel_order
+        - provision/building/badge/compensate/revoke_badge
+        - account/compensate/disable_account
+        - record/compensate/drop_record
+      outcome: compensated
+  - name: a failed payroll registration is compensated as well
+    trigger: hire
+    event: {id: hire-0005, data: {<<: *hire, laptop: false}}
+    results:
+      record: {output: {employee_id: E-100234}}
+      account: {output: {account_id: aexample}}
+      badge: {output: {badge_id: B-77}}
+      contract: {output: {status: signed}}
+      payroll: {status: failed, error: {class: invalid_input, detail: "unknown cost center"}}
+      revoke_badge: {output: {}}
+      disable_account: {output: {}}
+      drop_record: {output: {}}
+    expect:
+      steps:
+        - record
+        - account
+        - provision/building/badge
+        - contract
+        - payroll
+        - provision/building/badge/compensate/revoke_badge
+        - account/compensate/disable_account
+        - record/compensate/drop_record
+      outcome: compensated
+  - name: a compensation that fails stops the saga and leaves the rest to an operator
+    trigger: hire
+    event: {id: hire-0006, data: *hire}
+    results:
+      record: {output: {employee_id: E-100234}}
+      account: {output: {account_id: aexample}}
+      badge: {output: {badge_id: B-77}}
+      laptop: {status: failed, error: {class: permanent}}
+      revoke_badge: {output: {}}
+      disable_account: {status: failed, error: {class: retryable, detail: "directory unavailable"}}
+    expect:
+      steps:
+        - record
+        - account
+        - provision/building/badge
+        - provision/equipment/laptop
+        - provision/building/badge/compensate/revoke_badge
+        - account/compensate/disable_account
+      outcome: compensation_failed

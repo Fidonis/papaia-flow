@@ -1,0 +1,374 @@
+"""Shipped provider ``files``: a directory trigger and one action (FA-36).
+
+Trigger ``new_file`` (delivery mode ``pull``): Flow polls; the provider lists
+files of the configured directory whose status has not changed for
+``settle_s`` seconds, ordered by (status change time, path), after the
+position marker. The status change time (``st_ctime``) is set by the file
+system on every write, rename and time change and cannot be set by a user, so
+a file copied with an old modification time is still seen (WP8). The event
+``id`` is the file identity ``<path>@<mtime_ns>:<size>:<inode>`` (AR-64 rank
+1 plus the inode), so a changed or replaced file is a new event, a repeated
+poll from the same marker gives the same ids, and a pure metadata change
+(permissions, times set to the same values) gives the same id again, which
+Flow drops as a duplicate (GW-26). The marker is the last (ctime_ns, path)
+delivered. The provider keeps no state: after a hard kill the next poll
+continues at Flow's marker.
+
+Action ``write_file`` (``idempotent``): writes a text or base64 file below the
+configured root. The file is written to a temporary name and renamed; the
+answer is recorded under the idempotency key before the call returns, so a
+repeated call, also after a restart, has the same answer and no second
+effect. Paths are confined to the root (no absolute paths, no ``..``, no
+symbolic links leading out).
+
+Action ``move_file`` (``idempotent``): renames a file below the root to a new
+path below the root (same file system, atomic ``rename``). The answer is
+recorded under the idempotency key. A repeat without a key record (crash
+after the rename) finds the source gone and the target present and answers
+with the target. A target with different content is a ``conflict`` unless
+``overwrite`` is set; a target with the same content completes the move.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import fnmatch
+import hashlib
+import json
+import os
+import time
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+import uvicorn
+from starlette.applications import Starlette
+
+from papaia_flow_providers.form_texts import with_texts
+from papaia_flow_sdk import ActionFailure, provider_app
+
+EVENT_TYPE = "papaia.flow.files.created.v1"
+KEYS_DIR = ".flow-keys"
+DEFAULT_SETTLE_S = 2.0
+WRITE_MAX_BYTES = 10 * 1024 * 1024
+
+MANIFEST: dict[str, Any] = {
+    "apiVersion": "provider.flow.papaia/v1alpha",
+    "kind": "Provider",
+    "metadata": {
+        "name": "files",
+        "vendor": "fidonis",
+        "version": "0.1.0",
+        "license": "MIT",
+        "contract": "v1alpha",
+    },
+    "spec": {
+        "endpoint": {"base_path": "/v1", "auth": ["mtls"]},
+        "connection": {
+            "schema": {
+                "type": "object",
+                "required": ["root"],
+                "properties": {"root": {"type": "string"}},
+            }
+        },
+        "triggers": [
+            {
+                "name": "new_file",
+                "version": 1,
+                "title": {"en": "New or changed file", "de": "Neue oder geänderte Datei"},
+                "delivery": "pull",
+                "guarantee": "at_least_once",
+                "replay": "source",
+                "ordering": "none",
+                "instances": "multiple",
+                "config_schema": {
+                    "type": "object",
+                    "properties": {
+                        "directory": {"type": "string"},
+                        "pattern": {"type": "string"},
+                        "settle_s": {"type": "number", "minimum": 0},
+                    },
+                },
+                "events": [
+                    {
+                        "type": EVENT_TYPE,
+                        "data_schema": {
+                            "type": "object",
+                            "required": ["path", "size", "mtime_ns"],
+                            "properties": {
+                                "path": {"type": "string"},
+                                "size": {"type": "integer"},
+                                "mtime_ns": {"type": "integer"},
+                            },
+                        },
+                    }
+                ],
+                "trust": "untrusted",
+                "data_class_hint": "internal",
+            }
+        ],
+        "actions": [
+            {
+                "name": "write_file",
+                "version": 1,
+                "title": {"en": "Write file", "de": "Datei schreiben"},
+                "effect": "write",
+                "retry": "idempotent",
+                "timeout": "30s",
+                "input_schema": {
+                    "type": "object",
+                    "required": ["path"],
+                    "properties": {
+                        "path": {"type": "string"},
+                        "text": {"type": "string"},
+                        "content_base64": {"type": "string"},
+                        "overwrite": {"type": "boolean"},
+                    },
+                },
+                "output_schema": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "size": {"type": "integer"},
+                        "sha256": {"type": "string"},
+                    },
+                },
+                "errors": ["invalid_input", "conflict", "forbidden", "retryable"],
+            },
+            {
+                "name": "move_file",
+                "version": 1,
+                "title": {"en": "Move file", "de": "Datei verschieben"},
+                "effect": "write",
+                "retry": "idempotent",
+                "timeout": "30s",
+                "input_schema": {
+                    "type": "object",
+                    "required": ["from", "to"],
+                    "properties": {
+                        "from": {"type": "string"},
+                        "to": {"type": "string"},
+                        "overwrite": {"type": "boolean"},
+                    },
+                },
+                "output_schema": {
+                    "type": "object",
+                    "properties": {
+                        "from": {"type": "string"},
+                        "path": {"type": "string"},
+                        "size": {"type": "integer"},
+                        "sha256": {"type": "string"},
+                    },
+                },
+                "errors": ["invalid_input", "not_found", "conflict", "forbidden", "retryable"],
+            },
+        ],
+    },
+}
+MANIFEST = with_texts(MANIFEST)
+
+
+def _confine(root: Path, relative: str) -> Path:
+    """Resolve ``relative`` below ``root``; refuse anything that leaves it."""
+    if not relative or "\x00" in relative:
+        raise ActionFailure("invalid_input", "empty path")
+    pure = PurePosixPath(relative)
+    if pure.is_absolute() or ".." in pure.parts or pure.parts[0] == KEYS_DIR:
+        raise ActionFailure("forbidden", "path outside the root")
+    root = root.resolve()
+    target = (root / Path(*pure.parts)).resolve()
+    if not target.is_relative_to(root) or target == root:
+        raise ActionFailure("forbidden", "path outside the root")
+    return target
+
+
+def _position(text: str | None) -> tuple[int, str] | None:
+    if text is None:
+        return None
+    try:
+        ctime_ns, path = json.loads(text)
+        return int(ctime_ns), str(path)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"invalid position {text!r}") from exc
+
+
+class FilesProvider:
+    """Trigger and action against one root directory."""
+
+    def __init__(self, root: Path, *, clock: Any = time.time) -> None:
+        self.root = root.resolve()
+        self.clock = clock
+
+    # -- trigger ----------------------------------------------------------------
+
+    def poll(
+        self,
+        subscription: str,
+        source: str,
+        config: dict[str, Any],
+        position: str | None,
+        limit: int,
+    ) -> dict[str, Any]:
+        base = self.root / str(config.get("directory", "."))
+        base = base.resolve()
+        if not base.is_relative_to(self.root) or not base.is_dir():
+            raise ActionFailure("invalid_input", "directory missing or outside the root")
+        pattern = str(config.get("pattern", "*"))
+        settle_ns = int(float(config.get("settle_s", DEFAULT_SETTLE_S)) * 1e9)
+        horizon = int(self.clock() * 1e9) - settle_ns
+        after = _position(position)
+        found: list[tuple[int, str, os.stat_result]] = []
+        for entry in os.scandir(base):
+            if not entry.is_file(follow_symlinks=False) or not fnmatch.fnmatch(entry.name, pattern):
+                continue
+            st = entry.stat(follow_symlinks=False)
+            rel = Path(entry.path).relative_to(self.root).as_posix()
+            changed = max(st.st_ctime_ns, st.st_mtime_ns)
+            if changed > horizon or (after is not None and (changed, rel) <= after):
+                continue
+            found.append((changed, rel, st))
+        found.sort(key=lambda f: (f[0], f[1]))
+        page = found[:limit]
+        events = [
+            {
+                "specversion": "1.0",
+                "id": f"{rel}@{st.st_mtime_ns}:{st.st_size}:{st.st_ino}",
+                "source": source,
+                "type": EVENT_TYPE,
+                "subject": rel,
+                "data": {"path": rel, "size": st.st_size, "mtime_ns": st.st_mtime_ns},
+            }
+            for _, rel, st in page
+        ]
+        marker = position
+        if page:
+            marker = json.dumps([page[-1][0], page[-1][1]])
+        return {"events": events, "position": marker, "more": len(found) > limit}
+
+    # -- action -------------------------------------------------------------------
+
+    def write_file(self, data: Any, key: str) -> dict[str, Any]:
+        if not isinstance(data, dict) or not isinstance(data.get("path"), str):
+            raise ActionFailure("invalid_input", "path is required")
+        record = self.root / KEYS_DIR / hashlib.sha256(key.encode("utf-8")).hexdigest()
+        if record.exists():
+            stored: dict[str, Any] = json.loads(record.read_text("utf-8"))
+            return stored
+        target = _confine(self.root, data["path"])
+        if "text" in data and "content_base64" in data:
+            raise ActionFailure("invalid_input", "give text or content_base64, not both")
+        try:
+            if "content_base64" in data:
+                content = base64.b64decode(str(data["content_base64"]), validate=True)
+            else:
+                content = str(data.get("text", "")).encode("utf-8")
+        except binascii.Error as exc:
+            raise ActionFailure("invalid_input", "content_base64 is not base64") from exc
+        if len(content) > WRITE_MAX_BYTES:
+            raise ActionFailure("invalid_input", "content too large")
+        digest = hashlib.sha256(content).digest()
+        same = target.is_file() and hashlib.sha256(target.read_bytes()).digest() == digest
+        if target.exists() and not same and not data.get("overwrite", False):
+            raise ActionFailure("conflict", "file exists")
+        if not same:
+            # A crash after the rename but before the key record leaves the same
+            # content in place; the repeated call then finds it and writes nothing.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+            with open(tmp, "wb") as fh:
+                fh.write(content)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, target)
+        answer = {
+            "path": target.relative_to(self.root).as_posix(),
+            "size": len(content),
+            "sha256": "sha256:" + hashlib.sha256(content).hexdigest(),
+        }
+        record.parent.mkdir(exist_ok=True)
+        tmp_record = record.with_suffix(".tmp")
+        tmp_record.write_text(json.dumps(answer), "utf-8")
+        os.replace(tmp_record, record)
+        return answer
+
+    def move_file(self, data: Any, key: str) -> dict[str, Any]:
+        if not (
+            isinstance(data, dict)
+            and isinstance(data.get("from"), str)
+            and isinstance(data.get("to"), str)
+        ):
+            raise ActionFailure("invalid_input", "from and to are required")
+        record = self.root / KEYS_DIR / hashlib.sha256(key.encode("utf-8")).hexdigest()
+        if record.exists():
+            stored: dict[str, Any] = json.loads(record.read_text("utf-8"))
+            return stored
+        source = _confine(self.root, data["from"])
+        target = _confine(self.root, data["to"])
+        if source.is_file():
+            if target.exists():
+                same = target.is_file() and _sha(target) == _sha(source)
+                if not same and not data.get("overwrite", False):
+                    raise ActionFailure("conflict", "target exists")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(source, target)
+        elif not target.is_file():
+            raise ActionFailure("not_found", "source does not exist")
+        content = target.read_bytes()
+        answer = {
+            "from": source.relative_to(self.root.resolve()).as_posix(),
+            "path": target.relative_to(self.root.resolve()).as_posix(),
+            "size": len(content),
+            "sha256": "sha256:" + hashlib.sha256(content).hexdigest(),
+        }
+        record.parent.mkdir(exist_ok=True)
+        tmp_record = record.with_suffix(".tmp")
+        tmp_record.write_text(json.dumps(answer), "utf-8")
+        os.replace(tmp_record, record)
+        return answer
+
+
+def _sha(path: Path) -> bytes:
+    return hashlib.sha256(path.read_bytes()).digest()
+
+
+def create_app(root: Path) -> Starlette:
+    provider = FilesProvider(root)
+
+    async def write(data: Any, call: dict[str, Any]) -> Any:
+        return provider.write_file(data, str(call["idempotency_key"]))
+
+    async def move(data: Any, call: dict[str, Any]) -> Any:
+        return provider.move_file(data, str(call["idempotency_key"]))
+
+    async def poll(body: dict[str, Any]) -> dict[str, Any]:
+        sub = str(body.get("subscription", ""))
+        config = body.get("config")
+        source = str(body.get("source") or f"urn:papaia:files:{sub}")
+        return provider.poll(
+            sub,
+            source,
+            config if isinstance(config, dict) else {},
+            body.get("position"),
+            int(body["limit"]),
+        )
+
+    async def check(connection: dict[str, Any]) -> None:
+        if not provider.root.is_dir():
+            raise ActionFailure("not_found", "root directory missing")
+
+    return provider_app(
+        MANIFEST,
+        actions={"write_file": write, "move_file": move},
+        polls={"new_file": poll},
+        check=check,
+    )
+
+
+def main() -> None:  # pragma: no cover - process entry point
+    root = Path(os.environ.get("FLOW_FILES_ROOT", "."))
+    port = int(os.environ.get("FLOW_FILES_PORT", "8080"))
+    uvicorn.run(create_app(root), host="127.0.0.1", port=port, log_level="warning")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

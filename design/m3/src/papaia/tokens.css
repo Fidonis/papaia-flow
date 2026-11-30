@@ -1,0 +1,449 @@
+/* Copied from papaia Studio, apps/console/src/styles/tokens.css (Fidonis GmbH,
+   Apache-2.0; see THIRD_PARTY_LICENSES.md) so that Flow looks like the rest of
+   papaia. Changes for Flow: the primary and focus roles use the papaia brand
+   navy (#0a2f4d, papaia Keycloak theme and papaia-manager brand layer), a gold
+   accent role is added (#c8972a), headings and the brand use Manrope and body
+   text IBM Plex Sans (see fonts.css). scripts/contrast.mjs checks the pairs. */
+
+/*
+ * Design tokens of the console.
+ *
+ * Two layers: scale tokens (space, type, radius, elevation, motion, layers)
+ * that do not depend on the theme, and semantic colour roles that do. Pages
+ * and components only ever use semantic roles (`--color-text-muted`, not a
+ * hex value), so a theme is a single block of overrides.
+ *
+ * Colour pairs used for text are verified against WCAG 2.2 AA (4.5:1 for
+ * text, 3:1 for UI boundaries and focus indicators) by test/contrast.test.ts,
+ * which parses this file. It also checks that the two dark blocks below are
+ * identical. Change a colour here and the test tells you whether the console
+ * still meets AA.
+ *
+ * Theme selection:
+ * - no `data-theme` on <html>: follows `prefers-color-scheme`;
+ * - `data-theme="light"` / `data-theme="dark"`: explicit choice of the user,
+ *   set before first paint by /theme-init.js and afterwards by lib/theme.tsx.
+ */
+
+/* Scale tokens ------------------------------------------------------------ */
+:root {
+  /* Inter is vendored (see fonts.css); the system stack is the fallback. */
+  --font-sans: "IBM Plex Sans", "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-brand: "Manrope", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-features: "cv11", "ss01", "ss03";
+
+  /* Type scale (rem, so that browser zoom and font-size settings apply). */
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-normal: 1.55;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --tracking-tight: -0.011em;
+  --tracking-caps: 0.06em;
+
+  /* Spacing (4 px grid). */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-2-5: 0.625rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radius. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  /* Sizes of controls: 2rem (32 px) default, 24 px minimum target (WCAG 2.5.8). */
+  --control-sm: 1.75rem;
+  --control-md: 2.125rem;
+  --control-lg: 2.5rem;
+  /* Kiosk terminals (S9, UI-12): every control at glove size, 56 px. */
+  --control-kiosk: 3.5rem;
+  --sidebar-width: 15.5rem;
+  --sidebar-width-collapsed: 3.5rem;
+  --topbar-height: 3.25rem;
+  --content-max: 82rem;
+
+  /* Motion. Everything is disabled under prefers-reduced-motion (base.css). */
+  --duration-fast: 100ms;
+  --duration-base: 160ms;
+  --duration-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1.15);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Layers. */
+  --z-sticky: 10;
+  --z-sidebar: 30;
+  --z-dropdown: 40;
+  --z-overlay: 50;
+  --z-toast: 60;
+  --z-skip: 100;
+}
+
+/* Light theme (default) ----------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --color-bg: #f7f8fa;
+  --color-surface: #f0f2f5;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #e9ecf0;
+  --color-surface-hover: #e8ebf0;
+  --color-text: #15181d;
+  --color-text-muted: #545c69;
+  --color-text-inverse: #ffffff;
+  --color-border: #7d8592;
+  --color-border-subtle: #e1e4e9;
+  --color-border-strong: #5f6773;
+  /* papaia brand: navy primary, gold accent (Flow change, see header). */
+  --color-primary: #0a2f4d;
+  --color-primary-hover: #123f63;
+  --color-on-primary: #ffffff;
+  /* Filled controls (primary button, switch). Same as primary in light; in
+     dark the papaia-manager button blue, while links and marks keep the
+     lighter blue of --color-primary. */
+  --color-primary-fill: #0a2f4d;
+  --color-primary-fill-hover: #123f63;
+  --color-on-primary-fill: #ffffff;
+  --color-primary-surface: #e7eef5;
+  --color-primary-text: #0a2f4d;
+  --color-focus: #0a2f4d;
+  --color-accent: #b0821c; /* papaia gold #c8972a darkened to 3 : 1 for state marks; the logo keeps #c8972a */
+  --color-accent-text: #7d5a10;
+  --color-accent-surface: #fbf3e1;
+  --color-brand-navy: #0a2f4d;
+  --color-brand-gold: #c8972a;
+  --color-danger: #b42318;
+  --color-danger-hover: #93190f;
+  --color-on-danger: #ffffff;
+  --color-danger-surface: #fdeceb;
+  --color-warning-text: #7a4100;
+  --color-warning-surface: #fff3dc;
+  --color-success-text: #1a6b32;
+  --color-success-surface: #e5f4e9;
+  --color-info-text: #1d4296;
+  --color-info-surface: #e8effd;
+  --color-neutral-text: #454c57;
+  --color-neutral-surface: #eceef2;
+  --color-frame-bar: #161b26;
+  --color-on-frame-bar: #ffffff;
+  --color-diff-add: #e3f5e8;
+  --color-diff-remove: #fde9e7;
+  --color-diff-add-strong: #1a6b32;
+  --color-diff-remove-strong: #b42318;
+  --color-skeleton: #e4e7ec;
+  --color-skeleton-shine: #f3f4f7;
+  --color-backdrop: #0b0e14;
+
+  /* Risk tiers (spec §6.2). Text on its own surface. */
+  --color-tier-g-text: #1a6b32;
+  --color-tier-g-surface: #e5f4e9;
+  --color-tier-t-text: #1d4296;
+  --color-tier-t-surface: #e8effd;
+  --color-tier-h-text: #7a4100;
+  --color-tier-h-surface: #fff3dc;
+  --color-tier-k-text: #a3170f;
+  --color-tier-k-surface: #fdeceb;
+
+  /* Data classes (spec §5.1), a cool-to-warm sequence along the order. */
+  --color-dc-public-text: #454c57;
+  --color-dc-public-surface: #eceef2;
+  --color-dc-internal-text: #1d4296;
+  --color-dc-internal-surface: #e8effd;
+  --color-dc-partner-text: #0d5f5a;
+  --color-dc-partner-surface: #e0f4f2;
+  --color-dc-personal-text: #5b2fb0;
+  --color-dc-personal-surface: #f1ebfd;
+  --color-dc-employee-text: #7a4100;
+  --color-dc-employee-surface: #fff3dc;
+  --color-dc-confidential-text: #933a00;
+  --color-dc-confidential-surface: #ffeadb;
+  --color-dc-special-text: #a3170f;
+  --color-dc-special-surface: #fdeceb;
+  --color-dc-secret-text: #8c1048;
+  --color-dc-secret-surface: #fce8f1;
+
+  /* Avatars: six text/background pairs, picked by a hash of the name. */
+  --color-avatar-a-text: #1d4296;
+  --color-avatar-a-surface: #dfe8fc;
+  --color-avatar-b-text: #0d5f5a;
+  --color-avatar-b-surface: #d6f0ed;
+  --color-avatar-c-text: #5b2fb0;
+  --color-avatar-c-surface: #ebe2fc;
+  --color-avatar-d-text: #7a4100;
+  --color-avatar-d-surface: #fcebcb;
+  --color-avatar-e-text: #8c1048;
+  --color-avatar-e-surface: #fadbe8;
+  --color-avatar-f-text: #1a6b32;
+  --color-avatar-f-surface: #d9f0df;
+
+  /* Chart series (fixed order, never cycled) and status marks. */
+  --color-chart-a: #2a78d6;
+  --color-chart-b: #eb6834;
+  --color-chart-c: #1baf7a;
+  --color-chart-d: #eda100;
+  --color-chart-e: #e87ba4;
+  --color-chart-f: #008300;
+  --color-chart-g: #6250d6;
+  --color-chart-h: #e34948;
+  --color-chart-track: #e1e4e9;
+
+  --shadow-xs: 0 1px 1px rgb(16 24 40 / 4%);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 6%);
+  --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 8%), 0 2px 4px -2px rgb(16 24 40 / 5%);
+  --shadow-lg: 0 12px 24px -6px rgb(16 24 40 / 12%), 0 4px 8px -4px rgb(16 24 40 / 6%);
+  --shadow-overlay: 0 24px 48px -12px rgb(16 24 40 / 22%), 0 0 0 1px rgb(16 24 40 / 6%);
+  --backdrop-opacity: 45%;
+}
+
+/* Dark theme, system preference (keep identical to the explicit block below) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: #101214;
+    --color-surface: #17191c;
+    --color-surface-raised: #1c1f23;
+    --color-surface-sunken: #0b0c0e;
+    --color-surface-hover: #272c32;
+    --color-text: #eef1f4;
+    --color-text-muted: #a3abb7;
+    --color-text-inverse: #101214;
+    --color-border: #6c7480;
+    --color-border-subtle: #272c32;
+    --color-border-strong: #8c95a2;
+    --color-primary: #4ba5dd;
+    --color-primary-hover: #74bbe6;
+    --color-on-primary: #08161f;
+    --color-primary-fill: #2b6fa8;
+    --color-primary-fill-hover: #245f91;
+    --color-on-primary-fill: #ffffff;
+    --color-primary-surface: #1a2c3a;
+    --color-primary-text: #6fb6e3;
+    --color-focus: #4ba5dd;
+    --color-accent: #d1a33c;
+    --color-accent-text: #e8c36a;
+    --color-accent-surface: #2e2410;
+    --color-brand-navy: #c3d2de;
+    --color-brand-gold: #c8972a;
+    --color-danger: #ff8f84;
+    --color-danger-hover: #ffaba3;
+    --color-on-danger: #1d0705;
+    --color-danger-surface: #3a1714;
+    --color-warning-text: #ffcf87;
+    --color-warning-surface: #33260f;
+    --color-success-text: #8fdca5;
+    --color-success-surface: #142a1b;
+    --color-info-text: #b3c9ff;
+    --color-info-surface: #172240;
+    --color-neutral-text: #c4cad3;
+    --color-neutral-surface: #252a32;
+    --color-frame-bar: #07090c;
+    --color-on-frame-bar: #ffffff;
+    --color-diff-add: #12291a;
+    --color-diff-remove: #351513;
+    --color-diff-add-strong: #8fdca5;
+    --color-diff-remove-strong: #ff8f84;
+    --color-skeleton: #232830;
+    --color-skeleton-shine: #2d333d;
+    --color-backdrop: #000000;
+    --color-tier-g-text: #8fdca5;
+    --color-tier-g-surface: #142a1b;
+    --color-tier-t-text: #b3c9ff;
+    --color-tier-t-surface: #172240;
+    --color-tier-h-text: #ffcf87;
+    --color-tier-h-surface: #33260f;
+    --color-tier-k-text: #ff8f84;
+    --color-tier-k-surface: #3a1714;
+    --color-dc-public-text: #c4cad3;
+    --color-dc-public-surface: #252a32;
+    --color-dc-internal-text: #b3c9ff;
+    --color-dc-internal-surface: #172240;
+    --color-dc-partner-text: #8ee0d6;
+    --color-dc-partner-surface: #10302d;
+    --color-dc-personal-text: #cfb8ff;
+    --color-dc-personal-surface: #2a1d4a;
+    --color-dc-employee-text: #ffcf87;
+    --color-dc-employee-surface: #33260f;
+    --color-dc-confidential-text: #ffb27d;
+    --color-dc-confidential-surface: #3a2110;
+    --color-dc-special-text: #ff8f84;
+    --color-dc-special-surface: #3a1714;
+    --color-dc-secret-text: #ff9cc6;
+    --color-dc-secret-surface: #3b1427;
+    --color-avatar-a-text: #c9d7ff;
+    --color-avatar-a-surface: #213062;
+    --color-avatar-b-text: #a8ece3;
+    --color-avatar-b-surface: #11403c;
+    --color-avatar-c-text: #ddcdff;
+    --color-avatar-c-surface: #382666;
+    --color-avatar-d-text: #ffdcaa;
+    --color-avatar-d-surface: #4a3511;
+    --color-avatar-e-text: #ffc2dc;
+    --color-avatar-e-surface: #561c38;
+    --color-avatar-f-text: #b1ecc2;
+    --color-avatar-f-surface: #1b4527;
+    --color-chart-a: #3987e5;
+    --color-chart-b: #d95926;
+    --color-chart-c: #199e70;
+    --color-chart-d: #c98500;
+    --color-chart-e: #d55181;
+    --color-chart-f: #0ca30c;
+    --color-chart-g: #9085e9;
+    --color-chart-h: #e66767;
+    --color-chart-track: #272c32;
+    --shadow-xs: 0 1px 1px rgb(0 0 0 / 30%);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%), 0 0 0 1px rgb(255 255 255 / 3%);
+    --shadow-md: 0 4px 10px -2px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 4%);
+    --shadow-lg: 0 14px 28px -6px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 5%);
+    --shadow-overlay: 0 24px 56px -12px rgb(0 0 0 / 70%), 0 0 0 1px rgb(255 255 255 / 7%);
+    --backdrop-opacity: 60%;
+  }
+}
+
+/* Dark theme, explicit choice (keep identical to the block above) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #101214;
+  --color-surface: #17191c;
+  --color-surface-raised: #1c1f23;
+  --color-surface-sunken: #0b0c0e;
+  --color-surface-hover: #272c32;
+  --color-text: #eef1f4;
+  --color-text-muted: #a3abb7;
+  --color-text-inverse: #101214;
+  --color-border: #6c7480;
+  --color-border-subtle: #272c32;
+  --color-border-strong: #8c95a2;
+  --color-primary: #4ba5dd;
+  --color-primary-hover: #74bbe6;
+  --color-on-primary: #08161f;
+  --color-primary-fill: #2b6fa8;
+  --color-primary-fill-hover: #245f91;
+  --color-on-primary-fill: #ffffff;
+  --color-primary-surface: #1a2c3a;
+  --color-primary-text: #6fb6e3;
+  --color-focus: #4ba5dd;
+  --color-accent: #d1a33c;
+  --color-accent-text: #e8c36a;
+  --color-accent-surface: #2e2410;
+  --color-brand-navy: #c3d2de;
+  --color-brand-gold: #c8972a;
+  --color-danger: #ff8f84;
+  --color-danger-hover: #ffaba3;
+  --color-on-danger: #1d0705;
+  --color-danger-surface: #3a1714;
+  --color-warning-text: #ffcf87;
+  --color-warning-surface: #33260f;
+  --color-success-text: #8fdca5;
+  --color-success-surface: #142a1b;
+  --color-info-text: #b3c9ff;
+  --color-info-surface: #172240;
+  --color-neutral-text: #c4cad3;
+  --color-neutral-surface: #252a32;
+  --color-frame-bar: #07090c;
+  --color-on-frame-bar: #ffffff;
+  --color-diff-add: #12291a;
+  --color-diff-remove: #351513;
+  --color-diff-add-strong: #8fdca5;
+  --color-diff-remove-strong: #ff8f84;
+  --color-skeleton: #232830;
+  --color-skeleton-shine: #2d333d;
+  --color-backdrop: #000000;
+  --color-tier-g-text: #8fdca5;
+  --color-tier-g-surface: #142a1b;
+  --color-tier-t-text: #b3c9ff;
+  --color-tier-t-surface: #172240;
+  --color-tier-h-text: #ffcf87;
+  --color-tier-h-surface: #33260f;
+  --color-tier-k-text: #ff8f84;
+  --color-tier-k-surface: #3a1714;
+  --color-dc-public-text: #c4cad3;
+  --color-dc-public-surface: #252a32;
+  --color-dc-internal-text: #b3c9ff;
+  --color-dc-internal-surface: #172240;
+  --color-dc-partner-text: #8ee0d6;
+  --color-dc-partner-surface: #10302d;
+  --color-dc-personal-text: #cfb8ff;
+  --color-dc-personal-surface: #2a1d4a;
+  --color-dc-employee-text: #ffcf87;
+  --color-dc-employee-surface: #33260f;
+  --color-dc-confidential-text: #ffb27d;
+  --color-dc-confidential-surface: #3a2110;
+  --color-dc-special-text: #ff8f84;
+  --color-dc-special-surface: #3a1714;
+  --color-dc-secret-text: #ff9cc6;
+  --color-dc-secret-surface: #3b1427;
+  --color-avatar-a-text: #c9d7ff;
+  --color-avatar-a-surface: #213062;
+  --color-avatar-b-text: #a8ece3;
+  --color-avatar-b-surface: #11403c;
+  --color-avatar-c-text: #ddcdff;
+  --color-avatar-c-surface: #382666;
+  --color-avatar-d-text: #ffdcaa;
+  --color-avatar-d-surface: #4a3511;
+  --color-avatar-e-text: #ffc2dc;
+  --color-avatar-e-surface: #561c38;
+  --color-avatar-f-text: #b1ecc2;
+  --color-avatar-f-surface: #1b4527;
+  --color-chart-a: #3987e5;
+  --color-chart-b: #d95926;
+  --color-chart-c: #199e70;
+  --color-chart-d: #c98500;
+  --color-chart-e: #d55181;
+  --color-chart-f: #0ca30c;
+  --color-chart-g: #9085e9;
+  --color-chart-h: #e66767;
+  --color-chart-track: #272c32;
+  --shadow-xs: 0 1px 1px rgb(0 0 0 / 30%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%), 0 0 0 1px rgb(255 255 255 / 3%);
+  --shadow-md: 0 4px 10px -2px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 4%);
+  --shadow-lg: 0 14px 28px -6px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 5%);
+  --shadow-overlay: 0 24px 56px -12px rgb(0 0 0 / 70%), 0 0 0 1px rgb(255 255 255 / 7%);
+  --backdrop-opacity: 60%;
+}
+
+/* Higher contrast on request: stronger boundaries and muted text. */
+@media (prefers-contrast: more) {
+  :root {
+    --color-border: #4a515c;
+    --color-border-subtle: #858d99;
+    --color-text-muted: #3a414b;
+  }
+  :root[data-theme="dark"] {
+    --color-border: #a3abb7;
+    --color-border-subtle: #6c7480;
+    --color-text-muted: #c9cfd8;
+  }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-border: #a3abb7;
+    --color-border-subtle: #6c7480;
+    --color-text-muted: #c9cfd8;
+  }
+}

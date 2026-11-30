@@ -1,0 +1,85 @@
+format: flow.regression/1
+cases:
+  - name: an invoice that matches its order is booked without a person
+    trigger: new-file
+    event:
+      id: file-0001
+      data: {path: incoming/scan-0001.pdf, size: 48211, mtime_ns: 1763280000000000000}
+    results:
+      import: {output: {document_id: 501, text: "Invoice R-881 ... PO-4711 ... 1000.00 EUR"}}
+      extract: {output: {supplier_number: S10001, invoice_number: R-881, order_number: PO-4711,
+                         net: 1000.0, currency: EUR}}
+      order: {output: {supplier_number: S10001, open_net: 1000.0}}
+      book: {output: {booking_id: B-77}}
+      file: {output: {path: processed/S10001-R-881.pdf}}
+    expect:
+      steps: [import, extract, order, book, file]
+      outcome: succeeded
+  - name: a price above the tolerance is booked after approval
+    trigger: new-file
+    event:
+      id: file-0002
+      data: {path: incoming/scan-0002.pdf, size: 51002, mtime_ns: 1763280000000000000}
+    results:
+      import: {output: {document_id: 502, text: "Invoice R-882 ..."}}
+      extract: {output: {supplier_number: S10001, invoice_number: R-882, order_number: PO-4712,
+                         net: 1100.0, currency: EUR}}
+      order: {output: {supplier_number: S10001, open_net: 1000.0}}
+      deviation: {output: {decision: approved, decided_by: [person-accounting]}}
+      book: {output: {booking_id: B-78}}
+      file: {output: {path: processed/S10001-R-882.pdf}}
+    expect:
+      steps: [import, extract, order, "match[0]/deviation", book, file]
+      outcome: succeeded
+  - name: a rejected deviation is tagged as disputed and not booked
+    trigger: new-file
+    event:
+      id: file-0003
+      data: {path: incoming/scan-0003.pdf, size: 50110, mtime_ns: 1763280000000000000}
+    results:
+      import: {output: {document_id: 503, text: "Invoice R-990 ..."}}
+      extract: {output: {supplier_number: S20002, invoice_number: R-990, order_number: PO-4713,
+                         net: 300.0, currency: EUR}}
+      order: {output: {supplier_number: S10001, open_net: 300.0}}
+      deviation: {output: {decision: rejected, decided_by: [person-accounting]}}
+      dispute: {output: {}}
+    expect:
+      steps: [import, extract, order, "match[0]/deviation", "match[0]/refuse[0]/dispute"]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: an unreadable invoice is reported and not booked
+    trigger: new-file
+    event:
+      id: file-0004
+      data: {path: incoming/scan-0004.pdf, size: 9012, mtime_ns: 1763280000000000000}
+    results:
+      import: {output: {document_id: 504, text: ""}}
+      extract: {output: {supplier_number: "", invoice_number: "", order_number: "",
+                         net: 0, currency: ""}}
+      unreadable: {output: {}}
+    expect:
+      steps: [import, extract, check/catch/unreadable]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: an empty file starts no run
+    trigger: new-file
+    event:
+      id: file-0005
+      data: {path: incoming/scan-0005.pdf, size: 0, mtime_ns: 1763280000000000000}
+    expect: {started: false}
+  - name: a file that cannot be moved reverses the booking
+    trigger: new-file
+    event:
+      id: file-0006
+      data: {path: incoming/scan-0006.pdf, size: 47001, mtime_ns: 1763280000000000000}
+    results:
+      import: {output: {document_id: 506, text: "Invoice R-883 ..."}}
+      extract: {output: {supplier_number: S10001, invoice_number: R-883, order_number: PO-4714,
+                         net: 500.0, currency: EUR}}
+      order: {output: {supplier_number: S10001, open_net: 500.0}}
+      book: {output: {booking_id: B-79}}
+      file: {status: failed, error: {class: conflict, detail: target exists with other content}}
+      reverse: {output: {}}
+    expect:
+      steps: [import, extract, order, book, file, book/compensate/reverse]
+      outcome: compensated

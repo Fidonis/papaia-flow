@@ -1,0 +1,155 @@
+// The library of workflows and its shares over flow-api (FL-03, ADR 0156).
+// The browser calls /api/v1 with the session cookie; flow-api adds the
+// person's token and checks every right. A writing call carries the session's
+// synchronizer token in X-Flow-CSRF and a fresh Idempotency-Key.
+
+export const STATUSES = ["draft", "in_review", "approved", "active", "rejected", "archived"] as const;
+export type Status = (typeof STATUSES)[number];
+export const LEVELS = ["run", "edit", "review"] as const;
+export type Level = (typeof LEVELS)[number];
+
+export interface LastRun {
+  readonly run_id: number;
+  readonly state: string;
+  readonly started_at: string;
+}
+
+export interface Item {
+  readonly workflow: string;
+  readonly title: string;
+  readonly description: string;
+  readonly status: Status;
+  readonly triggers: readonly string[];
+  readonly last_run: LastRun | null;
+  readonly owner: string;
+  readonly folder: string;
+  /** flow-api: whether the caller may submit the draft for review now (FLOW-092). */
+  readonly may_submit?: boolean;
+  /** flow-api: why not, one code of the closed list of submitApi.REASONS. */
+  readonly reason?: string | null;
+}
+
+export interface Listing {
+  readonly workflows: readonly Item[];
+  readonly folders: readonly string[];
+}
+
+export interface Filter {
+  readonly q: string;
+  readonly status: Status | "";
+  readonly trigger: string;
+  readonly folder: string;
+}
+
+export interface ShareRequest {
+  readonly workflow: string;
+  readonly kind: "person" | "group";
+  readonly subject: string;
+  readonly level: Level;
+  readonly until: string | null;
+}
+
+export type Outcome = { readonly ok: true } | { readonly ok: false; readonly code: string; readonly text: string };
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+const API = "/api/v1";
+
+// The check folder of the smoke (FLO-20-A3, ADR 0176). flow-api leaves it out
+// of the library; the console never asks for it and drops it besides, so no
+// view, filter or search shows it or its workflows.
+export const CHECK_FOLDER = "/pruefordner";
+
+function inCheckFolder(folder: string): boolean {
+  return folder === CHECK_FOLDER || folder.startsWith(CHECK_FOLDER + "/");
+}
+
+/** The listing without the check folder and its workflows. */
+export function withoutCheckFolder(listing: Listing): Listing {
+  return {
+    workflows: listing.workflows.filter((w) => !inCheckFolder(w.folder)),
+    folders: listing.folders.filter((f) => !inCheckFolder(f)),
+  };
+}
+
+/** The query string of a filter; empty fields are left out. */
+export function query(filter: Filter): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filter)) {
+    if (value !== "") {
+      params.set(name, value);
+    }
+  }
+  const text = params.toString();
+  return text === "" ? "" : "?" + text;
+}
+
+/** The library as the caller may see it; null when flow-api does not answer. */
+export async function readLibrary(filter: Filter, fetcher: Fetch = fetch): Promise<Listing | null> {
+  try {
+    const answer = await fetcher(API + "/library" + query(filter), {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (answer.status !== 200) {
+      return null;
+    }
+    const body = (await answer.json()) as Partial<Listing>;
+    return withoutCheckFolder({
+      workflows: Array.isArray(body.workflows) ? body.workflows : [],
+      folders: Array.isArray(body.folders) ? body.folders : [],
+    });
+  } catch {
+    return null;
+  }
+}
+
+function key(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+/** Share a workflow; the refusal carries the code and the text flow-api chose. */
+export async function share(request: ShareRequest, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  const body: Record<string, string> = {
+    workflow: request.workflow,
+    kind: request.kind,
+    subject: request.subject.trim(),
+    level: request.level,
+  };
+  if (request.until !== null) {
+    body.until = request.until;
+  }
+  try {
+    const answer = await fetcher(API + "/shares", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "Idempotency-Key": key(),
+        "X-Flow-CSRF": csrf,
+      },
+      body: JSON.stringify(body),
+    });
+    if (answer.status === 201) {
+      return { ok: true };
+    }
+    const problem = (await answer.json()) as { code?: unknown; title?: unknown };
+    return {
+      ok: false,
+      code: typeof problem.code === "string" ? problem.code : "",
+      text: typeof problem.title === "string" ? problem.title : "",
+    };
+  } catch {
+    return { ok: false, code: "", text: "" };
+  }
+}
+
+/** The end of a share from a date field (yyyy-mm-dd): the end of that day in the browser's time zone. */
+export function endOfDay(date: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return null;
+  }
+  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  return new Date(year, month - 1, day, 23, 59, 59).toISOString();
+}

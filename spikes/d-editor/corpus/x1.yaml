@@ -1,0 +1,44 @@
+# X1: machine signal writes into a legacy system (part 1.7, worked example).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: press-alarm-ticket, folder: maintenance, title: "Press alarm creates a fault ticket"}
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-maintenance}
+  triggers:
+    - id: alarm
+      type: opcua/datachange@1
+      connection: plc-halle2
+      config: {node: "ns=2;s=Press4.Alarm"}
+      when: "${trigger.data.value == true && trigger.data.status == 'Good'}"
+  steps:
+    - id: machine
+      type: sql/query@1
+      connection: cmms-db
+      input: {statement: "SELECT id FROM machines WHERE opc_node = :n",
+              params: {n: "${trigger.subject}"}}
+    - id: gate
+      type: validate@1                      # checked pass-through (AR-67)
+      input: {node: "${trigger.subject}", raised_at: "${trigger.time}", key: "${trigger.id}",
+              machine_id: "${steps.machine.output.rows[0].id}", hits: "${size(steps.machine.output.rows)}"}
+      schema:
+        type: object
+        required: [node, raised_at, key, machine_id, hits]
+        additionalProperties: false
+        properties:
+          node: {type: string, pattern: "^ns=2;s=Press[0-9]{1,2}\\.Alarm$"}
+          raised_at: {type: string, format: date-time}
+          key: {type: string, pattern: "^[a-z0-9-]{1,64}$"}
+          machine_id: {type: integer, minimum: 1}
+          hits: {const: 1}
+      rules:
+        - "${timestamp(input.raised_at) > now - duration('1h')}"
+      on_reject: approval
+    - id: ticket
+      type: sql/execute@1
+      connection: cmms-db
+      idempotency_key: "${trigger.id}"
+      input: {statement: "INSERT INTO faults(machine_id, raised_at, ext_key) VALUES (:m, :t, :k)",
+              params: {m: "${steps.gate.output.machine_id}", t: "${steps.gate.output.raised_at}", k: "${steps.gate.output.key}"}}
+    - {id: tell, type: notify@1, to: {roles: [maintenance-shift]},
+       text: "Fault press 4, ticket ${steps.ticket.output.rowcount > 0 ? 'created' : 'exists'}"}

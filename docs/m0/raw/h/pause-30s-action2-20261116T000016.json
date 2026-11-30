@@ -1,0 +1,43 @@
+{
+  "run_id": "pause-30s-action2-20261116T000016",
+  "mode": "pause",
+  "requested_seconds": 30.0,
+  "action_seconds": 2.0,
+  "rate_per_s": 3,
+  "subject_ttl_s": 300,
+  "running_jobs_at_interruption": {
+    "amo": 3,
+    "caller": 1,
+    "idem": 2
+  },
+  "interruption": {
+    "pause_cmd_done": 0.08511996269226074,
+    "unpause_cmd": 0.07507205009460449,
+    "frozen_seconds_lower": 30.0017249584198,
+    "frozen_seconds_upper": 30.161916971206665
+  },
+  "drained": true,
+  "events_sent_and_acked": 361,
+  "events_stored": 361,
+  "lost_events": 0,
+  "runs": 361,
+  "runs_not_terminal": 0,
+  "states": {
+    "amo:done": 144,
+    "idem:done": 149,
+    "caller:done": 68
+  },
+  "reasons": {},
+  "duplicate_effects_amo": 0,
+  "amo_done_without_effect": 0,
+  "idem_or_caller_done_without_effect": 0,
+  "retried_idem_or_caller_attempts": 0,
+  "freeze_log": [
+    {
+      "gap_seconds": 29.947,
+      "leases_extended": 6
+    }
+  ],
+  "metric": "# TYPE flow_freeze_seconds gauge\nflow_freeze_seconds 29.947\nflow_freeze_seconds_total 29.947\n",
+  "command": "uv run --locked python run_freeze.py pause --seconds 30 --action-seconds 2 --rate 3 --subject-ttl 300"
+}

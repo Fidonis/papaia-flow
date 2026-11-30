@@ -1,0 +1,163 @@
+# papaia Flow uv project root.
+#
+# The root is not a distributable package: it pins the tool chain for the
+# repository checks under scripts/ and carries the shared lint, type and test
+# configuration. Product members live in packages/ (later also services/)
+# as members of the uv workspace below. Spikes have their own project in
+# spikes/ so that throw-away dependencies never enter this lockfile.
+
+[project]
+name = "papaia-flow-repo"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "papaia-flow-definition",
+    "papaia-flow-engine",
+    "papaia-flow-interpreter",
+    "papaia-flow-model",
+    "papaia-flow-release",
+    "papaia-flow-contract",
+    "papaia-flow-contract-core",
+    "papaia-flow-providers",
+    "papaia-flow-sdk",
+    "papaia-flow-services",
+    "papaia-flow-access",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+papaia-flow-definition = { workspace = true }
+papaia-flow-release = { workspace = true }
+papaia-flow-model = { workspace = true }
+papaia-flow-engine = { workspace = true }
+papaia-flow-interpreter = { workspace = true }
+papaia-flow-contract = { workspace = true }
+papaia-flow-contract-core = { workspace = true }
+papaia-flow-providers = { workspace = true }
+papaia-flow-sdk = { workspace = true }
+papaia-flow-services = { workspace = true }
+papaia-flow-access = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "pytest-cov>=6.2",
+    "ruff>=0.12",
+    "mypy>=1.17",
+    "yamllint>=1.37",
+    "pyyaml>=6.0.3",
+    "types-pyyaml>=6.0.12.20261113",
+    "types-jsonschema>=4.25",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["docs/spec", "spikes"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "N", "RET", "SIM", "ASYNC", "S", "PL"]
+ignore = ["PLR0913"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**/*.py" = ["S101", "S105", "S106", "S311", "S603", "S607", "PLR2004"]
+# The repository checks call git and read files by design.
+"scripts/*.py" = ["S603", "S607"]
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+explicit_package_bases = true
+mypy_path = [
+    "scripts",
+    "packages/flow-definition/src",
+    "packages/flow-definition/tests",
+    "packages/flow-release/src",
+    "packages/flow-release/tests",
+    "packages/flow-model/src",
+    "packages/flow-engine/src",
+    "packages/flow-engine/tests",
+    "packages/flow-interpreter/src",
+    "packages/flow-interpreter/tests",
+    "packages/flow-contract/src",
+    "packages/flow-contract/tests",
+    "packages/flow-contract-core/src",
+    "packages/flow-contract-core/tests",
+    "packages/flow-providers/src",
+    "packages/flow-providers/tests",
+    "packages/flow-sdk/src",
+    "packages/flow-sdk/tests",
+    "packages/flow-services/src",
+    "packages/flow-services/tests",
+]
+
+# The CEL binding and asyncpg ship no type information; their use is confined to
+# papaia_flow_definition.expressions and papaia_flow_engine.
+[[tool.mypy.overrides]]
+module = ["cel_expr_python", "cel_expr_python.*", "asyncpg", "asyncpg.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+pythonpath = [
+    "scripts",
+    "packages/flow-definition/tests",
+    "packages/flow-release/tests",
+    "packages/flow-model/tests",
+    "packages/flow-engine/tests",
+    "packages/flow-interpreter/tests",
+    "packages/flow-contract/tests",
+    "packages/flow-contract-core/tests",
+    "packages/flow-providers/tests",
+    "packages/flow-sdk/tests",
+    "packages/flow-services/tests",
+]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+markers = [
+    "pairing: needs a running development stack; runs at the pairing level (make dev-smoke), never in the pull request run (TS-11)",
+]
+filterwarnings = ["error"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "check_licenses",
+    "check_commits",
+    "check_foreign_marks",
+    "check_code_step",
+    "check_edition_boundary",
+    "check_root_markdown",
+    "check_addon_bundle",
+    "check_ci_surfaces",
+    "check_no_skips",
+    "image_contents",
+    "papaia_flow_definition",
+    "papaia_flow_release",
+    "papaia_flow_model",
+    "papaia_flow_engine",
+    "papaia_flow_interpreter",
+    "papaia_flow_contract",
+    "papaia_flow_contract_core",
+    "papaia_flow_providers",
+    "papaia_flow_sdk",
+    "papaia_flow_services",
+    "papaia_flow_access",
+    "definition_cases",
+    "release_cases",
+]
+
+[tool.coverage.run]
+# The expression helper runs only in its own process (AR-07); its behaviour is
+# covered by packages/flow-interpreter/tests/test_evaluator.py through the pipe.
+omit = ["*/papaia_flow_interpreter/_helper.py"]

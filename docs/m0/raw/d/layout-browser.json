@@ -1,0 +1,25 @@
+{
+  "browser": "chromium 159.0.8154.6",
+  "runs": [
+    {
+      "layout_ms": 50.300000071525574,
+      "load_to_500_nodes_ms": 587
+    },
+    {
+      "layout_ms": 61.89999997615814,
+      "load_to_500_nodes_ms": 463
+    },
+    {
+      "layout_ms": 55.700000047683716,
+      "load_to_500_nodes_ms": 440
+    },
+    {
+      "layout_ms": 52.60000002384186,
+      "load_to_500_nodes_ms": 428
+    },
+    {
+      "layout_ms": 51.89999997615814,
+      "load_to_500_nodes_ms": 427
+    }
+  ]
+}

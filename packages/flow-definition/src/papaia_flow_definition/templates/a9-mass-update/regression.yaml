@@ -1,0 +1,113 @@
+# The parent run plans the batch as two steps: `prices/start` hands the rows
+# to flow-control, `prices` waits for the end of the batch. Its result is
+# scripted here; the chunk runs themselves are replayed in the last cases.
+format: flow.regression/1
+cases:
+  - name: all pages are applied and the team gets the summary
+    trigger: nightly
+    event: {id: nightly-2026-11-16, time: "2026-11-16T00:30:00Z", data: {}}
+    results:
+      export:
+        output:
+          row_count: 1200
+          pages:
+            - ref: art-0001
+              sha256: "0000000000000000000000000000000000000000000000000000000000000001"
+              size: 40000
+              media_type: application/x-ndjson
+            - ref: art-0002
+              sha256: "0000000000000000000000000000000000000000000000000000000000000002"
+              size: 40000
+              media_type: application/x-ndjson
+      prices/start: {output: {batch_id: 7, total: 1200}}
+      prices:
+        output:
+          outcome: succeeded
+          output:
+            batch_id: 7
+            total: 1200
+            processed: 1197
+            failed: 3
+            skipped: 0
+            errors:
+              - {row: 17, step: "prices[17]/check", error: {class: invalid_input, detail: "price"}}
+              - {row: 640, step: "prices[640]/check", error: {class: invalid_input, detail: "currency"}}
+              - {row: 1101, step: "prices[1101]/apply", error: {class: permanent, detail: "no article"}}
+            errors_more: false
+      report: {output: {}}
+    expect:
+      steps: [export, prices/start, prices, report]
+      outcome: succeeded
+  - name: a batch stopped at the error limit fails the run without a report
+    trigger: nightly
+    event: {id: nightly-2026-11-17, data: {}}
+    results:
+      export:
+        output:
+          row_count: 1200
+          pages:
+            - ref: art-0003
+              sha256: "0000000000000000000000000000000000000000000000000000000000000003"
+              size: 40000
+              media_type: application/x-ndjson
+      prices/start: {output: {batch_id: 8, total: 1200}}
+      prices:
+        output:
+          outcome: failed
+          output:  # the first 20 errors, shortened here to one
+            batch_id: 8
+            total: 1200
+            processed: 449
+            failed: 51
+            skipped: 700
+            errors: [{row: 3, step: "prices[3]/check", error: {class: invalid_input, detail: "price"}}]
+            errors_more: true
+    expect:
+      steps: [export, prices/start, prices]
+      outcome: failed
+      output:
+        step: prices
+        error: {class: batch_failed, detail: {batch_id: 8, failed: 51, skipped: 700}}
+  - name: rows that cannot be loaded fail the batch start
+    trigger: nightly
+    event: {id: nightly-2026-11-18, data: {}}
+    results:
+      export: {output: {row_count: 0, pages: [{ref: art-0004, sha256: "00", size: 1, media_type: text/plain}]}}
+      prices/start: {status: failed, error: {class: invalid_input, detail: rows are no objects}}
+    expect:
+      steps: [export, prices/start]
+      outcome: failed
+  - name: a chunk run puts a bad row and a failed update on the error list and goes on
+    trigger: nightly
+    event:
+      id: chunk-7-1
+      source: urn:papaia:flow:batch
+      type: batch
+      data:
+        pointer: /spec/steps/1
+        path: prices
+        offset: 500
+        frame:
+          steps: {}
+          now: "2026-11-16T00:31:00+00:00"
+          trigger: {id: nightly-2026-11-16, data: {}}
+        rows:
+          - {sku: A-100, price: 9.5, currency: EUR}
+          - {sku: A-101, price: -1, currency: EUR}
+          - {sku: A-102, price: 3.2, currency: EUR}
+          - {sku: A-103, price: 4.0, currency: EUR}
+    results:
+      apply:
+        - {output: {row_count: 1}}
+        - {output: {row_count: 1}}
+        - {status: failed, error: {class: permanent, detail: deadlock detected}}
+    expect:
+      steps: ["prices[500]/apply", "prices[502]/apply", "prices[503]/apply"]
+      outcome: succeeded
+      output:
+        processed: 2
+        errors:
+          - row: 501
+            step: "prices[501]/check"
+            error: {class: invalid_input, detail: '["-1 is less than or equal to the minimum of 0"]'}
+          - {row: 503, step: "prices[503]/apply", error: {class: permanent, detail: deadlock detected}}

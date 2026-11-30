@@ -1,0 +1,16 @@
+{
+  "runs_while_backlog_full": 50,
+  "count_429": 10,
+  "retry_after_values": [
+    "2"
+  ],
+  "buffer_full_at_1000_events": true,
+  "buffer_full_after_600s": true,
+  "expected": 300,
+  "distinct_with_run": 300,
+  "missing": [],
+  "duplicates": {},
+  "ok": true,
+  "duration_s": 28.0,
+  "tag": "725a0b"
+}

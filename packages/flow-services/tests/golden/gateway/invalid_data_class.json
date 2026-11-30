@@ -1,0 +1,22 @@
+{
+  "status": 400,
+  "headers": {
+    "content-type": "application/json",
+    "x-papaia-error-code": "invalid_data_class",
+    "x-papaia-correlation-id": "0193f0a2-7c1e-7d40-9b3a-5e2f6a7b8c9d"
+  },
+  "body": {
+    "error": {
+      "message": "{'error': {'code': 'invalid_data_class', 'message': 'Der Kopf x-papaia-data-class ist ungültig. The header x-papaia-data-class is invalid.'}}",
+      "type": "None",
+      "param": "None",
+      "code": "400",
+      "provider_specific_fields": {
+        "error": {
+          "code": "invalid_data_class",
+          "message": "Der Kopf x-papaia-data-class ist ungültig. The header x-papaia-data-class is invalid."
+        }
+      }
+    }
+  }
+}

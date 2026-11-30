@@ -1,0 +1,2019 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.papaia.de/flow/workflow-v1beta1.json",
+  "title": "papaia Flow workflow definition v1beta1",
+  "x-flow-non-behavioural": [
+    "/metadata/title",
+    "/metadata/description",
+    "/metadata/labels",
+    "/spec/ui",
+    "trigger:/title",
+    "trigger:/description",
+    "trigger:/ui",
+    "step:/title",
+    "step:/description",
+    "step:/ui",
+    "step:/form/ui"
+  ],
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "flow.papaia/v1beta1"
+    },
+    "kind": {
+      "const": "Workflow"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "folder": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}(/[a-z][a-z0-9-]{0,62}){0,3}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "folder"
+      ],
+      "additionalProperties": false
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "data_class": {
+          "enum": [
+            "public",
+            "internal",
+            "partner_contact",
+            "personal",
+            "employee",
+            "confidential",
+            "special",
+            "professional_secret"
+          ]
+        },
+        "compliance": {
+          "type": "object",
+          "properties": {
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "legal_basis": {
+              "enum": [
+                "consent",
+                "contract",
+                "legal_obligation",
+                "vital_interests",
+                "public_task",
+                "legitimate_interests",
+                "not_personal"
+              ]
+            },
+            "legal_reference": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "retention": {
+              "type": "object",
+              "properties": {
+                "class": {
+                  "enum": [
+                    "default",
+                    "buchungsbeleg",
+                    "handelsbrief",
+                    "aktenplan",
+                    "custom"
+                  ]
+                },
+                "years": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 30
+                },
+                "reference": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "class"
+              ],
+              "additionalProperties": false
+            },
+            "ai_act": {
+              "enum": [
+                "not_ai",
+                "minimal",
+                "transparency",
+                "high_risk",
+                "prohibited"
+              ]
+            },
+            "annex_iii_area": {
+              "enum": [
+                "biometrics",
+                "critical_infrastructure",
+                "education",
+                "employment",
+                "essential_services",
+                "law_enforcement",
+                "migration",
+                "justice"
+              ]
+            },
+            "ai_disclosure": {
+              "type": "boolean"
+            },
+            "purpose_category": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+            },
+            "data_subjects": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "employees",
+                  "applicants",
+                  "customers",
+                  "prospects",
+                  "suppliers",
+                  "members",
+                  "citizens",
+                  "patients",
+                  "students",
+                  "children",
+                  "other"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "special_condition": {
+              "enum": [
+                "explicit_consent",
+                "employment_social_security",
+                "vital_interests",
+                "foundation_members",
+                "made_public",
+                "legal_claims",
+                "substantial_public_interest",
+                "health_care",
+                "public_health",
+                "archiving_research"
+              ]
+            },
+            "consent_reference": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "balancing_reference": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "automated_decision": {
+              "type": "object",
+              "properties": {
+                "legal_effect": {
+                  "type": "boolean"
+                },
+                "exception": {
+                  "enum": [
+                    "contract",
+                    "law",
+                    "explicit_consent"
+                  ]
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "legal_effect"
+              ],
+              "additionalProperties": false
+            },
+            "dpia": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "enum": [
+                    "done",
+                    "not_required"
+                  ]
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            "transfers": {
+              "type": "object",
+              "properties": {
+                "third_country": {
+                  "type": "boolean"
+                },
+                "mechanism": {
+                  "enum": [
+                    "adequacy",
+                    "standard_clauses",
+                    "binding_rules",
+                    "derogation"
+                  ]
+                },
+                "countries": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$"
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "third_country"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "run_as": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "service",
+                "caller",
+                "approver",
+                "owner"
+              ]
+            },
+            "identity": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        "concurrency": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "on_conflict": {
+              "enum": [
+                "queue",
+                "reject",
+                "cancel_oldest"
+              ]
+            }
+          },
+          "required": [
+            "key",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "timeout": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+        },
+        "on_failure": {
+          "type": "object",
+          "properties": {
+            "workflow": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            },
+            "channel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "required": [
+            "workflow"
+          ],
+          "additionalProperties": false
+        },
+        "llm_budget": {
+          "type": "object",
+          "properties": {
+            "run_tokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "period_tokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "period": {
+              "enum": [
+                "day",
+                "month"
+              ]
+            },
+            "run_cost": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "period_cost": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "conversation": {
+          "type": "object",
+          "properties": {
+            "startable": {
+              "type": "boolean"
+            },
+            "reply": {
+              "type": "object",
+              "properties": {
+                "subject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "startable"
+          ],
+          "additionalProperties": false
+        },
+        "ui": {
+          "type": "object"
+        },
+        "settings": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "string",
+                  "number",
+                  "integer",
+                  "boolean",
+                  "person",
+                  "role",
+                  "connection"
+                ]
+              },
+              "enum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": true
+              },
+              "title": {
+                "type": "object",
+                "properties": {
+                  "de": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "en": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              },
+              "description": {
+                "type": "object",
+                "properties": {
+                  "de": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "en": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false,
+                "minProperties": 1
+              },
+              "default": {}
+            },
+            "required": [
+              "type",
+              "default"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "triggers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/trigger"
+          }
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        }
+      },
+      "required": [
+        "data_class",
+        "run_as",
+        "triggers",
+        "steps"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "switch@1",
+                "for@1",
+                "repeat@1",
+                "parallel@1",
+                "try@1",
+                "block@1",
+                "batch@1",
+                "wait@1",
+                "wait_signal@1",
+                "subflow@1",
+                "validate@1",
+                "end@1",
+                "set@1",
+                "transform@1",
+                "mcp@1",
+                "llm@1",
+                "approval@1",
+                "notify@1",
+                "artifact.put@1",
+                "artifact.get@1",
+                "state.get@1",
+                "state.set@1",
+                "emit@1",
+                "answer@1"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,62}/[a-z][a-z0-9_-]{0,62}@[1-9][0-9]*$"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "ui": {
+          "type": "object"
+        },
+        "when": {
+          "type": "string"
+        },
+        "timeout": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "max_attempts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "backoff": {
+              "enum": [
+                "fixed",
+                "exponential"
+              ]
+            },
+            "initial": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+            },
+            "max_interval": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+            }
+          },
+          "required": [
+            "max_attempts"
+          ],
+          "additionalProperties": false
+        },
+        "on_error": {
+          "enum": [
+            "fail",
+            "continue"
+          ]
+        },
+        "idempotency_key": {
+          "type": "string"
+        },
+        "compensate": {
+          "$ref": "#/$defs/steps"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "switch@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.switch"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "for@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.for"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "repeat@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.repeat"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "parallel@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.parallel"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "try@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.try"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "block@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.block"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "batch@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.batch"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wait@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.wait"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wait_signal@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.wait_signal"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subflow@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.subflow"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "validate@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.validate"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "end@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.end"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "set@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.set"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "transform@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.transform"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mcp@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.mcp"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "llm@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.llm"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "approval@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.approval"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "notify@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.notify"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "artifact.put@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.artifact.put"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "artifact.get@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.artifact.get"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "state.get@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.state.get"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "state.set@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.state.set"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "emit@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.emit"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "answer@1"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.answer"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,62}/[a-z][a-z0-9_-]{0,62}@[1-9][0-9]*$"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/step.provider"
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "step.provider": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "input": {
+          "type": "object"
+        },
+        "config": {
+          "type": "object"
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "manual@1",
+                "api@1",
+                "mcp@1",
+                "form@1",
+                "workflow@1",
+                "webhook@1"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,62}/[a-z][a-z0-9_-]{0,62}@[1-9][0-9]*$"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "examples": {
+          "type": "array",
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "ui": {
+          "type": "object"
+        },
+        "connection": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "config": {
+          "type": "object"
+        },
+        "when": {
+          "type": "string"
+        },
+        "input_schema": {
+          "type": "object"
+        },
+        "signal": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "correlation": {
+              "type": "string"
+            },
+            "or_start": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "correlation"
+          ],
+          "additionalProperties": false
+        },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "ack",
+                "step"
+              ]
+            },
+            "timeout_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "data_class": {
+              "enum": [
+                "public",
+                "internal"
+              ]
+            },
+            "fallback": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "enum": [
+                    200,
+                    201,
+                    202,
+                    204,
+                    400,
+                    404,
+                    409,
+                    422
+                  ]
+                },
+                "media_type": {
+                  "enum": [
+                    "application/json",
+                    "text/plain"
+                  ]
+                },
+                "body": {}
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "step.switch": {
+      "type": "object",
+      "properties": {
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "when": {
+                "type": "string"
+              },
+              "steps": {
+                "$ref": "#/$defs/steps"
+              }
+            },
+            "required": [
+              "when",
+              "steps"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "default": {
+          "$ref": "#/$defs/steps"
+        }
+      },
+      "required": [
+        "cases"
+      ]
+    },
+    "step.for": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "string"
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        },
+        "max_parallel": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "items",
+        "steps"
+      ]
+    },
+    "step.repeat": {
+      "type": "object",
+      "properties": {
+        "until": {
+          "type": "string"
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        }
+      },
+      "required": [
+        "until",
+        "max",
+        "steps"
+      ]
+    },
+    "step.parallel": {
+      "type": "object",
+      "properties": {
+        "branches": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+              },
+              "steps": {
+                "$ref": "#/$defs/steps"
+              }
+            },
+            "required": [
+              "steps"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "join": {
+          "enum": [
+            "all",
+            "any"
+          ]
+        }
+      },
+      "required": [
+        "branches"
+      ]
+    },
+    "step.try": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/$defs/steps"
+        },
+        "catch": {
+          "$ref": "#/$defs/steps"
+        },
+        "finally": {
+          "$ref": "#/$defs/steps"
+        }
+      },
+      "required": [
+        "steps"
+      ]
+    },
+    "step.block": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/$defs/steps"
+        },
+        "as": {
+          "enum": [
+            "service",
+            "caller",
+            "approver",
+            "owner"
+          ]
+        },
+        "of": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+        }
+      },
+      "required": [
+        "steps"
+      ]
+    },
+    "step.batch": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "parallel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "max_errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        }
+      },
+      "required": [
+        "items",
+        "steps"
+      ]
+    },
+    "step.wait": {
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "duration"
+          ]
+        },
+        {
+          "required": [
+            "until"
+          ]
+        }
+      ]
+    },
+    "step.wait_signal": {
+      "type": "object",
+      "properties": {
+        "signal": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+          },
+          "minItems": 2,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "correlation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "correlation"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "signal"
+          ]
+        },
+        {
+          "required": [
+            "signals"
+          ]
+        }
+      ]
+    },
+    "step.subflow": {
+      "type": "object",
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "input": {
+          "type": "object"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "digest"
+          ]
+        },
+        {
+          "required": [
+            "workflow",
+            "channel"
+          ]
+        }
+      ]
+    },
+    "step.validate": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "object"
+        },
+        "schema": {
+          "type": "object"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "on_reject": {
+          "enum": [
+            "approval",
+            "fail"
+          ]
+        },
+        "review": {
+          "type": "object",
+          "properties": {
+            "assignees": {
+              "type": "object",
+              "properties": {
+                "persons": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "expression": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "due": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+            },
+            "escalation": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "after": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+                  },
+                  "remind": {
+                    "enum": [
+                      "assignees"
+                    ]
+                  },
+                  "add": {
+                    "type": "object",
+                    "properties": {
+                      "persons": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "groups": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "expression": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "then": {
+                    "enum": [
+                      "cancel",
+                      "reject"
+                    ]
+                  }
+                },
+                "required": [
+                  "after"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "assignees"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "input",
+        "schema",
+        "on_reject"
+      ]
+    },
+    "step.end": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "enum": [
+            "succeeded",
+            "skipped",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    "step.set": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "values"
+      ]
+    },
+    "step.transform": {
+      "type": "object",
+      "properties": {
+        "input": {},
+        "output": {}
+      },
+      "required": [
+        "output"
+      ]
+    },
+    "step.mcp": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "server",
+        "tool"
+      ]
+    },
+    "step.llm": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "system": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object"
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32768
+        },
+        "tests": {
+          "type": "object",
+          "properties": {
+            "min_pass": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "cases": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+                  },
+                  "input": {
+                    "type": "object"
+                  },
+                  "expect": {
+                    "type": "object",
+                    "properties": {
+                      "schema": {
+                        "const": true
+                      },
+                      "contains": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "excludes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      },
+                      "equals": {},
+                      "fields": {
+                        "type": "object",
+                        "minProperties": 1
+                      }
+                    },
+                    "additionalProperties": false,
+                    "minProperties": 1
+                  }
+                },
+                "required": [
+                  "input",
+                  "expect"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "cases"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "model"
+      ]
+    },
+    "step.approval": {
+      "type": "object",
+      "properties": {
+        "assignees": {
+          "type": "object",
+          "properties": {
+            "persons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "expression": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "form": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "object"
+            },
+            "initial": {
+              "type": "object"
+            },
+            "ui": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "schema"
+          ],
+          "additionalProperties": false
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+          },
+          "minItems": 1
+        },
+        "quorum": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "due": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+        },
+        "escalation": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "after": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*(ms|s|m|h|d|bh|bd)$"
+              },
+              "remind": {
+                "enum": [
+                  "assignees"
+                ]
+              },
+              "add": {
+                "type": "object",
+                "properties": {
+                  "persons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "expression": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "then": {
+                "enum": [
+                  "cancel",
+                  "reject"
+                ]
+              }
+            },
+            "required": [
+              "after"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "studio_app": {
+          "type": "object",
+          "properties": {
+            "app_ref": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          },
+          "required": [
+            "app_ref"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "assignees",
+        "outcomes"
+      ]
+    },
+    "step.notify": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "object",
+          "properties": {
+            "persons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "expression": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "text": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "urgency": {
+          "enum": [
+            "info",
+            "action",
+            "urgent"
+          ]
+        },
+        "on_undeliverable": {
+          "enum": [
+            "continue",
+            "fail"
+          ]
+        }
+      },
+      "required": [
+        "to",
+        "text"
+      ]
+    },
+    "step.artifact.put": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ]
+    },
+    "step.artifact.get": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ]
+    },
+    "step.state.get": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "enum": [
+            "workflow",
+            "folder"
+          ]
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "key"
+      ]
+    },
+    "step.state.set": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "enum": [
+            "workflow",
+            "folder"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "value": {},
+        "expected": {}
+      },
+      "required": [
+        "scope",
+        "key",
+        "value"
+      ]
+    },
+    "step.emit": {
+      "type": "object",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "maxLength": 100
+        },
+        "subject": {
+          "type": "string"
+        },
+        "data": {}
+      },
+      "required": [
+        "event_type",
+        "data"
+      ]
+    },
+    "step.answer": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                200,
+                201,
+                202,
+                204,
+                400,
+                404,
+                409,
+                422
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$\\{.*\\}$"
+            }
+          ]
+        },
+        "media_type": {
+          "enum": [
+            "application/json",
+            "text/plain"
+          ]
+        },
+        "headers": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "content-language",
+              "etag",
+              "last-modified",
+              "retry-after"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "body": {}
+      }
+    }
+  }
+}

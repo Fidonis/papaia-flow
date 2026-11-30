@@ -1,0 +1,12 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s08-flow-collections, folder: demo, title: "Flow style maps and lists"}
+spec:
+  concurrency: {key: "${trigger.data.id}", max: 1, on_conflict: queue} # trailing after a flow map
+  steps:
+    - {id: a, type: log@1, text: "a"}   # trailing after a flow item
+    - {id: b, type: http/post@1, connection: api,
+       input: {path: /x, body: {k: [1, 2, 3]}}} # trailing after a multi-line flow map
+    - id: c
+      type: log@1
+      tags: [one, two] # trailing after a flow list

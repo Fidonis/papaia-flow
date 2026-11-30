@@ -1,0 +1,39 @@
+format: flow.regression/1
+cases:
+  - name: open tickets are summarised and sent to the lead
+    trigger: every-monday
+    started_at: "2026-11-16T06:00:00Z"
+    event:
+      id: digest-2026-11-16
+      data: {scheduled: "2026-11-16T06:00:00Z", local: "2026-11-16T07:00:00+01:00"}
+    results:
+      tickets: {output: {rows: [{id: 1, title: Printer offline}, {id: 2, title: VPN slow}],
+                         row_count: 2}}
+      summary: {output: {text: "- Printer offline\n- VPN slow"}}
+      deliver: {output: {}}
+    expect:
+      steps: [tickets, summary, deliver]
+      outcome: succeeded
+  - name: a week without open tickets sends nothing
+    trigger: every-monday
+    started_at: "2026-11-23T06:00:00Z"
+    event:
+      id: digest-2026-11-23
+      data: {scheduled: "2026-11-23T06:00:00Z", local: "2026-11-23T07:00:00+01:00"}
+    results:
+      tickets: {output: {rows: [], row_count: 0}}
+      summary: {output: {text: "No open tickets."}}
+    expect:
+      steps: [tickets, summary]
+      outcome: succeeded
+  - name: an unreachable helpdesk database fails the run after its retries
+    trigger: every-monday
+    started_at: "2026-11-30T06:00:00Z"
+    event:
+      id: digest-2026-11-30
+      data: {scheduled: "2026-11-30T06:00:00Z", local: "2026-11-30T07:00:00+01:00"}
+    results:
+      tickets: {status: failed, error: {class: unavailable, detail: connection refused}}
+    expect:
+      steps: [tickets]
+      outcome: failed

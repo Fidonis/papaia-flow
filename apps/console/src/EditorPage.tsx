@@ -1,0 +1,509 @@
+// The pages of the editor (oberflaeche 6.1, routes /workflows/new and
+// /workflows/{id}/edit; FL-04 no. 9 and 14; ADR 0166). The editor saves the
+// draft one second after the last change under the revision it read; a save
+// of someone else in between is a conflict that keeps the change in this
+// window. Opening a workflow takes its edit lock and leaving the page ends it;
+// while another person holds it the editor only shows the workflow. The
+// palette offers what the catalogue lists for this person and counts the
+// rest; flow-api refuses a draft with a block the person may not use.
+
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { classes, type Language } from "@papaia/kit";
+import { text, type TextKey } from "./i18n";
+import { Alert, ErrorBlock, Loading, Message } from "./kit";
+import { Editor } from "./editor/Editor";
+import { choicesOf, type Hidden } from "./editor/catalog";
+import type { Problem } from "./editor/form";
+import type { BlockChoice, Definition } from "./editor/structure";
+import { draftApi, FOLDER, NAME, type DraftApi, type Saved } from "./draftApi";
+import { AccountChoice, slug } from "./Start";
+import { usableAccounts } from "./startApi";
+import { EditorSubmit } from "./EditorSubmit";
+import { submitApi, type SubmitApi } from "./submitApi";
+
+// One client for every page; it calls fetch only when a request is made.
+const DRAFTS = draftApi();
+const REVIEW = submitApi();
+
+/** Seconds of quiet after a change before it is saved (FL-04 no. 14). */
+export const SAVE_DELAY_MS = 1000;
+/** The lock lasts 120 s on the server; the open editor renews it well before. */
+export const RENEW_MS = 30000;
+
+type Status =
+  | { readonly kind: "idle" }
+  | { readonly kind: "saving" }
+  | { readonly kind: "saved"; readonly at: string }
+  | { readonly kind: "incomplete" }
+  | { readonly kind: "conflict"; readonly by: string }
+  | { readonly kind: "refused"; readonly problem: string };
+
+export interface EditorPageProps {
+  readonly lang: Language;
+  readonly csrf: string;
+  readonly api?: DraftApi;
+  /** Submission for review (FL-06); flow-api decides. */
+  readonly review?: SubmitApi;
+  /** Replaces the address once a new workflow is stored, without a reload. */
+  readonly rename?: (address: string) => void;
+  /** Reloads the page (after a conflict). */
+  readonly reload?: () => void;
+}
+
+interface Palette {
+  readonly blocks: readonly BlockChoice[];
+  readonly hidden: readonly Hidden[];
+}
+
+function editAddress(workflow: string): string {
+  return `/workflows/${workflow}/edit`;
+}
+
+function usePalette(api: DraftApi, lang: Language): Palette | null | undefined {
+  const [palette, setPalette] = useState<Palette | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void api.catalogue(lang).then((entries) => {
+      if (live) {
+        setPalette(entries === null ? null : choicesOf(entries, lang));
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, lang]);
+  return palette;
+}
+
+function Unreachable({ lang }: { readonly lang: Language }): ReactElement {
+  return (
+    <Alert tone="error">
+      <Message>{text(lang, "unreachable.text")}</Message>
+    </Alert>
+  );
+}
+
+/** /workflows/new: title, short name and folder, then the editor on an empty draft. */
+export function NewWorkflowPage({
+  lang,
+  csrf,
+  api = DRAFTS,
+  review = REVIEW,
+  rename = replaceAddress,
+  reload = reloadPage,
+  accountsOf = usableAccounts,
+}: EditorPageProps & { readonly accountsOf?: () => Promise<string[]> }): ReactElement {
+  const palette = usePalette(api, lang);
+  const [place, setPlace] = useState({ title: "", name: "", folder: "", account: "" });
+  // A workflow that starts by itself or waits for a decision runs under a
+  // service account (FLO-05-A2); flow-api checks the right to name it.
+  const [accounts, setAccounts] = useState<readonly string[]>([]);
+  useEffect(() => {
+    void accountsOf().then(setAccounts);
+  }, [accountsOf]);
+  const [problem, setProblem] = useState<TextKey | null>(null);
+  const [draft, setDraft] = useState<Definition | null>(null);
+
+  if (palette === undefined) {
+    return <Loading lang={lang} />;
+  }
+  if (palette === null) {
+    return <Unreachable lang={lang} />;
+  }
+  if (draft !== null) {
+    const name = String((draft.metadata as Record<string, unknown>).name);
+    return (
+      <DraftEditor
+        lang={lang}
+        csrf={csrf}
+        api={api}
+        review={review}
+        workflow={name}
+        initial={draft}
+        revision=""
+        holder={null}
+        palette={palette}
+        rename={rename}
+        reload={reload}
+      />
+    );
+  }
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const title = place.title.trim();
+    const found: TextKey | null =
+      title === "" || title.length > 120 || title.includes("${")
+        ? "start.problem.title"
+        : !NAME.test(place.name)
+          ? "start.problem.name"
+          : !FOLDER.test(place.folder)
+            ? "start.problem.folder"
+            : null;
+    setProblem(found);
+    if (found === null) {
+      setDraft({
+        apiVersion: "flow.papaia/v1beta1",
+        kind: "Workflow",
+        metadata: { name: place.name, folder: place.folder, title },
+        spec: {
+          data_class: "internal",
+          run_as: place.account === "" ? { mode: "caller" } : { mode: "service", identity: place.account },
+          triggers: [],
+          steps: [],
+        },
+      });
+    }
+  };
+  const field = (id: string, label: TextKey, value: string, max: number, change: (v: string) => void) => (
+    <div className={classes.field}>
+      <label htmlFor={id}>{text(lang, label)}</label>
+      <input id={id} required maxLength={max} value={value} onChange={(e) => change(e.target.value)} />
+    </div>
+  );
+  return (
+    <form className={classes.stack} onSubmit={submit} noValidate>
+      <p>{text(lang, "draft.newLead")}</p>
+      {field("new-title", "start.titleField", place.title, 120, (title) => setPlace({ ...place, title, name: slug(title) }))}
+      {field("new-name", "start.nameField", place.name, 63, (name) => setPlace({ ...place, name }))}
+      {field("new-folder", "start.folderField", place.folder, 255, (folder) => setPlace({ ...place, folder }))}
+      {accounts.length > 0 && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
+      {problem !== null && (
+        <Alert tone="error">
+          <Message>{text(lang, problem)}</Message>
+        </Alert>
+      )}
+      <div className={classes.formActions}>
+        <button type="submit" className={classes.btn} data-pk-variant="primary">
+          {text(lang, "draft.create")}
+        </button>
+        <a className={classes.btn} data-pk-variant="secondary" href="/workflows">
+          {text(lang, "editor.back")}
+        </a>
+      </div>
+    </form>
+  );
+}
+
+/** /workflows/{id}/edit: the newest stored version, with the edit lock. */
+export function EditWorkflowPage({
+  lang,
+  csrf,
+  workflow,
+  api = DRAFTS,
+  review = REVIEW,
+  rename = replaceAddress,
+  reload = reloadPage,
+}: EditorPageProps & { readonly workflow: string }): ReactElement {
+  const palette = usePalette(api, lang);
+  const [opened, setOpened] = useState<{ document: Definition; revision: string; holder: string | null } | "missing" | null | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const draft = await api.read(workflow);
+      if (draft === null || draft === "missing") {
+        if (live) {
+          setOpened(draft);
+        }
+        return;
+      }
+      // Someone else's lock in force: only view. Otherwise take it.
+      const foreign = draft.lock !== null && !draft.lock.mine;
+      const lock = foreign ? draft.lock : await api.lock(workflow, csrf);
+      if (live) {
+        setOpened({
+          document: draft.document,
+          revision: draft.revision,
+          holder: lock === null || lock.mine ? null : lock.holder,
+        });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, workflow, csrf]);
+
+  if (palette === undefined || opened === undefined) {
+    return <Loading lang={lang} />;
+  }
+  if (palette === null || opened === null) {
+    return <Unreachable lang={lang} />;
+  }
+  if (opened === "missing") {
+    return (
+      <Alert tone="warning">
+        <Message>{text(lang, "draft.missing")}</Message>
+      </Alert>
+    );
+  }
+  return (
+    <DraftEditor
+      lang={lang}
+      csrf={csrf}
+      api={api}
+      review={review}
+      workflow={workflow}
+      initial={opened.document}
+      revision={opened.revision}
+      holder={opened.holder}
+      palette={palette}
+      rename={rename}
+      reload={reload}
+    />
+  );
+}
+
+interface DraftEditorProps {
+  readonly lang: Language;
+  readonly csrf: string;
+  readonly api: DraftApi;
+  readonly review: SubmitApi;
+  readonly workflow: string;
+  readonly initial: Definition;
+  readonly revision: string;
+  readonly holder: string | null;
+  readonly palette: Palette;
+  readonly rename: (address: string) => void;
+  readonly reload: () => void;
+}
+
+function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, holder, palette, rename, reload }: DraftEditorProps): ReactElement {
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // The definition as the editor holds it, and the saves so far (a stored
+  // version counts as one): the submission works on the stored draft.
+  const current = useRef<Definition>(initial);
+  const [saves, setSaves] = useState(revision === "" ? 0 : 1);
+  const stored = useRef(revision !== "");
+  const [lockedBy, setLockedBy] = useState<string | null>(holder);
+  const read = useRef(revision);
+  const pending = useRef<Definition | null>(null);
+  const busy = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stopped = useRef(holder !== null);
+  // The accounts flow-api offers this person (FLO-27-A5); it checks the choice again.
+  const [accounts, setAccounts] = useState<readonly string[]>([]);
+  useEffect(() => {
+    let live = true;
+    void (api.accounts?.() ?? Promise.resolve([])).then((found) => {
+      if (live) {
+        setAccounts(found);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  // Connections the person may choose for a step: those of the workflow's
+  // folder they may use (FLO-12-A1). flow-api checks the use again on save.
+  const [usable, setUsable] = useState<readonly string[]>([]);
+  const folder = workflowFolder(initial);
+  useEffect(() => {
+    let live = true;
+    if (api.connections !== undefined && folder !== null) {
+      void api.connections(folder).then((names) => {
+        if (live) {
+          setUsable(names);
+        }
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [api, folder]);
+
+  // Who decides an approval is checked by flow-api against the roles, groups
+  // and persons of the installation (FLO-30); its findings stand at the fields.
+  const [remote, setRemote] = useState<readonly Problem[]>([]);
+  const asked = useRef(0);
+  const checkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const checkAssignees = useCallback(
+    (definition: Definition): void => {
+      if (api.assignees === undefined) {
+        return;
+      }
+      const ask = ++asked.current;
+      void api.assignees(definition, csrf, lang).then((found) => {
+        if (ask === asked.current) {
+          setRemote(found);
+        }
+      });
+    },
+    [api, csrf, lang],
+  );
+  useEffect(() => {
+    checkAssignees(initial);
+    return () => {
+      asked.current += 1;
+      clearTimeout(checkTimer.current);
+    };
+  }, [checkAssignees, initial]);
+
+  const flush = useCallback(async (): Promise<void> => {
+    if (busy.current || stopped.current || pending.current === null) {
+      return;
+    }
+    const definition = pending.current;
+    pending.current = null;
+    busy.current = true;
+    setStatus({ kind: "saving" });
+    const saved: Saved = await api.save(workflow, definition, read.current, csrf, lang);
+    busy.current = false;
+    stored.current = saved.kind === "saved";
+    if (saved.kind === "saved") {
+      if (read.current === "") {
+        rename(editAddress(workflow));
+      }
+      read.current = saved.revision;
+      setStatus({ kind: "saved", at: saved.at });
+      setSaves((n) => n + 1);
+      await flush();
+    } else if (saved.kind === "conflict") {
+      // Nothing more is sent: the change stays in this window (FLOW-DRAFT-CONFLICT).
+      stopped.current = true;
+      setStatus({ kind: "conflict", by: saved.by });
+    } else if (saved.kind === "locked") {
+      stopped.current = true;
+      setLockedBy(saved.holder);
+      setStatus({ kind: "idle" });
+    } else if (saved.status === 422 && saved.issues > 0) {
+      // Not yet a valid definition: the problems show under the canvas.
+      setStatus({ kind: "incomplete" });
+    } else {
+      setStatus({ kind: "refused", problem: saved.problem });
+    }
+  }, [api, workflow, csrf, lang, rename]);
+
+  const changed = (definition: Definition): void => {
+    current.current = definition;
+    pending.current = definition;
+    stored.current = false;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+    clearTimeout(checkTimer.current);
+    checkTimer.current = setTimeout(() => checkAssignees(definition), SAVE_DELAY_MS);
+  };
+
+  // Before a submission: save what is pending now, then tell whether the
+  // stored draft is the one the editor shows.
+  const prepare = useCallback(async (): Promise<boolean> => {
+    clearTimeout(timer.current);
+    while (busy.current) {
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    await flush();
+    return stored.current && pending.current === null;
+  }, [flush]);
+
+  // The lock: renewed while the page stays open, ended when it is left.
+  useEffect(() => {
+    if (holder !== null) {
+      return undefined;
+    }
+    const renew = setInterval(() => {
+      if (read.current === "" || stopped.current) {
+        return;
+      }
+      void api.lock(workflow, csrf).then((lock) => {
+        if (lock !== null && !lock.mine) {
+          stopped.current = true;
+          setLockedBy(lock.holder);
+        }
+      });
+    }, RENEW_MS);
+    const leave = () => {
+      if (read.current !== "" && !stopped.current) {
+        api.release(workflow, csrf);
+      }
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      clearInterval(renew);
+      clearTimeout(timer.current);
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, [api, workflow, csrf, holder]);
+
+  return (
+    <div className={classes.stack}>
+      <StatusLine lang={lang} status={status} />
+      {status.kind === "conflict" && (
+        <ErrorBlock
+          lang={lang}
+          parts={{
+            what: text(lang, "draft.conflict", { name: status.by === "" ? text(lang, "draft.someone") : status.by }),
+            consequence: text(lang, "draft.conflictConsequence"),
+            todo: text(lang, "draft.conflictTodo"),
+            reference: "",
+          }}
+        >
+          <button type="button" className={classes.btn} onClick={reload}>
+            {text(lang, "draft.reload")}
+          </button>
+        </ErrorBlock>
+      )}
+      {status.kind === "refused" && (
+        <Alert tone="error">
+          <Message>{status.problem === "" ? text(lang, "unreachable.text") : `${text(lang, "draft.notSaved")} ${status.problem}`}</Message>
+        </Alert>
+      )}
+      <Editor
+        lang={lang}
+        initial={initial}
+        blocks={palette.blocks}
+        hidden={palette.hidden}
+        accounts={accounts}
+        onChange={changed}
+        lockedBy={lockedBy}
+        connections={usable}
+        remoteProblems={remote}
+        draftActions={
+          <EditorSubmit
+            lang={lang}
+            csrf={csrf}
+            workflow={workflow}
+            api={review}
+            current={() => JSON.stringify(current.current, null, 2)}
+            prepare={prepare}
+            saves={saves}
+            blocked={status.kind === "incomplete" ? "definition_invalid" : null}
+          />
+        }
+      />
+    </div>
+  );
+}
+
+function StatusLine({ lang, status }: { readonly lang: Language; readonly status: Status }): ReactElement {
+  let shown = "";
+  if (status.kind === "saving") {
+    shown = text(lang, "draft.saving");
+  } else if (status.kind === "saved") {
+    const at = new Date(status.at);
+    const time = Number.isNaN(at.getTime()) ? "" : at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    shown = text(lang, "draft.saved", { time });
+  } else if (status.kind === "incomplete") {
+    shown = text(lang, "draft.incomplete");
+  }
+  return (
+    <p role="status" className="flow-draft-status">
+      {shown}
+    </p>
+  );
+}
+
+/** The folder of a definition as an access path "/a/b", or null without one. */
+export function workflowFolder(definition: Definition): string | null {
+  const meta = definition.metadata;
+  const folder = meta !== null && typeof meta === "object" && !Array.isArray(meta) ? (meta as Record<string, unknown>).folder : undefined;
+  return typeof folder === "string" && FOLDER.test(folder) ? `/${folder}` : null;
+}
+
+function replaceAddress(address: string): void {
+  window.history.replaceState(null, "", address);
+}
+
+function reloadPage(): void {
+  window.location.reload();
+}

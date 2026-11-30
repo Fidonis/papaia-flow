@@ -1,0 +1,37 @@
+{
+  "subject_tokens_searched": 1000,
+  "places": {
+    "target-a.log": {
+      "bytes": 132720,
+      "subject_token_signature_hits": 0,
+      "any_jwt_hits": 0
+    },
+    "target-b.log": {
+      "bytes": 70190,
+      "subject_token_signature_hits": 0,
+      "any_jwt_hits": 0
+    },
+    "control.log": {
+      "bytes": 22781,
+      "subject_token_signature_hits": 0,
+      "any_jwt_hits": 0
+    },
+    "worker-w1.log": {
+      "bytes": 163177,
+      "subject_token_signature_hits": 0,
+      "any_jwt_hits": 0
+    },
+    "worker-w2.log": {
+      "bytes": 157298,
+      "subject_token_signature_hits": 0,
+      "any_jwt_hits": 0
+    },
+    "pg_dump(flow, including section_tokens)": {
+      "bytes": 724344,
+      "subject_token_signature_hits": 0,
+      "any_jwt_hits": 0
+    }
+  },
+  "worker_received_tokens": 2571,
+  "worker_received_subject_tokens": 0
+}

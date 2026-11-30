@@ -1,0 +1,73 @@
+format: flow.regression/1
+cases:
+  - name: an order signed with an hmac header is stored and the desk is told
+    trigger: shop-hmac
+    event:
+      id: hook-hmac-0001
+      type: papaia.flow.webhook.received.v1
+      data:
+        content_type: application/json
+        headers: {x-shop-topic: orders/create}
+        body: {id: ord-1001, number: "1001", email: buyer-1@shop.example, total: 59.9, currency: EUR}
+    results:
+      store: {output: {row_count: 1}}
+      tell: {output: {}}
+    expect:
+      steps: [store, tell]
+      outcome: succeeded
+  - name: an order signed as a standard webhook takes the same path
+    trigger: shop-standard
+    event:
+      id: hook-std-0001
+      type: papaia.flow.webhook.received.v1
+      data:
+        content_type: application/json
+        body:
+          type: order.created
+          timestamp: "2026-11-16T07:58:00Z"
+          data: {id: ord-1002, number: "1002", email: buyer-2@shop.example, total: 12.0, currency: EUR}
+    results:
+      store: {output: {row_count: 1}}
+      tell: {output: {}}
+    expect:
+      steps: [store, tell]
+      outcome: succeeded
+  - name: a second delivery of a known order stores nothing and tells nobody
+    trigger: shop-hmac
+    event:
+      id: hook-hmac-0002
+      data:
+        content_type: application/json
+        headers: {x-shop-topic: orders/create}
+        body: {id: ord-1001, number: "1001", email: buyer-1@shop.example, total: 59.9, currency: EUR}
+    results:
+      store: {output: {row_count: 0}}
+    expect:
+      steps: [store]
+      outcome: succeeded
+  - name: another topic of the shop starts no run
+    trigger: shop-hmac
+    event:
+      id: hook-hmac-0003
+      data:
+        content_type: application/json
+        headers: {x-shop-topic: orders/updated}
+        body: {id: ord-1001}
+    expect: {started: false}
+  - name: another standard event type starts no run
+    trigger: shop-standard
+    event:
+      id: hook-std-0002
+      data: {content_type: application/json, body: {type: customer.created, data: {}}}
+    expect: {started: false}
+  - name: an order without a valid total fails before anything is stored
+    trigger: shop-hmac
+    event:
+      id: hook-hmac-0004
+      data:
+        content_type: application/json
+        headers: {x-shop-topic: orders/create}
+        body: {id: ord-1003, number: "1003", email: buyer-3@shop.example, total: -5, currency: euro}
+    expect:
+      steps: []
+      outcome: failed

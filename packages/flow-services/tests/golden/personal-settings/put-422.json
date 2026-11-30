@@ -1,0 +1,46 @@
+{
+  "body": {
+    "code": "invalid",
+    "correlation_id": "<correlation-id>",
+    "detail": "see errors",
+    "errors": [
+      {
+        "code": "required",
+        "pointer": "/digest"
+      },
+      {
+        "code": "not_an_option",
+        "module_code": "not_offered",
+        "pointer": "/channels/0"
+      },
+      {
+        "code": "wrong_type",
+        "module_code": "invalid_type",
+        "pointer": "/mute_info"
+      }
+    ],
+    "module_code": "FLOW-ME-SETTINGS-INVALID",
+    "status": 422
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "body": {
+      "channels": [
+        "fax"
+      ],
+      "locale": "de",
+      "mute_info": "no",
+      "quiet_hours": true
+    },
+    "headers": {
+      "idempotency-key": "golden-put-422",
+      "if-match": "\"<etag>\""
+    },
+    "method": "PUT",
+    "path": "/api/v1/me/settings/notifications"
+  },
+  "status": 422
+}

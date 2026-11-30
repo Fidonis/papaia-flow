@@ -1,0 +1,21 @@
+# R1 (excerpt of the expression-bearing fields), used by the validate tests.
+spec:
+  concurrency: {key: "${trigger.data.thread_id}", max: 1}
+  triggers:
+    - id: mail-in
+      when: "${!trigger.data.auto_submitted}"
+  steps:
+    - id: classify
+      model: "${env.default_model}"
+      input: {subject: "${trigger.data.subject}", body: "${trigger.data.text}"}
+    - id: lookup
+      when: "${size(steps.locate.output.sources) > 0}"
+      server: "${steps.locate.output.sources[0].access[0].target}"
+    - id: release
+      title: "Antwort an ${trigger.data.from} freigeben"
+    - id: send
+      input:
+        subject: "Re: ${trigger.data.subject}"
+    - id: feedback
+      input:
+        outcome: "${steps.release.output.decision == 'approved' ? 'answered' : 'partial'}"

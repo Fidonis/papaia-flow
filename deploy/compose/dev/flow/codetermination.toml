@@ -1,0 +1,21 @@
+# Purpose categories of the dev installation (ADR 0073), in the form of the
+# works_council block of the papaia Studio preset "codetermined". The five
+# mandatory forbidden purposes of the suite must stay in `forbidden`.
+[codetermination]
+enabled = true
+allowed = ["absence_statistics_aggregated"]
+case_by_case = [
+  "training_overview_aggregated",
+  "shift_coverage_aggregated",
+  "workforce_planning",
+]
+forbidden = [
+  "employee_ranking",
+  "employee_scoring",
+  "llm_employee_evaluation",
+  "emotion_inference",
+  "recruitment_screening",
+  "performance_reporting",
+  "access_monitoring",
+  "behaviour_monitoring",
+]

@@ -1,0 +1,37 @@
+# A5 for the 14-day continuous operation (docs/m1/continuous-operation.md):
+# every PDF the feeder drops into a5-feed/ is moved to a5-done/.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: a5-continuous
+  folder: reference
+  title: "A5 continuous operation"
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-demo}
+  timeout: 10m
+  triggers:
+    - id: new-file
+      type: files/new_file@1
+      connection: dev-files
+      config: {directory: a5-feed, pattern: "*.pdf", settle_s: 2}
+  steps:
+    - id: guard
+      type: try@1
+      steps:
+        - id: move
+          type: files/move_file@1
+          connection: dev-files
+          idempotency_key: "${trigger.id}"
+          input:
+            from: "${trigger.data.path}"
+            to: "a5-done/${trigger.data.path}"
+          timeout: 1m
+      catch:
+        - id: report
+          type: notify@1
+          to: {roles: [flow-operator]}
+          text: "File ${trigger.data.path} could not be moved."
+    - id: done
+      type: end@1
+      outcome: succeeded

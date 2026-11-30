@@ -1,0 +1,21 @@
+# A schedule without a service account: its submission is refused with
+# FLOW-SCHEDULE-NO-SA (FLO-20-A1 "Zeitplan ohne Dienstkonto"); nothing is stored.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: smoke-schedule
+  folder: pruefordner
+  title: Zeitplan des Rauchtests
+spec:
+  data_class: internal
+  run_as: {mode: caller}
+  triggers:
+    - id: weekly
+      type: schedule/cron@1
+      config:
+        cron: "0 7 * * 1"
+        timezone: Europe/Berlin
+  steps:
+    - id: done
+      type: end@1
+      outcome: succeeded

@@ -1,0 +1,17 @@
+# yamllint disable rule:comments-indentation
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s03-between-items, folder: demo}
+spec:
+  steps:
+    # before the first item
+    - id: a
+      type: log@1
+
+    # after a blank line, before the second item
+    - id: b
+      type: log@1
+    # between b and c, no blank line
+    - id: c
+      type: log@1
+    # after the last item, still indented

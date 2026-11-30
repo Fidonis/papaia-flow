@@ -1,0 +1,27 @@
+# Demo of the per-step token (ADR 0056): one call of the sql stand-in, an
+# OIDC resource of the dev realm, as 'service'. The stand-in accepts the call
+# only with a context assertion bound to the token of the step.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: tokens-service
+  folder: demo
+  title: "Token of the step as service"
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-demo}
+  triggers:
+    - id: start
+      type: manual@1
+  steps:
+    - id: query
+      type: sql/query@1
+      connection: helpdesk-db
+      idempotency_key: "tokens-service-${trigger.id}"
+      input:
+        statement: "SELECT id, title FROM tickets WHERE state = 'open'"
+        params: {}
+      timeout: 30s
+    - id: done
+      type: end@1
+      outcome: succeeded

@@ -1,0 +1,16 @@
+# Variant: provider networks without a gateway address on the Docker host
+# (bridge gateway mode "isolated"). Use with: docker compose -f docker-compose.yml
+# -f docker-compose.isolated.yml up -d
+networks:
+  flow-p-alpha:
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+  flow-p-beta:
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+  flow-p-gamma:
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated

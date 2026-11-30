@@ -1,0 +1,3 @@
+ERROR provider alpha (platform): network flow-spike-g_flow-p-alpha gives the Docker host an address (gateway_mode_ipv4=nat); host services are reachable
+ERROR provider beta (platform): network flow-spike-g_flow-p-beta gives the Docker host an address (gateway_mode_ipv4=nat); host services are reachable
+exit=1

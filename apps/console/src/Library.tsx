@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { classes, type Language } from "@papaia/kit";
+import { text, type TextKey } from "./i18n";
+import { Alert, Badge, Cluster, Dialog, Empty, Grid, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { folderText, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
+import { useMedia } from "./media";
+import { SubmitDialog } from "./SubmitDialogLazy";
+import { reasonText, waitingLine } from "./submitText";
+import { isReason, submitApi, type Preview, type SubmitApi } from "./submitApi";
+import {
+  endOfDay,
+  LEVELS,
+  readLibrary,
+  share,
+  STATUSES,
+  withoutCheckFolder,
+  type Filter,
+  type Item,
+  type Level,
+  type Listing,
+  type Outcome,
+  type ShareRequest,
+  type Status,
+} from "./libraryApi";
+
+// The tone of a workflow's state badge: active is good, a rejected draft needs
+// attention, a submission waits; the rest is neutral.
+const STATUS_TONES: Readonly<Record<Status, Tone>> = {
+  draft: "neutral",
+  in_review: "info",
+  approved: "info",
+  active: "success",
+  rejected: "warning",
+  archived: "neutral",
+};
+
+export interface LibraryProps {
+  readonly lang: Language;
+  readonly csrf: string;
+  readonly read?: (filter: Filter) => Promise<Listing | null>;
+  readonly send?: (request: ShareRequest, csrf: string) => Promise<Outcome>;
+  /** Submission for review (FL-06); flow-api decides. */
+  readonly review?: SubmitApi;
+}
+
+const REVIEW = submitApi();
+
+const EMPTY: Filter = { q: "", status: "", trigger: "", folder: "" };
+
+// Where the seven columns of the table fit beside the navigation; below, each
+// workflow is a row of the kit's list with its columns as the meta line.
+export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
+
+// The library of workflows (FL-03): search and filters above, the folders as
+// a row of buttons, the table of the kit with the state as a badge and the
+// further actions of each row in its menu; the title opens the editor and
+// "Neuer Ablauf" (the frame's primary action) the editor on a new draft.
+// Every right is checked by flow-api; the page only shows what the API answers.
+export function Library({ lang, csrf, read = readLibrary, send = share, review = REVIEW }: LibraryProps) {
+  const [filter, setFilter] = useState<Filter>(EMPTY);
+  const [draft, setDraft] = useState<Filter>(EMPTY);
+  const [listing, setListing] = useState<Listing | null | undefined>(undefined);
+  const [sharing, setSharing] = useState<Item | null>(null);
+  const [submitting, setSubmitting] = useState<{ readonly item: Item; readonly definition: string; readonly preview: Preview } | null>(null);
+  const [notice, setNotice] = useState<{ readonly tone: "success" | "warning" | "error"; readonly text: string } | null>(null);
+
+  const load = useCallback(() => {
+    setListing(undefined);
+    void read(filter).then((answer) => setListing(answer === null ? null : withoutCheckFolder(answer)));
+  }, [read, filter]);
+  useEffect(load, [load]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setFilter(draft);
+  };
+
+  // The row action "Zur Prüfung einreichen": the stored draft, flow-api's
+  // preview of its submission, then the dialog of the editor.
+  const startSubmit = async (item: Item) => {
+    setNotice(null);
+    const definition = await review.stored(item.workflow);
+    const preview = definition === null ? null : await review.preview(definition, csrf);
+    if (definition === null || preview === null) {
+      setNotice({ tone: "error", text: text(lang, "unreachable.text") });
+    } else if (!preview.allowed && preview.reason !== null && preview.reason !== "deputy_missing") {
+      setNotice({ tone: "warning", text: reasonText(lang, preview.reason) });
+    } else {
+      setSubmitting({ item, definition, preview });
+    }
+  };
+
+  return (
+    <div>
+      <form role="search" onSubmit={submit}>
+        <Grid min="sm">
+          <div className={classes.field}>
+            <label htmlFor="library-q">{text(lang, "library.search")}</label>
+            <input id="library-q" type="search" maxLength={200} value={draft.q} onChange={(e) => setDraft({ ...draft, q: e.target.value })} />
+          </div>
+          <div className={classes.field}>
+            <label htmlFor="library-status">{text(lang, "library.status")}</label>
+            <select id="library-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as Filter["status"] })}>
+              <option value="">{text(lang, "library.all")}</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {text(lang, `status.${s}` as TextKey)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className={classes.field}>
+            <label htmlFor="library-trigger">{text(lang, "library.trigger")}</label>
+            <select id="library-trigger" value={draft.trigger} onChange={(e) => setDraft({ ...draft, trigger: e.target.value })}>
+              <option value="">{text(lang, "library.all")}</option>
+              {TRIGGER_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {kindLabel(lang, k)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </Grid>
+        <div className={classes.formActions}>
+          <button type="submit" className={classes.btn} data-pk-variant="secondary">
+            {text(lang, "library.apply")}
+          </button>
+        </div>
+      </form>
+      {listing === undefined && <Loading lang={lang} />}
+      {listing === null && (
+        <Alert tone="error">
+          <Message>{text(lang, "unreachable.text")}</Message>
+          <button type="button" className={classes.btn} onClick={load}>
+            {text(lang, "unreachable.retry")}
+          </button>
+        </Alert>
+      )}
+      {listing && (
+        <Results
+          lang={lang}
+          listing={listing}
+          folder={filter.folder}
+          pick={(folder) => {
+            setDraft({ ...draft, folder });
+            setFilter({ ...filter, folder });
+          }}
+          share={setSharing}
+          submit={(item) => void startSubmit(item)}
+        />
+      )}
+      {notice !== null && (
+        <Alert tone={notice.tone}>
+          <Message>{notice.text}</Message>
+        </Alert>
+      )}
+      {submitting !== null && (
+        <SubmitDialog
+          lang={lang}
+          csrf={csrf}
+          name={submitting.item.title === "" ? submitting.item.workflow : submitting.item.title}
+          definition={submitting.definition}
+          preview={submitting.preview}
+          api={review}
+          onCancel={() => setSubmitting(null)}
+          onDone={(done) => {
+            setSubmitting(null);
+            setNotice({ tone: "success", text: text(lang, "submit.done", { status: waitingLine(lang, done) }) });
+            load();
+          }}
+        />
+      )}
+      {sharing !== null && (
+        <ShareDialog lang={lang} item={sharing} close={() => setSharing(null)} send={(request) => send(request, csrf)} />
+      )}
+    </div>
+  );
+}
+
+interface ResultsProps {
+  readonly lang: Language;
+  readonly listing: Listing;
+  readonly folder: string;
+  readonly pick: (folder: string) => void;
+  readonly share: (item: Item) => void;
+  readonly submit: (item: Item) => void;
+}
+
+function Results({ lang, listing, folder, pick, share: open, submit }: ResultsProps) {
+  const wide = useMedia(LIBRARY_TABLE_QUERY, true);
+  const lastRun = (item: Item) =>
+    item.last_run === null ? "–" : new Date(item.last_run.started_at).toLocaleString(lang);
+  const menu = (item: Item) => {
+    const items: MenuItem[] = [{ label: text(lang, "share.action"), onSelect: () => open(item) }];
+    const label = text(lang, item.status === "rejected" ? "submit.again" : "submit.action");
+    if (item.may_submit === true) {
+      items.push({ label, onSelect: () => submit(item) });
+    } else if (isReason(item.reason) && item.reason !== "no_draft") {
+      // Disabled with the reason flow-api gave; a row without a new draft has no such action.
+      items.push({ label, onSelect: () => undefined, disabledReason: reasonText(lang, item.reason) });
+    }
+    return <Menu label={text(lang, "library.more", { title: item.title })} items={items} />;
+  };
+  return (
+    <div>
+      <nav aria-label={text(lang, "library.folders")}>
+        <Cluster>
+          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === ""} onClick={() => pick("")}>
+            {text(lang, "library.all")}
+          </button>
+          {listing.folders.map((f) => (
+            <button key={f} type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === f} onClick={() => pick(f)}>
+              {f}
+            </button>
+          ))}
+        </Cluster>
+      </nav>
+      {listing.workflows.length === 0 ? (
+        <Empty text={text(lang, "library.empty")} symbol="flow" />
+      ) : !wide ? (
+        <List label={text(lang, "library.table")}>
+          {listing.workflows.map((item) => (
+            <ListRow
+              key={item.workflow}
+              primary={item.title}
+              href={`/workflows/${encodeURIComponent(item.workflow)}/edit`}
+              symbol="flow"
+              meta={
+                <>
+                  <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />
+                  {" · "}
+                  {triggerLabels(lang, item.triggers) || "–"}
+                  {" · "}
+                  {text(lang, "library.lastRun", { when: lastRun(item) })}
+                  {" · "}
+                  {item.owner}
+                  {" · "}
+                  {text(lang, "library.folder", { folder: folderText(item.folder) })}
+                </>
+              }
+              trail={menu(item)}
+            />
+          ))}
+        </List>
+      ) : (
+        <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "library.table")}>
+          <table className={classes.table}>
+            <thead>
+              <tr>
+                {(["title", "status", "trigger", "lastRun", "owner", "folder"] as const).map((c) => (
+                  <th key={c} scope="col">
+                    {text(lang, `column.${c}` as TextKey)}
+                  </th>
+                ))}
+                <th scope="col">
+                  <span className={classes.srOnly}>{text(lang, "share.action")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {listing.workflows.map((item) => (
+                <tr key={item.workflow}>
+                  <td>
+                    <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })}>
+                      {item.title}
+                    </a>
+                  </td>
+                  <td>
+                    <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />
+                  </td>
+                  <td>{triggerLabels(lang, item.triggers) || "–"}</td>
+                  <td>{lastRun(item)}</td>
+                  <td>{item.owner}</td>
+                  <td>{folderText(item.folder)}</td>
+                  <td>{menu(item)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface ShareDialogProps {
+  readonly lang: Language;
+  readonly item: Item;
+  readonly close: () => void;
+  readonly send: (request: ShareRequest) => Promise<Outcome>;
+}
+
+function ShareDialog({ lang, item, close, send }: ShareDialogProps) {
+  const [kind, setKind] = useState<"person" | "group">("person");
+  const [subject, setSubject] = useState("");
+  const [level, setLevel] = useState<Level>("run");
+  const [until, setUntil] = useState("");
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const result = await send({ workflow: item.workflow, kind, subject, level, until: until === "" ? null : endOfDay(until) });
+    setOutcome(result);
+  };
+  const name = subject.trim() === "" ? "…" : subject.trim();
+  return (
+    <Dialog labelledBy="share-title" onCancel={close}>
+      <h2 id="share-title">{text(lang, "share.title", { title: item.title })}</h2>
+      <form onSubmit={(e) => void submit(e)}>
+        <div className={classes.field}>
+          <label htmlFor="share-kind">
+            {text(lang, "share.kind")}
+          </label>
+          <select id="share-kind" value={kind} onChange={(e) => setKind(e.target.value as "person" | "group")}>
+            <option value="person">{text(lang, "share.person")}</option>
+            <option value="group">{text(lang, "share.group")}</option>
+          </select>
+        </div>
+        <div className={classes.field}>
+          <label htmlFor="share-subject">
+            {text(lang, "share.subject")}
+          </label>
+          <input id="share-subject" required maxLength={255} value={subject} onChange={(e) => setSubject(e.target.value)} />
+        </div>
+        <div className={classes.field}>
+          <label htmlFor="share-level">
+            {text(lang, "share.level")}
+          </label>
+          <select id="share-level" value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+            {LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {text(lang, `level.${l}` as TextKey)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={classes.field}>
+          <label htmlFor="share-until">
+            {text(lang, "share.until")}
+          </label>
+          <input id="share-until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+        </div>
+        <p>{text(lang, "share.sentence", { name, level: text(lang, `verb.${level}` as TextKey) })}</p>
+        {outcome !== null && !outcome.ok && (
+          <Alert tone="error">
+            <Message>{outcome.text === "" ? text(lang, "unreachable.text") : outcome.text}</Message>
+          </Alert>
+        )}
+        {outcome !== null && outcome.ok && (
+          <Alert tone="success">
+            <Message>{text(lang, "share.done")}</Message>
+          </Alert>
+        )}
+        <div className={classes.dialogActions}>
+          <button type="submit" className={classes.btn} data-pk-variant="primary">
+            {text(lang, "share.action")}
+          </button>
+          <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={close}>
+            {text(lang, "share.close")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

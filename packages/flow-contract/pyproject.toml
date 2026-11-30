@@ -1,0 +1,36 @@
+[project]
+name = "papaia-flow-contract"
+version = "0.1.0"
+description = "papaia Flow provider contract v1alpha: documents, validators and the Flow side on PostgreSQL (part 1.7)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Fidonis GmbH and contributors" }]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+dependencies = [
+    "asyncpg>=0.30",
+    "cryptography>=46",
+    "httpx>=0.28",
+    "jsonschema>=4.25",
+    "pyyaml>=6.0.2",
+    "starlette>=0.47",
+    "uvicorn==0.54.0",  # exact: MTLSProtocol subclasses its H11Protocol
+    "papaia-flow-engine",
+    "papaia-flow-contract-core",
+]
+
+[tool.uv.sources]
+papaia-flow-engine = { workspace = true }
+papaia-flow-contract-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/papaia_flow_contract"]

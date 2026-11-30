@@ -1,0 +1,349 @@
+# Provider handbook
+
+This handbook is for developers who connect a system to papaia Flow by
+writing a provider. It covers the SDK `papaia-flow-sdk` (Python), the
+template from `flow provider init`, the conformance suite
+`flow-provider-test`, and how a provider is delivered.
+
+A provider for another language follows the OpenAPI documents of the
+contract (`packages/flow-contract-core/src/papaia_flow_contract_core/documents/`). The
+conformance suite tests over HTTP, so it works for any language.
+
+Requirement IDs refer to the specification: AR-35 (SDK), AR-60 (conformance),
+AR-62 (artifacts), AR-64 (event ids), GW-56 (buffers), OP-107 (template).
+
+## 1. What a provider is
+
+A provider is a container that Flow talks to over mutual TLS. It has two
+sides:
+
+- **Provider side (`/v1`), served by you.** It answers the manifest, health,
+  the connection check, action calls and, for pull triggers, polls.
+- **Flow side (`/provider/v1`), served by flow-ingress.** The provider calls
+  it for stream triggers, the back channel, artifacts and secret redemption.
+
+Every body the provider sends to flow-ingress is signed (SE-91). Flow
+registers the provider from its **manifest**: name, version, actions,
+triggers and JSON schemas. A flow-admin registers it, and a second person
+approves it before it becomes active (SE-96).
+
+## 2. Start from the template
+
+```sh
+flow provider init meter --vendor "Example Works" --title "Meter readings" \
+    --source https://git.example.com/meter --dir meter-provider
+# or, without the Flow CLI: flow-provider-init meter --vendor ...
+```
+
+The generated repository:
+
+| Path | What |
+|---|---|
+| `src/meter_provider/provider.py` | Your provider: decorated functions |
+| `src/meter_provider/__main__.py` | Process entry: `serve`, `manifest`, `keygen` |
+| `tests/test_conformance.py` | Conformance job: levels `core` and `pull`, current registration file |
+| `integration/flow/providers/meter.yaml` | Registration file: the manifest (JSON is valid YAML) |
+| `Dockerfile` | Built from `wheels/` without internet (B-02), runs as uid 10001 |
+| `Makefile` | `wheels`, `venv`, `test`, `manifest`, `image`, `sign` |
+| `.github/workflows/provider.yml` | Conformance job on every change, signing step on a version tag |
+| `deploy/papaia-addon/` | Add-on bundle: `papaia-app.yaml`, `docker-compose.yml`, `.env.example` |
+
+The template passes `core` and `pull` without any change (B-12). Keep it
+that way while you replace the example action and trigger. After each change
+to an action or trigger, run `make manifest`; the test fails while the
+registration file is out of date.
+
+## 3. Actions
+
+```python
+from dataclasses import dataclass
+from typing import Annotated
+
+from papaia_flow_sdk import ActionFailure
+from papaia_flow_sdk.provider import Call, Provider
+
+provider = Provider("meter", vendor="Example Works", license="MIT")
+
+
+@dataclass
+class ReadInput:
+    meter_id: Annotated[str, {"minLength": 1, "maxLength": 64}]
+
+
+@dataclass
+class Reading:
+    meter_id: str
+    kwh: float
+
+
+@provider.action(effect="read", retry="safe", title={"en": "Read meter", "de": "Zähler lesen"})
+async def read(data: ReadInput, call: Call) -> Reading:
+    kwh = await meter_api.read(data.meter_id)
+    return Reading(data.meter_id, kwh)
+```
+
+- **Schemas come from the type annotations.** Supported are primitives,
+  lists, dicts with string keys, unions and `None`, `Literal`, enums,
+  `TypedDict` (with `NotRequired`), dataclasses, and `Annotated` with
+  JSON-schema bounds. The SDK checks the input against the derived schema
+  before your function runs: types, required fields, enums, lengths, ranges
+  and patterns. A call that fails the check is answered `invalid_input`.
+- **`effect`**: `read`, `write` or `delete`. It drives approvals and the
+  works-council view, so be honest.
+- **`retry`**: `safe` (Flow may repeat it), `idempotent` (repeat with the same
+  idempotency key has no second effect) or `at_most_once`.
+  - Within one process the SDK answers a repeated key from memory.
+  - Across restarts your code must keep the key, usually in the target
+    system: `call["idempotency_key"]`.
+- **Errors**: raise `ActionFailure(error_class, message)`. The classes are
+  `invalid_input`, `auth`, `forbidden`, `not_found`, `conflict`,
+  `rate_limited`, `retryable`, `permanent` and `unknown_outcome` (the effect
+  may or may not have happened). Flow decides retries from the class. Never
+  put secrets or personal data in the message.
+- **`call`** carries `execution_id`, `idempotency_key`, `deadline` and
+  `connection` (`config` and, after redemption, `secrets`).
+
+### Connections and secrets
+
+Declare the connection's configuration type and the names of its secrets:
+
+```python
+@dataclass
+class MeterConnection:
+    base_url: str
+
+
+provider = Provider("meter", vendor="...", connection=MeterConnection, secrets=["api_key"])
+
+
+@provider.check
+async def check(connection: dict) -> None:
+    if not await meter_api.signs_in(connection):
+        raise ActionFailure("auth", "the credentials are refused")
+```
+
+Flow sends a secret reference, not the value. The runtime redeems it at
+flow-ingress with the provider's certificate key. Your function finds the
+values in `call["connection"]["secrets"]`. They are never logged, never
+stored, and never part of an answer: the SDK replaces any secret value in an
+answer with `[redacted]`.
+
+The declaration is binding (FLOW-112). Flow stores, refers to and hands out
+only the secrets your manifest names in `spec.connection.secrets`: a secret
+of another name is refused when it is set
+(`FLOW-CONNECTION-SECRET-NOT-DECLARED`), and a call of a connection whose
+contract declares no secret carries no reference. Declare every secret your
+provider reads, and none it does not: a provider that declares secrets needs
+the redemption channel (`FLOW_INGRESS_URL` and its certificate, section 7).
+
+When the SDK refuses a call before your function runs, the answer names a
+reason code in `error.message` and the runtime logs one warning line, never
+a value, token or reference:
+
+```text
+call refused: action=write_file class=auth reason=secret_unredeemable
+```
+
+| Reason | Class | Meaning |
+|---|---|---|
+| `secret_unredeemable` | `auth` | the call carries a secret reference, the provider has no redemption channel |
+| `redemption_refused` | `auth` | flow-ingress refused the redemption (reference used, expired or not for this provider) |
+| `redemption_unavailable` | `retryable` | flow-ingress answered 5xx |
+| `redemption_unreachable` | `retryable` | flow-ingress could not be reached |
+| `sealed_answer_invalid` | `auth` | the answer of the redemption could not be opened |
+
+A refusal by your own function with the class `auth` or `forbidden` is
+logged the same way with `reason=action`. The run page shows the reason
+next to the error class.
+
+## 4. Triggers
+
+Pick the delivery that fits the source.
+
+### Pull (`poll_trigger`)
+
+Flow asks the provider with the last position it confirmed, and the
+provider answers one page:
+
+```python
+@provider.poll_trigger(event_type="x.meter.reading.v1", title="Readings")
+async def readings(req: PollRequest[ReadingsConfig]) -> Page[Reading]:
+    rows = await source.after(req.position, limit=req.limit)
+    return Page(
+        [Item(Reading(...), id=row.id) for row in rows],
+        position=rows[-1].seq if rows else req.position,
+        more=len(rows) == req.limit,
+    )
+```
+
+- The position is opaque to Flow (at most 4096 bytes). Flow stores it only
+  after the events of the page are written.
+- Use this for systems with a change log, a modification time or sequence
+  numbers.
+
+### Stream (`stream_trigger`)
+
+The provider keeps a connection to the source and pushes events:
+
+```python
+@provider.stream_trigger(event_type="x.meter.reading.v1", compaction=True, event_id_choice=True)
+async def live(sub: Subscription[LiveConfig]) -> AsyncIterator[Item[dict]]:
+    async for msg in source.subscribe(sub.config.topic, start=sub.position):
+        yield Item({"value": msg.value}, id=msg.id, key=sub.config.topic, position=msg.offset)
+```
+
+The stream bridge (`StreamBridge`, started by the runtime) does the rest:
+
+- It holds a session and heartbeats with a long poll, and runs one source per
+  subscription this instance holds the lease for (20 s lease).
+- It stops a source when the lease is lost, the epoch changes, or Flow
+  answers `stale_lease`.
+- It buffers events and sends them in batches within GW-52 (100 events or
+  1 MiB). A single event over 64 KiB (GW-51) is refused: hand the data over
+  as an artifact (section 5) and send the reference.
+- It drops a batch from the buffer only after Flow has answered it. On `429`
+  it waits and sends again; nothing is lost.
+- It sends the position of the last item with the batch, and restarts the
+  source from the confirmed position after a crash.
+
+**Buffers (GW-56).** In memory a buffer holds 1,000 events or 10 minutes.
+At the network edge set `FLOW_BUFFER_DIR`: the buffer is then on disk (SQLite
+with a full sync before the source is acknowledged) and holds 100,000 events
+or 24 hours. While the buffer is full, the source is held.
+
+**Event ids (AR-64).** Flow removes duplicates by `(source, id)`. Prefer, in
+this order:
+
+1. the id the source gives (`event_ids.from_source`);
+2. the position (`event_ids.from_position`);
+3. a strategy chosen per subscription when the source has neither
+   (`event_id_choice=True` adds `event_id` to the configuration): `assigned`
+   (a counter stored in the disk buffer), `payload_field` (with
+   `event_id_field`), or `content_hash`.
+
+**Compaction.** A measuring source would start a run per reading.
+`compaction=True` adds the manifest's `filter` to the subscription's
+configuration. The filter conditions are `change_only`, `deadband`,
+`threshold` (`{op, value}`) and `min_interval` (`"500ms"`, `"10s"`, ...),
+plus `value_path` to pick the field. All given conditions must hold. The
+state is per `key` and lives in memory.
+
+### Back channel
+
+A provider that Flow cannot reach (behind a firewall, at the edge) takes
+action calls over the back channel: `BackChannel(client, provider.app())`
+fetches jobs from flow-ingress and answers them through the same app. The
+conformance level `back_channel` tests it.
+
+## 5. Artifacts and exports
+
+Data over the envelope limit goes as artifacts (AR-62):
+
+- `FlowClient.upload_artifact(data, media_type, execution=call["execution_id"])`
+  uploads at most 25 MiB (GW-02) with a SHA-256 checksum, bound to one
+  execution or one subscription. It returns `{ref, sha256, size, media_type}`.
+- A step can read an artifact with the token Flow puts into the call
+  (`FlowClient.fetch_artifact`).
+
+**Rows for `batch@1` (ADR 0078, ADR 0080).** An action that produces many
+rows returns them as pages:
+
+```python
+from papaia_flow_sdk.artifacts import export_rows
+
+pages, count = await export_rows(flow_client, rows, execution=call["execution_id"])
+return {"pages": pages, "row_count": count}
+```
+
+Each page is JSON lines (`application/x-ndjson`, one object per line) within
+GW-02. A workflow passes the list on with `items: "${steps.export.output.pages}"`.
+The shipped `sql` (`query`) and `docs` (`csv_read`) do this with
+`export: true`.
+
+## 6. Testing
+
+```sh
+make test                                          # in process, from the template
+flow-provider-test https://provider:8443 --level core --action read \
+    --input '{"meter_id": "m-{n}"}' --invalid-input '{"meter_id": 5}'
+```
+
+| Level | Checks |
+|---|---|
+| `core` | Manifest valid, health, connection check, idempotency, deadline, error classes (invalid input fails), cancel, no secrets in answers |
+| `context` | Context assertion of Flow (only for OIDC resources) |
+| `pull` | Positions, pages, repeat from a position, invalid configuration |
+| `async` | Long-running actions with callbacks |
+| `back_channel` | Jobs over the back channel |
+| `stream` | Session, lease, batches, buffer, restart from the marker, `stale_lease` |
+
+The suite brings a Flow stand-in for the levels that need the Flow side.
+`badprovider` is a deliberately faulty provider. Use it to see what a
+failure report looks like.
+
+## 7. Running
+
+The runtime (`papaia_flow_sdk.runtime`, called by the template's
+`__main__`) reads its settings from the environment:
+
+| Variable | Meaning |
+|---|---|
+| `FLOW_PROVIDER_CERT`, `FLOW_PROVIDER_KEY` | Certificate and key from the Flow CA (`flow-pki issue provider <name>`); required |
+| `FLOW_WORKER_CA` | CA of the callers; required |
+| `FLOW_LISTEN_HOST`, `FLOW_LISTEN_PORT` | Listener, default `0.0.0.0:8443` |
+| `FLOW_INGRESS_URL`, `FLOW_SERVICE_CA` | flow-ingress, for streams, artifacts, the back channel and secrets |
+| `FLOW_SIGNING_KEY` | Ed25519 private key file (`v1a`); register its public key with `--signing-key` |
+| `FLOW_SIGNING_SECRET` | Shared-secret file (`v1`), only for providers of the platform |
+| `FLOW_INSTANCE` | Instance name, default the host name |
+| `FLOW_BUFFER_DIR` | Disk buffers at the network edge |
+
+Without the certificate settings the provider does not start: it is never
+served without mTLS. `meter-provider keygen /run/keys/signing.key` writes a
+new signing key (mode 0600) and prints the public key.
+
+## 8. Delivering
+
+1. **Build without internet.** Fill `wheels/` from the offline package of
+   papaia Flow (`make wheels WHEELS_FROM=...`), then run `make image`.
+2. **Sign.** Push the image and sign it by digest with your own key
+   (`make sign SIGNING_KEY=... IMAGE_REF=...@sha256:...`). The CI job does
+   this on a version tag.
+3. **Hand over the publisher**: the image repository (without tag) and the
+   public key (`cosign.pub`) go to Flow's operators.
+4. **Ship** `deploy/papaia-addon/` as an add-on of the papaia platform, or
+   the image through `extraProviders` in Flow's chart. The add-on joins a
+   network that Flow creates: the operator runs
+   `flow-provider-networks --provider meter=<subnet>` and starts papaia-flow
+   again before your add-on starts (OP-108, ADR 0101). Set
+   `PROVIDER_METER_EGRESS_PROXY` to the address the command prints if the
+   provider needs egress.
+5. **Register.** A flow-admin runs
+   `flow provider register integration/flow/providers/meter.yaml --endpoint https://...:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`.
+   A second person approves it. Registration by file only ever creates
+   `proposed` (OP-108).
+6. **New image, same capabilities.** Sign the new image as in step 2. A
+   flow-admin then runs
+   `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`,
+   where `sig.json` is the line of `cosign download signature <image>@sha256:...`.
+   If the signature comes from the registered publisher and the manifest
+   differs only in `metadata.version` and `spec.conformance`, the change
+   needs no second person and pauses no run (SE-96 a, ADR 0100). Any other
+   change is proposed for a second person. A signature by another key is
+   refused.
+
+The add-on's provider runs read-only, without capabilities, on an internal
+network of its own. If the provider must reach a system outside, add a
+target-bound forward through flow-egress; never give the container a general
+way out.
+
+## 9. Limits
+
+| Limit | Value | ID |
+|---|---|---|
+| Event envelope | 64 KiB | GW-51 |
+| Batch | 100 events or 1 MiB | GW-52 |
+| Artifact | 25 MiB | GW-02 |
+| Position marker | 4096 bytes | |
+| Lease | 20 s | |
+| Buffer in memory / on disk | 1,000 events or 10 min / 100,000 events or 24 h | GW-56 |
+| Rows of one batch | 1,000,000 | GW-16 |

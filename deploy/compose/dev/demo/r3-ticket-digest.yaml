@@ -1,0 +1,46 @@
+# Reference workflow R3 in the dev stack with stand-ins (sql, llm, notify).
+# Fires every minute instead of Monday 07:00 so that a demo sees a run.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: r3-ticket-digest
+  folder: demo
+  title: "Digest of open tickets (stand-ins)"
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-demo}
+  timeout: 10m
+  concurrency: {key: "r3-digest", max: 1, on_conflict: queue}
+  triggers:
+    - id: every-minute
+      type: schedule/cron@1
+      config: {cron: "* * * * *", timezone: Europe/Berlin, catch_up: latest}
+  steps:
+    - id: tickets
+      type: sql/query@1
+      connection: helpdesk-db
+      idempotency_key: "${trigger.id}"
+      input:
+        statement: "SELECT id, title FROM tickets WHERE state = 'open'"
+        params: {due: "${trigger.time}"}
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: summary
+      type: llm@1
+      title: Summarise
+      model: "${env.default_model}"
+      system: "Summarise the open tickets in five bullet points."
+      input: {rows: "${steps.tickets.output.rows}"}
+      max_tokens: 400
+      # Test set of the release gate (ADR 0083): run against the pinned
+      # route before the release can be approved.
+      tests:
+        min_pass: 1
+        cases:
+          - name: two-tickets
+            input: {rows: [{id: 1, title: "Printer jams"}, {id: 2, title: "VPN drops"}]}
+            expect: {excludes: ["error"]}
+    - id: deliver
+      type: notify@1
+      when: "${size(steps.tickets.output.rows) > 0}"
+      to: {roles: [flow-operator]}
+      text: "Open tickets (${size(steps.tickets.output.rows)}) at ${trigger.data.local}: ${steps.summary.output.text}"

@@ -1,0 +1,81 @@
+# A8: a webhook of a shop. A new order arrives as a signed webhook and is
+# stored once in the order database. The receiver checks the signature
+# before Flow sees the event; there is no unsigned hook (SE-40). Two
+# triggers show the two signature profiles; an installation keeps the one
+# its shop sends:
+# - `standard`: Standard Webhooks; the body is {type, timestamp, data}. The
+#   secret or the shop's public keys come with the subscription, never with
+#   the definition.
+# - `hmac`: a signature header as many shops send it; the body is the order,
+#   the topic comes in a header the hook keeps.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: shop-order-intake
+  folder: sales
+  title: Shop orders by webhook
+  description: Store new shop orders delivered by a signed webhook
+spec:
+  data_class: personal
+  compliance:
+    purpose: Fulfil orders placed in the online shop
+    legal_basis: contract
+    data_subjects: [customers]
+    retention: {class: handelsbrief}
+  run_as: {mode: service, identity: svc-flow-sales}
+  triggers:
+    - id: shop-standard
+      type: webhook/receive@1
+      config: {path: shop-orders-standard, profile: standard}
+      when: "${trigger.data.body.type == 'order.created'}"
+    - id: shop-hmac
+      type: webhook/receive@1
+      config:
+        path: shop-orders-hmac
+        profile: hmac
+        header: X-Shop-Signature
+        algorithm: sha256
+        encoding: base64
+        id_header: X-Shop-Webhook-Id
+        headers: [x-shop-topic]
+      when: "${'headers' in trigger.data && trigger.data.headers['x-shop-topic'] == 'orders/create'}"
+  steps:
+    - id: order
+      type: validate@1
+      input:
+        order: "${'headers' in trigger.data ? trigger.data.body : trigger.data.body.data}"
+      schema:
+        type: object
+        required: [order]
+        properties:
+          order:
+            type: object
+            required: [id, number, email, total, currency]
+            properties:
+              id: {type: string, pattern: "^[A-Za-z0-9_-]{1,64}$"}
+              number: {type: string, maxLength: 32}
+              email: {type: string, maxLength: 254}
+              total: {type: number, minimum: 0}
+              currency: {type: string, pattern: "^[A-Z]{3}$"}
+      on_reject: fail
+    - id: store
+      type: sql/execute@1
+      connection: orders-db
+      idempotency_key: "shop-order-${steps.order.output.value.order.id}"
+      input:
+        statement: >-
+          INSERT INTO shop_orders (ext_id, order_no, email, total, currency)
+          VALUES (:id, :no, :email, :total, :currency) ON CONFLICT (ext_id) DO NOTHING
+        params:
+          id: "${steps.order.output.value.order.id}"
+          no: "${steps.order.output.value.order.number}"
+          email: "${steps.order.output.value.order.email}"
+          total: "${steps.order.output.value.order.total}"
+          currency: "${steps.order.output.value.order.currency}"
+    - id: tell
+      type: notify@1
+      when: "${steps.store.output.row_count > 0}"
+      to: {groups: [order-desk]}
+      text: >-
+        New shop order ${steps.order.output.value.order.number}
+        (${string(steps.order.output.value.order.total)} ${steps.order.output.value.order.currency})

@@ -1,0 +1,106 @@
+# R1 (part 1.4 of the specification): a mail comes in, is classified, a reply
+# is drafted, a person approves it and the reply is sent.
+#
+# Adapted from the specification so that it validates in 1.0:
+# - No knowledge map. A `service` run may not call the map, and no run reports
+#   outcomes to it (ADR 0072). The draft reads one pinned knowledge source
+#   instead; the call may fail without stopping the run.
+# - No block `as: approver` (ADR 0011: not offered in 1.0). The CRM note runs
+#   as the service identity like every other step.
+# - The approval does not cancel the run after three working days: the last
+#   escalation stage rejects the draft, so the run ends visibly unanswered.
+# - `mail/send@1` takes the input of the shipped `mail` provider; the reply
+#   goes back to the sender as a new message with "Re:" in the subject.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: inbox-reply-draft
+  folder: sales
+  title: "Sales inbox: reply draft with approval"
+  description: "Classify incoming mail, draft a reply, have it approved and send it."
+spec:
+  data_class: personal
+  compliance:
+    purpose: "Answer requests of customers and prospects sent to the sales inbox."
+    legal_basis: contract
+    data_subjects: [customers, prospects]
+    retention: {class: handelsbrief}
+    ai_act: minimal
+  run_as: {mode: service, identity: svc-flow-sales-inbox}
+  timeout: 7bd
+  concurrency: {key: "${trigger.data.thread_id}", max: 1, on_conflict: queue}
+  triggers:
+    - id: mail-in
+      type: mail/received@1
+      connection: sales-mailbox
+      config: {folder: INBOX}
+      when: "${!trigger.data.auto_submitted}"
+  steps:
+    - id: classify
+      type: llm@1
+      model: "${env.default_model}"
+      system: "Classify the request. Answer only in the schema."
+      input: {subject: "${trigger.data.subject}", body: "${trigger.data.text}"}
+      output_schema:
+        type: object
+        required: [intent, need]
+        properties:
+          intent: {enum: [offer, question, spam]}
+          need: {type: string, maxLength: 500}
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: route
+      type: switch@1
+      cases:
+        - when: "${steps.classify.output.intent == 'spam'}"
+          steps:
+            - {id: archive, type: mail/move@1, connection: sales-mailbox,
+               input: {message: "${trigger.data.ref}", folder: Junk}}
+            - {id: stop, type: end@1, outcome: skipped}
+    - id: lookup
+      type: mcp@1
+      server: Wiki
+      tool: search_pages
+      input: {query: "${steps.classify.output.need}"}
+      timeout: 30s
+      on_error: continue
+    - id: draft
+      type: llm@1
+      model: "${env.default_model}"
+      system: "Write a reply draft. Use only the context."
+      input: {mail: "${trigger.data.text}", context: "${steps.lookup.output}"}
+    - id: release
+      type: approval@1
+      title: "Approve the reply to ${trigger.data.from}"
+      assignees: {groups: [sales-clerk]}
+      form:
+        schema:
+          type: object
+          required: [draft]
+          properties: {draft: {type: string, title: "Reply text"}}
+        initial: {draft: "${steps.draft.output.text}"}
+      outcomes: [approved, rejected]
+      escalation:
+        - {after: 4bh, remind: assignees}
+        - {after: 1bd, add: {groups: [sales-lead]}}
+        - {after: 3bd, then: reject}
+    - id: answer
+      type: switch@1
+      cases:
+        - when: "${steps.release.output.decision == 'approved'}"
+          steps:
+            - id: send
+              type: mail/send@1
+              connection: sales-mailbox
+              input:
+                to: ["${trigger.data.from}"]
+                subject: "Re: ${trigger.data.subject}"
+                text: "${steps.release.output.form.draft}"
+            - id: crm-note
+              type: crm/add_note@1
+              connection: crm-main
+              idempotency_key: "${trigger.id}"
+              input: {contact: "${trigger.data.from}", text: "Request answered by mail"}
+              on_error: continue
+      default:
+        - {id: unanswered, type: notify@1, to: {groups: [sales-lead]},
+           text: "The reply to \"${trigger.data.subject}\" was not approved; please answer by hand."}

@@ -1,0 +1,62 @@
+name: Upstream
+
+# Every week: the tag of each third-party image that has an entry in
+# security/exceptions.yaml is resolved in its registry (the index only, an
+# anonymous pull token, no credentials of the repository). A tag that points
+# to another digest than the pin fails the run with tag, pinned and current
+# digest: upstream has rebuilt, re-pin within 3 working days and delete the
+# entries of the old digest (docs/operations/images.md, "Exceptions").
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.28"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  # A schedule fires on the default branch only; this job starts the same
+  # workflow on every milestone branch (releases/x.y.z), whose pins differ.
+  milestones:
+    name: Start the upstream check on every milestone branch
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Start
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --no-project python scripts/dispatch_nightly.py --workflow upstream.yml
+
+  upstream:
+    name: Pinned digests of excepted images are current (FLO-47, PLT-36)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make check-upstream
+        run: make check-upstream

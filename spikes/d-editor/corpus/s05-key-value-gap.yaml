@@ -1,0 +1,12 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s05-key-value-gap, folder: demo}
+spec:
+  steps:
+    - id: a
+      type: llm@1
+      system: # comment between key and block scalar value
+        Summarise the input in one sentence.
+      input:
+        # comment before a nested key
+        text: "${trigger.data.text}"

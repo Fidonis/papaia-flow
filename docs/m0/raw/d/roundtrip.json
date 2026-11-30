@@ -1,0 +1,1537 @@
+{
+  "unchanged": {
+    "big-500.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:a5915f6865e3ad39da440b6cd5ec907653b348c73cef7959ea3dbbb73d3a798d",
+        "digest_saved": "sha256:a5915f6865e3ad39da440b6cd5ec907653b348c73cef7959ea3dbbb73d3a798d",
+        "comments": {
+          "count_original": 100,
+          "count_saved": 100,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:a5915f6865e3ad39da440b6cd5ec907653b348c73cef7959ea3dbbb73d3a798d",
+        "digest_saved": "sha256:a5915f6865e3ad39da440b6cd5ec907653b348c73cef7959ea3dbbb73d3a798d",
+        "comments": {
+          "count_original": 100,
+          "count_saved": 100,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "r1.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:06f6d64b60aa07c8494b454532aa6f284d8c64861647c092741651cde9568c2c",
+        "digest_saved": "sha256:06f6d64b60aa07c8494b454532aa6f284d8c64861647c092741651cde9568c2c",
+        "comments": {
+          "count_original": 1,
+          "count_saved": 1,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:06f6d64b60aa07c8494b454532aa6f284d8c64861647c092741651cde9568c2c",
+        "digest_saved": "sha256:06f6d64b60aa07c8494b454532aa6f284d8c64861647c092741651cde9568c2c",
+        "comments": {
+          "count_original": 1,
+          "count_saved": 1,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s01-header-footer.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:385932f1e65df4178cc63afede31fe5e39adc201b646f1f23359bc9cd2ec1b46",
+        "digest_saved": "sha256:385932f1e65df4178cc63afede31fe5e39adc201b646f1f23359bc9cd2ec1b46",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:385932f1e65df4178cc63afede31fe5e39adc201b646f1f23359bc9cd2ec1b46",
+        "digest_saved": "sha256:385932f1e65df4178cc63afede31fe5e39adc201b646f1f23359bc9cd2ec1b46",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s02-trailing.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:ec58768fa139a7a0e5ffbe009ff916ce4bea063cf5482c1b2bf7414cb21b0230",
+        "digest_saved": "sha256:ec58768fa139a7a0e5ffbe009ff916ce4bea063cf5482c1b2bf7414cb21b0230",
+        "comments": {
+          "count_original": 8,
+          "count_saved": 8,
+          "lost": [
+            [
+              "# trailing on a map key",
+              "trail:/metadata(key)"
+            ],
+            [
+              "# trailing on the sequence key",
+              "trail:/spec/steps(key)"
+            ]
+          ],
+          "added": [
+            [
+              "# trailing on a map key",
+              "before:/metadata"
+            ],
+            [
+              "# trailing on the sequence key",
+              "before:/spec/steps"
+            ]
+          ],
+          "equal": false
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:ec58768fa139a7a0e5ffbe009ff916ce4bea063cf5482c1b2bf7414cb21b0230",
+        "digest_saved": "sha256:ec58768fa139a7a0e5ffbe009ff916ce4bea063cf5482c1b2bf7414cb21b0230",
+        "comments": {
+          "count_original": 8,
+          "count_saved": 8,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s03-between-items.yaml": {
+      "document": {
+        "text_identical": true,
+        "digest_original": "sha256:68bb224ad1463aef306200b401f7a4deb23a118d19b98ea0e5439e75981e4f34",
+        "digest_saved": "sha256:68bb224ad1463aef306200b401f7a4deb23a118d19b98ea0e5439e75981e4f34",
+        "comments": {
+          "count_original": 5,
+          "count_saved": 5,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:68bb224ad1463aef306200b401f7a4deb23a118d19b98ea0e5439e75981e4f34",
+        "digest_saved": "sha256:68bb224ad1463aef306200b401f7a4deb23a118d19b98ea0e5439e75981e4f34",
+        "comments": {
+          "count_original": 5,
+          "count_saved": 5,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s04-inside-map.yaml": {
+      "document": {
+        "text_identical": true,
+        "digest_original": "sha256:2d505f5243a04d1acb834aa5ae0f52f8e662b4fffda7e24c03b12d245f9c77f5",
+        "digest_saved": "sha256:2d505f5243a04d1acb834aa5ae0f52f8e662b4fffda7e24c03b12d245f9c77f5",
+        "comments": {
+          "count_original": 5,
+          "count_saved": 5,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:2d505f5243a04d1acb834aa5ae0f52f8e662b4fffda7e24c03b12d245f9c77f5",
+        "digest_saved": "sha256:2d505f5243a04d1acb834aa5ae0f52f8e662b4fffda7e24c03b12d245f9c77f5",
+        "comments": {
+          "count_original": 5,
+          "count_saved": 5,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s05-key-value-gap.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:07c8ea8712f7636a45a442b9ca4ef2f9f256068a01fbbb72b7c695f7d6a7ed8c",
+        "digest_saved": "sha256:07c8ea8712f7636a45a442b9ca4ef2f9f256068a01fbbb72b7c695f7d6a7ed8c",
+        "comments": {
+          "count_original": 2,
+          "count_saved": 2,
+          "lost": [
+            [
+              "# comment between key and block scalar value",
+              "trail:/spec/steps/0/system(key)"
+            ]
+          ],
+          "added": [
+            [
+              "# comment between key and block scalar value",
+              "before:/spec/steps/0/system"
+            ]
+          ],
+          "equal": false
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:07c8ea8712f7636a45a442b9ca4ef2f9f256068a01fbbb72b7c695f7d6a7ed8c",
+        "digest_saved": "sha256:07c8ea8712f7636a45a442b9ca4ef2f9f256068a01fbbb72b7c695f7d6a7ed8c",
+        "comments": {
+          "count_original": 2,
+          "count_saved": 2,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s06-block-scalars.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:2fe783c4b9f2f059fbdc079d3bcbbb77261af97fca56fd5c8f2d0645510e0397",
+        "digest_saved": "sha256:2fe783c4b9f2f059fbdc079d3bcbbb77261af97fca56fd5c8f2d0645510e0397",
+        "comments": {
+          "count_original": 3,
+          "count_saved": 3,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:2fe783c4b9f2f059fbdc079d3bcbbb77261af97fca56fd5c8f2d0645510e0397",
+        "digest_saved": "sha256:2fe783c4b9f2f059fbdc079d3bcbbb77261af97fca56fd5c8f2d0645510e0397",
+        "comments": {
+          "count_original": 3,
+          "count_saved": 3,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s07-switch.yaml": {
+      "document": {
+        "text_identical": true,
+        "digest_original": "sha256:ace804dc0dc3cf59f7997d7f08f79aa68eb879e734390a0749267bc99f5d07d7",
+        "digest_saved": "sha256:ace804dc0dc3cf59f7997d7f08f79aa68eb879e734390a0749267bc99f5d07d7",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:ace804dc0dc3cf59f7997d7f08f79aa68eb879e734390a0749267bc99f5d07d7",
+        "digest_saved": "sha256:ace804dc0dc3cf59f7997d7f08f79aa68eb879e734390a0749267bc99f5d07d7",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s08-flow-collections.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:3091c5b52f78f344f3a4c136d1591dcd19e7a7450b52a623719322247f636ef4",
+        "digest_saved": "sha256:3091c5b52f78f344f3a4c136d1591dcd19e7a7450b52a623719322247f636ef4",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:3091c5b52f78f344f3a4c136d1591dcd19e7a7450b52a623719322247f636ef4",
+        "digest_saved": "sha256:3091c5b52f78f344f3a4c136d1591dcd19e7a7450b52a623719322247f636ef4",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s09-parallel-for.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:9c88973b49734659bc9be31af0b3d0c101700ad25e801cf1a2e0a2df78626d81",
+        "digest_saved": "sha256:9c88973b49734659bc9be31af0b3d0c101700ad25e801cf1a2e0a2df78626d81",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [
+            [
+              "# branch one",
+              "trail:/spec/steps/0/branches/0/steps(key)"
+            ],
+            [
+              "# branch two",
+              "trail:/spec/steps/0/branches/1/steps(key)"
+            ]
+          ],
+          "added": [
+            [
+              "# branch one",
+              "before:/spec/steps/0/branches/0/steps"
+            ],
+            [
+              "# branch two",
+              "before:/spec/steps/0/branches/1/steps"
+            ]
+          ],
+          "equal": false
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:9c88973b49734659bc9be31af0b3d0c101700ad25e801cf1a2e0a2df78626d81",
+        "digest_saved": "sha256:9c88973b49734659bc9be31af0b3d0c101700ad25e801cf1a2e0a2df78626d81",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s10-try-repeat.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:4ebe9ad307bd7b4c1731523d633e766991ac4060e4605a4629020f3a9e704803",
+        "digest_saved": "sha256:4ebe9ad307bd7b4c1731523d633e766991ac4060e4605a4629020f3a9e704803",
+        "comments": {
+          "count_original": 3,
+          "count_saved": 3,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:4ebe9ad307bd7b4c1731523d633e766991ac4060e4605a4629020f3a9e704803",
+        "digest_saved": "sha256:4ebe9ad307bd7b4c1731523d633e766991ac4060e4605a4629020f3a9e704803",
+        "comments": {
+          "count_original": 3,
+          "count_saved": 3,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s11-unicode-quotes.yaml": {
+      "document": {
+        "text_identical": true,
+        "digest_original": "sha256:db3a63e6619f4f992aa68b0c701171b52a143a6df0ed28a2eb622c3a1abfa0e7",
+        "digest_saved": "sha256:db3a63e6619f4f992aa68b0c701171b52a143a6df0ed28a2eb622c3a1abfa0e7",
+        "comments": {
+          "count_original": 3,
+          "count_saved": 3,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:db3a63e6619f4f992aa68b0c701171b52a143a6df0ed28a2eb622c3a1abfa0e7",
+        "digest_saved": "sha256:db3a63e6619f4f992aa68b0c701171b52a143a6df0ed28a2eb622c3a1abfa0e7",
+        "comments": {
+          "count_original": 3,
+          "count_saved": 3,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "s12-form-approval.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:8988725a60df52d3e0dcc6619f1e05c4ead341f11a132fd6a2adb24b59f4d09c",
+        "digest_saved": "sha256:8988725a60df52d3e0dcc6619f1e05c4ead341f11a132fd6a2adb24b59f4d09c",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [
+            [
+              "# comment after the document end marker",
+              "before:<end>"
+            ]
+          ],
+          "added": [
+            [
+              "# comment after the document end marker",
+              "trail:<none>"
+            ]
+          ],
+          "equal": false
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:8988725a60df52d3e0dcc6619f1e05c4ead341f11a132fd6a2adb24b59f4d09c",
+        "digest_saved": "sha256:8988725a60df52d3e0dcc6619f1e05c4ead341f11a132fd6a2adb24b59f4d09c",
+        "comments": {
+          "count_original": 4,
+          "count_saved": 4,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    },
+    "x1.yaml": {
+      "document": {
+        "text_identical": false,
+        "digest_original": "sha256:dbac8742d0d63342170388fa33d1cb7c3a52e1f532e03460ed5317881556c8bb",
+        "digest_saved": "sha256:dbac8742d0d63342170388fa33d1cb7c3a52e1f532e03460ed5317881556c8bb",
+        "comments": {
+          "count_original": 2,
+          "count_saved": 2,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      },
+      "source": {
+        "text_identical": true,
+        "digest_original": "sha256:dbac8742d0d63342170388fa33d1cb7c3a52e1f532e03460ed5317881556c8bb",
+        "digest_saved": "sha256:dbac8742d0d63342170388fa33d1cb7c3a52e1f532e03460ed5317881556c8bb",
+        "comments": {
+          "count_original": 2,
+          "count_saved": 2,
+          "lost": [],
+          "added": [],
+          "equal": true
+        }
+      }
+    }
+  },
+  "edits": {
+    "big-500.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 0,
+          "added": 4,
+          "removed_outside_block": 0,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 4,
+          "added": 5,
+          "removed_outside_block": 0,
+          "added_outside_block": 1,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 4,
+          "added": 4,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 2,
+          "removed_outside_block": 0,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "expression": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 2,
+          "removed_outside_block": 0,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "r1.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 7,
+          "added": 7,
+          "removed_outside_block": 7,
+          "added_outside_block": 4,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 17,
+          "added": 14,
+          "removed_outside_block": 7,
+          "added_outside_block": 4,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 10,
+          "added": 10,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 8,
+          "added": 5,
+          "removed_outside_block": 7,
+          "added_outside_block": 4,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "expression": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 8,
+          "added": 5,
+          "removed_outside_block": 7,
+          "added_outside_block": 4,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s01-header-footer.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 0,
+          "added": 4,
+          "removed_outside_block": 0,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 2,
+          "removed_outside_block": 0,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s02-trailing.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 8,
+          "removed_outside_block": 3,
+          "added_outside_block": 5,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 5,
+          "added": 7,
+          "removed_outside_block": 5,
+          "added_outside_block": 7,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 2,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 2,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 4,
+          "added": 6,
+          "removed_outside_block": 3,
+          "added_outside_block": 4,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s03-between-items.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 3,
+          "removed_outside_block": 1,
+          "added_outside_block": 2,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 3,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 1,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s04-inside-map.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s05-key-value-gap.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 5,
+          "removed_outside_block": 1,
+          "added_outside_block": 2,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 2,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s06-block-scalars.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 2,
+          "added": 4,
+          "removed_outside_block": 2,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 9,
+          "added": 8,
+          "removed_outside_block": 9,
+          "added_outside_block": 7,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 8,
+          "added": 8,
+          "removed_outside_block": 8,
+          "added_outside_block": 8,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s07-switch.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 2,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 2,
+          "move_only": true,
+          "local": true
+        },
+        "source": {
+          "removed": 2,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 2,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s08-flow-collections.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 5,
+          "removed_outside_block": 3,
+          "added_outside_block": 2,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 1,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s09-parallel-for.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 2,
+          "added": 7,
+          "removed_outside_block": 2,
+          "added_outside_block": 4,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 7,
+          "added": 9,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "move_only": true,
+          "local": true
+        },
+        "source": {
+          "removed": 7,
+          "added": 7,
+          "removed_outside_block": 7,
+          "added_outside_block": 7,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 5,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s10-try-repeat.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 3,
+          "removed_outside_block": 1,
+          "added_outside_block": 0,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 7,
+          "added": 6,
+          "removed_outside_block": 7,
+          "added_outside_block": 6,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 6,
+          "added": 6,
+          "removed_outside_block": 6,
+          "added_outside_block": 6,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 2,
+          "added": 1,
+          "removed_outside_block": 1,
+          "added_outside_block": 0,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s11-unicode-quotes.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 3,
+          "removed_outside_block": 3,
+          "added_outside_block": 3,
+          "move_only": true,
+          "local": true
+        },
+        "source": {
+          "removed": 3,
+          "added": 3,
+          "removed_outside_block": 3,
+          "added_outside_block": 3,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "s12-form-approval.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 2,
+          "added": 4,
+          "removed_outside_block": 2,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 7,
+          "added": 6,
+          "removed_outside_block": 7,
+          "added_outside_block": 6,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 5,
+          "added": 5,
+          "removed_outside_block": 5,
+          "added_outside_block": 5,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "expression": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 3,
+          "added": 2,
+          "removed_outside_block": 2,
+          "added_outside_block": 1,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    },
+    "x1.yaml": {
+      "insert": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 9,
+          "added": 8,
+          "removed_outside_block": 9,
+          "added_outside_block": 5,
+          "local": false
+        },
+        "source": {
+          "removed": 0,
+          "added": 3,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "move": {
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 9,
+          "added": 5,
+          "removed_outside_block": 7,
+          "added_outside_block": 4,
+          "move_only": false,
+          "local": false
+        },
+        "source": {
+          "removed": 2,
+          "added": 2,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "move_only": true,
+          "local": true
+        }
+      },
+      "rename": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 9,
+          "added": 5,
+          "removed_outside_block": 7,
+          "added_outside_block": 4,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      },
+      "expression": {
+        "comment_attachment_kept_source": true,
+        "digest_changed": true,
+        "same_digest_document_vs_source": true,
+        "comment_texts_kept": {
+          "document": true,
+          "source": true
+        },
+        "document": {
+          "removed": 10,
+          "added": 6,
+          "removed_outside_block": 6,
+          "added_outside_block": 3,
+          "local": false
+        },
+        "source": {
+          "removed": 1,
+          "added": 1,
+          "removed_outside_block": 0,
+          "added_outside_block": 0,
+          "local": true
+        }
+      }
+    }
+  }
+}

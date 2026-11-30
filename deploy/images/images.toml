@@ -1,0 +1,127 @@
+# Images this repository builds and the documented deviations of the deliveries
+# from "not root, no capabilities" (scripts/release_images.py, make check-images).
+#
+# The compose files pin each image as name:version@sha256:digest. `make image-build`
+# builds the image for the platforms below; `make image-pin` writes its digest.
+version = 1
+platforms = ["linux/amd64", "linux/arm64"]
+
+[[image]]
+name = "ghcr.io/fidonis/papaia-flow"
+variable = "PAPAIA_FLOW_IMAGE"
+dockerfile = "deploy/images/flow/Dockerfile"
+target = "services"
+
+# Debian packages of the final image whose fix the pinned base does not carry
+# yet. The final stages upgrade each to exactly this version (`apt-get install
+# --only-upgrade NAME=VERSION`; make check-images refuses any other package
+# step) and `make image-packages` checks that the built image holds at least
+# this version on every platform. When the base digest carries the fix, the
+# step in the Dockerfile goes and the entry stays as the floor.
+[[package]]
+name = "libzstd1"
+version = "1.5.7+dfsg-1+deb13u1"
+fixes = ["CVE-2026-124851"]
+
+[[package]]
+name = "zlib1g"
+version = "1:1.3.dfsg+really1.3.1-1+deb13u1"
+fixes = ["CVE-2026-85091"]
+
+# Every other container runs as a numeric user other than 0 and adds no capability.
+# A deviation of the rule "capabilities" lists the capabilities; the check holds
+# `cap_add` of the service to exactly that list. Host namespaces, unconfined
+# profiles, devices and the runtime socket cannot be listed at all.
+[[deviation]]
+compose = "deploy/papaia-addon/docker-compose.yml"
+service = "flow-db"
+rule = "root"
+reason = "the PostgreSQL entrypoint starts as root, hands the data directory to the postgres user (999) once and runs the server as that user"
+
+[[deviation]]
+compose = "deploy/papaia-addon/docker-compose.yml"
+service = "flow-db"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+reason = "CHOWN, DAC_OVERRIDE, FOWNER, SETGID and SETUID for that one change of ownership and the drop to the postgres user; all others are dropped"
+
+[[deviation]]
+compose = "deploy/papaia-addon/docker-compose.yml"
+service = "flow-pki-init"
+rule = "root"
+reason = "one-shot setup without a network: writes keys into fresh volumes and hands each directory to uid 10001, then exits"
+
+[[deviation]]
+compose = "deploy/papaia-addon/docker-compose.yml"
+service = "flow-pki-init"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+reason = "CHOWN, DAC_OVERRIDE and FOWNER to hand the key directories to uid 10001; all others are dropped"
+
+# Standalone delivery: the same two deviations as the add-on bundle.
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-db"
+rule = "root"
+reason = "the PostgreSQL entrypoint starts as root, hands the data directory to the postgres user (999) once and runs the server as that user"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-db"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+reason = "CHOWN, DAC_OVERRIDE, FOWNER, SETGID and SETUID for that one change of ownership and the drop to the postgres user; all others are dropped"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-pki-init"
+rule = "root"
+reason = "one-shot setup without a network: writes keys into fresh volumes and hands each directory to the user of its service, then exits"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-pki-init"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+reason = "CHOWN, DAC_OVERRIDE and FOWNER to hand the key directories to the users of the services; all others are dropped"
+
+# Standalone delivery: the two containers of the backup archive, started by
+# the installer for one backup or restore, without a network.
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-backup-pack"
+rule = "root"
+reason = "one-shot backup without a network: reads keys and files of every service user from read-only volumes into the archive, then exits"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-backup-pack"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE"]
+reason = "DAC_OVERRIDE to read files that only their service user may read and to write the archive into the directory of the calling user, CHOWN to hand the archive to that user; the volumes are mounted read-only; all others are dropped"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-backup-unpack"
+rule = "root"
+reason = "one-shot restore without a network: writes keys and files into fresh volumes with the owner and mode each had, then exits"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-backup-unpack"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+reason = "CHOWN, DAC_OVERRIDE and FOWNER to read the archive of the calling user and to give each restored file its owner and mode; all others are dropped"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-edge-cert"
+rule = "root"
+reason = "one-shot without a network: reads the certificate and key of the operator, lets the server of the edge check the pair and hands it to the user of the edge (101), then exits"
+
+[[deviation]]
+compose = "editions/standalone/docker-compose.yml"
+service = "flow-edge-cert"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+reason = "CHOWN, DAC_OVERRIDE and FOWNER to read the files of the operator and hand the pair to the user of the edge; all others are dropped"

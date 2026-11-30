@@ -1,0 +1,285 @@
+{
+ "platform": "Linux-6.12.68-linuxkit-x86_64-with-glibc2.41",
+ "limit_ms": 50.0,
+ "candidates": {
+  "cel-expr-python": {
+   "spawn_ms": 144.0,
+   "r1_x1_latency_ms": {
+    "n": 930,
+    "p50": 0.041,
+    "p95": 0.062,
+    "max": 39.013,
+    "mean": 0.095
+   },
+   "r1_x1_errors": {},
+   "regex_bomb": {
+    "30": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      4.49,
+      0.07,
+      0.05,
+      0.05,
+      0.05
+     ]
+    },
+    "10000": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      0.18,
+      0.08,
+      0.06,
+      0.06,
+      0.06
+     ]
+    },
+    "1000000": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      2.41,
+      2.15,
+      1.67,
+      1.62,
+      1.53
+     ]
+    }
+   },
+   "heavy": {
+    "status": [
+     "timeout"
+    ],
+    "abort_total_ms": {
+     "n": 30,
+     "p50": 52.242,
+     "p95": 59.295,
+     "max": 64.924,
+     "mean": 53.405
+    },
+    "kill_to_dead_ms": {
+     "n": 30,
+     "p50": 1.331,
+     "p95": 1.79,
+     "max": 5.308,
+     "mean": 1.456
+    },
+    "respawn_ms": {
+     "n": 30,
+     "p50": 143.337,
+     "p95": 159.819,
+     "max": 171.928,
+     "mean": 143.945
+    },
+    "non_timeout_elapsed_ms": []
+   },
+   "nested_100x100": {
+    "status": "error",
+    "elapsed_ms": 48.82,
+    "message": "INTERNAL: Iteration budget exceeded [INTERNAL]"
+   }
+  },
+  "common-expression-language": {
+   "spawn_ms": 293.9,
+   "r1_x1_latency_ms": {
+    "n": 930,
+    "p50": 0.158,
+    "p95": 0.309,
+    "max": 29.855,
+    "mean": 0.233
+   },
+   "r1_x1_errors": {},
+   "regex_bomb": {
+    "30": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      17.68,
+      0.58,
+      0.3,
+      0.23,
+      0.26
+     ]
+    },
+    "10000": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      0.36,
+      0.27,
+      0.27,
+      0.22,
+      0.25
+     ]
+    },
+    "1000000": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      3.04,
+      2.68,
+      2.07,
+      1.92,
+      2.57
+     ]
+    }
+   },
+   "heavy": {
+    "status": [
+     "timeout"
+    ],
+    "abort_total_ms": {
+     "n": 30,
+     "p50": 53.296,
+     "p95": 55.736,
+     "max": 63.255,
+     "mean": 53.845
+    },
+    "kill_to_dead_ms": {
+     "n": 30,
+     "p50": 2.316,
+     "p95": 4.05,
+     "max": 5.112,
+     "mean": 2.397
+    },
+    "respawn_ms": {
+     "n": 30,
+     "p50": 261.233,
+     "p95": 380.576,
+     "max": 397.497,
+     "mean": 281.653
+    },
+    "non_timeout_elapsed_ms": []
+   },
+   "nested_100x100": {
+    "status": "ok",
+    "elapsed_ms": 37.4,
+    "message": ""
+   }
+  },
+  "cel-python": {
+   "spawn_ms": 313.9,
+   "r1_x1_latency_ms": {
+    "n": 930,
+    "p50": 0.395,
+    "p95": 0.638,
+    "max": 5.143,
+    "mean": 0.434
+   },
+   "r1_x1_errors": {},
+   "regex_bomb": {
+    "30": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      2.86,
+      0.63,
+      0.51,
+      0.48,
+      0.46
+     ]
+    },
+    "10000": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      0.7,
+      0.6,
+      0.62,
+      0.59,
+      0.63
+     ]
+    },
+    "1000000": {
+     "status": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "elapsed_ms": [
+      4.23,
+      3.07,
+      2.53,
+      2.6,
+      2.64
+     ]
+    }
+   },
+   "heavy": {
+    "status": [
+     "timeout"
+    ],
+    "abort_total_ms": {
+     "n": 30,
+     "p50": 53.622,
+     "p95": 60.535,
+     "max": 62.125,
+     "mean": 54.53
+    },
+    "kill_to_dead_ms": {
+     "n": 30,
+     "p50": 1.852,
+     "p95": 4.186,
+     "max": 4.302,
+     "mean": 2.054
+    },
+    "respawn_ms": {
+     "n": 30,
+     "p50": 320.444,
+     "p95": 359.976,
+     "max": 376.668,
+     "mean": 326.793
+    },
+    "non_timeout_elapsed_ms": []
+   },
+   "nested_100x100": {
+    "status": "timeout",
+    "elapsed_ms": 52.24,
+    "message": ""
+   }
+  }
+ }
+}

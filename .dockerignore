@@ -1,0 +1,26 @@
+# Build context of deploy/images/*: sources, the lock files and the build constraints only.
+**
+!pyproject.toml
+# The license, the notices and the list of third-party components the image carries.
+!LICENSE
+!NOTICE
+!THIRD_PARTY_LICENSES.md
+!uv.lock
+!packages/
+!vendor/
+!deploy/images/flow/build-constraints.txt
+# The console's sources and lock file; never node_modules or a local build.
+!apps/console/package.json
+!apps/console/package-lock.json
+!apps/console/index.html
+!apps/console/vite.config.ts
+!apps/console/tsconfig.json
+!apps/console/src/
+# The helpers of the smoke test the image carries for the action smoke of the
+# add-on bundle (flow-smoke) and the standalone edition: two files and the
+# workflows of the check folder.
+!deploy/flow-smoke/sign_in.py
+!deploy/flow-smoke/smoke_flow.py
+!deploy/flow-smoke/smoke/
+packages/**/__pycache__
+packages/**/tests

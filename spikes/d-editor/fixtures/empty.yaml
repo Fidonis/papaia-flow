@@ -1,0 +1,11 @@
+# Empty definition used by the keyboard-only test (e2e/keyboard.spec.ts).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: inbox-reply-draft
+  folder: sales
+spec:
+  data_class: personal
+  run_as: {mode: service, identity: svc-flow-sales-inbox}
+  triggers: []
+  steps: []

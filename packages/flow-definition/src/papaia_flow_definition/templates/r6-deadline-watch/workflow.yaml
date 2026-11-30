@@ -1,0 +1,65 @@
+# R6: a deadline is watched. When a case with a deadline is filed, the run
+# waits until three days before the deadline, reminds the owner if the case
+# is still open, waits until the deadline and escalates to the lead if it is
+# open then. A case closed in time ends the run quietly. The case register is
+# not shipped with Flow: `cases/*` is a provider type with a placeholder
+# connection.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: deadline-watch
+  folder: legal
+  title: "Deadline watch"
+  description: "Remind before a deadline and escalate when it passes with the case still open."
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-legal}
+  concurrency: {key: "${trigger.data.case_id}", max: 1, on_conflict: cancel_oldest}
+  triggers:
+    - id: filed
+      type: api@1
+      input_schema:
+        type: object
+        required: [case_id, deadline]
+        additionalProperties: false
+        properties:
+          case_id: {type: string, pattern: "^CASE-[0-9]{1,10}$"}
+          deadline: {type: string, format: date-time}
+      when: "${timestamp(trigger.data.deadline) > now}"
+  steps:
+    - id: before
+      type: wait@1
+      until: "${string(timestamp(trigger.data.deadline) - duration('72h'))}"
+    - id: early
+      type: cases/get_status@1
+      connection: case-register
+      input: {case_id: "${trigger.data.case_id}"}
+    - id: closed-early
+      type: switch@1
+      cases:
+        - when: "${steps.early.output.state == 'closed'}"
+          steps:
+            - {id: stop-early, type: end@1, outcome: succeeded}
+    - {id: remind, type: notify@1, to: {groups: [case-owner]},
+       text: "Case ${trigger.data.case_id} is due on ${trigger.data.deadline} and still open."}
+    - id: due
+      type: wait@1
+      until: "${trigger.data.deadline}"
+    - id: final
+      type: cases/get_status@1
+      connection: case-register
+      input: {case_id: "${trigger.data.case_id}"}
+    - id: closed-final
+      type: switch@1
+      cases:
+        - when: "${steps.final.output.state == 'closed'}"
+          steps:
+            - {id: stop-final, type: end@1, outcome: succeeded}
+    - {id: escalate, type: notify@1, to: {groups: [legal-lead]},
+       text: "Deadline of case ${trigger.data.case_id} passed on ${trigger.data.deadline}; the case is still open."}
+    - id: mark
+      type: cases/flag@1
+      connection: case-register
+      idempotency_key: "${trigger.id}"
+      input: {case_id: "${trigger.data.case_id}", flag: deadline-missed}
+    - {id: missed, type: end@1, outcome: failed}

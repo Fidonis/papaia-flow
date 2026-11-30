@@ -1,0 +1,48 @@
+format: flow.regression/1
+cases:
+  - name: a complete report is stored and the terminal gets its reference
+    trigger: terminal
+    event:
+      id: hall-fault-reports/msg-0001
+      type: papaia.flow.webhook.received.v1
+      data:
+        content_type: application/json
+        body: {machine: press-07, text: hydraulic pressure drops}
+    results:
+      store: {output: {row_count: 1, rows: [{ref: FR-2026-0815}]}}
+      reply: {output: {answered: true, status: 201, size: 46}}
+    expect:
+      steps: [store, reply]
+      outcome: succeeded
+      config:
+        reply:
+          status: 201
+          body: {status: recorded, reference: FR-2026-0815}
+  - name: a report without a text is refused with 422 and nothing is stored
+    trigger: terminal
+    event:
+      id: hall-fault-reports/msg-0002
+      data:
+        content_type: application/json
+        body: {machine: press-07}
+    results:
+      check[0]/refuse: {output: {answered: true, status: 422, size: 60}}
+    expect:
+      steps: ["check[0]/refuse"]
+      outcome: succeeded
+      config:
+        check[0]/refuse:
+          status: 422
+  - name: a repeated delivery stores nothing new and answers the same reference
+    trigger: terminal
+    event:
+      id: hall-fault-reports/msg-0001
+      data:
+        content_type: application/json
+        body: {machine: press-07, text: hydraulic pressure drops}
+    results:
+      store: {output: {row_count: 1, rows: [{ref: FR-2026-0815}]}}
+      reply: {output: {answered: false, reason: already_answered}}
+    expect:
+      steps: [store, reply]
+      outcome: succeeded

@@ -1,0 +1,9 @@
+{
+  "format": "papaia.flow.azp-allowlist/1",
+  "description": "Clients of other modules that flow-module-relay accepts (FL-22). Which route each may call is in contract/relay-routes.yaml.",
+  "relay": [
+    "assist-gate",
+    "papaia-me",
+    "papaia-studio-gateway"
+  ]
+}

@@ -1,0 +1,22 @@
+{#- main of /help: Flow's terms with the glossary's definitions, the contact and the
+    way back to the welcome, as cards of the kit's macros (FLO-02-A3; the composed
+    help of Mein Bereich). Context: pk_lang, pk_csrf, intro, topics, title, terms
+    (pairs of term and definition), contact_title, asks, welcome_title, welcome. -#}
+{%- import "pk/components.html" as pk with context -%}
+{{ pk.lead(intro) }}
+{% call pk.section(topics, "flow-help-terms") %}
+{#- The grid carries no margin of its own; the stack sets the gap to the glossary. -#}
+{% call pk.stack() %}
+{% call pk.card(title, "flow-help-glossary") %}
+{{ pk.dl(terms) }}
+{% endcall %}
+{% call pk.grid() %}
+{% call pk.card(contact_title, "flow-help-contact") %}
+<p>{{ asks }}</p>
+{% endcall %}
+{% call pk.card(welcome_title, "flow-help-welcome") %}
+<p><a href="/?welcome=1">{{ welcome }}</a></p>
+{% endcall %}
+{% endcall %}
+{% endcall %}
+{% endcall %}

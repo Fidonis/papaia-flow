@@ -1,0 +1,153 @@
+{
+  "trials": [
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_before_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "accepted",
+      "stored": 1,
+      "runs": 1
+    },
+    {
+      "fault": "ingress_kill_after_commit",
+      "first": "RemoteProtocolError",
+      "retry_status": "duplicate",
+      "stored": 1,
+      "runs": 1
+    }
+  ],
+  "ok": true,
+  "ack_latency_s": {
+    "n": 1000,
+    "p50": 0.015054687450174242,
+    "p95": 0.023889833013527095,
+    "max": 0.051620166981592774
+  },
+  "duration_s": 21.2,
+  "tag": "6dcbfd"
+}

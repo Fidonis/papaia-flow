@@ -1,0 +1,11 @@
+{
+  "subnet_base_env": "FLOW_EGRESS_SUBNET_BASE",
+  "provider_subnets": ["{subnet_base}.21.0/24", "{subnet_base}.24.0/24", "{subnet_base}.60.0/24"],
+  "providers": {
+    "files": {"listen": "{subnet_base}.21.10", "connect": [], "forwards": []},
+    "link": {"listen": "{subnet_base}.60.10", "connect": [], "forwards": [], "name_env": "FLOW_EGRESS_LINK_PROVIDER"}
+  },
+  "channels": {
+    "siem": {"listen": "{subnet_base}.50.10", "subnet": "{subnet_base}.50.0/24", "targets_env": "FLOW_EGRESS_SIEM_TARGET"}
+  }
+}

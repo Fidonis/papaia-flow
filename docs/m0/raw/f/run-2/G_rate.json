@@ -1,0 +1,14 @@
+{
+  "burst_200_statuses": [
+    200
+  ],
+  "burst_200_accepted": 200,
+  "next_10_status": 429,
+  "next_10_retry_after": "5",
+  "sustained_2_per_s_30s_statuses": [
+    200
+  ],
+  "ok": true,
+  "duration_s": 32.7,
+  "tag": "725a0b"
+}

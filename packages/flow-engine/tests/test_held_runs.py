@@ -1,0 +1,236 @@
+"""Retries, held runs and no duplicate writes on PostgreSQL (FL-41, FLO-31).
+
+A step that keeps failing with a retryable error, or whose outcome stays
+unclear, is retried as its setting says; then the run is held ("Angehalten")
+for a person, who continues it once the target runs again. A write is sent
+with the same idempotency key on every attempt and after continuing, so the
+target keeps one entry.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import asyncpg
+import pytest
+from engine_support import Env, dsn, engine, plan, run  # noqa: F401 - fixture
+
+from papaia_flow_engine.interface import Claim, HeldRun, InvalidTransitionError, StepPlan
+from papaia_flow_engine.retry import Outcome
+
+_OPERATOR = ("P-anna", "target runs again")
+
+
+async def _one(env: Env) -> Claim:
+    claims = await env.layer.claim("w1", 1)
+    assert len(claims) == 1
+    return claims[0]
+
+
+class Target:
+    """A target that deduplicates writes by idempotency key, as the contract
+    of an action asks (same key, at most one effect)."""
+
+    def __init__(self) -> None:
+        self.entries: dict[str, int] = {}
+
+    def write(self, key: str) -> None:
+        self.entries.setdefault(key, len(self.entries) + 1)
+
+
+async def _attempt(env: Env, outcome: Outcome, target: Target | None = None) -> Claim:
+    c = await _one(env)
+    await env.layer.mark(c)
+    if target is not None:
+        target.write(c.idempotency_key)
+    await env.layer.report(c, outcome, {"class": outcome.value})
+    return c
+
+
+def _write(**kw: Any) -> StepPlan:
+    return StepPlan("archive", repeatability="idempotent", provider="paperless", **kw)
+
+
+def test_idempotency_key_names_run_step_and_attempt_group(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with engine(dsn) as env:
+            run_id = await env.layer.enqueue(plan(_write()))
+            c = await _one(env)
+            assert c.idempotency_key == f"{run_id}:archive:0"
+
+    run(body())
+
+
+def test_retry_after_timeout_writes_once(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with engine(dsn) as env:
+            target = Target()
+            run_id = await env.layer.enqueue(plan(_write()))
+            # The target wrote, but the answer never came (timeout).
+            first = await _attempt(env, Outcome.UNKNOWN_OUTCOME, target)
+            second = await _attempt(env, Outcome.OK, target)
+            assert first.idempotency_key == second.idempotency_key
+            assert len(target.entries) == 1
+            assert (await env.layer.run(run_id)).state == "succeeded"
+
+    run(body())
+
+
+def test_exhausted_retries_hold_the_run_and_tell_once(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        held: list[tuple[int, int]] = []
+
+        async def on_hold(con: asyncpg.Connection, run: HeldRun) -> None:
+            # Called inside the transaction of the hold (outbox of the services).
+            assert con.is_in_transaction()
+            assert (run.workflow, run.folder, run.step) == ("w", "f", "archive")
+            held.append((run.run_id, run.hold))
+
+        async with engine(dsn) as env:
+            env.layer.on_hold = on_hold
+            run_id = await env.layer.enqueue(plan(_write(max_attempts=2)))
+            await _attempt(env, Outcome.RETRYABLE)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.wait_reason) == ("waiting", "backoff")
+            await env.make_due(run_id)
+            assert await env.layer.wake_due() == 1
+            await _attempt(env, Outcome.RETRYABLE)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.queue_state, view.held) == ("paused", "held", True)
+            assert (view.failed_step, view.error_class, view.error_code) == (
+                "archive",
+                "retryable",
+                "FLOW-TARGET-UNREACHABLE",
+            )
+            assert (view.steps[0].status, view.steps[0].attempts) == ("pending", 2)
+            assert [j.cause for j in await env.layer.journal(run_id)][-1] == "retries_exhausted"
+            assert held == [(run_id, 1)]
+            assert await env.layer.claim("w1", 5) == []
+            # A held run is no failure: the failure handler is not started.
+            assert await env.layer.failures() == []
+
+    run(body())
+
+
+def test_a_language_model_step_is_held_with_its_own_code(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with engine(dsn) as env:
+            step = StepPlan("sum", repeatability="safe", max_attempts=1, model="m1")
+            run_id = await env.layer.enqueue(plan(step))
+            await _attempt(env, Outcome.UNKNOWN_OUTCOME)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.error_code) == ("paused", "FLOW-MODEL-UNREACHABLE")
+
+    run(body())
+
+
+def test_continue_sends_the_write_once_more_with_the_same_key(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with engine(dsn) as env:
+            target = Target()
+            run_id = await env.layer.enqueue(plan(_write(max_attempts=1), StepPlan("b")))
+            before = await _attempt(env, Outcome.UNKNOWN_OUTCOME, target)
+            assert (await env.layer.run(run_id)).state == "paused"
+            await env.layer.continue_held(run_id, *_OPERATOR)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.held, view.error_code, view.failed_step) == (
+                "running",
+                False,
+                None,
+                None,
+            )
+            assert view.steps[0].attempts == 0
+            after = await _attempt(env, Outcome.OK, target)
+            assert after.idempotency_key == before.idempotency_key
+            await _attempt(env, Outcome.OK)
+            assert (await env.layer.run(run_id)).state == "succeeded"
+            assert len(target.entries) == 1
+            audit = await env.layer.audit(run_id)
+            assert [(a.action, a.actor, a.reason) for a in audit] == [
+                ("continue", "P-anna", "target runs again")
+            ]
+            causes = [j.cause for j in await env.layer.journal(run_id)]
+            assert "continue" in causes
+
+    run(body())
+
+
+def test_a_second_hold_tells_again(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        holds: list[int] = []
+
+        async def on_hold(_con: asyncpg.Connection, run: HeldRun) -> None:
+            holds.append(run.hold)
+
+        async with engine(dsn) as env:
+            env.layer.on_hold = on_hold
+            run_id = await env.layer.enqueue(plan(_write(max_attempts=1)))
+            await _attempt(env, Outcome.RETRYABLE)
+            await env.layer.continue_held(run_id, *_OPERATOR)
+            await _attempt(env, Outcome.RETRYABLE)
+            assert holds == [1, 2]
+
+    run(body())
+
+
+def test_continue_needs_a_held_run_an_actor_and_a_reason(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with engine(dsn) as env:
+            running = await env.layer.enqueue(plan(_write()))
+            with pytest.raises(InvalidTransitionError):
+                await env.layer.continue_held(running, *_OPERATOR)
+            # Paused by a kill switch: the switch decides, not "continue".
+            c = await _one(env)
+            await env.layer.set_kill_switch("global", True)
+            assert (await env.layer.run(running)).state == "paused"
+            with pytest.raises(InvalidTransitionError):
+                await env.layer.continue_held(running, *_OPERATOR)
+            await env.layer.set_kill_switch("global", False)
+            await env.layer.mark(c)
+            await env.layer.report(c, Outcome.RETRYABLE)
+            await env.make_due(running)
+            await env.layer.wake_due()
+            await _attempt(env, Outcome.RETRYABLE)
+            await env.make_due(running)
+            await env.layer.wake_due()
+            await _attempt(env, Outcome.RETRYABLE)
+            assert (await env.layer.run(running)).held
+            with pytest.raises(ValueError, match="actor and a reason"):
+                await env.layer.continue_held(running, "P-anna", "")
+
+    run(body())
+
+
+def test_no_switch_and_no_lifted_restriction_releases_a_held_run(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with engine(dsn) as env:
+            run_id = await env.layer.enqueue(plan(_write(max_attempts=1)))
+            await _attempt(env, Outcome.RETRYABLE)
+            await env.layer.set_kill_switch("global", True)
+            await env.layer.set_kill_switch("global", False)
+            assert (await env.layer.run(run_id)).state == "paused"
+            await env.layer.restrict_run(run_id, True, actor="dpo", reason="Art. 18")
+            await env.layer.restrict_run(run_id, False, actor="dpo", reason="Art. 18")
+            view = await env.layer.run(run_id)
+            assert (view.state, view.held) == ("paused", True)
+            # A cancel ends it as any paused run.
+            await env.layer.cancel(run_id, actor="P-anna", reason="not needed")
+            assert (await env.layer.run(run_id)).state == "cancelled"
+
+    run(body())
+
+
+def test_continue_of_a_run_under_a_kill_switch_waits_for_the_switch(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with engine(dsn) as env:
+            run_id = await env.layer.enqueue(plan(_write(max_attempts=1)))
+            await _attempt(env, Outcome.RETRYABLE)
+            await env.layer.set_kill_switch("global", True)
+            await env.layer.continue_held(run_id, *_OPERATOR)
+            assert (await env.layer.run(run_id)).state == "running"
+            assert await env.layer.claim("w1", 1) == []
+            await env.layer.set_kill_switch("global", False)
+            await _attempt(env, Outcome.OK)
+            assert (await env.layer.run(run_id)).state == "succeeded"
+
+    run(body())

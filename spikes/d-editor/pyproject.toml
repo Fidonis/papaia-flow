@@ -1,0 +1,10 @@
+[project]
+name = "spike-d-editor"
+version = "0.0.0"
+description = "M0 spike (d): definition digest and comment attachment as an HTTP API. Throw-away code."
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["pyyaml==6.0.3"]
+
+[tool.uv]
+package = false

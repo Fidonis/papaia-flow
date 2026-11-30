@@ -1,0 +1,45 @@
+format: flow.regression/1
+cases:
+  - name: an approved request books the credit note
+    trigger: chat
+    event:
+      id: chat-0001
+      data: {invoice_number: INV-20417, amount: 120.5, reason: Damaged on delivery}
+    results:
+      invoice: {output: {total: 980.0, status: paid}}
+      approve: {output: {decision: approved, decided_by: [person-accounting]}}
+      book: {output: {credit_note_id: CN-311}}
+    expect:
+      steps: [invoice, later/approve, later/book]
+      outcome: succeeded
+  - name: a rejected request books nothing
+    trigger: chat
+    event:
+      id: chat-0002
+      data: {invoice_number: INV-20418, amount: 50.0, reason: Goodwill}
+    results:
+      invoice: {output: {total: 400.0, status: open}}
+      approve: {output: {decision: rejected, decided_by: [person-accounting]}}
+    expect:
+      steps: [invoice, later/approve]
+      outcome: succeeded
+  - name: a credit above the invoice total fails before anyone is asked
+    trigger: chat
+    event:
+      id: chat-0003
+      data: {invoice_number: INV-20419, amount: 5000.0, reason: Typo}
+    results:
+      invoice: {output: {total: 400.0, status: open}}
+    expect:
+      steps: [invoice]
+      outcome: failed
+  - name: an invoice the person may not read fails the caller section
+    trigger: chat
+    event:
+      id: chat-0004
+      data: {invoice_number: INV-30000, amount: 10.0, reason: Test}
+    results:
+      invoice: {status: failed, error: {class: forbidden}}
+    expect:
+      steps: [invoice]
+      outcome: failed

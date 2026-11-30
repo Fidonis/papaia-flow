@@ -1,0 +1,76 @@
+# R4: an approval process a person starts from papaia Studio. The start form
+# is the trigger's input schema. The team lead decides; above the limit the
+# finance lead decides as well. An approved request is ordered in the ERP.
+# The person who starts the run cannot approve it (T-26). The outcome goes
+# back to that person: the start event names who started the run by person
+# id, `trigger.started_by` (ADR 0104).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: purchase-approval
+  folder: purchasing
+  title: "Purchase request with approval"
+  description: "Request a purchase in Studio; the team lead and, above the limit, finance approve it."
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-purchasing}
+  timeout: 10bd
+  triggers:
+    - id: studio
+      type: manual@1
+      title: "Request a purchase"
+      input_schema:
+        type: object
+        required: [item, amount, cost_center, reason]
+        additionalProperties: false
+        properties:
+          item: {type: string, title: Item, maxLength: 200}
+          amount: {type: number, title: "Amount (EUR)", exclusiveMinimum: 0}
+          cost_center: {type: string, title: Cost center, pattern: "^[0-9]{4}$"}
+          reason: {type: string, title: Reason, maxLength: 1000}
+  steps:
+    - id: team
+      type: approval@1
+      title: "Purchase: ${trigger.data.item} (${trigger.data.amount} EUR)"
+      assignees: {groups: [team-lead]}
+      outcomes: [approved, rejected]
+      escalation:
+        - {after: 1bd, remind: assignees}
+        - {after: 3bd, add: {groups: [department-lead]}}
+        - {after: 5bd, then: reject}
+    - id: decide
+      type: switch@1
+      cases:
+        - when: "${steps.team.output.decision != 'approved'}"
+          steps:
+            - {id: refused, type: notify@1, to: {persons: ["${trigger.started_by}"]},
+               text: "The purchase of ${trigger.data.item} was not approved by the team lead."}
+            - {id: stop, type: end@1, outcome: skipped}
+        - when: "${trigger.data.amount > 5000}"
+          steps:
+            - id: finance
+              type: approval@1
+              title: "Purchase above the limit: ${trigger.data.item} (${trigger.data.amount} EUR)"
+              assignees: {groups: [finance-lead]}
+              outcomes: [approved, rejected]
+              escalation:
+                - {after: 2bd, remind: assignees}
+                - {after: 5bd, then: reject}
+            - id: finance-check
+              type: switch@1
+              cases:
+                - when: "${steps.finance.output.decision != 'approved'}"
+                  steps:
+                    - {id: refused-finance, type: notify@1, to: {persons: ["${trigger.started_by}"]},
+                       text: "The purchase of ${trigger.data.item} was not approved by finance."}
+                    - {id: stop-finance, type: end@1, outcome: skipped}
+    - id: order
+      type: erp/create_purchase_order@1
+      connection: erp-main
+      idempotency_key: "${trigger.id}"
+      input:
+        item: "${trigger.data.item}"
+        amount: "${trigger.data.amount}"
+        cost_center: "${trigger.data.cost_center}"
+    - {id: done, type: notify@1, to: {persons: ["${trigger.started_by}"]},
+       text: "Purchase order ${steps.order.output.order_id} for ${trigger.data.item} was placed."}

@@ -1,0 +1,92 @@
+format: flow.regression/1
+cases:
+  - name: a small request approved by the team lead becomes an order
+    trigger: request
+    event:
+      id: pr-0001
+      data: {request_no: PR-0001, subject: "Monitor arms", amount: 480, cost_center: "4100"}
+    results:
+      lead: {output: {decision: approve, form: {}, decided_by: [lead-1]}}
+      order: {output: {order_no: PO-9001}}
+      tell: {output: {}}
+    expect:
+      steps: ["review[0]/lead", order, tell]
+      outcome: succeeded
+  - name: "FA-32: a returned request comes back corrected and passes the board quorum"
+    trigger: request
+    event:
+      id: pr-0002
+      data: {request_no: PR-0002, subject: "Test bench", amount: 6400, cost_center: "4100"}
+    results:
+      lead:
+        - {output: {decision: returned, form: {note: "Wrong cost center"}, decided_by: [lead-1]}}
+        - {output: {decision: approve, form: {}, decided_by: [lead-1]}}
+      fix: {output: {amount: 6400, cost_center: "4200"}}
+      board: {output: {decision: approve, form: null, decided_by: [board-1, board-2]}}
+      order: {output: {order_no: PO-9002}}
+      tell: {output: {}}
+    expect:
+      steps: ["review[0]/lead", "review[0]/fix", "review[1]/lead", board, order, tell]
+      outcome: succeeded
+  - name: a correction below the limit skips the board
+    trigger: request
+    event:
+      id: pr-0003
+      data: {request_no: PR-0003, subject: "Software licences", amount: 5200, cost_center: "4100"}
+    results:
+      lead:
+        - {output: {decision: returned, form: {note: "Split into two requests"}, decided_by: [lead-1]}}
+        - {output: {decision: approve, form: {}, decided_by: [lead-1]}}
+      fix: {output: {amount: 2600, cost_center: "4100"}}
+      order: {output: {order_no: PO-9003}}
+      tell: {output: {}}
+    expect:
+      steps: ["review[0]/lead", "review[0]/fix", "review[1]/lead", order, tell]
+      outcome: succeeded
+  - name: the team lead rejects and nothing is ordered
+    trigger: request
+    event:
+      id: pr-0004
+      data: {request_no: PR-0004, subject: "Coffee machine", amount: 900, cost_center: "4100"}
+    results:
+      lead: {output: {decision: reject, form: {}, decided_by: [lead-1]}}
+    expect:
+      steps: ["review[0]/lead"]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: the finance board rejects with its quorum and nothing is ordered
+    trigger: request
+    event:
+      id: pr-0005
+      data: {request_no: PR-0005, subject: "Second vehicle", amount: 38000, cost_center: "4100"}
+    results:
+      lead: {output: {decision: approve, form: {}, decided_by: [lead-1]}}
+      board: {output: {decision: reject, form: null, decided_by: [board-1, board-3]}}
+    expect:
+      steps: ["review[0]/lead", board]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: a request returned three times ends at the loop limit
+    trigger: request
+    event:
+      id: pr-0006
+      data: {request_no: PR-0006, subject: "Furniture", amount: 1500, cost_center: "4100"}
+    results:
+      lead:
+        - {output: {decision: returned, form: {note: "Quote missing"}, decided_by: [lead-1]}}
+        - {output: {decision: returned, form: {note: "Quote still missing"}, decided_by: [lead-1]}}
+        - {output: {decision: returned, form: {note: "Please withdraw"}, decided_by: [lead-1]}}
+      fix:
+        - {output: {amount: 1500, cost_center: "4100"}}
+        - {output: {amount: 1500, cost_center: "4100"}}
+        - {output: {amount: 1500, cost_center: "4100"}}
+    expect:
+      steps:
+        - "review[0]/lead"
+        - "review[0]/fix"
+        - "review[1]/lead"
+        - "review[1]/fix"
+        - "review[2]/lead"
+        - "review[2]/fix"
+      outcome: failed
+      output: {step: review, error: {class: repeat_limit, detail: {max: 3}}}

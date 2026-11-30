@@ -1,0 +1,25 @@
+# Mandatory places of the glossary (stage W2 of the word check) and the keys
+# of i18n/export that carry them. Places the kit frame renders (language,
+# appearance, My area, sign-out) take the kit's own texts and have no key in
+# the console; places of later pages (administration, settings, tasks, audit
+# log, emergency stop, integrations, notifications) join with their pages;
+# "Meine Aufgaben" is the page /tasks. Beyond the mandatory places the map
+# names the keys that may carry a restricted word (stage W3): "Verbindungen".
+version: 1
+module: flow
+map:
+  module_title: flow.module
+  uebersicht: flow.overview_title
+  hilfe: flow.help_title
+  mein_bereich: nicht vorhanden
+  sprache: nicht vorhanden
+  erscheinungsbild: nicht vorhanden
+  abmelden: nicht vorhanden
+  verwaltung: flow.nav_admin
+  einstellungen: flow.settings_title
+  aufgabe: flow.tasks_title
+  audit_log: flow.audit_title
+  not_aus: flow.emergency_stop_title
+  anbindung: nicht vorhanden
+  benachrichtigung: nicht vorhanden
+  verbindung: [flow.connections_title, console.admin.connections.title]

@@ -1,0 +1,16 @@
+{
+  "upload_status": 201,
+  "size": 1280000,
+  "checksum_mismatch_status": 400,
+  "event_result": "accepted",
+  "ref_in_event": true,
+  "fetch_ok_status": 200,
+  "fetch_bytes_equal": true,
+  "foreign_token_status": 403,
+  "expired_token_status": 401,
+  "forged_token_status": 401,
+  "no_token_status": 401,
+  "ok": true,
+  "duration_s": 0.2,
+  "tag": "6dcbfd"
+}

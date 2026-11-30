@@ -1,0 +1,297 @@
+openapi: 3.1.0
+info:
+  title: papaia Flow provider contract, Flow side (v1alpha)
+  version: 1.0.0-alpha.1
+  description: >-
+    Endpoints that Flow offers to providers (flow-ingress for providers in the
+    deployment; flow-edge for remote providers and edge devices, which relays
+    to flow-ingress). Spike M0 (f) draft. Authentication in 1.0 is mTLS plus
+    signed delivery (Standard Webhooks profile); the spike identifies the
+    instance by header only.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /provider/v1
+paths:
+  /sessions:
+    post:
+      operationId: openSession
+      summary: Register a provider instance (AR-56, AR-63)
+      parameters:
+        - $ref: "#/components/parameters/Instance"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, manifest_digest, contract_versions]
+              properties:
+                provider: {type: string}
+                manifest_digest: {type: string, pattern: "^sha256:[0-9a-f]{64}$"}
+                contract_versions:
+                  type: array
+                  items: {type: string}
+      responses:
+        "201":
+          description: Session opened; the negotiated contract version is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session, contract_version, heartbeat_seconds, lease_seconds]
+                properties:
+                  session: {type: string}
+                  contract_version: {type: string}
+                  heartbeat_seconds: {type: integer}
+                  lease_seconds: {type: integer}
+        "403": {description: "Provider not registered, suspended or killed"}
+        "409": {description: "No common contract version"}
+  /subscriptions:
+    get:
+      operationId: listSubscriptions
+      summary: >-
+        Long poll for the subscriptions assigned to this instance. Every call is
+        the heartbeat: it is recorded and the leases are renewed when the call
+        arrives, not when it answers (GW-58, AR-63).
+      parameters:
+        - $ref: "#/components/parameters/Instance"
+        - name: wait
+          in: query
+          description: Seconds to wait for a change, at most the heartbeat interval.
+          schema: {type: integer, minimum: 0, maximum: 15}
+        - name: known
+          in: query
+          description: Comma-separated subscription:epoch pairs the instance already holds.
+          schema: {type: string}
+      responses:
+        "200":
+          description: Current assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscriptions]
+                properties:
+                  subscriptions:
+                    type: array
+                    items: {$ref: "#/components/schemas/Subscription"}
+  /events:
+    post:
+      operationId: deliverEvents
+      summary: >-
+        Deliver a batch of CloudEvents for one subscription and lease epoch.
+        Flow answers only after durable storage; the position marker is stored
+        atomically with the accepted events (AR-53, AR-54, GW-52, GW-55).
+      parameters:
+        - $ref: "#/components/parameters/Instance"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subscription, epoch, events]
+              properties:
+                subscription: {type: string}
+                epoch: {type: integer}
+                position:
+                  type: string
+                  maxLength: 4096
+                  description: Opaque marker to store with this batch (GW-57).
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: {$ref: "#/components/schemas/CloudEvent"}
+      responses:
+        "200":
+          description: One result per event, in request order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, status]
+                      properties:
+                        id: {type: string}
+                        status: {enum: [accepted, duplicate, rejected]}
+                        reason:
+                          enum: [stale_lease, invalid_event, too_large, unknown_subscription]
+                        sequence: {type: integer}
+        "403": {description: "Provider suspended or killed"}
+        "413": {description: "Batch above GW-52"}
+        "429":
+          description: Backlog full or rate above GW-53; retry after the given seconds.
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1, maximum: 60}
+  /artifacts:
+    post:
+      operationId: uploadArtifact
+      summary: Upload large payload data before delivery (AR-62)
+      parameters:
+        - $ref: "#/components/parameters/Instance"
+        - name: subscription
+          in: query
+          schema: {type: string}
+        - name: execution
+          in: query
+          schema: {type: string}
+        - name: sha256
+          in: query
+          required: true
+          schema: {type: string, pattern: "^[0-9a-f]{64}$"}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, contentMediaType: application/octet-stream}
+      responses:
+        "201":
+          description: Artifact stored; reference to carry in `data`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ArtifactRef"}
+        "400": {description: "Checksum mismatch"}
+        "413": {description: "Above GW-02/GW-03"}
+  /artifacts/{ref}:
+    get:
+      operationId: fetchArtifact
+      summary: Fetch an input artifact with an execution-bound short-lived token
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema: {type: string}
+      security:
+        - artifactToken: []
+      responses:
+        "200":
+          description: Content.
+          content:
+            application/octet-stream:
+              schema: {type: string, contentMediaType: application/octet-stream}
+        "401": {description: "Missing or expired token"}
+        "403": {description: "Token bound to another artifact or execution"}
+  /actions:
+    get:
+      operationId: pickUpActions
+      summary: Back channel (AR-61) - long poll for action jobs, served by flow-edge
+      parameters:
+        - $ref: "#/components/parameters/Instance"
+        - name: max
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 10}
+        - name: wait
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 30}
+      responses:
+        "200":
+          description: Jobs with a lease; content as for a direct call (AR-57).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs]
+                properties:
+                  jobs:
+                    type: array
+                    items: {$ref: "#/components/schemas/ActionJob"}
+  /actions/{id}/result:
+    post:
+      operationId: deliverActionResult
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - $ref: "#/components/parameters/Instance"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "provider-side.v1alpha.yaml#/components/schemas/ActionResponse"}
+      responses:
+        "200": {description: "Result recorded"}
+        "409": {description: "Lease lost; the result is not used"}
+  /callbacks/{id}:
+    post:
+      operationId: actionCallback
+      summary: Callback of an asynchronous action with a one-time token (P-29); not exercised by spike (f)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "provider-side.v1alpha.yaml#/components/schemas/ActionResponse"}
+      responses:
+        "200": {description: "Recorded"}
+        "401": {description: "Token invalid or used"}
+components:
+  parameters:
+    Instance:
+      name: Flow-Provider-Instance
+      in: header
+      required: true
+      description: Instance id; in 1.0 derived from the mTLS client certificate.
+      schema: {type: string}
+  securitySchemes:
+    artifactToken:
+      type: http
+      scheme: bearer
+  schemas:
+    Subscription:
+      type: object
+      required: [id, trigger, config, epoch, lease_expires_in]
+      properties:
+        id: {type: string}
+        trigger: {type: string}
+        config: {type: object}
+        position:
+          type: [string, "null"]
+          maxLength: 4096
+        epoch: {type: integer}
+        lease_expires_in: {type: number}
+    CloudEvent:
+      type: object
+      description: CloudEvents 1.0.2 JSON format; Flow extension attributes as listed.
+      required: [specversion, id, source, type]
+      properties:
+        specversion: {const: "1.0"}
+        id: {type: string, minLength: 1}
+        source: {type: string, minLength: 1}
+        type: {type: string}
+        subject: {type: string}
+        time: {type: string, format: date-time}
+        datacontenttype: {type: string}
+        flowsubscription: {type: string}
+        data: {}
+    ArtifactRef:
+      type: object
+      required: [ref, sha256, size]
+      properties:
+        ref: {type: string}
+        sha256: {type: string}
+        size: {type: integer}
+    ActionJob:
+      type: object
+      required: [id, action, execution, idempotency_key, deadline, input, lease_expires_in]
+      properties:
+        id: {type: string}
+        action: {type: string}
+        execution: {type: string}
+        idempotency_key: {type: string}
+        deadline: {type: string, format: date-time}
+        input: {type: object}
+        lease_expires_in: {type: number}

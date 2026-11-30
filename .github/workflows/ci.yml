@@ -1,0 +1,399 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "releases/**"]
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.11.28"
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  GITLEAKS_VERSION: "8.30.1"
+  # sha256 of gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz; change it together with the version.
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+jobs:
+  lint:
+    name: Lint and repository checks (C4-03, C4-04, C4-05, PLT-27, PLT-40, PLT-63)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make lint
+        run: make lint
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make test
+        run: make test
+
+  test-db:
+    name: Execution layer on PostgreSQL 18.7 (WP4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # Each run gets its own compose project and a free port, so runs that
+      # share a Docker host never stop or reuse the database of another.
+      - name: A database of this run only
+        run: |
+          echo "COMPOSE_PROJECT_NAME=papaia-flow-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_ENV}"
+          port="$(uv run --locked python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+          echo "FLOW_TEST_DB_PORT=${port}" >> "${GITHUB_ENV}"
+      # Starts a throw-away database with a password generated for this run,
+      # runs the database tests including the model conformance and removes it.
+      - name: make test-db
+        env:
+          FLOW_ENGINE_CONFORMANCE_SEQUENCES: "300"
+        run: make test-db
+      - name: Remove the database
+        if: always()
+        run: make test-db-down
+
+  # ADR 0109: the committed tree without editions/ builds, lints and tests on
+  # its own, so nothing of the core leans on the edition.
+  core-isolated:
+    name: Core without the edition (FLO-48, FLO-23)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: make core-isolated
+        env:
+          # The tree is left for inspection (Makefile); it goes to the job's
+          # temp area, which the runner clears after the job.
+          TMPDIR: ${{ runner.temp }}
+        run: make core-isolated
+
+  # FLO-48-A5: the console's unit tests (lines >= 70 %) and its browser tests
+  # on every change (check-ci-surfaces).
+  console-test:
+    name: Console unit tests (FL-01)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/console/package-lock.json
+      - name: make console-test
+        run: make console-test
+
+  console-e2e:
+    name: Console sign-in in the browser (FLO-01, PLT-29)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/console/package-lock.json
+      - name: Install
+        run: uv sync --locked
+      - name: Browser
+        run: make console-deps && cd apps/console && npx playwright install --with-deps chromium
+      - name: make console-e2e
+        run: make console-e2e
+
+  # pk-conform --design of the vendored kit on the pages of ui/pages.yaml in
+  # both themes (PLT-83, oberfl 3.8). pk-conform comes from the kit's npm
+  # package under vendor/papaia-kit/js (digest in kit-js.lock), its contract
+  # files from the installed wheel; the job needs no repository secret
+  # (scripts/tests/test_ci_design.py). Findings that only the page rebuild
+  # removes are listed in ui/design-known.yaml; scripts/check_design.py decides.
+  design:
+    name: Design check (kit pk-conform --design)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/console/package-lock.json
+      - name: Install
+        run: |
+          uv sync --locked
+          make console-build
+          scripts/design-tools.sh
+      - name: pk-conform --design
+        run: scripts/design-check.sh 63140 "${RUNNER_TEMP}/design-report.json"
+
+  # Accessibility, keyboard, reflow and zoom of the built console in the
+  # browser (FLO-13, PLT-75; make console-a11y): every page of ui/pages.yaml in
+  # both themes. It runs on every push to a milestone branch and on every pull
+  # request into one; the kit's parts come from the vendored package, as in the
+  # design job (scripts/tests/test_ci_a11y.py).
+  console-a11y:
+    name: Console accessibility, reflow and zoom (FLO-13, PLT-75)
+    if: github.event_name != 'pull_request' || startsWith(github.base_ref, 'releases/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/console/package-lock.json
+      - name: Install
+        run: |
+          uv sync --locked
+          make console-deps
+          cd apps/console && npx playwright install --with-deps chromium
+      - name: make console-a11y
+        run: make console-a11y
+
+  # The edition is its own project: its lint and tests, then its wheel
+  # installed without a network into a container of the Flow image built from
+  # this commit (not root, read-only), with the core started next to it.
+  standalone:
+    name: Standalone edition, lint, tests and container smoke (FLO-48)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make edition-lint
+        run: make edition-lint
+      - name: make edition-test
+        run: make edition-test
+      - name: make standalone-smoke
+        run: make standalone-smoke
+
+  # FLO-48-A2, FLO-44-A1: the add-on bundle as shipped, hardened, next to a
+  # throw-away identity provider with TLS, on every pull request and every push
+  # to a milestone branch. The installer's questions are answered from the
+  # manifest. Runs on one host share the project name, the image tag and the
+  # subnets of the smoke, so they take turns under one lock. The smoke test of
+  # the development stack runs at the pairing level in the nightly workflow
+  # (TS-11). Completeness of the bundle is part of `make lint` (check-bundle).
+  bundle-smoke:
+    name: Bundle smoke test against an identity provider (FLO-48, FLO-44)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: make addon-smoke
+        run: flock --timeout 1800 /tmp/papaia-flow-bundle-smoke.lock make addon-smoke
+
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: a secret removed in a later commit is still leaked.
+          fetch-depth: 0
+          persist-credentials: false
+      # The archive is verified against the sha256 pinned in this workflow, so a
+      # replaced release asset fails the job instead of running.
+      - name: Install gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "${base}/${asset}"
+          echo "${GITLEAKS_SHA256}  ${asset}" | sha256sum -c -
+          tar -xzf "${asset}" gitleaks
+          mkdir -p "${RUNNER_TEMP}/bin"
+          install -m 0755 gitleaks "${RUNNER_TEMP}/bin/gitleaks"
+          rm -f gitleaks "${asset}"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - name: Scan the history
+        run: make secrets
+
+  commits:
+    name: DCO and rights register (C4-01, C4-02)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Check every commit of the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: uv run --locked python scripts/check_commits.py "${BASE}..${HEAD}"
+
+  pr-fields:
+    name: PR provenance fields (C4-16)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Provenance and dependency sections are filled in
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          missing=0
+          for heading in "## Provenance" "## New dependencies"; do
+            section="$(printf '%s\n' "${BODY}" | awk -v h="${heading}" 'index($0,h)==1{f=1;next} /^## /{f=0} f' \
+              | sed -e 's/<!--.*-->//g' -e '/^[[:space:]]*$/d' -e '/^- [A-Za-z ]*:[[:space:]]*$/d')"
+            if [[ -z "${section}" ]]; then echo "::error::section '${heading}' is empty"; missing=1; fi
+          done
+          exit "${missing}"
+
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run shellcheck
+        env:
+          SHELLCHECK_IMAGE: docker.io/koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+        run: |
+          mapfile -t files < <(git ls-files '*.sh')
+          if (( ${#files[@]} == 0 )); then echo "no shell scripts"; exit 0; fi
+          docker run --rm -v "${PWD}:/mnt" -w /mnt "${SHELLCHECK_IMAGE}" --severity=style "${files[@]}"
+
+  pr-title:
+    name: Conventional PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            refactor
+            perf
+            style
+            test
+            ci
+            build
+            chore
+            revert
+          requireScope: false
+          subjectPattern: ^[a-z].*[^.]$
+          subjectPatternError: |
+            The subject "{subject}" must start with a lowercase letter and must not end with a period.
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          fail-on-severity: moderate
+          deny-licenses: >-
+            GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later,
+            AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0, BUSL-1.1
+          comment-summary-in-pr: on-failure

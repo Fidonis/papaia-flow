@@ -1,0 +1,62 @@
+{
+  "providers": {
+    "alpha": {
+      "listen": "10.231.11.10",
+      "connect": [],
+      "forwards": [
+        {
+          "connection": "cmms-db",
+          "host": "pg-standin",
+          "port": 5432,
+          "listen_port": 20001
+        },
+        {
+          "connection": "fileshare",
+          "host": "smb-standin",
+          "port": 445,
+          "listen_port": 20002
+        },
+        {
+          "connection": "sftp-drop",
+          "host": "sftp-standin",
+          "port": 22,
+          "listen_port": 20003
+        }
+      ]
+    },
+    "beta": {
+      "listen": "10.231.12.10",
+      "connect": [
+        {
+          "host": "web-standin",
+          "port": 8080
+        }
+      ],
+      "forwards": [
+        {
+          "connection": "plant-broker",
+          "host": "mqtt-standin",
+          "port": 1883,
+          "listen_port": 20101
+        },
+        {
+          "connection": "plc-hall2",
+          "host": "modbus-standin",
+          "port": 5020,
+          "listen_port": 20102
+        },
+        {
+          "connection": "mailbox",
+          "host": "imap-standin",
+          "port": 3143,
+          "listen_port": 20103
+        }
+      ]
+    }
+  },
+  "provider_subnets": [
+    "10.231.11.0/24",
+    "10.231.12.0/24",
+    "10.231.13.0/24"
+  ]
+}

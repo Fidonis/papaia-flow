@@ -1,0 +1,88 @@
+# A4 (FA-03): release of a supplier invoice with escalation in working time.
+# The cost center owner is reminded after half a business day and again
+# after one; after two business days the department head is added, after
+# four the finance director; after five the task ends as rejected. The
+# durations count in the operating calendar of the folder (bh, bd).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: invoice-release-escalation
+  folder: accounting
+  title: "Invoice release with escalation"
+  description: "A4: approval with reminders and escalation levels in business hours and days; an overdue release is rejected."
+spec:
+  data_class: confidential
+  compliance:
+    purpose: "Release incoming invoices for payment"
+    legal_basis: legal_obligation
+    legal_reference: "Section 147 AO"
+    data_subjects: [suppliers]
+    retention: {class: buchungsbeleg}
+  run_as: {mode: service, identity: svc-flow-accounting}
+  concurrency: {key: "${trigger.data.invoice_id}", max: 1, on_conflict: reject}
+  triggers:
+    - id: requested
+      type: api@1
+      title: "Invoice awaiting release"
+      input_schema:
+        type: object
+        required: [invoice_id, supplier, total, cost_center]
+        additionalProperties: false
+        properties:
+          invoice_id: {type: string, pattern: "^[A-Z0-9-]{1,40}$"}
+          supplier: {type: string, minLength: 1, maxLength: 200}
+          total: {type: number, exclusiveMinimum: 0}
+          cost_center: {type: string, pattern: "^[0-9]{4}$"}
+  steps:
+    - id: release
+      type: approval@1
+      title: "Release invoice ${trigger.data.invoice_id} of ${trigger.data.supplier} (${trigger.data.total} EUR)"
+      assignees: {groups: [cost-center-owner]}
+      form:
+        schema:
+          type: object
+          properties:
+            reason: {type: string, title: "Reason", maxLength: 500}
+      outcomes: [approve, reject]
+      escalation:
+        - {after: 4bh, remind: assignees}
+        - {after: 1bd, remind: assignees}
+        - {after: 2bd, add: {groups: [department-head]}}
+        - {after: 4bd, add: {groups: [finance-director]}}
+        - {after: 5bd, then: reject}
+    - id: route
+      type: switch@1
+      cases:
+        - when: "${steps.release.output.decision == 'approve'}"
+          steps:
+            - id: pay
+              type: erp/release_invoice@1
+              connection: erp-main
+              idempotency_key: "release-${trigger.data.invoice_id}"
+              input: {invoice: "${trigger.data.invoice_id}"}
+        # No vote: the last escalation level ended the task.
+        - when: "${size(steps.release.output.decided_by) == 0}"
+          steps:
+            - id: overdue
+              type: erp/block_invoice@1
+              connection: erp-main
+              idempotency_key: "block-${trigger.data.invoice_id}"
+              input: {invoice: "${trigger.data.invoice_id}", reason: "release overdue"}
+            - id: tell-overdue
+              type: notify@1
+              to: {groups: [accounting-lead]}
+              text: "Invoice ${trigger.data.invoice_id} was not released within five business days and is blocked."
+      default:
+        - id: why
+          type: set@1
+          values:
+            reason: "${'reason' in steps.release.output.form ? steps.release.output.form.reason : 'no reason given'}"
+        - id: held
+          type: erp/block_invoice@1
+          connection: erp-main
+          idempotency_key: "block-${trigger.data.invoice_id}"
+          input: {invoice: "${trigger.data.invoice_id}", reason: "${steps.why.output.reason}"}
+        - id: tell-rejected
+          type: notify@1
+          to: {groups: [accounting]}
+          text: "Invoice ${trigger.data.invoice_id} was rejected: ${steps.why.output.reason}"

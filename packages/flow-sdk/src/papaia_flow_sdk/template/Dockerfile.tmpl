@@ -1,0 +1,23 @@
+# @@TITLE@@: the provider container.
+#
+#   make wheels   # once: papaia-flow-sdk and its dependencies into wheels/
+#   make image
+#
+# The build needs no internet (B-02): every package comes from wheels/, which
+# is filled from the offline package of papaia Flow or from your own mirror.
+# No certificate, key or secret is baked in; they are mounted at run time.
+FROM python:3.12.13-slim AS build
+WORKDIR /src
+COPY wheels/ /wheels/
+COPY pyproject.toml ./
+COPY src/ src/
+RUN python -m venv /opt/provider \
+    && /opt/provider/bin/pip install --no-cache-dir --no-index --find-links=/wheels .
+
+FROM python:3.12.13-slim
+COPY --from=build /opt/provider /opt/provider
+ENV PATH=/opt/provider/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+USER 10001:10001
+EXPOSE 8443
+ENTRYPOINT ["@@NAME@@-provider"]
+CMD ["serve"]

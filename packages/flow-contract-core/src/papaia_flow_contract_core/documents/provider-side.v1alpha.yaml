@@ -1,0 +1,265 @@
+openapi: 3.1.0
+info:
+  title: papaia Flow provider contract, provider side
+  version: v1alpha
+  summary: Endpoints every provider offers to Flow (part 1.7, AR-57, AR-60).
+  description: |
+    Draft `v1alpha` of the provider contract (ADR 0008, ADR 0009); not frozen.
+
+    Flow calls these endpoints from its worker pools. A provider of the
+    delivery mode `stream` or `push` needs only `manifest`, `health` and
+    `connections:check`; actions add `actions`, `executions` and the cancel
+    call; `pull` adds `triggers/{name}:poll`.
+
+    Rules every provider follows (checked by the conformance suite, AR-60):
+
+    * the same idempotency key gives the same answer and at most one effect;
+    * the deadline of a call is kept; a call past its deadline fails;
+    * failures carry one of the error classes of AR-57;
+    * no answer contains a secret of the connection;
+    * a poll returns at most `limit` events, a position of at most 4 KiB, and
+      the same events with the same `id` when repeated from the same position.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /v1
+paths:
+  /manifest:
+    get:
+      operationId: getManifest
+      responses:
+        "200":
+          description: The manifest of the provider.
+          content:
+            application/json:
+              schema: {$ref: "manifest.v1alpha.schema.json"}
+  /health:
+    get:
+      operationId: getHealth
+      summary: Health probe (GW-58, OP-100).
+      responses:
+        "200":
+          description: Healthy.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Health"}
+        "503":
+          description: Not ready.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Health"}
+  /connections:check:
+    post:
+      operationId: checkConnection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ConnectionCheck"}
+      responses:
+        "200":
+          description: Result of the check.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionAnswer"}
+  /actions/{name}:
+    post:
+      operationId: callAction
+      summary: Call an action (AR-57).
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$"}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 256}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ActionCall"}
+      responses:
+        "200":
+          description: Finished, `succeeded` or `failed`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionAnswer"}
+        "202":
+          description: Accepted, the result follows by callback (asynchronous action).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionAnswer"}
+  /executions/{id}:
+    get:
+      operationId: getExecution
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: State of an execution.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionAnswer"}
+        "404":
+          description: Unknown execution.
+  /executions/{id}:cancel:
+    post:
+      operationId: cancelExecution
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: State of the execution after the cancel request.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ActionAnswer"}
+        "404":
+          description: Unknown execution.
+  /triggers/{name}:poll:
+    post:
+      operationId: pollTrigger
+      summary: Fetch the next page from a position marker (delivery mode `pull`, AR-54).
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PollRequest"}
+      responses:
+        "200":
+          description: A page of events.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PollPage"}
+        "422":
+          description: >-
+            The source cannot be read with this configuration; no page, the
+            marker stays (body `reason`: an error class of AR-57).
+        "503":
+          description: >-
+            The source is not reachable now; no page, Flow polls again from the
+            same marker (body `reason`: `retryable` or `rate_limited`).
+  /drain:
+    post:
+      operationId: drain
+      summary: Stop taking new work before a replacement (SOLL for containers).
+      responses:
+        "202": {description: Draining.}
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: {enum: [ok, degraded, unavailable]}
+        capability_hash:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+    Connection:
+      description: >-
+        The connection of a call. Its secrets never travel with the call: the
+        worker passes a one-time `secret_ref`, which the provider redeems at
+        the Flow side (`/secret-redemptions`, SE-93, P-41) and keeps in memory
+        for this one call. They never appear in an answer. `config` carries
+        the settings of the approved connection. A poll of a trigger with a
+        connection carries the same fields; its reference is bound to the
+        subscription and the epoch of the poll (ADR 0089).
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, pattern: "^[a-z][a-z0-9-]{0,62}$"}
+        config: {type: object}
+        secret_ref: {type: string, pattern: "^[A-Za-z0-9_-]{43}$"}
+    ConnectionCheck:
+      type: object
+      required: [connection]
+      additionalProperties: false
+      properties:
+        connection: {$ref: "#/components/schemas/Connection"}
+    ActionCall:
+      type: object
+      required: [execution_id, idempotency_key, deadline, input]
+      additionalProperties: false
+      properties:
+        execution_id: {type: string, maxLength: 128}
+        idempotency_key: {type: string, minLength: 1, maxLength: 256}
+        deadline: {type: string, format: date-time}
+        action_version: {type: integer, minimum: 1}
+        input: {}
+        artifacts:
+          type: array
+          items:
+            type: object
+            required: [ref, token]
+            properties:
+              ref: {type: string}
+              token: {type: string}
+        connection: {$ref: "#/components/schemas/Connection"}
+        callback:
+          type: object
+          required: [url, token]
+          properties:
+            url: {type: string, format: uri}
+            token: {type: string}
+    ActionAnswer:
+      type: object
+      required: [status]
+      properties:
+        status: {enum: [succeeded, accepted, failed, running, cancelled]}
+        execution_id: {type: string}
+        output: {}
+        error: {$ref: "#/components/schemas/ActionError"}
+    ActionError:
+      type: object
+      required: [class]
+      properties:
+        class:
+          enum:
+            - retryable
+            - rate_limited
+            - invalid_input
+            - auth
+            - forbidden
+            - not_found
+            - conflict
+            - permanent
+            - unknown_outcome
+        message: {type: string, maxLength: 1024}
+        retry_after_s: {type: number, minimum: 0}
+    PollRequest:
+      type: object
+      required: [subscription, limit, config]
+      additionalProperties: false
+      properties:
+        subscription: {type: string, maxLength: 128}
+        source:
+          description: The `source` every event of this subscription carries.
+          type: string
+          maxLength: 512
+        position: {type: [string, "null"], maxLength: 4096}
+        limit: {type: integer, minimum: 1, maximum: 500}
+        config: {type: object}
+        connection: {$ref: "#/components/schemas/Connection"}
+    PollPage:
+      type: object
+      required: [events, position, more]
+      properties:
+        events:
+          type: array
+          maxItems: 500
+          items: {$ref: "event.v1alpha.schema.json"}
+        position: {type: [string, "null"], maxLength: 4096}
+        more: {type: boolean}

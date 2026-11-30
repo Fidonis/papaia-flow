@@ -1,0 +1,56 @@
+{
+  "scenario": "failover-no-standby",
+  "started": "2026-11-15T23:41:40.364037+00:00",
+  "finished": "2026-11-15T23:45:51.667574+00:00",
+  "result": {
+    "standby": false,
+    "takeover_s": 10.64,
+    "assignment_resumed_after_kill_s": 11.01,
+    "assignment_resumed_after_restart_s": 0.57,
+    "claim_gap_around_kill_s": 11.02,
+    "netcut": {},
+    "settle_seconds": 2.0,
+    "schedule_ticks": 50,
+    "schedule_duplicate_ticks": 0,
+    "schedule_gaps": [],
+    "runs": 4800,
+    "states": {
+      "succeeded": 4800
+    },
+    "queue_states": {},
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 0,
+    "needs_review": 0,
+    "needs_review_by_reason": {},
+    "claims_released_client_gone": 0,
+    "effects_of_needs_review_steps": 0,
+    "state_formats": {
+      "1": 4800
+    },
+    "schedule_runs": 50
+  },
+  "events": [
+    {
+      "t": 1794786169.495521,
+      "kind": "kill_leader",
+      "target": "control-1",
+      "epoch": 1,
+      "running": 28
+    },
+    {
+      "t": 1794786179.930627,
+      "kind": "restarted",
+      "target": "control-1"
+    },
+    {
+      "t": 1794786180.134869,
+      "kind": "new_leader",
+      "epoch": 2,
+      "holder": "control-1",
+      "seconds": 10.64
+    }
+  ]
+}

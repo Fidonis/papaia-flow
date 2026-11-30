@@ -1,0 +1,9 @@
+# Compose overlay, not a delivery of its own: it adds the http port of the TLS
+# edge and nothing else. The edge answers every request there with a redirect
+# to the https address of the installation. flowctl reads this file next to
+# docker-compose.yml when the installation has an http port (FLOW_HTTP_PORT,
+# 80 next to https port 443).
+services:
+  flow-edge:
+    ports:
+      - "${FLOW_HTTPS_BIND:-0.0.0.0}:${FLOW_HTTP_PORT:-80}:8080"

@@ -1,0 +1,23 @@
+# A document added in the archive becomes a note in the CRM (ADR 0115).
+# The types come from two add-ons whose links were approved: the stand-in
+# archive declares the event, the stand-in CRM the action.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: note-on-document
+  folder: demo
+spec:
+  data_class: internal
+  run_as:
+    mode: service
+    identity: svc-flow-demo
+  triggers:
+    - id: added
+      type: archive_standin/document_added@1
+  steps:
+    - id: note
+      type: crm_standin/add_note@1
+      connection: crm
+      input:
+        customer: c-1
+        text: "Document ${trigger.data.document_id}: ${trigger.data.title}"

@@ -1,0 +1,239 @@
+# Links of add-ons
+
+What another add-on offers to flows (events that start or signal a flow,
+actions a flow can call) is a link. Nothing of a link is usable before a
+second person approved it.
+
+## Declarations
+
+In the stack the one source is the platform catalog of the core (ADR 0136):
+flow-control reads `$PAPAIA_CONFIG_DIR/platform/services.json`
+(`FLOW_PLATFORM_CATALOG`, mounted read-only) and lists every entry that
+declares operations or events as a proposed link. Nothing is copied and
+nothing is configured in Flow; no directory of copied manifests exists.
+
+| In the catalog | In Flow |
+|---|---|
+| entry `paper.archive` | link `paper-archive` (`.` and `_` become `-`), proposed by `catalog:paper-archive` |
+| operation `add_note`, version 1 | block `paper_archive/add_note@1` |
+| event `document.added`, version 1 | trigger `paper_archive/document_added@1` |
+| effect `delete` / `check` | rated as `write` / `read` in release and risk |
+| entry without operations and events, user interfaces, standard operations | nothing |
+
+- A new entry is a proposal within 60 s of the end of the command that
+  rendered the catalog (the file is looked at every 30 s); no restart.
+- An entry that is removed suspends its link: its blocks are no longer
+  offered, `flow link show` names the workflows that use them, and a step
+  that still calls one fails with `FLOW-BLOCK-GONE`. Seven days later the
+  link is retired. An entry that comes back is a new proposal.
+- An entry whose capability changed (operation, schema, effect, data class,
+  audience, identity) is a new proposal. Until it is approved, a step that
+  calls the changed capability fails with `FLOW-CAPABILITY-CHANGED` and
+  nothing is sent; unchanged capabilities of the entry stay usable.
+  Starting or stopping an add-on changes no capability.
+- Rejecting the changed declaration approves nothing: the changed or
+  withdrawn capability stays without a call (`FLOW-CAPABILITY-CHANGED`) and
+  is not offered in the catalogue of blocks, while the link stays `active`
+  for its unchanged capabilities. It is usable again when the add-on
+  declares again what was approved (no decision needed) or when a later
+  declaration is approved. `flow link show` lists under `types` what is
+  usable at present.
+- Migration from copied manifests: a link that was approved from a `flow:`
+  section and is now declared by the catalog under the same name is a new
+  proposal of `catalog:<link>`. Until a person decided on it, none of its
+  actions is called or offered; plan one decision per link when the stack
+  moves to the catalog. Events of such a link are still received against
+  the approved declaration until the decision.
+- An entry that cannot be a link (an id that has no link name or shares one
+  with another entry, a name that collides, a schema that refers outside
+  itself, an operation or event that cannot be named) gives no declaration
+  and leaves one entry `link.invalid` with the reason in the governance
+  chain. It proposes nothing, and it keeps nothing in use: when a link of
+  that name was approved before, **all** its actions fail with
+  `FLOW-CAPABILITY-CHANGED` and are not offered while the catalog declares
+  the link so (the entry then carries `held: true`; `flow link show` and
+  `GET /links/{link}` show the reason as `source_unsound` and no action
+  under `types`). There is nothing to approve in Flow. Repair the source:
+  remove the second add-on that shares the name, or install a version of
+  the add-on whose entry is sound. With the next pass (30 s) the link is
+  usable as approved when the catalog declares the approved state again,
+  or it is a proposal when the declaration is new. Triggers of the link
+  are still received against the approved declaration.
+- A catalog file that is not valid changes nothing: the last valid state
+  stays in use. The same holds for a file that is missing: when flow-control
+  starts before the core has rendered the catalog it logs
+  `platform catalog: no file yet` once and leaves every link as it is until
+  the file is there; no approval is lost by a restart. An empty catalog that
+  is there removes its entries. Flow's own entry is not offered as a block.
+
+Stand-alone (no catalog) a delivery may still bring `flow:` sections (ADR
+0115, docs/providers/links.md): flow-control reads
+`<add-on>/papaia-app.yaml` below `FLOW_ADDON_DIR`. Where both name a link
+the catalog comes first and the section is not read (logged once, outcome
+`link.shadowed`).
+
+```sh
+flow link list
+flow link show archive
+flow link approve archive --digest sha256:... --reason "reviewed the declaration"
+```
+
+`--digest` is the digest `flow link show` printed for the declaration that
+was read; a declaration that changed since is not decided
+(`FLOW-LINK-DECLARATION-CHANGED`).
+
+## Approval at the installation of an add-on
+
+The administrator who installs an add-on can approve its declaration as
+part of the installation (ADR 0122). The installer of the core
+(`papaia-ctl addon install`) renders the catalog, waits until Flow shows the
+proposal, prints what the link may do (events, actions, identity, data
+class, address) and, after the confirmation (`--approve-flow-link` when
+nobody can answer), sends:
+
+```sh
+flow link approve archive --at-install --digest sha256:... \
+  --addon-version 1.4.0 --reason "installed with the add-on"
+```
+
+The call needs `flow-admin` and a person token of the installing
+administrator; it names the digest and the version of the add-on that were
+shown. Flow approves when the policy of the installation allows it:
+
+| Setting | Add-on variable | Meaning |
+|---|---|---|
+| `FLOW_LINK_APPROVE_AT_INSTALL` | `PAPAIA_FLOW_LINK_APPROVE_AT_INSTALL` | "Freigabe bei Installation". `on`: the installation releases what the policy allows; empty or `off` (default, FLO-58): every entry stays a proposal until a person releases it. Refused `on` under `kritis` |
+| `FLOW_LINK_INSTALL_MAX_CLASS` | `PAPAIA_FLOW_LINK_INSTALL_MAX_CLASS` | highest data class (`data_class_max`) of a function that writes or sends the installation releases; default `internal`. Reads and events are released up to the class they declare |
+| `FLOW_LINK_INTERNAL_HOSTS` | `PAPAIA_FLOW_LINK_INTERNAL_HOSTS` | comma-separated service names inside the installation (one label, starting with a letter) a REST action may call and still be approved by one person; empty by default: every REST action leaves. An entry that is not a plain service name refuses the start |
+
+The installation releases per function (ADR 0174, FLO-58-A2). A function
+stays a proposal ("Vorschlag") when it writes or sends and has no data class
+limit or one above the ceiling (`data_class:<name>`), or when it leaves the
+installation (`egress:<name>`: `effect: send`, or a REST address whose host
+is not one of the names in `FLOW_LINK_INTERNAL_HOSTS`: a domain, an IP
+address or a number in any notation, or a name nobody listed); every other
+function and the events are released. The whole entry stays a proposal
+when the profile is `kritis`, the switch is off (`switched_off`) or a person
+suspended the link (`suspended`). The answer names the reasons, what the
+declaration widens against the approved one (`widened`), the functions
+released (`functions`) and those that stay proposals (`kept`). An approval
+is chained as `link.approved_at_install` with digest, version of the add-on,
+person, `functions` and `kept`.
+
+## Release per function
+
+`flow link show` lists each function of the declaration with its state:
+`released` (in force as declared), `requested` (a first person asked to
+release it) or `proposed`. A link with a function still proposed stays
+pending; what is released is usable, an earlier release of a changed
+function stays in force until that function is decided. A decision releases
+named functions only:
+
+```sh
+flow link approve archive --digest sha256:... --reason "read only" \
+  --function find-document
+```
+
+Without `--function` the decision covers every function still proposed. A
+rejection covers the whole pending declaration; what is released stays in
+force. `POST /api/v1/links/{addon}/decision` takes the same choice as
+`functions` (one to 64 distinct names, approvals only); a name the
+declaration does not have or a function already released is refused.
+
+## Four eyes
+
+Who releases follows the four-eyes setting of the platform (ADR 0141,
+E-18): `approvals.four_eyes` in `platform/services.json`, always on under
+`kritis`, off by default elsewhere; Flow keeps no setting of its own. A
+catalog that is configured but not valid yet counts as on.
+
+- **On**: the first person asks (the installer with `install-approval`, or
+  a reviewer with `decision`), the link stays "proposed" with
+  `awaiting: second_person`, and a second, other person releases with
+  `flow link decide`. The person who asked gets `FLOW-LINK-SAME-PERSON`
+  (403), in every role.
+- **Off**: one person releases alone; the chain entry (`link.released` or
+  `link.approved_at_install`) carries `selbstfreigabe: true`.
+- **Always**: a function that writes or sends data from `confidential` up
+  (or names no limit) is released by two persons
+  (`confidential_write:<name>`), whatever the setting says.
+
+A request belongs to the declaration and the functions it was made for: a
+new proposal or a rejection drops it, and a second person releases exactly
+the functions the first one asked for. A second person who names other
+functions asks anew and becomes the first person of those. `flow link show`
+names the person who asked (`release_requested_by`) and the functions
+(`release_requested_functions`).
+
+The page "Einstellungen" of the console shows both settings in force under
+"Freigaben": the four-eyes principle and the release at install, as
+flow-control follows them (`GET /api/v1/admin/settings`, `approvals`). Each
+change of either is a chain entry (`four_eyes.followed`,
+`release_at_install.followed`) with the old and the new value.
+
+An upgrade of the add-on with changed capabilities is a new proposal
+and is checked against the whole policy again; nothing of an earlier
+approval is inherited. An upgrade with the same capabilities has nothing to
+decide. When the add-on is removed its entry leaves the catalog and Flow
+suspends the link (seven days later it is retired).
+
+## Events
+
+flow-ingress listens for signed events on `FLOW_LINK_PORT` (8446). The
+relay `flow-link-in` (profile `flow-links`) is the only way to it: it joins
+the shared network of the platform and the network `flow-link-in`, relays
+bytes and holds no key. Applications post to
+`http://flow-link-in:8446/links/<add-on>/events/<event>`; flow-ingress
+checks signature, age and repetition and asks flow-control for the signing
+secret of the link. The signature covers the message id, the timestamp,
+`<add-on>/<event>` and the body (docs/providers/links.md, "Receive
+events"); an add-on or event nobody knows answers `401` like a wrong
+signature.
+
+```sh
+docker compose --profile flow-links up -d flow-link-in
+flow link secret archive --from-file signing.b64
+```
+
+The listener speaks HTTP; the events are signed, not encrypted. Publish it
+to applications outside the platform network only behind the TLS proxy.
+
+Events that match no approved declaration wait in quarantine:
+
+```sh
+flow link quarantine archive
+flow link replay archive 17
+flow link discard archive 17
+```
+
+`flow_link_events{state}` counts them; the alert
+`FlowLinkEventsQuarantined` fires while one waits.
+
+## Actions: the link bridge
+
+The service `provider-link` (profile `flow-link`) executes the actions of
+one add-on. It has one isolated network and leaves only through flow-egress
+to the hosts of the approved connections of that add-on.
+
+| Setting | Add-on variable | Meaning |
+|---|---|---|
+| `FLOW_LINK_ADDON` | `PAPAIA_FLOW_LINK_ADDON` | name of the add-on; flow-pki-init issues the certificate and the signing secret of the bridge for it |
+| `FLOW_EGRESS_LINK_PROVIDER` | `PAPAIA_FLOW_LINK_PROVIDER` | name of the add-on as a provider (`flow link list`); flow-egress opens the way out under it |
+| `FLOW_LINK_DECLARATION` | `PAPAIA_FLOW_LINK_DIR` | `declaration.json` in that directory, written by `flow link show <add-on> --declaration` |
+| `FLOW_LINK_SERVERS` | `PAPAIA_FLOW_LINK_SERVERS` | `name=https://...,...` for the tool servers the declaration names |
+| `FLOW_LINK_BRIDGES` | `PAPAIA_FLOW_LINK_BRIDGES` | read by flow-control: `<provider>=https://provider-link:8443` |
+| `FLOW_PLATFORM_CATALOG` | fixed (`$PAPAIA_CONFIG_DIR/platform/services.json`) | read by flow-control: the platform catalog, the source of links in the stack; unset stand-alone |
+| `FLOW_ADDON_DIR` | none (stand-alone only) | read by flow-control: directory of a delivery with workflow files, provider manifests and `flow:` sections |
+| `FLOW_INGRESS_URL`, `FLOW_SIGNING_SECRET` | fixed | where the bridge redeems secrets of connections |
+
+```sh
+flow link show archive --declaration > integration/papaia-flow/link/declaration.json
+docker compose --profile flow-link up -d flow-pki-init provider-link
+docker compose up -d flow-control flow-egress
+```
+
+After a changed declaration was approved, write the file again and restart
+the bridge. Under `kritis` every address in `FLOW_LINK_BRIDGES` and
+`FLOW_LINK_SERVERS` must be `https`. The compose file holds one bridge; a
+second add-on with actions needs a copy of the service with its own
+network (open point of ADR 0118).

@@ -1,0 +1,30 @@
+{
+  "body": {
+    "code": "precondition_required",
+    "correlation_id": "<correlation-id>",
+    "detail": "send If-Match",
+    "module_code": "FLOW-ME-SETTINGS-PRECONDITION-REQUIRED",
+    "status": 428
+  },
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json"
+  },
+  "request": {
+    "body": {
+      "channels": [
+        "mail"
+      ],
+      "digest": "daily",
+      "locale": "de",
+      "mute_info": false,
+      "quiet_hours": true
+    },
+    "headers": {
+      "idempotency-key": "golden-put-428"
+    },
+    "method": "PUT",
+    "path": "/api/v1/me/settings/notifications"
+  },
+  "status": 428
+}

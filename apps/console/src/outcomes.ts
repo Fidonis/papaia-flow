@@ -1,0 +1,47 @@
+// The outcomes of an approval in the words of the page (FL-08, FLO-09-A1).
+// The approval block of the editor writes `approve`/`reject`, older
+// definitions `approved`/`rejected`; both spellings mean the same decision.
+// The task page names the decision to take ("Genehmigen"), the run view the
+// decision taken ("genehmigt"). Any other outcome of a definition keeps its
+// value: the definition gives outcomes no title of their own. Only the label
+// changes; the value sent to flow-api and its check stay as they are.
+import type { Language } from "@papaia/kit";
+import { text, type TextKey } from "./i18n";
+
+const APPROVING: ReadonlySet<string> = new Set(["approve", "approved"]);
+const REJECTING: ReadonlySet<string> = new Set(["reject", "rejected"]);
+
+/** The outcome approves (either spelling). */
+export function isApproving(outcome: string): boolean {
+  return APPROVING.has(outcome);
+}
+
+/** The outcome rejects (either spelling); a rejection needs a comment. */
+export function isRejecting(outcome: string): boolean {
+  return REJECTING.has(outcome);
+}
+
+function label(lang: Language, outcome: string, approve: TextKey, reject: TextKey): string {
+  if (isApproving(outcome)) {
+    return text(lang, approve);
+  }
+  if (isRejecting(outcome)) {
+    return text(lang, reject);
+  }
+  return outcome;
+}
+
+/** The button of an outcome on the task page: "Genehmigen", "Ablehnen" or the value. */
+export function outcomeAction(lang: Language, outcome: string): string {
+  return label(lang, outcome, "approval.approve", "approval.reject");
+}
+
+/** A decision taken, in the run view: "genehmigt", "abgelehnt" or the value. */
+export function outcomeState(lang: Language, outcome: string): string {
+  return label(lang, outcome, "run.decision.approved", "run.decision.rejected");
+}
+
+/** The primary action of the task page: the approving outcome, else the first; null for none. */
+export function primaryOutcome(outcomes: readonly string[]): string | null {
+  return outcomes.find(isApproving) ?? outcomes[0] ?? null;
+}

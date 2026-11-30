@@ -1,0 +1,7 @@
+{
+  "name": "prod",
+  "values": {},
+  "connections": {
+    "files": {"contract": "files@1", "endpoint": "provider-files"}
+  }
+}

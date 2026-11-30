@@ -1,0 +1,126 @@
+{
+  "measured_at": "2026-11-16T11:24:35Z",
+  "host": {
+    "machine": "arm64",
+    "system": "macOS-26.3-arm64-arm-64bit"
+  },
+  "parameters": {
+    "items": 2500,
+    "every": 100
+  },
+  "decisions": 2501,
+  "recorded_steps": 2500,
+  "total_planning_s": 5.719,
+  "last_decision_s": 0.002073,
+  "worst_decision_s": 0.003348,
+  "samples": [
+    {
+      "history": 0,
+      "seconds": 0.002645
+    },
+    {
+      "history": 100,
+      "seconds": 0.001697
+    },
+    {
+      "history": 200,
+      "seconds": 0.001694
+    },
+    {
+      "history": 300,
+      "seconds": 0.001786
+    },
+    {
+      "history": 400,
+      "seconds": 0.001876
+    },
+    {
+      "history": 500,
+      "seconds": 0.001932
+    },
+    {
+      "history": 600,
+      "seconds": 0.001879
+    },
+    {
+      "history": 700,
+      "seconds": 0.002256
+    },
+    {
+      "history": 800,
+      "seconds": 0.001944
+    },
+    {
+      "history": 900,
+      "seconds": 0.002011
+    },
+    {
+      "history": 1000,
+      "seconds": 0.002354
+    },
+    {
+      "history": 1100,
+      "seconds": 0.002326
+    },
+    {
+      "history": 1200,
+      "seconds": 0.002123
+    },
+    {
+      "history": 1300,
+      "seconds": 0.002511
+    },
+    {
+      "history": 1400,
+      "seconds": 0.002274
+    },
+    {
+      "history": 1500,
+      "seconds": 0.0023
+    },
+    {
+      "history": 1600,
+      "seconds": 0.002303
+    },
+    {
+      "history": 1700,
+      "seconds": 0.002574
+    },
+    {
+      "history": 1800,
+      "seconds": 0.002616
+    },
+    {
+      "history": 1900,
+      "seconds": 0.002686
+    },
+    {
+      "history": 2000,
+      "seconds": 0.002597
+    },
+    {
+      "history": 2100,
+      "seconds": 0.002674
+    },
+    {
+      "history": 2200,
+      "seconds": 0.002632
+    },
+    {
+      "history": 2300,
+      "seconds": 0.003012
+    },
+    {
+      "history": 2400,
+      "seconds": 0.002709
+    },
+    {
+      "history": 2500,
+      "seconds": 0.002073
+    },
+    {
+      "history": 2500,
+      "seconds": 0.002073
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "note": "attempt mark written, worker dies before the call: needs_review, never retried (ADR 0006)",
+    "steps": [{"id": "a", "repeatability": "at_most_once"}],
+    "events": ["claim", "mark", "worker_crash", "lease_expiry", "claim", "mark", "call_ok"]
+  },
+  {
+    "note": "refused connection is not_sent and retried; one effect in total (ADR 0006)",
+    "steps": [{"id": "a", "repeatability": "at_most_once"}],
+    "events": ["claim", "mark", "call_refused", "report", "claim", "mark", "call_ok", "report"]
+  },
+  {
+    "note": "frozen worker reports after lease expiry and a second attempt: fenced (AR-14)",
+    "steps": [{"id": "a", "repeatability": "idempotent"}],
+    "events": ["claim", "mark", "call_ok", "lease_expiry", "claim", "mark", "call_ok", "report", "report"]
+  },
+  {
+    "note": "kill switch during a call, outage of flow-control, resume (AR-22, F2)",
+    "steps": [{"id": "a"}, {"id": "w", "wait": "signal"}],
+    "events": ["claim", "mark", "kill_on", "control_down", "call_ok", "control_up", "kill_off", "report", "claim", "signal"]
+  },
+  {
+    "note": "cancel while waiting compensates the finished step (AR-17)",
+    "steps": [{"id": "a", "compensation": true}, {"id": "w", "wait": "approval"}],
+    "events": ["claim", "mark", "call_ok", "report", "claim", "cancel", "compensate_ok"]
+  }
+]

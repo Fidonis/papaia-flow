@@ -1,0 +1,60 @@
+# S3: a form posts and gets its reference number (ADR 0121). The terminal
+# of a production hall posts a fault report as a signed webhook. The run
+# stores the report once and answers the terminal with the reference number
+# of the report while the terminal waits. A report without machine or text
+# gets 422 with a short reason. When the database is slow the terminal gets
+# the fallback 202 after the wait and the report is stored all the same.
+# Answers computed by a run are on under the security profile standard and
+# off under kritis (FLOW_ANSWER_COMPUTED); while off the terminal always
+# gets the fallback. The answer carries only internal data: the reference and a
+# status, never the text of the report. The release takes the answer only
+# when the connection maintenance-db is classified internal or lower.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: fault-report-intake
+  folder: production
+  title: Fault reports from hall terminals
+  description: Store a fault report posted by a terminal and answer with its reference number
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-production}
+  triggers:
+    - id: terminal
+      type: webhook/receive@1
+      config: {path: hall-fault-reports, profile: standard}
+      answer:
+        mode: step
+        timeout_s: 8
+        data_class: internal
+        fallback: {status: 202, body: {status: received}}
+  steps:
+    - id: check
+      type: switch@1
+      cases:
+        - when: "${!('machine' in trigger.data.body) || !('text' in trigger.data.body)}"
+          steps:
+            - id: refuse
+              type: answer@1
+              status: 422
+              body: {status: incomplete, missing: machine and text are required}
+            - {id: stop, type: end@1, outcome: skipped}
+    - id: store
+      type: sql/execute@1
+      connection: maintenance-db
+      idempotency_key: "fault-report-${trigger.id}"
+      input:
+        statement: >-
+          INSERT INTO fault_reports (event_id, machine, text) VALUES (:event, :machine, :text)
+          ON CONFLICT (event_id) DO UPDATE SET event_id = EXCLUDED.event_id RETURNING ref
+        params:
+          event: "${trigger.id}"
+          machine: "${trigger.data.body.machine}"
+          text: "${trigger.data.body.text}"
+    - id: reply
+      type: answer@1
+      status: 201
+      headers: {content-language: en}
+      body:
+        status: recorded
+        reference: "${steps.store.output.rows[0].ref}"

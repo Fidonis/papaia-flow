@@ -1,0 +1,41 @@
+name: @@NAME@@-provider
+version: 0.1.0
+addon_repo: @@DIST@@
+requires:
+  # 4: `requires.addons`; papaia-flow creates the provider network (ADR 0101).
+  addon_api: 4
+  addons: [papaia-flow]
+papaia_compat: ">=1.3.0"
+description: "@@TITLE@@: a provider for papaia Flow"
+
+components:
+  - id: @@NAME@@-provider
+    name: "@@TITLE@@ (provider for papaia Flow)"
+    role: primary
+    # Your own image; for the catalogue it is not a Fidonis component.
+    kind: upstream
+    image_var: PROVIDER_@@ENV@@_IMAGE
+    version: "0.1.0"
+    source: @@SOURCE@@
+
+env_prompts:
+  PROVIDER_@@ENV@@_PKI_DIR:
+    label: "Provider certificate directory"
+    hint: "Directory with provider.pem, provider.key and worker-ca.pem from `flow-pki issue provider @@NAME@@`"
+    type: text
+
+  PROVIDER_@@ENV@@_EGRESS_PROXY:
+    label: "Egress proxy of the provider"
+    hint: "http://<.10 of the provider subnet>:3128 as printed by flow-provider-networks; empty without egress"
+    type: text
+
+install_notes: |
+  Before the first start, the operator of papaia Flow runs
+  `flow-provider-networks --provider @@NAME@@=<subnet>` (ADR 0101) and starts
+  papaia-flow again; it creates the network ${PAPAIA_PROJECT}-flow-p-@@NAME@@
+  that this add-on joins, and `flow-doctor` then checks it.
+  Flow lists the provider from integration/flow/providers/@@NAME@@.yaml as
+  `proposed`; a flow-admin registers it and a second person approves it
+  before it becomes active. Register it with its publisher (the image
+  repository and the public key that signs the image, ADR 0100), so that a
+  new image of the same capabilities needs one administrator only.

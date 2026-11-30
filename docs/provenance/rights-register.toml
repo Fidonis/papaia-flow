@@ -1,0 +1,27 @@
+# Rights register (OS-85), read by scripts/check_commits.py (C4-02).
+#
+# Every person with write access is listed with the address used for commits
+# and the confirmation that the rights grant to Fidonis GmbH is in place (OS-80).
+# No clean-room declaration is required (ADR 0037).
+#
+# Entries are added by the management of Fidonis GmbH only.
+
+allowed_domains = ["fidonis.de"]
+
+# [[person]]
+# name = "Jane Doe"
+# email = "jane.doe@fidonis.de"
+# rights_grant = true
+
+[[person]]
+name = "Sebastian Wilhelm"
+email = "sebastian.wilhelm@fidonis.de"
+# Rights chain towards Fidonis GmbH confirmed by the client (ENTSCHEIDUNGEN A2).
+rights_grant = true
+
+[[person]]
+name = "Marko Boehm"
+email = "marko.boehm@fidonis.de"
+# Management of Fidonis GmbH; the rights grant to Fidonis GmbH is in place
+# (entry approved by the management, 2026-11-30).
+rights_grant = true

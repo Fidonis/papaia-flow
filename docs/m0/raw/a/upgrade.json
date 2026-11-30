@@ -1,0 +1,64 @@
+{
+  "scenario": "upgrade",
+  "started": "2026-11-15T23:45:52.023237+00:00",
+  "finished": "2026-11-15T23:51:03.059514+00:00",
+  "result": {
+    "interruption_max_claim_gap_s": 5.31,
+    "settle_seconds": 5.0,
+    "runs": 3300,
+    "states": {
+      "succeeded": 3300
+    },
+    "queue_states": {},
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 0,
+    "needs_review": 0,
+    "needs_review_by_reason": {},
+    "claims_released_client_gone": 13,
+    "effects_of_needs_review_steps": 0,
+    "state_formats": {
+      "2": 2986,
+      "1": 314
+    },
+    "waiting_runs_from_v1": 300
+  },
+  "events": [
+    {
+      "t": 1794786387.9456372,
+      "kind": "replace_standby_with_v2",
+      "target": "control-1"
+    },
+    {
+      "t": 1794786393.999597,
+      "kind": "stop_v1_leader",
+      "target": "control-2",
+      "epoch": 1
+    },
+    {
+      "t": 1794786399.3102798,
+      "kind": "v2_leader",
+      "holder": "control-1",
+      "seconds": 5.31
+    },
+    {
+      "t": 1794786420.252779,
+      "kind": "worker_replaced",
+      "target": "worker-1",
+      "seconds": 0.9
+    },
+    {
+      "t": 1794786442.234252,
+      "kind": "worker_replaced",
+      "target": "worker-2",
+      "seconds": 2.0
+    },
+    {
+      "t": 1794786463.0691688,
+      "kind": "old_leader_back_as_v2",
+      "target": "control-2"
+    }
+  ]
+}

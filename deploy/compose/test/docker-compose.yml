@@ -1,0 +1,23 @@
+# papaia Flow — throw-away PostgreSQL for the database tests of the execution
+# layer. No volume: every start is empty. The port binds to 127.0.0.1 only;
+# the password comes from the untracked .env written by make-env.sh.
+name: papaia-flow-test
+
+services:
+  flow-test-db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: flow_test
+      POSTGRES_USER: flow_test
+      POSTGRES_PASSWORD: ${FLOW_TEST_DB_PASSWORD:?run deploy/compose/test/make-env.sh}
+    ports:
+      - "127.0.0.1:${FLOW_TEST_DB_PORT:-55433}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flow_test -d flow_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    labels:
+      de.fidonis.module: papaia-flow-test

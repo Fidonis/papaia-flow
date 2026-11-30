@@ -1,0 +1,4 @@
+{
+  "form": { "repeat": "weekdays", "time": "08:00", "timezone": "Europe/Berlin" },
+  "config": { "cron": "0 8 * * 1-5", "timezone": "Europe/Berlin" }
+}

@@ -1,0 +1,39 @@
+# Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
+# `gallery` describes it; `spec` becomes the draft with the name, folder,
+# title and service account the author gives. Roles are placeholders.
+gallery:
+  title: {de: Antrag mit Freigabe und Ablage, en: Request with approval and filing}
+  description:
+    de: >-
+      Ein Formular nimmt den Antrag auf, eine Person der Gruppe entscheidet,
+      und der entschiedene Antrag wird als Datei des Laufs abgelegt.
+    en: >-
+      A form takes the request, a person of the group decides, and the decided
+      request is filed as a file of the run.
+spec:
+  data_class: internal
+  triggers:
+    - id: request
+      type: form@1
+      title: Antrag
+      input_schema:
+        type: object
+        additionalProperties: false
+        required: [subject, text]
+        properties:
+          subject: {type: string, minLength: 1, maxLength: 200, title: Betreff}
+          text: {type: string, minLength: 1, maxLength: 2000, title: Begründung}
+  steps:
+    - id: decide
+      type: approval@1
+      title: "Antrag: ${trigger.data.subject}"
+      assignees: {roles: [flow-reviewer]}
+      outcomes: [approve, reject]
+    - id: file
+      type: artifact.put@1
+      name: antrag.txt
+      content: "${trigger.data.subject}: ${steps.decide.output.decision}"
+    - id: tell
+      type: notify@1
+      to: {roles: [flow-reviewer]}
+      text: "Antrag ${trigger.data.subject} entschieden: ${steps.decide.output.decision}"

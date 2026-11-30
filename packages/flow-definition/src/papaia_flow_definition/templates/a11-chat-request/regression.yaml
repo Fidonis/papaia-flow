@@ -1,0 +1,48 @@
+# Steps of the service section carry the block in their path (`file/...`).
+format: flow.regression/1
+cases:
+  - name: a request within budget is approved and filed under the service identity
+    trigger: chat
+    event:
+      id: chat-0001
+      data: {item: Laptop docking station, amount: 189.0, reason: Second workplace}
+    results:
+      budget: {output: {content: [], structured: {available: 2500.0, cost_center: "4711"}}}
+      approve: {output: {decision: approved, decided_by: [p-4], form: {note: ""}}}
+      order: {output: {content: [], structured: {request_no: PR-1001}}}
+      tell: {output: {}}
+    expect:
+      steps: [budget, file/approve, file/order, file/tell]
+      outcome: succeeded
+  - name: a rejected request is not filed and the team is told
+    trigger: chat
+    event:
+      id: chat-0002
+      data: {item: Standing desk, amount: 640.0, reason: Back pain}
+    results:
+      budget: {output: {content: [], structured: {available: 2500.0, cost_center: "4711"}}}
+      approve: {output: {decision: rejected, decided_by: [p-4], form: {note: Please use the framework contract}}}
+      tell: {output: {}}
+    expect:
+      steps: [budget, file/approve, file/tell]
+      outcome: succeeded
+  - name: a request above the budget fails in the caller section and never waits
+    trigger: chat
+    event:
+      id: chat-0003
+      data: {item: Server rack, amount: 9800.0, reason: Lab}
+    results:
+      budget: {output: {content: [], structured: {available: 2500.0, cost_center: "4711"}}}
+    expect:
+      steps: [budget]
+      outcome: failed
+  - name: a person without access to the budget gets no request filed
+    trigger: chat
+    event:
+      id: chat-0004
+      data: {item: Monitor, amount: 220.0, reason: Replacement}
+    results:
+      budget: {status: failed, error: {class: forbidden, detail: no budget for this person}}
+    expect:
+      steps: [budget]
+      outcome: failed

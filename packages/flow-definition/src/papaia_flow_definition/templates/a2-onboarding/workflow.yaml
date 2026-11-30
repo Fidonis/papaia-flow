@@ -1,0 +1,123 @@
+# A2 (FA-03, AR-17): onboarding of a new employee. A form starts the run.
+# HR record, account, then badge and laptop in parallel; payroll waits for
+# the signed contract. A failure, or a withdrawn contract, undoes what was
+# done, newest first.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: employee-onboarding
+  folder: hr
+  title: "Onboarding of a new employee"
+  description: "A2: form, account, badge and laptop in parallel, signed contract, payroll; compensated in reverse order."
+spec:
+  data_class: employee
+  compliance:
+    purpose: "Set up the employment of a new employee"
+    legal_basis: contract
+    data_subjects: [employees]
+    purpose_category: hr.onboarding
+    retention: {class: default}
+  run_as: {mode: service, identity: svc-flow-hr}
+  concurrency: {key: "${trigger.data.personnel_no}", max: 1, on_conflict: reject}
+  triggers:
+    - id: hire
+      type: form@1
+      title: "New employee"
+      input_schema:
+        type: object
+        required: [personnel_no, given_name, family_name, start_date, department, laptop]
+        additionalProperties: false
+        properties:
+          personnel_no: {type: string, pattern: "^[0-9]{4,8}$"}
+          given_name: {type: string, minLength: 1, maxLength: 100}
+          family_name: {type: string, minLength: 1, maxLength: 100}
+          start_date: {type: string, format: date}
+          department: {type: string, minLength: 1, maxLength: 60}
+          laptop: {type: boolean}
+  steps:
+    - id: record
+      type: hr/create_employee@1
+      connection: hr-system
+      idempotency_key: "record-${trigger.data.personnel_no}"
+      input:
+        personnel_no: "${trigger.data.personnel_no}"
+        given_name: "${trigger.data.given_name}"
+        family_name: "${trigger.data.family_name}"
+        start_date: "${trigger.data.start_date}"
+        department: "${trigger.data.department}"
+      compensate:
+        - id: drop_record
+          type: hr/delete_employee@1
+          connection: hr-system
+          input: {employee_id: "${steps.record.output.employee_id}"}
+    - id: account
+      type: iam/create_account@1
+      connection: directory
+      idempotency_key: "account-${trigger.data.personnel_no}"
+      input:
+        employee_id: "${steps.record.output.employee_id}"
+        given_name: "${trigger.data.given_name}"
+        family_name: "${trigger.data.family_name}"
+        enabled_from: "${trigger.data.start_date}"
+      compensate:
+        - id: disable_account
+          type: iam/disable_account@1
+          connection: directory
+          input: {account_id: "${steps.account.output.account_id}"}
+    - id: provision
+      type: parallel@1
+      join: all
+      branches:
+        - id: building
+          steps:
+            - id: badge
+              type: facilities/issue_badge@1
+              connection: facilities
+              idempotency_key: "badge-${trigger.data.personnel_no}"
+              input:
+                employee_id: "${steps.record.output.employee_id}"
+                valid_from: "${trigger.data.start_date}"
+              compensate:
+                - id: revoke_badge
+                  type: facilities/revoke_badge@1
+                  connection: facilities
+                  input: {badge_id: "${steps.badge.output.badge_id}"}
+        - id: equipment
+          steps:
+            - id: laptop
+              type: assets/order_equipment@1
+              when: "${trigger.data.laptop}"
+              connection: asset-management
+              idempotency_key: "laptop-${trigger.data.personnel_no}"
+              input:
+                employee_id: "${steps.record.output.employee_id}"
+                item: laptop
+                deliver_by: "${trigger.data.start_date}"
+              compensate:
+                - id: cancel_order
+                  type: assets/cancel_order@1
+                  connection: asset-management
+                  input: {order_id: "${steps.laptop.output.order_id}"}
+    # The contract system sends the signal with {status: signed | withdrawn}.
+    # Without a signed contract within 30 days the step fails with class
+    # timeout and the onboarding is compensated (ADR 0107).
+    - id: contract
+      type: wait_signal@1
+      signal: contract-signed
+      correlation: "${trigger.data.personnel_no}"
+      timeout: 30d
+    - id: withdrawn
+      type: end@1
+      when: "${steps.contract.output.status != 'signed'}"
+      outcome: failed
+    - id: payroll
+      type: payroll/register@1
+      connection: payroll
+      idempotency_key: "payroll-${trigger.data.personnel_no}"
+      input:
+        employee_id: "${steps.record.output.employee_id}"
+        start_date: "${trigger.data.start_date}"
+    - id: welcome
+      type: notify@1
+      to: {groups: [hr-onboarding]}
+      text: "Onboarding of ${trigger.data.given_name} ${trigger.data.family_name} done, account ${steps.account.output.account_id}."

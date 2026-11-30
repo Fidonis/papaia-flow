@@ -1,0 +1,75 @@
+# S2: a document added in the archive becomes a note in the CRM. Trigger and
+# steps are types of links of add-ons (ADR 0115): the archive declares the
+# event `document.added`, the CRM declares the actions `find_customer` and
+# `add_note`; both links are approved by a second person before this
+# definition plans. Event data is untrusted: the correspondent of the
+# document (its title when the archive names none) is used to look the
+# customer up and never becomes part of a message; the note carries the
+# document's number and the link the archive's event schema allows. A
+# document that fits no single customer is handed to a role the installation
+# sets. A run that fails starts the handler of template S1.
+#
+# Identities (ADR 0123): an event starts the run, so it runs as a service
+# identity and never as a person, the owner of the document included. The
+# event carries the metadata, so nothing is read in the archive. The lookup
+# forwards the run's token to the CRM (an action as the person, here the
+# service identity, which the installation lists for the CRM's audience);
+# the note is written with the CRM's key from the connection `crm`.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: archive-note-in-crm
+  folder: office
+  title: "Document in the archive, note in the CRM"
+  description: "Add a note to the customer a newly archived document belongs to."
+spec:
+  data_class: personal
+  compliance:
+    purpose: Keep the customer record complete
+    legal_basis: contract
+    data_subjects: [customers]
+    retention: {class: default}
+  run_as: {mode: service, identity: svc-flow-events}
+  concurrency: {key: "${string(trigger.data.document_id)}", max: 1, on_conflict: reject}
+  on_failure: {workflow: failure-notice}
+  settings:
+    clerk_role:
+      type: role
+      title: {de: "Rolle für nicht zuordenbare Dokumente", en: "Role for documents without a customer"}
+      default: office-clerks
+    note_prefix:
+      type: string
+      title: {de: "Beginn der Notiz", en: "Start of the note"}
+      default: "Archive"
+  triggers:
+    - id: added
+      type: paperless/document_added@1
+  steps:
+    - id: customer
+      type: crm/find_customer@1
+      connection: crm
+      input:
+        q: "${trigger.data.correspondent != '' ? trigger.data.correspondent : trigger.data.title}"
+        limit: 2
+    - id: match
+      type: switch@1
+      cases:
+        - when: "${steps.customer.output.count != 1}"
+          steps:
+            - id: ask
+              type: notify@1
+              to: {roles: ["${settings.clerk_role}"]}
+              urgency: action
+              text: >-
+                Document ${string(trigger.data.document_id)} in the archive fits
+                ${string(steps.customer.output.count)} customers. Please add the note by hand.
+            - {id: unmatched, type: end@1, outcome: skipped}
+    - id: note
+      type: crm/add_note@1
+      connection: crm
+      idempotency_key: "${trigger.id}"
+      input:
+        customer: "${steps.customer.output.customer_id}"
+        text: >-
+          ${settings.note_prefix}: document ${string(trigger.data.document_id)} was added to the
+          archive.${trigger.data.link == '' ? '' : ' ' + trigger.data.link}

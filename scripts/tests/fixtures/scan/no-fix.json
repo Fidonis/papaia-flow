@@ -1,0 +1,52 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "/out/papaia-flow.amd64",
+  "ArtifactType": "container_image",
+  "Results": [
+    {
+      "Target": "seed (debian 13.7)",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Packages": [
+        {"Name": "libseed1", "Version": "1.0-1"},
+        {"Name": "libother1", "Version": "3.2-1"}
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-990011",
+          "PkgID": "libseed1@1.0-1",
+          "PkgName": "libseed1",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/libseed1@1.0-1?arch=amd64&distro=debian-13.7"},
+          "InstalledVersion": "1.0-1",
+          "Status": "affected",
+          "Severity": "CRITICAL",
+          "Title": "SEEDED-TITLE-TEXT",
+          "Description": "SEEDED-DESCRIPTION-TEXT"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-990012",
+          "PkgID": "libother1@3.2-1",
+          "PkgName": "libother1",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/libother1@3.2-1?arch=amd64&distro=debian-13.7"},
+          "InstalledVersion": "3.2-1",
+          "FixedVersion": "",
+          "Status": "will_not_fix",
+          "Severity": "HIGH",
+          "Title": "SEEDED-TITLE-TEXT",
+          "Description": "SEEDED-DESCRIPTION-TEXT"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-990013",
+          "PkgID": "libother1@3.2-1",
+          "PkgName": "libother1",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/libother1@3.2-1?arch=amd64&distro=debian-13.7"},
+          "InstalledVersion": "3.2-1",
+          "Status": "affected",
+          "Severity": "LOW",
+          "Title": "SEEDED-TITLE-TEXT",
+          "Description": "SEEDED-DESCRIPTION-TEXT"
+        }
+      ]
+    }
+  ]
+}

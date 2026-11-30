@@ -1,0 +1,28 @@
+{
+ "platform": "macOS-26.3-arm64-arm-64bit",
+ "summary": {
+  "cel-expr-python": {
+   "total": 84,
+   "passed": 84,
+   "failed": []
+  },
+  "common-expression-language": {
+   "total": 84,
+   "passed": 82,
+   "failed": [
+    "size-string-unicode",
+    "string-of-bool"
+   ]
+  },
+  "cel-python": {
+   "total": 84,
+   "passed": 80,
+   "failed": [
+    "index-negative",
+    "has-absent-parent",
+    "has-non-select",
+    "string-of-bool"
+   ]
+  }
+ }
+}

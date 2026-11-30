@@ -1,0 +1,34 @@
+# Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
+# `gallery` describes it; `spec` becomes the draft with the name, folder,
+# title and service account the author gives. Roles are placeholders.
+gallery:
+  title: {de: Rechnungseingang prüfen, en: Check an incoming invoice}
+  description:
+    de: >-
+      Eine eingegangene Rechnung wird erfasst, die Buchhaltung prüft sie und
+      gibt sie frei oder lehnt sie ab.
+    en: An incoming invoice is entered, accounting checks it and approves or rejects it.
+spec:
+  data_class: confidential
+  triggers:
+    - id: invoice
+      type: form@1
+      title: Rechnungseingang
+      input_schema:
+        type: object
+        additionalProperties: false
+        required: [invoice_no, supplier, amount]
+        properties:
+          invoice_no: {type: string, minLength: 1, maxLength: 40, title: Rechnungsnummer}
+          supplier: {type: string, minLength: 1, maxLength: 200, title: Lieferant}
+          amount: {type: number, exclusiveMinimum: 0, title: Betrag}
+  steps:
+    - id: check
+      type: approval@1
+      title: "Rechnung ${trigger.data.invoice_no} von ${trigger.data.supplier}"
+      assignees: {groups: [accounting]}
+      outcomes: [approve, reject]
+    - id: tell
+      type: notify@1
+      to: {groups: [accounting]}
+      text: "Rechnung ${trigger.data.invoice_no}: ${steps.check.output.decision}"

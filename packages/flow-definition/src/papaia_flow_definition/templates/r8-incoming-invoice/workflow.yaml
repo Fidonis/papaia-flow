@@ -1,0 +1,134 @@
+# R8: an incoming invoice. A new PDF on the invoice share is imported into
+# the document archive, which returns its text. A language model extracts
+# the fields, a validation step checks them, the invoice is matched against
+# its purchase order and booked in the ERP. A deviation from the order goes
+# to accounting for approval. The PDF is moved to `processed` at the end; if
+# that fails, the booking is reversed (AR-17).
+# Shipped: the `files` trigger and `files/move_file@1`. The shipped `files`
+# event carries the path but not the content, so the text comes from the
+# archive. Archive and ERP are provider types with placeholder connections.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: incoming-invoice
+  folder: accounting
+  title: "Incoming invoice"
+  description: "Extract, match against the purchase order, approve deviations and book incoming invoices."
+spec:
+  data_class: confidential
+  compliance:
+    purpose: "Check and book supplier invoices."
+    legal_basis: legal_obligation
+    legal_reference: "§ 257 HGB, § 147 AO"
+    data_subjects: [suppliers]
+    retention: {class: buchungsbeleg}
+    ai_act: minimal
+  run_as: {mode: service, identity: svc-flow-accounting}
+  timeout: 10bd
+  concurrency: {key: "${trigger.data.path}", max: 1, on_conflict: queue}
+  triggers:
+    - id: new-file
+      type: files/new_file@1
+      connection: invoice-share
+      config: {directory: incoming, pattern: "*.pdf", settle_s: 30}
+      when: "${trigger.data.size > 0}"
+  steps:
+    - id: import
+      type: archive/import_file@1
+      connection: document-archive
+      idempotency_key: "${trigger.id}"
+      input: {share: invoice-share, path: "${trigger.data.path}", document_type: invoice}
+    - id: extract
+      type: llm@1
+      model: "${env.default_model}"
+      system: "Extract the invoice. Answer only in the schema; leave unknown fields empty."
+      input: {text: "${steps.import.output.text}"}
+      output_schema:
+        type: object
+        required: [supplier_number, invoice_number, order_number, net, currency]
+        properties:
+          supplier_number: {type: string}
+          invoice_number: {type: string}
+          order_number: {type: string}
+          net: {type: number}
+          currency: {type: string}
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: check
+      type: try@1
+      steps:
+        - id: gate
+          type: validate@1
+          input:
+            supplier_number: "${steps.extract.output.supplier_number}"
+            invoice_number: "${steps.extract.output.invoice_number}"
+            order_number: "${steps.extract.output.order_number}"
+            net: "${steps.extract.output.net}"
+            currency: "${steps.extract.output.currency}"
+          schema:
+            type: object
+            required: [supplier_number, invoice_number, order_number, net, currency]
+            properties:
+              supplier_number: {type: string, pattern: "^S[0-9]{5}$"}
+              invoice_number: {type: string, minLength: 1, maxLength: 40}
+              order_number: {type: string, pattern: "^PO-[0-9]{1,10}$"}
+              net: {type: number, exclusiveMinimum: 0}
+              currency: {const: EUR}
+          on_reject: fail
+      catch:
+        - {id: unreadable, type: notify@1, to: {groups: [accounts-payable]},
+           text: "Invoice ${trigger.data.path} could not be read; archive document ${steps.import.output.document_id}."}
+        - {id: stop, type: end@1, outcome: skipped}
+    - id: order
+      type: erp/get_purchase_order@1
+      connection: erp-main
+      input: {order_number: "${steps.gate.output.value.order_number}"}
+    - id: match
+      type: switch@1
+      cases:
+        - when: >-
+            ${steps.order.output.supplier_number != steps.gate.output.value.supplier_number
+            || steps.gate.output.value.net > steps.order.output.open_net * 1.02}
+          steps:
+            - id: deviation
+              type: approval@1
+              title: "Invoice ${steps.gate.output.value.invoice_number} deviates from ${steps.gate.output.value.order_number}"
+              assignees: {groups: [accounting-lead]}
+              outcomes: [approved, rejected]
+              escalation:
+                - {after: 1bd, remind: assignees}
+                - {after: 2bd, add: {groups: [finance-lead]}}
+                - {after: 5bd, then: reject}
+            - id: refuse
+              type: switch@1
+              cases:
+                - when: "${steps.deviation.output.decision != 'approved'}"
+                  steps:
+                    - id: dispute
+                      type: archive/add_tag@1
+                      connection: document-archive
+                      idempotency_key: "${trigger.id}"
+                      input: {document_id: "${steps.import.output.document_id}", tag: disputed}
+                    - {id: stop-disputed, type: end@1, outcome: skipped}
+    - id: book
+      type: erp/book_invoice@1
+      connection: erp-main
+      idempotency_key: "${trigger.id}"
+      input:
+        supplier: "${steps.gate.output.value.supplier_number}"
+        invoice: "${steps.gate.output.value.invoice_number}"
+        order: "${steps.gate.output.value.order_number}"
+        net: "${steps.gate.output.value.net}"
+        document: "${steps.import.output.document_id}"
+      compensate:
+        - id: reverse
+          type: erp/reverse_invoice@1
+          connection: erp-main
+          idempotency_key: "${trigger.id}-reverse"
+          input: {booking_id: "${steps.book.output.booking_id}"}
+    - id: file
+      type: files/move_file@1
+      connection: invoice-share
+      idempotency_key: "${trigger.id}"
+      input:
+        from: "${trigger.data.path}"
+        to: "processed/${steps.gate.output.value.supplier_number}-${steps.gate.output.value.invoice_number}.pdf"

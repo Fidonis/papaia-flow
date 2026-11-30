@@ -1,0 +1,103 @@
+# R7: onboarding of a new employee. When HR records a hire, the account and
+# the equipment are prepared, privileged access is granted only after IT
+# security approves it, the team is told the day before the start and HR
+# gets the status back. If a later step fails, the account is disabled and
+# the equipment request is cancelled again (AR-17). HR system, directory and
+# asset management are not shipped with Flow: their steps are provider types
+# with placeholder connections. No language model sees the employee data.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: employee-onboarding
+  folder: hr
+  title: "Onboarding of a new employee"
+  description: "Prepare account and equipment, approve privileged access and tell the team."
+spec:
+  data_class: employee
+  compliance:
+    purpose: "Prepare the workplace and the accounts of a new employee."
+    legal_basis: contract
+    data_subjects: [employees]
+    retention: {class: default}
+    purpose_category: onboarding
+  run_as: {mode: service, identity: svc-flow-onboarding}
+  concurrency: {key: "${trigger.data.employee_id}", max: 1, on_conflict: queue}
+  triggers:
+    - id: hired
+      type: hr/employee_hired@1
+      connection: hr-main
+      when: "${trigger.data.contract_signed == true}"
+  steps:
+    - id: prepare
+      type: parallel@1
+      join: all
+      branches:
+        - id: identity
+          steps:
+            - id: account
+              type: directory/create_user@1
+              connection: directory-main
+              idempotency_key: "${trigger.id}"
+              input:
+                employee_id: "${trigger.data.employee_id}"
+                department: "${trigger.data.department}"
+                start_date: "${trigger.data.start_date}"
+              compensate:
+                - id: disable
+                  type: directory/disable_user@1
+                  connection: directory-main
+                  idempotency_key: "${trigger.id}-disable"
+                  input: {user_id: "${steps.account.output.user_id}"}
+        - id: workplace
+          steps:
+            - id: equipment
+              type: assets/request@1
+              connection: asset-management
+              idempotency_key: "${trigger.id}"
+              input:
+                employee_id: "${trigger.data.employee_id}"
+                kit: "${trigger.data.equipment_kit}"
+              compensate:
+                - id: withdraw
+                  type: assets/cancel_request@1
+                  connection: asset-management
+                  idempotency_key: "${trigger.id}-withdraw"
+                  input: {request_id: "${steps.equipment.output.request_id}"}
+    - id: privileged
+      type: switch@1
+      cases:
+        - when: "${trigger.data.privileged_access == true}"
+          steps:
+            - id: security
+              type: approval@1
+              title: "Privileged access for new employee ${trigger.data.employee_id}"
+              assignees: {groups: [it-security]}
+              outcomes: [approved, rejected]
+              escalation:
+                - {after: 1bd, remind: assignees}
+                - {after: 3bd, then: reject}
+            - id: grant
+              type: directory/add_group@1
+              when: "${steps.security.output.decision == 'approved'}"
+              connection: directory-main
+              idempotency_key: "${trigger.id}"
+              input: {user_id: "${steps.account.output.user_id}", group: privileged-users}
+              compensate:
+                - id: revoke
+                  type: directory/remove_group@1
+                  connection: directory-main
+                  idempotency_key: "${trigger.id}-revoke"
+                  input: {user_id: "${steps.account.output.user_id}", group: privileged-users}
+    - id: eve
+      type: wait@1
+      until: "${string(timestamp(trigger.data.start_date) - duration('24h'))}"
+    - {id: welcome, type: notify@1, to: {groups: [team-lead]},
+       text: "New colleague in ${trigger.data.department} starts tomorrow; account and equipment are ready."}
+    - id: report
+      type: hr/update_onboarding@1
+      connection: hr-main
+      idempotency_key: "${trigger.id}"
+      input:
+        employee_id: "${trigger.data.employee_id}"
+        user_id: "${steps.account.output.user_id}"
+        status: ready

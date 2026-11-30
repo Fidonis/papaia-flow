@@ -1,0 +1,1071 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index e5e6b1f..6878b40 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -53,2 +53,10 @@
+ 
++  flow-relay:
++    name: Signing relay tests
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v7.0.1
++      - name: Run the unit tests
++        run: python3 -m unittest discover -s paperless/flow-relay
++
+   pr-title:
+diff --git a/paperless/.env.example b/paperless/.env.example
+index 0587f27..db0c9c7 100644
+--- a/paperless/.env.example
++++ b/paperless/.env.example
+@@ -127,2 +127,21 @@
+ 
++# ── Signing relay towards papaia Flow (optional) ──────────────────────────
++# Delivers "document added" to papaia Flow; see README, section "papaia Flow".
++# The relay is off unless its compose profile is switched on here:
++# COMPOSE_PROFILES=paperless-flow-relay
++#
++# Address of the receiver for this event, https only:
++# https://<flow receiver>/links/paperless/events/document.added
++PAPERLESS_FLOW_RELAY_TARGET_URL=
++# Signing secret of the link, the base64 value that was given to
++# `flow link secret paperless` (at least 32 random bytes).
++PAPERLESS_FLOW_LINK_SECRET=
++# Token the archive presents to the relay in its webhook action
++# (header "Authorization: Bearer <token>").
++PAPERLESS_FLOW_RELAY_TOKEN=GENERATE_SECRET
++# CA file inside the relay container that is trusted in addition to the
++# system's authorities. Defaults to the installation's local CA; set it to an
++# empty value for a receiver with a publicly trusted certificate only.
++# PAPERLESS_FLOW_RELAY_CA_FILE=/certs/local-ca.crt
++
+ # ── Images (pin specific versions for reproducible deployments) ───────────
+@@ -134 +153,2 @@
+ # PAPERLESS_MCP_IMAGE=ghcr.io/fidonis/paperless-mcp-rbac:0.1.1
++# PAPERLESS_FLOW_RELAY_IMAGE=docker.io/library/python:3.12.12-slim-bookworm
+diff --git a/paperless/README.md b/paperless/README.md
+index 3df9464..b083252 100644
+--- a/paperless/README.md
++++ b/paperless/README.md
+@@ -21,2 +21,3 @@
+ | `paperless-tika` | internal | Text extraction |
++| `paperless-flow-relay` | internal | Optional: signs "document added" for papaia Flow (off by default, see [papaia Flow](#papaia-flow)) |
+ 
+@@ -42,2 +43,3 @@
+ | [Apache Tika](https://tika.apache.org) | `3.2.3.0` | sidecar | `PAPERLESS_TIKA_IMAGE` |
++| [Python (signing relay)](https://www.python.org) | `3.12.12-slim-bookworm` | sidecar | `PAPERLESS_FLOW_RELAY_IMAGE` |
+ <!-- components:end -->
+@@ -199,2 +201,187 @@
+ 
++## papaia Flow
++
++The manifest carries a `flow:` section that offers two things to papaia Flow:
++
++| Type in Flow | What it is |
++|---|---|
++| `paperless/document_added@1` | Trigger: a document was added to the archive. Event data: `document_id` (number), `title`, `added` |
++| `paperless/get_document@1` | Step: reads one document through `paperless-mcp` (tool `get_document`, input `id`) as the person the run acts for, so the archive's own permissions decide what is readable |
++
++**Nothing of this takes effect before the link was approved in Flow.** Until
++then Flow answers every delivery with an error and offers neither type. The
++read step needs nothing from this section but the approval; the rest of it is
++about the event.
++
++### How the event travels
++
++```
++Paperless workflow ──► paperless-flow-relay ──► papaia Flow receiver
++  (webhook action)      (add-on network)        POST /links/paperless/events/document.added
++```
++
++Flow's receiver accepts only bodies signed with the secret of the link. The
++archive's webhook action sends fixed headers and cannot sign a body, so its
++workflow calls a small relay on the add-on network instead
++(`flow-relay/relay.py`, service `paperless-flow-relay`). The relay
++
++- accepts one address (`POST /events/document.added`) from a caller that
++  presents the relay token, with a body of at most 16 KiB;
++- keeps `document_id`, `title` and `added`, drops every other field, and
++  refuses a call without a usable document id;
++- signs the resulting body for this add-on and this event (see
++  [The signature](#the-signature)) and posts it over TLS, with certificate
++  and host name verification, to the one address in
++  `PAPERLESS_FLOW_RELAY_TARGET_URL`. It follows no redirect and cannot be
++  pointed anywhere else by a caller;
++- uses the delivery id `paperless-document-added-<id>`, so a repeated call
++  for the same document is a repetition for Flow and not a second event;
++- stores nothing and writes one log line per call, without any part of the
++  body.
++
++The service publishes no port, runs unprivileged on a read-only file system,
++and is **off by default**: it belongs to the compose profile
++`paperless-flow-relay` and does not start without address, secret and token.
++
++### 1. In papaia Flow
++
++A second person with the role that approves providers approves the link, then
++the link gets its signing secret (at least 32 random bytes, base64). The
++approval names the declaration it is about: `--digest` takes the
++`decision_digest` that `flow link show` printed with the declaration that was
++reviewed. When the manifest changed in between, Flow refuses the decision and
++the link has to be read again.
++
++```bash
++flow link show paperless
++flow link approve paperless --digest sha256:... --reason "reviewed the declaration"
++
++head -c 32 /dev/urandom | base64 > signing.b64
++flow link secret paperless --from-file signing.b64
++```
++
++### 2. In the add-on `.env`
++
++Set these in `<papaia-config>/addons/paperless/.env`, then run
++`papaia-ctl addon start paperless`:
++
++| Variable | Value |
++|---|---|
++| `COMPOSE_PROFILES` | `paperless-flow-relay` — switches the relay on |
++| `PAPERLESS_FLOW_RELAY_TARGET_URL` | `https://<flow receiver>/links/paperless/events/document.added` — `https` only, reachable from the add-on network. The path has to end in `/links/<add-on>/events/document.added`: the relay signs for the add-on and event named there and does not start with any other path |
++| `PAPERLESS_FLOW_LINK_SECRET` | The content of `signing.b64`. Delete the file afterwards |
++| `PAPERLESS_FLOW_RELAY_TOKEN` | Generated on install; the archive presents it to the relay (step 3) |
++| `PAPERLESS_FLOW_RELAY_CA_FILE` | Optional. CA file inside the container that is trusted in addition to the system's authorities; defaults to the installation's local CA (`/certs/local-ca.crt`). Set it to an empty value when the receiver has a publicly trusted certificate and no local CA exists |
++
++The host name in the address has to be one the receiver's certificate is
++issued for. `host.docker.internal` resolves to the Docker host inside the
++relay container.
++
++A relay that is switched on but incomplete ends at once with one line that
++names the missing setting, for example
++`flow-relay: not started: FLOW_RELAY_TARGET_URL is not set`.
++
++After the secret was changed in Flow, put the new value into the `.env` and
++start the add-on again. Flow keeps the secret before valid until the next
++change, so no event is lost in between.
++
++### 3. In Paperless
++
++Under *Workflows*, add one workflow:
++
++- **Trigger:** document added (filters as needed — the event is sent for
++  every document the trigger matches).
++- **Action:** webhook
++  - **URL:** `http://paperless-flow-relay:8080/events/document.added`
++  - **Body:** built from parameters and sent as JSON, without the document
++    file
++  - **Parameters:**
++
++    | Key | Value |
++    |---|---|
++    | `document_url` | `{{ doc_url }}` |
++    | `title` | `{{ doc_title }}` |
++    | `added` | `{{ added }}` |
++
++  - **Headers:** `Authorization` = `Bearer <PAPERLESS_FLOW_RELAY_TOKEN>`
++
++That makes Paperless send this body:
++
++```json
++{
++  "document_url": "https://docs.example.com/documents/123/",
++  "title": "Invoice 2026-041",
++  "added": "2026-11-20T10:11:12.345678+01:00"
++}
++```
++
++The relay reads the document id from the end of `document_url`
++(`/documents/<id>/`) and forwards
++`{"document_id":123,"title":"…","added":"…"}`. Instead of `document_url` the
++body may carry `document_id` directly, as a number or as its digits in a
++string; when both are present, `document_id` counts. `title` is cut to 512
++characters; `added` may be at most 64 characters. Both are optional.
++
++Paperless must be allowed to call an address on its own network, which is its
++default (`PAPERLESS_WEBHOOKS_ALLOW_INTERNAL_REQUESTS=true`); if
++`PAPERLESS_WEBHOOKS_ALLOWED_PORTS` is set, it has to include `8080`.
++
++### What the archive gets back
++
++| Answer of the relay | Meaning |
++|---|---|
++| `202` `{"status": "forwarded", "receiver": 202}` | Flow took the delivery (accepted, duplicate, ignored or quarantined — see Flow's handbook) |
++| `424` `{"status": "refused_by_receiver", "receiver": <4xx>}` | Flow refused it: `401` no valid signature — a wrong or missing secret, or an add-on or event name in the address that Flow does not know (Flow answers these alike); `403` link not approved or event not declared; `410` link suspended or retired; `429` rate limit |
++| `502` `{"status": "receiver_failed", ...}` or `{"status": "unreachable"}` | Flow answered with a server error or a redirect, or could not be reached within four seconds (two connection attempts), or its certificate did not verify |
++| `400`, `401`, `404`, `405`, `411`, `413` | The relay itself refused the call: invalid body, missing or wrong token, another address or method, no declared length, body too large. Nothing was forwarded |
++
++Paperless repeats a call that was answered with an error a few times on its
++own; the relay repeats nothing. Because the delivery id is the same every
++time, Flow gives a delivery that it refused or quarantined the answer of the
++first time when it arrives again within ten minutes. Its log (`docker logs` of the
++`paperless-flow-relay` container) carries one line per call:
++
++```
++… INFO flow-relay event=document.added outcome=forwarded status=202 receiver=202 ms=12
++```
++
++### The signature
++
++The relay sends the headers Flow's receiver expects:
++
++```
++webhook-id: paperless-document-added-<id>
++webhook-timestamp: <seconds since 1970>
++webhook-signature: v1,<base64 of HMAC-SHA256(secret, signed content)>
++```
++
++The key is the signing secret as raw octets (the base64 value decoded). The
++signed content is, as octets and in this order: the value of `webhook-id`, a
++full stop, the value of `webhook-timestamp`, a full stop,
++`<add-on>/<event name>`, one line feed (`0x0A`), and the body exactly as it
++is sent:
++
++```
++paperless-document-added-123.1795000000.paperless/document.added
++{"document_id":123,"title":"Invoice 2026-041","added":"2026-11-20T10:11:12.345678+01:00"}
++```
++
++Add-on and event are part of what is signed, so a delivery is good for
++`paperless/document.added` only. The relay reads both from the path of
++`PAPERLESS_FLOW_RELAY_TARGET_URL`, the same path Flow reads them from; there
++is no second setting that could say something else.
++
++### Tests
++
++```bash
++python -m unittest discover -s paperless/flow-relay
++```
++
++The tests run the relay against a stand-in receiver over TLS and check the
++signature with an independent implementation of the receiver's check. Set
++`FLOW_SIGNING_MODULE` to the file of Flow's own signing module to check it
++with Flow's `verify` as well.
++
++---
++
+ ## Stopping and removing
+@@ -239,2 +426,8 @@
+   by nginx at the ingress boundary (see `integration/infra/nginx/paperless.conf`).
++- **Signing relay:** when switched on, `paperless-flow-relay` holds the signing secret of
++  the link in papaia Flow. Every container on the add-on network can reach the relay, so
++  it only forwards calls that present `PAPERLESS_FLOW_RELAY_TOKEN`, and only to the one
++  configured receiver address. Event data is foreign content for Flow, whoever signed it.
++  The add-on `.env` is also read into the `paperless` container (`env_file`), so the
++  archive's container sees both values.
+ 
+diff --git a/paperless/docker-compose.yml b/paperless/docker-compose.yml
+index d0b7797..b866a5f 100644
+--- a/paperless/docker-compose.yml
++++ b/paperless/docker-compose.yml
+@@ -220,2 +220,63 @@
+ 
++  # ═══════════════════════════════════════════════════════════════════════════
++  #  FLOW RELAY — signs "document added" for papaia Flow (optional)
++  #
++  #  Off unless the compose profile paperless-flow-relay is on (set
++  #  COMPOSE_PROFILES in the add-on .env). The archive's webhook action sends
++  #  fixed headers and cannot sign a body, so its workflow calls this relay
++  #  on the add-on network instead. The relay keeps three fields of the call,
++  #  signs them with the secret of the link and posts them over TLS to the
++  #  one configured receiver address. See README, section "papaia Flow".
++  #
++  #  The script is mounted from this directory and runs on the stock Python
++  #  image with the standard library only. No port is published; the
++  #  container runs unprivileged on a read-only file system and does not
++  #  start without address, secret and token.
++  # ═══════════════════════════════════════════════════════════════════════════
++  paperless-flow-relay:
++    image: ${PAPERLESS_FLOW_RELAY_IMAGE:-docker.io/library/python:3.12.12-slim-bookworm}
++    profiles:
++      - paperless-flow-relay
++    restart: unless-stopped
++    # -I: isolated mode, nothing but the standard library is importable.
++    entrypoint: ["python", "-I", "/papaia/relay.py"]
++    user: "65534:65534"
++    read_only: true
++    cap_drop:
++      - ALL
++    security_opt:
++      - no-new-privileges:true
++    pids_limit: 64
++    mem_limit: 128m
++    environment:
++      FLOW_RELAY_TARGET_URL: ${PAPERLESS_FLOW_RELAY_TARGET_URL:-}
++      FLOW_RELAY_SECRET:     ${PAPERLESS_FLOW_LINK_SECRET:-}
++      FLOW_RELAY_TOKEN:      ${PAPERLESS_FLOW_RELAY_TOKEN:-}
++      # CA trusted in addition to the system's, for a receiver behind the
++      # installation's own certificate authority. Set the variable to an
++      # empty value to trust the system's authorities only; cleared via
++      # overrides/addons/ when auth_provider=external_oidc.
++      FLOW_RELAY_CA_FILE:    ${PAPERLESS_FLOW_RELAY_CA_FILE-/certs/local-ca.crt}
++    extra_hosts:
++      - "host.docker.internal:host-gateway"
++    volumes:
++      - ./flow-relay/relay.py:/papaia/relay.py:ro
++      - ${PAPAIA_CONFIG_DIR}/certs:/certs:ro
++    networks:
++      - papaia-paperless-net
++    healthcheck:
++      test:
++        - CMD
++        - python
++        - -I
++        - -c
++        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3).status==200 else 1)"
++      interval: 30s
++      timeout: 5s
++      retries: 3
++      start_period: 10s
++    labels:
++      de.fidonis.module: papaia-paperless
++      de.fidonis.role: flow-relay
++
+ networks:
+diff --git a/paperless/flow-relay/test_relay.py b/paperless/flow-relay/test_relay.py
+new file mode 100644
+index 0000000..a663548
+--- /dev/null
++++ b/paperless/flow-relay/test_relay.py
+@@ -0,0 +1,618 @@
++"""Tests of the signing relay (relay.py).
++
++Run with `python -m unittest discover -s paperless/flow-relay`. Nothing here
++needs a running archive or a running papaia Flow: the receiver is a stand-in
++served over TLS with a certificate made for the run (needs the `openssl`
++command; the tests that use it are skipped without it).
++
++`FLOW_SIGNING_MODULE` may name the file of papaia Flow's own signing module;
++the relay's signature is then checked with Flow's `verify` as well.
++"""
++
++from __future__ import annotations
++
++import base64
++import hashlib
++import hmac
++import http.client
++import importlib.util
++import io
++import json
++import logging
++import os
++import shutil
++import ssl
++import subprocess
++import sys
++import tempfile
++import threading
++import unittest
++from contextlib import redirect_stderr
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++
++import relay
++
++SECRET = bytes(range(7, 47))  # 40 bytes
++SECRET_B64 = base64.b64encode(SECRET).decode("ascii")
++TOKEN = "caller-token-0123456789abcdef"
++NOW = 1_800_000_000.0
++EVENT_PATH = "/links/paperless/events/document.added"
++BOUND = "paperless/document.added"
++
++
++def independent_verify(
++    headers: dict[str, str], body: bytes, secret: bytes, now: float, bound: str = BOUND
++) -> str:
++    """What the receiver checks, written from its handbook: the three headers,
++    five minutes of tolerance, `v1,<base64 of HMAC-SHA256(secret, content)>`
++    with the content `<id>.<timestamp>.<add-on>/<event name>`, one line feed
++    and the body; one valid entry of the list suffices."""
++    msg_id = headers.get("webhook-id")
++    timestamp = headers.get("webhook-timestamp")
++    signatures = headers.get("webhook-signature")
++    if not msg_id or not timestamp or not signatures:
++        raise ValueError("missing")
++    if abs(now - int(timestamp)) > 300:
++        raise ValueError("timestamp")
++    content = b"".join(
++        (msg_id.encode(), b".", timestamp.encode(), b".", bound.encode(), b"\x0a", body)
++    )
++    expected = hmac.new(secret, content, hashlib.sha256).digest()
++    for item in signatures.split():
++        version, _, encoded = item.partition(",")
++        if version != "v1":
++            continue
++        try:
++            given = base64.b64decode(encoded, validate=True)
++        except ValueError:
++            continue
++        if hmac.compare_digest(given, expected):
++            return msg_id
++    raise ValueError("signature")
++
++
++class SignatureTest(unittest.TestCase):
++    def test_signature_verifies_with_an_independent_check(self) -> None:
++        body = b'{"document_id":7,"title":"A","added":"2026-01-02"}'
++        headers = relay.sign(body, msg_id="m-1", timestamp=NOW, secret=SECRET, bound=BOUND)
++        self.assertEqual(headers["webhook-id"], "m-1")
++        self.assertEqual(headers["webhook-timestamp"], str(int(NOW)))
++        self.assertTrue(headers["webhook-signature"].startswith("v1,"))
++        self.assertEqual(independent_verify(headers, body, SECRET, NOW), "m-1")
++
++    def test_a_changed_body_id_or_secret_does_not_verify(self) -> None:
++        body = b'{"document_id":7}'
++        headers = relay.sign(body, msg_id="m-1", timestamp=NOW, secret=SECRET, bound=BOUND)
++        with self.assertRaises(ValueError):
++            independent_verify(headers, body + b" ", SECRET, NOW)
++        with self.assertRaises(ValueError):
++            independent_verify({**headers, "webhook-id": "m-2"}, body, SECRET, NOW)
++        with self.assertRaises(ValueError):
++            independent_verify(headers, body, b"x" * 32, NOW)
++
++    def test_the_signature_is_good_for_its_add_on_and_event_only(self) -> None:
++        body = b'{"document_id":7}'
++        headers = relay.sign(body, msg_id="m-1", timestamp=NOW, secret=SECRET, bound=BOUND)
++        for other in ("paperless/document.changed", "other/document.added", "paperless"):
++            with self.subTest(other=other), self.assertRaises(ValueError):
++                independent_verify(headers, body, SECRET, NOW, bound=other)
++
++    def test_a_signature_over_id_timestamp_and_body_alone_is_not_what_is_sent(self) -> None:
++        body = b'{"document_id":7}'
++        headers = relay.sign(body, msg_id="m-1", timestamp=NOW, secret=SECRET, bound=BOUND)
++        unbound = hmac.new(SECRET, b"m-1." + str(int(NOW)).encode() + b"." + body, hashlib.sha256)
++        self.assertNotEqual(
++            headers["webhook-signature"], "v1," + base64.b64encode(unbound.digest()).decode()
++        )
++
++    def test_known_value(self) -> None:
++        # The example of the receiver's handbook, with another body.
++        headers = relay.sign(
++            b"{}", msg_id="m-4711", timestamp=1795000000, secret=b"k" * 32, bound=BOUND
++        )
++        content = b"m-4711.1795000000.paperless/document.added\n{}"
++        mac = hmac.new(b"k" * 32, content, hashlib.sha256).digest()
++        self.assertEqual(headers["webhook-signature"], "v1," + base64.b64encode(mac).decode())
++
++    def test_a_target_that_is_not_one_line_is_not_signed(self) -> None:
++        for bound in ("", "paperless/document.added\n", "a\rb"):
++            with self.subTest(bound=bound), self.assertRaises(ValueError):
++                relay.sign(b"{}", msg_id="m", timestamp=NOW, secret=SECRET, bound=bound)
++
++    def test_signature_verifies_with_the_receivers_own_function(self) -> None:
++        path = os.environ.get("FLOW_SIGNING_MODULE", "")
++        if not path:
++            self.skipTest("FLOW_SIGNING_MODULE is not set")
++        spec = importlib.util.spec_from_file_location("flow_signing", path)
++        assert spec is not None and spec.loader is not None
++        module = importlib.util.module_from_spec(spec)
++        # Its dataclasses look their module up by name while it is executed.
++        sys.modules[spec.name] = module
++        self.addCleanup(sys.modules.pop, spec.name, None)
++        try:
++            spec.loader.exec_module(module)
++        except ImportError as exc:
++            self.skipTest(f"the receiver's module needs {exc.name}")
++        _, body = relay.canonical_event(b'{"document_id": 7, "title": "A", "added": "x"}')
++        headers = relay.sign(
++            body, msg_id=relay.webhook_id(7), timestamp=NOW, secret=SECRET, bound=BOUND
++        )
++        keys = module.SigningKeys(secrets=(SECRET,))
++        self.assertEqual(
++            module.verify(headers, body, keys, now=NOW, bound=BOUND), relay.webhook_id(7)
++        )
++        with self.assertRaises(module.SignatureError):
++            module.verify(headers, body, keys, now=NOW)
++        with self.assertRaises(module.SignatureError):
++            module.verify(headers, body, keys, now=NOW, bound="paperless/document.changed")
++
++
++class WebhookIdTest(unittest.TestCase):
++    def test_same_document_same_id(self) -> None:
++        self.assertEqual(relay.webhook_id(7), relay.webhook_id(7))
++        self.assertNotEqual(relay.webhook_id(7), relay.webhook_id(8))
++        self.assertIn("7", relay.webhook_id(7))
++
++
++class CanonicalEventTest(unittest.TestCase):
++    def event(self, value: object) -> tuple[int, dict[str, object]]:
++        document_id, body = relay.canonical_event(json.dumps(value).encode())
++        return document_id, json.loads(body)
++
++    def test_three_fields_are_forwarded_and_nothing_else(self) -> None:
++        document_id, body = self.event(
++            {
++                "document_id": 7,
++                "title": "Invoice",
++                "added": "2026-01-02T03:04:05+01:00",
++                "owner": "alice",
++                "content": "secret text",
++                "nested": {"a": 1},
++            }
++        )
++        self.assertEqual(document_id, 7)
++        self.assertEqual(
++            body,
++            {"document_id": 7, "title": "Invoice", "added": "2026-01-02T03:04:05+01:00"},
++        )
++
++    def test_the_forwarded_body_is_stable(self) -> None:
++        one = relay.canonical_event(b'{"title": "A", "document_id": 7, "added": "x"}')
++        two = relay.canonical_event(b'{"added":"x","document_id":"7","title":"A","more":1}')
++        self.assertEqual(one, two)
++
++    def test_an_id_written_as_digits_becomes_a_number(self) -> None:
++        self.assertEqual(self.event({"document_id": "42"}), (42, {"document_id": 42}))
++
++    def test_the_id_is_read_from_the_address_of_the_document(self) -> None:
++        document_id, body = self.event(
++            {"document_url": "https://docs.example.com/documents/314/", "title": "T"}
++        )
++        self.assertEqual(document_id, 314)
++        self.assertEqual(body, {"document_id": 314, "title": "T"})
++
++    def test_bodies_without_a_usable_id_are_refused(self) -> None:
++        for value in (
++            {},
++            {"title": "no id"},
++            {"document_id": None},
++            {"document_id": True},
++            {"document_id": 1.5},
++            {"document_id": 0},
++            {"document_id": -3},
++            {"document_id": "12a"},
++            {"document_id": " 12"},
++            {"document_id": "٣"},
++            {"document_id": 2**63},
++            {"document_id": "9" * 40},
++            {"document_id": [7]},
++            {"document_url": "https://docs.example.com/documents/"},
++            {"document_url": "https://docs.example.com/documents/x7/"},
++            {"document_url": 7},
++            [1, 2],
++            "text",
++            7,
++        ):
++            with self.subTest(value=value), self.assertRaises(relay.Refused) as caught:
++                self.event(value)
++            self.assertEqual(caught.exception.status, 400)
++
++    def test_bodies_that_are_not_json_are_refused(self) -> None:
++        for raw in (b"", b"{", b"document_id=7", b"\xff\xfe{}", b'{"document_id": NaN}'):
++            with self.subTest(raw=raw), self.assertRaises(relay.Refused) as caught:
++                relay.canonical_event(raw)
++            self.assertEqual(caught.exception.status, 400)
++
++    def test_title_and_added_are_bounded(self) -> None:
++        _, body = self.event({"document_id": 7, "title": "x" * 2000})
++        self.assertEqual(len(body["title"]), relay.TITLE_MAX_CHARS)  # type: ignore[arg-type]
++        for value in (
++            {"document_id": 7, "title": 5},
++            {"document_id": 7, "added": 5},
++            {"document_id": 7, "added": "x" * (relay.ADDED_MAX_CHARS + 1)},
++        ):
++            with self.subTest(value=value), self.assertRaises(relay.Refused):
++                self.event(value)
++
++    def test_empty_title_and_added_are_left_out(self) -> None:
++        self.assertEqual(
++            self.event({"document_id": 7, "title": "", "added": None}), (7, {"document_id": 7})
++        )
++
++
++def environment(**changes: str) -> dict[str, str]:
++    env = {
++        "FLOW_RELAY_TARGET_URL": "https://flow.example.com" + EVENT_PATH,
++        "FLOW_RELAY_SECRET": SECRET_B64,
++        "FLOW_RELAY_TOKEN": TOKEN,
++    }
++    env.update(changes)
++    return {key: value for key, value in env.items() if value != "<unset>"}
++
++
++class ConfigTest(unittest.TestCase):
++    def test_complete_settings_load(self) -> None:
++        config = relay.load_config(environment())
++        self.assertEqual(config.secret, SECRET)
++        self.assertEqual(
++            (config.host, config.port, config.path), ("flow.example.com", 443, EVENT_PATH)
++        )
++        self.assertEqual(config.bound, BOUND)
++
++    def test_add_on_and_event_are_read_from_the_path_of_the_receiver(self) -> None:
++        for url, bound in (
++            ("https://flow.example.com/links/paperless/events/document.added", BOUND),
++            (
++                "https://flow.example.com:8443/links/paperless-connect/events/document.added",
++                "paperless-connect/document.added",
++            ),
++            ("https://example.com/flow/links/paperless/events/document.added", BOUND),
++        ):
++            with self.subTest(url=url):
++                config = relay.load_config(environment(FLOW_RELAY_TARGET_URL=url))
++                self.assertEqual(config.bound, bound)
++                self.assertTrue(config.path.endswith("/links/" + bound.replace("/", "/events/")))
++
++    def test_it_does_not_start_when_the_path_names_no_add_on_and_this_event(self) -> None:
++        for path in (
++            "/hook",
++            "/links/paperless/events/document.added/",
++            "/links/paperless/events/document.changed",
++            "/links/paperless/events/",
++            "/links//events/document.added",
++            "/links/Paperless/events/document.added",
++            "/links/paper_less/events/document.added",
++            "/links/paper%6Cess/events/document.added",
++            "/links/-paperless/events/document.added",
++            "/links/a/b/events/document.added",
++            "/links/paperless/events/document.added%0A",
++            "/xlinks/paperless/events/document.added",
++            "/links/" + "a" * 200 + "/events/document.added",
++        ):
++            with self.subTest(path=path), self.assertRaises(relay.ConfigError):
++                relay.load_config(
++                    environment(FLOW_RELAY_TARGET_URL="https://flow.example.com" + path)
++                )
++
++    def test_it_does_not_start_without_secret_address_or_token(self) -> None:
++        for name in ("FLOW_RELAY_SECRET", "FLOW_RELAY_TARGET_URL", "FLOW_RELAY_TOKEN"):
++            for value in ("<unset>", "", "   "):
++                with self.subTest(name=name, value=value), self.assertRaises(relay.ConfigError):
++                    relay.load_config(environment(**{name: value}))
++
++    def test_main_ends_with_an_error_and_names_no_value(self) -> None:
++        stderr = io.StringIO()
++        with redirect_stderr(stderr):
++            code = relay.main(environment(FLOW_RELAY_TARGET_URL=""))
++        self.assertEqual(code, 2)
++        self.assertIn("FLOW_RELAY_TARGET_URL", stderr.getvalue())
++        self.assertNotIn(SECRET_B64, stderr.getvalue())
++        self.assertNotIn(TOKEN, stderr.getvalue())
++
++    def test_unusable_secrets_are_refused_without_showing_them(self) -> None:
++        short = base64.b64encode(b"s" * 31).decode()
++        for value in (short, "not base64 !!", SECRET_B64[:-3]):
++            with self.subTest(value=value), self.assertRaises(relay.ConfigError) as caught:
++                relay.load_config(environment(FLOW_RELAY_SECRET=value))
++            self.assertNotIn(value, str(caught.exception))
++
++    def test_the_secret_may_come_from_a_file(self) -> None:
++        with tempfile.TemporaryDirectory() as directory:
++            path = Path(directory) / "signing.b64"
++            path.write_text(SECRET_B64 + "\n", encoding="ascii")
++            config = relay.load_config(
++                environment(FLOW_RELAY_SECRET="<unset>", FLOW_RELAY_SECRET_FILE=str(path))
++            )
++            self.assertEqual(config.secret, SECRET)
++            with self.assertRaises(relay.ConfigError):
++                relay.load_config(
++                    environment(
++                        FLOW_RELAY_SECRET="<unset>",
++                        FLOW_RELAY_SECRET_FILE=str(path) + ".missing",
++                    )
++                )
++
++    def test_only_an_https_address_without_extras_is_accepted(self) -> None:
++        for url in (
++            "http://flow.example.com" + EVENT_PATH,
++            "https://user:pw@flow.example.com" + EVENT_PATH,
++            "https://flow.example.com" + EVENT_PATH + "?x=1",
++            "https://flow.example.com" + EVENT_PATH + "#f",
++            "https://" + EVENT_PATH,
++            "https://flow.example.com",
++            "https://flow.example.com:0" + EVENT_PATH,
++            "flow.example.com" + EVENT_PATH,
++        ):
++            with self.subTest(url=url), self.assertRaises(relay.ConfigError):
++                relay.load_config(environment(FLOW_RELAY_TARGET_URL=url))
++
++    def test_a_named_ca_file_must_exist(self) -> None:
++        with self.assertRaises(relay.ConfigError):
++            relay.load_config(environment(FLOW_RELAY_CA_FILE="/nonexistent/ca.crt"))
++        self.assertIsNone(relay.load_config(environment(FLOW_RELAY_CA_FILE="")).ca_file)
++
++    def test_a_short_token_is_refused(self) -> None:
++        with self.assertRaises(relay.ConfigError):
++            relay.load_config(environment(FLOW_RELAY_TOKEN="short"))
++
++    def test_the_settings_do_not_print_their_secrets(self) -> None:
++        shown = repr(relay.load_config(environment()))
++        self.assertNotIn(SECRET_B64, shown)
++        self.assertNotIn(repr(SECRET), shown)
++        self.assertNotIn(TOKEN, shown)
++
++
++class StandInReceiver:
++    """Takes the place of the receiver: keeps what arrives, answers as told."""
++
++    def __init__(self, certfile: Path, keyfile: Path) -> None:
++        self.status = 202
++        self.location: str | None = None
++        self.seen: list[tuple[str, dict[str, str], bytes]] = []
++        receiver = self
++
++        class Handler(BaseHTTPRequestHandler):
++            def do_POST(self) -> None:
++                length = int(self.headers.get("Content-Length", "0"))
++                body = self.rfile.read(length)
++                headers = {key.lower(): value for key, value in self.headers.items()}
++                receiver.seen.append((self.path, headers, body))
++                self.send_response(receiver.status)
++                if receiver.location:
++                    self.send_header("Location", receiver.location)
++                self.send_header("Content-Length", "2")
++                self.end_headers()
++                self.wfile.write(b"{}")
++
++            def log_message(self, *_args: object) -> None:
++                return
++
++        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
++        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
++        context.load_cert_chain(str(certfile), str(keyfile))
++        self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
++        self.port = self.server.server_address[1]
++        threading.Thread(target=self.server.serve_forever, daemon=True).start()
++
++    def close(self) -> None:
++        self.server.shutdown()
++        self.server.server_close()
++
++
++@unittest.skipUnless(shutil.which("openssl"), "needs the openssl command for a certificate")
++class RelayTest(unittest.TestCase):
++    directory: tempfile.TemporaryDirectory[str]
++    certfile: Path
++    keyfile: Path
++
++    @classmethod
++    def setUpClass(cls) -> None:
++        cls.directory = tempfile.TemporaryDirectory()
++        cls.certfile = Path(cls.directory.name) / "ca.crt"
++        cls.keyfile = Path(cls.directory.name) / "server"
++        subprocess.run(
++            [
++                "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
++                "-keyout", str(cls.keyfile), "-out", str(cls.certfile),
++                "-days", "1", "-subj", "/CN=localhost",
++                "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
++                "-addext", "basicConstraints=critical,CA:TRUE",
++            ],
++            check=True,
++            capture_output=True,
++        )
++
++    @classmethod
++    def tearDownClass(cls) -> None:
++        cls.directory.cleanup()
++
++    def setUp(self) -> None:
++        self.receiver = StandInReceiver(self.certfile, self.keyfile)
++        self.addCleanup(self.receiver.close)
++        self.start()
++
++    def start(self, **changes: str) -> None:
++        settings = {
++            "FLOW_RELAY_TARGET_URL": f"https://localhost:{self.receiver.port}{EVENT_PATH}",
++            "FLOW_RELAY_CA_FILE": str(self.certfile),
++            "FLOW_RELAY_BIND": "127.0.0.1",
++            "FLOW_RELAY_PORT": "0",
++        }
++        settings.update(changes)
++        self.config = relay.load_config(environment(**settings))
++        self.sleeps: list[float] = []
++        server = relay.make_server(self.config, clock=lambda: NOW, sleep=self.sleeps.append)
++        self.port = server.server_address[1]
++        threading.Thread(target=server.serve_forever, daemon=True).start()
++        self.addCleanup(server.server_close)
++        self.addCleanup(server.shutdown)
++
++    def call(
++        self,
++        body: bytes,
++        *,
++        method: str = "POST",
++        path: str = relay.EVENT_PATH,
++        token: str | None = TOKEN,
++        headers: dict[str, str] | None = None,
++    ) -> tuple[int, dict[str, object]]:
++        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
++        sent = {"Content-Type": "application/json"}
++        if token is not None:
++            sent["Authorization"] = f"Bearer {token}"
++        sent.update(headers or {})
++        try:
++            connection.request(method, path, body=body, headers=sent)
++            response = connection.getresponse()
++            text = response.read()
++            return response.status, (json.loads(text) if text else {})
++        finally:
++            connection.close()
++
++    def test_a_call_is_signed_and_forwarded(self) -> None:
++        sent = {
++            "document_id": "7",
++            "title": "Invoice Müller",
++            "added": "2026-01-02T03:04:05+01:00",
++            "owner_username": "alice",
++        }
++        status, answer = self.call(json.dumps(sent).encode())
++        self.assertEqual((status, answer), (202, {"status": "forwarded", "receiver": 202}))
++        ((path, headers, body),) = self.receiver.seen
++        self.assertEqual(path, EVENT_PATH)
++        self.assertEqual(independent_verify(headers, body, SECRET, NOW), relay.webhook_id(7))
++        self.assertEqual(
++            json.loads(body),
++            {"document_id": 7, "title": "Invoice Müller", "added": "2026-01-02T03:04:05+01:00"},
++        )
++        self.assertEqual(headers["content-type"], "application/json")
++        self.assertNotIn("authorization", headers)
++
++    def test_a_repeated_call_carries_the_same_delivery_id(self) -> None:
++        self.call(b'{"document_id": 7, "title": "A"}')
++        self.call(b'{"document_id": "7", "title": "A", "extra": 1}')
++        self.call(b'{"document_id": 8, "title": "A"}')
++        ids = [headers["webhook-id"] for _, headers, _ in self.receiver.seen]
++        self.assertEqual(ids[0], ids[1])
++        self.assertNotEqual(ids[0], ids[2])
++        self.assertEqual(self.receiver.seen[0][2], self.receiver.seen[1][2])
++
++    def test_an_oversize_body_is_refused_and_not_forwarded(self) -> None:
++        body = json.dumps({"document_id": 7, "title": "x" * relay.BODY_MAX_BYTES}).encode()
++        status, answer = self.call(body)
++        self.assertEqual((status, answer), (413, {"status": "refused", "reason": "too_large"}))
++        self.assertEqual(self.receiver.seen, [])
++
++    def test_invalid_bodies_are_refused_and_not_forwarded(self) -> None:
++        for body in (b"", b"{", b'{"title": "no id"}', b'{"document_id": "x"}', b"[]"):
++            with self.subTest(body=body):
++                status, answer = self.call(body)
++                self.assertEqual((status, answer["status"]), (400, "refused"))
++        self.assertEqual(self.receiver.seen, [])
++
++    def test_a_call_without_the_token_is_refused(self) -> None:
++        for token in (None, "", "wrong-token-0123456789abcdef", TOKEN + "x"):
++            with self.subTest(token=token):
++                status, _ = self.call(b'{"document_id": 7}', token=token)
++                self.assertEqual(status, 401)
++        status, _ = self.call(b'{"document_id": 7}', token=None, headers={"Authorization": TOKEN})
++        self.assertEqual(status, 401)
++        self.assertEqual(self.receiver.seen, [])
++
++    def test_only_the_one_address_and_method_exist(self) -> None:
++        self.assertEqual(self.call(b'{"document_id": 7}', path="/events/other")[0], 404)
++        self.assertEqual(self.call(b'{"document_id": 7}', path="/")[0], 404)
++        self.assertEqual(
++            self.call(b'{"document_id": 7}', path="/https://other.example.com/")[0], 404
++        )
++        self.assertEqual(self.call(b"", method="GET", path=relay.EVENT_PATH)[0], 405)
++        self.assertEqual(self.call(b'{"document_id": 7}', method="PUT")[0], 405)
++        self.assertEqual(self.receiver.seen, [])
++
++    def test_a_body_without_a_declared_length_is_refused(self) -> None:
++        status, _ = self.call(
++            b"5\r\nhello\r\n0\r\n\r\n", headers={"Transfer-Encoding": "chunked"}
++        )
++        self.assertEqual(status, 411)
++        self.assertEqual(self.receiver.seen, [])
++
++    def test_health(self) -> None:
++        self.assertEqual(self.call(b"", method="GET", path="/health", token=None)[0], 200)
++
++    def test_the_answer_has_the_status_class_of_the_receiver(self) -> None:
++        for given, expected, outcome in (
++            (200, 202, "forwarded"),
++            (202, 202, "forwarded"),
++            (401, 424, "refused_by_receiver"),
++            (403, 424, "refused_by_receiver"),
++            (410, 424, "refused_by_receiver"),
++            (429, 424, "refused_by_receiver"),
++            (500, 502, "receiver_failed"),
++            (503, 502, "receiver_failed"),
++        ):
++            with self.subTest(given=given):
++                self.receiver.status = given
++                status, answer = self.call(b'{"document_id": 7}')
++                self.assertEqual((status, answer), (expected, {"status": outcome, "receiver": given}))
++
++    def test_a_redirect_is_not_followed(self) -> None:
++        other = StandInReceiver(self.certfile, self.keyfile)
++        self.addCleanup(other.close)
++        self.receiver.status = 307
++        self.receiver.location = f"https://localhost:{other.port}/elsewhere"
++        status, answer = self.call(b'{"document_id": 7}')
++        self.assertEqual((status, answer), (502, {"status": "receiver_failed", "receiver": 307}))
++        self.assertEqual(other.seen, [])
++
++    def test_an_unreachable_receiver_is_tried_a_bounded_number_of_times(self) -> None:
++        self.receiver.close()
++        status, answer = self.call(b'{"document_id": 7}')
++        self.assertEqual((status, answer), (502, {"status": "unreachable"}))
++        self.assertEqual(len(self.sleeps), relay.CONNECT_ATTEMPTS - 1)
++
++    def test_a_certificate_that_is_not_trusted_ends_the_call(self) -> None:
++        self.start(FLOW_RELAY_CA_FILE="")
++        status, answer = self.call(b'{"document_id": 7}')
++        self.assertEqual((status, answer), (502, {"status": "unreachable"}))
++        self.assertEqual(self.receiver.seen, [])
++        self.assertEqual(self.sleeps, [])
++
++    def test_a_certificate_for_another_name_ends_the_call(self) -> None:
++        # The certificate names localhost and 127.0.0.1, not this name.
++        self.start(
++            FLOW_RELAY_TARGET_URL=f"https://localhost.localdomain:{self.receiver.port}{EVENT_PATH}"
++        )
++        status, _ = self.call(b'{"document_id": 7}')
++        self.assertEqual(status, 502)
++        self.assertEqual(self.receiver.seen, [])
++
++    def test_a_call_signed_for_another_event_would_not_verify(self) -> None:
++        self.call(b'{"document_id": 7}')
++        ((_, headers, body),) = self.receiver.seen
++        with self.assertRaises(ValueError):
++            independent_verify(headers, body, SECRET, NOW, bound="paperless/document.changed")
++
++    def test_one_line_per_call_without_payload_or_secret(self) -> None:
++        stderr = io.StringIO()
++        with redirect_stderr(stderr), self.assertLogs("flow-relay", logging.INFO) as logs:
++            self.call(b'{"document_id": 7, "title": "Salary of Erika Example", "added": "x"}')
++            self.call(b'{"title": "Salary of Erika Example"}')
++            self.call(b'{"document_id": 7}', token="wrong-token-0123456789abcdef")
++            self.receiver.status = 401
++            self.call(b'{"document_id": 7, "title": "Salary of Erika Example"}')
++            self.call(b"", method="GET", path="/health", token=None)
++        self.assertEqual(len(logs.output), 4)
++        text = "\n".join(logs.output) + stderr.getvalue()
++        for secret in (SECRET_B64, TOKEN, "wrong-token", "Erika", "Salary", "Bearer"):
++            self.assertNotIn(secret, text)
++        signature = self.receiver.seen[0][1]["webhook-signature"]
++        self.assertNotIn(signature.partition(",")[2], text)
++        self.assertIn("outcome=forwarded", logs.output[0])
++        self.assertIn("outcome=invalid_body", logs.output[1])
++        self.assertIn("outcome=unauthorized", logs.output[2])
++        self.assertIn("outcome=refused_by_receiver", logs.output[3])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/paperless/integration/flow/schemas/document-added.v1.json b/paperless/integration/flow/schemas/document-added.v1.json
+new file mode 100644
+index 0000000..727efae
+--- /dev/null
++++ b/paperless/integration/flow/schemas/document-added.v1.json
+@@ -0,0 +1,22 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "title": "Data of the event document.added",
++  "type": "object",
++  "required": [
++    "document_id"
++  ],
++  "additionalProperties": false,
++  "properties": {
++    "document_id": {
++      "type": "integer"
++    },
++    "title": {
++      "type": "string",
++      "maxLength": 512
++    },
++    "added": {
++      "type": "string",
++      "maxLength": 64
++    }
++  }
++}
+diff --git a/paperless/papaia-app.yaml b/paperless/papaia-app.yaml
+index 63d1223..9428881 100644
+--- a/paperless/papaia-app.yaml
++++ b/paperless/papaia-app.yaml
+@@ -63,2 +63,12 @@
+     source: https://tika.apache.org
++  # Runs flow-relay/relay.py, the optional signing relay towards papaia Flow
++  # (compose profile paperless-flow-relay); the script needs nothing beyond
++  # the interpreter and its standard library.
++  - id: flow-relay
++    name: Python (signing relay)
++    role: sidecar
++    kind: upstream
++    image_var: PAPERLESS_FLOW_RELAY_IMAGE
++    version: "3.12.12-slim-bookworm"
++    source: https://www.python.org
+ 
+@@ -78,2 +88,3 @@
+   paperless-mcp: [SSL_CERT_FILE]
++  paperless-flow-relay: [FLOW_RELAY_CA_FILE]
+ 
+@@ -254,2 +265,20 @@
+ 
++  # ── Signing relay towards papaia Flow (optional) ──────────────────────────
++  # Only read when the compose profile paperless-flow-relay is on; see the
++  # README, section "papaia Flow".
++  PAPERLESS_FLOW_RELAY_TARGET_URL:
++    label: "papaia Flow receiver address for \"document added\""
++    hint: "https://<flow receiver>/links/paperless/events/document.added; leave empty when the relay is not used"
++    type: text
++
++  PAPERLESS_FLOW_LINK_SECRET:
++    label: "Signing secret of the link in papaia Flow"
++    hint: "The base64 value given to `flow link secret paperless`; leave empty when the relay is not used"
++    secret: true
++
++  PAPERLESS_FLOW_RELAY_TOKEN:
++    label: "Token the archive presents to the signing relay"
++    hint: "Auto-generated; goes into the Authorization header of the archive's webhook action"
++    secret: true
++
+ env_replace_secrets:
+@@ -270 +299,55 @@
+   nginx: integration/infra/nginx/paperless.conf
++
++# What this add-on offers to papaia Flow (read by Flow only; other readers
++# ignore the key). Nothing here takes effect before a second person approved
++# it in Flow.
++flow:
++  api: 1
++  source: urn:papaia:addon:paperless
++  events:
++    - name: document.added
++      version: 1
++      title:
++        de: "Dokument hinzugefügt"
++        en: "Document added"
++      delivery: webhook
++      auth: hmac
++      format: plain
++      # The archive cannot sign a body. Its "document added" workflow action
++      # calls the signing relay of this add-on (flow-relay/relay.py), which
++      # posts exactly these three fields, signed with the secret of the link
++      # (see README, section "papaia Flow").
++      map:
++        id: 'string(input.body.document_id) + ":added"'
++        subject: "string(input.body.document_id)"
++        data:
++          document_id: "input.body.document_id"
++          title: "input.body.title"
++          added: "input.body.added"
++      data_schema: integration/flow/schemas/document-added.v1.json
++      data_class_hint: personal
++  actions:
++    - name: get_document
++      version: 1
++      title:
++        de: "Dokument lesen"
++        en: "Read document"
++      via: tools
++      server: paperless-mcp
++      tool: get_document
++      identity: person
++      audience: mcp-paperless
++      effect: read
++      retry: safe
++      # The tool server names the parameter `id`; in a workflow it is filled
++      # from the event data, e.g. `id: ${trigger.data.document_id}`.
++      input_schema:
++        type: object
++        required: [id]
++        additionalProperties: false
++        properties:
++          id: {type: integer}
++      output_schema:
++        type: object
++      data_class_max: personal
++      timeout: 30s

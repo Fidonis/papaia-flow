@@ -1,0 +1,190 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import { Library } from "../src/Library";
+import { CHECK_FOLDER, endOfDay, query, readLibrary, share, withoutCheckFolder, type Filter, type Listing } from "../src/libraryApi";
+
+afterEach(cleanup);
+
+const LISTING: Listing = {
+  workflows: [
+    {
+      workflow: "x",
+      title: "Auftrag X",
+      description: "",
+      status: "active",
+      triggers: ["manual@1"],
+      last_run: null,
+      owner: "P-anna",
+      folder: "/a",
+    },
+  ],
+  folders: ["/a", "/b"],
+};
+
+// What flow-api answers an administrator who asked for the check folder
+// (include_check=true); the console never asks and never shows it (FLO-20-A3).
+const WITH_CHECK: Listing = {
+  workflows: [
+    ...LISTING.workflows,
+    { ...LISTING.workflows[0]!, workflow: "smoke-example", title: "Auftrag Prüfung", folder: "/pruefordner" },
+    { ...LISTING.workflows[0]!, workflow: "smoke-deep", title: "Auftrag tief", folder: "/pruefordner/x" },
+  ],
+  folders: ["/a", "/b", "/pruefordner", "/pruefordner/x"],
+};
+
+function answer(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+describe("library client", () => {
+  it("leaves empty filters out of the query", () => {
+    expect(query({ q: "", status: "", trigger: "", folder: "" })).toBe("");
+    expect(query({ q: "Rechnung prüfen", status: "active", trigger: "", folder: "/a" })).toBe(
+      "?q=Rechnung+pr%C3%BCfen&status=active&folder=%2Fa",
+    );
+  });
+
+  it("reads the library with the session cookie and survives an outage", async () => {
+    const fetcher = vi.fn(async () => answer(200, LISTING));
+    const empty: Filter = { q: "", status: "", trigger: "", folder: "" };
+    expect(await readLibrary(empty, fetcher)).toEqual(LISTING);
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/library", expect.objectContaining({ credentials: "same-origin" }));
+    expect(await readLibrary(empty, async () => answer(502, {}))).toBeNull();
+    expect(await readLibrary(empty, async () => Promise.reject(new Error("down")))).toBeNull();
+  });
+
+  it("shares with the synchronizer token and a fresh key, and reports the refusal text", async () => {
+    const fetcher = vi.fn(async () =>
+      answer(403, { code: "FLOW-ACCESS-SHARE-BEYOND-OWN", title: "Sie können kein Recht vergeben, das Sie selbst nicht haben." }),
+    );
+    const outcome = await share({ workflow: "x", kind: "person", subject: " P-cem ", level: "review", until: null }, "c-1", fetcher);
+    expect(outcome).toEqual({
+      ok: false,
+      code: "FLOW-ACCESS-SHARE-BEYOND-OWN",
+      text: "Sie können kein Recht vergeben, das Sie selbst nicht haben.",
+    });
+    const init = (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["X-Flow-CSRF"]).toBe("c-1");
+    expect(headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.parse(init.body as string)).toEqual({ workflow: "x", kind: "person", subject: "P-cem", level: "review" });
+    expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1 }))).toEqual({ ok: true });
+  });
+
+  it("leaves the check folder and its workflows out of every listing", async () => {
+    expect(CHECK_FOLDER).toBe("/pruefordner");
+    expect(withoutCheckFolder(WITH_CHECK)).toEqual(LISTING);
+    expect(withoutCheckFolder({ workflows: [], folders: ["/pruefordner-alt"] }).folders).toEqual(["/pruefordner-alt"]);
+    const fetcher = vi.fn(async () => answer(200, WITH_CHECK));
+    expect(await readLibrary({ q: "", status: "", trigger: "", folder: "/pruefordner" }, fetcher)).toEqual(LISTING);
+    const url = (fetcher.mock.calls[0] as unknown as [string])[0];
+    expect(url).not.toContain("include_check");
+  });
+
+  it("ends a share at the end of the chosen day and refuses other input", () => {
+    expect(endOfDay("2026-12-31")).toBe(new Date(2026, 11, 31, 23, 59, 59).toISOString());
+    expect(endOfDay("31.12.2026")).toBeNull();
+  });
+});
+
+describe("Library", () => {
+  it("shows the columns of the library and filters by folder", async () => {
+    const read = vi.fn(async () => LISTING);
+    render(<Library lang="de" csrf="c" read={read} />);
+    expect(await screen.findByText("Auftrag X")).toBeTruthy();
+    for (const column of ["Titel", "Status", "Auslöser", "Letzter Lauf", "Eigentümerin", "Ordner"]) {
+      expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
+    }
+    expect(screen.getByRole("cell", { name: "Aktiv" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "/b" }));
+    });
+    expect(read).toHaveBeenLastCalledWith({ q: "", status: "", trigger: "", folder: "/b" });
+  });
+
+  it("searches and filters by status and trigger", async () => {
+    const read = vi.fn(async () => LISTING);
+    render(<Library lang="de" csrf="c" read={read} />);
+    await screen.findByText("Auftrag X");
+    fireEvent.change(screen.getByLabelText("Suche in Titel und Beschreibung"), { target: { value: "Auftrag" } });
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "draft" } });
+    fireEvent.change(screen.getByLabelText("Auslöser"), { target: { value: "manual" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Anwenden" }));
+    });
+    expect(read).toHaveBeenLastCalledWith({ q: "Auftrag", status: "draft", trigger: "manual", folder: "" });
+  });
+
+  it("shows the check folder in no view, filter or search", async () => {
+    const read = vi.fn(async () => WITH_CHECK);
+    render(<Library lang="de" csrf="c" read={read} />);
+    expect(await screen.findByText("Auftrag X")).toBeTruthy();
+    const hidden = () => {
+      expect(screen.queryByText("Auftrag Prüfung")).toBeNull();
+      expect(screen.queryByText("Auftrag tief")).toBeNull();
+      expect(screen.queryByText(/pruefordner/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "/pruefordner" })).toBeNull();
+    };
+    hidden();
+    fireEvent.change(screen.getByLabelText("Suche in Titel und Beschreibung"), { target: { value: "Prüfung" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Anwenden" }));
+    });
+    hidden();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "/b" }));
+    });
+    hidden();
+  });
+
+  it("says when nothing is found and when flow-api is not reachable", async () => {
+    render(<Library lang="de" csrf="c" read={async () => ({ workflows: [], folders: [] })} />);
+    expect(await screen.findByText("Keine Abläufe gefunden.")).toBeTruthy();
+    cleanup();
+    render(<Library lang="de" csrf="c" read={async () => null} />);
+    expect(await screen.findByText("Flow ist gerade nicht erreichbar.")).toBeTruthy();
+  });
+
+  it("shares in a dialog with the sentence of the level and shows a refusal", async () => {
+    const send = vi.fn(async () => ({ ok: false as const, code: "FLOW-ACCESS-SHARE-BEYOND-OWN", text: "Sie können kein Recht vergeben, das Sie selbst nicht haben." }));
+    render(<Library lang="de" csrf="c-9" read={async () => LISTING} send={send} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    const dialog = screen.getByRole("dialog", { name: "Auftrag X teilen" });
+    expect(dialog).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Person oder Gruppe"), { target: { value: "Cem" } });
+    fireEvent.change(screen.getByLabelText("Stufe"), { target: { value: "review" } });
+    expect(screen.getByText("Cem kann diesen Ablauf prüfen. Rechte in den Zielsystemen bleiben unverändert.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Teilen" }).at(-1) as HTMLElement);
+    });
+    expect(send).toHaveBeenCalledWith({ workflow: "x", kind: "person", subject: "Cem", level: "review", until: null }, "c-9");
+    expect(screen.getByRole("alert").textContent).toBe("Sie können kein Recht vergeben, das Sie selbst nicht haben.");
+    fireEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("confirms a share", async () => {
+    render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    fireEvent.change(screen.getByLabelText("Person or group"), { target: { value: "/sales" } });
+    fireEvent.change(screen.getByLabelText("Valid until"), { target: { value: "2026-12-31" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByRole("status").textContent).toBe("Shared.");
+  });
+});
+
+describe("App", () => {
+  it("shows the library on /workflows", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => answer(200, LISTING)) as typeof fetch;
+    try {
+      render(<App lang="de" path="/workflows" read={async () => ({ kind: "signed-in", name: "Anna", roles: [], csrf: "c" })} />);
+      expect(await screen.findByText("Auftrag X")).toBeTruthy();
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});

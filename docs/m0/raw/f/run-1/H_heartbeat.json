@@ -1,0 +1,13 @@
+{
+  "heartbeat_intervals_s": [
+    0.5238361358642578,
+    12.099413871765137,
+    12.095924139022827,
+    12.095447778701782
+  ],
+  "max_heartbeat_interval_s": 12.099413871765137,
+  "disturbed_after_last_heartbeat_s": 45.48065519332886,
+  "disturbed_after_kill_s": 42.38888907432556,
+  "duration_s": 82.5,
+  "tag": "31fc46"
+}

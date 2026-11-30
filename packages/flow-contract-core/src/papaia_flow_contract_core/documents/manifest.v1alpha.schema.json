@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.papaia/schemas/manifest.v1alpha.schema.json",
+  "title": "Provider manifest of the provider contract v1alpha",
+  "description": "Describes a provider: its connection, triggers and actions (part 1.7). The trust level of a provider is kept in the registry, never in the manifest; `trust` at a trigger is the taint of its events and always `untrusted`.",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {"const": "provider.flow.papaia/v1alpha"},
+    "kind": {"const": "Provider"},
+    "metadata": {
+      "type": "object",
+      "required": ["name", "vendor", "version", "license", "contract"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "vendor": {"type": "string", "minLength": 1, "maxLength": 64},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$"},
+        "license": {"type": "string", "minLength": 1, "maxLength": 128},
+        "contract": {"const": "v1alpha"}
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["endpoint"],
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "object",
+          "required": ["base_path"],
+          "additionalProperties": false,
+          "properties": {
+            "base_path": {"const": "/v1"},
+            "auth": {"type": "array", "items": {"enum": ["mtls", "signed"]}, "uniqueItems": true}
+          }
+        },
+        "connection": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schema": {"$ref": "#/$defs/schema"},
+            "secrets": {"type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
+          }
+        },
+        "triggers": {"type": "array", "items": {"$ref": "#/$defs/trigger"}, "maxItems": 200},
+        "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}, "maxItems": 200},
+        "egress": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "from": {"type": "string", "pattern": "^connection\\.[a-z_][a-z0-9_]*$"},
+              "host": {"type": "string"}
+            },
+            "oneOf": [{"required": ["from"]}, {"required": ["host"]}]
+          }
+        },
+        "conformance": {
+          "type": "object",
+          "required": ["suite", "levels"],
+          "additionalProperties": false,
+          "properties": {
+            "suite": {"type": "string"},
+            "levels": {
+              "type": "array",
+              "items": {"enum": ["core", "async", "pull", "stream"]},
+              "uniqueItems": true
+            },
+            "report_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+    "schema": {"type": "object"},
+    "title": {
+      "type": "object",
+      "required": ["en"],
+      "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 200},
+      "propertyNames": {"pattern": "^[a-z]{2}$"}
+    },
+    "trigger": {
+      "type": "object",
+      "required": ["name", "version", "title", "delivery", "guarantee", "replay", "config_schema", "events", "trust"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "version": {"type": "integer", "minimum": 1},
+        "title": {"$ref": "#/$defs/title"},
+        "delivery": {"enum": ["push", "pull", "stream"]},
+        "guarantee": {"enum": ["at_least_once", "best_effort"]},
+        "replay": {"enum": ["none", "broker", "source"]},
+        "ordering": {"enum": ["none", "per_subject"]},
+        "instances": {"enum": ["single", "multiple"]},
+        "config_schema": {"$ref": "#/$defs/schema"},
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {"type": "string", "minLength": 1, "maxLength": 256},
+              "data_schema": {"$ref": "#/$defs/schema"},
+              "envelope": {
+                "description": "Optional CloudEvents attributes every event of this type carries; definitions may read only these besides the required ones and data.",
+                "type": "array",
+                "uniqueItems": true,
+                "items": {"enum": ["subject", "time", "datacontenttype", "dataschema"]}
+              }
+            }
+          }
+        },
+        "trust": {"const": "untrusted"},
+        "data_class_hint": {"enum": ["public", "internal", "partner_contact", "personal", "employee", "confidential", "special", "professional_secret"]}
+      }
+    },
+    "action": {
+      "type": "object",
+      "required": ["name", "version", "title", "effect", "retry", "input_schema", "output_schema", "errors"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "version": {"type": "integer", "minimum": 1},
+        "title": {"$ref": "#/$defs/title"},
+        "effect": {"enum": ["read", "write", "send"]},
+        "retry": {"enum": ["safe", "idempotent", "at_most_once"]},
+        "async": {"type": "boolean"},
+        "timeout": {"type": "string", "pattern": "^[0-9]+(ms|s|m)$"},
+        "input_schema": {"$ref": "#/$defs/schema"},
+        "output_schema": {"$ref": "#/$defs/schema"},
+        "errors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/error_class"}
+        }
+      }
+    },
+    "error_class": {
+      "enum": ["retryable", "rate_limited", "invalid_input", "auth", "forbidden", "not_found", "conflict", "permanent", "unknown_outcome"]
+    }
+  }
+}

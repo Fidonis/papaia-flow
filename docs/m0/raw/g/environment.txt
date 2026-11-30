@@ -1,0 +1,4 @@
+# environment
+docker server 29.2.1 linux/arm64
+kernel 6.12.68-linuxkit os Docker Desktop
+2026-11-15T23:05:48Z

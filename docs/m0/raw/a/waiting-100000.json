@@ -1,0 +1,1397 @@
+{
+  "scenario": "waiting-100000",
+  "started": "2026-11-15T23:53:58.092947+00:00",
+  "finished": "2026-11-16T00:10:06.798000+00:00",
+  "result": {
+    "n": 100000,
+    "spread_s": 900.0,
+    "occupied_slots_before_first_due_max": 0.0,
+    "samples_before_first_due": 11,
+    "wake_up_latency": {
+      "n": 100000,
+      "p50": 0.48,
+      "p95": 4.455,
+      "p99": 6.575,
+      "max": 8.968
+    },
+    "max_overdue_backlog": 1008.0,
+    "samples": [
+      {
+        "t": 1.5,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 6.5,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 11.6,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 16.6,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 21.6,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 26.7,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 31.7,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 36.7,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 41.7,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 46.7,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 51.8,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 56.8,
+        "running": 0.0,
+        "waiting": 100000.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      },
+      {
+        "t": 61.8,
+        "running": 12.0,
+        "waiting": 99954.0,
+        "overdue": 62.0,
+        "oldest_overdue_s": 0.706966
+      },
+      {
+        "t": 66.8,
+        "running": 32.0,
+        "waiting": 99422.0,
+        "overdue": 33.0,
+        "oldest_overdue_s": 0.329123
+      },
+      {
+        "t": 71.8,
+        "running": 32.0,
+        "waiting": 98861.0,
+        "overdue": 7.0,
+        "oldest_overdue_s": 0.05874
+      },
+      {
+        "t": 76.8,
+        "running": 11.0,
+        "waiting": 98326.0,
+        "overdue": 13.0,
+        "oldest_overdue_s": 0.126085
+      },
+      {
+        "t": 81.9,
+        "running": 32.0,
+        "waiting": 97818.0,
+        "overdue": 47.0,
+        "oldest_overdue_s": 0.468645
+      },
+      {
+        "t": 86.9,
+        "running": 32.0,
+        "waiting": 97214.0,
+        "overdue": 5.0,
+        "oldest_overdue_s": 0.020637
+      },
+      {
+        "t": 91.9,
+        "running": 37.0,
+        "waiting": 96680.0,
+        "overdue": 41.0,
+        "oldest_overdue_s": 0.491585
+      },
+      {
+        "t": 96.9,
+        "running": 64.0,
+        "waiting": 96188.0,
+        "overdue": 79.0,
+        "oldest_overdue_s": 0.841993
+      },
+      {
+        "t": 102.0,
+        "running": 0.0,
+        "waiting": 95611.0,
+        "overdue": 82.0,
+        "oldest_overdue_s": 0.677848
+      },
+      {
+        "t": 107.0,
+        "running": 32.0,
+        "waiting": 95030.0,
+        "overdue": 30.0,
+        "oldest_overdue_s": 0.232362
+      },
+      {
+        "t": 112.0,
+        "running": 41.0,
+        "waiting": 94510.0,
+        "overdue": 66.0,
+        "oldest_overdue_s": 0.527324
+      },
+      {
+        "t": 117.0,
+        "running": 22.0,
+        "waiting": 93964.0,
+        "overdue": 92.0,
+        "oldest_overdue_s": 0.788272
+      },
+      {
+        "t": 122.0,
+        "running": 38.0,
+        "waiting": 93309.0,
+        "overdue": 2.0,
+        "oldest_overdue_s": 0.023992
+      },
+      {
+        "t": 127.1,
+        "running": 32.0,
+        "waiting": 92845.0,
+        "overdue": 60.0,
+        "oldest_overdue_s": 0.683159
+      },
+      {
+        "t": 132.1,
+        "running": 50.0,
+        "waiting": 92191.0,
+        "overdue": 1.0,
+        "oldest_overdue_s": 0.026257
+      },
+      {
+        "t": 137.1,
+        "running": 64.0,
+        "waiting": 91650.0,
+        "overdue": 27.0,
+        "oldest_overdue_s": 0.259069
+      },
+      {
+        "t": 142.1,
+        "running": 64.0,
+        "waiting": 91152.0,
+        "overdue": 86.0,
+        "oldest_overdue_s": 0.780112
+      },
+      {
+        "t": 147.1,
+        "running": 64.0,
+        "waiting": 90632.0,
+        "overdue": 102.0,
+        "oldest_overdue_s": 0.847255
+      },
+      {
+        "t": 152.1,
+        "running": 0.0,
+        "waiting": 90072.0,
+        "overdue": 34.0,
+        "oldest_overdue_s": 0.322442
+      },
+      {
+        "t": 157.1,
+        "running": 27.0,
+        "waiting": 89524.0,
+        "overdue": 14.0,
+        "oldest_overdue_s": 0.12403
+      },
+      {
+        "t": 162.2,
+        "running": 64.0,
+        "waiting": 88937.0,
+        "overdue": 16.0,
+        "oldest_overdue_s": 0.141182
+      },
+      {
+        "t": 167.2,
+        "running": 43.0,
+        "waiting": 88398.0,
+        "overdue": 43.0,
+        "oldest_overdue_s": 0.311219
+      },
+      {
+        "t": 172.2,
+        "running": 23.0,
+        "waiting": 87845.0,
+        "overdue": 15.0,
+        "oldest_overdue_s": 0.128227
+      },
+      {
+        "t": 177.2,
+        "running": 60.0,
+        "waiting": 87302.0,
+        "overdue": 56.0,
+        "oldest_overdue_s": 0.520788
+      },
+      {
+        "t": 182.2,
+        "running": 64.0,
+        "waiting": 86766.0,
+        "overdue": 97.0,
+        "oldest_overdue_s": 0.752136
+      },
+      {
+        "t": 187.3,
+        "running": 64.0,
+        "waiting": 86276.0,
+        "overdue": 153.0,
+        "oldest_overdue_s": 1.425322
+      },
+      {
+        "t": 192.3,
+        "running": 13.0,
+        "waiting": 85570.0,
+        "overdue": 3.0,
+        "oldest_overdue_s": 0.044109
+      },
+      {
+        "t": 197.3,
+        "running": 64.0,
+        "waiting": 85187.0,
+        "overdue": 153.0,
+        "oldest_overdue_s": 1.332489
+      },
+      {
+        "t": 202.3,
+        "running": 7.0,
+        "waiting": 84497.0,
+        "overdue": 36.0,
+        "oldest_overdue_s": 0.306086
+      },
+      {
+        "t": 207.3,
+        "running": 64.0,
+        "waiting": 83937.0,
+        "overdue": 34.0,
+        "oldest_overdue_s": 0.330592
+      },
+      {
+        "t": 212.4,
+        "running": 11.0,
+        "waiting": 83392.0,
+        "overdue": 40.0,
+        "oldest_overdue_s": 0.303471
+      },
+      {
+        "t": 217.4,
+        "running": 21.0,
+        "waiting": 82796.0,
+        "overdue": 8.0,
+        "oldest_overdue_s": 0.067102
+      },
+      {
+        "t": 222.4,
+        "running": 32.0,
+        "waiting": 82249.0,
+        "overdue": 28.0,
+        "oldest_overdue_s": 0.317687
+      },
+      {
+        "t": 227.4,
+        "running": 7.0,
+        "waiting": 81732.0,
+        "overdue": 56.0,
+        "oldest_overdue_s": 0.470611
+      },
+      {
+        "t": 232.4,
+        "running": 36.0,
+        "waiting": 81140.0,
+        "overdue": 30.0,
+        "oldest_overdue_s": 0.244201
+      },
+      {
+        "t": 237.5,
+        "running": 64.0,
+        "waiting": 80578.0,
+        "overdue": 39.0,
+        "oldest_overdue_s": 0.343572
+      },
+      {
+        "t": 242.5,
+        "running": 64.0,
+        "waiting": 80108.0,
+        "overdue": 140.0,
+        "oldest_overdue_s": 1.308425
+      },
+      {
+        "t": 247.5,
+        "running": 32.0,
+        "waiting": 79453.0,
+        "overdue": 55.0,
+        "oldest_overdue_s": 0.566214
+      },
+      {
+        "t": 252.5,
+        "running": 37.0,
+        "waiting": 78912.0,
+        "overdue": 59.0,
+        "oldest_overdue_s": 0.501362
+      },
+      {
+        "t": 257.5,
+        "running": 31.0,
+        "waiting": 78326.0,
+        "overdue": 42.0,
+        "oldest_overdue_s": 0.424233
+      },
+      {
+        "t": 262.6,
+        "running": 64.0,
+        "waiting": 77756.0,
+        "overdue": 47.0,
+        "oldest_overdue_s": 0.357147
+      },
+      {
+        "t": 267.6,
+        "running": 64.0,
+        "waiting": 77311.0,
+        "overdue": 164.0,
+        "oldest_overdue_s": 1.659145
+      },
+      {
+        "t": 272.6,
+        "running": 32.0,
+        "waiting": 76590.0,
+        "overdue": 40.0,
+        "oldest_overdue_s": 0.355829
+      },
+      {
+        "t": 277.6,
+        "running": 57.0,
+        "waiting": 76052.0,
+        "overdue": 33.0,
+        "oldest_overdue_s": 0.268648
+      },
+      {
+        "t": 282.6,
+        "running": 64.0,
+        "waiting": 75449.0,
+        "overdue": 11.0,
+        "oldest_overdue_s": 0.082172
+      },
+      {
+        "t": 287.7,
+        "running": 12.0,
+        "waiting": 74916.0,
+        "overdue": 28.0,
+        "oldest_overdue_s": 0.245677
+      },
+      {
+        "t": 292.7,
+        "running": 11.0,
+        "waiting": 74360.0,
+        "overdue": 4.0,
+        "oldest_overdue_s": 0.035289
+      },
+      {
+        "t": 297.7,
+        "running": 6.0,
+        "waiting": 73817.0,
+        "overdue": 39.0,
+        "oldest_overdue_s": 0.431379
+      },
+      {
+        "t": 302.7,
+        "running": 52.0,
+        "waiting": 73264.0,
+        "overdue": 24.0,
+        "oldest_overdue_s": 0.277009
+      },
+      {
+        "t": 307.7,
+        "running": 3.0,
+        "waiting": 72732.0,
+        "overdue": 61.0,
+        "oldest_overdue_s": 0.546091
+      },
+      {
+        "t": 312.7,
+        "running": 64.0,
+        "waiting": 72097.0,
+        "overdue": 3.0,
+        "oldest_overdue_s": 0.030211
+      },
+      {
+        "t": 317.8,
+        "running": 1.0,
+        "waiting": 71547.0,
+        "overdue": 23.0,
+        "oldest_overdue_s": 0.20344
+      },
+      {
+        "t": 322.8,
+        "running": 14.0,
+        "waiting": 70940.0,
+        "overdue": 8.0,
+        "oldest_overdue_s": 0.065883
+      },
+      {
+        "t": 327.8,
+        "running": 29.0,
+        "waiting": 70472.0,
+        "overdue": 76.0,
+        "oldest_overdue_s": 0.588839
+      },
+      {
+        "t": 332.8,
+        "running": 34.0,
+        "waiting": 69876.0,
+        "overdue": 25.0,
+        "oldest_overdue_s": 0.272458
+      },
+      {
+        "t": 337.8,
+        "running": 64.0,
+        "waiting": 69430.0,
+        "overdue": 113.0,
+        "oldest_overdue_s": 0.999439
+      },
+      {
+        "t": 342.8,
+        "running": 32.0,
+        "waiting": 68830.0,
+        "overdue": 57.0,
+        "oldest_overdue_s": 0.522114
+      },
+      {
+        "t": 347.9,
+        "running": 35.0,
+        "waiting": 68208.0,
+        "overdue": 21.0,
+        "oldest_overdue_s": 0.17907
+      },
+      {
+        "t": 352.9,
+        "running": 9.0,
+        "waiting": 67686.0,
+        "overdue": 43.0,
+        "oldest_overdue_s": 0.45462
+      },
+      {
+        "t": 357.9,
+        "running": 18.0,
+        "waiting": 67117.0,
+        "overdue": 38.0,
+        "oldest_overdue_s": 0.341662
+      },
+      {
+        "t": 362.9,
+        "running": 20.0,
+        "waiting": 66570.0,
+        "overdue": 66.0,
+        "oldest_overdue_s": 0.554058
+      },
+      {
+        "t": 367.9,
+        "running": 26.0,
+        "waiting": 65968.0,
+        "overdue": 14.0,
+        "oldest_overdue_s": 0.219953
+      },
+      {
+        "t": 372.9,
+        "running": 64.0,
+        "waiting": 65450.0,
+        "overdue": 34.0,
+        "oldest_overdue_s": 0.316652
+      },
+      {
+        "t": 378.0,
+        "running": 32.0,
+        "waiting": 64874.0,
+        "overdue": 56.0,
+        "oldest_overdue_s": 0.500514
+      },
+      {
+        "t": 383.0,
+        "running": 64.0,
+        "waiting": 64304.0,
+        "overdue": 22.0,
+        "oldest_overdue_s": 0.242437
+      },
+      {
+        "t": 388.0,
+        "running": 16.0,
+        "waiting": 63754.0,
+        "overdue": 49.0,
+        "oldest_overdue_s": 0.508373
+      },
+      {
+        "t": 393.0,
+        "running": 61.0,
+        "waiting": 63182.0,
+        "overdue": 33.0,
+        "oldest_overdue_s": 0.31385
+      },
+      {
+        "t": 398.0,
+        "running": 64.0,
+        "waiting": 62656.0,
+        "overdue": 67.0,
+        "oldest_overdue_s": 0.662406
+      },
+      {
+        "t": 403.0,
+        "running": 36.0,
+        "waiting": 62117.0,
+        "overdue": 67.0,
+        "oldest_overdue_s": 0.463275
+      },
+      {
+        "t": 408.0,
+        "running": 61.0,
+        "waiting": 61500.0,
+        "overdue": 6.0,
+        "oldest_overdue_s": 0.080168
+      },
+      {
+        "t": 413.1,
+        "running": 64.0,
+        "waiting": 60954.0,
+        "overdue": 26.0,
+        "oldest_overdue_s": 0.291632
+      },
+      {
+        "t": 418.1,
+        "running": 10.0,
+        "waiting": 60412.0,
+        "overdue": 75.0,
+        "oldest_overdue_s": 0.482018
+      },
+      {
+        "t": 423.1,
+        "running": 32.0,
+        "waiting": 59766.0,
+        "overdue": 18.0,
+        "oldest_overdue_s": 0.16771
+      },
+      {
+        "t": 428.1,
+        "running": 64.0,
+        "waiting": 59326.0,
+        "overdue": 144.0,
+        "oldest_overdue_s": 1.285858
+      },
+      {
+        "t": 433.1,
+        "running": 32.0,
+        "waiting": 58655.0,
+        "overdue": 38.0,
+        "oldest_overdue_s": 0.321175
+      },
+      {
+        "t": 438.1,
+        "running": 34.0,
+        "waiting": 58100.0,
+        "overdue": 21.0,
+        "oldest_overdue_s": 0.176524
+      },
+      {
+        "t": 443.1,
+        "running": 35.0,
+        "waiting": 57553.0,
+        "overdue": 16.0,
+        "oldest_overdue_s": 0.220518
+      },
+      {
+        "t": 448.1,
+        "running": 64.0,
+        "waiting": 57129.0,
+        "overdue": 139.0,
+        "oldest_overdue_s": 1.216938
+      },
+      {
+        "t": 453.2,
+        "running": 59.0,
+        "waiting": 56436.0,
+        "overdue": 63.0,
+        "oldest_overdue_s": 0.463535
+      },
+      {
+        "t": 458.2,
+        "running": 5.0,
+        "waiting": 55787.0,
+        "overdue": 2.0,
+        "oldest_overdue_s": 0.014705
+      },
+      {
+        "t": 463.2,
+        "running": 1.0,
+        "waiting": 55259.0,
+        "overdue": 5.0,
+        "oldest_overdue_s": 0.025672
+      },
+      {
+        "t": 468.2,
+        "running": 47.0,
+        "waiting": 54703.0,
+        "overdue": 2.0,
+        "oldest_overdue_s": 0.020124
+      },
+      {
+        "t": 473.2,
+        "running": 38.0,
+        "waiting": 54159.0,
+        "overdue": 1.0,
+        "oldest_overdue_s": 0.022383
+      },
+      {
+        "t": 478.2,
+        "running": 64.0,
+        "waiting": 53603.0,
+        "overdue": 8.0,
+        "oldest_overdue_s": 0.079335
+      },
+      {
+        "t": 483.2,
+        "running": 64.0,
+        "waiting": 53187.0,
+        "overdue": 115.0,
+        "oldest_overdue_s": 1.087578
+      },
+      {
+        "t": 488.2,
+        "running": 64.0,
+        "waiting": 52627.0,
+        "overdue": 89.0,
+        "oldest_overdue_s": 0.950254
+      },
+      {
+        "t": 493.2,
+        "running": 45.0,
+        "waiting": 52040.0,
+        "overdue": 24.0,
+        "oldest_overdue_s": 0.173338
+      },
+      {
+        "t": 498.3,
+        "running": 64.0,
+        "waiting": 51485.0,
+        "overdue": 31.0,
+        "oldest_overdue_s": 0.244226
+      },
+      {
+        "t": 503.3,
+        "running": 64.0,
+        "waiting": 51069.0,
+        "overdue": 160.0,
+        "oldest_overdue_s": 1.403113
+      },
+      {
+        "t": 508.3,
+        "running": 43.0,
+        "waiting": 50525.0,
+        "overdue": 196.0,
+        "oldest_overdue_s": 1.572412
+      },
+      {
+        "t": 513.3,
+        "running": 0.0,
+        "waiting": 49824.0,
+        "overdue": 35.0,
+        "oldest_overdue_s": 0.268615
+      },
+      {
+        "t": 518.3,
+        "running": 32.0,
+        "waiting": 49276.0,
+        "overdue": 27.0,
+        "oldest_overdue_s": 0.251336
+      },
+      {
+        "t": 523.3,
+        "running": 0.0,
+        "waiting": 48731.0,
+        "overdue": 5.0,
+        "oldest_overdue_s": 0.046719
+      },
+      {
+        "t": 528.3,
+        "running": 22.0,
+        "waiting": 48182.0,
+        "overdue": 8.0,
+        "oldest_overdue_s": 0.047339
+      },
+      {
+        "t": 533.3,
+        "running": 61.0,
+        "waiting": 47615.0,
+        "overdue": 25.0,
+        "oldest_overdue_s": 0.207387
+      },
+      {
+        "t": 538.4,
+        "running": 64.0,
+        "waiting": 47132.0,
+        "overdue": 80.0,
+        "oldest_overdue_s": 0.926805
+      },
+      {
+        "t": 543.4,
+        "running": 64.0,
+        "waiting": 46588.0,
+        "overdue": 120.0,
+        "oldest_overdue_s": 1.143172
+      },
+      {
+        "t": 548.4,
+        "running": 64.0,
+        "waiting": 45989.0,
+        "overdue": 86.0,
+        "oldest_overdue_s": 0.680066
+      },
+      {
+        "t": 553.4,
+        "running": 64.0,
+        "waiting": 45733.0,
+        "overdue": 376.0,
+        "oldest_overdue_s": 3.271349
+      },
+      {
+        "t": 558.4,
+        "running": 64.0,
+        "waiting": 45285.0,
+        "overdue": 492.0,
+        "oldest_overdue_s": 4.428422
+      },
+      {
+        "t": 563.4,
+        "running": 33.0,
+        "waiting": 44244.0,
+        "overdue": 7.0,
+        "oldest_overdue_s": 0.0847
+      },
+      {
+        "t": 568.4,
+        "running": 32.0,
+        "waiting": 43726.0,
+        "overdue": 11.0,
+        "oldest_overdue_s": 0.08226
+      },
+      {
+        "t": 573.4,
+        "running": 64.0,
+        "waiting": 43180.0,
+        "overdue": 33.0,
+        "oldest_overdue_s": 0.307511
+      },
+      {
+        "t": 578.4,
+        "running": 36.0,
+        "waiting": 42615.0,
+        "overdue": 11.0,
+        "oldest_overdue_s": 0.172245
+      },
+      {
+        "t": 583.4,
+        "running": 64.0,
+        "waiting": 42139.0,
+        "overdue": 89.0,
+        "oldest_overdue_s": 0.794245
+      },
+      {
+        "t": 588.4,
+        "running": 53.0,
+        "waiting": 41523.0,
+        "overdue": 26.0,
+        "oldest_overdue_s": 0.184874
+      },
+      {
+        "t": 593.5,
+        "running": 48.0,
+        "waiting": 41078.0,
+        "overdue": 142.0,
+        "oldest_overdue_s": 1.266371
+      },
+      {
+        "t": 598.5,
+        "running": 64.0,
+        "waiting": 40438.0,
+        "overdue": 35.0,
+        "oldest_overdue_s": 0.391944
+      },
+      {
+        "t": 603.5,
+        "running": 51.0,
+        "waiting": 39831.0,
+        "overdue": 6.0,
+        "oldest_overdue_s": 0.033913
+      },
+      {
+        "t": 608.5,
+        "running": 13.0,
+        "waiting": 39267.0,
+        "overdue": 26.0,
+        "oldest_overdue_s": 0.162868
+      },
+      {
+        "t": 613.5,
+        "running": 64.0,
+        "waiting": 38831.0,
+        "overdue": 115.0,
+        "oldest_overdue_s": 1.076703
+      },
+      {
+        "t": 618.5,
+        "running": 47.0,
+        "waiting": 38232.0,
+        "overdue": 48.0,
+        "oldest_overdue_s": 0.422962
+      },
+      {
+        "t": 623.5,
+        "running": 64.0,
+        "waiting": 37680.0,
+        "overdue": 23.0,
+        "oldest_overdue_s": 0.192123
+      },
+      {
+        "t": 628.5,
+        "running": 64.0,
+        "waiting": 37266.0,
+        "overdue": 174.0,
+        "oldest_overdue_s": 1.337918
+      },
+      {
+        "t": 633.5,
+        "running": 64.0,
+        "waiting": 36786.0,
+        "overdue": 276.0,
+        "oldest_overdue_s": 2.306009
+      },
+      {
+        "t": 638.5,
+        "running": 64.0,
+        "waiting": 36178.0,
+        "overdue": 221.0,
+        "oldest_overdue_s": 1.774114
+      },
+      {
+        "t": 643.5,
+        "running": 64.0,
+        "waiting": 35634.0,
+        "overdue": 286.0,
+        "oldest_overdue_s": 2.505352
+      },
+      {
+        "t": 648.6,
+        "running": 64.0,
+        "waiting": 35058.0,
+        "overdue": 300.0,
+        "oldest_overdue_s": 2.521856
+      },
+      {
+        "t": 653.6,
+        "running": 64.0,
+        "waiting": 34290.0,
+        "overdue": 105.0,
+        "oldest_overdue_s": 1.057508
+      },
+      {
+        "t": 658.6,
+        "running": 64.0,
+        "waiting": 34002.0,
+        "overdue": 379.0,
+        "oldest_overdue_s": 3.377131
+      },
+      {
+        "t": 663.6,
+        "running": 64.0,
+        "waiting": 33266.0,
+        "overdue": 157.0,
+        "oldest_overdue_s": 1.459546
+      },
+      {
+        "t": 668.6,
+        "running": 57.0,
+        "waiting": 32818.0,
+        "overdue": 231.0,
+        "oldest_overdue_s": 2.291981
+      },
+      {
+        "t": 673.6,
+        "running": 64.0,
+        "waiting": 32370.0,
+        "overdue": 355.0,
+        "oldest_overdue_s": 3.088076
+      },
+      {
+        "t": 678.6,
+        "running": 64.0,
+        "waiting": 31922.0,
+        "overdue": 472.0,
+        "oldest_overdue_s": 4.391138
+      },
+      {
+        "t": 683.6,
+        "running": 64.0,
+        "waiting": 31026.0,
+        "overdue": 118.0,
+        "oldest_overdue_s": 1.133184
+      },
+      {
+        "t": 688.6,
+        "running": 64.0,
+        "waiting": 30315.0,
+        "overdue": 13.0,
+        "oldest_overdue_s": 0.091073
+      },
+      {
+        "t": 693.6,
+        "running": 17.0,
+        "waiting": 29752.0,
+        "overdue": 6.0,
+        "oldest_overdue_s": 0.031573
+      },
+      {
+        "t": 698.6,
+        "running": 39.0,
+        "waiting": 29247.0,
+        "overdue": 28.0,
+        "oldest_overdue_s": 0.333446
+      },
+      {
+        "t": 703.7,
+        "running": 46.0,
+        "waiting": 28718.0,
+        "overdue": 73.0,
+        "oldest_overdue_s": 0.58067
+      },
+      {
+        "t": 708.7,
+        "running": 60.0,
+        "waiting": 28126.0,
+        "overdue": 34.0,
+        "oldest_overdue_s": 0.319409
+      },
+      {
+        "t": 713.7,
+        "running": 64.0,
+        "waiting": 27632.0,
+        "overdue": 112.0,
+        "oldest_overdue_s": 0.976643
+      },
+      {
+        "t": 718.7,
+        "running": 64.0,
+        "waiting": 27060.0,
+        "overdue": 71.0,
+        "oldest_overdue_s": 0.572423
+      },
+      {
+        "t": 723.7,
+        "running": 64.0,
+        "waiting": 26498.0,
+        "overdue": 40.0,
+        "oldest_overdue_s": 0.421197
+      },
+      {
+        "t": 728.7,
+        "running": 64.0,
+        "waiting": 25971.0,
+        "overdue": 71.0,
+        "oldest_overdue_s": 0.542233
+      },
+      {
+        "t": 733.7,
+        "running": 14.0,
+        "waiting": 25502.0,
+        "overdue": 105.0,
+        "oldest_overdue_s": 0.932446
+      },
+      {
+        "t": 738.7,
+        "running": 32.0,
+        "waiting": 24899.0,
+        "overdue": 71.0,
+        "oldest_overdue_s": 0.793936
+      },
+      {
+        "t": 743.7,
+        "running": 15.0,
+        "waiting": 24393.0,
+        "overdue": 102.0,
+        "oldest_overdue_s": 0.852529
+      },
+      {
+        "t": 748.7,
+        "running": 64.0,
+        "waiting": 23814.0,
+        "overdue": 74.0,
+        "oldest_overdue_s": 0.685419
+      },
+      {
+        "t": 753.7,
+        "running": 15.0,
+        "waiting": 23271.0,
+        "overdue": 77.0,
+        "oldest_overdue_s": 0.756761
+      },
+      {
+        "t": 758.7,
+        "running": 32.0,
+        "waiting": 22656.0,
+        "overdue": 21.0,
+        "oldest_overdue_s": 0.194485
+      },
+      {
+        "t": 763.8,
+        "running": 10.0,
+        "waiting": 22151.0,
+        "overdue": 80.0,
+        "oldest_overdue_s": 0.670664
+      },
+      {
+        "t": 768.8,
+        "running": 64.0,
+        "waiting": 21721.0,
+        "overdue": 223.0,
+        "oldest_overdue_s": 1.897529
+      },
+      {
+        "t": 773.8,
+        "running": 64.0,
+        "waiting": 21337.0,
+        "overdue": 405.0,
+        "oldest_overdue_s": 3.67091
+      },
+      {
+        "t": 778.8,
+        "running": 64.0,
+        "waiting": 20953.0,
+        "overdue": 564.0,
+        "oldest_overdue_s": 5.207007
+      },
+      {
+        "t": 783.8,
+        "running": 64.0,
+        "waiting": 20409.0,
+        "overdue": 595.0,
+        "oldest_overdue_s": 5.22276
+      },
+      {
+        "t": 788.8,
+        "running": 64.0,
+        "waiting": 19993.0,
+        "overdue": 756.0,
+        "oldest_overdue_s": 6.641463
+      },
+      {
+        "t": 793.8,
+        "running": 64.0,
+        "waiting": 19673.0,
+        "overdue": 1008.0,
+        "oldest_overdue_s": 8.781877
+      },
+      {
+        "t": 798.8,
+        "running": 63.0,
+        "waiting": 18690.0,
+        "overdue": 581.0,
+        "oldest_overdue_s": 5.299386
+      },
+      {
+        "t": 803.8,
+        "running": 64.0,
+        "waiting": 17849.0,
+        "overdue": 278.0,
+        "oldest_overdue_s": 2.71826
+      },
+      {
+        "t": 808.8,
+        "running": 64.0,
+        "waiting": 17116.0,
+        "overdue": 156.0,
+        "oldest_overdue_s": 1.296106
+      },
+      {
+        "t": 813.8,
+        "running": 64.0,
+        "waiting": 16463.0,
+        "overdue": 113.0,
+        "oldest_overdue_s": 0.878155
+      },
+      {
+        "t": 818.8,
+        "running": 64.0,
+        "waiting": 15895.0,
+        "overdue": 77.0,
+        "oldest_overdue_s": 0.774682
+      },
+      {
+        "t": 823.9,
+        "running": 58.0,
+        "waiting": 15333.0,
+        "overdue": 46.0,
+        "oldest_overdue_s": 0.469146
+      },
+      {
+        "t": 828.9,
+        "running": 32.0,
+        "waiting": 14831.0,
+        "overdue": 72.0,
+        "oldest_overdue_s": 0.698089
+      },
+      {
+        "t": 833.9,
+        "running": 32.0,
+        "waiting": 14261.0,
+        "overdue": 50.0,
+        "oldest_overdue_s": 0.485988
+      },
+      {
+        "t": 838.9,
+        "running": 0.0,
+        "waiting": 13710.0,
+        "overdue": 73.0,
+        "oldest_overdue_s": 0.660672
+      },
+      {
+        "t": 843.9,
+        "running": 64.0,
+        "waiting": 13198.0,
+        "overdue": 147.0,
+        "oldest_overdue_s": 1.145728
+      },
+      {
+        "t": 848.9,
+        "running": 32.0,
+        "waiting": 12540.0,
+        "overdue": 75.0,
+        "oldest_overdue_s": 0.62444
+      },
+      {
+        "t": 853.9,
+        "running": 64.0,
+        "waiting": 12092.0,
+        "overdue": 209.0,
+        "oldest_overdue_s": 1.83316
+      },
+      {
+        "t": 858.9,
+        "running": 64.0,
+        "waiting": 11580.0,
+        "overdue": 256.0,
+        "oldest_overdue_s": 2.378491
+      },
+      {
+        "t": 863.9,
+        "running": 64.0,
+        "waiting": 11004.0,
+        "overdue": 275.0,
+        "oldest_overdue_s": 2.275739
+      },
+      {
+        "t": 868.9,
+        "running": 64.0,
+        "waiting": 10332.0,
+        "overdue": 149.0,
+        "oldest_overdue_s": 1.34078
+      },
+      {
+        "t": 873.9,
+        "running": 0.0,
+        "waiting": 9687.0,
+        "overdue": 61.0,
+        "oldest_overdue_s": 0.547441
+      },
+      {
+        "t": 878.9,
+        "running": 0.0,
+        "waiting": 9081.0,
+        "overdue": 19.0,
+        "oldest_overdue_s": 0.178859
+      },
+      {
+        "t": 883.9,
+        "running": 64.0,
+        "waiting": 8609.0,
+        "overdue": 154.0,
+        "oldest_overdue_s": 1.18628
+      },
+      {
+        "t": 888.9,
+        "running": 32.0,
+        "waiting": 7949.0,
+        "overdue": 72.0,
+        "oldest_overdue_s": 0.6001
+      },
+      {
+        "t": 894.0,
+        "running": 46.0,
+        "waiting": 7386.0,
+        "overdue": 64.0,
+        "oldest_overdue_s": 0.477107
+      },
+      {
+        "t": 899.0,
+        "running": 32.0,
+        "waiting": 6755.0,
+        "overdue": 38.0,
+        "oldest_overdue_s": 0.432332
+      },
+      {
+        "t": 904.0,
+        "running": 55.0,
+        "waiting": 6287.0,
+        "overdue": 114.0,
+        "oldest_overdue_s": 0.98885
+      },
+      {
+        "t": 909.0,
+        "running": 64.0,
+        "waiting": 5999.0,
+        "overdue": 336.0,
+        "oldest_overdue_s": 3.385118
+      },
+      {
+        "t": 914.0,
+        "running": 64.0,
+        "waiting": 5551.0,
+        "overdue": 407.0,
+        "oldest_overdue_s": 3.81008
+      },
+      {
+        "t": 919.0,
+        "running": 64.0,
+        "waiting": 5135.0,
+        "overdue": 560.0,
+        "oldest_overdue_s": 4.922174
+      },
+      {
+        "t": 924.0,
+        "running": 0.0,
+        "waiting": 4096.0,
+        "overdue": 66.0,
+        "oldest_overdue_s": 0.482291
+      },
+      {
+        "t": 929.0,
+        "running": 38.0,
+        "waiting": 3521.0,
+        "overdue": 25.0,
+        "oldest_overdue_s": 0.220359
+      },
+      {
+        "t": 934.0,
+        "running": 64.0,
+        "waiting": 3022.0,
+        "overdue": 45.0,
+        "oldest_overdue_s": 0.416973
+      },
+      {
+        "t": 939.0,
+        "running": 64.0,
+        "waiting": 2638.0,
+        "overdue": 216.0,
+        "oldest_overdue_s": 2.044257
+      },
+      {
+        "t": 944.0,
+        "running": 64.0,
+        "waiting": 2257.0,
+        "overdue": 408.0,
+        "oldest_overdue_s": 3.726559
+      },
+      {
+        "t": 949.0,
+        "running": 64.0,
+        "waiting": 1809.0,
+        "overdue": 530.0,
+        "oldest_overdue_s": 4.643983
+      },
+      {
+        "t": 954.1,
+        "running": 64.0,
+        "waiting": 1457.0,
+        "overdue": 760.0,
+        "oldest_overdue_s": 6.646844
+      },
+      {
+        "t": 959.1,
+        "running": 50.0,
+        "waiting": 398.0,
+        "overdue": 222.0,
+        "oldest_overdue_s": 2.193113
+      },
+      {
+        "t": 964.1,
+        "running": 0.0,
+        "waiting": 0.0,
+        "overdue": 0.0,
+        "oldest_overdue_s": null
+      }
+    ],
+    "runs": 100000,
+    "states": {
+      "succeeded": 100000
+    },
+    "queue_states": {},
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 0,
+    "needs_review": 0,
+    "needs_review_by_reason": {},
+    "claims_released_client_gone": 0,
+    "effects_of_needs_review_steps": 0,
+    "state_formats": {
+      "1": 100000
+    }
+  },
+  "events": [
+    {
+      "t": 1794786843.9433181,
+      "kind": "inserted",
+      "n": 100000,
+      "seconds": 1.5
+    }
+  ]
+}

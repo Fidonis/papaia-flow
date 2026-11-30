@@ -1,0 +1,259 @@
+"""Triggers and blocks from the platform catalog (FLO-26, PLT-46, PLT-49,
+PLT-05; ADR 0136).
+
+In the stack the core renders what every add-on and core profile declares
+into ``platform/services.json``. flow-control reads that file, read-only,
+with the reader of the platform contract package and derives one link per
+entry (:mod:`papaia_flow_contract.link`):
+
+* every declared operation is one action (a block), every declared event one
+  event (a trigger); an entry that declares neither is no link. Nothing is
+  made up: the standard operations of a server and user interfaces are no
+  blocks;
+* the link is named after the entry id (``.`` and ``_`` become ``-``); an id
+  that cannot be named so, and ids that would share a name, are refused and
+  never merged;
+* every action and event carries ``described``, the digest of its capability
+  description (the declared operation or event together with kind, audience
+  and identity kinds of the entry). A changed capability therefore changes
+  the digest a decision approves, and the registry gives the changed
+  capability no call before it is approved again. The address, the state
+  (running or stopped) and the approved callers of an entry are no part of
+  it: starting or stopping an add-on asks nobody for a new decision.
+
+The catalog is an offer, never a permission: a derived link is a proposal
+like every other link, and the target checks the rights of the person on
+every call. Flow's own entry (audience ``flow``) is left out; a flow starts
+another flow with the step of the engine, not through its own interface for
+other modules.
+
+How a derived action is called (tool call or REST route with method and
+path) stays in the catalog entry; the declaration names the entry as
+``server`` and the operation as ``tool``.
+
+The catalog also carries the four-eyes setting of the installation
+(``approvals.four_eyes``, E-18), the only one of the platform: Flow keeps
+none of its own (:func:`four_eyes_of`, ADR 0141).
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections import Counter
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from papaia_kit import catalog as kit
+
+from papaia_flow_contract import link, spec
+from papaia_flow_services import links, names
+
+log = logging.getLogger("papaia.flow.catalog")
+
+SETTING = "FLOW_PLATFORM_CATALOG"
+# The release model of Flow knows reading, writing and sending. Deleting is
+# rated as writing, a rights check as reading; the declared effect stays part
+# of the description digest.
+EFFECTS = {"read": "read", "check": "read", "write": "write", "delete": "write", "send": "send"}
+_SEPARATORS = re.compile(r"[._-]+")
+_DESCRIBING = ("kind", "audience", "identity")
+
+
+def four_eyes_of(data: Mapping[str, Any]) -> bool:
+    """Whether the catalog ``data`` asks for four eyes, by the rule of the
+    kit (``papaia_kit.catalog.four_eyes_setting``): on in every profile but
+    ``standard`` (``kritis`` always), otherwise when ``approvals.four_eyes``
+    is not exactly ``off``. Off is the default; a value that is not
+    understood never falls back to it."""
+    if data.get("security_profile", "standard") != "standard":
+        return True
+    approvals = data.get("approvals", {})
+    if not isinstance(approvals, Mapping):
+        return True
+    value = approvals.get("four_eyes", kit.FOUR_EYES_DEFAULT)
+    return not (type(value) is str and value == "off")
+
+
+def link_name(entry_id: str) -> str | None:
+    """The name of the link of the entry ``entry_id``; None when the id has
+    no such name."""
+    name = entry_id.replace(".", "-").replace("_", "-")
+    return name if link.ADDON_NAME.match(name) else None
+
+
+def capability_name(name: str) -> str | None:
+    """The name of an operation as a link writes it (lower case, one
+    separator at a time); None when there is none. The call keeps the
+    spelling of the catalog."""
+    out = _SEPARATORS.sub(lambda found: found.group()[0], name.lower()).strip("._-")
+    fits = link.ENTRY_NAME.fullmatch(out) and len(out) <= link.ENTRY_NAME_MAX
+    return out if fits else None
+
+
+def _plain(value: Any) -> Any:
+    """The read-only data of the reader as plain lists and dictionaries."""
+    if isinstance(value, Mapping):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_plain(item) for item in value]
+    return value
+
+
+def described(entry: kit.Entry, capability: Mapping[str, Any]) -> str:
+    """Digest of the capability description of one operation or event."""
+    about = {key: entry.data[key] for key in _DESCRIBING if key in entry.data}
+    return kit.content_hash({"entry": about, "capability": capability})
+
+
+def _action(name: str, entry: kit.Entry, operation: Mapping[str, Any]) -> dict[str, Any] | None:
+    capability = capability_name(str(operation["name"]))
+    if capability is None:
+        return None
+    person = "person" in entry.data.get("identity", ())
+    out: dict[str, Any] = {
+        "name": capability,
+        "version": int(operation["version"]),
+        "title": _plain(operation["title"]),
+        "via": "tools",
+        "server": name,
+        "tool": str(operation["name"]),
+        "identity": "person" if person else "service",
+        "effect": EFFECTS[str(operation["effect"])],
+        "retry": str(operation["retry"]),
+        "input_schema": _plain(operation["input_schema"]),
+        "output_schema": _plain(operation["output_schema"]),
+        "data_class_max": str(operation["data_class_max"]),
+        "described": described(entry, operation),
+    }
+    if person and "audience" in entry.data:
+        out["audience"] = str(entry.data["audience"])
+    if "timeout" in operation:
+        out["timeout"] = str(operation["timeout"])
+    return out
+
+
+def _event(entry: kit.Entry, event: Mapping[str, Any]) -> dict[str, Any] | None:
+    name = str(event["name"])
+    # The sender names the event as the catalog does: no other spelling.
+    if capability_name(name) != name:
+        return None
+    return {
+        "name": name,
+        "version": int(event["version"]),
+        "title": _plain(event["title"]),
+        # The signed receiver of Flow stays the way in (flow-ingress).
+        "delivery": "webhook",
+        "auth": "hmac",
+        "format": "cloudevents",
+        "data_schema": _plain(event["payload_schema"]),
+        "data_class_hint": str(event["data_class_max"]),
+        "described": described(entry, event),
+    }
+
+
+def declaration(name: str, entry: kit.Entry) -> tuple[dict[str, Any] | None, str]:
+    """The link declaration of ``entry`` under the link name ``name`` and
+    why there is none (``""``: sound). An entry that declares nothing gives
+    ``(None, "")``."""
+    operations = entry.data.get("operations", ())
+    events = entry.data.get("events", ())
+    if not operations and not events:
+        return None, ""
+    actions = [_action(name, entry, operation) for operation in operations]
+    triggers = [_event(entry, event) for event in events]
+    if None in actions or None in triggers:
+        return None, "name"
+    out: dict[str, Any] = {"api": 1, "source": link.SOURCE_PREFIX + name}
+    if triggers:
+        out["events"] = triggers
+    if actions:
+        out["actions"] = actions
+    if link.declaration_errors(out):
+        return None, "schema"
+    if link.problems(name, out):
+        return None, "source"
+    try:
+        size = len(spec.canonical(out))
+    except (TypeError, ValueError, RecursionError):
+        return None, "schema"
+    return (out, "") if size <= links.DECLARATION_MAX_BYTES else (None, "too_large")
+
+
+def offered(
+    catalog: kit.Catalog, *, own_audience: str = names.API
+) -> list[tuple[str, links.Found]]:
+    """What the entries of ``catalog`` declare, by link name. An entry that
+    is not sound has no declaration and its reason, as an add-on directory
+    that is not sound has."""
+    named: dict[str, list[kit.Entry]] = {}
+    out: dict[str, links.Found] = {}
+    for entry_id in sorted(catalog.entries):
+        entry = catalog.entries[entry_id]
+        if entry.data.get("audience") == own_audience:
+            continue
+        if not entry.data.get("operations") and not entry.data.get("events"):
+            continue
+        name = link_name(entry.id)
+        if name is None:
+            # Kept apart from every sound name: ``_`` is in no link name.
+            out[f"_{entry.id}"[:128]] = (entry.version, None, "name", entry.content_hash.encode())
+            continue
+        named.setdefault(name, []).append(entry)
+    for name, entries in named.items():
+        raw = "".join(sorted(e.content_hash for e in entries)).encode()
+        if len(entries) > 1:
+            out[name] = (entries[0].version, None, "name", raw)
+            continue
+        declared, reason = declaration(name, entries[0])
+        if declared is not None or reason:
+            out[name] = (entries[0].version, declared, reason, raw)
+    return sorted(out.items())
+
+
+class PlatformCatalog:
+    """The platform catalog as flow-control reads it: the last valid state.
+    Every pass of the file reader looks at the file (size, time and inode)
+    and reads it again only when it changed."""
+
+    def __init__(self, path: Path) -> None:
+        self.reader = kit.ServicesReader(path)
+        self._derived: tuple[str, list[tuple[str, links.Found]]] | None = None
+        self._waiting = False
+
+    @property
+    def status(self) -> kit.ReaderStatus:
+        return self.reader.status
+
+    def four_eyes(self) -> bool:
+        """The four-eyes setting of the last valid state; on while there is
+        none (not rendered yet, never valid): nothing is released by one
+        person on a setting nobody read."""
+        return kit.four_eyes_required(self.reader.get())
+
+    def offered(self) -> list[tuple[str, links.Found]] | None:
+        """The links the catalog offers; None when nothing is known: a file
+        that was never valid, or that is not there at the first read (the
+        core may not have rendered it yet). Then no link is taken for
+        removed. A file that disappears later keeps the last valid state;
+        a delivery without a platform does not set the catalog at all."""
+        catalog = self.reader.refresh()
+        if catalog is None:
+            if self.reader.status.absent and not self._waiting:
+                self._waiting = True
+                log.warning("platform catalog: no file yet, links stay as they are")
+            return None
+        self._waiting = False
+        if self._derived is None or self._derived[0] != catalog.digest:
+            found = offered(catalog)
+            reasons = Counter(reason for _, (_, _, reason, _) in found if reason)
+            log.info("platform catalog: %d links offered, refused: %s", len(found), dict(reasons))
+            self._derived = (catalog.digest, found)
+        return self._derived[1]
+
+
+def from_env(env: Mapping[str, str]) -> PlatformCatalog | None:
+    """The catalog named by ``FLOW_PLATFORM_CATALOG`` (unset: none)."""
+    path = env.get(SETTING, "").strip()
+    return PlatformCatalog(Path(path)) if path else None

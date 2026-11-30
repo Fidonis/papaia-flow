@@ -1,0 +1,11 @@
+{
+  "published_acked_by_broker": true,
+  "broker_killed_at": 1794784855.977107,
+  "expected": 400,
+  "distinct_with_run": 400,
+  "missing": [],
+  "duplicates": {},
+  "ok": true,
+  "duration_s": 22.1,
+  "tag": "725a0b"
+}

@@ -1,0 +1,714 @@
+// The editor of a workflow draft (FL-04, oberflaeche 6.1): canvas with insert
+// points, block choice by keyboard, menu per step (move, note, delete), undo and
+// redo. Every change goes through `structure.ts` and is handed to `onChange`;
+// saving the draft and checking the rights to its blocks is the server's (FL-04
+// no. 14, FLO-04-A4). While another person edits the draft the editor only shows it.
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { classes, type Language } from "@papaia/kit";
+import { text } from "../i18n";
+import { Alert, Message } from "../kit";
+import { arrowKeys, Canvas, type CanvasActions } from "./Canvas";
+import type { Hidden } from "./catalog";
+import { checkDefinition, fieldsOf, settingsKey, settingsOf, sourcesOf, withValues, type Problem } from "./form";
+import { isSchedule } from "./schedule";
+import { begin, record, redo, undo, type History } from "./history";
+import { Palette } from "./Palette";
+import { Problems, StepForm } from "./StepForm";
+import { formOf, FormPreview } from "./FormPreview";
+import { Outline } from "./Outline";
+import {
+  EditError,
+  findStep,
+  insertPoints,
+  insertStep,
+  insertTrigger,
+  MAIN,
+  moveStep,
+  noteOf,
+  NOTE_MAX,
+  removeStep,
+  setNote,
+  stepFromBlock,
+  TRIGGERS,
+  triggersOf,
+  updateStep,
+  type BlockChoice,
+  type Definition,
+  type InsertPoint,
+} from "./structure";
+import { useWide } from "./wide";
+
+export interface EditorProps {
+  readonly lang: Language;
+  readonly initial: Definition;
+  /** Blocks the person may insert (the catalog palette narrows them further). */
+  readonly blocks: readonly BlockChoice[];
+  /** Blocks the catalogue lists but locks, counted per reason. */
+  readonly hidden?: readonly Hidden[];
+  /** Service accounts the person may name as the identity of the workflow. */
+  readonly accounts?: readonly string[];
+  readonly onChange: (definition: Definition) => void;
+  /** Name of the person who edits the draft now; the editor is then read-only. */
+  readonly lockedBy: string | null;
+  /** Address of the link back in a window too narrow to build; the library by default. */
+  readonly back?: string;
+  /** Connections the person may choose for a step (FLO-12-A1). */
+  readonly connections?: readonly string[];
+  /** Actions of the draft beyond editing (its submission): at the end of the
+      toolbar, so the canvas keeps its height in the window (FLO-13-A3). */
+  readonly draftActions?: ReactNode;
+  /** Findings of flow-api about the draft the editor cannot see itself: who
+      decides an approval, checked against the installation (FLO-30). */
+  readonly remoteProblems?: readonly Problem[];
+}
+
+const FOCUS_TRIES = 20;
+const NO_PROBLEMS: readonly Problem[] = [];
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+function inside(point: InsertPoint, own: string): boolean {
+  return point.list === own || point.list.startsWith(`${own}/`);
+}
+
+export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onChange, lockedBy, back = "/workflows", connections = [], draftActions, remoteProblems = NO_PROBLEMS }: EditorProps): ReactElement {
+  const [history, setHistory] = useState<History<Definition>>(() => begin(initial));
+  const [status, setStatus] = useState("");
+  const [chooser, setChooser] = useState<InsertPoint | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const [noting, setNoting] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [configuring, setConfiguring] = useState<{ id: string; field: string | null } | null>(null);
+  // The form trigger whose preview is open beside the canvas (FLO-10-A1).
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [outline, setOutline] = useState(false);
+  const wide = useWide();
+  const root = useRef<HTMLDivElement>(null);
+  const current = useRef(history);
+  current.current = history;
+  const definition = history.present;
+  const readOnly = lockedBy !== null;
+  const problems = useMemo(
+    () => [...checkDefinition(definition, blocks, lang), ...remoteProblems],
+    [definition, blocks, lang, remoteProblems],
+  );
+
+  // The canvas draws its nodes after the definition changed: the focus waits
+  // a few turns for the element it should go to.
+  useEffect(() => {
+    if (focus === null) {
+      return undefined;
+    }
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = (): void => {
+      const target = root.current?.querySelector<HTMLElement>(`[data-focus="${CSS.escape(focus)}"]`);
+      if (target) {
+        target.focus();
+        setFocus(null);
+      } else if (tries < FOCUS_TRIES) {
+        tries += 1;
+        timer = setTimeout(attempt, 0);
+      } else {
+        setFocus(null);
+      }
+    };
+    attempt();
+    return () => clearTimeout(timer);
+  }, [focus, history]);
+
+  const label = useCallback(
+    (id: string): string => {
+      const step = findStep(definition, id)?.step ?? triggersOf(definition).find((t) => t.id === id);
+      const title = typeof step?.title === "string" ? step.title.trim() : "";
+      if (title !== "") {
+        return title;
+      }
+      return blocks.find((b) => b.type === step?.type)?.name ?? id;
+    },
+    [definition, blocks],
+  );
+
+  const commit = (next: Definition, message: string, focusOn: string | null): void => {
+    if (next === current.current.present) {
+      return;
+    }
+    const updated = record(current.current, next);
+    current.current = updated;
+    setHistory(updated);
+    onChange(next);
+    setStatus(message);
+    setFocus(focusOn);
+  };
+
+  const travel = (back: boolean): void => {
+    const before = current.current;
+    const after = back ? undo(before) : redo(before);
+    if (after === before) {
+      return;
+    }
+    current.current = after;
+    setHistory(after);
+    setMenu(null);
+    setMoving(null);
+    setChooser(null);
+    setNoting(null);
+    setConfiguring(null);
+    onChange(after.present);
+    setStatus(text(lang, back ? "editor.undone" : "editor.redone"));
+  };
+
+  const place = (point: InsertPoint): string => {
+    if (point.after !== null) {
+      return text(lang, "editor.place.after", { step: label(point.after) });
+    }
+    if (point.owner !== null) {
+      return text(lang, "editor.place.branch", { n: String(point.branch), step: label(point.owner) });
+    }
+    return text(lang, "editor.place.start");
+  };
+
+  const pointKey = (point: InsertPoint): string => `point:${point.list}:${point.index}`;
+
+  const insert = (point: InsertPoint, block: BlockChoice): void => {
+    const wanted = point.list === TRIGGERS ? "trigger" : "step";
+    if (block.kind !== wanted || !blocks.includes(block)) {
+      return;
+    }
+    const step = stepFromBlock(definition, block);
+    let next: Definition;
+    try {
+      next = point.list === TRIGGERS ? insertTrigger(definition, step) : insertStep(definition, point.list, point.index, step);
+    } catch (error) {
+      if (!(error instanceof EditError)) {
+        throw error;
+      }
+      setChooser(null);
+      setStatus(text(lang, "editor.insertFailed", { step: block.name }));
+      setFocus(pointKey(point));
+      return;
+    }
+    const id = String(step.id);
+    setChooser(null);
+    commit(
+      next,
+      text(lang, "editor.inserted", { step: block.name }),
+      point.list === TRIGGERS ? "point:/spec/steps:0" : `actions:${id}`,
+    );
+  };
+
+  const move = (id: string, point: InsertPoint): void => {
+    const found = findStep(definition, id);
+    if (found === null || point.list === TRIGGERS || inside(point, `${found.list}/${found.index}`)) {
+      return;
+    }
+    setMoving(null);
+    const next = moveStep(definition, id, point.list, point.index);
+    if (next === definition) {
+      setFocus(`actions:${id}`);
+      return;
+    }
+    commit(next, text(lang, "editor.moved", { step: label(id) }), `actions:${id}`);
+  };
+
+  const ownOfMoving = useMemo(() => {
+    const found = moving === null ? null : findStep(definition, moving);
+    return found === null ? null : `${found.list}/${found.index}`;
+  }, [definition, moving]);
+
+  const actions: CanvasActions = {
+    lang,
+    readOnly,
+    menu,
+    label,
+    note: (id) => noteOf(definition, id),
+    pointLabel: (point) => {
+      if (readOnly) {
+        return null;
+      }
+      if (moving !== null) {
+        if (point.list === TRIGGERS || ownOfMoving === null || inside(point, ownOfMoving)) {
+          return null;
+        }
+        return text(lang, "editor.moveHere", { step: label(moving), place: place(point) });
+      }
+      return point.list === TRIGGERS
+        ? text(lang, "editor.insertTrigger")
+        : text(lang, "editor.insertStep", { place: place(point) });
+    },
+    activate: (point) => {
+      if (moving !== null) {
+        move(moving, point);
+      } else {
+        setMenu(null);
+        setChooser(point);
+      }
+    },
+    drop: (point, kind, value) => {
+      if (readOnly) {
+        return;
+      }
+      try {
+        if (kind === "step") {
+          move(value, point);
+        } else {
+          const block = blocks.find((b) => b.type === value);
+          if (block !== undefined) {
+            insert(point, block);
+          }
+        }
+      } catch (error) {
+        if (!(error instanceof EditError)) {
+          throw error;
+        }
+      }
+    },
+    openMenu: (id) => {
+      setChooser(null);
+      setMenu(id);
+    },
+    startMove: (id) => {
+      setMenu(null);
+      setMoving(id);
+      setStatus(text(lang, "editor.moving", { step: label(id) }));
+      setFocus("move-cancel");
+    },
+    startNote: (id) => {
+      setMenu(null);
+      setNoting(id);
+    },
+    configure: (id) => {
+      setMenu(null);
+      setPreviewing(null);
+      setConfiguring({ id, field: null });
+    },
+    hasForm: (id) => formOf(definition, id) !== null,
+    preview: (id) => {
+      setMenu(null);
+      setConfiguring(null);
+      setPreviewing(previewing === id ? null : id);
+    },
+    problems: (id) => problems.filter((p) => p.step === id).length,
+    remove: (id) => {
+      const found = findStep(definition, id);
+      if (found === null) {
+        return;
+      }
+      setMenu(null);
+      commit(removeStep(definition, id), text(lang, "editor.removed", { step: label(id) }), `point:${found.list}:${found.index}`);
+    },
+  };
+
+  // Undo and redo with Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z; Escape closes what is open.
+  const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  keys.current = (event: KeyboardEvent) => {
+    if (readOnly || !wide) {
+      return;
+    }
+    if (event.key === "Escape") {
+      if (chooser !== null) {
+        setChooser(null);
+        setFocus(pointKey(chooser));
+      } else if (menu !== null) {
+        setMenu(null);
+        setFocus(`actions:${menu}`);
+      } else if (moving !== null) {
+        setMoving(null);
+        setFocus(`actions:${moving}`);
+      } else if (configuring !== null) {
+        setConfiguring(null);
+        setFocus(`actions:${configuring.id}`);
+      } else if (noting !== null) {
+        setNoting(null);
+        setFocus(`actions:${noting}`);
+      }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !isTyping(event.target)) {
+      event.preventDefault();
+      travel(!event.shiftKey);
+    }
+  };
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keys.current(event);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
+
+  // The toolbar holds the actions of the draft in both layouts at the same
+  // place of the tree: a change of the width keeps them (and an open dialog of
+  // theirs, which returns the focus to its opener) mounted.
+  const toolbar = (
+    <div className="flow-editor-toolbar">
+      {wide && !readOnly && (
+        <>
+          <button type="button" className={classes.btn} disabled={history.past.length === 0} onClick={() => travel(true)}>
+            {text(lang, "editor.undo")}
+          </button>
+          <button type="button" className={classes.btn} disabled={history.future.length === 0} onClick={() => travel(false)}>
+            {text(lang, "editor.redo")}
+          </button>
+        </>
+      )}
+      {wide && (
+        <button type="button" className={classes.btn} aria-pressed={outline} onClick={() => setOutline(!outline)}>
+          {text(lang, "editor.outline")}
+        </button>
+      )}
+      {wide && !readOnly && moving !== null && (
+        <button type="button" className={classes.btn} data-focus="move-cancel" onClick={() => {
+          setFocus(`actions:${moving}`);
+          setMoving(null);
+        }}>
+          {text(lang, "editor.moveCancel")}
+        </button>
+      )}
+      {draftActions}
+    </div>
+  );
+
+  // Below the width of the editor the fixed sentence and a link back replace a
+  // layout that cannot be operated; the draft and its history stay in place.
+  if (!wide) {
+    return (
+      <div className="flow-editor flow-editor-narrow" ref={root}>
+        {/* The place of the wide layout's warning: the toolbar stays second. */}
+        {null}
+        {toolbar}
+        <Alert tone="info">
+          <Message>{text(lang, "editor.narrow")}</Message>
+        </Alert>
+        <p>
+          <a href={back}>{text(lang, "editor.back")}</a>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flow-editor" ref={root}>
+      {lockedBy !== null && (
+        <Alert tone="warning">
+          <Message>{text(lang, "editor.lockedBy", { name: lockedBy })}</Message>
+        </Alert>
+      )}
+      {toolbar}
+      <p role="status" className={classes.srOnly}>{status}</p>
+      {chooser !== null && (
+        <Chooser
+          lang={lang}
+          blocks={blocks.filter((b) => b.kind === (chooser.list === TRIGGERS ? "trigger" : "step"))}
+          onChoose={(block) => insert(chooser, block)}
+          onClose={() => {
+            setChooser(null);
+            setFocus(pointKey(chooser));
+          }}
+        />
+      )}
+      {noting !== null && (
+        <NoteForm
+          lang={lang}
+          step={label(noting)}
+          initial={noteOf(definition, noting)}
+          onSave={(note) => {
+            setNoting(null);
+            commit(setNote(definition, noting, note), text(lang, "editor.noteSaved", { step: label(noting) }), `actions:${noting}`);
+          }}
+          onCancel={() => {
+            setNoting(null);
+            setFocus(`actions:${noting}`);
+          }}
+        />
+      )}
+      <div className="flow-editor-body">
+        {!readOnly && (
+          <Palette
+            lang={lang}
+            blocks={blocks}
+            hidden={hidden}
+            onPick={(block) => {
+              const points = insertPoints(definition);
+              const point =
+                block.kind === "trigger"
+                  ? points.find((p) => p.list === TRIGGERS)
+                  : points.filter((p) => p.list === MAIN).at(-1);
+              if (point === undefined) {
+                setStatus(text(lang, "editor.insertFailed", { step: block.name }));
+              } else {
+                insert(point, block);
+              }
+            }}
+          />
+        )}
+        {outline ? <Outline definition={definition} actions={actions} /> : <Canvas definition={definition} actions={actions} />}
+        {configuring !== null && !readOnly && (
+          <div className="flow-editor-side">
+            <Configure
+              key={`${configuring.id}:${configuring.field ?? ""}:${history.past.length}`}
+              lang={lang}
+              definition={definition}
+              blocks={blocks}
+              connections={connections}
+              problems={problems}
+              target={configuring}
+              label={label(configuring.id)}
+              onApply={(next) => {
+                const id = configuring.id;
+                setConfiguring(null);
+                commit(next, text(lang, "editor.settingsSaved", { step: label(id) }), `actions:${id}`);
+                if (next === definition) {
+                  setFocus(`actions:${id}`);
+                }
+              }}
+              onCancel={() => {
+                setFocus(`actions:${configuring.id}`);
+                setConfiguring(null);
+              }}
+            />
+            <Preview lang={lang} definition={definition} id={configuring.id} />
+          </div>
+        )}
+        {previewing !== null && configuring === null && (
+          <div className="flow-editor-side">
+            <Preview lang={lang} definition={definition} id={previewing} />
+          </div>
+        )}
+      </div>
+      <Problems lang={lang} problems={problems} onJump={(p: Problem) => setConfiguring({ id: p.step, field: p.field })} />
+      <details className="flow-editor-more">
+        <summary>{text(lang, "editor.more")}</summary>
+        <IdentityField
+          lang={lang}
+          definition={definition}
+          accounts={accounts}
+          readOnly={readOnly}
+          onChoose={(next, who) => commit(next, text(lang, "editor.identityChanged", { who }), null)}
+        />
+      </details>
+    </div>
+  );
+}
+
+/** The value of the field: `caller` or the account of a service run. */
+function identityOf(definition: Definition): string {
+  const spec = (definition.spec ?? {}) as Record<string, unknown>;
+  const runAs = (spec.run_as ?? {}) as Record<string, unknown>;
+  return runAs.mode === "service" && typeof runAs.identity === "string" ? runAs.identity : "caller";
+}
+
+/** A top-level block that runs as the declared account (AR-06, ADR 0092). */
+function hasServiceSection(spec: Record<string, unknown>): boolean {
+  const steps = Array.isArray(spec.steps) ? (spec.steps as unknown[]) : [];
+  return steps.some((step) => {
+    const s = (step ?? {}) as Record<string, unknown>;
+    return typeof s.type === "string" && s.type.split("@")[0] === "block" && s.as === "service";
+  });
+}
+
+/** `run_as` with only mode and identity changed. The starting person keeps
+ * the account of a following 'service' section and names none without one. */
+function withIdentity(definition: Definition, value: string): Definition {
+  const spec = (definition.spec ?? {}) as Record<string, unknown>;
+  const runAs = { ...((spec.run_as ?? {}) as Record<string, unknown>) };
+  if (value === "caller") {
+    runAs.mode = "caller";
+    if (!hasServiceSection(spec)) {
+      delete runAs.identity;
+    }
+  } else {
+    runAs.mode = "service";
+    runAs.identity = value;
+  }
+  return { ...definition, spec: { ...spec, run_as: runAs } };
+}
+
+// "Weitere Einstellungen › Identität" (FL-14, oberflaeche 6.1; ADR 0169): the
+// person who starts the run or one of the accounts flow-api offers the person.
+// An account the draft names that the person may not use stays visible but
+// cannot be chosen (FLO-27-A5); flow-api refuses it on save all the same.
+function IdentityField(props: {
+  readonly lang: Language;
+  readonly definition: Definition;
+  readonly accounts: readonly string[];
+  readonly readOnly: boolean;
+  readonly onChoose: (next: Definition, who: string) => void;
+}): ReactElement {
+  const { lang, definition, accounts, readOnly, onChoose } = props;
+  const current = identityOf(definition);
+  const named = (value: string): string =>
+    value === "caller" ? text(lang, "editor.identityPerson") : text(lang, "editor.identityAccount", { account: value });
+  const foreign = current !== "caller" && !accounts.includes(current);
+  return (
+    <div className={classes.field}>
+      <label htmlFor="flow-identity">{text(lang, "editor.identity")}</label>
+      <select
+        id="flow-identity"
+        aria-describedby="flow-identity-hint"
+        value={current}
+        disabled={readOnly}
+        onChange={(event) => {
+          const value = event.target.value;
+          onChoose(withIdentity(definition, value), named(value));
+        }}
+      >
+        <option value="caller">{named("caller")}</option>
+        {foreign && (
+          <option value={current} disabled>
+            {text(lang, "editor.identityForeign", { account: current })}
+          </option>
+        )}
+        {accounts.map((account) => (
+          <option key={account} value={account}>
+            {named(account)}
+          </option>
+        ))}
+      </select>
+      <p id="flow-identity-hint">{text(lang, "editor.identityHint")}</p>
+    </div>
+  );
+}
+
+/** The preview of the form of a form trigger or form step (FLO-10-A1); nothing for other steps. */
+function Preview(props: { readonly lang: Language; readonly definition: Definition; readonly id: string }): ReactElement | null {
+  const form = formOf(props.definition, props.id);
+  // A new form starts the preview afresh: values typed into another form do not carry over.
+  return form === null ? null : <FormPreview key={`${props.id}:${JSON.stringify(form.schema)}`} lang={props.lang} form={form} />;
+}
+
+function Configure(props: {
+  readonly lang: Language;
+  readonly definition: Definition;
+  readonly blocks: readonly BlockChoice[];
+  readonly connections: readonly string[];
+  readonly problems: readonly Problem[];
+  readonly target: { readonly id: string; readonly field: string | null };
+  readonly label: string;
+  readonly onApply: (next: Definition) => void;
+  readonly onCancel: () => void;
+}): ReactElement | null {
+  const { id } = props.target;
+  const step = findStep(props.definition, id)?.step ?? triggersOf(props.definition).find((t) => t.id === id);
+  const block = props.blocks.find((b) => b.type === step?.type);
+  if (step === undefined) {
+    return null;
+  }
+  const key = block === undefined ? "input" : settingsKey(block);
+  const fields = block === undefined ? [] : fieldsOf(block.schema, props.lang);
+  // A trigger's own data is not offered for its own settings.
+  const timed = block !== undefined && isSchedule(block.type);
+  const sources = triggersOf(props.definition).some((t) => t.id === id) ? [] : sourcesOf(props.definition, props.blocks, props.lang);
+  // A step of an action may name a connection; a trigger never does.
+  const stored = typeof step.connection === "string" ? step.connection : "";
+  const choice = block?.kind === "trigger" || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
+  return (
+    <StepForm
+      connection={choice}
+      lang={props.lang}
+      step={props.label}
+      title={typeof step.title === "string" ? step.title : ""}
+      fields={fields}
+      values={settingsOf(step, key)}
+      problems={props.problems.filter((p) => p.step === id)}
+      focus={props.target.field}
+      sources={sources}
+      schedule={timed}
+      onApply={(title, values, connection) => {
+        const named = updateStep(props.definition, id, (s) => {
+          if (title === "") {
+            delete s.title;
+          } else {
+            s.title = title;
+          }
+          if (choice !== null) {
+            if (connection === "") {
+              delete s.connection;
+            } else {
+              s.connection = connection;
+            }
+          }
+        });
+        // Only the block's own fields are written, on the step never its id or type.
+        const names = [...fields.map((f) => f.name), ...(timed ? ["cron", "timezone"] : [])];
+        props.onApply(Object.keys(values).length === 0 ? named : withValues(named, id, key, values, names));
+      }}
+      onCancel={props.onCancel}
+    />
+  );
+}
+
+function Chooser(props: {
+  readonly lang: Language;
+  readonly blocks: readonly BlockChoice[];
+  readonly onChoose: (block: BlockChoice) => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector<HTMLButtonElement>("button")?.focus(), []);
+  return (
+    <div ref={box} className="flow-editor-popover" role="dialog" aria-label={text(props.lang, "editor.chooseBlock")} onKeyDown={arrowKeys}>
+      {props.blocks.length === 0 ? (
+        <p>{text(props.lang, "editor.noBlocks")}</p>
+      ) : (
+        <ul>
+          {props.blocks.map((block) => (
+            <li key={block.type}>
+              <button type="button" className={classes.btn} onClick={() => props.onChoose(block)}>
+                {block.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className={classes.btn} onClick={props.onClose}>
+        {text(props.lang, "editor.close")}
+      </button>
+    </div>
+  );
+}
+
+function NoteForm(props: {
+  readonly lang: Language;
+  readonly step: string;
+  readonly initial: string;
+  readonly onSave: (note: string) => void;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const [note, setNote] = useState(props.initial);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    props.onSave(note);
+  };
+  const title = text(props.lang, "editor.noteTitle", { step: props.step });
+  return (
+    <form className="flow-editor-popover" role="dialog" aria-label={title} onSubmit={save}>
+      <div className={classes.field}>
+        <label htmlFor="flow-editor-note">{text(props.lang, "editor.noteLabel")}</label>
+        <textarea
+          id="flow-editor-note"
+          ref={field}
+          maxLength={NOTE_MAX}
+          rows={4}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </div>
+      <div className={classes.formActions}>
+        <button type="submit" className={classes.btn}>
+          {text(props.lang, "editor.noteSave")}
+        </button>
+        <button type="button" className={classes.btn} onClick={props.onCancel}>
+          {text(props.lang, "editor.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}

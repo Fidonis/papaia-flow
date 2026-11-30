@@ -1,0 +1,21 @@
+# Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
+# `gallery` describes it; `spec` becomes the draft with the name, folder,
+# title and service account the author gives. Roles are placeholders.
+gallery:
+  title: {de: Wöchentliche Übersicht per Benachrichtigung, en: Weekly overview by notification}
+  description:
+    de: Jeden Montag um 7 Uhr erhält das Team eine Benachrichtigung mit der Übersicht der Woche.
+    en: Every Monday at 7 the team gets a notification with the overview of the week.
+  blocks:
+    schedule/cron@1: {de: Zu festen Zeiten, en: At fixed times}
+spec:
+  data_class: internal
+  triggers:
+    - id: weekly
+      type: schedule/cron@1
+      config: {cron: "0 7 * * 1", timezone: Europe/Berlin, catch_up: latest}
+  steps:
+    - id: tell
+      type: notify@1
+      to: {groups: [team]}
+      text: "Übersicht der Woche ab ${trigger.data.local}"

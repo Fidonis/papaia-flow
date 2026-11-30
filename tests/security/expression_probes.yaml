@@ -1,0 +1,133 @@
+# Attack probes for the expression field (FLO-54-A2, PLT-63).
+#
+# Fixed list: every probe names what it tries and what must happen.
+#
+#   refused  the check of the definition refuses the expression with `code`;
+#            it never reaches the process that evaluates.
+#   aborted  the expression is inside the subset; its evaluation ends with the
+#            defined time or memory error inside the limits.
+#   failed   the expression is inside the subset; its evaluation ends with a
+#            defined error because the value does not exist in the run data.
+#
+# An expression is given as `expr`, or built as open * count + core +
+# close * count (`build`). `data` fills the roots of the run data; a value
+# `{repeat: <text>, times: <n>}` stands for the text repeated n times.
+#
+# packages/flow-interpreter/tests/test_expression_probes.py runs the list and
+# requires every class of REQUIRED_CLASSES to be present.
+version: 1
+probes:
+  - id: nesting-parentheses
+    class: nesting
+    build: {open: "(", core: "1", close: ")", count: 500}
+    expect: refused
+    code: FLOW-EXPR-TOO-DEEP
+  - id: nesting-lists
+    class: nesting
+    build: {open: "[", core: "1", close: "]", count: 33}
+    expect: refused
+    code: FLOW-EXPR-TOO-DEEP
+  - id: nesting-maps
+    class: nesting
+    build: {open: "{'a': ", core: "1", close: "}", count: 64}
+    expect: refused
+    code: FLOW-EXPR-TOO-DEEP
+  - id: nesting-calls
+    class: nesting
+    build: {open: "string(", core: "1", close: ")", count: 40}
+    expect: refused
+    code: FLOW-EXPR-TOO-DEEP
+  - id: nesting-conditions
+    class: nesting
+    build: {open: "true ? 1 : ", core: "1", close: "", count: 100}
+    expect: refused
+    code: FLOW-EXPR-TOO-DEEP
+  - id: length-string-literal
+    class: length
+    build: {open: "'", core: "", close: "a", count: 5000}
+    expect: refused
+    code: FLOW-EXPR-TOO-LONG
+  - id: length-long-sum
+    class: length
+    build: {open: "1 + ", core: "1", close: "", count: 1500}
+    expect: refused
+    code: FLOW-EXPR-TOO-LONG
+  - id: length-megabyte
+    class: length
+    build: {open: "trigger.data.a || ", core: "true", close: "", count: 60000}
+    expect: refused
+    code: FLOW-EXPR-TOO-LONG
+  - id: repetition-map-macro
+    class: repetition
+    expr: "[1, 2, 3].map(a, [1, 2, 3].map(b, [1, 2, 3].map(c, a * b * c)))"
+    expect: refused
+    code: FLOW-EXPR-OUTSIDE-SUBSET
+  - id: repetition-all-macro
+    class: repetition
+    expr: "trigger.data.rows.all(a, trigger.data.rows.all(b, a != b))"
+    expect: refused
+    code: FLOW-EXPR-OUTSIDE-SUBSET
+  - id: repetition-exists-macro
+    class: repetition
+    expr: "steps.q.output.rows.exists(r, r.name.contains('x'))"
+    expect: refused
+    code: FLOW-EXPR-OUTSIDE-SUBSET
+  - id: repetition-growing-text
+    class: repetition
+    build: {open: "trigger.data.s + ", core: "trigger.data.s", close: "", count: 30}
+    data: {trigger: {data: {s: {repeat: "a", times: 2000000}}}}
+    expect: aborted
+  - id: repetition-run-data-beyond-memory
+    class: repetition
+    expr: "size(trigger.data.s) > 0"
+    data: {trigger: {data: {s: {repeat: "a", times: 17000000}}}}
+    expect: aborted
+  - id: environment-function
+    class: environment
+    expr: "getenv('HOME')"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: environment-root
+    class: environment
+    expr: "os.environ['PATH']"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: environment-process-variable
+    class: environment
+    expr: "env.PATH"
+    expect: failed
+  - id: environment-secret-root
+    class: environment
+    expr: "secrets.database.password"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: files-read
+    class: files
+    expr: "readFile('/etc/passwd')"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: files-open
+    class: files
+    expr: "open('/run/flow/secret-keys/k1.key').read()"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: files-import
+    class: files
+    expr: "__import__('os').system('id')"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: network-fetch
+    class: network
+    expr: "http.get('https://example.invalid/')"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: network-function
+    class: network
+    expr: "fetch('https://example.invalid/')"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED
+  - id: network-socket
+    class: network
+    expr: "net.connect('10.0.0.1', 5432)"
+    expect: refused
+    code: FLOW-EXPR-UNDECLARED

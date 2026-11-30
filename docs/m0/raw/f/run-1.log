@@ -1,0 +1,11 @@
+A_ingress_kill {"ok": true, "duration_s": 18.5}
+B_stream_restart {"ok": true, "duration_s": 21.3}
+C_event_ids {"ok": true, "duration_s": 31.8}
+D_poll {"ok": true, "duration_s": 35.9}
+E_takeover {"ok": true, "duration_s": 65.8}
+F_backpressure {"ok": true, "duration_s": 28.0}
+G_rate {"ok": true, "duration_s": 32.7}
+H_heartbeat {"duration_s": 82.5}
+I_actions {"ok": true, "duration_s": 15.8}
+L_artifacts {"ok": true, "duration_s": 0.2}
+J_conformance {"detected": 10, "duration_s": 40.1}

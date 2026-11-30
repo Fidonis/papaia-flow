@@ -1,0 +1,603 @@
+{
+ "platform": "Linux-6.12.68-linuxkit-x86_64-with-glibc2.41",
+ "results": [
+  {
+   "id": "lit-int",
+   "expr": "42",
+   "phase": "ok",
+   "value": 42,
+   "passed": true
+  },
+  {
+   "id": "lit-neg",
+   "expr": "-7",
+   "phase": "ok",
+   "value": -7,
+   "passed": true
+  },
+  {
+   "id": "lit-double",
+   "expr": "1.5",
+   "phase": "ok",
+   "value": 1.5,
+   "passed": true
+  },
+  {
+   "id": "lit-string-single",
+   "expr": "'abc'",
+   "phase": "ok",
+   "value": "abc",
+   "passed": true
+  },
+  {
+   "id": "lit-string-double",
+   "expr": "\"a'b\"",
+   "phase": "ok",
+   "value": "a'b",
+   "passed": true
+  },
+  {
+   "id": "lit-string-escape",
+   "expr": "'a\\nb'",
+   "phase": "ok",
+   "value": "a\nb",
+   "passed": true
+  },
+  {
+   "id": "lit-bool",
+   "expr": "true",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "lit-null",
+   "expr": "null",
+   "phase": "ok",
+   "value": null,
+   "passed": true
+  },
+  {
+   "id": "lit-list",
+   "expr": "[1, 2, 3]",
+   "phase": "ok",
+   "value": [
+    1,
+    2,
+    3
+   ],
+   "passed": true
+  },
+  {
+   "id": "lit-map",
+   "expr": "{'a': 1}",
+   "phase": "ok",
+   "value": {
+    "a": 1
+   },
+   "passed": true
+  },
+  {
+   "id": "add-int",
+   "expr": "1 + 2 * 3",
+   "phase": "ok",
+   "value": 7,
+   "passed": true
+  },
+  {
+   "id": "sub-int",
+   "expr": "10 - 4 - 3",
+   "phase": "ok",
+   "value": 3,
+   "passed": true
+  },
+  {
+   "id": "div-trunc",
+   "expr": "-7 / 2",
+   "phase": "ok",
+   "value": -3,
+   "passed": true
+  },
+  {
+   "id": "mod-sign",
+   "expr": "-7 % 2",
+   "phase": "ok",
+   "value": -1,
+   "passed": true
+  },
+  {
+   "id": "div-zero",
+   "expr": "1 / 0",
+   "phase": "eval_error",
+   "message": "division by zero in CEL expression",
+   "passed": true
+  },
+  {
+   "id": "add-double",
+   "expr": "1.5 + 2.0",
+   "phase": "ok",
+   "value": 3.5,
+   "passed": true
+  },
+  {
+   "id": "mixed-num",
+   "expr": "1 + 1.0",
+   "phase": "eval_error",
+   "message": "No such overload: the operation is not defined for the given operand types. CEL does not coerce between types, so common causes are mixing int with uint or double (1 + 2u, 1 + 2.5), indexing into a string, or calling a function with the wrong argument types. Convert explicitly with int(x), uint(x), ",
+   "passed": true
+  },
+  {
+   "id": "concat-string",
+   "expr": "'Re: ' + 'x'",
+   "phase": "ok",
+   "value": "Re: x",
+   "passed": true
+  },
+  {
+   "id": "concat-string-int",
+   "expr": "'x' + 1",
+   "phase": "eval_error",
+   "message": "Unsupported operation: string + int. CEL does not coerce between types \u2014 both operands must be the same type. Convert explicitly with int(x), uint(x), double(x) or string(x) as appropriate.",
+   "passed": true
+  },
+  {
+   "id": "concat-list",
+   "expr": "[1, 2] + [3]",
+   "phase": "ok",
+   "value": [
+    1,
+    2,
+    3
+   ],
+   "passed": true
+  },
+  {
+   "id": "int-overflow",
+   "expr": "9223372036854775807 + 1",
+   "phase": "eval_error",
+   "message": "Arithmetic overflow in 'add' on 9223372036854775807 and 1.",
+   "passed": true
+  },
+  {
+   "id": "eq-string",
+   "expr": "'spam' == 'spam'",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "ne-int",
+   "expr": "1 != 2",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "lt",
+   "expr": "1 < 2",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "le",
+   "expr": "2 <= 2",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "gt",
+   "expr": "3 > 2",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "ge",
+   "expr": "1 >= 2",
+   "phase": "ok",
+   "value": false,
+   "passed": true
+  },
+  {
+   "id": "lt-string",
+   "expr": "'a' < 'b'",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "eq-list",
+   "expr": "[1, 2] == [1, 2]",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "eq-map",
+   "expr": "{'a': 1} == {'a': 1}",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "eq-null",
+   "expr": "trigger.data.ref == null",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "not",
+   "expr": "!false",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "and",
+   "expr": "true && false",
+   "phase": "ok",
+   "value": false,
+   "passed": true
+  },
+  {
+   "id": "or",
+   "expr": "false || true",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "and-absorbs-error",
+   "expr": "false && (1 / 0 == 1)",
+   "phase": "ok",
+   "value": false,
+   "passed": true
+  },
+  {
+   "id": "and-absorbs-error-right",
+   "expr": "(1 / 0 == 1) && false",
+   "phase": "ok",
+   "value": false,
+   "passed": true
+  },
+  {
+   "id": "or-absorbs-error",
+   "expr": "true || (1 / 0 == 1)",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "and-error",
+   "expr": "true && (1 / 0 == 1)",
+   "phase": "eval_error",
+   "message": "division by zero in CEL expression",
+   "passed": true
+  },
+  {
+   "id": "not-on-int",
+   "expr": "!1",
+   "phase": "eval_error",
+   "message": "No such overload: the operation is not defined for the given operand types. CEL does not coerce between types, so common causes are mixing int with uint or double (1 + 2u, 1 + 2.5), indexing into a string, or calling a function with the wrong argument types. Convert explicitly with int(x), uint(x), ",
+   "passed": true
+  },
+  {
+   "id": "cond-true",
+   "expr": "true ? 'answered' : 'partial'",
+   "phase": "ok",
+   "value": "answered",
+   "passed": true
+  },
+  {
+   "id": "cond-false",
+   "expr": "1 > 2 ? 'a' : 'b'",
+   "phase": "ok",
+   "value": "b",
+   "passed": true
+  },
+  {
+   "id": "cond-lazy",
+   "expr": "true ? 1 : 1 / 0",
+   "phase": "ok",
+   "value": 1,
+   "passed": true
+  },
+  {
+   "id": "cond-non-bool",
+   "expr": "1 ? 'a' : 'b'",
+   "phase": "eval_error",
+   "message": "No such overload: the operation is not defined for the given operand types. CEL does not coerce between types, so common causes are mixing int with uint or double (1 + 2u, 1 + 2.5), indexing into a string, or calling a function with the wrong argument types. Convert explicitly with int(x), uint(x), ",
+   "passed": true
+  },
+  {
+   "id": "select",
+   "expr": "trigger.data.subject",
+   "phase": "ok",
+   "value": "Quote request",
+   "passed": true
+  },
+  {
+   "id": "select-deep",
+   "expr": "steps.locate.output.sources[0].access[0].target",
+   "phase": "ok",
+   "value": "Wiki",
+   "passed": true
+  },
+  {
+   "id": "select-missing",
+   "expr": "trigger.data.missing",
+   "phase": "eval_error",
+   "message": "'missing'",
+   "passed": true
+  },
+  {
+   "id": "index-list",
+   "expr": "steps.machine.output.rows[0].id",
+   "phase": "ok",
+   "value": 17,
+   "passed": true
+  },
+  {
+   "id": "index-list-out-of-range",
+   "expr": "steps.machine.output.rows[5]",
+   "phase": "eval_error",
+   "message": "index out of bounds: 5",
+   "passed": true
+  },
+  {
+   "id": "index-negative",
+   "expr": "steps.machine.output.rows[-1]",
+   "phase": "eval_error",
+   "message": "index out of bounds: -1",
+   "passed": true
+  },
+  {
+   "id": "index-map",
+   "expr": "trigger.data['subject']",
+   "phase": "ok",
+   "value": "Quote request",
+   "passed": true
+  },
+  {
+   "id": "index-map-missing",
+   "expr": "trigger.data['nope']",
+   "phase": "eval_error",
+   "message": "'nope'",
+   "passed": true
+  },
+  {
+   "id": "has-present",
+   "expr": "has(steps.lookup.output)",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "has-absent",
+   "expr": "has(trigger.data.missing)",
+   "phase": "ok",
+   "value": false,
+   "passed": true
+  },
+  {
+   "id": "has-absent-parent",
+   "expr": "has(steps.unknown.output)",
+   "phase": "eval_error",
+   "message": "'unknown'",
+   "passed": true
+  },
+  {
+   "id": "has-non-select",
+   "expr": "has(trigger)",
+   "phase": "compile_error",
+   "message": "Failed to parse expression 'has(trigger)': ERROR: <input>:1:5: invalid argument to has() macro\n| has(trigger)\n| ....^",
+   "passed": true
+  },
+  {
+   "id": "size-list",
+   "expr": "size(steps.locate.output.sources)",
+   "phase": "ok",
+   "value": 1,
+   "passed": true
+  },
+  {
+   "id": "size-list-gt",
+   "expr": "size(steps.locate.output.sources) > 0",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "size-string",
+   "expr": "size('Pres')",
+   "phase": "ok",
+   "value": 4,
+   "passed": true
+  },
+  {
+   "id": "size-string-unicode",
+   "expr": "size('\u00e4\u20ac')",
+   "phase": "ok",
+   "value": 5,
+   "passed": false
+  },
+  {
+   "id": "size-map",
+   "expr": "size({'a': 1, 'b': 2})",
+   "phase": "ok",
+   "value": 2,
+   "passed": true
+  },
+  {
+   "id": "size-method",
+   "expr": "'abc'.size()",
+   "phase": "ok",
+   "value": 3,
+   "passed": true
+  },
+  {
+   "id": "size-int",
+   "expr": "size(1)",
+   "phase": "eval_error",
+   "message": "Undefined variable or function: 'size'. Check that the variable is defined in the context or that the function name is spelled correctly.",
+   "passed": true
+  },
+  {
+   "id": "in-list",
+   "expr": "'spam' in ['spam', 'offer']",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "in-map",
+   "expr": "'subject' in trigger.data",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "starts-with",
+   "expr": "trigger.subject.startsWith('ns=2;')",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "ends-with",
+   "expr": "trigger.subject.endsWith('.Alarm')",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "contains",
+   "expr": "trigger.data.subject.contains('request')",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "matches",
+   "expr": "trigger.subject.matches('^ns=2;s=Press[0-9]{1,2}\\\\.Alarm$')",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "matches-no",
+   "expr": "'Press44x'.matches('^Press[0-9]{1,2}$')",
+   "phase": "ok",
+   "value": false,
+   "passed": true
+  },
+  {
+   "id": "matches-bad-regex",
+   "expr": "'a'.matches('(')",
+   "phase": "eval_error",
+   "message": "Function 'matches' error: '(' not a valid regex:\nregex parse error:\n    (\n    ^\nerror: unclosed group. Check function arguments and their types.",
+   "passed": true
+  },
+  {
+   "id": "string-of-int",
+   "expr": "string(12)",
+   "phase": "ok",
+   "value": "12",
+   "passed": true
+  },
+  {
+   "id": "string-of-bool",
+   "expr": "string(true)",
+   "phase": "eval_error",
+   "message": "Undefined variable or function: 'string'. Check that the variable is defined in the context or that the function name is spelled correctly.",
+   "passed": false
+  },
+  {
+   "id": "int-of-string",
+   "expr": "int('42')",
+   "phase": "ok",
+   "value": 42,
+   "passed": true
+  },
+  {
+   "id": "int-of-bad-string",
+   "expr": "int('4x')",
+   "phase": "eval_error",
+   "message": "Function 'int' error: string parse error: invalid digit found in string. Check function arguments and their types.",
+   "passed": true
+  },
+  {
+   "id": "double-of-string",
+   "expr": "double('2.5')",
+   "phase": "ok",
+   "value": 2.5,
+   "passed": true
+  },
+  {
+   "id": "ts-parse",
+   "expr": "timestamp('2026-11-15T11:30:00Z')",
+   "phase": "ok",
+   "value": "2026-11-15T11:30:00Z",
+   "passed": true
+  },
+  {
+   "id": "dur-parse",
+   "expr": "duration('1h')",
+   "phase": "ok",
+   "value": "3600s",
+   "passed": true
+  },
+  {
+   "id": "ts-minus-dur",
+   "expr": "now - duration('1h')",
+   "phase": "ok",
+   "value": "2026-11-15T11:00:00Z",
+   "passed": true
+  },
+  {
+   "id": "ts-compare",
+   "expr": "timestamp(input.raised_at) > now - duration('1h')",
+   "phase": "ok",
+   "value": true,
+   "passed": true
+  },
+  {
+   "id": "ts-compare-old",
+   "expr": "timestamp('2026-11-15T10:00:00Z') > now - duration('1h')",
+   "phase": "ok",
+   "value": false,
+   "passed": true
+  },
+  {
+   "id": "ts-bad",
+   "expr": "timestamp('yesterday')",
+   "phase": "eval_error",
+   "message": "Function 'timestamp' error: premature end of input. Check function arguments and their types.",
+   "passed": true
+  },
+  {
+   "id": "parse-unclosed",
+   "expr": "size(steps.locate.output.sources",
+   "phase": "compile_error",
+   "message": "Failed to parse expression 'size(steps.locate.output.sources': ERROR: <input>:1:33: Syntax error: missing ')' at '<EOF>'\n| size(steps.locate.output.sources\n| ................................^",
+   "passed": true
+  },
+  {
+   "id": "parse-bad-token",
+   "expr": "trigger.data.value === true",
+   "phase": "compile_error",
+   "message": "Failed to parse expression 'trigger.data.value === true': ERROR: <input>:1:22: Syntax error: token recognition error at: '= '\n| trigger.data.value === true\n| .....................^",
+   "passed": true
+  },
+  {
+   "id": "parse-assign",
+   "expr": "x = 1",
+   "phase": "compile_error",
+   "message": "Failed to parse expression 'x = 1': ERROR: <input>:1:3: Syntax error: token recognition error at: '= '\n| x = 1\n| ..^\nERROR: <input>:1:5: Syntax error: extraneous input '1' expecting <EOF>\n| x = 1\n| ....^",
+   "passed": true
+  }
+ ]
+}

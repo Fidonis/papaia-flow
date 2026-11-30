@@ -1,0 +1,87 @@
+# A6 (FA-03, FA-32): purchase request with an approval chain. The team lead
+# approves, rejects or returns the request for correction; a returned request
+# comes back corrected and goes to the team lead again (at most three
+# rounds). Above the limit two members of the finance board must approve.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: purchase-request-approval
+  folder: purchasing
+  title: "Purchase request with approval chain"
+  description: "A6: team lead (approve, returned, reject) in a repeat loop, then the finance board with a quorum of two."
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-purchasing}
+  concurrency: {key: "${trigger.data.request_no}", max: 1, on_conflict: reject}
+  triggers:
+    - id: request
+      type: form@1
+      title: "Purchase request"
+      input_schema:
+        type: object
+        required: [request_no, subject, amount, cost_center]
+        additionalProperties: false
+        properties:
+          request_no: {type: string, pattern: "^PR-[0-9]{4,8}$"}
+          subject: {type: string, minLength: 1, maxLength: 200}
+          amount: {type: number, exclusiveMinimum: 0}
+          cost_center: {type: string, pattern: "^[0-9]{4}$"}
+  steps:
+    - id: review
+      type: repeat@1
+      max: 3
+      until: "${steps.lead.output.decision != 'returned'}"
+      steps:
+        - id: lead
+          type: approval@1
+          title: "Purchase request ${trigger.data.request_no}: ${trigger.data.subject}"
+          assignees: {groups: [team-lead]}
+          form:
+            schema:
+              type: object
+              properties:
+                note: {type: string, title: "Note for the requester", maxLength: 500}
+          outcomes: [approve, returned, reject]
+          escalation:
+            - {after: 1bd, remind: assignees}
+        # The purchasing form sends the corrected request as this signal.
+        - id: fix
+          type: wait_signal@1
+          when: "${steps.lead.output.decision == 'returned'}"
+          signal: request-corrected
+          correlation: "${trigger.data.request_no}"
+    - id: final
+      type: set@1
+      values:
+        amount: "${'fix' in steps ? steps.fix.output.amount : trigger.data.amount}"
+        cost_center: "${'fix' in steps ? steps.fix.output.cost_center : trigger.data.cost_center}"
+    - id: declined
+      type: end@1
+      when: "${steps.lead.output.decision == 'reject'}"
+      outcome: skipped
+    - id: board
+      type: approval@1
+      when: "${double(steps.final.output.amount) > 5000.0}"
+      title: "Purchase request ${trigger.data.request_no} over the limit"
+      assignees: {groups: [finance-board]}
+      outcomes: [approve, reject]
+      quorum: 2
+      escalation:
+        - {after: 2bd, remind: assignees}
+    - id: refused
+      type: end@1
+      when: "${'board' in steps && steps.board.output.decision == 'reject'}"
+      outcome: skipped
+    - id: order
+      type: erp/create_purchase_order@1
+      connection: erp-main
+      idempotency_key: "${trigger.data.request_no}"
+      input:
+        request: "${trigger.data.request_no}"
+        subject: "${trigger.data.subject}"
+        amount: "${steps.final.output.amount}"
+        cost_center: "${steps.final.output.cost_center}"
+    - id: tell
+      type: notify@1
+      to: {groups: [purchasing]}
+      text: "Purchase request ${trigger.data.request_no} approved, order ${steps.order.output.order_no}."

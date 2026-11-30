@@ -1,0 +1,96 @@
+# A3 (FA-03): nightly reconciliation of bank lines with open items. The state
+# store keeps the time of the last complete run; only newer lines are read.
+# Each line settles exactly one open item in a batch; a line that matches none
+# goes to the error list, which accounting receives as a CSV file. The mark
+# moves on only after a complete run, with compare-and-set.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: bank-reconciliation
+  folder: accounting
+  title: "Reconciliation of bank lines"
+  description: "A3: schedule, state store mark, SQL and a batch whose error list goes to accounting."
+spec:
+  data_class: confidential
+  compliance:
+    purpose: "Reconcile bank lines with open items"
+    legal_basis: legal_obligation
+    legal_reference: "Section 147 AO"
+    data_subjects: [customers, suppliers]
+    retention: {class: buchungsbeleg}
+  run_as: {mode: service, identity: svc-flow-accounting}
+  timeout: 2h
+  concurrency: {key: "bank-reconciliation", max: 1, on_conflict: queue}
+  triggers:
+    - id: nightly
+      type: schedule/cron@1
+      config:
+        cron: "30 5 * * *"
+        timezone: Europe/Berlin
+        catch_up: latest
+        business_days_only: true
+  steps:
+    - id: mark
+      type: state.get@1
+      scope: workflow
+      key: last-complete-run
+    - id: lines
+      type: sql/query@1
+      connection: finance-db
+      input:
+        statement: >-
+          SELECT line_id, reference, amount FROM bank_lines
+          WHERE booked_at > :since AND booked_at <= :until ORDER BY booked_at, line_id
+        params:
+          since: "${steps.mark.output.value == null ? '1970-01-01T00:00:00Z' : steps.mark.output.value}"
+          until: "${trigger.data.scheduled}"
+        max_rows: 5000
+      retry: {max_attempts: 3, backoff: exponential}
+    - id: match
+      type: batch@1
+      items: "${steps.lines.output.rows}"
+      size: 200
+      max_errors: 100
+      steps:
+        - id: settle
+          type: sql/execute@1
+          connection: finance-db
+          idempotency_key: "settle-${item.line_id}"
+          input:
+            statement: >-
+              UPDATE open_items SET settled_by = :line
+              WHERE reference = :ref AND amount = :amount AND settled_by IS NULL
+            params: {line: "${item.line_id}", ref: "${item.reference}", amount: "${item.amount}"}
+        - id: one
+          type: validate@1
+          input: {line_id: "${item.line_id}", settled: "${steps.settle.output.row_count}"}
+          schema:
+            type: object
+            properties: {settled: {const: 1}}
+          on_reject: fail
+    - id: errors
+      type: block@1
+      when: "${steps.match.output.failed > 0}"
+      steps:
+        - id: table
+          type: docs/csv_write@1
+          input:
+            rows: "${steps.match.output.errors}"
+            columns: [row, step, error]
+        - id: keep
+          type: artifact.put@1
+          name: "reconciliation-errors-${trigger.data.local}.csv"
+          content: "${steps.table.output.text}"
+          media_type: text/csv
+        - id: report
+          type: notify@1
+          to: {groups: [accounting]}
+          text: >-
+            Reconciliation: ${steps.match.output.failed} of ${steps.match.output.total} bank lines
+            without a matching open item; list ${steps.keep.output.ref}.
+    - id: advance
+      type: state.set@1
+      scope: workflow
+      key: last-complete-run
+      value: "${trigger.data.scheduled}"
+      expected: "${steps.mark.output.value}"

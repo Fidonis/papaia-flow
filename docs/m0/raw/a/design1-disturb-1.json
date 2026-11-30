@@ -1,0 +1,123 @@
+{
+  "scenario": "disturb-1",
+  "started": "2026-11-15T23:15:23.498340+00:00",
+  "finished": "2026-11-15T23:20:39.596409+00:00",
+  "result": {
+    "runs": 1000,
+    "states": {
+      "succeeded": 993,
+      "needs_review": 7
+    },
+    "queue_states": {
+      "needs_review": 7
+    },
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 5,
+    "needs_review": 7,
+    "needs_review_by_reason": {
+      "lease_expired": 1,
+      "unclear": 6
+    },
+    "claims_released_client_gone": 4,
+    "effects_of_needs_review_steps": 1,
+    "state_formats": {
+      "1": 1000
+    },
+    "sent": 1000,
+    "settle_seconds": 10.0,
+    "at_most_once_hits": 2,
+    "worker_restart_recovery_s": [
+      62.82
+    ],
+    "fenced_results_rejected": 4
+  },
+  "events": [
+    {
+      "t": 1794784544.6743958,
+      "kind": "kill",
+      "target": "worker-1",
+      "epoch": 1,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 1
+    },
+    {
+      "t": 1794784564.671037,
+      "kind": "kill",
+      "target": "control-2",
+      "epoch": 1,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 4
+    },
+    {
+      "t": 1794784570.124754,
+      "kind": "leader_after",
+      "epoch": 2,
+      "seconds": 5.45
+    },
+    {
+      "t": 1794784584.672487,
+      "kind": "pause",
+      "target": "worker-2",
+      "epoch": 2,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 2
+    },
+    {
+      "t": 1794784639.6723788,
+      "kind": "netcut",
+      "target": "worker-1",
+      "epoch": 2,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 2
+    },
+    {
+      "t": 1794784689.6717892,
+      "kind": "kill",
+      "target": "sink",
+      "epoch": 2,
+      "amo_in_flight_hit": 1,
+      "repeatable_in_flight": 3
+    },
+    {
+      "t": 1794784709.670723,
+      "kind": "kill",
+      "target": "db",
+      "epoch": 2,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 5
+    },
+    {
+      "t": 1794784729.6728709,
+      "kind": "kill",
+      "target": "control-1",
+      "epoch": 3,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 3
+    },
+    {
+      "t": 1794784735.066638,
+      "kind": "leader_after",
+      "epoch": 3,
+      "seconds": 5.39
+    },
+    {
+      "t": 1794784749.6717498,
+      "kind": "netcut",
+      "target": "control-2",
+      "epoch": 3,
+      "amo_in_flight_hit": 0,
+      "repeatable_in_flight": 3
+    },
+    {
+      "t": 1794784799.673892,
+      "kind": "kill",
+      "target": "worker-2",
+      "epoch": 4,
+      "amo_in_flight_hit": 1,
+      "repeatable_in_flight": 0
+    }
+  ]
+}

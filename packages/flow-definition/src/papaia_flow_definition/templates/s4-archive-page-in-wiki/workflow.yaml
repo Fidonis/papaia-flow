@@ -1,0 +1,56 @@
+# S4: a document added in the archive becomes a page in the wiki. Trigger and
+# step are types of links of add-ons (ADR 0115): the archive declares the
+# event `document.added`, the wiki declares the action `create_page`.
+#
+# Identities (ADR 0123): nobody starts this run, an event does, so it runs
+# as a service identity and acts as no person, the owner of the document
+# included. The event carries the metadata of the document, so nothing is
+# read in the archive. The page is written by the wiki's own account with the
+# key of the connection `wiki`; the wiki's history names that account.
+#
+# The page refers to the document and never holds its text: what the wiki
+# account writes is readable by every signed-in person, so the workflow is
+# `internal` and the owner, a person, is not written. Event data is
+# untrusted: the title is escaped inside a span the wiki does not parse, the
+# link has the shape the archive's event schema allows, and the step checks
+# that shape again before the link goes into the page (a link of any other
+# shape is left out). Only documents with
+# the tag `wiki` start a run; the archive sends it (see the add-on's README).
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: archive-page-in-wiki
+  folder: office
+  title: "Document in the archive, page in the wiki"
+  description: "Create a wiki page that refers to a newly archived document."
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-events}
+  concurrency: {key: "${string(trigger.data.document_id)}", max: 1, on_conflict: reject}
+  on_failure: {workflow: failure-notice}
+  settings:
+    page_prefix:
+      type: string
+      title: {de: "Beginn des Seitentitels", en: "Start of the page title"}
+      default: "Archive"
+  triggers:
+    - id: added
+      type: paperless/document_added@1
+      when: "${'wiki' in trigger.data.tags}"
+  steps:
+    - id: page
+      type: mediawiki/create_page@1
+      connection: wiki
+      idempotency_key: "${trigger.id}"
+      input:
+        title: "${settings.page_prefix} ${string(trigger.data.document_id)}"
+        source: >-
+          Document ${string(trigger.data.document_id)} in the archive${trigger.data.title == '' ? '' :
+          ': <nowiki>' + htmlEscape(trigger.data.title) + '</nowiki>'}${trigger.data.document_type == '' ? '' :
+          ', type <nowiki>' + htmlEscape(trigger.data.document_type) + '</nowiki>'}${trigger.data.added == '' ? '' :
+          ', added <nowiki>' + htmlEscape(trigger.data.added) + '</nowiki>'}.
+          ${trigger.data.link == '' ? 'The archive gave no link.' :
+          !trigger.data.link.matches('^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*/documents/[0-9]+/$') ?
+          'The archive gave no usable link.' :
+          '[' + trigger.data.link + ' Open in the archive]'}
+        comment: "Archive document ${string(trigger.data.document_id)}"

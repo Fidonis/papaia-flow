@@ -1,0 +1,66 @@
+format: flow.regression/1
+cases:
+  - name: a readable purchase order is booked in the ERP and noted in the CRM
+    trigger: archived
+    event:
+      id: doc-0101
+      data: {document_id: 101, document_type: purchase-order}
+    results:
+      text: {output: {content: "Purchase order PO-77 from customer C10042 ..."}}
+      extract: {output: {customer_number: C10042, order_number: PO-77,
+                         lines: [{article: V-200, quantity: 200}]}}
+      customer: {output: {account_id: A-42}}
+      order: {output: {order_id: SO-9001}}
+      activity: {output: {activity_id: ACT-1}}
+      mark: {output: {}}
+    expect:
+      steps: [text, extract, customer, order, activity, mark]
+      outcome: succeeded
+  - name: other document types start no run
+    trigger: archived
+    event: {id: doc-0102, data: {document_id: 102, document_type: invoice}}
+    expect: {started: false}
+  - name: an unreadable order is tagged for review and not booked
+    trigger: archived
+    event:
+      id: doc-0103
+      data: {document_id: 103, document_type: purchase-order}
+    results:
+      text: {output: {content: "smudged scan"}}
+      extract: {output: {customer_number: "", order_number: "", lines: []}}
+      flag: {output: {}}
+      tell: {output: {}}
+    expect:
+      steps: [text, extract, check/catch/flag, check/catch/tell]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: an unknown customer fails the run before anything is booked
+    trigger: archived
+    event:
+      id: doc-0104
+      data: {document_id: 104, document_type: purchase-order}
+    results:
+      text: {output: {content: "Purchase order PO-78 from customer C99999 ..."}}
+      extract: {output: {customer_number: C99999, order_number: PO-78,
+                         lines: [{article: V-200, quantity: 5}]}}
+      customer: {status: failed, error: {class: not_found}}
+    expect:
+      steps: [text, extract, customer]
+      outcome: failed
+  - name: the archive refusing the update cancels the booked order
+    trigger: archived
+    event:
+      id: doc-0105
+      data: {document_id: 105, document_type: purchase-order}
+    results:
+      text: {output: {content: "Purchase order PO-79 from customer C10042 ..."}}
+      extract: {output: {customer_number: C10042, order_number: PO-79,
+                         lines: [{article: V-100, quantity: 10}]}}
+      customer: {output: {account_id: A-42}}
+      order: {output: {order_id: SO-9002}}
+      activity: {output: {activity_id: ACT-2}}
+      mark: {status: failed, error: {class: permanent, detail: document locked}}
+      cancel: {output: {cancelled: true}}
+    expect:
+      steps: [text, extract, customer, order, activity, mark, order/compensate/cancel]
+      outcome: compensated

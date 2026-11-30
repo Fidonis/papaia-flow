@@ -1,0 +1,63 @@
+# Routes of flow-module-relay (FL-22, ADR 0127, ADR 0162).
+#
+# The relay is the only way of other modules to flow-api. It forwards exactly
+# these routes and answers every other path with 404. A request without a
+# person token gets 401; a token of a client not named for the route, or of a
+# service account, gets 403. flow-api then verifies the token and applies the
+# rights of the person, as for every caller. Every module follows the same
+# rule: a route names its callers (azp), nothing else differs. A route
+# with more than one accepted query string has one entry per query.
+#
+# The clients are those of security/azp-allowlist.json; the relay
+# (packages/flow-services/src/papaia_flow_services/relay_routes.py) and this
+# file are kept the same by the tests of the relay.
+format: papaia.flow.relay-routes/1
+identity: person
+origin_header: X-Papaia-Origin-Label
+routes:
+  - method: GET
+    path: /api/v1/me/tasks
+    purpose: tasks of the person (papaia.task-item/1)
+    callers: [papaia-studio-gateway, assist-gate, papaia-me]
+  - method: GET
+    path: /api/v1/me/tasks/summary
+    purpose: "{open, overdue, revision} for counters, cached at most 20 s"
+    callers: [papaia-studio-gateway, assist-gate, papaia-me]
+  - method: GET
+    path: /api/v1/tasks/{task}
+    purpose: one task with what a Studio app shows to decide or fill in
+    callers: [papaia-studio-gateway]
+  - method: POST
+    path: /api/v1/tasks/{task}/decision
+    purpose: decision of an approval task from a Studio app
+    callers: [papaia-studio-gateway]
+  - method: POST
+    path: /api/v1/tasks/{task}/form
+    purpose: form of a form step from a Studio app
+    callers: [papaia-studio-gateway]
+  - method: GET
+    path: /api/v1/workflows
+    query: {startable: "true", channel: conversation}
+    purpose: workflows the person may start from a conversation (ADR 0150)
+    callers: [papaia-studio-gateway, assist-gate]
+  - method: GET
+    path: /api/v1/workflows
+    query: {startable: "true", channel: studio}
+    purpose: workflows the person may start from Studio, by the rule of POST /api/v1/runs
+    callers: [papaia-studio-gateway, assist-gate]
+  - method: GET
+    path: /api/v1/workflows/{name}/input-schema
+    purpose: input schema of a workflow the person may start
+    callers: [papaia-studio-gateway, assist-gate]
+  - method: POST
+    path: /api/v1/runs
+    purpose: start a run as the person (Idempotency-Key required)
+    callers: [papaia-studio-gateway, assist-gate]
+  - method: POST
+    path: /api/v1/workflows/{name}/signals
+    purpose: signal to waiting runs of a workflow
+    callers: [papaia-studio-gateway]
+  - method: GET
+    path: /api/v1/runs/{run_id}
+    purpose: state of one run
+    callers: [papaia-studio-gateway, assist-gate]

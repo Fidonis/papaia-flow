@@ -1,0 +1,67 @@
+{
+  "scenario": "failover-standby",
+  "started": "2026-11-15T23:37:28.655979+00:00",
+  "finished": "2026-11-15T23:41:39.897054+00:00",
+  "result": {
+    "standby": true,
+    "takeover_s": 0.88,
+    "assignment_resumed_after_kill_s": 1.05,
+    "assignment_resumed_after_restart_s": null,
+    "claim_gap_around_kill_s": 11.4,
+    "netcut": {
+      "takeover_s": 11.46,
+      "new_holder": "control-1",
+      "claim_gap_s": 11.4
+    },
+    "settle_seconds": 2.0,
+    "schedule_ticks": 49,
+    "schedule_duplicate_ticks": 0,
+    "schedule_gaps": [],
+    "runs": 4800,
+    "states": {
+      "succeeded": 4800
+    },
+    "queue_states": {},
+    "lost_runs": 0,
+    "lost_effects": 0,
+    "double_effect_at_most_once": 0,
+    "double_effect_idempotent": 0,
+    "idempotent_redeliveries_same_key": 0,
+    "needs_review": 0,
+    "needs_review_by_reason": {},
+    "claims_released_client_gone": 0,
+    "effects_of_needs_review_steps": 0,
+    "state_formats": {
+      "1": 4800
+    },
+    "schedule_runs": 49
+  },
+  "events": [
+    {
+      "t": 1794785917.7318752,
+      "kind": "kill_leader",
+      "target": "control-1",
+      "epoch": 1,
+      "running": 19
+    },
+    {
+      "t": 1794785918.6112099,
+      "kind": "new_leader",
+      "epoch": 2,
+      "holder": "control-2",
+      "seconds": 0.88
+    },
+    {
+      "t": 1794785948.9355059,
+      "kind": "netcut_leader",
+      "target": "control-2",
+      "epoch": 2
+    },
+    {
+      "t": 1794785960.4005399,
+      "kind": "netcut_takeover",
+      "takeover_s": 11.46,
+      "new_holder": "control-1"
+    }
+  ]
+}

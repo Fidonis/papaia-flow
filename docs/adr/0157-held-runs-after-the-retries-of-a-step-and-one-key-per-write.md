@@ -1,0 +1,85 @@
+---
+adr: 0157
+title: Held runs after the retries of a step and one key per write
+status: Accepted
+date: 2026-11-22
+deciders:
+  - WilhelmSebastian
+tags:
+  - engine
+  - semantics
+supersedes: []
+superseded_by: null
+---
+
+# ADR 0157: Held runs after the retries of a step and one key per write
+
+> Builds on ADR 0006 (at least once with `needs_review`), ADR 0026 (the run
+> model), ADR 0028 (kill switch) and ADR 0116 (continuing at the failed
+> step). Specification FL-41 (modul-flow 7.5); requirement FLO-31.
+
+## Context
+
+A step whose target was down for a few minutes failed the run once its
+attempts were used (`retryable`, `rate_limited`), and an `at_most_once`
+step that was told to try later failed at once. An unclear outcome of a
+`safe` or `idempotent` step was sent again without a bound. FL-41 asks
+instead: retries as the step says (default 3, exponential from 10 s, at
+most 5 min), then the run is "Angehalten" and the responsible person is
+told; "Fortsetzen" creates exactly one entry in the target, because every
+writing call carries `Idempotency-Key = <run_id>:<step_id>:<attempt_group>`.
+
+## Decision
+
+- **Defaults.** A step without `retry` has three attempts (an
+  `at_most_once` step one), exponential backoff with full jitter from
+  10 s, capped at 300 s.
+- **Hold.** The run is held when
+  - a `safe` or `idempotent` step used its attempts with `retryable`,
+    `rate_limited` or an unclear outcome (also a lease lost after the
+    attempt mark), or
+  - an `at_most_once` step answers `retryable` or `rate_limited`: it is
+    never repeated by itself, a person decides.
+
+  Held is the run state `paused` with `held_reason = retries_exhausted`
+  (no new edge of the run model). The step stays `pending` with its error;
+  the run has no lease and names the step, the error class and
+  `FLOW-TARGET-UNREACHABLE` (`FLOW-MODEL-UNREACHABLE` for a step with a
+  language model). A held run is no failure: no failure handler starts and
+  nothing compensates. A declared error path (`try`, `on_error: continue`)
+  runs instead of the hold (FLO-31-A4).
+- **Nothing else releases it.** Neither a released kill switch, a lifted
+  restriction (Art. 18) nor an approval moves a held run. Cancelling ends
+  it as any paused run.
+- **Notice.** Inside the transaction of the hold the execution layer calls
+  its hook with metadata only (`HeldRun`); flow-control records a
+  notification of kind `held` (urgency `action`, built-in text, no value of
+  the run) to the person who started the run and the submitter of the
+  release it runs on, once per hold (`held:<run>:<hold>`).
+- **Continue.** `POST /runs/{run_id}/continue` with a reason (unknown fields
+  refused) needs the right `retry_run` on the run (the starter on the own
+  run, an operator on a service run). flow-control checks that the run is
+  held, not of a revoked person and not restricted, writes the audit entry
+  `continue` with actor and reason (one `papaia.audit/1` row in the stack),
+  gives the step its attempts again and queues it. Under a kill switch the
+  run waits for the switch.
+- **One key per write.** A step without a declared key is sent with
+  `<run_id>:<step_id>:0`; the run id is the first attempt of a chain
+  (ADR 0116). All attempts of a step and the attempt after continuing
+  belong to attempt group `0`, so the target keeps one entry. A deliberate
+  second write of the same step (a new attempt group) is not offered.
+- A refused connection (`not_sent`) is unchanged: it does not use an
+  attempt and is sent again (ADR 0006).
+
+## Consequences
+
+- The executable model has the flag `held` and the event `continue_held`;
+  its invariants add "a held run is paused and holds no lease". The
+  conformance test replays it against PostgreSQL.
+- Key format changes from `<run>/<step>/0` to `<run>:<step>:0`. Version
+  0.1.0 is the first release, so no run in flight carries the old key.
+- The run view shows the step a held run waits at with
+  `FLOW-TARGET-UNREACHABLE` and offers "Fortsetzen" with the right
+  `retry_run`; the console continues the same run over `/continue`.
+- Open: a bound for repeated `not_sent`; the joint test of
+  FLO-31-A1/A2/A5 on a running stack.

@@ -1,0 +1,5 @@
+spec:
+  steps:
+    - id: a
+      when: "${x}
+    bad: [

@@ -1,0 +1,32 @@
+{
+  "at": "2026-11-16T00:23:28+0100",
+  "RR2": {
+    "refresh token typ": "Offline",
+    "exchange of access token issued with the offline grant": {
+      "status": 200,
+      "aud": [
+        "target-a"
+      ],
+      "scope": "email target-a profile",
+      "lifetime_s": 300
+    },
+    "logout of all online sessions": 204,
+    "offline sessions left": 2,
+    "online sessions left": 0,
+    "refresh with offline token": 200,
+    "access token from offline session: aud": [
+      "target-a",
+      "flow",
+      "target-b",
+      "account"
+    ],
+    "RR2: exchange of access token from offline session": {
+      "status": 200,
+      "aud": [
+        "target-a"
+      ],
+      "scope": "email target-a profile",
+      "lifetime_s": 300
+    }
+  }
+}

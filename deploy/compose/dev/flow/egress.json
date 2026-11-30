@@ -1,0 +1,102 @@
+{
+  "provider_subnets": [
+    "10.231.21.0/24",
+    "10.231.24.0/24",
+    "10.231.25.0/24",
+    "10.231.27.0/24",
+    "10.231.30.0/24",
+    "10.231.40.0/24",
+    "10.231.32.0/24",
+    "10.231.42.0/24",
+    "10.231.60.0/24"
+  ],
+  "providers": {
+    "files": {
+      "listen": "10.231.21.10",
+      "connect": [],
+      "forwards": []
+    },
+    "http": {
+      "listen": "10.231.24.10",
+      "connect": [],
+      "forwards": []
+    },
+    "soap": {
+      "listen": "10.231.25.10",
+      "connect": [],
+      "forwards": []
+    },
+    "sql-pg": {
+      "listen": "10.231.27.10",
+      "connect": [],
+      "forwards": [
+        {
+          "connection": "sql-demo",
+          "host": "10.231.29.20",
+          "port": 5432,
+          "listen_port": 15432
+        }
+      ]
+    },
+    "mail": {
+      "listen": "10.231.30.10",
+      "connect": [],
+      "forwards": [
+        {
+          "connection": "mail-demo",
+          "host": "10.231.31.20",
+          "port": 1025,
+          "listen_port": 2525
+        },
+        {
+          "connection": "imap-demo",
+          "host": "10.231.31.21",
+          "port": 3143,
+          "listen_port": 1143
+        }
+      ]
+    },
+    "modbus": {
+      "listen": "10.231.40.10",
+      "connect": [],
+      "forwards": [
+        {
+          "connection": "modbus-demo",
+          "host": "10.231.41.20",
+          "port": 5020,
+          "listen_port": 1502
+        }
+      ]
+    },
+    "webhook": {
+      "listen": "10.231.32.10",
+      "connect": [],
+      "forwards": []
+    },
+    "mqtt": {
+      "listen": "10.231.42.10",
+      "connect": [],
+      "forwards": [
+        {
+          "connection": "mqtt-demo",
+          "host": "10.231.43.20",
+          "port": 1883,
+          "listen_port": 11883
+        }
+      ]
+    },
+    "link": {
+      "listen": "10.231.60.10",
+      "connect": [],
+      "forwards": [],
+      "name_env": "FLOW_EGRESS_LINK_PROVIDER"
+    }
+  },
+  "channels": {
+    "siem": {
+      "listen": "10.231.50.10",
+      "subnet": "10.231.50.0/24",
+      "targets_env": "FLOW_EGRESS_SIEM_TARGET"
+    }
+  }
+}

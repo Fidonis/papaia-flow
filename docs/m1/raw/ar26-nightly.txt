@@ -1,0 +1,13 @@
+2026-11-16T11:08:54Z
+Darwin 25.3.0 arm64
+Apple M3 Max
+ef0e237
+FLOW_MODEL_SEQUENCES=1000000 uv run --locked pytest \
+		packages/flow-model/tests/test_property.py::test_explore -q -p no:cacheprovider
+
+flow-model: seed=1118972576 sequences=1000000
+.                                                                        [100%]
+1 passed in 190.89s (0:03:10)
+real 191,06
+user 190,66
+sys 0,28

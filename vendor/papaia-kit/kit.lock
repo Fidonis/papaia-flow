@@ -1,0 +1,26 @@
+# papaia-kit as a dependency of the services (audit writer and outbox,
+# catalog reader, the me-v2 suite of the personal-area contract, the shell,
+# the macros of flow-api's own pages, the glossary and the word check of the
+# console).
+#
+# The wheel is the kit's reproducible release build of the commit below
+# (`make release TAG=v0.1.0` in the kit, release/kit_release.py, with
+# SOURCE_DATE_EPOCH set to the commit time), the file attached to the kit's
+# release v0.1.0, copied unchanged. The check tool
+# under tools/kit runs the same wheel (tools/kit/kit.lock names the same
+# version, commit and sha256). uv.lock carries the same sha256
+# (scripts/tests/test_kit_lock.py checks that this file, the folder, the pin,
+# uv.lock and tools/kit agree). A new kit version needs the new wheel here and
+# in tools/kit, new entries in both lock files, `uv lock` and
+# `uv lock --project tools/kit`. Check with:
+#   shasum -a 256 vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl
+# or, in a kit checkout, `make release-verify TAG=v0.1.0 REGISTRY=<release>`.
+
+version = "0.1.0"
+commit = "b0d9d819b7eef89ad3efd3c9916d604c776663dc"
+source_date_epoch = 1795884962
+
+[[files]]
+name = "papaia_kit-0.1.0-py3-none-any.whl"
+path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl"
+sha256 = "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2"

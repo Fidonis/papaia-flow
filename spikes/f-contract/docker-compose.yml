@@ -1,0 +1,30 @@
+# Spike (f) infrastructure: Flow database (also hosts the SQL target database)
+# and an MQTT broker. Flow processes run on the host so the harness can kill them.
+name: flow-spike-f
+
+services:
+  db:
+    image: postgres:18.3
+    environment:
+      POSTGRES_USER: spike
+      POSTGRES_PASSWORD: spike-only-local
+      POSTGRES_DB: flow
+    command: ["postgres", "-c", "max_connections=300"]
+    ports:
+      - "127.0.0.1:56501:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spike -d flow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  broker:
+    image: eclipse-mosquitto:2.1.2@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98
+    ports:
+      - "127.0.0.1:56502:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - broker-data:/mosquitto/data
+
+volumes:
+  broker-data:

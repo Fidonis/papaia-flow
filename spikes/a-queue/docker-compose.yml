@@ -1,0 +1,93 @@
+# M0 spike (a): queue and engine on PostgreSQL. Throw-away; see README.md.
+# Networks mirror the planned split: workers have no route to the database.
+name: flow-spike-a
+
+x-control: &control
+  image: flowspike:${CONTROL_VERSION:-1}
+  command: ["flowspike.control"]
+  restart: "no"
+  networks: [data, exec]
+  depends_on:
+    db:
+      condition: service_healthy
+
+x-worker: &worker
+  image: flowspike:${WORKER_VERSION:-1}
+  command: ["flowspike.worker"]
+  restart: "no"
+  stop_grace_period: 120s
+  networks: [exec, out]
+
+services:
+  db:
+    image: postgres:18.3
+    environment:
+      POSTGRES_DB: flow
+      POSTGRES_USER: flow
+      POSTGRES_PASSWORD: spike-only-not-a-secret
+    # Short server-side keepalives so a partitioned leader's session (and its
+    # advisory lock) is dropped within about 11 s.
+    command: ["postgres", "-c", "tcp_keepalives_idle=5", "-c", "tcp_keepalives_interval=2",
+              "-c", "tcp_keepalives_count=3", "-c", "max_connections=200",
+              "-c", "shared_buffers=512MB"]
+    ports: ["127.0.0.1:56101:5432"]
+    networks: [data]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flow -d flow"]
+      interval: 2s
+      retries: 30
+
+  sink:
+    image: flowspike:1
+    command: ["flowspike.sink"]
+    ports: ["127.0.0.1:56102:8080"]
+    networks: [out]
+    volumes: [sinkdata:/data]
+
+  control-1:
+    <<: *control
+    environment:
+      INSTANCE: control-1
+      DATABASE_URL: postgresql://flow:spike-only-not-a-secret@db:5432/flow
+      DISABLE_LISTEN: ${DISABLE_LISTEN:-0}
+      SCHEDULE_EVERY_S: ${SCHEDULE_EVERY_S:-0}
+    ports: ["127.0.0.1:56111:8080"]
+
+  control-2:
+    <<: *control
+    image: flowspike:${CONTROL2_VERSION:-1}
+    environment:
+      INSTANCE: control-2
+      DATABASE_URL: postgresql://flow:spike-only-not-a-secret@db:5432/flow
+      DISABLE_LISTEN: ${DISABLE_LISTEN:-0}
+      SCHEDULE_EVERY_S: ${SCHEDULE_EVERY_S:-0}
+    ports: ["127.0.0.1:56112:8080"]
+
+  worker-1:
+    <<: *worker
+    image: flowspike:${WORKER1_VERSION:-1}
+    environment:
+      INSTANCE: worker-1
+      CONTROL_URLS: http://control-1:8080,http://control-2:8080
+      SINK_URL: http://sink:8080
+      SLOTS: ${WORKER_SLOTS:-32}
+
+  worker-2:
+    <<: *worker
+    image: flowspike:${WORKER2_VERSION:-1}
+    environment:
+      INSTANCE: worker-2
+      CONTROL_URLS: http://control-1:8080,http://control-2:8080
+      SINK_URL: http://sink:8080
+      SLOTS: ${WORKER_SLOTS:-32}
+
+networks:
+  data:
+  exec:
+    internal: true
+  out:
+
+volumes:
+  pgdata:
+  sinkdata:

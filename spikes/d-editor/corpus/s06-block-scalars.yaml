@@ -1,0 +1,24 @@
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: s06-block-scalars, folder: demo}
+spec:
+  steps:
+    - id: q
+      type: sql/query@1
+      connection: reporting-db
+      input:
+        # the statement is a literal block; the hash inside is content
+        statement: |
+          SELECT id, total -- # this is SQL text, not a YAML comment
+          FROM orders
+          WHERE created_at > :since
+        params: {since: "${trigger.time}"}
+    - id: mail
+      type: mail/send@1 # sends the report
+      connection: reports-mailbox
+      input:
+        to: "controlling@example.org"
+        body: >
+          Folded text with a # hash
+          over two lines.
+      # after a folded scalar

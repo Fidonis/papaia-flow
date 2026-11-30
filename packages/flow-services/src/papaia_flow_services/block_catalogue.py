@@ -1,0 +1,193 @@
+"""The catalogue of usable types (ADR 0115): every trigger type and step
+type a definition of this installation may use — built in, from an accepted
+provider, or from an active link of an add-on — with titles in German and
+English, schemas, effect, identity, data class and origin.
+
+It is the list an editor and the build tools start from. A type of a
+provider that is not accepted, or of a link that is not active, is not in
+it: what the catalogue shows passes the release analysis.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from papaia_flow_contract import link
+from papaia_flow_definition.schema import BUILTIN_STEP_TYPES, BUILTIN_TRIGGER_TYPES, CONTROL_TYPES
+from papaia_flow_services.builtin_forms import SETTINGS_ON_STEP, form_of
+from papaia_flow_services.connected_services import NOT_CONFIGURED_CODE
+from papaia_flow_services.problems import describe
+
+# The code of a block whose integration the person may not use (FLO-04-A4).
+NO_USE_RIGHT_CODE = "FLOW-ACCESS-NO-USE-RIGHT"
+
+# Built-in types by name: German and English title.
+TITLES: dict[str, tuple[str, str]] = {
+    "manual": ("Von Hand starten", "Start by hand"),
+    "api": ("Start über die Schnittstelle", "Start over the interface"),
+    "mcp": ("Werkzeug", "Tool"),
+    "form": ("Formular", "Form"),
+    "workflow": ("Start durch einen Ablauf", "Start by a workflow"),
+    "switch": ("Verzweigung", "Branch"),
+    "for": ("Für jedes Element", "For each element"),
+    "repeat": ("Wiederholen", "Repeat"),
+    "parallel": ("Gleichzeitig", "In parallel"),
+    "try": ("Versuch mit Fehlerpfad", "Try with an error path"),
+    "block": ("Abschnitt", "Section"),
+    "batch": ("Stapel", "Batch"),
+    "wait": ("Warten", "Wait"),
+    "wait_signal": ("Auf ein Signal warten", "Wait for a signal"),
+    "subflow": ("Unterablauf", "Subflow"),
+    "validate": ("Prüfen", "Validate"),
+    "end": ("Ende", "End"),
+    "set": ("Werte setzen", "Set values"),
+    "transform": ("Umformen", "Transform"),
+    "llm": ("Sprachmodell", "Language model"),
+    "approval": ("Freigabe", "Approval"),
+    "notify": ("Benachrichtigen", "Notify"),
+    "artifact.put": ("Datei ablegen", "Store a file"),
+    "artifact.get": ("Datei lesen", "Read a file"),
+    "state.get": ("Zustand lesen", "Read state"),
+    "state.set": ("Zustand schreiben", "Write state"),
+    "emit": ("Ereignis melden", "Emit an event"),
+    "answer": ("Dem Absender antworten", "Answer the caller"),
+}
+
+
+def _title(name: str, title: Any) -> dict[str, str]:
+    if isinstance(title, dict) and title:
+        return {str(k): str(v) for k, v in sorted(title.items())}
+    return {"en": name}
+
+
+def _builtin() -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for kind, names in (("trigger", BUILTIN_TRIGGER_TYPES), ("action", BUILTIN_STEP_TYPES)):
+        for name in names:
+            de, en = TITLES.get(name, (name, name))
+            # The editor's form (FLO-05-A1): the block's own fields of the
+            # step, checked again by the definition schema on the server.
+            schema = "config_schema" if kind == "trigger" else "input_schema"
+            out.append(
+                {
+                    "type": f"{name}@1",
+                    "kind": kind,
+                    "origin": "builtin",
+                    "group": "control" if name in CONTROL_TYPES else kind,
+                    "title": {"de": de, "en": en},
+                    "settings": SETTINGS_ON_STEP,
+                    schema: form_of(kind, name),
+                }
+            )
+    return out
+
+
+def _manifest(
+    manifest: dict[str, Any], origin: str, declaration: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    provider = str(manifest["metadata"]["name"])
+    spec = manifest.get("spec", {})
+    declared = link.actions(declaration)
+    out: list[dict[str, Any]] = []
+    for trigger in spec.get("triggers", []):
+        schemas = [e.get("data_schema", {}) for e in trigger.get("events", [])]
+        out.append(
+            {
+                "type": f"{provider}/{trigger['name']}@{trigger['version']}",
+                "kind": "trigger",
+                "origin": origin,
+                "provider": provider,
+                "title": _title(trigger["name"], trigger.get("title")),
+                "effect": "read",
+                "delivery": trigger.get("delivery"),
+                # Event data is foreign content, whoever sends it.
+                "trust": "untrusted",
+                "data_class_hint": trigger.get("data_class_hint"),
+                "config_schema": trigger.get("config_schema", {}),
+                "output_schema": schemas[0] if len(schemas) == 1 else {"anyOf": schemas},
+            }
+        )
+    for action in spec.get("actions", []):
+        own = declared.get(str(action["name"]), {})
+        out.append(
+            {
+                "type": f"{provider}/{action['name']}@{action['version']}",
+                "kind": "action",
+                "origin": origin,
+                "provider": provider,
+                "title": _title(action["name"], action.get("title")),
+                "effect": action["effect"],
+                "repeatability": action["retry"],
+                # Links say with whose rights an action acts and up to which
+                # data class it may be used; providers act with the run's.
+                "identity": own.get("identity"),
+                "data_class_max": own.get("data_class_max"),
+                "input_schema": action.get("input_schema", {}),
+                "output_schema": action.get("output_schema", {}),
+            }
+        )
+    return out
+
+
+def _without_gateway(entry: dict[str, Any]) -> dict[str, Any]:
+    """The language-model block stays listed, locked with its reason (FLO-24)."""
+    if entry["type"] != "llm@1":
+        return entry
+    reason = {lang: describe(NOT_CONFIGURED_CODE, lang)["title"] for lang in ("de", "en")}
+    return {**entry, "locked": {"code": NOT_CONFIGURED_CODE, "reason": reason}}
+
+
+def entries(
+    providers: list[dict[str, Any]], links: list[dict[str, Any]], *, model_gateway: bool = True
+) -> list[dict[str, Any]]:
+    """``providers``: name, state and manifest of each registered provider.
+    ``links``: provider, add-on, state and approved declaration of each link,
+    and under ``held`` the actions of it that are not offered at present.
+    Without a ``model_gateway`` the language-model block is locked."""
+    by_provider = {str(row["provider"]): row for row in links}
+    out = _builtin() if model_gateway else [_without_gateway(e) for e in _builtin()]
+    for provider in sorted(providers, key=lambda p: str(p["name"])):
+        row = by_provider.get(str(provider["name"]))
+        if row is None:
+            if provider["state"] == "accepted":
+                out.extend(_manifest(provider["manifest"], "provider"))
+        elif row["state"] == "active" and provider["state"] == "accepted":
+            found = _manifest(provider["manifest"], "link", row["approved_declaration"])
+            held = {f"{provider['name']}/{name}" for name in row.get("held", ())}
+            out.extend(
+                {**entry, "addon": row["addon"]}
+                for entry in found
+                if entry["kind"] != "action" or entry["type"].rpartition("@")[0] not in held
+            )
+    return out
+
+
+def for_person(
+    entries: list[dict[str, Any]],
+    connections: dict[str, set[str]],
+    usable: Callable[[str], bool],
+) -> list[dict[str, Any]]:
+    """The catalogue as one person sees it in the editor (FLO-04-A4): an
+    action of a provider or link that acts through connections stays listed
+    but is locked, with the integration's name in the reason, when the
+    person may use none of them. ``connections``: provider name to the
+    connections approved for it; ``usable``: whether the person holds the
+    right of use of a connection. The server refuses such a draft again
+    (``papaia_flow_services.drafts``); this is only what the palette shows."""
+    out: list[dict[str, Any]] = []
+    for entry in entries:
+        provider = str(entry.get("provider", ""))
+        through = connections.get(provider, set())
+        if (
+            entry["kind"] != "action"
+            or "locked" in entry
+            or not through
+            or any(usable(c) for c in sorted(through))
+        ):
+            out.append(entry)
+            continue
+        name = str(entry.get("addon") or provider)
+        reason = {"de": f"Sie dürfen „{name}“ nicht nutzen.", "en": f"You may not use “{name}”."}
+        out.append({**entry, "locked": {"code": NO_USE_RIGHT_CODE, "reason": reason}})
+    return out

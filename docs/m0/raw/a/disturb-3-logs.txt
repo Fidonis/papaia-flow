@@ -1,0 +1,27 @@
+worker-2-1  | 2026-11-15T23:33:58.518821510Z 2026-11-15 23:33:58,518 worker-2 INFO result fenced run=159 fence=447
+worker-2-1  | 2026-11-15T23:33:58.519672843Z 2026-11-15 23:33:58,519 worker-2 INFO result fenced run=173 fence=489
+worker-2-1  | 2026-11-15T23:33:58.520500802Z 2026-11-15 23:33:58,520 worker-2 INFO result fenced run=180 fence=511
+worker-1-1  | 2026-11-15T23:34:48.793484130Z 2026-11-15 23:34:48,793 worker-1 INFO result fenced run=337 fence=971
+worker-1-1  | 2026-11-15T23:34:48.794306630Z 2026-11-15 23:34:48,794 worker-1 INFO result fenced run=335 fence=966
+db-1        | 2026-11-15T23:32:18.050595922Z 2026-11-15 23:32:18.050 UTC [85] ERROR:  relation "leadership" does not exist at character 8
+db-1        | 2026-11-15T23:32:18.050610255Z 2026-11-15 23:32:18.050 UTC [85] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch
+db-1        | 2026-11-15T23:32:18.064879297Z 2026-11-15 23:32:18.064 UTC [88] ERROR:  relation "leadership" does not exist at character 8
+db-1        | 2026-11-15T23:32:18.064895463Z 2026-11-15 23:32:18.064 UTC [88] STATEMENT:  UPDATE leadership SET epoch = epoch + 1, holder = $1, since = clock_timestamp() WHERE id = 1 RETURNING epoch
+control-2-1  | 2026-11-15T23:32:54.160312050Z 2026-11-15 23:32:54,160 control-2 INFO leader of epoch 2
+control-1-1  | 2026-11-15T23:32:19.066226214Z 2026-11-15 23:32:19,065 control-1 INFO leader of epoch 1
+control-1-1  | 2026-11-15T23:35:18.471781839Z 2026-11-15 23:35:18,469 control-1 WARNING Failed to restore the pool connection floor; retrying
+control-1-1  | 2026-11-15T23:35:18.471804130Z Traceback (most recent call last):
+control-1-1  | 2026-11-15T23:35:19.492011922Z 2026-11-15 23:35:19,491 control-1 WARNING Failed to restore the pool connection floor; retrying
+control-1-1  | 2026-11-15T23:35:19.492018589Z Traceback (most recent call last):
+control-1-1  | 2026-11-15T23:35:21.515440840Z 2026-11-15 23:35:21,514 control-1 WARNING Failed to restore the pool connection floor; retrying
+control-1-1  | 2026-11-15T23:35:21.515453923Z Traceback (most recent call last):
+control-1-1  | 2026-11-15T23:36:09.132916167Z 2026-11-15 23:36:09,132 control-1 INFO leader of epoch 4
+control-2-1  | 2026-11-15T23:35:18.472384089Z 2026-11-15 23:35:18,470 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:35:18.472400797Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:35:18.607970964Z 2026-11-15 23:35:18,607 control-2 WARNING leadership lost: InterfaceError('connection is closed')
+control-2-1  | 2026-11-15T23:35:19.491909131Z 2026-11-15 23:35:19,491 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:35:19.491917839Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:35:21.514235298Z 2026-11-15 23:35:21,513 control-2 WARNING Failed to restore the pool connection floor; retrying
+control-2-1  | 2026-11-15T23:35:21.514251298Z Traceback (most recent call last):
+control-2-1  | 2026-11-15T23:35:22.668528341Z 2026-11-15 23:35:22,668 control-2 INFO leader of epoch 3
+control-2-1  | 2026-11-15T23:36:01.772454970Z 2026-11-15 23:36:01,772 control-2 WARNING leadership lost: TimeoutError()

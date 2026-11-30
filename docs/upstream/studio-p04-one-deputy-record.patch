@@ -1,0 +1,202 @@
+diff --git a/docs/architecture/backlog-0.2-contract.md b/docs/architecture/backlog-0.2-contract.md
+index a7895a0..c5f2d72 100644
+--- a/docs/architecture/backlog-0.2-contract.md
++++ b/docs/architecture/backlog-0.2-contract.md
+@@ -1028,7 +1028,8 @@ Decision: [ADR-0034](../adr/0034-user-rights-to-the-source-and-app-context-asser
+   more, it notifies `notify_roles` (`reviews.escalated`). Required roles never change.
+ - **Migration** `0007_reviewer_deputies`: `reviewer_deputies(id uuid pk, tenant_id, principal_sub,
+   deputy_sub, roles jsonb, valid_from timestamptz, valid_until timestamptz, created_at)`, check
+-  `principal_sub <> deputy_sub`, `valid_until > valid_from`, period ≤ 180 days.
++  `principal_sub <> deputy_sub`, `valid_until > valid_from`, period ≤ 180 days; tightened to
++  90 days by `0014_deputy_period_90_days` (one limit for the suite, spec P-14).
+ - **API.** `GET /api/v1/me/deputies` → `list[DeputyOut{id, deputy:{sub, display_name}, roles,
+   valid_from, valid_until}]`; `POST /api/v1/me/deputies` body `{deputy_sub, roles, valid_from,
+   valid_until}` (`422 deputy_not_qualified` when the deputy lacks a role); `DELETE
+diff --git a/services/control-plane/src/papaia_studio_control_plane/api/deputies.py b/services/control-plane/src/papaia_studio_control_plane/api/deputies.py
+index e9c3320..99758c3 100644
+--- a/services/control-plane/src/papaia_studio_control_plane/api/deputies.py
++++ b/services/control-plane/src/papaia_studio_control_plane/api/deputies.py
+@@ -32,7 +32,7 @@ admin_router = APIRouter(prefix="/admin", tags=["admin"])
+ ApproverName = Literal["team_reviewer", "data_owner", "iso", "dpo", "works_council"]
+ _APPROVER_ROLES: tuple[str, ...] = ("team_reviewer", "data_owner", "iso", "dpo", "works_council")
+ _MAX_CANDIDATES = 500
+-_MAX_PERIOD = timedelta(days=180)
++_MAX_PERIOD = timedelta(days=90)  # one limit for the suite (spec P-14)
+ _OVERDUE_SHARE = 0.25
+ 
+ 
+@@ -151,7 +151,7 @@ async def add_deputy(
+     if body.deputy_sub == actor.sub:
+         raise unprocessable("deputy_invalid", "You cannot be your own deputy.")
+     if body.valid_until <= body.valid_from or body.valid_until - body.valid_from > _MAX_PERIOD:
+-        raise unprocessable("deputy_period_invalid", "The period must be 1 second to 180 days.")
++        raise unprocessable("deputy_period_invalid", "The period must be 1 second to 90 days.")
+     record = (
+         await session.execute(
+             select(PrincipalRecord).where(
+diff --git a/services/control-plane/src/papaia_studio_control_plane/migrations/versions/0014_deputy_period_90_days.py b/services/control-plane/src/papaia_studio_control_plane/migrations/versions/0014_deputy_period_90_days.py
+new file mode 100644
+index 0000000..7782e40
+--- /dev/null
++++ b/services/control-plane/src/papaia_studio_control_plane/migrations/versions/0014_deputy_period_90_days.py
+@@ -0,0 +1,43 @@
++"""Deputy periods of at most 90 days: one limit for the suite (spec P-14).
++
++Entries named under the old limit of 180 days end 90 days after their start;
++a longer absence is covered by naming the deputy again. Downgrading restores
++the old limit, not the shortened ends.
++
++Revision ID: 0014
++Revises: 0013
++Create Date: 2026-11-18
++"""
++
++from __future__ import annotations
++
++from collections.abc import Sequence
++
++from alembic import op
++
++revision: str = "0014"
++down_revision: str | None = "0013"
++branch_labels: str | Sequence[str] | None = None
++depends_on: str | Sequence[str] | None = None
++
++_NAME = "ck_reviewer_deputies_max_period"
++
++
++def upgrade() -> None:
++    """Apply."""
++    op.execute(
++        "UPDATE reviewer_deputies SET valid_until = valid_from + interval '90 days'"
++        " WHERE valid_until - valid_from > interval '90 days'"
++    )
++    op.drop_constraint(op.f(_NAME), "reviewer_deputies", type_="check")
++    op.create_check_constraint(
++        op.f(_NAME), "reviewer_deputies", "valid_until - valid_from <= interval '90 days'"
++    )
++
++
++def downgrade() -> None:
++    """Revert."""
++    op.drop_constraint(op.f(_NAME), "reviewer_deputies", type_="check")
++    op.create_check_constraint(
++        op.f(_NAME), "reviewer_deputies", "valid_until - valid_from <= interval '180 days'"
++    )
+diff --git a/services/control-plane/src/papaia_studio_control_plane/models.py b/services/control-plane/src/papaia_studio_control_plane/models.py
+index ef44877..417f51f 100644
+--- a/services/control-plane/src/papaia_studio_control_plane/models.py
++++ b/services/control-plane/src/papaia_studio_control_plane/models.py
+@@ -1165,7 +1165,7 @@ class ReviewerDeputy(Base):
+     __table_args__ = (
+         CheckConstraint("principal_sub <> deputy_sub", name="distinct"),
+         CheckConstraint("valid_until > valid_from", name="order"),
+-        CheckConstraint("valid_until - valid_from <= interval '180 days'", name="max_period"),
++        CheckConstraint("valid_until - valid_from <= interval '90 days'", name="max_period"),
+         Index("ix_reviewer_deputies_tenant_principal", "tenant_id", "principal_sub"),
+     )
+ 
+diff --git a/services/control-plane/src/papaia_studio_control_plane/services/deputies.py b/services/control-plane/src/papaia_studio_control_plane/services/deputies.py
+index dfc7122..774bf98 100644
+--- a/services/control-plane/src/papaia_studio_control_plane/services/deputies.py
++++ b/services/control-plane/src/papaia_studio_control_plane/services/deputies.py
+@@ -1,7 +1,7 @@
+ """Reviewer deputies and two-stage review escalation (S2).
+ 
+ Reviews stalled whenever the one qualified reviewer was away. A person may
+-name deputies per approver role for a period (at most 180 days). A deputy
++name deputies per approver role for a period (at most 90 days). A deputy
+ gains *no* rights: they decide only if they hold the role and qualification
+ themselves at decision time, and separation of duties applies to them as to
+ anyone. What a deputy relation changes is who is asked: a deputy may take
+diff --git a/services/control-plane/tests/test_migrations_roundtrip.py b/services/control-plane/tests/test_migrations_roundtrip.py
+index 550d82c..972cdfe 100644
+--- a/services/control-plane/tests/test_migrations_roundtrip.py
++++ b/services/control-plane/tests/test_migrations_roundtrip.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+ 
+ import asyncio
++from datetime import UTC, datetime
+ from pathlib import Path
+ from typing import Any
+ 
+@@ -53,7 +54,7 @@ async def _diff(settings: Settings) -> list[Any]:
+ 
+ 
+ async def test_migrations_roundtrip(settings: Settings, tmp_path: Path) -> None:
+-    """0005-0013 revert to 0004 and apply again without loss of the 0.1 schema."""
++    """0005-0014 revert to 0004 and apply again without loss of the 0.1 schema."""
+     assert await _tables(settings) >= _NEW_TABLES
+     await asyncio.to_thread(downgrade_to, settings, "0004")
+     tables = await _tables(settings)
+@@ -63,6 +64,32 @@ async def test_migrations_roundtrip(settings: Settings, tmp_path: Path) -> None:
+     assert await _tables(settings) >= _NEW_TABLES
+ 
+ 
++async def test_deputy_periods_beyond_90_days_are_shortened(settings: Settings) -> None:
++    """0014: an entry named under the old limit of 180 days ends 90 days after its start."""
++    await asyncio.to_thread(downgrade_to, settings, "0013")
++    engine = create_async_engine(settings.database_url.get_secret_value())
++    insert = (
++        "INSERT INTO reviewer_deputies (id, tenant_id, principal_sub, deputy_sub, roles,"
++        " valid_from, valid_until) VALUES (gen_random_uuid(), 'acme', 'u-a', 'u-b',"
++        " '[\"team_reviewer\"]', '2026-11-01T00:00:00Z', :until)"
++    )
++    try:
++        async with engine.begin() as conn:
++            for until in (datetime(2027, 4, 30, tzinfo=UTC), datetime(2026, 11, 15, tzinfo=UTC)):
++                await conn.execute(text(insert), {"until": until})
++        await asyncio.to_thread(upgrade_head, settings)
++        async with engine.connect() as conn:
++            rows = await conn.execute(
++                text(
++                    "SELECT to_char(valid_until AT TIME ZONE 'UTC', 'YYYY-MM-DD')"
++                    " FROM reviewer_deputies ORDER BY valid_until"
++                )
++            )
++            assert [r[0] for r in rows] == ["2026-11-15", "2027-01-30"]
++    finally:
++        await engine.dispose()
++
++
+ async def test_models_match_migrations(settings: Settings) -> None:
+     """The ORM models and the migrated schema agree (no forgotten column or index)."""
+     assert await _diff(settings) == []
+diff --git a/services/control-plane/tests/test_reviewer_deputies.py b/services/control-plane/tests/test_reviewer_deputies.py
+index bc09911..17b07a5 100644
+--- a/services/control-plane/tests/test_reviewer_deputies.py
++++ b/services/control-plane/tests/test_reviewer_deputies.py
+@@ -127,6 +127,32 @@ async def test_deputies_take_over_and_escalation(flow: Any, ctx: AppContext) ->
+     assert missing.status_code == 404
+ 
+ 
++async def test_a_deputy_period_is_at_most_90_days(flow: Any) -> None:
++    """One limit for the suite (spec P-14): 90 days are accepted, a second more is not."""
++    await flow.touch("u-dep", **REVIEWER)
++    start = datetime.now(UTC) + timedelta(days=1)
++
++    async def name(period: timedelta) -> Any:
++        return await flow.api.request(
++            "POST",
++            "/api/v1/me/deputies",
++            flow.REVIEWER,
++            claims=_fresh(REVIEWER),
++            json={
++                "deputy_sub": "u-dep",
++                "roles": ["team_reviewer"],
++                "valid_from": start.isoformat(),
++                "valid_until": (start + period).isoformat(),
++            },
++        )
++
++    too_long = await name(timedelta(days=90, seconds=1))
++    assert too_long.status_code == 422
++    assert too_long.json()["code"] == "deputy_period_invalid"
++    longest = await name(timedelta(days=90))
++    assert longest.status_code == 201, longest.text
++
++
+ async def test_the_trail_names_the_deputy_only_by_pseudonym(flow: Any, ctx: AppContext) -> None:
+     """``deputy.added`` keeps the deputy out of the trail in clear, like the actor."""
+     await flow.touch("u-dep", **REVIEWER)

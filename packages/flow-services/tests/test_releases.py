@@ -1,0 +1,633 @@
+"""Releases with approval (M2 WP5, ADR 0048).
+
+T-09 separation of duties, T-36 and T-65 change classes, T-60 approval
+evidence, T-61 folder change, T-02 author ceiling, SE-12 a unsigned CI
+submissions, and the second check in flow-control.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from pathlib import Path
+from typing import Any
+
+import asyncpg
+import pytest
+from api_support import HELLO, ApiRig, api_rig, auth, classed
+from engine_support import dsn, reset_schema, run  # noqa: F401 - fixture
+
+from papaia_flow_access.model import FolderRole, SubjectKind
+from papaia_flow_definition.compliance import Codetermination
+from papaia_flow_release.environment import ConnectionBinding, Environment
+from papaia_flow_services import workflows
+from papaia_flow_services.api import PREFIX
+from papaia_flow_services.problems import ApiError
+from papaia_flow_services.releases import block_overdue, escalation_days, prepare
+from papaia_flow_services.responsibility import ceilings_from
+from papaia_flow_services.service_accounts import ServiceAccountRights
+
+CHANGED = HELLO.replace("duration: 1h", "duration: 2h")  # an expression, same capabilities
+TITLED = HELLO.replace("  folder: demo\n", "  folder: demo\n  title: Hello\n")
+MOVED = HELLO.replace("folder: demo", "folder: other")
+# Level H without a service account, for the express path: a release naming
+# an account takes none (ADR 0152).
+CALLER_SET = HELLO.replace("{mode: service, identity: svc-flow-demo}", "{mode: caller}").replace(
+    "type: wait@1\n      duration: 1h", "type: set@1\n      values: {n: 1}"
+)
+AS_CALLER = classed(CALLER_SET, "personal")
+AS_CALLER_CHANGED = AS_CALLER.replace("{n: 1}", "{n: 2}")
+A5 = (Path(__file__).resolve().parents[3] / "deploy/reference/a5-continuous.yaml").read_text(
+    encoding="utf-8"
+)
+
+
+async def post(r: ApiRig, path: str, body: Any, *roles: str, sub: str, **kw: Any) -> Any:
+    return await r.http.post(
+        PREFIX + path, json=body, headers=auth(*roles, sub=sub, key=str(uuid.uuid4()), **kw)
+    )
+
+
+async def submit(r: ApiRig, text: str = HELLO, sub: str = "anna") -> dict[str, Any]:
+    answer = await post(r, "/releases", {"definition": text}, "flow-author", sub=sub)
+    assert answer.status_code == 201, answer.text  # noqa: PLR2004
+    out: dict[str, Any] = answer.json()
+    return out
+
+
+async def decide(r: ApiRig, release_id: int, slot: str, *roles: str, sub: str, **kw: Any) -> Any:
+    body = {"slot": slot, "decision": "approve"}
+    return await post(r, f"/releases/{release_id}/decision", body, *roles, sub=sub, **kw)
+
+
+def test_submission_names_level_slots_class_and_authors(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            draft = await post(
+                r, "/workflows", {"definition": HELLO, "state": "draft"}, "flow-author", sub="arne"
+            )
+            assert draft.status_code == 201  # noqa: PLR2004
+            release = await submit(r)
+            assert release["state"] == "submitted"
+            assert release["risk_level"] == "H"
+            # The service account adds the slot of its assigner (ADR 0152).
+            assert release["slots"] == ["reviewer", "data_owner", "service_account"]
+            assert {"run_as:service", "shared_folder"} <= set(release["risk_reasons"])
+            assert release["change_class"] == "new"
+            # Every author in the diff: the submitter and who saved a draft (SE-12 a).
+            assert release["authors"] == ["P-anna", "P-arne"]
+
+    run(body())
+
+
+def test_separation_of_duties(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:  # T-09
+        async with api_rig(dsn) as r:
+            await post(
+                r, "/workflows", {"definition": HELLO, "state": "draft"}, "flow-author", sub="arne"
+            )
+            release = await submit(r)
+            rid = release["id"]
+            codes = {
+                "submitter": await decide(r, rid, "reviewer", "flow-reviewer", sub="anna"),
+                "author in the diff": await decide(r, rid, "reviewer", "flow-reviewer", sub="arne"),
+                "second account": await decide(
+                    r, rid, "reviewer", "flow-reviewer", sub="anna-2", person="P-anna"
+                ),
+                "administrator author": await decide(r, rid, "reviewer", "flow-admin", sub="arne"),
+                "deployer": await decide(r, rid, "reviewer", "flow-deployer", sub="ci", person=""),
+                "not designated": await decide(r, rid, "data_owner", "flow-reviewer", sub="rev"),
+            }
+            got = {k: v.json()["code"] for k, v in codes.items()}
+            # Four eyes are on (E-18): the own version is a self review, also
+            # for an administrator (FLO-07-A1 after Ä-54).
+            assert got == {
+                "submitter": "FLOW-REVIEW-SELF",
+                "author in the diff": "FLOW-REVIEW-SELF",
+                "second account": "FLOW-REVIEW-SELF",
+                "administrator author": "FLOW-REVIEW-SELF",
+                "deployer": "FLOW-ACCESS-NO-ROLE",
+                "not designated": "FLOW-RELEASE-NOT-DESIGNATED",
+            }
+            ok = await decide(r, rid, "reviewer", "flow-reviewer", sub="rev")
+            assert ok.json()["state"] == "submitted"
+            twice = await decide(r, rid, "reviewer", "flow-reviewer", sub="rev2")
+            assert twice.json()["code"] == "FLOW-RELEASE-SLOT-TAKEN"
+            await r.api.access.designate("data_owner", "P-rev", "/", actor="t")
+            same = await decide(r, rid, "data_owner", "flow-reviewer", sub="rev")
+            assert same.json()["code"] == "FLOW-RELEASE-SAME-PERSON"
+            owner = await decide(r, rid, "data_owner", "flow-reviewer", sub="dob")
+            assert owner.json()["state"] == "submitted"
+            done = await decide(r, rid, "service_account", "flow-reviewer", sub="sao")
+            assert done.json()["state"] == "approved"
+            again = await decide(r, rid, "data_owner", "flow-reviewer", sub="dob")
+            assert again.json()["code"] == "FLOW-API-CONFLICT"
+
+    run(body())
+
+
+def test_rejection_ends_the_release(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            release = await submit(r)
+            path = f"/releases/{release['id']}/decision"
+            # A rejection names its reason (FL-06, FLO-07-A5).
+            for blank in ({}, {"reason": "  "}, {"reason": 7}, {"reason": "x" * 1001}):
+                body = {"slot": "reviewer", "decision": "reject", **blank}
+                refused = await post(r, path, body, "flow-reviewer", sub="rev")
+                assert (refused.status_code, refused.json()["code"]) == (
+                    400,
+                    "FLOW-API-INVALID-REQUEST",
+                )
+            body = {"slot": "reviewer", "decision": "reject", "reason": " Betrag fehlt. "}
+            rejected = await post(r, path, body, "flow-reviewer", sub="rev")
+            assert rejected.json()["state"] == "rejected"
+            # The author sees the reason at the version; nothing is active.
+            got = await r.http.get(
+                PREFIX + f"/releases/{release['id']}", headers=auth("flow-admin", sub="adm")
+            )
+            assert [(d["decision"], d["reason"]) for d in got.json()["decisions"]] == [
+                ("reject", "Betrag fehlt.")
+            ]
+            assert await r.env.val("SELECT count(*) FROM flow_api.deployments") == 0
+            applied = await post(r, "/workflows", {"definition": HELLO}, "flow-admin", sub="adm")
+            assert applied.json()["code"] == "FLOW-RELEASE-APPROVAL-REQUIRED"
+
+    run(body())
+
+
+def test_operator_activates_an_approved_release(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            release = await r.approve()
+            assert release is not None
+            path = f"/releases/{release['id']}/activate"
+            author = await post(r, path, None, "flow-author", sub="anna")
+            assert author.json()["code"] == "FLOW-ACCESS-STAGE-G-ONLY"
+            done = await post(r, path, None, "flow-operator", sub="otto")
+            assert done.status_code == 201, done.text  # noqa: PLR2004
+            got = await r.api.releases.get(release["id"])
+            assert got is not None
+            assert got["state"] == "active"
+            again = await post(r, path, None, "flow-operator", sub="otto")
+            assert again.json()["code"] == "FLOW-API-CONFLICT"
+
+    run(body())
+
+
+def test_behaviour_change_needs_approval_and_old_release_stays(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:  # T-65, T-61 folder change
+        async with api_rig(dsn) as r:
+            first = await r.apply()
+            for text in (CHANGED, MOVED):
+                refused = await post(r, "/workflows", {"definition": text}, "flow-admin", sub="adm")
+                assert refused.json()["code"] == "FLOW-RELEASE-APPROVAL-REQUIRED"
+                assert refused.json()["change_class"] == "behaviour"
+            active = await r.api.deployments.active("hello")
+            assert active is not None
+            assert active["id"] == first["id"]
+            release = await submit(r, CHANGED)
+            assert release["change_class"] == "behaviour"
+            assert release["diff"]["definition_digest"] is not None
+            assert release["diff"]["capabilities"] == {"added": [], "removed": []}
+
+    run(body())
+
+
+def test_cosmetic_change_is_adopted_with_evidence(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:  # T-36 first case, SE-56 a
+        async with api_rig(dsn) as r:
+            await r.apply()
+            refused = await post(r, "/releases", {"definition": TITLED}, "flow-author", sub="anna")
+            assert refused.json()["code"] == "FLOW-RELEASE-NOT-NEEDED"
+            adopted = await post(r, "/workflows", {"definition": TITLED}, "flow-author", sub="anna")
+            assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
+            release = await r.api.releases.get(adopted.json()["release"])
+            assert release is not None
+            assert (release["change_class"], release["state"]) == ("cosmetic", "active")
+            evidence = await r.api.releases.evidence(release_id=release["id"])
+            assert [(e["slot"], e["decision"], e["person"]) for e in evidence] == [
+                ("adopt", "adopt", "P-anna")
+            ]
+
+    run(body())
+
+
+def test_deployer_never_activates(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.api.access.bind(SubjectKind.SERVICE, "ci", "/", FolderRole.EDITOR, "dev", "t")
+            await ServiceAccountRights(r.env.pool).grant(
+                "svc-flow-demo", "use", "service", "ci", "dev", actor="t"
+            )
+            await r.apply()
+            answer = await post(
+                r, "/workflows", {"definition": TITLED}, "flow-deployer", sub="ci", person=""
+            )
+            assert answer.json()["code"] == "FLOW-RELEASE-APPROVAL-REQUIRED"
+            # SE-12 a: an unsigned submission through CI is not allowed from level T on.
+            sub = await post(
+                r, "/releases", {"definition": CHANGED}, "flow-deployer", sub="ci", person=""
+            )
+            assert sub.json()["code"] == "FLOW-RELEASE-UNSIGNED-SUBMISSION"
+
+    run(body())
+
+
+def test_level_g_is_self_approved_and_inventoried(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.api.access.create_folder("/mine", actor="t")
+            await r.api.access.bind(
+                SubjectKind.PERSON, "P-anna", "/mine", FolderRole.OWNER, "dev", "t"
+            )
+            text = (
+                HELLO.replace("folder: demo", "folder: mine")
+                .replace("{mode: service, identity: svc-flow-demo}", "{mode: caller}")
+                .replace("type: wait@1\n      duration: 1h", "type: set@1\n      values: {n: 1}")
+            )
+            refused = await post(r, "/releases", {"definition": text}, "flow-author", sub="anna")
+            assert refused.json()["code"] == "FLOW-RELEASE-NOT-NEEDED"
+            done = await post(r, "/workflows", {"definition": text}, "flow-author", sub="anna")
+            assert done.status_code == 201, done.text  # noqa: PLR2004
+            assert done.json()["risk_level"] == "G"
+            evidence = await r.api.releases.evidence(release_id=done.json()["release"])
+            assert [(e["slot"], e["decision"]) for e in evidence] == [("self", "self")]
+
+    run(body())
+
+
+def test_evidence_is_immutable_kept_and_restricted(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:  # T-60, SE-57
+        async with api_rig(dsn) as r:
+            release = await r.approve()
+            assert release is not None
+            path = f"/releases/{release['id']}/evidence"
+            seen = await r.http.get(PREFIX + path, headers=auth("flow-auditor", sub="aude"))
+            rows = seen.json()["evidence"]
+            assert [(e["slot"], e["person"]) for e in rows] == [
+                ("reviewer", "P-rev"),
+                ("data_owner", "P-dob"),
+                ("service_account", "P-sao"),
+            ]
+            assert set(rows[0]) == {
+                "seq",
+                "business_key",
+                "release_id",
+                "workflow",
+                "folder",
+                "environment",
+                "slot",
+                "decision",
+                "person",
+                "deputy",
+                "deployment_digest",
+                "parameter_hash",
+                "risk_level",
+                "decided_at",
+                "pseudonymised_at",
+            }  # no content of the definition or of any run
+            key = rows[0]["business_key"]
+            found = await r.http.get(
+                PREFIX + "/evidence", params={"key": key}, headers=auth("flow-auditor", sub="a")
+            )
+            assert len(found.json()["evidence"]) == 3  # noqa: PLR2004
+            owner = await r.http.get(PREFIX + path, headers=auth("flow-reviewer", sub="dob"))
+            assert owner.status_code == 200  # noqa: PLR2004 - the data owner of the folder
+            admin = await r.http.get(PREFIX + path, headers=auth("flow-admin", sub="adm"))
+            assert admin.json()["code"] == "FLOW-ACCESS-NO-ROLE"
+            await r.apply()
+            await r.start()
+            # All run data deleted: the evidence lives apart from it.
+            await reset_schema(dsn)
+            assert len(await r.api.releases.evidence(release_id=release["id"])) == 3  # noqa: PLR2004
+            for sql in (
+                "UPDATE flow_gov.approval_evidence SET person = 'x'",
+                "DELETE FROM flow_gov.approval_evidence",
+            ):
+                with pytest.raises(asyncpg.PostgresError, match="immutable"):
+                    await r.env.pool.execute(sql)
+
+    run(body())
+
+
+def test_flow_control_checks_again(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            control = r.api.control
+            args = {"definition": HELLO, "actor": "P-x", "person": "P-x"}
+            for path in ("approved", "self", "adopt"):
+                with pytest.raises(ApiError) as caught:
+                    await control.send("activate", {**args, "path": path}, uuid.uuid4().hex * 2)
+                assert caught.value.code == "FLOW-RELEASE-APPROVAL-REQUIRED"
+
+    run(body())
+
+
+def test_author_ceiling_and_k(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:  # T-02
+        async with api_rig(dsn) as r:
+            env = Environment("dev", connections={"dev-files": ConnectionBinding("dev-files", "")})
+            common = {
+                "registry": workflows.shipped_registry(),
+                "environment": env,
+                "deployments": r.api.deployments,
+                "access": r.api.access,
+                "submitter": "P-anna",
+            }
+            without = await prepare(A5, **common)  # type: ignore[arg-type]
+            assert without.release["author_ceiling"] == ["dev-files"]
+            assert "author_ceiling:dev-files" in without.assessment.reasons
+            assert without.assessment.level == "H"
+            allowed = await prepare(A5, use_rights=frozenset({"dev-files"}), **common)  # type: ignore[arg-type]
+            assert allowed.release["author_ceiling"] == []
+            k = await prepare(classed(A5, "employee"), **common)  # type: ignore[arg-type]
+            assert (k.assessment.level, k.assessment.slots) == (
+                "K",
+                ("reviewer", "data_owner", "dpo"),
+            )
+
+    run(body())
+
+
+def test_express_path_reviews_afterwards_or_blocks(dsn: str) -> None:  # noqa: F811
+    """SE-56 d: up to level H the reviewer approves at once; the data owner
+    reviews within P-23, a late rejection or an overdue review blocks."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            sent = await post(
+                r,
+                "/releases",
+                {"definition": AS_CALLER, "express": True},
+                "flow-author",
+                sub="anna",
+            )
+            assert sent.status_code == 201, sent.text  # noqa: PLR2004
+            release = sent.json()
+            assert release["express"] is True
+            done = await decide(r, release["id"], "reviewer", "flow-reviewer", sub="rev")
+            got = done.json()
+            assert got["state"] == "approved"
+            assert got["review_due"] is not None
+            activated = await post(
+                r, f"/releases/{release['id']}/activate", None, "flow-operator", sub="otto"
+            )
+            assert activated.status_code == 201, activated.text  # noqa: PLR2004
+            body = {"slot": "data_owner", "decision": "reject", "reason": "purpose unclear"}
+            late = await post(
+                r, f"/releases/{release['id']}/decision", body, "flow-reviewer", sub="dob"
+            )
+            assert late.status_code == 200, late.text  # noqa: PLR2004
+            assert late.json()["blocked_at"] is not None
+            assert "workflow:hello" in await r.env.layer.kill_switches()
+
+            # An overdue review blocks the next express release by itself.
+            await r.env.layer.set_kill_switch("workflow:hello", False, reason="test", actor="t")
+            second = await post(
+                r,
+                "/releases",
+                {"definition": AS_CALLER_CHANGED, "express": True},
+                "flow-author",
+                sub="anna",
+            )
+            sid = second.json()["id"]
+            await decide(r, sid, "reviewer", "flow-reviewer", sub="rev")
+            await r.env.pool.execute(
+                "UPDATE flow_api.releases SET review_due = now() - interval '1 second'"
+                " WHERE id = $1",
+                sid,
+            )
+            assert await block_overdue(r.api.releases, r.env.layer) == 1
+            assert await block_overdue(r.api.releases, r.env.layer) == 0
+            blocked = await post(r, f"/releases/{sid}/activate", None, "flow-operator", sub="otto")
+            assert blocked.json()["code"] == "FLOW-RELEASE-APPROVAL-REQUIRED"
+
+            # Never for level K; the ceiling of the author covers the class (ADR 0167).
+            r.api.build_ceilings = ceilings_from("flow-author=special")
+            k = classed(CALLER_SET, "special").replace("{n: 1}", "{n: 3}")
+            refused = await post(
+                r, "/releases", {"definition": k, "express": True}, "flow-author", sub="anna"
+            )
+            assert refused.json()["code"] == "FLOW-RELEASE-EXPRESS-NOT-ALLOWED"
+
+    run(body())
+
+
+def test_stalled_slot_without_deputy_is_escalated_once(dsn: str) -> None:  # noqa: F811
+    """ADR 0059: an open slot after the escalation period becomes a due item
+    for flow-admin, once, with an entry in the governance chain; a data owner
+    with an active deputy for the folder is not escalated."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            release = await submit(r)
+            rid = release["id"]
+            assert release["escalations"] == []
+            # Not yet due.
+            assert await r.api.releases.escalate_stalled(3) == 0
+            await r.env.pool.execute(
+                "UPDATE flow_api.releases SET created_at = now() - interval '10 days'"
+                " WHERE id = $1",
+                rid,
+            )
+            # The designated data owner has a deputy for the folder.
+            await r.env.pool.execute(
+                "INSERT INTO flow_access.delegations (delegator, delegate, folder, environment,"
+                " reason, created_by, until) VALUES ('P-dob', 'P-deb', '/', $1, 'leave',"
+                " 'adm', now() + interval '5 days') RETURNING id",
+                release["environment"],
+            )
+            # The reviewer and the assigner of the service account (ADR 0152).
+            assert await r.api.releases.escalate_stalled(3) == 2  # noqa: PLR2004
+            assert await r.api.releases.escalate_stalled(3) == 0
+            got = (await r.http.get(PREFIX + f"/releases/{rid}", headers=auth("flow-admin"))).json()
+            assert got["escalations"] == ["reviewer", "service_account"]
+            due = await r.http.get(
+                PREFIX + "/releases", params={"overdue": "true"}, headers=auth("flow-admin")
+            )
+            assert [x["id"] for x in due.json()["releases"]] == [rid]
+            bad = await r.http.get(
+                PREFIX + "/releases", params={"overdue": "yes"}, headers=auth("flow-admin")
+            )
+            assert bad.json()["code"] == "FLOW-API-INVALID-REQUEST"
+            chain = [
+                json.loads(c["body"])
+                for c in await r.env.pool.fetch("SELECT body FROM flow_gov.chain ORDER BY seq")
+            ]
+            escalated = [c for c in chain if c.get("action") == "release.escalated"]
+            assert [c["detail"]["slot"] for c in escalated] == [
+                "reviewer",
+                "service_account",
+            ], chain[-1]
+
+            # Without the deputy the data owner slot is escalated too.
+            await r.env.pool.execute(
+                "UPDATE flow_access.delegations SET ended_at = now(), ended_by = 'adm'"
+            )
+            assert await r.api.releases.escalate_stalled(3) == 1
+            # Decided or rejected releases leave the list.
+            await decide(r, rid, "reviewer", "flow-reviewer", sub="rev")
+            await decide(r, rid, "data_owner", "flow-reviewer", sub="dob")
+            await decide(r, rid, "service_account", "flow-reviewer", sub="sao")
+            due = await r.http.get(
+                PREFIX + "/releases", params={"overdue": "true"}, headers=auth("flow-admin")
+            )
+            assert due.json()["releases"] == []
+
+    run(body())
+
+
+def test_escalation_period_is_checked() -> None:
+    assert escalation_days(None) == 3  # noqa: PLR2004
+    assert escalation_days(" 5 ") == 5  # noqa: PLR2004
+    for bad in ("0", "31", "x"):
+        with pytest.raises(ValueError, match=r"."):
+            escalation_days(bad)
+
+
+# -- compliance guardrails (ADR 0073) ---------------------------------------------------
+
+WORKS_COUNCIL = Codetermination(
+    enabled=True,
+    allowed=frozenset({"absence_statistics_aggregated"}),
+    case_by_case=frozenset({"shift_coverage_aggregated"}),
+)
+
+
+def test_missing_compliance_statements_block_every_way_in(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            bare = classed(HELLO, "employee", compliance="{purpose: Test}")
+            refused = await post(r, "/releases", {"definition": bare}, "flow-author", sub="anna")
+            assert refused.status_code == 422, refused.text  # noqa: PLR2004
+            answer = refused.json()
+            assert answer["code"] == "FLOW-REL-COMPLIANCE-INCOMPLETE"
+            assert {i["code"] for i in answer["issues"]} == {
+                "FLOW-COMPLIANCE-MISSING",
+                "FLOW-COMPLIANCE-PURPOSE-CATEGORY",
+            }
+            # The editor's validation shows the same codes as warnings.
+            checked = await post(
+                r, "/workflows/validate", {"definition": bare}, "flow-author", sub="anna"
+            )
+            assert {w["code"] for w in checked.json()["warnings"]} == {
+                "FLOW-COMPLIANCE-MISSING",
+                "FLOW-COMPLIANCE-PURPOSE-CATEGORY",
+            }
+            # flow-control checks again on its own.
+            with pytest.raises(ApiError) as caught:
+                await r.api.control.send(
+                    "submit_release",
+                    {"definition": bare, "actor": "P-anna", "person": "P-anna"},
+                    uuid.uuid4().hex * 2,
+                )
+            assert caught.value.code == "FLOW-REL-COMPLIANCE-INCOMPLETE"
+
+    run(body())
+
+
+def test_forbidden_purpose_is_never_released(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            scoring = classed(HELLO, "employee").replace(
+                "shift_coverage_aggregated", "employee_scoring"
+            )
+            refused = await post(r, "/releases", {"definition": scoring}, "flow-author", sub="anna")
+            assert refused.json()["code"] == "FLOW-API-DEFINITION-INVALID"
+            codes = {i["code"] for i in refused.json()["issues"]}
+            assert codes == {"FLOW-COMPLIANCE-PURPOSE-FORBIDDEN"}
+
+    run(body())
+
+
+def test_works_council_decides_case_by_case_purposes(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            r.api.codetermination = WORKS_COUNCIL
+            r.api.control.codetermination = WORKS_COUNCIL  # type: ignore[attr-defined]
+            release = await submit(r, classed(HELLO, "employee"))
+            assert release["slots"] == [
+                "reviewer",
+                "data_owner",
+                "dpo",
+                "works_council",
+                "service_account",
+            ]
+            assert "codetermination:approval" in release["risk_reasons"]
+            rid = release["id"]
+            for slot, sub in (
+                ("reviewer", "rev"),
+                ("data_owner", "dob"),
+                ("dpo", "dpo"),
+                ("service_account", "sao"),
+            ):
+                done = await decide(r, rid, slot, "flow-reviewer", sub=sub)
+                assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert done.json()["state"] == "submitted"
+            refused = await decide(r, rid, "works_council", "flow-reviewer", sub="wil")
+            assert refused.json()["code"] == "FLOW-RELEASE-NOT-DESIGNATED"
+            await r.api.access.designate("works_council", "P-wil", "/", actor="t")
+            tasks = await r.http.get(PREFIX + "/me/tasks", headers=auth("flow-reviewer", sub="wil"))
+            (item,) = [t for t in tasks.json()["tasks"] if t["ref"].get("release_id") == rid]
+            assert item["title"]["de"] == "Version von „hello“ freigeben (Betriebsrat)"
+            agreed = await decide(r, rid, "works_council", "flow-reviewer", sub="wil")
+            assert agreed.json()["state"] == "approved"
+            explained = await r.http.get(
+                PREFIX + f"/releases/{rid}", headers=auth("flow-reviewer", sub="wil")
+            )
+            assert explained.json()["explanation"]["de"][-1].endswith(
+                "Betriebsrat: Zustimmung nötig."
+            )
+            feed = await r.http.get(
+                PREFIX + "/works-council/feed", headers=auth("flow-reviewer", sub="wil")
+            )
+            (entry,) = feed.json()["items"]
+            assert (entry["status"], entry["category"], entry["purpose_category"]) == (
+                "agreed",
+                "case_by_case",
+                "shift_coverage_aggregated",
+            )
+            assert entry["summary"]["data_subjects"] == ["employees"]
+            outsider = await r.http.get(
+                PREFIX + "/works-council/feed", headers=auth("flow-user", sub="otto")
+            )
+            assert outsider.status_code == 403  # noqa: PLR2004
+
+            activated = await post(
+                r, f"/releases/{rid}/activate", None, "flow-operator", sub="otto"
+            )
+            assert activated.status_code == 201, activated.text  # noqa: PLR2004
+            listed = await r.http.get(
+                PREFIX + "/exports/records-of-processing", headers=auth("flow-user", sub="dpo")
+            )
+            assert listed.status_code == 200, listed.text  # noqa: PLR2004
+            (record,) = listed.json()["records"]
+            assert list(record)[:16] == listed.json()["columns"][:16]
+            assert (record["record_id"], record["legal_basis"], record["data_class"]) == (
+                "workflow:hello",
+                "contract",
+                "employee",
+            )
+            assert record["review"]["slots"][-2:] == ["works_council", "service_account"]
+            refused_export = await r.http.get(
+                PREFIX + "/exports/records-of-processing", headers=auth("flow-user", sub="otto")
+            )
+            assert refused_export.status_code == 403  # noqa: PLR2004
+
+    run(body())
+
+
+def test_allowed_purpose_informs_the_works_council_without_a_slot(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            r.api.codetermination = WORKS_COUNCIL
+            r.api.control.codetermination = WORKS_COUNCIL  # type: ignore[attr-defined]
+            text = classed(HELLO, "employee").replace(
+                "shift_coverage_aggregated", "absence_statistics_aggregated"
+            )
+            release = await submit(r, text)
+            assert release["slots"] == ["reviewer", "data_owner", "dpo", "service_account"]
+            assert "codetermination:info" in release["risk_reasons"]
+
+    run(body())

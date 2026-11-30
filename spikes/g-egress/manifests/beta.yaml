@@ -1,0 +1,9 @@
+# Capability declaration of provider "beta" (MQTT, Modbus, mail, HTTP), egress part.
+provider: beta
+trust: platform
+network: flow-p-beta
+egress:
+  - {protocol: mqtt, port: 1883}
+  - {protocol: modbus, port: 5020}
+  - {protocol: imap, port: 3143}
+  - {protocol: https-connect, port: 8080}

@@ -1,0 +1,11 @@
+{
+  "scenario": "notifylock",
+  "started": "2026-11-15T23:53:12.791155+00:00",
+  "finished": "2026-11-15T23:53:57.863803+00:00",
+  "result": {
+    "commits_per_s_plain": 6948.9,
+    "commits_per_s_notify": 4307.6,
+    "pg_version": "postgres (PostgreSQL) 18.3 (Debian 18.3-1.pgdg13+1)"
+  },
+  "events": []
+}
