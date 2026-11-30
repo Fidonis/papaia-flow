@@ -32,7 +32,7 @@ services:
       de.fidonis.module: papaia-flow-dev
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.7.0
+    image: quay.io/keycloak/keycloak:26.8.2-3
     restart: unless-stopped
     # Development mode over HTTP. Never use these settings outside a developer
     # machine.
