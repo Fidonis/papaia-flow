@@ -18,7 +18,7 @@ dependencies = [
     "uvicorn==0.54.0",  # exact: MTLSProtocol subclasses its H11Protocol
     "papaia-flow-contract",
     "papaia-flow-sdk",
-    "pypdf==7.1.1",  # PDF text of the docs provider; BSD-3-Clause (4.7)
+    "pypdf==7.2.0",  # PDF text of the docs provider; BSD-3-Clause (4.7)
     "asyncpg>=0.30",  # driver of the sql provider; Apache-2.0 (4.7, ADR 0027)
     "pymodbus==3.16.1",  # Modbus TCP of the modbus provider; BSD-3-Clause (4.7, FA-36)
     "paho-mqtt==2.1.0",  # MQTT of the mqtt provider; EPL-2.0 OR BSD-3-Clause, BSD chosen (4.7, FA-36)
