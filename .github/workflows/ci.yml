@@ -61,7 +61,8 @@ jobs:
   test-db:
     name: Execution layer on PostgreSQL 18.7 (WP4)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The hosted runner needs 17 to 20 minutes for this job.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
