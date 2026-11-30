@@ -13,7 +13,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "httpx>=0.28",
+    "httpx>=0.29.0",
     "starlette>=0.47",
     "uvicorn==0.54.0",  # exact: MTLSProtocol subclasses its H11Protocol
     "papaia-flow-contract",
