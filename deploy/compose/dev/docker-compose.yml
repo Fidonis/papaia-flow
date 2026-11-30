@@ -801,7 +801,7 @@ services:
   # security none, publish_topics [demo/#].
   mqtt-demo:
     profiles: [flow-mqtt]
-    image: eclipse-mosquitto:2.0.22
+    image: eclipse-mosquitto:2.0.23
     restart: unless-stopped
     volumes:
       - type: bind
