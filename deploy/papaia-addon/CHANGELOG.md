@@ -164,6 +164,19 @@ actions (`idp-setup`, `doctor`, `smoke`, backup and restore through the core).
   The manifest attaches no `connect`: flow-control joins no shared network
   and the bundle has no link container to the registry yet (ADR 0108).
 
+### Fixed
+
+- `papaia-ctl addon install` of core 1.10.0 refused the bundle: `pki:`
+  named `flow-control` and `flow-ingress` with neither a server nor a client
+  certificate, and the core issues nothing else. flow-control now requests
+  the client certificate it presents to the ingest of the platform audit
+  with `PAPAIA_MODE=suite` (ADR 0132); flow-ingress, which reads only
+  `ca.crt` of its directory, requests a client certificate it never
+  presents, so that the core writes the directory.
+- `PAPAIA_FLOW_PUBLIC_URL` takes its default from the core
+  (`default_from_core: FLOW_HOST`), the address the core gives the host key
+  `flow`: an install without questions no longer leaves it at `CHANGE_ME`.
+
 ### Added
 
 - `PAPAIA_MODE` (ADR 0132): `suite` in the papaia stack. Flow then writes its

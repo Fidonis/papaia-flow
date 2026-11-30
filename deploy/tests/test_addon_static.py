@@ -186,6 +186,17 @@ def test_env_prompts_are_documented_and_secrets_generated() -> None:
             assert re.search(rf"^{var}=GENERATE_", text, re.M), var
 
 
+def test_public_url_is_the_address_the_core_gives_the_host_key_flow() -> None:
+    # PAPAIA_FLOW_PUBLIC_URL names the same origin as FLOW_HOST (README,
+    # "Delegations"); the core gives the host key of integration.nginx its
+    # address, also to a non-interactive install.
+    hosts = [e["host_key"] for e in MANIFEST["integration"]["nginx"]]
+    assert hosts == ["flow"]
+    prompt = MANIFEST["env_prompts"]["PAPAIA_FLOW_PUBLIC_URL"]
+    assert prompt["default_from_core"] == "FLOW_HOST"
+    assert re.match(prompt["pattern"], "https://flow.itest.papaia.localhost:57143")
+
+
 def test_bootstrap_admin_is_a_keycloak_user_id() -> None:
     """ADR 0069: person_id is the Keycloak user id."""
     pattern = MANIFEST["env_prompts"]["PAPAIA_FLOW_BOOTSTRAP_ADMIN"]["pattern"]
@@ -361,6 +372,16 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     assert requested["flow-db"]["uid"] == 999  # noqa: PLR2004 - postgres of the image
     assert requested["flow-db"]["server"]["dns"] == ["flow-db"]
     assert requested["flow-module-relay"]["server"]["dns"] == ["papaia-flow-api"]
+    # The core writes a directory only for a server or a client certificate
+    # and refuses an entry with neither (core 1.10.0, docs/pki.md).
+    for name, entry in requested.items():
+        assert entry.get("server") or entry.get("client") is True, name
+    # flow-control presents its client certificate to the platform audit
+    # (ADR 0132) and serves nothing with the suite PKI; flow-ingress needs only
+    # ca.crt and takes a client certificate for the directory.
+    for name in ("flow-control", "flow-ingress"):
+        assert requested[name]["client"] is True, name
+        assert "server" not in requested[name], name
     for name in requested:
         mounts = [
             v for v in SERVICES[name]["volumes"] if isinstance(v, str) and "PAPAIA_PKI_DIR" in v

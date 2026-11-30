@@ -177,6 +177,11 @@ core's `pki` component, an enterprise CA or your own tooling writes
 connections without TLS, flow-control, flow-api and flow-ingress connect with
 `verify-full`, and the relay for other modules listens on
 `https://papaia-flow-api:8080` (consumers verify it with `ca-bundle.crt`).
+flow-db, flow-api and the relay request a server certificate; flow-control
+requests the client certificate it presents to the audit of the platform
+(see "Audit in the stack"); flow-ingress, which needs only `ca.crt`, requests
+a client certificate it never presents, because the core writes a directory
+only for a server or a client certificate.
 Each service mounts only its own directory, read-only. When `generation`
 changes, flow-db reloads and the other services drain and restart. A missing
 file stops the service. Unset, nothing changes. Certificates at the reverse
@@ -303,7 +308,9 @@ and nothing is created by hand in an administration interface (FLO-44-A1).
    `PAPAIA_FLOW_PUBLIC_URL`, `FLOW_HOST`, `PAPAIA_FLOW_TENANT`,
    `PAPAIA_FLOW_INSTALLATION_ID` and `PAPAIA_FLOW_BOOTSTRAP_ADMIN`, the
    Keycloak user id of the first administrator; ADR 0069). The database
-   passwords are generated.
+   passwords are generated. `PAPAIA_FLOW_PUBLIC_URL` and `FLOW_HOST` take
+   the address the core gives the host key `flow` unless another is entered,
+   also in an install without questions.
 2. `papaia-ctl addon start papaia-flow`.
    - Realm: the realm sync of the core creates Flow's clients, the roles
      `flow-member`, `flow-author`, `flow-reviewer`, `flow-admin` and the scope

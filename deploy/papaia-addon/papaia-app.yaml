@@ -87,22 +87,30 @@ networks:
 # Certificates of the suite PKI for internal TLS (contract papaia.platform-pki/1,
 # ADR 0128; generation 11). Used only while PAPAIA_PKI_DIR is set; Flow issues
 # none of them itself. flow-db is the TLS server of the database links; control,
-# API and ingress verify it with the CA bundle; the relay for other modules
-# presents its server certificate.
+# API and ingress verify it with the CA bundle (ca.crt of their directory); the
+# relay for other modules presents its server certificate. The core writes a
+# directory only for a server or a client certificate, so every entry names one.
 pki:
   services:
     - name: flow-db
       uid: 999
       server: {dns: [flow-db]}
+    # flow-control serves nothing with this PKI (its listeners keep Flow's own
+    # CA, ADR 0034); with PAPAIA_MODE=suite it presents its client certificate
+    # to the ingest of the platform audit (ADR 0132).
     - name: flow-control
       uid: 10001
+      client: true
     # flow-api presents its server certificate on the way in from the core's
     # proxy (FLOW_API_EDGE_PORT); the main listener keeps Flow's own CA.
     - name: flow-api
       uid: 10001
       server: {dns: [flow-api]}
+    # flow-ingress reads only ca.crt (the database checks passwords, ADR 0128)
+    # and serves with Flow's own CA: its client certificate is never presented.
     - name: flow-ingress
       uid: 10001
+      client: true
     - name: flow-module-relay
       uid: 10001
       server: {dns: [papaia-flow-api]}
@@ -141,9 +149,11 @@ env_prompts:
     type: text
     pattern: "^[A-Za-z0-9_-]{1,64}$"
 
+  # The same origin as FLOW_HOST: the address the core gives the host key flow.
   PAPAIA_FLOW_PUBLIC_URL:
     label: "Flow URL"
-    hint: "Origin of the API and the MCP surfaces, e.g. https://flow.example.com"
+    hint: "Origin of the API and the MCP surfaces, the host key flow as FLOW_HOST, e.g. https://flow.example.com"
+    default_from_core: FLOW_HOST
     type: url
     pattern: "^https://[^/]+$"
 

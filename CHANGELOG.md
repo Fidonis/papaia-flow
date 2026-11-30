@@ -549,6 +549,15 @@ evaluation and is not covered by the release acceptance.
 
 ### Fixed
 
+- The add-on bundle installs on core 1.10.0: its `pki:` request named
+  `flow-control` and `flow-ingress` with neither a server nor a client
+  certificate, which the core refuses. flow-control requests the client
+  certificate it presents to the ingest of the platform audit (ADR 0132);
+  flow-ingress, which reads only `ca.crt`, requests a client certificate it
+  never presents. `PAPAIA_FLOW_PUBLIC_URL` takes its default from the
+  address the core gives the host key `flow` (`default_from_core:
+  FLOW_HOST`), so an install without questions no longer leaves it at
+  `CHANGE_ME`.
 - The audit log of a standalone installation shows who started a run and
   who decided its approval (FLOW-113, FL-37, FLO-52-A1). Before, `GET
   /audit` read only the operator actions of the execution layer: a start
