@@ -1871,8 +1871,12 @@ def test_the_edition_entries_of_the_tree_name_the_standalone_compose() -> None:
         for entry in _tree_entries()
         if entry.get("compose") == EDITION
     }
-    # The edge runs nginx alpine-slim, which carries no finding with a fix.
-    assert owned == {("CVE-2026-102554", "quay.io/keycloak/keycloak")}
+    # The edge runs nginx alpine-slim; its one finding with a fix waits for an
+    # upstream build with it (CVE-2026-124709, OpenSSL QUIC server).
+    assert owned == {
+        ("CVE-2026-102554", "quay.io/keycloak/keycloak"),
+        ("CVE-2026-124709", "nginx"),
+    }
     others = [entry for entry in _tree_entries() if entry.get("compose") != EDITION]
     assert all("compose" not in entry for entry in others)
 

@@ -57,6 +57,11 @@
 # 2026-11-30: without the dynamic modules it carries no libxml2, and its scan
 # of that day reports no critical or high finding on linux/amd64 and
 # linux/arm64, so it needs no entry.
+#
+# 2026-12-01: CVE-2026-124709 (OpenSSL QUIC server, fixed in Alpine's openssl
+# 3.5.9-r2) hits the edge and the socat link containers; neither upstream has
+# a build with the fix. alpine/socat:1.8.1.3 was rebuilt on 2026-11-28 without
+# it and is re-pinned to that digest; both carry the countersignature of 2026-12-01.
 vulnerabilities:
   - id: CVE-2026-124851
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -294,3 +299,49 @@ vulnerabilities:
     added: 2026-11-29
     expires: 2026-12-13
     countersignature: signed 2026-11-30
+  - id: CVE-2026-124709
+    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
+    package: libcrypto3
+    statement: &socat-quic >-
+      Alpine ships the fix (openssl 3.5.9-r2); alpine/socat:1.8.1.3 is rebuilt
+      without it: sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe
+      is the current digest of the tag and carries libcrypto3 and libssl3
+      3.5.9-r1 (checked 2026-12-01, linux/amd64 and linux/arm64). The finding is
+      a denial of service of OpenSSL's QUIC server; the link containers only
+      forward TCP and run no QUIC server, and the TLS they carry is spoken end
+      to end by the Flow services. Re-pin and delete the entry when upstream
+      rebuilds with the fix.
+    added: 2026-12-01
+    expires: 2026-12-15
+    countersignature: signed 2026-12-01
+  - id: CVE-2026-124709
+    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
+    package: libssl3
+    statement: *socat-quic
+    added: 2026-12-01
+    expires: 2026-12-15
+    countersignature: signed 2026-12-01
+  - id: CVE-2026-124709
+    image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
+    compose: editions/standalone/docker-compose.yml
+    package: libcrypto3
+    statement: &edge-quic >-
+      Alpine ships the fix (openssl 3.5.9-r2); nginx:1.31.10-alpine-slim is not
+      rebuilt with it: sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
+      is the current digest of the tag and carries libcrypto3 and libssl3
+      3.5.9-r1 (checked 2026-12-01, linux/amd64 and linux/arm64; no newer
+      1.31 or 1.30 alpine-slim build). The finding is a denial of service of
+      OpenSSL's QUIC server; the edge of the standalone edition listens with
+      TLS over TCP only (edge/nginx.conf, no quic listener). Re-pin and delete
+      the entry when upstream rebuilds with the fix.
+    added: 2026-12-01
+    expires: 2026-12-15
+    countersignature: signed 2026-12-01
+  - id: CVE-2026-124709
+    image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
+    compose: editions/standalone/docker-compose.yml
+    package: libssl3
+    statement: *edge-quic
+    added: 2026-12-01
+    expires: 2026-12-15
+    countersignature: signed 2026-12-01
