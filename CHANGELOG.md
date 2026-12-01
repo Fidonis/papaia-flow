@@ -567,6 +567,10 @@ evaluation and is not covered by the release acceptance.
   opens the personal area or the API and the personal area's token opens no
   tool. Flow's own catalog entries stay no link of Flow under any of its
   audiences.
+- The add-on bundle's `.env.example` no longer seeds keys the core owns
+  (project, configuration and PKI directory, security profile, mode); with a
+  core before 1.10.0 they shadowed the core's values. The bundle smoke passes
+  them last, as the core does.
 - The audit log of a standalone installation shows who started a run and
   who decided its approval (FLOW-113, FL-37, FLO-52-A1). Before, `GET
   /audit` read only the operator actions of the execution layer: a start

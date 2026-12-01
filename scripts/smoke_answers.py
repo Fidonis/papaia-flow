@@ -13,6 +13,10 @@ of a fixed list:
 * else the ``default`` of the question;
 * else, for a ``secret`` question, a throw-away value of this run.
 
+The keys the core owns (``CORE_KEYS``) come last, as the core passes them:
+the smoke's answer, else the value of the core. ``.env.example`` may name
+them commented out only.
+
 A ``CHANGE_ME`` that none of these answers, or that has no question at all,
 fails with its name before any container starts. Every answered value is
 checked against the ``pattern`` and the bounds of its question. Generated
@@ -38,6 +42,17 @@ import yaml
 
 CHANGE_ME = "CHANGE_ME"
 GENERATED = "GENERATE_"
+# The keys the core owns: `.env.example` names them commented out only, the
+# core never seeds or asks for them and passes its own values after the
+# add-on's .env to every compose call (core 1.10.0). The smoke stands in for
+# the core: the value of the smoke's answers, else the core's, comes last.
+CORE_KEYS = (
+    "PAPAIA_PROJECT",
+    "PAPAIA_CONFIG_DIR",
+    "PAPAIA_PKI_DIR",
+    "PAPAIA_SECURITY_PROFILE",
+    "PAPAIA_MODE",
+)
 _KEY = re.compile(r"^[A-Z][A-Z0-9_]{0,127}$")
 _LINE = re.compile(r"^(?P<key>[A-Z][A-Z0-9_]*)=(?P<value>.*)$")
 MAX_VALUE = 4096
@@ -160,10 +175,27 @@ def seed(
         elif check and prompt is not None:
             problems += _check(key, value, prompt)
         lines.append(f"{key}={value}")
-    problems += [f"{key}: no line in .env.example" for key in sorted(set(answers) - keys)]
+    core_problems, core_lines = _core_keys(keys, answers, core_env)
+    problems += core_problems
     if problems:
         raise AnswerError(problems)
-    return lines
+    return lines + core_lines
+
+
+def _core_keys(
+    keys: set[str], answers: Mapping[str, str], core_env: Mapping[str, str]
+) -> tuple[list[str], list[str]]:
+    """(problems, lines) of the keys the core owns: none may be a line of
+    ``.env.example``; each comes last, the smoke's answer before the core's."""
+    problems = [f"{key}: a line of the core in .env.example" for key in sorted(keys & {*CORE_KEYS})]
+    unknown = set(answers) - keys - set(CORE_KEYS)
+    problems += [f"{key}: no line in .env.example" for key in sorted(unknown)]
+    lines = ["# The keys the core owns, last as the core passes them."]
+    for key in CORE_KEYS:
+        value = answers.get(key) or core_env.get(key, "")
+        if value:
+            lines.append(f"{key}={value}")
+    return problems, lines
 
 
 def _env_file(path: Path) -> dict[str, str]:

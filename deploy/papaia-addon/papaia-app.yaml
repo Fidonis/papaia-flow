@@ -121,13 +121,10 @@ local_ca_env:
   flow-api: [SSL_CERT_FILE]
   flow-doctor: [SSL_CERT_FILE]
 
+# No prompt for a key the core owns (PAPAIA_PROJECT, PAPAIA_CONFIG_DIR,
+# PAPAIA_PKI_DIR, PAPAIA_SECURITY_PROFILE, PAPAIA_MODE): the core passes its own
+# values to every compose call of the add-on and asks for none of them.
 env_prompts:
-  PAPAIA_CONFIG_DIR:
-    label: "papAIa config directory"
-    hint: "Path to the directory created by the core setup (PAPAIA_CONFIG_DIR)"
-    default_from_core: PAPAIA_CONFIG_DIR
-    type: text
-
   # The account of the journal service flow-lifecycle (ADR 0182): only the
   # owner of the core's configuration can write the journal file the core
   # binds into it.

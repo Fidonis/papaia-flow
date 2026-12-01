@@ -185,6 +185,11 @@ actions (`idp-setup`, `doctor`, `smoke`, backup and restore through the core).
   `papaia-flow-me` (r, w, d) instead of `flow`; the assistant offers Flow's
   tools through the pairing `assist-gate` -> `papaia-flow-use` (r, w). The
   knowledge source names its target by the catalog id `flow.use`.
+- `.env.example` no longer sets the keys the core owns (`PAPAIA_PROJECT`,
+  `PAPAIA_CONFIG_DIR`, `PAPAIA_SECURITY_PROFILE`, `PAPAIA_PKI_DIR`,
+  `PAPAIA_MODE`): they are named commented out only, and the manifest asks for
+  none of them. The core passes its own values to every compose call of the
+  add-on; the bundle smoke does the same.
 
 ### Added
 
