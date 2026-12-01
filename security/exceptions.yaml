@@ -345,3 +345,35 @@ vulnerabilities:
     added: 2026-12-01
     expires: 2026-12-15
     countersignature: signed 2026-12-01
+  - id: CVE-2026-119373
+    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+    compose: editions/standalone/docker-compose.yml
+    package: sqlite-libs
+    statement: &keycloak-sqlite >-
+      Red Hat ships the fix (sqlite-libs 3.34.1-12.el9_9); quay.io/keycloak/keycloak:26.8.2
+      is not rebuilt with it: sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+      is the current digest of the tag (also of 26.8.2-3 and 26.8) and carries
+      sqlite-libs 3.34.1-11.el9_8 (checked 2026-12-01, linux/amd64 and
+      linux/arm64). Keycloak keeps its data in Flow's PostgreSQL and opens no
+      SQLite database; the library comes with the base image's package tools.
+      The bundled identity provider of the standalone edition. Re-pin and
+      delete the entry when upstream rebuilds with the fix.
+    added: 2026-12-01
+    expires: 2026-12-15
+    countersignature: signed 2026-12-01
+  - id: CVE-2026-119379
+    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+    compose: editions/standalone/docker-compose.yml
+    package: sqlite-libs
+    statement: *keycloak-sqlite
+    added: 2026-12-01
+    expires: 2026-12-15
+    countersignature: signed 2026-12-01
+  - id: CVE-2026-119586
+    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+    compose: editions/standalone/docker-compose.yml
+    package: sqlite-libs
+    statement: *keycloak-sqlite
+    added: 2026-12-01
+    expires: 2026-12-15
+    countersignature: signed 2026-12-01
