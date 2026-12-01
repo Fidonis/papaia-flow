@@ -120,13 +120,17 @@ groups:
           summary: "The audit export to {{ $labels.sink }} is more than 60 s behind (OP-73, B-21)"
           runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowauditexportbehind
       # Rows for papaia-audit wait in Flow's outbox (PLT-19, ADR 0132); the
-      # thresholds of `doctor audit` (warn from 10 000 rows or 15 min).
+      # thresholds of `doctor audit` (warn from 10 000 rows or 15 min). The
+      # summary names the usual cause of a new installation: flow-control
+      # starts without the audit certificate the core issues for papaia-flow.
       - alert: FlowAuditOutboxBehind
         expr: max(flow_audit_outbox_depth) >= 10000 or max(flow_audit_outbox_oldest_seconds) > 900
         for: 5m
         labels: {severity: warning}
         annotations:
-          summary: "Audit rows wait for papaia-audit: at least 10 000 or older than 15 min"
+          summary: >-
+            Audit rows wait for papaia-audit: at least 10 000 or older than 15 min
+            (papaia-audit unreachable, or the audit certificate of papaia-flow missing)
           runbook_url: https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#flowauditoutboxbehind
       - alert: FlowBlockLogBacklog
         expr: max(flow_block_log_backlog_entries) > 0

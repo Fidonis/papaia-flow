@@ -21,10 +21,11 @@ PostgreSQL.
 
 | Network | Members | Why |
 |---|---|---|
-| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-idp-link, flow-model-link, flow-prefs-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs | the only network shared with the core |
+| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core |
 | `flow-model` (internal) | flow-worker, flow-model-link (alias `litellm`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
+| `flow-audit` (internal) | flow-control, flow-audit-link (alias `papaia-audit`) | flow-control delivers the audit rows to the core's `papaia-audit` only through the link; TLS runs end to end (ADR 0132) |
 | `flow-data`, `flow-commands`, `flow-workers`, `flow-redeem` (internal) | Flow roles | database, commands, worker protocol, secret redemption |
 | `flow-p-files`, `flow-p-schedule` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`) | one provider each, flow-egress (`<base>.21.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06); flow-prometheus scrapes them there (ADR 0098) |
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
@@ -149,24 +150,46 @@ Flow's own authentication and permissions apply per person: the person needs
 
 ## Audit in the stack
 
-With `PAPAIA_MODE=suite` (ADR 0132, usually set once in the core `.env`) the
-audit store of the platform is the only place where audit rows are read:
+The bundle runs in the papaia stack only, so its compose file fixes
+`PAPAIA_MODE=suite` for every Flow process (ADR 0132); the core sets no mode.
+The audit store of the platform, `papaia-audit`, is the only place where
+audit rows are read:
 
 - every entry of Flow's governance chain and every operator action (kill
   switch, cancel, review, erasure) is written as one `papaia.audit/1` row
-  into Flow's audit outbox, in the same transaction;
+  into Flow's audit outbox, in the same transaction. The writer is
+  `papaia-flow/<component>`, the source papaia-audit takes from the client
+  certificate;
 - flow-control delivers the rows in order to
-  `https://papaia-audit:8443/v1/ingest` with its client certificate of the
-  suite PKI and deletes a row only after it was acknowledged. It needs
-  `PAPAIA_PKI_DIR` and refuses to start without `ca.crt`, `client.crt` and
-  `client.key` in its directory. While the audit store cannot be reached,
-  Flow keeps working and the rows wait;
+  `https://papaia-audit:8443/v1/ingest` through `flow-audit-link` and deletes
+  a row only after it was acknowledged. It presents the audit client
+  certificate of the source `papaia-flow` and checks papaia-audit's
+  certificate against the ingest CA of the core; TLS runs end to end, the
+  link forwards TCP only;
 - Flow has no route that reads audit rows: `GET /api/v1/audit` answers `404`
   (`forbidden_or_not_found`), run logs carry the journal only. Auditors read
   in the audit view of the platform.
 
-Unset or `standalone`, Flow keeps its own reading (`GET /api/v1/audit` for
-the roles with the capability `audit`). Any other value stops the start.
+The certificate comes from the core: `papaia-ctl audit cert papaia-flow`
+writes `client.crt`, `client.key` (mode 0600) and `ca.crt`, the ingest CA,
+into `$PAPAIA_CONFIG_DIR/infra/audit/clients/papaia-flow/`. flow-pki-init
+mounts that folder read-only, reads the key with the `DAC_OVERRIDE` it holds
+for the core's other key files, and copies the three files for uid 10001 to
+`/run/flow/audit` of flow-control (`FLOW_AUDIT_CLIENT_DIR`), on every start:
+
+1. Until the core issues the certificate at install and start, run
+   `papaia-ctl audit cert papaia-flow` once.
+2. Run `papaia-ctl addon start papaia-flow`. flow-pki-init copies the files;
+   flow-control takes them at its next delivery, also while it keeps running.
+   A replaced certificate (`audit cert` again) takes effect the same way.
+
+When a start of the add-on found no folder, Docker created it empty for
+root: run `audit cert` as root then, or remove the empty folder first.
+Without the certificate Flow starts and works all the same; the rows wait in
+the outbox. flow-control logs the missing files at its start, every failed
+delivery logs `audit delivery failed: tls (... audit_client_missing)`, and the
+alert `FlowAuditOutboxBehind` names the missing certificate as a cause once
+the oldest row has waited longer than 15 minutes.
 
 ## Internal TLS from the suite PKI
 
@@ -178,10 +201,10 @@ connections without TLS, flow-control, flow-api and flow-ingress connect with
 `verify-full`, and the relay for other modules listens on
 `https://papaia-flow-api:8080` (consumers verify it with `ca-bundle.crt`).
 flow-db, flow-api and the relay request a server certificate; flow-control
-requests the client certificate it presents to the audit of the platform
-(see "Audit in the stack"); flow-ingress, which needs only `ca.crt`, requests
-a client certificate it never presents, because the core writes a directory
-only for a server or a client certificate.
+and flow-ingress, which need only `ca.crt`, request a client certificate they
+never present, because the core writes a directory only for a server or a
+client certificate. The audit of the platform takes a certificate of its own
+ingest CA only (see "Audit in the stack").
 Each service mounts only its own directory, read-only. When `generation`
 changes, flow-db reloads and the other services drain and restart. A missing
 file stops the service. Unset, nothing changes. Certificates at the reverse

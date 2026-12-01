@@ -623,13 +623,17 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     drain = install_drain(state, stop, 0.0)
     # New files of the suite PKI: stop and restart with them (ADR 0128).
     pki_watch = suite_pki.start_watch(env, drain)  # noqa: F841 - runs with the loop
-    # In the stack audit rows go to the audit of the platform; without the
-    # client certificate of the suite PKI the start is refused (ADR 0132).
+    # In the stack audit rows go to the audit of the platform with the audit
+    # client certificate the core issues for papaia-flow (ADR 0132). Its
+    # absence does not stop the start: the rows wait in the outbox, and the
+    # log names the missing files now, not only once a row is waiting.
     audit_ingest = (
         platform_audit.ingest_transport(env)
         if platform_audit.configure(env, "flow-control") is not None
         else None
     )
+    if audit_ingest is not None:
+        audit_ingest.check()
     # One installation serves one environment (AR-36, ADR 0049). Standalone
     # it knows whether a model gateway is entered, as flow-api does (FLO-24),
     # and what its identity provider cannot do (FLO-18-A3). With the

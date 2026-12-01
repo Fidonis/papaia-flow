@@ -190,6 +190,19 @@ actions (`idp-setup`, `doctor`, `smoke`, backup and restore through the core).
   `PAPAIA_MODE`): they are named commented out only, and the manifest asks for
   none of them. The core passes its own values to every compose call of the
   add-on; the bundle smoke does the same.
+- Audit rows reach `papaia-audit`. The bundle fixes `PAPAIA_MODE: suite`
+  (the core sets no mode, so Flow wrote no row) and no longer names it in
+  `.env.example`. The manifest attaches `papaia-audit`; the new link
+  `flow-audit-link` reaches its ingest for flow-control on the internal
+  network `flow-audit`, TLS end to end. flow-pki-init mounts the core's
+  folder `infra/audit/clients/papaia-flow` read-only and copies the audit
+  client certificate, its key and the ingest CA for flow-control
+  (`FLOW_AUDIT_CLIENT_DIR=/run/flow/audit`); flow-control presents that
+  certificate instead of the one of the suite PKI. Until the core issues the
+  certificate at install and start, run `papaia-ctl audit cert papaia-flow`
+  and `papaia-ctl addon start papaia-flow` (install notes). Without it Flow
+  starts, its rows wait in the outbox, and `FlowAuditOutboxBehind` names the
+  missing certificate. Rows name the writer `papaia-flow/<component>`.
 
 ### Added
 

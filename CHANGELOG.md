@@ -571,6 +571,20 @@ evaluation and is not covered by the release acceptance.
   (project, configuration and PKI directory, security profile, mode); with a
   core before 1.10.0 they shadowed the core's values. The bundle smoke passes
   them last, as the core does.
+- Flow's audit rows reach the platform audit in the stack (ADR 0132,
+  amendment). The bundle took `PAPAIA_MODE` from the core, which sets none,
+  so no row was written; it now fixes `suite`. flow-control presents the
+  audit client certificate the core issues for the source `papaia-flow`
+  from the ingest CA of papaia-audit, instead of its certificate of the
+  suite PKI, which papaia-audit refuses, and checks the server against that
+  ingest CA. flow-pki-init copies the certificate from the core's folder
+  `infra/audit/clients/papaia-flow` (`FLOW_AUDIT_CLIENT_DIR`); without it
+  flow-control starts all the same, the rows wait in the outbox, and the log
+  and `FlowAuditOutboxBehind` name the missing certificate, which is taken
+  at the next delivery once copied. The manifest attaches `papaia-audit`,
+  reached through the link `flow-audit-link`, TLS end to end. Every row
+  names the writer `papaia-flow/<component>` (was `flow/<component>`), the
+  source papaia-audit takes from the certificate; it refused the old name.
 - The audit log of a standalone installation shows who started a run and
   who decided its approval (FLOW-113, FL-37, FLO-52-A1). Before, `GET
   /audit` read only the operator actions of the execution layer: a start

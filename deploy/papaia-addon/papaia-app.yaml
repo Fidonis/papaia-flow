@@ -76,7 +76,10 @@ networks:
   # preference of a person with svc-flow-notify (FL-25); flow-api, on this
   # network, reads and writes language and appearance of the signed-in person
   # with the person's own token only (PLT-28, W-17).
-  attach: [nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs]
+  # papaia-audit is the audit store of the platform (generation 7): the link
+  # flow-audit-link reaches its ingest for flow-control, which delivers Flow's
+  # audit rows with the audit client certificate of papaia-flow (ADR 0132).
+  attach: [nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit]
   # The only way out (generation 7, ADR 0131): flow-egress asks the exit of the platform,
   # which joins this network, for every tunnel. No target is declared, so a
   # fresh installation reaches nothing outside; the operator adds the hosts
@@ -97,8 +100,10 @@ pki:
       uid: 999
       server: {dns: [flow-db]}
     # flow-control serves nothing with this PKI (its listeners keep Flow's own
-    # CA, ADR 0034); with PAPAIA_MODE=suite it presents its client certificate
-    # to the ingest of the platform audit (ADR 0132).
+    # CA, ADR 0034) and reads only ca.crt (verify-full towards flow-db); like
+    # flow-ingress it requests a client certificate it never presents. The
+    # ingest of the platform audit takes only the audit client certificate of
+    # the core's ingest CA (ADR 0132).
     - name: flow-control
       uid: 10001
       client: true
@@ -122,8 +127,9 @@ local_ca_env:
   flow-doctor: [SSL_CERT_FILE]
 
 # No prompt for a key the core owns (PAPAIA_PROJECT, PAPAIA_CONFIG_DIR,
-# PAPAIA_PKI_DIR, PAPAIA_SECURITY_PROFILE, PAPAIA_MODE): the core passes its own
-# values to every compose call of the add-on and asks for none of them.
+# PAPAIA_PKI_DIR, PAPAIA_SECURITY_PROFILE): the core passes its own values to
+# every compose call of the add-on and asks for none of them. PAPAIA_MODE is
+# no question either: the compose file fixes it to suite (ADR 0132).
 env_prompts:
   # The account of the journal service flow-lifecycle (ADR 0182): only the
   # owner of the core's configuration can write the journal file the core
@@ -1031,6 +1037,16 @@ install_notes:
     GET /api/v1/services says so. After
     papaia-ctl service-account rotate svc-flow-notify, restart Flow so that it takes the
     new key.
+  - >-
+    Flow delivers its audit rows to papaia-audit with the audit client certificate of the
+    source papaia-flow, which the core writes to
+    $PAPAIA_CONFIG_DIR/infra/audit/clients/papaia-flow. Until the core issues it at
+    install and start, run papaia-ctl audit cert papaia-flow once and then
+    papaia-ctl addon start papaia-flow: flow-pki-init hands the files to flow-control,
+    which takes them at its next delivery. Run audit cert as root if a start of the
+    add-on found no folder and Docker created it empty for root. Without the certificate
+    Flow works and its audit rows wait in its outbox; the alert FlowAuditOutboxBehind
+    names the missing certificate (README, section Audit in the stack).
   - >-
     For a works council, copy integration/papaia-flow/codetermination.example.toml to
     $PAPAIA_CONFIG_DIR/addons/papaia-flow/codetermination.toml with the purpose categories

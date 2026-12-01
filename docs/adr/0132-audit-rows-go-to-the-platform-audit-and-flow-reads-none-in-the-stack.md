@@ -212,3 +212,71 @@ release): `tools/kit/kit.lock` names the same version, commit and SHA-256 as
 `vendor/papaia-kit/kit.lock`, checked by `scripts/tests/test_kit_lock.py`.
 Two kit versions in one module made the suite's bill of materials ambiguous
 (PLT-37).
+
+## Amendment (core 1.10.0): the core's audit certificate and the way to papaia-audit
+
+In the stack Flow wrote no audit row: the bundle took `PAPAIA_MODE` from the
+core, and the core sets none. With the mode set by hand the delivery would
+still have failed three times over. flow-control presented its client
+certificate of the suite PKI, but papaia-audit accepts only certificates of
+its own ingest CA (core `docs/audit.md`). flow-control had no network to
+papaia-audit. And every row named the writer `flow/<component>`, while
+papaia-audit stores a row only when its writer names the source of the
+client certificate, `papaia-flow`: the first row would have held back every
+later one.
+
+15. **The bundle fixes the mode.** The add-on bundle runs in the stack only
+    and sets `PAPAIA_MODE: suite` for every Flow process, as papaia Studio
+    does; the standalone edition sets `standalone`. Item 1 stays for a
+    process started outside both.
+16. **Writer.** Item 3 changes: the writer is `papaia-flow/<component>`
+    (`papaia-flow` without a component), the audit source the core issues
+    the certificate for. `catalog_id` keeps the prefix `flow.`.
+17. **The core's audit certificate.** Item 5 changes: flow-control presents
+    the audit client certificate of the source `papaia-flow`, which the core
+    issues from its ingest CA (`papaia-ctl audit cert papaia-flow`, until the
+    core issues it at install and start), and checks papaia-audit's
+    certificate with the name `papaia-audit` against `ca.crt` of the same
+    folder, the ingest CA. flow-pki-init mounts the core's folder
+    `infra/audit/clients/papaia-flow` read-only (that folder only, never the
+    folder of every source) and copies `client.crt`, `client.key` and
+    `ca.crt` for uid 10001 into flow-control's directory
+    (`FLOW_AUDIT_CLIENT_DIR`, `/run/flow/audit`) on every start: all three
+    or none, never through a link, staged and renamed into place. It reads
+    the key (mode 0600, of root or of the account that owns the core's
+    configuration) with the `DAC_OVERRIDE` it already holds for the core's
+    other key files; no capability is added. flow-control keeps its request
+    of a client certificate of the suite PKI for the directory with `ca.crt`
+    (amendment to ADR 0128) and no longer presents it.
+18. **Without the certificate.** Item 5 no longer refuses the start:
+    flow-control starts without the files and the rows wait in the outbox
+    (Consequences). A failed delivery is `tls` with the detail
+    `audit_client_missing` or `audit_client_unusable` in the kit's log at
+    every attempt; flow-control logs the missing files at its start and on
+    every change, and `FlowAuditOutboxBehind` names the missing certificate.
+    The files are read at the first delivery and again whenever one of them
+    changes, so a certificate the next start of flow-pki-init copies is used
+    without restarting flow-control. A missing `FLOW_AUDIT_CLIENT_DIR` or an
+    ingest address that is not `https` still stops the start: both are
+    mistakes of the delivery, not of the installation.
+19. **Network.** The manifest attaches `papaia-audit`. `flow-audit-link`
+    (socat, TCP only) on the app network answers as `papaia-audit` on the
+    internal network `flow-audit`, which only it and flow-control join. TLS
+    runs from flow-control to papaia-audit; the link sees neither
+    certificate nor row. This closes the first open point.
+
+Consequences of the amendment: the bind of the client folder is created when
+missing, so an installation without the certificate starts. Docker then
+creates the empty folder for root, and `papaia-ctl audit cert` run as another
+account cannot write into it: run it as root, or remove the empty folder
+first. An installation that set `PAPAIA_MODE=suite` in the core's `.env`
+itself holds rows under the old writer, which papaia-audit refuses.
+
+Tests: `packages/flow-services/tests/test_platform_audit_delivery.py` (the
+start without the files, the rows kept with the reason, a certificate that
+arrives or is replaced after the start used without a restart, the server
+checked against the ingest CA, https only; against a TLS stand-in of the
+ingest that keeps its writer rule), `packages/flow-services/tests/test_platform_audit.py`
+(the writer), `deploy/tests/test_audit_delivery_static.py` (the mode, the
+link and its network, the mount and the copy of flow-pki-init, the install
+notes) and `deploy/tests/test_addon_static.py`.

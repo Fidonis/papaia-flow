@@ -80,9 +80,11 @@ def test_only_api_and_link_share_the_app_network() -> None:
     # flow-link-in relays signed events of add-ons to flow-ingress (ADR 0118);
     # flow-notice-out relays signed notifications to one receiver (ADR 0120).
     # flow-model-link is the worker's only way to the model gateway (FL-32),
-    # flow-prefs-link flow-control's only way to prefs (FL-25).
+    # flow-prefs-link flow-control's only way to prefs (FL-25) and
+    # flow-audit-link its only way to papaia-audit (ADR 0132).
     assert shared == {
         "flow-api",
+        "flow-audit-link",
         "flow-idp-link",
         "flow-link-in",
         "flow-model-link",
@@ -169,8 +171,9 @@ def test_role_networks_match_the_dev_stack() -> None:
             if n != "default" and (not n.startswith("flow-p-") or n in COMPOSE["networks"])
         }
         # The dev stack answers llm steps with the stand-in; only the add-on
-        # reaches the model gateway (FL-32) and the core's prefs (FL-25).
-        assert _networks(name) - {"flow-model", "flow-prefs"} == want, name
+        # reaches the model gateway (FL-32), the core's prefs (FL-25) and its
+        # audit store (ADR 0132).
+        assert _networks(name) - {"flow-model", "flow-prefs", "flow-audit"} == want, name
 
 
 def test_compose_variables_are_documented() -> None:
@@ -377,9 +380,9 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     # and refuses an entry with neither (core 1.10.0, docs/pki.md).
     for name, entry in requested.items():
         assert entry.get("server") or entry.get("client") is True, name
-    # flow-control presents its client certificate to the platform audit
-    # (ADR 0132) and serves nothing with the suite PKI; flow-ingress needs only
-    # ca.crt and takes a client certificate for the directory.
+    # flow-control and flow-ingress serve nothing with the suite PKI and need
+    # only ca.crt; each takes a client certificate for the directory. The
+    # platform audit takes the core's audit certificate instead (ADR 0132).
     for name in ("flow-control", "flow-ingress"):
         assert requested[name]["client"] is True, name
         assert "server" not in requested[name], name
