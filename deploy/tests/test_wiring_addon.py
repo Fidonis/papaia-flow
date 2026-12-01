@@ -126,6 +126,9 @@ def test_flow_control_builds_the_platform_adapters(control_env: dict[str, str]) 
     assert type(vault.verifier) is OidcVerifier
     assert vault.verifier.issuer == ISSUER
     assert vault.verifier.audience == "flow"
+    # A caller run started on the MCP surface use hands over a token for
+    # papaia-flow-use (ADR 0183).
+    assert vault.verifier.surfaces == {"papaia-flow-use", "papaia-flow-me"}
     assert vault.verifier.mapping == ClaimMapping()
     assert type(vault.verifier.keys) is Jwks
 

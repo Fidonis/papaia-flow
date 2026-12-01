@@ -93,7 +93,7 @@ def test_the_read_route_answers_over_http_in_the_stack() -> None:
     async def body() -> None:
         api = _api(stack=True)
 
-        async def signed_in(_request: Any) -> Principal:
+        async def signed_in(_request: Any, _surface: str = "") -> Principal:
             return ADMIN
 
         api.authenticate = signed_in  # type: ignore[method-assign,assignment]

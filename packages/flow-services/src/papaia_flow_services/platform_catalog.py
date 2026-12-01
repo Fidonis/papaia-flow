@@ -182,16 +182,18 @@ def declaration(name: str, entry: kit.Entry) -> tuple[dict[str, Any] | None, str
 
 
 def offered(
-    catalog: kit.Catalog, *, own_audience: str = names.API
+    catalog: kit.Catalog, *, own_audiences: tuple[str, ...] = names.AUDIENCES
 ) -> list[tuple[str, links.Found]]:
     """What the entries of ``catalog`` declare, by link name. An entry that
     is not sound has no declaration and its reason, as an add-on directory
-    that is not sound has."""
+    that is not sound has. Flow's own entries (any of its audiences: the
+    relay's flow.runs and flow-api's flow.use and flow.me, ADR 0183) are no
+    link of Flow."""
     named: dict[str, list[kit.Entry]] = {}
     out: dict[str, links.Found] = {}
     for entry_id in sorted(catalog.entries):
         entry = catalog.entries[entry_id]
-        if entry.data.get("audience") == own_audience:
+        if entry.data.get("audience") in own_audiences:
             continue
         if not entry.data.get("operations") and not entry.data.get("events"):
             continue

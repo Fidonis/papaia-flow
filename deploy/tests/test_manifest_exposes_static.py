@@ -119,7 +119,9 @@ def test_the_mcp_entry_is_the_surface_use_as_the_chat_reaches_it() -> None:
     assert entry["address"]["port"] == int(
         COMPOSE["services"]["flow-api"]["environment"]["FLOW_API_EDGE_PORT"]
     )
-    assert entry["audience"] == "flow"
+    # The core allows one server per audience (PLT-54): flow belongs to the
+    # relay of flow.runs, flow-api's MCP surface has its own (ADR 0183).
+    assert entry["audience"] == "papaia-flow-use"
     assert entry["identity"] == ["person"]
 
 
@@ -152,12 +154,13 @@ def test_the_mcp_entry_offers_the_standard_operations_for_persons() -> None:
 
 def test_the_knowledge_source_names_operations_of_the_mcp_entry() -> None:
     """Core 1.10.0 refuses key_tools that are no operation of the module's
-    exposes; the target is the chat's server, named after the audience."""
+    exposes; the target is the catalog id of the MCP entry, which names it
+    whatever its audience (ADR 0183)."""
     names = {op["name"] for e in MANIFEST["exposes"] for op in e.get("operations") or ()}
     for source in MANIFEST["knowledge"]["sources"]:
         for access in source["access"]:
             assert set(access["key_tools"]) <= names
-            assert access["target"] == _use()["audience"]
+            assert access["target"] == _use()["id"]
 
 
 def _operations() -> dict[str, dict[str, Any]]:

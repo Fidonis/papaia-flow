@@ -65,9 +65,10 @@ networks:
   app_network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-net"
   # nginx-proxy-manager publishes the API; keycloak issues and exchanges
   # tokens (reached by flow-control only through the link container);
-  # librechat uses the MCP surface "use" with the person's own token; me-web,
-  # the personal settings area, calls the settings routes of flow-api with a
-  # token for the audience flow only (ADR 0124).
+  # librechat uses the MCP surface "use" with the person's own token (audience
+  # papaia-flow-use); me-web, the personal settings area, calls the settings
+  # routes of flow-api with a token for the audience papaia-flow-me only
+  # (ADR 0124, ADR 0183).
   # litellm is the model gateway; only the link flow-model-link reaches it
   # from Flow's network, for flow-worker (FL-32).
   # prefs is the preference store of the core (generation 8, W-16): the link
@@ -494,12 +495,17 @@ exposes:
         credential: private_key_jwt
   # The MCP surface "use" for the chat (ADR 0039, ADR 0070): the tools act with
   # the signed-in person's own token and rights. The core derives the chat's
-  # tool server from this entry, named after its audience (flow), and maps the
+  # tool server from this entry, named after its audience, and maps the
   # audience into LibreChat's tokens; LibreChat reaches flow-api on Flow's
   # network through the way in of the core's proxy (FLOW_API_EDGE_PORT, TLS
-  # under kritis). The knowledge source below names find_workflows of this
-  # entry. A workflow with an mcp trigger is offered as a typed tool
-  # start_<workflow> besides these; it starts a run like run_workflow.
+  # under kritis). The audience is the entry's own, papaia-flow-use: the core
+  # allows one server per audience (PLT-54) and flow belongs to the relay of
+  # flow.runs, so flow-api accepts this audience on /mcp/use only (ADR 0183).
+  # The assistant offers the entry as a tool server with a token its gate
+  # exchanges for the audience (pairing assist-gate -> papaia-flow-use).
+  # The knowledge source below names find_workflows of this entry. A workflow
+  # with an mcp trigger is offered as a typed tool start_<workflow> besides
+  # these; it starts a run like run_workflow.
   - id: flow.use
     kind: mcp
     title: {de: "Abläufe im Chat (Flow)", en: "Workflows in the chat (Flow)"}
@@ -507,7 +513,7 @@ exposes:
       de: "Findet Abläufe nach ihrem Zweck, startet sie und nennt Läufe, Aufgaben und Benachrichtigungen der angemeldeten Person."
       en: "Finds workflows by their purpose, starts them and names runs, tasks and notifications of the signed-in person."
     address: {service: flow-api, port: 8080, path: /mcp/use}
-    audience: flow
+    audience: papaia-flow-use
     identity: [person]
     standard_operations: [describe_access, check_access]
     operations:
@@ -665,26 +671,29 @@ exposes:
         rights_check: server
         timeout: 30s
   # The module API of the personal area (contract v2, D-08; ADR 0142): me-web
-  # calls flow-api with a token for the audience flow, for persons only.
+  # calls flow-api with a token for the audience papaia-flow-me, for persons
+  # only (pairing papaia-me -> papaia-flow-me). flow-api accepts it on the
+  # routes of the personal area only (ADR 0183); Flow's console calls the same
+  # routes with its own token for flow.
   - id: flow.me
     kind: me
     title: {de: "Abläufe in Mein Bereich", en: "Workflows in my area"}
     address: {service: flow-api, port: 8444, scheme: https, path: /api/v1/me/settings}
-    audience: flow
+    audience: papaia-flow-me
     identity: [person]
 
 # Knowledge map (generation 6): one delegating entry for all workflows (ADR 0070). Which
 # workflows exist is answered live by find_workflows on the MCP surface "use"
 # with the asking person's own rights; the map never lists workflows. The
-# target is the chat's tool server of the entry flow.use, which the core names
-# after its audience; key_tools are operations of that entry (core 1.10.0).
+# target is the catalog id of the entry flow.use, which names that entry
+# whatever its audience; key_tools are operations of that entry (core 1.10.0).
 knowledge:
   sources:
     - id: papaia-flow.workflows
       system: "Workflows (papaia Flow)"
       access:
         - via: mcp
-          target: "flow"
+          target: "flow.use"
           key_tools: [find_workflows]
           best_for: "which released workflow handles a request, and how to start it"
           freshness: live
@@ -999,12 +1008,20 @@ actions:
 install_notes:
   - >-
     The installer of the core sets Flow up without further steps: the realm sync creates
-    Flow's clients, roles and the scope aud-flow from this manifest, the core's proxy
+    Flow's clients, roles and the scopes aud-flow, aud-papaia-flow-use and
+    aud-papaia-flow-me from this manifest, the core's proxy
     serves the host of integration.nginx (papaia-ctl proxy list names it), and the action
     doctor (papaia-ctl addon run papaia-flow doctor) checks the result without any
     credential. No token is put on the host. The action smoke
     (papaia-ctl addon run papaia-flow smoke) runs the smoke test as the check accounts
     of PAPAIA_FLOW_CHECK_ACCOUNTS (README, section Rauchtest).
+  - >-
+    Other modules reach Flow through confirmed pairings (papaia-ctl pairing list):
+    papaia-me -> papaia-flow-me (r, w, d) for the workflow settings in the personal
+    area, assist-gate -> flow (r, w) for workflow starts of the assistant through the
+    relay and assist-gate -> papaia-flow-use (r, w) for Flow's tools in the assistant.
+    The chat reaches the MCP surface use with the person's own token for
+    papaia-flow-use; no pairing is needed for it.
   - >-
     Set PAPAIA_FLOW_BOOTSTRAP_ADMIN to the Keycloak user id of the first administrator;
     the binding is created only while none exists.

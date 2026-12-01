@@ -27,7 +27,7 @@ from papaia_flow_engine import pool as engine_pool
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.environment import Environment
-from papaia_flow_services import inventory, workflows
+from papaia_flow_services import inventory, names, workflows
 from papaia_flow_services.access_store import AccessStore, migrate_access
 from papaia_flow_services.api import FlowApi
 from papaia_flow_services.api_store import Deployments, Idempotency, migrate_api
@@ -158,7 +158,9 @@ def verifier() -> OidcVerifier:
     async def lookup(kid: str) -> rsa.RSAPublicKey | None:
         return SIGNING_KEY.public_key() if kid == "k1" else None
 
-    return OidcVerifier(ISSUER, "flow", lookup)
+    # As flow-api in the stack (wiring.verifier): the audiences of flow.use and
+    # flow.me pass too, each on its own surface (ADR 0183).
+    return OidcVerifier(ISSUER, "flow", lookup, surfaces=names.SURFACE_AUDIENCES)
 
 
 # Deputy of the workflows the rig releases that write (ADR 0167).
@@ -215,11 +217,13 @@ def auth(
     scope: str | None = None,
     auth_time: float | None = None,
     azp: str | None = None,
+    aud: str | list[str] | None = None,
 ) -> dict[str, str]:
     """Headers with a bearer token. ``person`` defaults to ``P-<sub>``; an
     empty ``person`` makes a service account token (``client_id``);
     ``auth_time`` is the time of the sign-in (step-up, ADR 0124); ``azp`` the
-    client the token was issued to (a module's gateway, FL-22)."""
+    client the token was issued to (a module's gateway, FL-22); ``aud`` replaces
+    the audience ``flow`` (ADR 0183)."""
     pid = f"P-{sub}" if person is None else person
     claims: dict[str, Any] = {
         "sub": sub,
@@ -233,6 +237,8 @@ def auth(
         claims["auth_time"] = int(auth_time)
     if azp is not None:
         claims["azp"] = azp
+    if aud is not None:
+        claims["aud"] = aud
     headers = {"Authorization": "Bearer " + token(**claims)}
     if key is not None:
         headers["Idempotency-Key"] = key

@@ -176,6 +176,15 @@ actions (`idp-setup`, `doctor`, `smoke`, backup and restore through the core).
 - `PAPAIA_FLOW_PUBLIC_URL` takes its default from the core
   (`default_from_core: FLOW_HOST`), the address the core gives the host key
   `flow`: an install without questions no longer leaves it at `CHANGE_ME`.
+- `papaia-ctl addon install` of core 1.10.0 refused the bundle because the
+  relay and flow-api served the same audience `flow` (the core allows one
+  server per audience). The relay keeps `flow` for `flow.runs`; `flow.use`
+  now has the audience `papaia-flow-use` and `flow.me` the audience
+  `papaia-flow-me` (ADR 0183). flow-api accepts each only on its own surface
+  and `flow` everywhere. The personal area pairs `papaia-me` with
+  `papaia-flow-me` (r, w, d) instead of `flow`; the assistant offers Flow's
+  tools through the pairing `assist-gate` -> `papaia-flow-use` (r, w). The
+  knowledge source names its target by the catalog id `flow.use`.
 
 ### Added
 

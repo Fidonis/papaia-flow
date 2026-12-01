@@ -313,9 +313,21 @@ and nothing is created by hand in an administration interface (FLO-44-A1).
    also in an install without questions.
 2. `papaia-ctl addon start papaia-flow`.
    - Realm: the realm sync of the core creates Flow's clients, the roles
-     `flow-member`, `flow-author`, `flow-reviewer`, `flow-admin` and the scope
-     `aud-flow` from the manifest. Flow writes nothing into the realm in the
-     stack, and no realm token lies as a file on the host (FL-21, T58).
+     `flow-member`, `flow-author`, `flow-reviewer`, `flow-admin` and the
+     scopes `aud-flow`, `aud-papaia-flow-use` and `aud-papaia-flow-me` from
+     the manifest. Flow writes nothing into the realm in the stack, and no
+     realm token lies as a file on the host (FL-21, T58).
+   - Audiences (ADR 0183): the relay of `flow.runs`, the console and the
+     standalone edition use `flow`; the chat's MCP surface `use` (entry
+     `flow.use`) uses `papaia-flow-use` and the personal area (entry
+     `flow.me`) uses `papaia-flow-me`. The core allows one server per
+     audience. flow-api accepts `flow` on every route and each of the other
+     two only on its own surface (`/mcp/use`, the routes of the personal
+     area); any other route answers `401` for them.
+   - Pairings: `papaia-ctl pairing list` names those other modules need for
+     Flow: `papaia-me` → `papaia-flow-me` (r, w, d), `assist-gate` → `flow`
+     (r, w; workflow starts through the relay) and `assist-gate` →
+     `papaia-flow-use` (r, w; Flow's tools in the assistant).
    - Reverse proxy: the core creates the proxy host of the host key `flow`
      from `integration.nginx` (generation 12); `papaia-ctl proxy list` names
      the host and its target `flow-api:8080` (see "Way in from the proxy").
@@ -694,7 +706,7 @@ instance:
 ```sh
 uv run --locked papaia-kit conformance me-v2 deploy/papaia-addon/papaia-app.yaml \
   --url https://<flow-api>:8444/api/v1/me/settings --issuer <kit test issuer> \
-  --audience flow --role flow-user --subject <person id>
+  --audience papaia-flow-me --role flow-user --subject <person id>
 ```
 
 Run it against a test instance only: it writes one settings write that keeps

@@ -289,3 +289,32 @@ def test_each_exposed_workflow_is_a_typed_tool(dsn: str) -> None:  # noqa: F811
             assert again["workflows"][0]["digest"] != entry["digest"]
 
     run(body())
+
+
+def test_each_surface_audience_opens_its_own_surface_only(dsn: str) -> None:  # noqa: F811
+    """ADR 0183: the chat's token for papaia-flow-use opens the MCP surface
+    use and neither the API nor the personal area; the personal area's token
+    for papaia-flow-me opens its routes and no tool; flow opens all."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            rpc = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+            use = auth("flow-user", aud=["papaia-flow-use", "mcp-qdrant"])
+            me = auth("flow-user", aud="papaia-flow-me")
+            listed = await r.http.post("/mcp/use", json=rpc, headers=use)
+            assert listed.status_code == 200, listed.text  # noqa: PLR2004
+            assert "result" in listed.json()
+            for headers in (use, me):
+                refused = await r.http.get("/api/v1/workflows", headers=headers)
+                assert refused.status_code == 401, refused.text  # noqa: PLR2004
+            settings = await r.http.get("/api/v1/me/settings", headers=me)
+            assert settings.status_code == 200, settings.text  # noqa: PLR2004
+            not_hers = await r.http.get("/api/v1/me/settings", headers=use)
+            assert not_hers.status_code == 401, not_hers.text  # noqa: PLR2004
+            tool = await r.http.post("/mcp/use", json=rpc, headers=me)
+            assert tool.status_code == 401, tool.text  # noqa: PLR2004
+            for path in ("/api/v1/workflows", "/api/v1/me/settings"):
+                own = await r.http.get(path, headers=auth("flow-user"))
+                assert own.status_code == 200, own.text  # noqa: PLR2004
+
+    run(body())

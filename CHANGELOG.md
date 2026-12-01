@@ -558,6 +558,15 @@ evaluation and is not covered by the release acceptance.
   address the core gives the host key `flow` (`default_from_core:
   FLOW_HOST`), so an install without questions no longer leaves it at
   `CHANGE_ME`.
+- The add-on bundle installs next to the module relay: the relay and flow-api
+  no longer serve the same audience, which the core refuses (one server per
+  audience). The relay keeps `flow`; the chat's MCP surface `use` has the
+  audience `papaia-flow-use` and the module API of the personal area
+  `papaia-flow-me` (ADR 0183). flow-api accepts each of them on its own
+  surface only and `flow` on every route, so the chat's token no longer
+  opens the personal area or the API and the personal area's token opens no
+  tool. Flow's own catalog entries stay no link of Flow under any of its
+  audiences.
 - The audit log of a standalone installation shows who started a run and
   who decided its approval (FLOW-113, FL-37, FLO-52-A1). Before, `GET
   /audit` read only the operator actions of the execution layer: a start

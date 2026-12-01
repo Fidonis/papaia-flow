@@ -1,9 +1,19 @@
 """Flow's names in the platform naming register (PLT-12, FLO-35; RE-01, RE-57).
 
-Four clients, one audience:
+Four clients, three audiences:
 
 * ``flow``: the Flow API as resource server, bearer-only, no token exchange.
-  It is the only audience of Flow; its one scope is ``aud-flow``.
+  Its one scope is ``aud-flow``. It is the audience of the module relay
+  (catalog entry ``flow.runs``), of the console and of the standalone
+  edition; flow-api accepts it on every route.
+* ``papaia-flow-use`` and ``papaia-flow-me``: the audiences of flow-api's
+  catalog entries ``flow.use`` (the MCP surface ``use`` of the chat) and
+  ``flow.me`` (the module API of the personal area), scopes
+  ``aud-papaia-flow-use`` and ``aud-papaia-flow-me``. The core allows one
+  server per audience (PLT-54) and the relay keeps ``flow``, so flow-api's
+  own entries carry audiences of their own (ADR 0183); flow-api accepts each
+  only on its own surface. Both are bearer-only resource servers that the
+  core's realm sync creates; Flow's own setup never does.
 * ``flow-engine``: exchanges tokens for the steps of a run and holds the
   delegation of a person (offline access); its key lives only in the worker
   side of Flow. Never an audience.
@@ -13,7 +23,8 @@ Four clients, one audience:
   exchange. Never an audience.
 
 Because no client with token exchange is an audience, a token another module
-exchanged for ``flow`` cannot be exchanged again by Flow (ISB-P01, MN-07).
+exchanged for one of Flow's audiences cannot be exchanged again by Flow
+(ISB-P01, MN-07).
 ``make check-names`` checks these names against the register of the kit.
 Scopes are written out here, never built: building ``aud-<audience>`` is the
 kit's ``exchange_scope`` alone (PLT-12); the services use the kit for the
@@ -23,6 +34,11 @@ audit writer (ADR 0132) and to read the platform catalog (ADR 0136).
 from __future__ import annotations
 
 API = "flow"
+# The audiences of flow-api's catalog entries flow.use and flow.me (ADR 0183).
+USE = "papaia-flow-use"
+ME = "papaia-flow-me"
+SURFACE_AUDIENCES = frozenset({USE, ME})
+AUDIENCES = (API, USE, ME)
 ENGINE = "flow-engine"
 CONSOLE = "flow-console"
 CLI = "flow-cli"
@@ -30,6 +46,9 @@ CLIENTS = (API, ENGINE, CONSOLE, CLI)
 NEVER_AUDIENCE = frozenset({ENGINE, CONSOLE, CLI})
 
 API_SCOPE = "aud-flow"
+USE_SCOPE = "aud-papaia-flow-use"
+ME_SCOPE = "aud-papaia-flow-me"
+SCOPES = (API_SCOPE, USE_SCOPE, ME_SCOPE)
 
 # The realm roles Flow declares for the platform catalog (FL-21, FL-31): the
 # realm sync of the core creates them from the manifest, and the module list

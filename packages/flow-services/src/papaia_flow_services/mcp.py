@@ -35,7 +35,7 @@ from starlette.responses import JSONResponse, Response
 from papaia_flow_contract.admin import NotFoundError
 from papaia_flow_definition import closed_schema
 from papaia_flow_engine.interface import InvalidTransitionError, RunNotFoundError
-from papaia_flow_services import mcp_tools
+from papaia_flow_services import mcp_tools, names
 from papaia_flow_services.api import (
     APPROVAL_SCOPE,
     AUTHORS,
@@ -463,7 +463,7 @@ class McpSurface:
 
     async def endpoint(self, request: Request) -> Response:
         try:
-            who = await self.api.authenticate(request)
+            who = await self.api.authenticate(request, names.USE if self.surface == "use" else "")
         except ApiError as exc:
             return JSONResponse(
                 _error(None, -32001, exc.code),

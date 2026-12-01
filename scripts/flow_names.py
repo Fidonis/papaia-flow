@@ -11,9 +11,11 @@ import sys
 from papaia_flow_services import names
 
 KINDS = {
-    "clients": names.CLIENTS,
-    "scopes": (names.API_SCOPE,),
-    "audiences": (names.API,),
+    # The resource servers of the two surface audiences are clients of the
+    # register too (bearer-only), created by the core's realm sync.
+    "clients": (*names.CLIENTS, names.USE, names.ME),
+    "scopes": names.SCOPES,
+    "audiences": names.AUDIENCES,
     "roles": names.CATALOG_ROLES,
 }
 

@@ -167,3 +167,31 @@ def test_malformed_person_id_is_refused(bad: str) -> None:
     """ADR 0069: person_id is a stable identifier, never free text."""
     with pytest.raises(TokenError, match="invalid person_id"):
         asyncio.run(verifier().verify(token(person_id=bad)))
+
+
+# -- audiences of the surfaces (ADR 0183) -------------------------------------
+
+
+def _surface_verifier() -> OidcVerifier:
+    keys = {"k1": KEY.public_key()}
+
+    async def lookup(kid: str) -> rsa.RSAPublicKey | None:
+        return keys.get(kid)
+
+    return OidcVerifier(ISSUER, "flow", lookup, surfaces=frozenset({"papaia-flow-use"}))
+
+
+def test_a_surface_audience_passes_only_a_verifier_that_names_it() -> None:
+    raw = token(aud=["papaia-flow-use", "mcp-qdrant"])
+    with pytest.raises(TokenError, match="wrong audience"):
+        asyncio.run(verifier().verify(raw))
+    principal = asyncio.run(_surface_verifier().verify(raw))
+    assert principal.audiences == {"papaia-flow-use"}
+
+
+def test_the_accepted_audiences_of_a_token_are_named() -> None:
+    assert asyncio.run(verifier().verify(token())).audiences == {"flow"}
+    both = asyncio.run(_surface_verifier().verify(token(aud=["flow", "papaia-flow-use"])))
+    assert both.audiences == {"flow", "papaia-flow-use"}
+    with pytest.raises(TokenError, match="wrong audience"):
+        asyncio.run(_surface_verifier().verify(token(aud="papaia-flow-me")))

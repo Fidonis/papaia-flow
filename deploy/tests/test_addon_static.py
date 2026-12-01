@@ -239,8 +239,9 @@ def test_knowledge_entry_delegates_and_names_no_workflow() -> None:
     (source,) = MANIFEST["knowledge"]["sources"]
     (access,) = source["access"]
     assert access["key_tools"] == ["find_workflows"]
-    # The chat's tool server of the entry flow.use, named after its audience.
-    assert access["target"] == "flow"
+    # The catalog id of the entry flow.use names it whatever its audience
+    # (ADR 0183); the relay keeps the audience flow.
+    assert access["target"] == "flow.use"
     assert access["freshness"] == "live"
     assert source["governance_proposal"]["personal_data"] == "none"
 

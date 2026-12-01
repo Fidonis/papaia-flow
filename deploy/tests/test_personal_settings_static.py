@@ -104,7 +104,8 @@ def test_the_declaration_is_the_one_the_core_renders() -> None:
         "port": 8444,
         "path": "/api/v1/me/settings",
     }
-    assert (ENTRY["audience"], ENTRY["identity"]) == ("flow", ["person"])
+    # An audience of its own: flow belongs to the relay (PLT-54, ADR 0183).
+    assert (ENTRY["audience"], ENTRY["identity"]) == ("papaia-flow-me", ["person"])
     compose = yaml.safe_load((ADDON / "docker-compose.yml").read_text())
     api = compose["services"]["flow-api"]
     assert api["environment"]["FLOW_API_PORT"] == str(ENTRY["address"]["port"])
