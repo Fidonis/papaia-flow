@@ -82,6 +82,19 @@ class FakeIdp:
         self.answer = (200, {"access_token": token(**base), "token_type": "Bearer"})
 
 
+def from_now(claims: dict[str, Any]) -> dict[str, Any]:
+    """The claims with ``exp_in`` turned into ``exp``, counted from the test run.
+
+    Parameters are evaluated once, when the tests are collected. A lifetime
+    counted from then shrinks while the suite runs, so a token meant to be too
+    long would fit the limit in a slow run and the refusal would not happen.
+    """
+    claims = dict(claims)
+    if "exp_in" in claims:
+        claims["exp"] = int(time.time()) + claims.pop("exp_in")
+    return claims
+
+
 def _exchange(idp: FakeIdp) -> KeycloakExchange:
     return KeycloakExchange(
         token_url=TOKEN_URL,
@@ -138,7 +151,7 @@ async def test_service_token_uses_the_client_of_the_service_identity() -> None:
     [
         ({"aud": ["provider-sql", "provider-files"]}, "refused"),  # SE-02: one audience
         ({"aud": "provider-files"}, "refused"),  # wrong target
-        ({"exp": int(time.time()) + 900}, "refused"),  # P-01
+        ({"exp_in": 900}, "refused"),  # P-01
         ({"realm_access": {"roles": ["flow-user", "flow-admin"]}}, "refused"),  # T-14
         ({"realm_access": {"roles": ["flow-breakglass"]}}, "refused"),  # T-14
         ({"resource_access": {"realm-management": {"roles": ["manage-users"]}}}, "refused"),
@@ -148,7 +161,7 @@ async def test_service_token_uses_the_client_of_the_service_identity() -> None:
 @sync
 async def test_unacceptable_tokens_are_refused(claims: dict[str, Any], reason: str) -> None:
     idp = FakeIdp()
-    idp.issue(**claims)
+    idp.issue(**from_now(claims))
     with pytest.raises(ExchangeError) as info:
         await _exchange(idp).for_caller(OWN, "provider-sql", subject="u-1")
     assert info.value.reason == reason
