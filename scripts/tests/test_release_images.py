@@ -1878,6 +1878,7 @@ def test_the_edition_entries_of_the_tree_name_the_standalone_compose() -> None:
         ("CVE-2026-119373", "quay.io/keycloak/keycloak"),
         ("CVE-2026-119379", "quay.io/keycloak/keycloak"),
         ("CVE-2026-119586", "quay.io/keycloak/keycloak"),
+        ("CVE-2026-107494", "nginx"),
         ("CVE-2026-124709", "nginx"),
     }
     others = [entry for entry in _tree_entries() if entry.get("compose") != EDITION]
