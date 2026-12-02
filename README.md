@@ -49,7 +49,7 @@ The add-on is installed and started by the installer of the papaia core
 (`papaia-ctl addon install papaia-flow`, then `papaia-ctl addon start
 papaia-flow`); no file is edited by hand. The handbook names the questions of
 the installer and the checks after the first start (`doctor`, `smoke`); the
-manifest requires core 1.10.0 or later.
+manifest requires core 1.10.1 or later.
 
 The standalone edition is experimental in this release: it is included for
 evaluation and is not covered by the release acceptance. Its installation,

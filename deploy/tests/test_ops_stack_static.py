@@ -43,7 +43,7 @@ def _mounts(service: str) -> list[str]:
 
 
 def test_the_manifest_declares_every_volume_of_the_compose_project() -> None:
-    assert MANIFEST["requires"]["addon_api"] == [18]
+    assert MANIFEST["requires"]["addon_api"] == [20]
     assert set(DECLARED) == set(COMPOSE["volumes"])
     for name, entry in DECLARED.items():
         assert set(entry) == {"name", "backup", "reason"}, name

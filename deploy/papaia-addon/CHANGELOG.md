@@ -166,6 +166,11 @@ actions (`idp-setup`, `doctor`, `smoke`, backup and restore through the core).
 
 ### Fixed
 
+- The manifest requires add-on contract generation 20 (core 1.10.1,
+  `papaia_compat: ">=1.10.1"`): core 1.10.0 lacks the audit client
+  certificate of add-ons and the clients `papaia-flow-use` and
+  `papaia-flow-me`, so it refuses the bundle instead of running it
+  without them.
 - `papaia-ctl addon install` of core 1.10.0 refused the bundle: `pki:`
   named `flow-control` and `flow-ingress` with neither a server nor a client
   certificate, and the core issues nothing else. flow-control now requests

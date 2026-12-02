@@ -549,6 +549,9 @@ evaluation and is not covered by the release acceptance.
 
 ### Fixed
 
+- The add-on bundle requires core 1.10.1 (add-on contract generation 20),
+  the first core that issues the audit client certificate of an add-on
+  and knows the audiences `papaia-flow-use` and `papaia-flow-me`.
 - The add-on bundle installs on core 1.10.0: its `pki:` request named
   `flow-control` and `flow-ingress` with neither a server nor a client
   certificate, which the core refuses. flow-control requests the client

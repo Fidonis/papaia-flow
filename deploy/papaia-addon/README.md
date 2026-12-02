@@ -417,8 +417,8 @@ redirect `FLOW_HOST/auth/callback`, the web origin `FLOW_HOST`, the
 post-logout address `FLOW_HOST/` and the back-channel logout
 `FLOW_HOST/auth/backchannel-logout` on the host of `integration.nginx`, and
 nothing else. Nobody enters an address in the realm, and Flow holds no realm
-token in the stack (FLO-44-A1). A core that does not serve generation 18
-refuses the add-on (`requires.addon_api: [18]`). The realm sync reads the key
+token in the stack (FLO-44-A1). A core that does not serve generation 20
+refuses the add-on (`requires.addon_api: [20]`). The realm sync reads the key
 file when it runs; a sync that ran before flow-pki-init wrote the file leaves
 the client without the key, and `papaia-ctl realm keys apply papaia-flow`
 registers it.
@@ -689,7 +689,7 @@ refused when it is checked (`FLOW-KNOWLEDGE-NEEDS-PERSON`, FL-33).
 
 ## Contract generations
 
-The manifest requires `addon_api: [12]`, the generation of core 1.10.0. A core
+The manifest requires `addon_api: [20]`, the generation of core 1.10.1. A core
 that serves fewer generations reports the add-on as `INCOMPATIBLE` and names
 the missing ones (`papaia-ctl addon check`). The comment under `requires:` in
 `papaia-app.yaml` lists the generations the manifest uses with the meaning the

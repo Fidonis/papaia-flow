@@ -54,8 +54,14 @@ GENERATIONS = {
         "`client_addresses`: the realm sync sets the sign-in addresses of a client the add-on "
         "owns as exact paths on its own interface"
     ),
+    20: (
+        "the core sets `PAPAIA_MODE=suite` for add-ons, issues the audit client certificate of "
+        "the add-on before `up` (`infra/audit/clients/<add-on>`) and creates the clients of "
+        "the names its register snapshot adds (`papaia-flow-use`, `papaia-flow-me`); core "
+        "1.10.0 lacks them, so it must refuse the bundle instead of running it without them"
+    ),
 }
-CURRENT = 18
+CURRENT = 20
 # Manifest keys that exist from a generation on.
 KEY_GENERATION = {
     "actions": 4,
@@ -196,9 +202,8 @@ def _generation_comments() -> dict[int, str]:
 
 def test_the_manifest_requires_the_current_generation() -> None:
     assert MANIFEST["requires"] == {"addon_api": [CURRENT]}
-    # Cores that do not read `requires` yet: 1.10.0 is the first serving 12
-    # (and, on its milestone, 14).
-    assert MANIFEST["papaia_compat"] == ">=1.10.0"
+    # Cores that do not read `requires` yet: 1.10.1 is the first serving 20.
+    assert MANIFEST["papaia_compat"] == ">=1.10.1"
 
 
 def test_no_generation_is_left_undecided() -> None:
