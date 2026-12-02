@@ -55,10 +55,12 @@ GENERATIONS = {
         "owns as exact paths on its own interface"
     ),
     20: (
-        "the core sets `PAPAIA_MODE=suite` for add-ons, issues the audit client certificate of "
-        "the add-on before `up` (`infra/audit/clients/<add-on>`) and creates the clients of "
-        "the names its register snapshot adds (`papaia-flow-use`, `papaia-flow-me`); core "
-        "1.10.0 lacks them, so it must refuse the bundle instead of running it without them"
+        "azp allow lists, module audit certificates and suite mode: the core writes the allow "
+        "list of every audience an add-on declares in `exposes` "
+        "(`security/addon-azp/<audience>/`), issues the audit client certificate of a module "
+        "add-on (`infra/audit/clients/<add-on>/`) before it starts, sets `PAPAIA_MODE=suite` "
+        "for add-ons and creates the clients of the names the papaia-kit 0.1.1 register adds "
+        "(`papaia-flow-use`, `papaia-flow-me`)"
     ),
 }
 CURRENT = 20
