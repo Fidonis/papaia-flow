@@ -26,7 +26,7 @@ requires:
   #      (`security/addon-azp/<audience>/`), issues the audit client certificate
   #      of a module add-on (`infra/audit/clients/<add-on>/`) before it starts,
   #      sets `PAPAIA_MODE=suite` for add-ons and creates the clients of the
-  #      names the papaia-kit 0.1.1 register adds (`papaia-flow-use`,
+  #      names the papaia-kit register adds (`papaia-flow-use`,
   #      `papaia-flow-me`)
   addon_api: [20]
 # Fallback for cores that do not read `requires` yet: 1.10.1 is the first core

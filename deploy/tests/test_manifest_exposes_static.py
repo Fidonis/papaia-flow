@@ -59,7 +59,7 @@ GENERATIONS = {
         "list of every audience an add-on declares in `exposes` "
         "(`security/addon-azp/<audience>/`), issues the audit client certificate of a module "
         "add-on (`infra/audit/clients/<add-on>/`) before it starts, sets `PAPAIA_MODE=suite` "
-        "for add-ons and creates the clients of the names the papaia-kit 0.1.1 register adds "
+        "for add-ons and creates the clients of the names the papaia-kit register adds "
         "(`papaia-flow-use`, `papaia-flow-me`)"
     ),
 }
