@@ -1281,6 +1281,29 @@ def test_the_final_image_takes_the_fixed_zstd_and_zlib() -> None:
     assert f"zlib1g={ZLIB}" in printed
 
 
+OPENSSL = "3.5.10-1~deb13u1"
+
+
+def test_the_final_image_takes_the_fixed_openssl() -> None:
+    """CVE-2026-107494 and CVE-2026-124709 (libssl3t64, openssl,
+    openssl-provider-legacy): each package is declared with both ids, the
+    Dockerfile upgrades to exactly that version and `make image-packages`
+    checks it in the built image."""
+    declared = {p.name: p for p in CONFIG.packages}
+    dockerfile = (ROOT / "deploy" / "images" / "flow" / "Dockerfile").read_text(encoding="utf-8")
+    printed = subprocess.run(
+        ["python", str(ROOT / "scripts" / "release_images.py"), "packages"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    for name in ("libssl3t64", "openssl", "openssl-provider-legacy"):
+        assert declared[name].version == OPENSSL, name
+        assert {"CVE-2026-107494", "CVE-2026-124709"} <= set(declared[name].fixes), name
+        assert f"{name}={OPENSSL}" in dockerfile.split(), name
+        assert f"{name}={OPENSSL}" in printed, name
+
+
 def test_the_package_check_covers_both_platforms_and_runs_in_ci() -> None:
     recipe = _recipe("image-packages")
     assert "release_images.py packages" in recipe or "$(IMAGES) packages" in recipe

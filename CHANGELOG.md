@@ -934,6 +934,11 @@ evaluation and is not covered by the release acceptance.
   `Images` and the nightly scan) checks that the built image holds at least
   these versions on both platforms. The release digest pins are unchanged
   until the final re-pin of the milestone.
+- The Flow image takes the fixed `libssl3t64`, `openssl` and
+  `openssl-provider-legacy` (3.5.10-1~deb13u1, CVE-2026-107494,
+  CVE-2026-124709) through the same step: the three are declared under
+  `[[package]]` in `deploy/images/images.toml` next to `libzstd1` and
+  `zlib1g`, and `make image-packages` checks them on both platforms.
 - PostgreSQL 18.7 is pinned at the digest upstream rebuilt with the
   Kerberos and zlib fixes (`sha256:c6993038...0b6b`, FLOW-121, FLO-47,
   PLT-36) in both deliveries and their `.env.example`; its scan on

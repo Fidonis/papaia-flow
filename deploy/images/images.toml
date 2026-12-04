@@ -28,6 +28,21 @@ name = "zlib1g"
 version = "1:1.3.dfsg+really1.3.1-1+deb13u1"
 fixes = ["CVE-2026-85091"]
 
+[[package]]
+name = "libssl3t64"
+version = "3.5.10-1~deb13u1"
+fixes = ["CVE-2026-107494", "CVE-2026-124709"]
+
+[[package]]
+name = "openssl"
+version = "3.5.10-1~deb13u1"
+fixes = ["CVE-2026-107494", "CVE-2026-124709"]
+
+[[package]]
+name = "openssl-provider-legacy"
+version = "3.5.10-1~deb13u1"
+fixes = ["CVE-2026-107494", "CVE-2026-124709"]
+
 # Every other container runs as a numeric user other than 0 and adds no capability.
 # A deviation of the rule "capabilities" lists the capabilities; the check holds
 # `cap_add` of the service to exactly that list. Host namespaces, unconfined
