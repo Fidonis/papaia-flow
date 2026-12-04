@@ -13,7 +13,7 @@ console and behaves as before.
 | `FLOW_CONSOLE_URL` | origin of the console, e.g. `https://flow.example.com` (`https`; `http` only on loopback). The redirect address is `<origin>/auth/callback`, the back-channel logout address `<origin>/auth/backchannel-logout` |
 | `FLOW_OIDC_ISSUER` | issuer of the realm |
 | `FLOW_CONSOLE_AUTHORIZE_URL` | authorization endpoint as the browser reaches it; from discovery when empty |
-| `FLOW_IDP_TOKEN_URL`, `FLOW_OIDC_JWKS_URL` | token endpoint and keys as flow-api reaches them; from discovery when empty |
+| `FLOW_IDP_TOKEN_URL`, `FLOW_OIDC_JWKS_URL` | token endpoint and keys as flow-api reaches them; from discovery when empty; the client assertions of `flow-console` go to this token endpoint and name the issuer as their audience |
 | `FLOW_CONSOLE_LOGOUT_URL` | end-session endpoint as flow-api reaches it; from discovery when empty; without it signing out ends the console session only |
 | `FLOW_CONSOLE_DIR` | directory of the built console (`make console-build`, `apps/console/dist`); it must hold the Vite manifest `.vite/manifest.json` |
 | `FLOW_CONSOLE_CONTACT` | where persons without a `flow-*` role ask for access (at most 200 characters); without it the console says "Ansprechstelle nicht hinterlegt." The help page names it too |
@@ -513,8 +513,10 @@ Under "Arbeiten" the console shows "Meine Aufgaben" (`/tasks`),
   `pk_tasks.collect()` of papaia-kit. For Data and Studio the client
   `flow-console` exchanges its own token of the person for exactly one of the
   audiences `papaia-data` and `papaia-studio` (RFC 8693, `private_key_jwt`
-  with the key of `FLOW_CONSOLE_CLIENT_KEY`) and reads only their two task
-  routes. Data and Studio are found by audience in `FLOW_PLATFORM_CATALOG`;
+  with the key of `FLOW_CONSOLE_CLIENT_KEY`; the assertion names the issuer
+  as its audience and is posted to `FLOW_IDP_TOKEN_URL`, so an issuer with a
+  fixed public host name accepts it at its internal address) and reads only
+  their two task routes. Data and Studio are found by audience in `FLOW_PLATFORM_CATALOG`;
   without a catalog the list is Flow's own. A module that is stopped or does
   not answer is left out with the line "<Modul> ist gerade nicht erreichbar.
   Aufgaben aus <Modul> sind gerade nicht abrufbar."; the count counts the

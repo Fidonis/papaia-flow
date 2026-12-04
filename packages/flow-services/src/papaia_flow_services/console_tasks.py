@@ -9,7 +9,8 @@ console session.
   ``GET /api/v1/me/tasks`` and ``/summary`` for the signed-in person.
 * For Data and Studio the client ``flow-console`` exchanges its own token of
   the person for exactly one of the audiences ``papaia-data`` and
-  ``papaia-studio`` (``private_key_jwt``; :class:`TaskAudiences` refuses any
+  ``papaia-studio`` (``private_key_jwt``, the assertion naming the issuer and
+  posted to the internal token endpoint; :class:`TaskAudiences` refuses any
   other audience before the issuer is asked) and reads only their two task
   routes. The issuer and the sources check the rest.
 * A source that is down or answers outside the contract is left out with a
@@ -33,7 +34,14 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from papaia_kit import tasks as pk_tasks
 from papaia_kit.catalog import Catalog, default_lifetime
 from papaia_kit.errors import ErrorClass
-from papaia_kit.exchange import ExchangeClient, ExchangedToken, ExchangeError, PrivateKeyJwt
+from papaia_kit.exchange import (
+    ExchangeClient,
+    ExchangedToken,
+    ExchangeError,
+    PrivateKeyJwt,
+    Transport,
+    UrllibTransport,
+)
 
 log = logging.getLogger("papaia.flow.console.tasks")
 
@@ -72,13 +80,44 @@ class _Signer:
         return raw_es256(self._key.sign(signing_input, ec.ECDSA(hashes.SHA256())))
 
 
-def exchange_client(config: Any) -> ExchangeClient:
+class _IssuerRoute:
+    """The kit's transport with one route: the issuer to the token endpoint.
+
+    The kit names the address it posts to as the audience of the client
+    assertion. An issuer with a fixed public host name, such as Keycloak with
+    ``KC_HOSTNAME``, accepts only its public addresses there, the issuer among
+    them, while flow-api reaches the token endpoint at its internal address
+    (``FLOW_IDP_TOKEN_URL``). The console names the issuer, as its sign-in
+    does, and this transport carries the request to the token endpoint; any
+    other address is refused.
+    """
+
+    def __init__(self, issuer: str, token_url: str, inner: Transport) -> None:
+        self._routes = {issuer: token_url}
+        self._inner = inner
+
+    def post_form(
+        self, url: str, form: Mapping[str, str], headers: Mapping[str, str], timeout: float
+    ) -> tuple[int, bytes]:
+        target = self._routes.get(url)
+        if target is None:
+            raise OSError("no route to the token endpoint for this address")
+        return self._inner.post_form(target, form, headers, timeout)
+
+
+def exchange_client(config: Any, transport: Transport | None = None) -> ExchangeClient:
     """The token exchange of ``flow-console`` (RE-71, RE-97): its own tokens
-    only, no downstream, client authentication ``private_key_jwt``."""
+    only, no downstream, client authentication ``private_key_jwt``.
+
+    The client assertion names the issuer (``config.issuer``) as its
+    audience; the request goes to ``config.token_url``, sent by ``transport``
+    (the kit's default when None)."""
+    inner = transport if transport is not None else UrllibTransport()
     return ExchangeClient(
-        token_endpoint=config.token_url,
+        token_endpoint=config.issuer,
         client_id=config.client_id,
         auth=PrivateKeyJwt(_Signer(config.key, config.kid)),
+        transport=_IssuerRoute(config.issuer, config.token_url, inner),
     )
 
 

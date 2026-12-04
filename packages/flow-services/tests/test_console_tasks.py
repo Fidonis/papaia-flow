@@ -4,7 +4,9 @@ Studio through ``pk_tasks.collect()`` in flow-api (FL-23, PLT-81, RE-71).
 The console's session token is exchanged by the client ``flow-console`` for
 ``papaia-data`` and ``papaia-studio`` only; Flow's own tasks are read in
 process. The issuer is the test issuer of the console tests; Data and Studio
-are stand-ins behind a recording transport.
+are stand-ins behind a recording transport. The token endpoint is reached at
+its internal address and, like Keycloak with a fixed public host name, takes a
+client assertion only for the issuer or its public token endpoint.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 from console_issuer import ISSUER, ConsoleIssuer
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -38,6 +41,9 @@ from papaia_flow_services.oidc import Jwks, OidcVerifier, TokenError
 
 DATA = "https://data.internal.test"
 STUDIO = "https://studio.internal.test"
+# What Keycloak with a fixed public host name takes as the audience of a client
+# assertion: the issuer and its public token endpoint.
+ASSERTION_AUDIENCES = (ISSUER, ISSUER + "/protocol/openid-connect/token")
 
 
 def _item(source: str, n: int, due: str | None, href: str) -> dict[str, Any]:
@@ -110,14 +116,23 @@ def _unsigned(claims: Mapping[str, Any]) -> str:
 
 @dataclass
 class TokenEndpoint:
-    """The issuer's exchange: one audience, the client ``flow-console``."""
+    """The issuer's exchange: one audience, the client ``flow-console``.
+
+    A client assertion for any other address than the issuer or its public
+    token endpoint is refused with ``invalid_client``, as Keycloak with a fixed
+    public host name refuses one for the internal address it is reached at.
+    """
 
     forms: list[dict[str, str]] = field(default_factory=list)
+    urls: list[str] = field(default_factory=list)
 
     def post_form(
         self, url: str, form: Mapping[str, str], headers: Mapping[str, str], timeout: float
     ) -> tuple[int, bytes]:
         self.forms.append(dict(form))
+        self.urls.append(url)
+        if _claims(form["client_assertion"])["aud"] not in ASSERTION_AUDIENCES:
+            return 400, json.dumps({"error": "invalid_client"}).encode()
         subject = _claims(form["subject_token"])
         token = _unsigned(
             {
@@ -208,12 +223,7 @@ async def rig(tmp_path: Path, catalog: Catalog | None) -> AsyncIterator[Rig]:
         static_dir=tmp_path,
     )
     endpoint, sources = TokenEndpoint(), Sources()
-    exchange = ExchangeClient(
-        token_endpoint=IDP + "/token",
-        client_id="flow-console",
-        auth=PrivateKeyJwt(Signer()),
-        transport=endpoint,
-    )
+    exchange = console_tasks.exchange_client(config, transport=endpoint)
     tasks = console_tasks.ConsoleTasks(catalog=lambda: catalog, exchange=exchange, http=sources)
     async with (
         httpx.AsyncClient(transport=transport) as server_http,
@@ -279,6 +289,9 @@ def test_the_console_exchanges_its_own_token_for_data_and_studio_only(tmp_path: 
             assert form["client_assertion_type"].endswith("jwt-bearer")
             assert "client_secret" not in form
             assert _claims(form["subject_token"])["azp"] == "flow-console"
+            assert _claims(form["client_assertion"])["aud"] == ISSUER
+        # The assertions name the issuer; the requests go to the internal address.
+        assert r.endpoint.urls == [IDP + "/token"] * 2
         # Only the two task routes, each with the token of its own audience.
         assert sorted(r.sources.calls) == [
             (DATA + "/api/v1/me/tasks", "papaia-data"),
@@ -371,10 +384,58 @@ def test_raw_es256_signature_has_64_bytes() -> None:
     assert len(raw) == 64 and raw[31] == 1 and raw[63] == 2  # noqa: PLR2004
 
 
-def test_exchange_client_of_the_console_uses_private_key_jwt() -> None:
-    config = ConsoleConfig(
+def _config() -> ConsoleConfig:
+    return ConsoleConfig(
         url=URL, issuer=ISSUER, authorize_url=IDP + "/authorize", token_url=IDP + "/token",
         jwks_url=IDP + "/jwks", key=KEY, kid=KID,
     )  # fmt: skip
-    client = console_tasks.exchange_client(config)
+
+
+def _subject() -> str:
+    """A console session token of Anna, as the exchange receives it."""
+    return _unsigned({"sub": "u-anna", "azp": "flow-console", "exp": int(time.time()) + 300})
+
+
+def test_exchange_client_of_the_console_uses_private_key_jwt() -> None:
+    client = console_tasks.exchange_client(_config())
     assert (client.client_id, client.auth_method) == ("flow-console", "private_key_jwt")
+
+
+def test_the_assertion_names_the_issuer_and_goes_to_the_internal_token_endpoint() -> None:
+    endpoint = TokenEndpoint()
+    token = console_tasks.exchange_client(_config(), transport=endpoint).exchange(
+        _subject(), "papaia-data"
+    )
+    assert (token.audience, token.sub) == ("papaia-data", "u-anna")
+    assert endpoint.urls == [IDP + "/token"]
+    (form,) = endpoint.forms
+    assertion = _claims(form["client_assertion"])
+    assert (assertion["aud"], assertion["iss"], assertion["sub"]) == (
+        ISSUER,
+        "flow-console",
+        "flow-console",
+    )
+
+
+def test_an_assertion_for_the_internal_token_endpoint_is_refused() -> None:
+    # The audience the console named before: the address it posts to.
+    endpoint = TokenEndpoint()
+    client = ExchangeClient(
+        token_endpoint=IDP + "/token",
+        client_id="flow-console",
+        auth=PrivateKeyJwt(Signer()),
+        transport=endpoint,
+    )
+    with pytest.raises(console_tasks.ExchangeError) as refused:
+        client.exchange(_subject(), "papaia-data")
+    assert refused.value.reason == "client_authentication_failed"
+    assert endpoint.urls == [IDP + "/token"]
+
+
+def test_the_route_carries_the_issuer_only() -> None:
+    endpoint = TokenEndpoint()
+    route = console_tasks._IssuerRoute(ISSUER, IDP + "/token", endpoint)
+    for address in (IDP + "/token", ISSUER + "/protocol/openid-connect/token", URL):
+        with pytest.raises(OSError, match="no route"):
+            route.post_form(address, {}, {}, 5.0)
+    assert endpoint.urls == []
