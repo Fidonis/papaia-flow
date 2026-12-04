@@ -1378,6 +1378,14 @@ POSTGRES_ADDED = datetime.date(2026, 11, 29)
 POSTGRES_EXPIRES = datetime.date(2026, 12, 13)
 # The security officer countersigned the renewal on 2026-11-30.
 POSTGRES_COUNTERSIGNATURE = "signed 2026-11-30"
+# DSA-6682-1 (CVE-2026-107494, CVE-2026-124709) in the OpenSSL packages of the
+# same digest: a new submission of 2026-12-04 with its own term, countersigned
+# that day.
+OPENSSL_PACKAGES = frozenset({"libssl3t64", "openssl", "openssl-provider-legacy"})
+OPENSSL_IDS = frozenset({"CVE-2026-107494", "CVE-2026-124709"})
+OPENSSL_ADDED = datetime.date(2026, 12, 4)
+OPENSSL_EXPIRES = datetime.date(2026, 12, 18)
+OPENSSL_COUNTERSIGNATURE = "signed 2026-12-04"
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
 
@@ -1406,8 +1414,17 @@ def test_both_deliveries_pin_the_rebuilt_postgres_digest() -> None:
     assert found.stdout == ""
 
 
+def _postgres_entries(*, openssl: bool) -> list[dict[str, Any]]:
+    return [
+        e
+        for e in _tree_entries()
+        if str(e.get("image", "")).startswith("postgres:")
+        and (e["package"] in OPENSSL_PACKAGES) == openssl
+    ]
+
+
 def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
-    entries = [e for e in _tree_entries() if str(e.get("image", "")).startswith("postgres:")]
+    entries = _postgres_entries(openssl=False)
     assert {e["image"] for e in entries} == {POSTGRES}
     assert {(e["id"], e["package"]) for e in entries} == POSTGRES_FIXABLE
     assert len(entries) == len(POSTGRES_FIXABLE)
@@ -1415,6 +1432,32 @@ def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
         assert ri._as_date(entry["added"]) == POSTGRES_ADDED, entry["id"]  # noqa: SLF001
         assert ri._as_date(entry["expires"]) == POSTGRES_EXPIRES, entry["id"]  # noqa: SLF001
         assert entry["countersignature"] == POSTGRES_COUNTERSIGNATURE, entry["id"]
+
+
+def test_the_openssl_entries_are_the_submission_of_2026_12_04() -> None:
+    entries = _postgres_entries(openssl=True)
+    assert {(e["id"], e["package"]) for e in entries} == {
+        (vid, package) for vid in OPENSSL_IDS for package in OPENSSL_PACKAGES
+    }
+    assert len(entries) == len(OPENSSL_IDS) * len(OPENSSL_PACKAGES)
+    for entry in entries:
+        where = (entry["id"], entry["package"])
+        assert entry["image"] == POSTGRES, where
+        assert ri._as_date(entry["added"]) == OPENSSL_ADDED, where  # noqa: SLF001
+        assert ri._as_date(entry["expires"]) == OPENSSL_EXPIRES, where  # noqa: SLF001
+        assert entry["countersignature"] == OPENSSL_COUNTERSIGNATURE, where
+        statement = " ".join(str(entry["statement"]).split())
+        for text in (
+            "postgres:18.7",
+            POSTGRES.split("@", 1)[1],
+            f"checked {OPENSSL_ADDED}",
+            "linux/amd64",
+            "linux/arm64",
+            "3.5.9-1~deb13u1",
+            "3.5.10-1~deb13u1",
+            "DSA-6682-1",
+        ):
+            assert text in statement, (where, text)
 
 
 def test_every_statement_names_tag_digest_date_and_platforms() -> None:

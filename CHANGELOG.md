@@ -939,6 +939,11 @@ evaluation and is not covered by the release acceptance.
   CVE-2026-124709) through the same step: the three are declared under
   `[[package]]` in `deploy/images/images.toml` next to `libzstd1` and
   `zlib1g`, and `make image-packages` checks them on both platforms.
+- The exception entries of `postgres:18.7` cover CVE-2026-107494 and
+  CVE-2026-124709 in its OpenSSL packages (3.5.9-1~deb13u1, DSA-6682-1,
+  QUIC only) until 2026-12-18, countersigned on 2026-12-04: Debian ships the
+  fix 3.5.10-1~deb13u1 in trixie-security only, and the tag still names the
+  pinned digest.
 - PostgreSQL 18.7 is pinned at the digest upstream rebuilt with the
   Kerberos and zlib fixes (`sha256:c6993038...0b6b`, FLOW-121, FLO-47,
   PLT-36) in both deliveries and their `.env.example`; its scan on
