@@ -54,8 +54,16 @@ GENERATIONS = {
         "`client_addresses`: the realm sync sets the sign-in addresses of a client the add-on "
         "owns as exact paths on its own interface"
     ),
+    20: (
+        "azp allow lists, module audit certificates and suite mode: the core writes the allow "
+        "list of every audience an add-on declares in `exposes` "
+        "(`security/addon-azp/<audience>/`), issues the audit client certificate of a module "
+        "add-on (`infra/audit/clients/<add-on>/`) before it starts, sets `PAPAIA_MODE=suite` "
+        "for add-ons and creates the clients of the names the papaia-kit register adds "
+        "(`papaia-flow-use`, `papaia-flow-me`)"
+    ),
 }
-CURRENT = 18
+CURRENT = 20
 # Manifest keys that exist from a generation on.
 KEY_GENERATION = {
     "actions": 4,
@@ -119,7 +127,9 @@ def test_the_mcp_entry_is_the_surface_use_as_the_chat_reaches_it() -> None:
     assert entry["address"]["port"] == int(
         COMPOSE["services"]["flow-api"]["environment"]["FLOW_API_EDGE_PORT"]
     )
-    assert entry["audience"] == "flow"
+    # The core allows one server per audience (PLT-54): flow belongs to the
+    # relay of flow.runs, flow-api's MCP surface has its own (ADR 0183).
+    assert entry["audience"] == "papaia-flow-use"
     assert entry["identity"] == ["person"]
 
 
@@ -152,12 +162,13 @@ def test_the_mcp_entry_offers_the_standard_operations_for_persons() -> None:
 
 def test_the_knowledge_source_names_operations_of_the_mcp_entry() -> None:
     """Core 1.10.0 refuses key_tools that are no operation of the module's
-    exposes; the target is the chat's server, named after the audience."""
+    exposes; the target is the catalog id of the MCP entry, which names it
+    whatever its audience (ADR 0183)."""
     names = {op["name"] for e in MANIFEST["exposes"] for op in e.get("operations") or ()}
     for source in MANIFEST["knowledge"]["sources"]:
         for access in source["access"]:
             assert set(access["key_tools"]) <= names
-            assert access["target"] == _use()["audience"]
+            assert access["target"] == _use()["id"]
 
 
 def _operations() -> dict[str, dict[str, Any]]:
@@ -193,9 +204,8 @@ def _generation_comments() -> dict[int, str]:
 
 def test_the_manifest_requires_the_current_generation() -> None:
     assert MANIFEST["requires"] == {"addon_api": [CURRENT]}
-    # Cores that do not read `requires` yet: 1.10.0 is the first serving 12
-    # (and, on its milestone, 14).
-    assert MANIFEST["papaia_compat"] == ">=1.10.0"
+    # Cores that do not read `requires` yet: 1.10.1 is the first serving 20.
+    assert MANIFEST["papaia_compat"] == ">=1.10.1"
 
 
 def test_no_generation_is_left_undecided() -> None:

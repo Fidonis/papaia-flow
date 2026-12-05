@@ -103,7 +103,7 @@ def test_every_declared_capability_of_the_contract_example_has_its_type() -> Non
     offered = dict(platform_catalog.offered(catalog))
     expected = set()
     for entry in catalog.entries.values():
-        if entry.data.get("audience") == names.API:
+        if entry.data.get("audience") in names.AUDIENCES:
             continue
         provider = link.provider_id(entry.id.replace(".", "-"))
         for kind in ("operations", "events"):
@@ -119,6 +119,14 @@ def test_every_declared_capability_of_the_contract_example_has_its_type() -> Non
 def test_the_own_entry_of_flow_is_no_block() -> None:
     own = cs.entry("flow.runs", provider="papaia-flow", kind="rest", audience=names.API)
     assert _offered(own, cs.entry("probe.items")).keys() == {"probe-items"}
+
+
+def test_the_entries_of_flow_api_with_their_own_audiences_are_no_block() -> None:
+    """ADR 0183: flow.use and flow.me carry audiences of their own; they are
+    still Flow's own entries and never a link of Flow."""
+    use = cs.entry("flow.use", provider="papaia-flow", audience=names.USE)
+    me = cs.entry("flow.me", provider="papaia-flow", kind="me", audience=names.ME)
+    assert _offered(use, me, cs.entry("probe.items")).keys() == {"probe-items"}
 
 
 def test_a_changed_capability_changes_its_description_and_the_digest() -> None:

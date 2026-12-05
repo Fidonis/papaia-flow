@@ -98,6 +98,10 @@ def test_the_shipped_bundle_is_answered_completely() -> None:
 def test_comments_and_order_of_the_example_stay() -> None:
     example = (SHIPPED / ".env.example").read_text(encoding="utf-8").splitlines()
     seeded = _seed()
+    # The keys of the core follow the lines of the example (CORE_KEYS).
+    core_lines = [line for line in seeded[len(example) :] if not line.startswith("#")]
+    assert [line.split("=", 1)[0] for line in core_lines] == ["PAPAIA_CONFIG_DIR"]
+    seeded = seeded[: len(example)]
     assert len(seeded) == len(example)
     for before, after in zip(example, seeded, strict=True):
         if not before or before.startswith("#"):
@@ -257,3 +261,21 @@ def test_comments_and_blank_lines_of_the_answer_file_are_skipped() -> None:
     assert smoke_answers.read_answers("# note\n\nPAPAIA_FLOW_TENANT=smoke\n") == {
         "PAPAIA_FLOW_TENANT": "smoke"
     }
+
+
+def test_the_keys_of_the_core_come_last_and_never_from_the_example() -> None:
+    """The core owns these keys and passes them after the add-on's .env
+    (core 1.10.0); the bundle names them commented out only (Flow #14)."""
+    shipped = smoke_answers.read_answers(SMOKE_ANSWERS.read_text(encoding="utf-8"))
+    lines = _seed(answers={**shipped, "PAPAIA_PROJECT": "papaia-smoke"})
+    values = _values(lines)
+    assert values["PAPAIA_PROJECT"] == "papaia-smoke"
+    assert values["PAPAIA_CONFIG_DIR"] == CORE_ENV["PAPAIA_CONFIG_DIR"]
+    config = CORE_ENV["PAPAIA_CONFIG_DIR"]
+    assert lines[-2:] == ["PAPAIA_PROJECT=papaia-smoke", f"PAPAIA_CONFIG_DIR={config}"]
+    example = (SHIPPED / ".env.example").read_text(encoding="utf-8")
+    for key in smoke_answers.CORE_KEYS:
+        assert not any(line.startswith(f"{key}=") for line in example.splitlines()), key
+    with pytest.raises(smoke_answers.AnswerError) as caught:
+        _seed(example=example + "PAPAIA_MODE=standalone\n")
+    assert caught.value.problems == ["PAPAIA_MODE: a line of the core in .env.example"]

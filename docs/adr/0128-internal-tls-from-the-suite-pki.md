@@ -80,3 +80,23 @@ enterprise CA or externally issued files through the same paths.
   the contract layout accepted asyncpg with `verify-full` over TLS 1.3,
   refused a connection without TLS (`pg_hba` reject) and reloaded after
   `generation` changed.
+
+## Amendment (core 1.10.0): every request names a certificate
+
+Item 2 requested `flow-control` and `flow-ingress` for the CA bundle only.
+Core 1.10.0 writes the directory of a service only for a server or a client
+certificate and refuses `papaia-ctl addon install` for an entry with
+neither. Each entry now names what the service does with it:
+
+- `flow-control` requests a client certificate. With `PAPAIA_MODE=suite` it
+  presents it to the ingest of the platform audit (ADR 0132, item 5). It
+  serves nothing with the suite PKI: its listeners keep Flow's own CA
+  (ADR 0034).
+- `flow-ingress` reads only `ca.crt` (`verify-full` towards flow-db) and
+  serves with Flow's own CA. It requests a client certificate it never
+  presents, the narrowest request that gets it the directory; the database
+  checks passwords, not client certificates (Consequences).
+- `flow-db`, `flow-api` and `flow-module-relay` keep their server
+  certificates.
+
+Test: `deploy/tests/test_addon_static.py::test_internal_tls_comes_from_the_suite_pki_only`.

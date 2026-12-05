@@ -89,7 +89,7 @@ def test_every_entry_of_the_chain_gives_one_row_in_the_stack(dsn: str, stack: No
             for row in rows:
                 del row["_key"]
                 validate_event(row, stage="submission")
-                assert row["writer"] == "flow/control"
+                assert row["writer"] == "papaia-flow/control"
                 assert (row["event"], row["sub"]) == ("role_changed", "P-anna")
             # The detail of the chain stays in the chain.
             assert "author" not in json.dumps(rows)

@@ -7,8 +7,9 @@ only place where audit rows are read. Flow then
   execution layer to the audit writer of the platform kit as one
   ``papaia.audit/1`` row, in the transaction of the entry itself
   (:func:`forward`, called by :func:`papaia_flow_services.governance.append`);
-* delivers the outbox from flow-control over mutual TLS with the client
-  certificate of the suite PKI (:func:`delivery`, :func:`ingest_transport`);
+* delivers the outbox from flow-control over mutual TLS with the audit client
+  certificate of the source ``papaia-flow``, which the core issues from the
+  ingest CA of papaia-audit (:func:`delivery`, :func:`ingest_transport`);
 * has no route that reads audit rows (:data:`AUDIT_READ_OPERATIONS`).
 
 Standalone nothing changes: the chain, its export and the read route stay.
@@ -23,18 +24,21 @@ origin record with the full entry.
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import datetime as dt
 import functools
 import hashlib
+import logging
 import os
 import re
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import asyncpg
 from papaia_kit.audit import audit_schema
@@ -44,7 +48,6 @@ from papaia_kit.audit.transport import (
     AsyncIngestTransport,
     HttpsIngestTransport,
     IngestError,
-    ThreadedIngestTransport,
 )
 from papaia_kit.audit.writer import AsyncAuditWriter, DeliveryResult
 from papaia_kit.catalog import SELF_APPROVAL_FLAG
@@ -56,18 +59,24 @@ from papaia_kit.correlation import (
 )
 
 from papaia_flow_engine.run_identity import is_service_account
-from papaia_flow_services import names, suite_pki
+from papaia_flow_services import names
 
 __all__ = [
+    "AUDIT_CLIENT_ENV",
+    "AUDIT_CLIENT_FILES",
     "AUDIT_READ_OPERATIONS",
+    "AUDIT_SOURCE",
     "CHANNEL_AZP",
     "CHANNEL_SERVICE",
+    "CLIENT_MISSING",
+    "CLIENT_UNUSABLE",
     "EVENTS",
     "FLO_52_A1",
     "OPERATOR_ACTIONS",
     "STEP_CALL",
     "TRIAL_EXCHANGE",
     "TRIAL_PURPOSE",
+    "AuditClientTransport",
     "Delivery",
     "Forwarder",
     "IngestError",
@@ -105,7 +114,23 @@ STACK = "suite"
 STANDALONE = ("", "standalone")
 INGEST_URL_ENV = "PAPAIA_AUDIT_INGEST_URL"
 FORMAT = "papaia.audit/1"
+# The prefix of Flow's catalog ids (``flow.<object kind>``).
 SOURCE = "flow"
+# Flow's audit source at papaia-audit: the common name of the client
+# certificate the core issues for it. papaia-audit takes the source from that
+# certificate and stores a row only when its writer names the same source.
+AUDIT_SOURCE = "papaia-flow"
+# flow-control's copy of the audit client folder the core writes for the
+# source (``infra/audit/clients/papaia-flow``): the client certificate and key
+# of the ingest CA, and that CA, against which the server is checked.
+AUDIT_CLIENT_ENV = "FLOW_AUDIT_CLIENT_DIR"
+AUDIT_CLIENT_FILES = ("ca.crt", "client.crt", "client.key")
+# The detail of a delivery that cannot open TLS for want of these files
+# (IngestError "tls"); the kit's writer logs it at every attempt.
+CLIENT_MISSING = "audit_client_missing"
+CLIENT_UNUSABLE = "audit_client_unusable"
+
+log = logging.getLogger("papaia.flow.audit")
 
 # Operations of the API that answer with audit rows. In the stack they are
 # refused for everyone (ISB-P16, RE-29): reading goes over papaia-audit.
@@ -219,7 +244,7 @@ _ROLE_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 
 
 class ModeError(RuntimeError):
-    """``PAPAIA_MODE`` or the files the stack needs are unusable; the start is refused."""
+    """``PAPAIA_MODE`` or a setting the stack needs is unusable; the start is refused."""
 
 
 def stack_mode(env: Mapping[str, str] | None = None) -> bool:
@@ -234,10 +259,12 @@ def stack_mode(env: Mapping[str, str] | None = None) -> bool:
 
 
 def writer_name(program: str | None = None) -> str:
-    """``flow/<component>`` from the name of the program (``flow-api``), else ``flow``."""
+    """``papaia-flow/<component>`` from the name of the program (``flow-api``),
+    else ``papaia-flow``: the writer names the audit source of the client
+    certificate, or papaia-audit refuses the row and every later one waits."""
     name = PurePath(sys.argv[0] if program is None else program).name
     match = _COMPONENT.fullmatch(name)
-    return f"{SOURCE}/{match.group(1)}" if match else SOURCE
+    return f"{AUDIT_SOURCE}/{match.group(1)}" if match else AUDIT_SOURCE
 
 
 # -- what the request says ---------------------------------------------------------------
@@ -701,22 +728,130 @@ def delivery(pool: asyncpg.Pool, transport: AsyncIngestTransport) -> Delivery:
     return Delivery(pool, transport)
 
 
-def ingest_transport(env: Mapping[str, str]) -> AsyncIngestTransport:
-    """The transport to the ingest of papaia-audit: https only, the server
-    checked against the CA of the suite PKI, the client certificate of this
-    service always presented. Missing files stop the start."""
-    tls = suite_pki.from_env(env)
-    if tls is None:
-        raise ModeError(f"{MODE_ENV}=suite needs {suite_pki.ENV} for the delivery of audit rows")
-    tls.require("ca.crt", "client.crt", "client.key")
-    return ThreadedIngestTransport(
-        HttpsIngestTransport(
-            cert_file=tls.client_cert,
-            key_file=tls.client_key,
-            ca_file=tls.ca,
-            url=env.get(INGEST_URL_ENV, "").strip() or INGEST_URL,
-        )
-    )
+def _ingest_url(url: str) -> str:
+    """The rules of the kit's transport for the address, checked at the start
+    already, while the certificate may still be missing: https only, a host,
+    no user information, no query or fragment."""
+    parts = urlsplit(url)
+    if parts.scheme != "https":
+        raise ValueError("audit ingest requires an https URL; plaintext is refused")
+    if not parts.hostname or parts.username or parts.password:
+        raise ValueError("audit ingest URL needs a host and no user information")
+    if parts.query or parts.fragment:
+        raise ValueError("audit ingest URL must not carry a query or fragment")
+    return url
+
+
+def _stamp(path: Path) -> tuple[int, int, int]:
+    """What changes when a file is replaced or rewritten."""
+    found = path.stat()
+    return found.st_ino, found.st_mtime_ns, found.st_size
+
+
+# The state of a transport that has not looked at its folder yet.
+_UNCHECKED = "unchecked"
+
+
+class AuditClientTransport:
+    """The transport to the ingest of papaia-audit with Flow's audit client
+    folder (``FLOW_AUDIT_CLIENT_DIR``).
+
+    The kit's transport makes the call: https only, the server checked
+    against ``ca.crt`` of the folder (the ingest CA of the core) with its
+    host name, ``client.crt`` always presented. The files are read at the
+    first delivery and again whenever one of them changes, so a certificate
+    the core issues or replaces later is used as soon as flow-pki-init has
+    copied it, without restarting flow-control.
+    Without usable files a delivery fails with :class:`IngestError` ``tls``
+    and the detail :data:`CLIENT_MISSING` or :data:`CLIENT_UNUSABLE`: the
+    kit keeps the rows in the outbox and logs the reason at every attempt.
+    """
+
+    def __init__(self, directory: Path, url: str = INGEST_URL) -> None:
+        self.directory = directory
+        self.url = _ingest_url(url)
+        self._loaded: tuple[tuple[int, int, int], ...] | None = None
+        self._transport: HttpsIngestTransport | None = None
+        self._reported: str | None = _UNCHECKED
+
+    def _paths(self) -> list[Path]:
+        return [self.directory / name for name in AUDIT_CLIENT_FILES]
+
+    def _failed(self, detail: str) -> IngestError:
+        self._loaded, self._transport = None, None
+        self._report(detail)
+        return IngestError("tls", detail)
+
+    def _current(self) -> HttpsIngestTransport:
+        ca, cert, key = self._paths()
+        try:
+            stamp = (_stamp(ca), _stamp(cert), _stamp(key))
+        except OSError:
+            raise self._failed(CLIENT_MISSING) from None
+        if self._transport is None or stamp != self._loaded:
+            try:
+                self._transport = HttpsIngestTransport(
+                    cert_file=cert, key_file=key, ca_file=ca, url=self.url
+                )
+            except ValueError:
+                # The kit's message names no file content; ours names none either.
+                raise self._failed(CLIENT_UNUSABLE) from None
+            self._loaded = stamp
+        self._report(None)
+        return self._transport
+
+    def _report(self, problem: str | None) -> None:
+        """One line per change of the state, so the log of a long wait names
+        the cause once and the kit's lines name it at every attempt."""
+        if problem == self._reported:
+            return
+        self._reported = problem
+        if problem is None:
+            log.info("audit rows go to %s with the certificate in %s", self.url, self.directory)
+        elif problem == CLIENT_MISSING:
+            missing = [path.name for path in self._paths() if not path.is_file()]
+            log.warning(
+                "audit client certificate of %s missing (%s in %s): the audit rows wait in"
+                " the outbox until the core issues it",
+                AUDIT_SOURCE,
+                ", ".join(missing) or "folder unreadable",
+                self.directory,
+            )
+        else:
+            log.warning(
+                "audit client certificate of %s in %s cannot be loaded: the audit rows wait"
+                " in the outbox",
+                AUDIT_SOURCE,
+                self.directory,
+            )
+
+    def check(self) -> str | None:
+        """Read the folder now: None when the certificate can be used, else the
+        detail a delivery would fail with."""
+        try:
+            self._current()
+        except IngestError as error:
+            return error.detail
+        return None
+
+    def send_now(self, body: bytes) -> bytes:
+        """One batch, blocking; the files are read again when one changed."""
+        return self._current().send(body)
+
+    async def send(self, body: bytes) -> bytes:
+        return await asyncio.to_thread(self.send_now, body)
+
+
+def ingest_transport(env: Mapping[str, str]) -> AuditClientTransport:
+    """The transport to the ingest of papaia-audit with the audit client
+    folder of ``FLOW_AUDIT_CLIENT_DIR`` (:class:`AuditClientTransport`). A
+    missing setting or an address that is not https stops the start: both
+    are mistakes of the delivery. Missing or unusable files do not: the rows
+    wait in the outbox until the core issues the certificate."""
+    folder = env.get(AUDIT_CLIENT_ENV, "").strip()
+    if not folder:
+        raise ModeError(f"{MODE_ENV}=suite needs {AUDIT_CLIENT_ENV} for the delivery of audit rows")
+    return AuditClientTransport(Path(folder), env.get(INGEST_URL_ENV, "").strip() or INGEST_URL)
 
 
 # -- the forwarder of this process -------------------------------------------------------

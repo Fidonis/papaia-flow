@@ -91,6 +91,35 @@ write_client_jwks() { # source target
     mv -f "$tmp" "$2"
 }
 
+# The audit client certificate of the source papaia-flow for flow-control
+# (ADR 0132): the core writes client.crt, client.key (mode 0600) and ca.crt,
+# its ingest CA, into its folder for the source, owned by root or by the
+# account that owns its configuration. This container runs as root with
+# DAC_OVERRIDE, which it holds for the core's other key files already, so it
+# reads the key whoever owns it. flow-control gets all three or none: a name
+# that is missing, a link or no regular file leaves no copy, and the old copy
+# goes, since a replaced certificate no longer counts at papaia-audit. The
+# set is staged in a folder of its own and renamed into place, so a running
+# flow-control never reads half of it.
+copy_audit_client() { # source-dir target-dir owner
+    rm -rf "$2.new"
+    for name in ca.crt client.crt client.key; do
+        if [ -L "$1/$name" ] || [ ! -f "$1/$name" ]; then
+            rm -rf "$2"
+            return 1
+        fi
+    done
+    if ! { mkdir -m 0700 "$2.new" &&
+        (umask 077 && cp "$1/ca.crt" "$1/client.crt" "$1/client.key" "$2.new/") &&
+        chmod 0644 "$2.new/ca.crt" "$2.new/client.crt" &&
+        chown -R "$3" "$2.new"; }; then
+        rm -rf "$2.new" "$2"
+        return 1
+    fi
+    rm -rf "$2"
+    mv "$2.new" "$2"
+}
+
 # Sourced by the tests for the functions above only.
 if [ "${PKI_INIT_LIB:-}" = 1 ]; then
     return 0
@@ -224,6 +253,13 @@ find "$PKI/keys/idp-identities" -type f -exec cp {} "$PKI/control/idp-identities
 flow-pki idp-account svc-flow-notify --from /notify-account/private-key.pem \
     --out "$PKI/control/idp-notify" >/dev/null
 mkdir -p "$PKI/control/idp-notify"
+# The audit client certificate of papaia-flow, copied on every start, so a
+# certificate the core issues or replaces takes effect with the next start.
+# Without it Flow starts all the same and keeps its audit rows in the outbox.
+if ! copy_audit_client /audit-client "$PKI/control/audit" 10001:10001; then
+    echo "flow pki: no audit client certificate of papaia-flow; the audit rows wait" \
+        "in the outbox (papaia-ctl audit cert papaia-flow)" >&2
+fi
 # Own IdP key of the directory reconciliation (ADR 0061): kept apart from the
 # service identities, so no workflow can run as this client.
 if [ ! -f "$PKI/keys/idp-directory/flow-directory.pem" ]; then

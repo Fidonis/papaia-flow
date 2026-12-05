@@ -4,7 +4,7 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-11-26
+## [0.1.0] - 2026-12-05
 
 The first release of the bundle: Flow installed as an add-on of the papaia
 platform, with its own database, egress, providers, metrics and maintenance
@@ -163,6 +163,51 @@ actions (`idp-setup`, `doctor`, `smoke`, backup and restore through the core).
   flow-pki-init writes the client secret to `control/connect-client.secret`.
   The manifest attaches no `connect`: flow-control joins no shared network
   and the bundle has no link container to the registry yet (ADR 0108).
+
+### Fixed
+
+- The manifest requires add-on contract generation 20 (core 1.10.1,
+  `papaia_compat: ">=1.10.1"`): core 1.10.0 lacks the audit client
+  certificate of add-ons and the clients `papaia-flow-use` and
+  `papaia-flow-me`, so it refuses the bundle instead of running it
+  without them.
+- `papaia-ctl addon install` of core 1.10.0 refused the bundle: `pki:`
+  named `flow-control` and `flow-ingress` with neither a server nor a client
+  certificate, and the core issues nothing else. flow-control now requests
+  the client certificate it presents to the ingest of the platform audit
+  with `PAPAIA_MODE=suite` (ADR 0132); flow-ingress, which reads only
+  `ca.crt` of its directory, requests a client certificate it never
+  presents, so that the core writes the directory.
+- `PAPAIA_FLOW_PUBLIC_URL` takes its default from the core
+  (`default_from_core: FLOW_HOST`), the address the core gives the host key
+  `flow`: an install without questions no longer leaves it at `CHANGE_ME`.
+- `papaia-ctl addon install` of core 1.10.0 refused the bundle because the
+  relay and flow-api served the same audience `flow` (the core allows one
+  server per audience). The relay keeps `flow` for `flow.runs`; `flow.use`
+  now has the audience `papaia-flow-use` and `flow.me` the audience
+  `papaia-flow-me` (ADR 0183). flow-api accepts each only on its own surface
+  and `flow` everywhere. The personal area pairs `papaia-me` with
+  `papaia-flow-me` (r, w, d) instead of `flow`; the assistant offers Flow's
+  tools through the pairing `assist-gate` -> `papaia-flow-use` (r, w). The
+  knowledge source names its target by the catalog id `flow.use`.
+- `.env.example` no longer sets the keys the core owns (`PAPAIA_PROJECT`,
+  `PAPAIA_CONFIG_DIR`, `PAPAIA_SECURITY_PROFILE`, `PAPAIA_PKI_DIR`,
+  `PAPAIA_MODE`): they are named commented out only, and the manifest asks for
+  none of them. The core passes its own values to every compose call of the
+  add-on; the bundle smoke does the same.
+- Audit rows reach `papaia-audit`. The bundle fixes `PAPAIA_MODE: suite`
+  (the core sets no mode, so Flow wrote no row) and no longer names it in
+  `.env.example`. The manifest attaches `papaia-audit`; the new link
+  `flow-audit-link` reaches its ingest for flow-control on the internal
+  network `flow-audit`, TLS end to end. flow-pki-init mounts the core's
+  folder `infra/audit/clients/papaia-flow` read-only and copies the audit
+  client certificate, its key and the ingest CA for flow-control
+  (`FLOW_AUDIT_CLIENT_DIR=/run/flow/audit`); flow-control presents that
+  certificate instead of the one of the suite PKI. Until the core issues the
+  certificate at install and start, run `papaia-ctl audit cert papaia-flow`
+  and `papaia-ctl addon start papaia-flow` (install notes). Without it Flow
+  starts, its rows wait in the outbox, and `FlowAuditOutboxBehind` names the
+  missing certificate. Rows name the writer `papaia-flow/<component>`.
 
 ### Added
 

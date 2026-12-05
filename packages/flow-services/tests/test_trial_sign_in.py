@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
-from test_exchange import FakeIdp, _exchange, sync
+from test_exchange import FakeIdp, _exchange, from_now, sync
 from test_oidc import ISSUER, OTHER, token
 
 from papaia_flow_contract.context import ContextAssertions
@@ -205,14 +205,14 @@ def test_an_id_token_that_does_not_fit_is_refused(claims: dict[str, Any]) -> Non
         {"azp": "flow-console"},
         {"key": OTHER},
         {"iss": "https://elsewhere.example.org/realms/x"},
-        {"exp": int(time.time()) - 120},
-        {"exp": int(time.time()) + 3600},
+        {"exp_in": -120},
+        {"exp_in": 3600},
         {"typ": "Refresh"},
     ],
 )
 def test_an_access_token_that_does_not_fit_is_refused(claims: dict[str, Any]) -> None:
     idp = FakeIdp()
-    _answer(idp, access=_access(**claims))
+    _answer(idp, access=_access(**from_now(claims)))
     _refused(idp)
 
 

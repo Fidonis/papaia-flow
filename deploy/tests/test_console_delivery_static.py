@@ -135,7 +135,8 @@ def test_the_manifest_declares_the_public_key_of_flow_console() -> None:
 def test_the_manifest_declares_exactly_the_sign_in_addresses_of_console_and_engine() -> None:
     """FLO-44-A1 (ADR 0179): the core's realm sync sets the addresses from
     ``client_addresses`` (add-on contract generation 18); nobody enters them."""
-    assert 18 in MANIFEST["requires"]["addon_api"]  # noqa: PLR2004 - client_addresses
+    # Generations are additive: 20 includes client_addresses (18).
+    assert min(MANIFEST["requires"]["addon_api"]) >= 18  # noqa: PLR2004 - client_addresses
     (host_key,) = [entry["host_key"] for entry in MANIFEST["integration"]["nginx"]]
     assert MANIFEST["client_addresses"] == [
         {

@@ -5302,7 +5302,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     # -- HTTP -----------------------------------------------------------------------
 
-    async def authenticate(self, request: Request) -> Principal:
+    async def authenticate(self, request: Request, surface: str = "") -> Principal:
+        """The caller of ``request``. ``surface`` is the audience of the catalog
+        entry the route belongs to (names.USE for the MCP surface ``use``,
+        names.ME for the module API of the personal area), empty elsewhere."""
         auth = request.headers.get("authorization", "")
         if not auth.lower().startswith("bearer "):
             raise ApiError("FLOW-API-UNAUTHENTICATED", "no bearer token")
@@ -5310,6 +5313,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             principal = await self.verifier.verify(auth[7:].strip())
         except TokenError as exc:
             raise ApiError("FLOW-API-UNAUTHENTICATED", str(exc)) from exc
+        if not _audience_fits(principal, surface):
+            raise ApiError("FLOW-API-UNAUTHENTICATED", "token for another surface")
         # A check identity of the smoke carries no realm role; the access
         # check gives it the check grant only (ADR 0176).
         if not principal.roles and not await self.access.is_check_identity(principal):
@@ -5405,7 +5410,9 @@ class FlowApi(NotificationApi, DeadLettersApi):
             correlation = platform_audit.correlation_of(request.headers)
             principal: Principal | None = None
             try:
-                principal = await self.authenticate(request)
+                principal = await self.authenticate(
+                    request, names.ME if me_settings.of_contract(op.path) else ""
+                )
                 body: dict[str, Any] = {}
                 # A DELETE carries no body; one sent is read, so that it is
                 # refused and never replays the answer of another request.
@@ -5527,6 +5534,17 @@ class FlowApi(NotificationApi, DeadLettersApi):
             allowed |= relay_routes.callers_of(*DECISION_RELAY_ROUTES[op.name])
         if principal.azp not in allowed:
             raise ApiError("FLOW-APPROVAL-CLIENT-REFUSED", principal.azp or "no azp")
+
+
+def _audience_fits(principal: Principal, surface: str) -> bool:
+    """Whether the token of ``principal`` may be used on a route of ``surface``
+    (ADR 0183): Flow's own audience fits every route; the audience of flow.use
+    or flow.me fits its own surface only. The chat's token, made for the MCP
+    surface ``use``, thus opens neither the personal area nor the API, and the
+    personal area's token opens no tool. A principal without accepted
+    audiences was made by no verifier with surfaces; it fits as before."""
+    own = principal.audiences
+    return not own or bool(own - names.SURFACE_AUDIENCES) or surface in own
 
 
 def _decision_token_decides_only(op: Op, principal: Principal) -> None:

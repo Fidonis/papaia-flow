@@ -26,9 +26,8 @@ import httpx
 import pytest
 from console_issuer import ISSUER, ConsoleIssuer
 from papaia_kit.catalog import Catalog, State
-from papaia_kit.exchange import ExchangeClient, PrivateKeyJwt
 from test_console import IDP, KEY, KID, URL, console_jwks, write_console
-from test_console_tasks import STUDIO, Signer, TokenEndpoint, _catalog, _claims, stand_in_api
+from test_console_tasks import STUDIO, TokenEndpoint, _catalog, _claims, stand_in_api
 
 from papaia_flow_services import console_studio_apps, console_tasks
 from papaia_flow_services.console import Console, ConsoleConfig
@@ -108,12 +107,7 @@ async def rig(tmp_path: Path, catalog: Catalog | None) -> AsyncIterator[Rig]:
         static_dir=tmp_path,
     )
     endpoint, studio = TokenEndpoint(), StudioStandIn()
-    exchange = ExchangeClient(
-        token_endpoint=IDP + "/token",
-        client_id="flow-console",
-        auth=PrivateKeyJwt(Signer()),
-        transport=endpoint,
-    )
+    exchange = console_tasks.exchange_client(config, transport=endpoint)
     apps = console_studio_apps.StudioApps(catalog=lambda: catalog, exchange=exchange, http=studio)
     async with (
         httpx.AsyncClient(transport=transport) as server_http,
@@ -174,6 +168,9 @@ def test_the_list_is_read_with_the_persons_exchanged_token_only(tmp_path: Path) 
         (form,) = r.endpoint.forms
         assert (form["client_id"], form["audience"]) == ("flow-console", "papaia-studio")
         assert "client_secret" not in form
+        # The assertion names the issuer; the request goes to the internal address.
+        assert _claims(form["client_assertion"])["aud"] == ISSUER
+        assert r.endpoint.urls == [IDP + "/token"]
         # The subject is the person of the session; Studio sees her, not a service.
         assert _claims(form["subject_token"])["sub"] == "u-anna"
         assert r.studio.calls == [(CATALOG_URL, "papaia-studio", "u-anna")]

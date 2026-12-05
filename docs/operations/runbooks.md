@@ -93,9 +93,20 @@ acknowledges them (ADR 0132).
 
 1. `docker compose logs flow-control | grep -i audit` names the reason code
    of the failed delivery (unreachable, TLS, a row papaia-audit refuses).
-2. Unreachable or TLS: papaia-audit is running, `PAPAIA_AUDIT_INGEST_URL`
-   points to it, the client certificate of flow-control is valid.
-3. A refused row holds back every later row: report it with the reason code;
+2. `tls (... audit_client_missing)`: flow-control has no audit client
+   certificate of `papaia-flow`; its start logged which files are missing.
+   Run `papaia-ctl audit cert papaia-flow`, then `papaia-ctl addon start
+   papaia-flow`, so flow-pki-init copies the files from
+   `$PAPAIA_CONFIG_DIR/infra/audit/clients/papaia-flow`; the next delivery
+   takes them. `audit_client_unusable`: the files there are no certificate
+   and key that belong together; issue them again the same way.
+3. Unreachable or another TLS error: papaia-audit is running, the core
+   attached it to Flow's network and `flow-audit-link` runs,
+   `PAPAIA_AUDIT_INGEST_URL` is empty or points to it, the audit certificate
+   has not expired. `rejected` with status 403: the certificate is not the one
+   the core issued last (`audit cert` replaces the previous one); start the
+   add-on again so flow-pki-init copies the current one.
+4. A refused row holds back every later row: report it with the reason code;
    do not delete rows from the outbox.
 
 ## FlowBlockLogBacklog

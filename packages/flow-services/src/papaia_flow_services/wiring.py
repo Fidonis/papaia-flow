@@ -106,12 +106,16 @@ def ec_key(path: str) -> ec.EllipticCurvePrivateKey:
 
 
 def verifier(env: dict[str, str], http: httpx.AsyncClient) -> OidcVerifier:
-    """Bearer tokens of the issuer (ADR 0039), claims through the mapping."""
+    """Bearer tokens of the issuer (ADR 0039), claims through the mapping. A
+    token for the audience of flow.use or flow.me passes too; flow-api takes
+    it on that surface only (ADR 0183), and a run it starts there hands it to
+    the subject vault of flow-control, which verifies it the same way."""
     return OidcVerifier(
         env["FLOW_OIDC_ISSUER"],
         env.get("FLOW_OIDC_AUDIENCE", names.API),
         Jwks(env["FLOW_OIDC_JWKS_URL"], http),
         mapping=ClaimMapping.from_env(env),
+        surfaces=names.SURFACE_AUDIENCES,
     )
 
 

@@ -80,9 +80,11 @@ def test_only_api_and_link_share_the_app_network() -> None:
     # flow-link-in relays signed events of add-ons to flow-ingress (ADR 0118);
     # flow-notice-out relays signed notifications to one receiver (ADR 0120).
     # flow-model-link is the worker's only way to the model gateway (FL-32),
-    # flow-prefs-link flow-control's only way to prefs (FL-25).
+    # flow-prefs-link flow-control's only way to prefs (FL-25) and
+    # flow-audit-link its only way to papaia-audit (ADR 0132).
     assert shared == {
         "flow-api",
+        "flow-audit-link",
         "flow-idp-link",
         "flow-link-in",
         "flow-model-link",
@@ -169,8 +171,9 @@ def test_role_networks_match_the_dev_stack() -> None:
             if n != "default" and (not n.startswith("flow-p-") or n in COMPOSE["networks"])
         }
         # The dev stack answers llm steps with the stand-in; only the add-on
-        # reaches the model gateway (FL-32) and the core's prefs (FL-25).
-        assert _networks(name) - {"flow-model", "flow-prefs"} == want, name
+        # reaches the model gateway (FL-32), the core's prefs (FL-25) and its
+        # audit store (ADR 0132).
+        assert _networks(name) - {"flow-model", "flow-prefs", "flow-audit"} == want, name
 
 
 def test_compose_variables_are_documented() -> None:
@@ -184,6 +187,17 @@ def test_env_prompts_are_documented_and_secrets_generated() -> None:
     for var, prompt in MANIFEST["env_prompts"].items():
         if prompt.get("secret"):
             assert re.search(rf"^{var}=GENERATE_", text, re.M), var
+
+
+def test_public_url_is_the_address_the_core_gives_the_host_key_flow() -> None:
+    # PAPAIA_FLOW_PUBLIC_URL names the same origin as FLOW_HOST (README,
+    # "Delegations"); the core gives the host key of integration.nginx its
+    # address, also to a non-interactive install.
+    hosts = [e["host_key"] for e in MANIFEST["integration"]["nginx"]]
+    assert hosts == ["flow"]
+    prompt = MANIFEST["env_prompts"]["PAPAIA_FLOW_PUBLIC_URL"]
+    assert prompt["default_from_core"] == "FLOW_HOST"
+    assert re.match(prompt["pattern"], "https://flow.itest.papaia.localhost:57143")
 
 
 def test_bootstrap_admin_is_a_keycloak_user_id() -> None:
@@ -228,8 +242,9 @@ def test_knowledge_entry_delegates_and_names_no_workflow() -> None:
     (source,) = MANIFEST["knowledge"]["sources"]
     (access,) = source["access"]
     assert access["key_tools"] == ["find_workflows"]
-    # The chat's tool server of the entry flow.use, named after its audience.
-    assert access["target"] == "flow"
+    # The catalog id of the entry flow.use names it whatever its audience
+    # (ADR 0183); the relay keeps the audience flow.
+    assert access["target"] == "flow.use"
     assert access["freshness"] == "live"
     assert source["governance_proposal"]["personal_data"] == "none"
 
@@ -361,6 +376,16 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     assert requested["flow-db"]["uid"] == 999  # noqa: PLR2004 - postgres of the image
     assert requested["flow-db"]["server"]["dns"] == ["flow-db"]
     assert requested["flow-module-relay"]["server"]["dns"] == ["papaia-flow-api"]
+    # The core writes a directory only for a server or a client certificate
+    # and refuses an entry with neither (core 1.10.0, docs/pki.md).
+    for name, entry in requested.items():
+        assert entry.get("server") or entry.get("client") is True, name
+    # flow-control and flow-ingress serve nothing with the suite PKI and need
+    # only ca.crt; each takes a client certificate for the directory. The
+    # platform audit takes the core's audit certificate instead (ADR 0132).
+    for name in ("flow-control", "flow-ingress"):
+        assert requested[name]["client"] is True, name
+        assert "server" not in requested[name], name
     for name in requested:
         mounts = [
             v for v in SERVICES[name]["volumes"] if isinstance(v, str) and "PAPAIA_PKI_DIR" in v

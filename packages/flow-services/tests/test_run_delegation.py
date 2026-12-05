@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 import pytest
-from test_exchange import TOKEN_URL, FakeIdp, _claims, _exchange
+from test_exchange import TOKEN_URL, FakeIdp, _claims, _exchange, from_now
 from test_oidc import token
 
 from papaia_flow_services import commands, run_delegation
@@ -141,11 +141,11 @@ def test_renewal_uses_the_refresh_grant_of_flow_engine_and_checks_the_token() ->
 
 @pytest.mark.parametrize(
     "claims",
-    [{"azp": "flow-console"}, {"sub": "someone-else"}, {"exp": int(time.time()) + 3600}],
+    [{"azp": "flow-console"}, {"sub": "someone-else"}, {"exp_in": 3600}],
 )
 def test_a_renewal_for_another_client_person_or_lifetime_is_refused(claims: dict[str, Any]) -> None:
     idp = FakeIdp()
-    _renewal_answer(idp, **claims)
+    _renewal_answer(idp, **from_now(claims))
     with pytest.raises(DelegationError) as caught:
         asyncio.run(_exchange(idp).renew(OFFLINE, subject=ANNA))
     assert caught.value.reason == "reauth"

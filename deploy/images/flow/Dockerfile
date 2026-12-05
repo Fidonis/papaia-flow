@@ -57,17 +57,22 @@ RUN UV_PROJECT_ENVIRONMENT=/opt/flow uv sync --frozen --no-dev --no-editable \
 # version declared under [[package]] in deploy/images/images.toml (make
 # check-images holds this step to that list; make image-packages checks the
 # built image):
-#   libzstd1 1.5.7+dfsg-1+deb13u1              CVE-2026-124851
-#   zlib1g   1:1.3.dfsg+really1.3.1-1+deb13u1  CVE-2026-85091
+#   libzstd1                 1.5.7+dfsg-1+deb13u1              CVE-2026-124851
+#   zlib1g                   1:1.3.dfsg+really1.3.1-1+deb13u1  CVE-2026-85091
+#   libssl3t64               3.5.10-1~deb13u1                  CVE-2026-107494, CVE-2026-124709
+#   openssl                  3.5.10-1~deb13u1                  CVE-2026-107494, CVE-2026-124709
+#   openssl-provider-legacy  3.5.10-1~deb13u1                  CVE-2026-107494, CVE-2026-124709
 # Only these packages and nothing new (--only-upgrade), from the Debian archive
 # and its security archive as the base names them, with apt's signature checks
-# on. The step goes once the base digest carries both fixes; the floors in
+# on. The step goes once the base digest carries all fixes; the floors in
 # images.toml stay. apt and dpkg write the time of the run into their logs and
 # ldconfig into its cache; they are removed, so the build stays repeatable.
 FROM python:3.12.16-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
         --only-upgrade libzstd1=1.5.7+dfsg-1+deb13u1 zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
+        libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 \
+        openssl-provider-legacy=3.5.10-1~deb13u1 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/cache/ldconfig/aux-cache
 
 FROM runtime AS services

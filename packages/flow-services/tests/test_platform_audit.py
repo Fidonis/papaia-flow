@@ -93,7 +93,7 @@ def test_the_read_route_answers_over_http_in_the_stack() -> None:
     async def body() -> None:
         api = _api(stack=True)
 
-        async def signed_in(_request: Any) -> Principal:
+        async def signed_in(_request: Any, _surface: str = "") -> Principal:
             return ADMIN
 
         api.authenticate = signed_in  # type: ignore[method-assign,assignment]
@@ -277,7 +277,7 @@ def _row(action: str, **over: Any) -> dict[str, Any]:
         "object_kind": "folder",
         "object_id": "/sales/emea",
         "actor": "P-anna",
-        "writer": "flow/api",
+        "writer": "papaia-flow/api",
     }
     return platform_audit.submission(action, **(fields | over))
 
@@ -290,7 +290,7 @@ def test_every_action_of_the_chain_gives_a_valid_row() -> None:
         # Exactly what the writer of the kit checks before the outbox.
         prepare_row(row, 1)
         assert row["format"] == "papaia.audit/1"
-        assert row["writer"] == "flow/api"
+        assert row["writer"] == "papaia-flow/api"
         assert row["event"] in platform_audit.EVENTS.values() or row["event"] == "operation"
 
 
@@ -414,16 +414,20 @@ def test_the_accepted_correlation_id_of_a_request_reaches_the_row() -> None:
 @pytest.mark.parametrize(
     ("program", "writer"),
     [
-        ("/opt/flow/bin/flow-api", "flow/api"),
-        ("flow-control", "flow/control"),
-        ("flow-ingress", "flow/ingress"),
-        ("pytest", "flow"),
-        ("flow-" + "x" * 80, "flow"),
-        ("flow-A B", "flow"),
+        ("/opt/flow/bin/flow-api", "papaia-flow/api"),
+        ("flow-control", "papaia-flow/control"),
+        ("flow-ingress", "papaia-flow/ingress"),
+        ("pytest", "papaia-flow"),
+        ("flow-" + "x" * 80, "papaia-flow"),
+        ("flow-A B", "papaia-flow"),
     ],
 )
 def test_the_writer_names_the_component(program: str, writer: str) -> None:
+    # papaia-audit stores a row only when its writer names the source of the
+    # client certificate (papaia-flow); a row of another writer holds back
+    # every later one in the outbox.
     assert platform_audit.writer_name(program) == writer
+    assert writer.split("/", 1)[0] == platform_audit.AUDIT_SOURCE
 
 
 # -- the outbox of the kit on asyncpg ----------------------------------------------------
@@ -493,25 +497,5 @@ def test_a_writing_role_cannot_read_change_or_delete_rows() -> None:
         platform_audit.outbox_grants("flow_api; DROP TABLE x")
 
 
-# -- delivery over mutual TLS only -------------------------------------------------------
-
-
-def test_the_stack_needs_the_suite_pki_for_the_delivery() -> None:
-    with pytest.raises(platform_audit.ModeError, match="FLOW_SUITE_TLS_DIR"):
-        platform_audit.ingest_transport({"PAPAIA_MODE": "suite"})
-    with pytest.raises(SystemExit, match="client.crt"):
-        platform_audit.ingest_transport(
-            {"PAPAIA_MODE": "suite", "FLOW_SUITE_TLS_DIR": "/nonexistent/flow-control"}
-        )
-
-
-def test_the_ingest_address_is_https_only(tmp_path: Path) -> None:
-    for name in ("ca.crt", "client.crt", "client.key"):
-        (tmp_path / name).write_text("not a certificate", encoding="ascii")
-    env = {"PAPAIA_MODE": "suite", "FLOW_SUITE_TLS_DIR": str(tmp_path)}
-    with pytest.raises(ValueError, match="https"):
-        platform_audit.ingest_transport(env | {"PAPAIA_AUDIT_INGEST_URL": "http://papaia-audit/"})
-    # Unusable files stop the start; their content is not in the message.
-    with pytest.raises(ValueError) as refused:
-        platform_audit.ingest_transport(env)
-    assert "not a certificate" not in str(refused.value)
+# The delivery over mutual TLS with the audit client certificate of the core:
+# test_platform_audit_delivery.py.

@@ -10,7 +10,7 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-11-26
+## [0.1.0] - 2026-12-05
 
 The first release of papaia Flow. The add-on bundle of the papaia platform
 (`deploy/papaia-addon/`) is the supported way to run Flow; installation and
@@ -549,6 +549,45 @@ evaluation and is not covered by the release acceptance.
 
 ### Fixed
 
+- The add-on bundle requires core 1.10.1 (add-on contract generation 20),
+  the first core that issues the audit client certificate of an add-on
+  and knows the audiences `papaia-flow-use` and `papaia-flow-me`.
+- The add-on bundle installs on core 1.10.0: its `pki:` request named
+  `flow-control` and `flow-ingress` with neither a server nor a client
+  certificate, which the core refuses. flow-control requests the client
+  certificate it presents to the ingest of the platform audit (ADR 0132);
+  flow-ingress, which reads only `ca.crt`, requests a client certificate it
+  never presents. `PAPAIA_FLOW_PUBLIC_URL` takes its default from the
+  address the core gives the host key `flow` (`default_from_core:
+  FLOW_HOST`), so an install without questions no longer leaves it at
+  `CHANGE_ME`.
+- The add-on bundle installs next to the module relay: the relay and flow-api
+  no longer serve the same audience, which the core refuses (one server per
+  audience). The relay keeps `flow`; the chat's MCP surface `use` has the
+  audience `papaia-flow-use` and the module API of the personal area
+  `papaia-flow-me` (ADR 0183). flow-api accepts each of them on its own
+  surface only and `flow` on every route, so the chat's token no longer
+  opens the personal area or the API and the personal area's token opens no
+  tool. Flow's own catalog entries stay no link of Flow under any of its
+  audiences.
+- The add-on bundle's `.env.example` no longer seeds keys the core owns
+  (project, configuration and PKI directory, security profile, mode); with a
+  core before 1.10.0 they shadowed the core's values. The bundle smoke passes
+  them last, as the core does.
+- Flow's audit rows reach the platform audit in the stack (ADR 0132,
+  amendment). The bundle took `PAPAIA_MODE` from the core, which sets none,
+  so no row was written; it now fixes `suite`. flow-control presents the
+  audit client certificate the core issues for the source `papaia-flow`
+  from the ingest CA of papaia-audit, instead of its certificate of the
+  suite PKI, which papaia-audit refuses, and checks the server against that
+  ingest CA. flow-pki-init copies the certificate from the core's folder
+  `infra/audit/clients/papaia-flow` (`FLOW_AUDIT_CLIENT_DIR`); without it
+  flow-control starts all the same, the rows wait in the outbox, and the log
+  and `FlowAuditOutboxBehind` name the missing certificate, which is taken
+  at the next delivery once copied. The manifest attaches `papaia-audit`,
+  reached through the link `flow-audit-link`, TLS end to end. Every row
+  names the writer `papaia-flow/<component>` (was `flow/<component>`), the
+  source papaia-audit takes from the certificate; it refused the old name.
 - The audit log of a standalone installation shows who started a run and
   who decided its approval (FLOW-113, FL-37, FLO-52-A1). Before, `GET
   /audit` read only the operator actions of the execution layer: a start
@@ -895,6 +934,16 @@ evaluation and is not covered by the release acceptance.
   `Images` and the nightly scan) checks that the built image holds at least
   these versions on both platforms. The release digest pins are unchanged
   until the final re-pin of the milestone.
+- The Flow image takes the fixed `libssl3t64`, `openssl` and
+  `openssl-provider-legacy` (3.5.10-1~deb13u1, CVE-2026-107494,
+  CVE-2026-124709) through the same step: the three are declared under
+  `[[package]]` in `deploy/images/images.toml` next to `libzstd1` and
+  `zlib1g`, and `make image-packages` checks them on both platforms.
+- The exception entries of `postgres:18.7` cover CVE-2026-107494 and
+  CVE-2026-124709 in its OpenSSL packages (3.5.9-1~deb13u1, DSA-6682-1,
+  QUIC only) until 2026-12-18, countersigned on 2026-12-04: Debian ships the
+  fix 3.5.10-1~deb13u1 in trixie-security only, and the tag still names the
+  pinned digest.
 - PostgreSQL 18.7 is pinned at the digest upstream rebuilt with the
   Kerberos and zlib fixes (`sha256:c6993038...0b6b`, FLOW-121, FLO-47,
   PLT-36) in both deliveries and their `.env.example`; its scan on

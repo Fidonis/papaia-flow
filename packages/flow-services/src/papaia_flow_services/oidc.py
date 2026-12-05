@@ -187,6 +187,10 @@ class Principal:
     # ``sid`` of the token: the session it belongs to. A person run records it,
     # so the run halts when that session is actively ended (RE-15a).
     sid: str = ""
+    # The audiences of the token that the verifier accepted (its own and those
+    # of ``OidcVerifier.surfaces``); empty for a principal no verifier made.
+    # flow-api accepts a surface audience on its own surface only (ADR 0183).
+    audiences: frozenset[str] = frozenset()
 
     def has_any(self, roles: frozenset[str]) -> bool:
         return bool(self.roles & roles)
@@ -306,6 +310,10 @@ class OidcVerifier:
     keys: KeyLookup
     clock: Callable[[], float] = time.time
     mapping: ClaimMapping = DEFAULT_MAPPING
+    # Further audiences a token may carry instead of ``audience``: the
+    # audiences of flow-api's catalog entries flow.use and flow.me (ADR 0183).
+    # Which route takes which is flow-api's decision (``Principal.audiences``).
+    surfaces: frozenset[str] = frozenset()
 
     async def verify(self, token: str) -> Principal:
         if len(token) > TOKEN_MAX_BYTES or token.count(".") != 2:  # noqa: PLR2004
@@ -325,7 +333,7 @@ class OidcVerifier:
         if key is None:
             raise TokenError("unknown key")
         check_signature(alg, key, _b64(sig_b64), f"{head_b64}.{body_b64}".encode("ascii"))
-        self._check(claims)
+        accepted = self._check(claims)
         roles = self.mapping.roles_of(claims)
         person_id = self.mapping.person_of(claims)
         if person_id and not PERSON_ID.fullmatch(person_id):
@@ -348,15 +356,20 @@ class OidcVerifier:
             auth_time=_auth_time(claims.get("auth_time")),
             azp=_azp(claims.get("azp")),
             sid=_sid(claims.get("sid")),
+            audiences=accepted,
         )
 
-    def _check(self, claims: dict[str, Any]) -> None:
+    def _check(self, claims: dict[str, Any]) -> frozenset[str]:
+        """The accepted audiences of ``claims``; TokenError for any defect."""
         now = self.clock()
         if claims.get("iss") != self.issuer:
             raise TokenError("wrong issuer")
         aud = claims.get("aud")
         audiences = aud if isinstance(aud, list) else [aud]
-        if self.audience not in audiences:
+        accepted = frozenset(
+            a for a in audiences if isinstance(a, str) and a in {self.audience, *self.surfaces}
+        )
+        if not accepted:
             raise TokenError("wrong audience")
         exp = claims.get("exp")
         if not isinstance(exp, (int, float)) or exp + LEEWAY_S < now:
@@ -368,3 +381,4 @@ class OidcVerifier:
             raise TokenError("not an access token")
         if not isinstance(claims.get("sub"), str) or not claims["sub"]:
             raise TokenError("no subject")
+        return accepted
