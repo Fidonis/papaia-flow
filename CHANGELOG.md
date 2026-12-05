@@ -10,7 +10,7 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-11-26
+## [0.1.0] - 2026-12-05
 
 The first release of papaia Flow. The add-on bundle of the papaia platform
 (`deploy/papaia-addon/`) is the supported way to run Flow; installation and

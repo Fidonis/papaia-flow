@@ -4,7 +4,7 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-11-26
+## [0.1.0] - 2026-12-05
 
 The first release of the bundle: Flow installed as an add-on of the papaia
 platform, with its own database, egress, providers, metrics and maintenance
