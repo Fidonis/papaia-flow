@@ -114,7 +114,7 @@ services of the license policy, ADR 0019).
 |---|---|---|---|---|
 | `postgres` | 18.7 | PostgreSQL License (server); Debian 13.8 base with GPL and LGPL system programs | add-on (`flow-db`), standalone (`flow-db`) | `postgresql-18` 18.7 (PostgreSQL), 148 Debian packages, `gosu` 1.20.0 (Go) |
 | `prom/prometheus` | 3.16.0 | Apache-2.0 | add-on (`flow-prometheus`) | Prometheus 3.16.0 and 441 Go modules; no OS packages |
-| `alpine/socat` | 1.8.1.3 | GPL-2.0-only WITH OpenSSL-Exception (socat); Alpine 3.25.0 base | add-on (`flow-*-link`, `flow-link-in`, `flow-notice-out`: forwarders between Flow's networks) | `socat` 1.8.1.3, 20 Alpine packages (busybox GPL-2.0-only, musl MIT and others) |
+| `alpine/socat` | 1.8.1.3 | GPL-2.0-only WITH OpenSSL-Exception (socat); Alpine 3.24.4 base | add-on (`flow-*-link`, `flow-link-in`, `flow-notice-out`: forwarders between Flow's networks) | `socat` 1.8.1.3, 20 Alpine packages (busybox GPL-2.0-only, musl MIT and others) |
 | `nginx` | 1.31.10-alpine-slim | BSD-2-Clause (nginx); Alpine 3.24.4 base | standalone (`flow-edge`, `flow-edge-cert`: TLS edge) | `nginx` 1.31.10 without the dynamic modules, 21 Alpine packages |
 | `quay.io/keycloak/keycloak` | 26.8.2 | Apache-2.0 | standalone (bundled identity provider) | Keycloak 26.8.2 with 515 Java libraries (the CycloneDX list names no license for them), OpenJDK 21.0.13 (GPL-2.0-only WITH Classpath-exception-2.0), 44 RPM packages of the base (Red Hat 9.9) |
 
