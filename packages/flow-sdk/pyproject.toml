@@ -15,7 +15,7 @@ classifiers = [
 ]
 dependencies = [
     "cryptography>=46",
-    "httpx>=0.28",
+    "httpx>=0.29.0",
     "starlette>=0.47",
     "uvicorn==0.54.0",  # exact: MTLSProtocol subclasses its H11Protocol
     # The lean contract package: no database driver, no Flow side (B-02).
