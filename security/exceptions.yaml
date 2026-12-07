@@ -76,404 +76,455 @@
 # CVE-2026-107494 and CVE-2026-124709 on linux/amd64 and linux/arm64. The
 # link containers are re-pinned to it and the seven entries of the old
 # digest are deleted.
+#
+# 2026-12-07: the workflow Upstream (run 47770237480) finds every excepted tag
+# at its pinned digest, and the scan of that day on linux/amd64 and
+# linux/arm64 (workflow Nightly, run 47765351058) excepts the same fixable
+# findings; no rebuilt image carries their fix. All 46 entries run a new term
+# as one new submission: added 2026-12-07, ending 2026-12-21, countersigned by
+# the security officer on 2026-12-07.
 vulnerabilities:
   - id: CVE-2026-124851
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: libzstd1
     statement: &zstd >-
       Debian ships the fix (zstd 1.5.7+dfsg-1+deb13u1); postgres:18.7 is not
-      rebuilt with it: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-      is the current digest of the tag and carries zstd 1.5.7+dfsg-1 (checked
-      2026-11-29, linux/amd64 and linux/arm64). flow-db is reachable only by the
-      Flow roles on an internal network. Re-pin and delete the entry when
-      upstream rebuilds with the fix.
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+      rebuilt with it:
+      sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 is
+      the current digest of the tag and carries zstd 1.5.7+dfsg-1 (checked
+      2026-12-07 by workflow Upstream run 47770237480; scan of workflow Nightly
+      run 47765351058 on linux/amd64 and linux/arm64). flow-db is reachable only
+      by the Flow roles on an internal network. Renewal of the entry
+      countersigned on 2026-11-30, ending 2026-12-13: new submission to the
+      security officer on 2026-12-07, countersigned on 2026-12-07. Re-pin and
+      delete the entry when upstream rebuilds with the fix.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2025-61726
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: &gosu >-
       Go standard library inside the helper gosu 1.20.0 (Go 1.24.6) of
       postgres:18.7: Go ships the fixed releases; the tag is not rebuilt with a
-      new gosu: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-      is the current digest of the tag (checked 2026-11-29, linux/amd64 and
+      new gosu:
+      sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 is
+      the current digest of the tag (checked 2026-12-07 by workflow Upstream run
+      47770237480; scan of workflow Nightly run 47765351058 on linux/amd64 and
       linux/arm64). The entrypoint uses gosu once to change from root to the
       postgres user; it opens no connection and parses no input from outside.
-      Re-pin and delete the entry when upstream rebuilds gosu.
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+      Renewal of the entry countersigned on 2026-11-30, ending 2026-12-13: new
+      submission to the security officer on 2026-12-07, countersigned on
+      2026-12-07. Re-pin and delete the entry when upstream rebuilds gosu.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2025-61729
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2025-68121
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-111943
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-25679
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-27145
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-32280
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-32281
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-32283
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-33811
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-33814
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-33818
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-39820
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-39821
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-39822
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-39836
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-42499
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-42504
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-56853
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-56858
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-56859
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-56860
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-56862
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-78667
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-78669
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-97031
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: stdlib
     statement: *gosu
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-124851
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: zstd
     statement: *zstd
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-107494
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: libssl3t64
     statement: &postgres-quic >-
       Debian ships the fix (openssl 3.5.10-1~deb13u1, DSA-6682-1) in
       trixie-security; postgres:18.7 is not rebuilt with it:
-      sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-      is the current digest of the tag and carries libssl3t64, openssl and
-      openssl-provider-legacy 3.5.9-1~deb13u1 (checked 2026-12-04, linux/amd64
-      and linux/arm64). Both findings concern the QUIC implementation of
-      OpenSSL; PostgreSQL uses OpenSSL for TLS over TCP only, and flow-db is
-      reachable only by the Flow roles on an internal network. Re-pin and
-      delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-04
-    expires: 2026-12-18
-    countersignature: signed 2026-12-04
+      sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 is
+      the current digest of the tag and carries libssl3t64, openssl and
+      openssl-provider-legacy 3.5.9-1~deb13u1 (checked 2026-12-07 by workflow
+      Upstream run 47770237480; scan of workflow Nightly run 47765351058 on
+      linux/amd64 and linux/arm64). Both findings concern the QUIC
+      implementation of OpenSSL; PostgreSQL uses OpenSSL for TLS over TCP only,
+      and flow-db is reachable only by the Flow roles on an internal network.
+      Renewal of the entry countersigned on 2026-12-04, ending 2026-12-18: new
+      submission to the security officer on 2026-12-07, countersigned on
+      2026-12-07. Re-pin and delete the entry when upstream rebuilds with the
+      fix.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-107494
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: openssl
     statement: *postgres-quic
-    added: 2026-12-04
-    expires: 2026-12-18
-    countersignature: signed 2026-12-04
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-107494
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: openssl-provider-legacy
     statement: *postgres-quic
-    added: 2026-12-04
-    expires: 2026-12-18
-    countersignature: signed 2026-12-04
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-124709
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: libssl3t64
     statement: *postgres-quic
-    added: 2026-12-04
-    expires: 2026-12-18
-    countersignature: signed 2026-12-04
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-124709
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: openssl
     statement: *postgres-quic
-    added: 2026-12-04
-    expires: 2026-12-18
-    countersignature: signed 2026-12-04
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-124709
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
     package: openssl-provider-legacy
     statement: *postgres-quic
-    added: 2026-12-04
-    expires: 2026-12-18
-    countersignature: signed 2026-12-04
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-78661
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: golang.org/x/net
     statement: &prometheus >-
       golang.org/x/net 0.62.0 carries the fix; prom/prometheus:v3.16.0 is not
-      rebuilt with it: sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
-      is the current digest of the tag (checked 2026-11-29, linux/amd64 and
-      linux/arm64). Prometheus of the add-on bundle scrapes the Flow services on
-      an internal network only. Re-pin and delete the entry when upstream
-      rebuilds or a release with the fix is pinned.
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+      rebuilt with it:
+      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
+      the current digest of the tag (checked 2026-12-07 by workflow Upstream run
+      47770237480; scan of workflow Nightly run 47765351058 on linux/amd64 and
+      linux/arm64). No later release carries the fix (checked 2026-12-07, the
+      tag latest names the same index as v3.16.0). Prometheus of the add-on
+      bundle scrapes the Flow services on an internal network only. Renewal of
+      the entry countersigned on 2026-11-30, ending 2026-12-13: new submission
+      to the security officer on 2026-12-07, countersigned on 2026-12-07. Re-pin
+      and delete the entry when upstream rebuilds or a release with the fix is
+      pinned.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-102554
     image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
     compose: editions/standalone/docker-compose.yml
     package: com.google.guava:guava
     statement: &keycloak >-
       Guava 33.7.2 carries the fix; quay.io/keycloak/keycloak:26.8.2 is not
-      rebuilt with it: sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
-      is the current digest of the tag (checked 2026-11-29, linux/amd64 and
-      linux/arm64); the bundled identity provider of the standalone edition.
-      Re-pin and delete the entry when upstream rebuilds or a release with the
-      fix is pinned.
-    added: 2026-11-29
-    expires: 2026-12-13
-    countersignature: signed 2026-11-30
+      rebuilt with it:
+      sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 is
+      the current digest of the tag (checked 2026-12-07 by workflow Upstream run
+      47770237480; scan of workflow Nightly run 47765351058 on linux/amd64 and
+      linux/arm64). No later release carries the fix (checked 2026-12-07, the
+      tags 26.8 and latest name the same index as 26.8.2). The bundled identity
+      provider of the standalone edition. Renewal of the entry countersigned on
+      2026-11-30, ending 2026-12-13: new submission to the security officer on
+      2026-12-07, countersigned on 2026-12-07. Re-pin and delete the entry when
+      upstream rebuilds or a release with the fix is pinned.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-124709
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: libcrypto3
     statement: &edge-quic >-
       Alpine ships the fix (openssl 3.5.9-r2); nginx:1.31.10-alpine-slim is not
-      rebuilt with it: sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
-      is the current digest of the tag and carries libcrypto3 and libssl3
-      3.5.9-r1 (checked 2026-12-01, linux/amd64 and linux/arm64; no newer
-      1.31 or 1.30 alpine-slim build). The finding is a denial of service of
-      OpenSSL's QUIC server; the edge of the standalone edition listens with
-      TLS over TCP only (edge/nginx.conf, no quic listener). Re-pin and delete
-      the entry when upstream rebuilds with the fix.
-    added: 2026-12-01
-    expires: 2026-12-15
-    countersignature: signed 2026-12-01
+      rebuilt with it:
+      sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc is
+      the current digest of the tag and carries libcrypto3 and libssl3 3.5.9-r1
+      (checked 2026-12-07 by workflow Upstream run 47770237480; scan of workflow
+      Nightly run 47765351058 on linux/amd64 and linux/arm64; no later release
+      carries the fix, checked 2026-12-07: the tags nginx:1.31-alpine-slim and
+      nginx:alpine-slim name the same index). The finding is a denial of service
+      of OpenSSL's QUIC server; the edge of the standalone edition listens with
+      TLS over TCP only (edge/nginx.conf, no quic listener). Renewal of the
+      entry countersigned on 2026-12-01, ending 2026-12-15: new submission to
+      the security officer on 2026-12-07, countersigned on 2026-12-07. Re-pin
+      and delete the entry when upstream rebuilds with the fix.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-124709
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: libssl3
     statement: *edge-quic
-    added: 2026-12-01
-    expires: 2026-12-15
-    countersignature: signed 2026-12-01
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-119373
     image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
     compose: editions/standalone/docker-compose.yml
     package: sqlite-libs
     statement: &keycloak-sqlite >-
-      Red Hat ships the fix (sqlite-libs 3.34.1-12.el9_9); quay.io/keycloak/keycloak:26.8.2
-      is not rebuilt with it: sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
-      is the current digest of the tag (also of 26.8.2-3 and 26.8) and carries
-      sqlite-libs 3.34.1-11.el9_8 (checked 2026-12-01, linux/amd64 and
-      linux/arm64). Keycloak keeps its data in Flow's PostgreSQL and opens no
-      SQLite database; the library comes with the base image's package tools.
-      The bundled identity provider of the standalone edition. Re-pin and
-      delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-01
-    expires: 2026-12-15
-    countersignature: signed 2026-12-01
+      Red Hat ships the fix (sqlite-libs 3.34.1-12.el9_9);
+      quay.io/keycloak/keycloak:26.8.2 is not rebuilt with it:
+      sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 is
+      the current digest of the tag and carries sqlite-libs 3.34.1-11.el9_8
+      (checked 2026-12-07 by workflow Upstream run 47770237480; scan of workflow
+      Nightly run 47765351058 on linux/amd64 and linux/arm64). No later release
+      carries the fix (checked 2026-12-07, the tags 26.8 and latest name the
+      same index as 26.8.2). Keycloak keeps its data in Flow's PostgreSQL and
+      opens no SQLite database; the library comes with the base image's package
+      tools. The bundled identity provider of the standalone edition. Renewal of
+      the entry countersigned on 2026-12-01, ending 2026-12-15: new submission
+      to the security officer on 2026-12-07, countersigned on 2026-12-07. Re-pin
+      and delete the entry when upstream rebuilds with the fix.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-119379
     image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
     compose: editions/standalone/docker-compose.yml
     package: sqlite-libs
     statement: *keycloak-sqlite
-    added: 2026-12-01
-    expires: 2026-12-15
-    countersignature: signed 2026-12-01
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-119586
     image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
     compose: editions/standalone/docker-compose.yml
     package: sqlite-libs
     statement: *keycloak-sqlite
-    added: 2026-12-01
-    expires: 2026-12-15
-    countersignature: signed 2026-12-01
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-107494
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: libcrypto3
     statement: &edge-quic-queue >-
       Alpine ships the fix (openssl 3.5.10-r0); nginx:1.31.10-alpine-slim is not
-      rebuilt with it: sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
-      is the current digest of the tag and carries libcrypto3 and libssl3
-      3.5.9-r1 (checked 2026-12-02, linux/amd64 and linux/arm64; no newer 1.31
-      or 1.30 alpine-slim build). The finding is a denial of service of
-      OpenSSL's QUIC stack (unbounded frame queueing); the edge of the
+      rebuilt with it:
+      sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc is
+      the current digest of the tag and carries libcrypto3 and libssl3 3.5.9-r1
+      (checked 2026-12-07 by workflow Upstream run 47770237480; scan of workflow
+      Nightly run 47765351058 on linux/amd64 and linux/arm64; no later release
+      carries the fix, checked 2026-12-07: the tags nginx:1.31-alpine-slim and
+      nginx:alpine-slim name the same index). The finding is a denial of service
+      of OpenSSL's QUIC stack (unbounded frame queueing); the edge of the
       standalone edition listens with TLS over TCP only (edge/nginx.conf, no
-      quic listener). Re-pin and delete the entry when upstream rebuilds with
-      the fix.
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
+      quic listener). Renewal of the entry countersigned on 2026-12-02, ending
+      2026-12-16: new submission to the security officer on 2026-12-07,
+      countersigned on 2026-12-07. Re-pin and delete the entry when upstream
+      rebuilds with the fix.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-107494
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: libssl3
     statement: *edge-quic-queue
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-140044
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: busybox
     statement: &edge-busybox >-
-      Alpine ships the fix (busybox 1.37.0-r32); nginx:1.31.10-alpine-slim is not
-      rebuilt with it: sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
-      is the current digest of the tag and carries busybox, busybox-binsh and
-      ssl_client 1.37.0-r31 (checked 2026-12-02, linux/amd64 and linux/arm64; no
-      newer 1.31 or 1.30 alpine-slim build). The finding concerns BusyBox's
-      httpd serving an unconfigured document root; the edge of the standalone
-      edition runs nginx alone and starts no httpd. Re-pin and delete the entry
-      when upstream rebuilds with the fix.
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
+      Alpine ships the fix (busybox 1.37.0-r32); nginx:1.31.10-alpine-slim is
+      not rebuilt with it:
+      sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc is
+      the current digest of the tag and carries busybox, busybox-binsh and
+      ssl_client 1.37.0-r31 (checked 2026-12-07 by workflow Upstream run
+      47770237480; scan of workflow Nightly run 47765351058 on linux/amd64 and
+      linux/arm64; no later release carries the fix, checked 2026-12-07: the
+      tags nginx:1.31-alpine-slim and nginx:alpine-slim name the same index).
+      The finding concerns BusyBox's httpd serving an unconfigured document
+      root; the edge of the standalone edition runs nginx alone and starts no
+      httpd. Renewal of the entry countersigned on 2026-12-02, ending
+      2026-12-16: new submission to the security officer on 2026-12-07,
+      countersigned on 2026-12-07. Re-pin and delete the entry when upstream
+      rebuilds with the fix.
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-140044
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: busybox-binsh
     statement: *edge-busybox
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
   - id: CVE-2026-140044
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: ssl_client
     statement: *edge-busybox
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
+    added: 2026-12-07
+    expires: 2026-12-21
+    countersignature: signed 2026-12-07
