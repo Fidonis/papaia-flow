@@ -1371,21 +1371,21 @@ POSTGRES_FIXABLE = frozenset(
         ),
     }
 )
-# The term of the entries: the re-pin of 2026-11-29 kept the term of the
-# earlier digest; the renewal of the same day, after a new scan of both
-# platforms, gave them a new one of 14 days.
-POSTGRES_ADDED = datetime.date(2026, 11, 29)
-POSTGRES_EXPIRES = datetime.date(2026, 12, 13)
-# The security officer countersigned the renewal on 2026-11-30.
-POSTGRES_COUNTERSIGNATURE = "signed 2026-11-30"
+# The term of the entries: the renewal of 2026-12-07, after the upstream check and
+# a new scan of both platforms, gave every entry of the file a new term of
+# 14 days (the renewal of 2026-11-29 ended on 2026-12-13).
+POSTGRES_ADDED = datetime.date(2026, 12, 7)
+POSTGRES_EXPIRES = datetime.date(2026, 12, 21)
+# The security officer countersigned the renewal on 2026-12-07.
+POSTGRES_COUNTERSIGNATURE = "signed 2026-12-07"
 # DSA-6682-1 (CVE-2026-107494, CVE-2026-124709) in the OpenSSL packages of the
-# same digest: a new submission of 2026-12-04 with its own term, countersigned
-# that day.
+# same digest: a new submission of 2026-12-04, renewed with the others on
+# 2026-12-07.
 OPENSSL_PACKAGES = frozenset({"libssl3t64", "openssl", "openssl-provider-legacy"})
 OPENSSL_IDS = frozenset({"CVE-2026-107494", "CVE-2026-124709"})
-OPENSSL_ADDED = datetime.date(2026, 12, 4)
-OPENSSL_EXPIRES = datetime.date(2026, 12, 18)
-OPENSSL_COUNTERSIGNATURE = "signed 2026-12-04"
+OPENSSL_ADDED = datetime.date(2026, 12, 7)
+OPENSSL_EXPIRES = datetime.date(2026, 12, 21)
+OPENSSL_COUNTERSIGNATURE = "signed 2026-12-07"
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
 
@@ -1434,7 +1434,7 @@ def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
         assert entry["countersignature"] == POSTGRES_COUNTERSIGNATURE, entry["id"]
 
 
-def test_the_openssl_entries_are_the_submission_of_2026_12_04() -> None:
+def test_the_openssl_entries_hold_the_renewal_of_2026_12_07() -> None:
     entries = _postgres_entries(openssl=True)
     assert {(e["id"], e["package"]) for e in entries} == {
         (vid, package) for vid in OPENSSL_IDS for package in OPENSSL_PACKAGES

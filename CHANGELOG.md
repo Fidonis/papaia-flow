@@ -18,6 +18,13 @@ file mirrors the published releases.
   3.5.10-r0, which fix CVE-2026-140044, CVE-2026-107494 and CVE-2026-124709
   on linux/amd64 and linux/arm64, so the seven exception entries of the old
   digest are deleted.
+- Exceptions: the 46 entries of the pinned third-party images (postgres:18.7,
+  prom/prometheus:v3.16.0 and, for the standalone edition,
+  quay.io/keycloak/keycloak:26.8.2 and nginx:1.31.10-alpine-slim) are renewed as
+  one new submission, added 2026-12-07 and ending 2026-12-21, countersigned by
+  the security officer on 2026-12-07: the workflow Upstream finds every tag at
+  its pinned digest (run 47770237480), and the scan of both platforms excepts
+  the same fixable findings (workflow Nightly run 47765351058).
 
 ## [0.1.0] - 2026-12-05
 
