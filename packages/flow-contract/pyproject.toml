@@ -14,7 +14,7 @@ classifiers = [
 ]
 dependencies = [
     "asyncpg>=0.30",
-    "cryptography>=46",
+    "cryptography>=51.0.1",
     "httpx>=0.28",
     "jsonschema>=4.25",
     "pyyaml>=6.0.2",
