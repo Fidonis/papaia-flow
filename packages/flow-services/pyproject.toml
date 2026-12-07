@@ -14,7 +14,7 @@ classifiers = [
 ]
 dependencies = [
     "asyncpg>=0.30",
-    "cryptography>=46",
+    "cryptography>=51.0.1",
     "httpx>=0.28",
     "papaia-kit==0.1.0",  # audit writer (ADR 0132), catalog reader (ADR 0136), me-v2 suite, shell and macros (ADR 0148)
     "papaia-connect-client==0.1.0",  # client of the connection registry (ADR 0158)
