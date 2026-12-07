@@ -10,6 +10,15 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Security
+
+- Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
+  its rebuilt digest (`sha256:0e7fa202...6771`, was `sha256:c95c67c1...d5fe`).
+  The rebuilt image carries busybox 1.38.0-r9 and libcrypto3 and libssl3
+  3.5.10-r0, which fix CVE-2026-140044, CVE-2026-107494 and CVE-2026-124709
+  on linux/amd64 and linux/arm64, so the seven exception entries of the old
+  digest are deleted.
+
 ## [0.1.0] - 2026-12-05
 
 The first release of papaia Flow. The add-on bundle of the papaia platform

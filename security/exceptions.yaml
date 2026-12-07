@@ -69,6 +69,13 @@
 # 3.5.10-1~deb13u1 in trixie-security only and the tag still names the
 # pinned digest. Six entries of a new submission, countersigned on
 # 2026-12-04, ending 2026-12-18.
+#
+# 2026-12-07: upstream rebuilt alpine/socat:1.8.1.3 again, now at
+# sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+# with busybox 1.38.0-r9 and openssl 3.5.10-r0, which fix CVE-2026-140044,
+# CVE-2026-107494 and CVE-2026-124709 on linux/amd64 and linux/arm64. The
+# link containers are re-pinned to it and the seven entries of the old
+# digest are deleted.
 vulnerabilities:
   - id: CVE-2026-124851
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -358,28 +365,6 @@ vulnerabilities:
     expires: 2026-12-13
     countersignature: signed 2026-11-30
   - id: CVE-2026-124709
-    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
-    package: libcrypto3
-    statement: &socat-quic >-
-      Alpine ships the fix (openssl 3.5.9-r2); alpine/socat:1.8.1.3 is rebuilt
-      without it: sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe
-      is the current digest of the tag and carries libcrypto3 and libssl3
-      3.5.9-r1 (checked 2026-12-01, linux/amd64 and linux/arm64). The finding is
-      a denial of service of OpenSSL's QUIC server; the link containers only
-      forward TCP and run no QUIC server, and the TLS they carry is spoken end
-      to end by the Flow services. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-01
-    expires: 2026-12-15
-    countersignature: signed 2026-12-01
-  - id: CVE-2026-124709
-    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
-    package: libssl3
-    statement: *socat-quic
-    added: 2026-12-01
-    expires: 2026-12-15
-    countersignature: signed 2026-12-01
-  - id: CVE-2026-124709
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: libcrypto3
@@ -436,28 +421,6 @@ vulnerabilities:
     expires: 2026-12-15
     countersignature: signed 2026-12-01
   - id: CVE-2026-107494
-    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
-    package: libcrypto3
-    statement: &socat-quic-queue >-
-      Alpine ships the fix (openssl 3.5.10-r0); alpine/socat:1.8.1.3 is not
-      rebuilt with it: sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe
-      is the current digest of the tag and carries libcrypto3 and libssl3
-      3.5.9-r1 (checked 2026-12-02, linux/amd64 and linux/arm64). The finding is
-      a denial of service of OpenSSL's QUIC stack (unbounded frame queueing);
-      the link containers only forward TCP and run no QUIC endpoint, and the
-      TLS they carry is spoken end to end by the Flow services. Re-pin and
-      delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
-  - id: CVE-2026-107494
-    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
-    package: libssl3
-    statement: *socat-quic-queue
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
-  - id: CVE-2026-107494
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
     package: libcrypto3
@@ -479,34 +442,6 @@ vulnerabilities:
     compose: editions/standalone/docker-compose.yml
     package: libssl3
     statement: *edge-quic-queue
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
-  - id: CVE-2026-140044
-    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
-    package: busybox
-    statement: &socat-busybox >-
-      Alpine ships the fix (busybox 1.37.0-r32); alpine/socat:1.8.1.3 is not
-      rebuilt with it: sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe
-      is the current digest of the tag and carries busybox, busybox-binsh and
-      ssl_client 1.37.0-r31 (checked 2026-12-02, linux/amd64 and linux/arm64).
-      The finding concerns BusyBox's httpd serving an unconfigured document
-      root; the link containers run socat alone and start no httpd. Re-pin and
-      delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
-  - id: CVE-2026-140044
-    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
-    package: busybox-binsh
-    statement: *socat-busybox
-    added: 2026-12-02
-    expires: 2026-12-16
-    countersignature: signed 2026-12-02
-  - id: CVE-2026-140044
-    image: "alpine/socat:1.8.1.3@sha256:c95c67c1b4860a195bb2ea1351cb8388e1ec1bf4636633ccac7e0d19661ed5fe"
-    package: ssl_client
-    statement: *socat-busybox
     added: 2026-12-02
     expires: 2026-12-16
     countersignature: signed 2026-12-02
