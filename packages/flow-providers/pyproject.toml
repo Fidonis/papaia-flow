@@ -21,7 +21,7 @@ dependencies = [
     "pypdf==7.1.1",  # PDF text of the docs provider; BSD-3-Clause (4.7)
     "asyncpg>=0.30",  # driver of the sql provider; Apache-2.0 (4.7, ADR 0027)
     "pymodbus==3.16.1",  # Modbus TCP of the modbus provider; BSD-3-Clause (4.7, FA-36)
-    "paho-mqtt==2.1.0",  # MQTT of the mqtt provider; EPL-2.0 OR BSD-3-Clause, BSD chosen (4.7, FA-36)
+    "paho-mqtt==2.2.0",  # MQTT of the mqtt provider; EPL-2.0 OR BSD-3-Clause, BSD chosen (4.7, FA-36)
     "cryptography>=46",  # JWS of the webhook profile oidc; as in the contract (ADR 0034)
 ]
 
