@@ -19,7 +19,7 @@ dependencies = [
     "jsonschema>=4.25",
     "pyyaml>=6.0.2",
     "starlette>=0.47",
-    "uvicorn==0.54.0",  # exact: MTLSProtocol subclasses its H11Protocol
+    "uvicorn==0.55.0",  # exact: MTLSProtocol subclasses its H11Protocol
     "papaia-flow-engine",
     "papaia-flow-contract-core",
 ]
