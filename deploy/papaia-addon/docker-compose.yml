@@ -328,9 +328,9 @@ services:
       FLOW_PSEUDONYM_KEY: /run/flow/pseudonym.key
       FLOW_SECRET_KEYS: /run/flow/secret-keys
       FLOW_SECRET_ACTIVE_KID: ${PAPAIA_FLOW_SECRET_ACTIVE_KID:-k1}
-      # Signing secrets of add-on events, rendered by papaia-ctl
-      # (events.receive.secrets_env, ADR 0184); empty without a sender.
-      FLOW_EVENT_SECRETS: ${FLOW_EVENT_SECRETS:-}
+      # Signing secrets of add-on events (ADR 0184): flow-pki-init writes
+      # FLOW_EVENT_SECRETS of the .env there; missing without a sender.
+      FLOW_EVENT_SECRETS_FILE: /run/flow/event-secrets
       FLOW_SIEM_EXPORT: /var/lib/flow/siem/governance.jsonl
       # SIEM export (OP-73, ADR 0082): off without a target. It leaves through
       # the channel of flow-egress on flow-siem-out, which lists only the

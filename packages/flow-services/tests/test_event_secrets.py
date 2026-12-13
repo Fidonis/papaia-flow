@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import os
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -78,7 +81,7 @@ def test_a_provisioned_secret_replaces_the_stored_one() -> None:
         None,  # type: ignore[arg-type]
         None,  # type: ignore[arg-type]
         _NoStore(),  # type: ignore[arg-type]
-        provisioned=found,
+        provisioned=lambda: found,
         clock=lambda: now[0],
     )
     assert asyncio.run(registry.signing_secrets("paperless-documents")) == (b"b" * 32, b"a" * 32)
@@ -88,6 +91,40 @@ def test_a_provisioned_secret_replaces_the_stored_one() -> None:
 
 def test_a_link_the_core_does_not_provision_keeps_the_stored_secret() -> None:
     found, _ = event_secrets.parse(f"paperless-documents:{A}")
-    registry = links.Links(None, None, None, provisioned=found)  # type: ignore[arg-type]
+    registry = links.Links(None, None, None, provisioned=lambda: found)  # type: ignore[arg-type]
     # Without a store: no stored secret, as before.
     assert asyncio.run(registry.signing_secrets("crm")) == ()
+
+
+def _write(path: Path, value: str) -> None:
+    # As flow-pki-init does: a new file moved in place.
+    new = path.with_name(path.name + ".new")
+    new.write_bytes(value.encode("ascii"))
+    new.chmod(0o600)
+    os.replace(new, path)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")
+def test_the_file_is_read_again_when_a_start_writes_it_anew(tmp_path: Path) -> None:
+    path = tmp_path / "event-secrets"
+    read = event_secrets.SecretsFile(path)
+    assert read() == {}
+    _write(path, f"paperless-documents:{A}")
+    assert read()["paperless-documents"].current == b"a" * 32
+    _write(path, f"paperless-documents:{B}:{A}:{UNTIL}")
+    assert read()["paperless-documents"].previous == b"a" * 32
+    path.unlink()
+    assert read() == {}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes and links")
+def test_a_link_or_a_file_others_may_write_is_refused(tmp_path: Path) -> None:
+    target = tmp_path / "elsewhere"
+    _write(target, f"paperless-documents:{A}")
+    path = tmp_path / "event-secrets"
+    path.symlink_to(target)
+    assert event_secrets.SecretsFile(path)() == {}
+    path.unlink()
+    _write(path, f"paperless-documents:{A}")
+    path.chmod(0o620)
+    assert event_secrets.SecretsFile(path)() == {}

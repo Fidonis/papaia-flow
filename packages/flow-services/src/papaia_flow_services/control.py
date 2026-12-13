@@ -850,9 +850,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     servers = [server]
     deployments = Deployments(pool)
     # Links of add-ons (ADR 0115): one registry for commands, files and claims.
-    provisioned, problems = event_secrets.parse(env.get(event_secrets.VARIABLE, ""))
-    for problem in problems:
-        log.warning("event secrets: %s", problem)
+    secrets_file = env.get(event_secrets.FILE_VARIABLE, "")
     link_registry = links.Links(
         pool,
         registry,
@@ -860,7 +858,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         links.endpoints_from(env.get("FLOW_LINK_BRIDGES", "")),
         strict=security_profile.profile_of(env) == security_profile.KRITIS,
         install=link_install.policy_from(env),
-        provisioned=provisioned,
+        provisioned=event_secrets.SecretsFile(Path(secrets_file)) if secrets_file else dict,
     )
     protocol.link_refusal = link_registry.refusal
     # A read of a test run is refused like a run step of the link (ADR 0115).

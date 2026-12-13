@@ -42,12 +42,17 @@ offers its modules only while Flow is installed.
    `/links/{entry_slug}/events` (the sender appends the event) and
    `secrets_env: FLOW_EVENT_SECRETS`: one variable with every secret, since
    a Compose service gets only the variables it names.
-2. **flow-control reads `FLOW_EVENT_SECRETS`** at start (`event_secrets`).
-   For a link named there it checks signatures against that secret and,
-   until the window ends, the one before it; the secret `flow link secret`
-   stores for that link no longer counts. Links the core does not provision
-   keep the stored secret. A malformed item is left out with a warning that
-   names its position and link, never its value.
+2. **flow-control reads the secrets from a file.** As every other secret of
+   the add-on (FLO-53-A1), `FLOW_EVENT_SECRETS` is no environment value:
+   flow-pki-init writes it from the `.env` into
+   `/run/flow/event-secrets` of flow-control (0400, replaced on every start)
+   and flow-control reads the file again whenever it changes
+   (`event_secrets.SecretsFile`; a link or a file others may write is
+   refused). For a link named there it checks signatures against that secret
+   and, until the window ends, the one before it; the secret
+   `flow link secret` stores for that link no longer counts. Links the core
+   does not provision keep the stored secret. A malformed item is left out
+   with a warning that names its position and link, never its value.
 3. **`flow-link-in` joins `flow-modules`** besides its own networks, so a
    sender that docks onto Flow's module network reaches it. The relay holds
    no key and forwards bytes only; flow-ingress refuses every unsigned or
@@ -59,8 +64,9 @@ offers its modules only while Flow is installed.
 - Installing the Paperless add-on with the profile `events` next to Flow
   needs no secret and no address by hand; the link is proposed and approved
   as before.
-- A rotated secret reaches flow-control at its next start: start Flow first,
-  then the sender, as `papaia-ctl events rotate` prints.
+- A rotated secret reaches flow-control when the add-on starts again
+  (flow-pki-init writes the file): start Flow first, then the sender, as
+  `papaia-ctl events rotate` prints.
 - Under `kritis` the core requires TLS between modules; the relay has no
   certificate, so the core provisions no delivery and names it in
   `papaia-ctl events list`. TLS on the receiver is an open point.

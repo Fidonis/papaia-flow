@@ -600,7 +600,7 @@ class Links:
     four_eyes: Callable[[], bool] | None = None
     # Signing secrets the platform core provisions, by link (ADR 0184); they
     # replace the stored ones of those links.
-    provisioned: Mapping[str, event_secrets.Provisioned] = field(default_factory=dict)
+    provisioned: Callable[[], Mapping[str, event_secrets.Provisioned]] = dict
     clock: Callable[[], float] = time.time
     _invalid: dict[str, str] = field(default_factory=dict)
     _shadowed: set[str] = field(default_factory=set)
@@ -1248,7 +1248,7 @@ class Links:
         """The signing secret of ``addon`` and the one before it. A secret the
         platform core provisions for the link replaces the stored one; its
         predecessor counts until the rotation window ends (ADR 0184)."""
-        provisioned = self.provisioned.get(addon)
+        provisioned = self.provisioned().get(addon)
         if provisioned is not None:
             return provisioned.secrets(self.clock())
         if self.secrets is None:

@@ -223,8 +223,15 @@ def test_flow_receives_the_events_of_add_ons_at_its_relay() -> None:
     assert receive["secrets_env"] == "FLOW_EVENT_SECRETS"
     relay = COMPOSE["services"]["flow-link-in"]
     assert "flow-modules" in relay["networks"]
+    # Never an environment value (FLO-53-A1): flow-pki-init writes the file.
     control = COMPOSE["services"]["flow-control"]["environment"]
-    assert control["FLOW_EVENT_SECRETS"] == "${FLOW_EVENT_SECRETS:-}"
+    assert control["FLOW_EVENT_SECRETS_FILE"] == "/run/flow/event-secrets"
+    assert "${FLOW_EVENT_SECRETS" not in (ADDON / "docker-compose.yml").read_text()
+    pki_init = (ADDON / "integration" / "papaia-flow" / "pki-init.sh").read_text()
+    assert (
+        'put_secret FLOW_EVENT_SECRETS "$PKI/control/event-secrets" 10001:10001 optional\n'
+        in pki_init
+    )
 
 
 def test_no_generation_is_left_undecided() -> None:

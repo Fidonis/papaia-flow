@@ -200,8 +200,10 @@ add-on that declares `events.send` gets the address
 `http://flow-link-in:8446/links/<link>/events` and a secret, and papaia-ctl
 writes every secret of Flow into `FLOW_EVENT_SECRETS` of Flow's bundle,
 `<link>:<secret>` per link and, while a rotation window is open,
-`<link>:<secret>:<previous>:<not after>`. flow-control reads it at start;
-for such a link the stored secret no longer counts. `papaia-ctl events
+`<link>:<secret>:<previous>:<not after>`. flow-pki-init writes it into
+`/run/flow/event-secrets` of flow-control at every start, and flow-control
+reads the file again when it changes; for such a link the stored secret no
+longer counts. `papaia-ctl events
 list` shows the deliveries; `papaia-ctl events rotate --entry=<entry>
 --consumer=papaia-flow` gives a new secret (start Flow first, then the
 sender). The relay joins the network `flow-modules` too, which senders dock
