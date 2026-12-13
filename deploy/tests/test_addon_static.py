@@ -82,12 +82,15 @@ def test_only_api_and_link_share_the_app_network() -> None:
     # flow-model-link is the worker's only way to the model gateway (FL-32),
     # flow-prefs-link flow-control's only way to prefs (FL-25) and
     # flow-audit-link its only way to papaia-audit (ADR 0132).
+    # flow-module-relay is the address of flow.runs for the core's own
+    # services, the personal area and doctor's probe (ADR 0184).
     assert shared == {
         "flow-api",
         "flow-audit-link",
         "flow-idp-link",
         "flow-link-in",
         "flow-model-link",
+        "flow-module-relay",
         "flow-notice-out",
         "flow-prefs-link",
     }
@@ -268,9 +271,10 @@ def test_idp_setup_needs_no_resources_of_the_dev_stack() -> None:
 
 def test_reverse_proxy_exposes_api_and_mcp_only() -> None:
     # The core's proxy forwards the whole host; the way in of flow-api passes
-    # only these paths (papaia_flow_services.edge), everything else is 404.
+    # only these paths (papaia_flow_services.edge), everything else is 404;
+    # /healthz is the liveness of the kit form for the core's doctor (ADR 0184).
     assert edge.PREFIXES == ("/api/", "/mcp/")
-    assert frozenset({"/.well-known/security.txt"}) == edge.EXACT
+    assert frozenset({"/.well-known/security.txt", "/healthz"}) == edge.EXACT
     (route,) = MANIFEST["integration"]["nginx"]
     assert route["service"] == "flow-api"
     assert str(route["port"]) == SERVICES["flow-api"]["environment"][edge.PORT_ENV]
@@ -322,12 +326,15 @@ def test_every_flow_process_takes_the_platform_security_profile() -> None:
 
 
 def test_other_modules_reach_flow_api_only_through_the_relay() -> None:
-    # ADR 0127, FLOW-P01: one relay on the module network, alias papaia-flow-api.
+    # ADR 0127, FLOW-P01: one relay on the module network, alias papaia-flow-api;
+    # on the app network as well, under the same alias, for the core's own
+    # services (me-web, doctor's probe; ADR 0184).
     relay = SERVICES["flow-module-relay"]
     assert "profiles" not in relay  # runs whenever Flow runs (ADR 0173)
     assert relay["command"] == ["flow-module-relay"]
-    assert _networks("flow-module-relay") == {"flow-relay", "flow-modules"}
+    assert _networks("flow-module-relay") == {"app", "flow-relay", "flow-modules"}
     assert relay["networks"]["flow-modules"]["aliases"] == ["papaia-flow-api"]
+    assert relay["networks"]["app"]["aliases"] == ["papaia-flow-api"]
     members = {n for n in SERVICES if "flow-modules" in _networks(n)}
     assert members == {"flow-module-relay"}
     assert {n for n in SERVICES if "flow-relay" in _networks(n)} == {

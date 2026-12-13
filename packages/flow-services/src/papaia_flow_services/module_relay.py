@@ -6,8 +6,11 @@ audience ``flow`` and calls the relay, the only member of the shared module
 network that reaches flow-api. The relay forwards exactly the routes of
 :data:`papaia_flow_services.relay_routes.ROUTES` (published as
 ``contract/relay-routes.yaml``, FL-22) and answers every other path with
-``404``: no other API route, no MCP surface, no probe, no metrics and no
-command listener of flow-control are reachable through it.
+``404``: no other API route, no MCP surface, no probe of flow-api, no
+metrics and no command listener of flow-control are reachable through it.
+``GET /healthz`` is answered by the relay itself, in the platform kit's form
+``healthz.v1`` (``{"status": "ok"}``), for the core's ``doctor``, which asks
+it at the address of the catalog entry ``flow.runs`` (ADR 0184).
 
 Before forwarding it refuses what flow-api would refuse anyway, so a module
 learns nothing else: a request without a bearer token that reads as a JWT
@@ -27,9 +30,16 @@ pass.
 
 Environment: ``FLOW_RELAY_PORT`` (default 8080), ``FLOW_RELAY_UPSTREAM``
 (https base of flow-api), ``FLOW_RELAY_UPSTREAM_CA`` (CA of its certificate),
-optional ``FLOW_RELAY_CERT``/``FLOW_RELAY_KEY`` (TLS of the listener, from
-the suite PKI when ``PAPAIA_PKI_DIR`` is set, ADR 0128; the profile
-``kritis`` refuses the relay without them).
+optional ``FLOW_RELAY_CERT``/``FLOW_RELAY_KEY`` (the server certificate of
+the suite PKI, ADR 0128).
+
+Transport (ADR 0184): the listener speaks what the platform catalog names
+for ``flow.runs``. The core hands the suite PKI to every add-on in every
+profile, but writes the address as ``http`` in ``standard`` and as
+``https`` under ``kritis`` only. The relay therefore serves plain HTTP in
+``standard``, also with a certificate handed over, and TLS under ``kritis``,
+where the profile refuses it without one (:func:`listener_tls`), as the way
+in of flow-api does.
 """
 
 from __future__ import annotations
@@ -60,6 +70,7 @@ log = logging.getLogger("papaia.flow.relay")
 MAX_BODY = 1024 * 1024
 TIMEOUT_S = 30.0
 DEFAULT_PORT = 8080
+HEALTHZ = "/healthz"
 TOKEN_MAX = 16 * 1024
 # Request headers a call of another module needs; everything else stays out.
 PASSED_REQUEST = (
@@ -82,6 +93,23 @@ def _problem(status: int, code: str, detail: str) -> JSONResponse:
         media_type="application/problem+json",
         headers=headers,
     )
+
+
+def listener_tls(env: Mapping[str, str]) -> tuple[str | None, str | None]:
+    """Certificate and key of the listener: only under ``kritis``; in
+    ``standard`` the catalog names the relay with ``http``. Set together or
+    not at all; a wrong setting stops the start (ValueError)."""
+    cert = env.get("FLOW_RELAY_CERT", "").strip() or None
+    key = env.get("FLOW_RELAY_KEY", "").strip() or None
+    if (cert is None) != (key is None):
+        raise ValueError("FLOW_RELAY_CERT and FLOW_RELAY_KEY are set together or not at all")
+    try:
+        profile = security_profile.profile_of(env)
+    except security_profile.ProfileError as exc:
+        raise ValueError(str(exc)) from exc
+    if profile != security_profile.KRITIS:
+        return None, None
+    return cert, key
 
 
 def _not_here() -> JSONResponse:
@@ -172,10 +200,17 @@ class ModuleRelay:
         async def fallback(_request: Request, _exc: Exception) -> Response:
             return _not_here()
 
+        async def healthz(_request: Request) -> Response:
+            # The relay's own liveness; never forwarded, names nothing.
+            return JSONResponse({"status": "ok"}, headers={"cache-control": "no-store"})
+
         # Fixed paths before templated ones (/me/tasks/summary before /tasks/{task}).
         ordered = sorted(relay_routes.ROUTES, key=lambda r: "{" in r.path)
         return Starlette(
-            routes=[Route(r.full_path, self._endpoint(r), methods=[r.method]) for r in ordered],
+            routes=[
+                Route(HEALTHZ, healthz, methods=["GET"]),
+                *(Route(r.full_path, self._endpoint(r), methods=[r.method]) for r in ordered),
+            ],
             exception_handlers={404: fallback, 405: fallback},
         )
 
@@ -190,16 +225,15 @@ def upstream_client(env: Mapping[str, str]) -> httpx.AsyncClient:
 async def serve(env: Mapping[str, str]) -> None:  # pragma: no cover - process entry point
     async with upstream_client(env) as http:
         relay = ModuleRelay(env["FLOW_RELAY_UPSTREAM"], http)
-        cert = env.get("FLOW_RELAY_CERT", "").strip()
-        key = env.get("FLOW_RELAY_KEY", "").strip()
+        cert, key = listener_tls(env)
         config = uvicorn.Config(
             relay.app(),
             host=env.get("FLOW_LISTEN_HOST", "0.0.0.0"),  # noqa: S104 - see compose
             port=int(env.get("FLOW_RELAY_PORT", "") or DEFAULT_PORT),
             lifespan="off",
             log_level="warning",
-            ssl_certfile=cert or None,
-            ssl_keyfile=key or None,
+            ssl_certfile=cert,
+            ssl_keyfile=key,
         )
         server = uvicorn.Server(config)
 

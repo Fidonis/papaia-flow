@@ -4,6 +4,20 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+### Fixed
+
+- `flow.me` names flow-api's way in (`flow-api:8080`, no scheme) instead of
+  the main listener 8444 with Flow's own CA, so the personal area can call
+  it: plain HTTP in `standard`, TLS of the suite PKI under `kritis` (#25,
+  ADR 0184). `flow-pki-init` no longer mounts
+  `$PAPAIA_CONFIG_DIR/personal-settings/module-ca` and writes no trust
+  bundle there.
+- `flow-module-relay` joins the app network as well (alias
+  `papaia-flow-api`), so `me-web` and the probe of `papaia-ctl doctor`
+  resolve the address of `flow.runs`; it listens with TLS under `kritis`
+  only and answers `/healthz` in the kit form. The way in of flow-api passes
+  `/healthz` (#24, ADR 0184).
+
 ## [0.1.0] - 2026-12-05
 
 The first release of the bundle: Flow installed as an add-on of the papaia

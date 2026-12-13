@@ -21,7 +21,7 @@ PostgreSQL.
 
 | Network | Members | Why |
 |---|---|---|
-| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core |
+| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-module-relay (alias `papaia-flow-api`), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0184) |
 | `flow-model` (internal) | flow-worker, flow-model-link (alias `litellm`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
@@ -31,7 +31,7 @@ PostgreSQL.
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
 | `flow-siem-out` (internal, isolated gateway, `<base>.50.0/24`) | flow-control, flow-egress (`<base>.50.10`) | the SIEM export, through the channel `siem` of flow-egress only (ADR 0098) |
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
-| `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`), Flow's only member; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio | other modules start runs as the person (ADR 0127, ADR 0173) |
+| `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`), Flow's only member; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio | other add-ons start runs as the person (ADR 0127, ADR 0173) |
 | `flow-relay` (internal) | flow-api, flow-module-relay | the relay reaches flow-api only |
 
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16
@@ -72,7 +72,13 @@ papaia Studio apps start workflows and send signals as the signed-in person
    [`security/azp-allowlist.json`](../../security/azp-allowlist.json):
    a request without a person token answers `401`, a client not named for
    the route or a service account `403`. The same rule holds for every module.
-   Under `kritis` it needs `FLOW_RELAY_CERT`/`FLOW_RELAY_KEY` (TLS).
+   `GET /healthz` is answered by the relay itself in the kit form
+   (`{"status": "ok"}`). The relay also joins Flow's app network under the
+   same alias, where the core's own services reach it: the task list of the
+   personal area (`me-web`) and the probe of `papaia-ctl doctor` (ADR 0184).
+   It speaks what the catalog names: plain HTTP in `standard`, also with the
+   suite PKI set, and TLS under `kritis`, where it needs
+   `FLOW_RELAY_CERT`/`FLOW_RELAY_KEY`.
 2. Realm: the gateway client exchanges the person's token for the audience
    `flow` with the scope `aud-flow`, assigned by the platform's realm sync
    from a confirmed pairing (Flow's setup changes no foreign client, ADR
@@ -198,8 +204,10 @@ core's `pki` component, an enterprise CA or your own tooling writes
 `<PAPAIA_PKI_DIR>/papaia-flow/<service>/` for the services requested under
 `pki:` in `papaia-app.yaml`. Then flow-db speaks TLS 1.3 and refuses network
 connections without TLS, flow-control, flow-api and flow-ingress connect with
-`verify-full`, and the relay for other modules listens on
-`https://papaia-flow-api:8080` (consumers verify it with `ca-bundle.crt`).
+`verify-full`. Under `kritis` the relay for other modules listens on
+`https://papaia-flow-api:8080` and flow-api's way in on `https://flow-api:8080`
+(consumers verify both with `ca-bundle.crt`); in `standard` both speak plain
+HTTP, as the platform catalog names them (ADR 0184).
 flow-db, flow-api and the relay request a server certificate; flow-control
 and flow-ingress, which need only `ca.crt`, request a client certificate they
 never present, because the core writes a directory only for a server or a
@@ -374,8 +382,8 @@ flow-api opens a second listener for the core's proxy on port 8080
 (`FLOW_API_EDGE_PORT`, network app). It passes the console (its pages under
 `/`, the kit's files under `/_kit/` among them, the sign-in under `/auth/`
 and the bundle under `/assets/`), `/api/`, `/mcp/` and
-`/.well-known/security.txt`. The probes and the metrics (`/healthz`,
-`/readyz`, `/metrics`), every other `/.well-known/` address and every path
+`/.well-known/security.txt` and `/healthz`. Readiness and the metrics
+(`/readyz`, `/metrics`), every other `/.well-known/` address and every path
 with a dot or an empty segment answer `404` (`FLOW-EDGE-NOT-SERVED`), and
 websockets are closed. `/auth/` is limited to 10 requests per second per
 client address with a burst of 20 (`429` `FLOW-API-RATE-LIMITED` with
@@ -396,6 +404,11 @@ it presents the server certificate of flow-api from the PKI, and flow-api
 refuses to start without it. The host answers there only once the core
 forwards with TLS to add-on interfaces (betrieb K-03). The main listener on
 8444 keeps Flow's own certificate.
+
+The same listener is the address of the catalog entries `flow.use` and
+`flow.me` (ADR 0184), and it passes `/healthz` (liveness in the kit form
+`{"status": "ok"}`, no detail) for the probe of `papaia-ctl doctor`;
+`/readyz` and `/metrics` stay closed.
 
 ### Console
 
@@ -700,8 +713,14 @@ ingress).
 ## Personal area
 
 The personal area of the platform (`me-web`) reaches Flow over the entry
-`flow.me` of `exposes` (kind `me`): flow-api on port 8444 over TLS, base
-`/api/v1/me/settings`, a token for the audience `flow` of a person only.
+`flow.me` of `exposes` (kind `me`): flow-api's way in on port 8080, base
+`/api/v1/me/settings`, a token for the audience `papaia-flow-me` of a person
+only (ADR 0183, ADR 0184). The entry names no scheme: the catalog gives
+`http://flow-api:8080` in `standard` and `https://flow-api:8080` under
+`kritis`, where the way in presents the certificate of the suite PKI and
+`me-web` checks it against the platform CA. The bundle writes nothing into
+the folder `personal-settings/` of the core. The task list of the person
+comes over `flow.runs` from the relay on the app network.
 The declaration `personal_settings:` follows version 2 of the contract
 (ADR 0142): the groups `notifications`, `deputies` (role `delegation`) and
 `workflows` ("Abläufe": start page greeting and default folder, ADR 0175),
@@ -728,11 +747,12 @@ instance:
 
 ```sh
 uv run --locked papaia-kit conformance me-v2 deploy/papaia-addon/papaia-app.yaml \
-  --url https://<flow-api>:8444/api/v1/me/settings --issuer <kit test issuer> \
+  --url http://<flow-api>:8080/api/v1/me/settings --issuer <kit test issuer> \
   --audience papaia-flow-me --role flow-user --subject <person id>
 ```
 
-Run it against a test instance only: it writes one settings write that keeps
+Under `kritis` the address is `https://<flow-api>:8080/...`, as the catalog
+names it. Run it against a test instance only: it writes one settings write that keeps
 the values and deletes the notifications of the test person.
 
 ## Platform halt

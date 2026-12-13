@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 from papaia_flow_services import relay_routes, security_profile
-from papaia_flow_services.module_relay import MAX_BODY, ModuleRelay
+from papaia_flow_services.module_relay import MAX_BODY, ModuleRelay, listener_tls
 from papaia_flow_services.relay_routes import ASSISTANT, ME, STUDIO
 
 UPSTREAM = "https://flow-api:8444"
@@ -124,7 +124,8 @@ async def test_flow_apis_refusal_passes_unchanged() -> None:
     [
         ("GET", "/metrics"),
         ("GET", "/readyz"),
-        ("GET", "/healthz"),
+        ("POST", "/healthz"),
+        ("GET", "/healthz/x"),
         ("POST", "/mcp/use"),
         ("GET", "/api/v1/runs"),
         ("DELETE", "/api/v1/runs/12"),
@@ -170,6 +171,46 @@ async def test_an_unreachable_flow_api_is_unavailable() -> None:
         async with httpx.AsyncClient(transport=transport, base_url="http://relay") as client:
             answer = await client.post("/api/v1/runs", json={"workflow": "x"}, headers=bearer())
     assert answer.status_code == 503  # noqa: PLR2004
+
+
+@_sync
+async def test_healthz_is_answered_by_the_relay_in_the_kit_form() -> None:
+    # The core's doctor asks /healthz at the catalog address of flow.runs
+    # (ADR 0184): healthz.v1, no token needed, nothing forwarded.
+    answer, upstream = await _call("GET", "/healthz")
+    assert answer.status_code == 200  # noqa: PLR2004
+    assert answer.json() == {"status": "ok"}
+    assert answer.headers["cache-control"] == "no-store"
+    assert upstream.seen == []
+
+
+TLS_PAIR = {"FLOW_RELAY_CERT": "/tls/tls.crt", "FLOW_RELAY_KEY": "/tls/tls.key"}
+
+
+@pytest.mark.parametrize("profile", ["", "standard"])
+def test_standard_serves_plain_http_even_with_the_suite_pki(profile: str) -> None:
+    # The catalog names flow.runs with http in standard; the core hands the
+    # suite PKI over in every profile (ADR 0184).
+    assert listener_tls({"FLOW_SECURITY_PROFILE": profile, **TLS_PAIR}) == (None, None)
+    assert listener_tls({"FLOW_SECURITY_PROFILE": profile}) == (None, None)
+
+
+def test_kritis_serves_the_certificate_of_the_suite_pki() -> None:
+    env = {"FLOW_SECURITY_PROFILE": "kritis", **TLS_PAIR}
+    assert listener_tls(env) == ("/tls/tls.crt", "/tls/tls.key")
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"FLOW_RELAY_CERT": "/tls/tls.crt"},
+        {"FLOW_RELAY_KEY": "/tls/tls.key"},
+        {"FLOW_SECURITY_PROFILE": "lax", **TLS_PAIR},
+    ],
+)
+def test_a_wrong_listener_setting_stops_the_start(env: dict[str, str]) -> None:
+    with pytest.raises(ValueError, match="FLOW_RELAY_CERT|FLOW_SECURITY_PROFILE"):
+        listener_tls(env)
 
 
 def test_kritis_refuses_a_relay_without_tls() -> None:

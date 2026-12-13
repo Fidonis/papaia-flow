@@ -10,6 +10,22 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- The personal area of the platform reaches Flow (#25, ADR 0184): the
+  catalog entry `flow.me` names flow-api's way in on port 8080 without a
+  scheme, so the core gives `http` in `standard` and `https` under `kritis`,
+  where the way in presents the certificate of the suite PKI that `me-web`
+  checks against the platform CA. The main listener 8444 with Flow's own CA
+  is no catalog address any more, and `flow-pki-init` no longer writes a
+  trust bundle into the core's folder `personal-settings/module-ca`.
+- `papaia-ctl doctor` and the task list of the personal area reach Flow's
+  catalog entries (#24, ADR 0184): `flow-module-relay` also joins Flow's app
+  network under its alias `papaia-flow-api`, speaks plain HTTP in
+  `standard` (TLS under `kritis` only, as the catalog names it) and answers
+  `GET /healthz` in the kit form `healthz.v1`; the way in of flow-api passes
+  `/healthz` (`/readyz` and `/metrics` stay closed).
+
 ### Security
 
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at

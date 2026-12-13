@@ -74,8 +74,9 @@ networks:
   # tokens (reached by flow-control only through the link container);
   # librechat uses the MCP surface "use" with the person's own token (audience
   # papaia-flow-use); me-web, the personal settings area, calls the settings
-  # routes of flow-api with a token for the audience papaia-flow-me only
-  # (ADR 0124, ADR 0183).
+  # routes of flow-api on its way in with a token for the audience
+  # papaia-flow-me only (ADR 0124, ADR 0183) and the task list of the person
+  # at the relay flow-module-relay, which joins this network (ADR 0184).
   # litellm is the model gateway; only the link flow-model-link reaches it
   # from Flow's network, for flow-worker (FL-32).
   # prefs is the preference store of the core (generation 8, W-16): the link
@@ -114,8 +115,9 @@ pki:
     - name: flow-control
       uid: 10001
       client: true
-    # flow-api presents its server certificate on the way in from the core's
-    # proxy (FLOW_API_EDGE_PORT); the main listener keeps Flow's own CA.
+    # flow-api presents its server certificate under kritis on the way in from
+    # the core's proxy (FLOW_API_EDGE_PORT), also the address of flow.use and
+    # flow.me; the main listener keeps Flow's own CA.
     - name: flow-api
       uid: 10001
       server: {dns: [flow-api]}
@@ -124,6 +126,8 @@ pki:
     - name: flow-ingress
       uid: 10001
       client: true
+    # The relay presents its certificate under kritis, under the alias it has
+    # on the module network and the app network (ADR 0184).
     - name: flow-module-relay
       uid: 10001
       server: {dns: [papaia-flow-api]}
@@ -334,11 +338,14 @@ env_prompts:
 # send signals and read the tasks of the signed-in person with a token
 # exchanged for the audience flow. The address is the relay flow-module-relay
 # (ADR 0127, ADR 0173), never flow-api itself; it runs whenever Flow runs. The
-# core derives the network of flow.runs from address.service: the named,
+# core derives the network other add-ons join from address.service: the named,
 # internal network ${PAPAIA_PROJECT:-papaia}-papaia-flow-modules, the only one
 # the relay shares with other modules; a module joins it with
-# networks.join_addons[].network. Method, path and body of each operation are
-# those of flow-api; flow-api checks the rights of the person on every call.
+# networks.join_addons[].network. The core's own services (the personal area,
+# me-web, and doctor's probe) reach the relay on the app network, which it
+# joins under the same alias (ADR 0184). Method, path and body of each
+# operation are those of flow-api; flow-api checks the rights of the person
+# on every call. Every address of an entry answers /healthz in the kit form.
 exposes:
   # Flow in the module list of the platform and in the manager (FLO-49,
   # PLT-31): name, description, version and the roles the realm sync creates.
@@ -684,11 +691,16 @@ exposes:
   # calls flow-api with a token for the audience papaia-flow-me, for persons
   # only (pairing papaia-me -> papaia-flow-me). flow-api accepts it on the
   # routes of the personal area only (ADR 0183); Flow's console calls the same
-  # routes with its own token for flow.
+  # routes with its own token for flow. The address is flow-api's way in on
+  # the app network (FLOW_API_EDGE_PORT, ADR 0184), as for flow.use: no
+  # scheme, so the catalog names it with http in standard and the core writes
+  # https under kritis, where the way in presents the certificate of the
+  # suite PKI that me-web checks against the platform CA. The main listener
+  # 8444 keeps Flow's own CA, which the area does not trust.
   - id: flow.me
     kind: me
     title: {de: "Abläufe in Mein Bereich", en: "Workflows in my area"}
-    address: {service: flow-api, port: 8444, scheme: https, path: /api/v1/me/settings}
+    address: {service: flow-api, port: 8080, path: /api/v1/me/settings}
     audience: papaia-flow-me
     identity: [person]
 

@@ -186,13 +186,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      # The public trust bundle of flow-api for the personal settings area of
-      # the core (ADR 0124); certificates only, never a key.
-      - type: bind
-        source: ${PAPAIA_CONFIG_DIR:?set in .env}/personal-settings/module-ca
-        target: /module-ca
-        bind:
-          create_host_path: true
       # The public key of flow-console for the core's realm sync (manifest
       # client_keys, ADR 0147); the private key stays in flow-api's directory.
       - type: bind
@@ -576,9 +569,10 @@ services:
       # The own directory of the suite PKI (ADR 0128); empty without it.
       FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
       FLOW_API_PORT: "8444"
-      # The way in from the core's proxy (integration.nginx, generation 12):
-      # the console, the API, the MCP surfaces and security.txt; /auth/ with a
-      # rate limit per client address. Plain HTTP in standard (the
+      # The way in from the core's proxy (integration.nginx, generation 12)
+      # and the address of flow.use and flow.me in the catalog (ADR 0184):
+      # the console, the API, the MCP surfaces, security.txt and /healthz;
+      # /auth/ with a rate limit per client address. Plain HTTP in standard (the
       # core's proxy forwards add-on ingress with HTTP); TLS of the suite PKI
       # under kritis only, refused without it there (betrieb K-03).
       FLOW_API_EDGE_PORT: "8080"
@@ -658,7 +652,8 @@ services:
       - *config-dir
       - *platform-dir
       - *local-ca
-    # app: the reverse proxy, Keycloak (keys) and LibreChat (MCP surface "use");
+    # app: the reverse proxy, Keycloak (keys), LibreChat (MCP surface "use")
+    # and the personal area (me-web, flow.me);
     # flow-relay: the relay for other modules only (ADR 0127).
     networks: [app, flow-data, flow-commands, flow-m-api, flow-relay]
     healthcheck:
@@ -888,7 +883,10 @@ services:
   # 0173). The only member of the module network that reaches flow-api; it
   # forwards the routes of contract/relay-routes.yaml to the callers of
   # security/azp-allowlist.json, nothing else, and holds no key and no token.
-  # flow-api checks token (audience flow) and permissions.
+  # flow-api checks token (audience flow) and permissions. It also joins the
+  # app network, under the same alias (ADR 0184): the core reaches flow.runs
+  # from there, the personal area (me-web, attached) for the task list and
+  # doctor's probe; flow-api's way in is on that network already.
   flow-module-relay:
     <<: *hardened
     image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
@@ -904,7 +902,8 @@ services:
       FLOW_RELAY_PORT: "8080"
       FLOW_RELAY_UPSTREAM: https://flow-api:8444
       FLOW_RELAY_UPSTREAM_CA: /run/flow/api-ca.pem
-      # Suite PKI (ADR 0128): TLS on the listener for other modules; empty without it.
+      # Suite PKI (ADR 0128): TLS on the listener under kritis only, where the
+      # catalog names the relay with https (ADR 0184); empty without the PKI.
       FLOW_RELAY_CERT: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.crt}
       FLOW_RELAY_KEY: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.key}
       FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
@@ -912,6 +911,7 @@ services:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: relay}}
       - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-module-relay:/etc/papaia-flow/tls:ro
     networks:
+      app: {aliases: [papaia-flow-api]}
       flow-relay: {}
       flow-modules: {aliases: [papaia-flow-api]}
     deploy:

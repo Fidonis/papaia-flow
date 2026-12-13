@@ -50,25 +50,6 @@ put_secret() { # name file owner [optional]
     mv -f "$2.new" "$2"
 }
 
-# The public trust bundle of flow-api for the personal settings area of the
-# core (ADR 0124): the service CA that issues the certificate of flow-api and
-# the root it chains to, nothing else. The area is to use it for its calls to
-# flow-api only. The directory belongs to the core, so the bundle is written
-# to a temporary file and moved in place, and never through a link.
-write_module_ca() { # ca-dir target-dir
-    target="$2/papaia-flow.pem"
-    if [ -L "$2" ] || [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
-        echo "pki-init: $target is a link or no file; the trust bundle is not written" >&2
-        return 1
-    fi
-    tmp=$(mktemp "$2/.papaia-flow.pem.XXXXXX") || return 1
-    if ! cat "$1/service-ca.pem" "$1/root-ca.pem" > "$tmp" || ! chmod 0644 "$tmp"; then
-        rm -f "$tmp"
-        return 1
-    fi
-    mv -f "$tmp" "$target"
-}
-
 # The public JWK set of flow-console for the core's realm sync (manifest
 # client_keys, ADR 0147): only a set without a private member is copied, into
 # a temporary file moved in place, never through a link; readable by the core,
@@ -215,12 +196,6 @@ cp "$PKI/api/api-ca.pem" "$PKI/relay/api-ca.pem"
 chown -R 10001:10001 "$PKI/relay"
 chmod 0500 "$PKI/relay"
 chmod 0444 "$PKI/relay/api-ca.pem"
-# The public bundle for the personal settings area of the core (ADR 0124),
-# which calls flow-api by its name; the area reads it, never a key. A refusal
-# leaves the area without trust in flow-api; Flow itself starts.
-if [ -d /module-ca ]; then
-    write_module_ca "$CA" /module-ca || echo "pki-init: no trust bundle for the settings area" >&2
-fi
 # The public key of flow-console for the core's realm sync; a refusal leaves
 # the console without a registered key, Flow itself starts.
 if [ -d /client-keys ]; then

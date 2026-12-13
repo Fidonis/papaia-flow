@@ -117,7 +117,6 @@ def test_without_the_console_its_paths_end_at_the_edge(path: str) -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "/healthz",
         "/readyz",
         "/metrics",
         "/.well-known/openid-configuration",
@@ -129,14 +128,16 @@ def test_without_the_console_its_paths_end_at_the_edge(path: str) -> None:
         "/runs/..",
     ],
 )
-def test_probes_metrics_and_odd_paths_still_end_at_the_edge(path: str) -> None:
+def test_readiness_metrics_and_odd_paths_still_end_at_the_edge(path: str) -> None:
     assert not edge.served(path, console=True)
     status, body = _raw(_console(), path)
     assert status == 404  # noqa: PLR2004
     assert body["code"] == edge.NOT_SERVED
 
 
-@pytest.mark.parametrize("path", ["/api/v1/runs", "/mcp/use", "/.well-known/security.txt"])
+@pytest.mark.parametrize(
+    "path", ["/api/v1/runs", "/mcp/use", "/.well-known/security.txt", "/healthz"]
+)
 def test_api_mcp_and_security_txt_pass_with_the_console(path: str) -> None:
     assert edge.served(path, console=True)
     assert edge.served(path)
