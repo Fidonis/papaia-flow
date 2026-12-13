@@ -53,6 +53,10 @@ offers its modules only while Flow is installed.
    `flow link secret` stores for that link no longer counts. Links the core
    does not provision keep the stored secret. A malformed item is left out
    with a warning that names its position and link, never its value.
+4. **Backward compatible.** A core below generation 23 renders no
+   `FLOW_EVENT_SECRETS`; then flow-pki-init writes no file and every link
+   works as before with the secret of `flow link secret`. The core's secret
+   replaces the stored one only for a link it is delivered for.
 3. **`flow-link-in` joins `flow-modules`** besides its own networks, so a
    sender that docks onto Flow's module network reaches it. The relay holds
    no key and forwards bytes only; flow-ingress refuses every unsigned or

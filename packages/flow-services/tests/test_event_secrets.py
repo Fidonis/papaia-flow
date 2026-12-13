@@ -128,3 +128,32 @@ def test_a_link_or_a_file_others_may_write_is_refused(tmp_path: Path) -> None:
     _write(path, f"paperless-documents:{A}")
     path.chmod(0o620)
     assert event_secrets.SecretsFile(path)() == {}
+
+
+class _Stored:
+    """A secret store with the secrets `flow link secret` keeps for one link."""
+
+    def __init__(self, link: str) -> None:
+        self.link = link
+
+    async def read(self, connection: str, name: str) -> Any:
+        if connection != links.SECRET_CONNECTION + self.link:
+            raise links.SecretError("unknown")
+        value = {"signing": B, "signing_previous": A}[name]
+        return type("Read", (), {"value": value})()
+
+
+def test_without_the_file_of_an_older_core_the_stored_secret_counts(tmp_path: Path) -> None:
+    # A core below generation 23 renders no FLOW_EVENT_SECRETS: flow-pki-init writes no
+    # file, and the secret of `flow link secret` counts as before.
+    registry = links.Links(
+        None,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        _Stored("archive"),  # type: ignore[arg-type]
+        provisioned=event_secrets.SecretsFile(tmp_path / "event-secrets"),
+    )
+    assert asyncio.run(registry.signing_secrets("archive")) == (b"b" * 32, b"a" * 32)
+    # Only a delivered secret replaces it.
+    _write(tmp_path / "event-secrets", f"archive:{A}")
+    if sys.platform != "win32":
+        assert asyncio.run(registry.signing_secrets("archive")) == (b"a" * 32,)
