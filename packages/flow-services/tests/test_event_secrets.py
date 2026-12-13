@@ -157,3 +157,16 @@ def test_without_the_file_of_an_older_core_the_stored_secret_counts(tmp_path: Pa
     _write(tmp_path / "event-secrets", f"archive:{A}")
     if sys.platform != "win32":
         assert asyncio.run(registry.signing_secrets("archive")) == (b"a" * 32,)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")
+def test_a_link_the_file_does_not_name_keeps_the_stored_secret(tmp_path: Path) -> None:
+    _write(tmp_path / "event-secrets", f"paperless-documents:{A}")
+    registry = links.Links(
+        None,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        _Stored("archive"),  # type: ignore[arg-type]
+        provisioned=event_secrets.SecretsFile(tmp_path / "event-secrets"),
+    )
+    assert asyncio.run(registry.signing_secrets("paperless-documents")) == (b"a" * 32,)
+    assert asyncio.run(registry.signing_secrets("archive")) == (b"b" * 32, b"a" * 32)
