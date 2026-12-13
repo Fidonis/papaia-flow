@@ -28,10 +28,13 @@ requires:
   #      sets `PAPAIA_MODE=suite` for add-ons and creates the clients of the
   #      names the papaia-kit register adds (`papaia-flow-use`,
   #      `papaia-flow-me`)
-  addon_api: [20]
-# Fallback for cores that do not read `requires` yet: 1.10.1 is the first core
-# serving addon_api 20.
-papaia_compat: ">=1.10.1"
+  # 23  event signing secrets: `events.send` and `events.receive`; the core keeps one
+  #      secret per provider entry and receiver (`security/events/<entry>/<consumer>/`)
+  #      and renders it with the receiver's address into both bundles
+  addon_api: [23]
+# Fallback for cores that do not read `requires` yet: 1.13.0 is the first core
+# serving addon_api 23.
+papaia_compat: ">=1.13.0"
 description: "Workflows with approvals, run identities and audit for the papaia platform"
 
 components:
@@ -691,6 +694,19 @@ exposes:
     address: {service: flow-api, port: 8444, scheme: https, path: /api/v1/me/settings}
     audience: papaia-flow-me
     identity: [person]
+
+# Signed events of add-ons (generation 23, ADR 0184). An add-on that declares
+# events.send for an entry with events gets the receiver's address,
+# http://flow-link-in:8446/links/<entry slug>/events, and one signing secret;
+# the core writes every secret of Flow into FLOW_EVENT_SECRETS, which
+# flow-control reads. The receiver is the relay flow-link-in (profile
+# flow-links), which joins the network flow-modules senders dock onto.
+events:
+  receive:
+    address: {service: flow-link-in, port: 8446, scheme: http}
+    path: /links/{entry_slug}/events
+    secret_env_prefix: FLOW_EVENT_SECRET_
+    secrets_env: FLOW_EVENT_SECRETS
 
 # Knowledge map (generation 6): one delegating entry for all workflows (ADR 0070). Which
 # workflows exist is answered live by find_workflows on the MCP surface "use"

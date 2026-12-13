@@ -329,7 +329,8 @@ def test_other_modules_reach_flow_api_only_through_the_relay() -> None:
     assert _networks("flow-module-relay") == {"flow-relay", "flow-modules"}
     assert relay["networks"]["flow-modules"]["aliases"] == ["papaia-flow-api"]
     members = {n for n in SERVICES if "flow-modules" in _networks(n)}
-    assert members == {"flow-module-relay"}
+    # flow-link-in (profile flow-links) relays signed events of add-ons (ADR 0184).
+    assert members == {"flow-module-relay", "flow-link-in"}
     assert {n for n in SERVICES if "flow-relay" in _networks(n)} == {
         "flow-api",
         "flow-module-relay",

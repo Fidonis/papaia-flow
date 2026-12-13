@@ -328,6 +328,9 @@ services:
       FLOW_PSEUDONYM_KEY: /run/flow/pseudonym.key
       FLOW_SECRET_KEYS: /run/flow/secret-keys
       FLOW_SECRET_ACTIVE_KID: ${PAPAIA_FLOW_SECRET_ACTIVE_KID:-k1}
+      # Signing secrets of add-on events, rendered by papaia-ctl
+      # (events.receive.secrets_env, ADR 0184); empty without a sender.
+      FLOW_EVENT_SECRETS: ${FLOW_EVENT_SECRETS:-}
       FLOW_SIEM_EXPORT: /var/lib/flow/siem/governance.jsonl
       # SIEM export (OP-73, ADR 0082): off without a target. It leaves through
       # the channel of flow-egress on flow-siem-out, which lists only the
@@ -929,7 +932,8 @@ services:
     image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
     command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
     user: "10001:10001"
-    networks: [app, flow-link-in]
+    # flow-modules: add-ons that send events dock onto it (ADR 0184).
+    networks: [app, flow-link-in, flow-modules]
     deploy:
       resources: {limits: {memory: 64m}}
     labels:
@@ -1340,8 +1344,9 @@ networks:
     internal: true
   # The network other modules join to reach the relay (ADR 0127, ADR 0173);
   # named and internal, so the core offers it to a module that joins with
-  # networks.join_addons[].network. Exists whenever Flow runs; the relay is
-  # Flow's only member.
+  # networks.join_addons[].network. Exists whenever Flow runs; its members
+  # are the relay and, with the profile flow-links, the receiver of add-on
+  # events flow-link-in (ADR 0184).
   flow-modules:
     name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-modules
     internal: true

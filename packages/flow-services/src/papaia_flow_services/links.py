@@ -58,6 +58,7 @@ import dataclasses
 import hashlib
 import json
 import logging
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -73,7 +74,7 @@ from papaia_flow_contract.roles import ROLE_NAME
 from papaia_flow_contract.signing import SECRET_MIN_BYTES
 from papaia_flow_definition.schema import DATA_CLASSES
 from papaia_flow_release.registry import Registry
-from papaia_flow_services import governance, link_install
+from papaia_flow_services import event_secrets, governance, link_install
 from papaia_flow_services.secret_store import BuiltinSecrets, SecretError
 
 log = logging.getLogger("papaia.flow.links")
@@ -597,6 +598,10 @@ class Links:
     # The four-eyes setting of the platform (ADR 0141); None: no platform
     # catalog, the default off. Always on under kritis.
     four_eyes: Callable[[], bool] | None = None
+    # Signing secrets the platform core provisions, by link (ADR 0184); they
+    # replace the stored ones of those links.
+    provisioned: Mapping[str, event_secrets.Provisioned] = field(default_factory=dict)
+    clock: Callable[[], float] = time.time
     _invalid: dict[str, str] = field(default_factory=dict)
     _shadowed: set[str] = field(default_factory=set)
     _reading: tuple[Path, asyncio.Future[list[tuple[str, Found]]]] | None = None
@@ -1240,7 +1245,12 @@ class Links:
         return {"addon": addon, "version": stored["version"], "set_at": stored["set_at"]}
 
     async def signing_secrets(self, addon: str) -> tuple[bytes, ...]:
-        """The signing secret of ``addon`` and the one before it."""
+        """The signing secret of ``addon`` and the one before it. A secret the
+        platform core provisions for the link replaces the stored one; its
+        predecessor counts until the rotation window ends (ADR 0184)."""
+        provisioned = self.provisioned.get(addon)
+        if provisioned is not None:
+            return provisioned.secrets(self.clock())
         if self.secrets is None:
             return ()
         out = []

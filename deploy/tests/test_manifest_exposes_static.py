@@ -62,8 +62,13 @@ GENERATIONS = {
         "for add-ons and creates the clients of the names the papaia-kit register adds "
         "(`papaia-flow-use`, `papaia-flow-me`)"
     ),
+    23: (
+        "event signing secrets: `events.send` and `events.receive`; the core keeps one secret "
+        "per provider entry and receiver (`security/events/<entry>/<consumer>/`) and renders "
+        "it with the receiver's address into both bundles"
+    ),
 }
-CURRENT = 20
+CURRENT = 23
 # Manifest keys that exist from a generation on.
 KEY_GENERATION = {
     "actions": 4,
@@ -73,6 +78,7 @@ KEY_GENERATION = {
     "pki": 11,
     "volumes": 13,
     "client_addresses": 18,
+    "events": 23,
 }
 
 # Catalog operation -> operation of flow-api.
@@ -204,8 +210,21 @@ def _generation_comments() -> dict[int, str]:
 
 def test_the_manifest_requires_the_current_generation() -> None:
     assert MANIFEST["requires"] == {"addon_api": [CURRENT]}
-    # Cores that do not read `requires` yet: 1.10.1 is the first serving 20.
-    assert MANIFEST["papaia_compat"] == ">=1.10.1"
+    # Cores that do not read `requires` yet: 1.13.0 is the first serving 23.
+    assert MANIFEST["papaia_compat"] == ">=1.13.0"
+
+
+def test_flow_receives_the_events_of_add_ons_at_its_relay() -> None:
+    receive = MANIFEST["events"]["receive"]
+    assert receive["address"] == {"service": "flow-link-in", "port": 8446, "scheme": "http"}
+    assert "entry" not in receive
+    # The receiver's route is /links/{addon}/events/{event}; the sender appends the event.
+    assert receive["path"] == "/links/{entry_slug}/events"
+    assert receive["secrets_env"] == "FLOW_EVENT_SECRETS"
+    relay = COMPOSE["services"]["flow-link-in"]
+    assert "flow-modules" in relay["networks"]
+    control = COMPOSE["services"]["flow-control"]["environment"]
+    assert control["FLOW_EVENT_SECRETS"] == "${FLOW_EVENT_SECRETS:-}"
 
 
 def test_no_generation_is_left_undecided() -> None:

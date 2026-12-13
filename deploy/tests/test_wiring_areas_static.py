@@ -197,7 +197,9 @@ def test_the_listener_for_events_of_addons_has_one_way_in(stack: str) -> None:
     assert "ports" not in relay
     assert "volumes" not in relay
     assert "environment" not in relay
-    assert len(_nets(stack, "flow-link-in")) == 2  # noqa: PLR2004
+    # In the add-on also the network senders dock onto (ADR 0184).
+    expected = 3 if stack == "addon" else 2
+    assert len(_nets(stack, "flow-link-in")) == expected
 
 
 def test_the_relay_of_the_addon_is_hardened_like_the_relay_to_the_identity_provider() -> None:
@@ -205,7 +207,7 @@ def test_the_relay_of_the_addon_is_hardened_like_the_relay_to_the_identity_provi
     relay, sibling = services["flow-link-in"], services["flow-idp-link"]
     for key in ("read_only", "cap_drop", "security_opt", "user", "image", "deploy", "restart"):
         assert relay[key] == sibling[key], key
-    assert _nets("addon", "flow-link-in") == {"app", "flow-link-in"}
+    assert _nets("addon", "flow-link-in") == {"app", "flow-link-in", "flow-modules"}
 
 
 @pytest.mark.parametrize("stack", STACK_NAMES)
