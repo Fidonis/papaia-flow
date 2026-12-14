@@ -275,6 +275,10 @@ put_secret PAPAIA_FLOW_CONNECT_CLIENT_SECRET "$PKI/control/connect-client.secret
 # writes into the .env at addon start: flow-worker only, never the master key;
 # replaced on every start, so a key the core renews takes effect.
 put_secret PAPAIA_MODEL_KEY "$PKI/worker/flow-llm.key" 10001:10001
+# Signing secrets of add-on events (ADR 0184), which the core writes into the
+# .env (events.receive.secrets_env): flow-control only, replaced on every
+# start; none while no add-on sends events.
+put_secret FLOW_EVENT_SECRETS "$PKI/control/event-secrets" 10001:10001 optional
 # The database server reads the owner password at its initialisation only,
 # as uid 999 of the image.
 put_secret PAPAIA_FLOW_DB_PASSWORD "$PKI/db/password" 999:999

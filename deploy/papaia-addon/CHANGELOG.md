@@ -4,6 +4,18 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+### Changed
+
+- **Signing secrets of add-on events come from the core** (ADR 0184, core
+  1.13.0, contract generation 23). The manifest declares `events.receive`
+  with the relay `flow-link-in`; papaia-ctl renders every secret into
+  `FLOW_EVENT_SECRETS` of the `.env`, flow-pki-init writes it into a file of
+  flow-control (`FLOW_EVENT_SECRETS_FILE`), and the sender gets the
+  receiver's address. For such a link the secret of `flow link secret` no
+  longer counts; during a rotation the old secret counts until the window
+  ends. `flow-link-in` joins the network `flow-modules`, which senders dock
+  onto. The bundle needs core 1.13.0 or later (`requires.addon_api: [23]`).
+
 ### Fixed
 
 - `flow.me` names flow-api's way in (`flow-api:8080`, no scheme) instead of
