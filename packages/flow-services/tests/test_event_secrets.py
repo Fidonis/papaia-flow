@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from papaia_flow_services import event_secrets, links
+from papaia_flow_services import event_secrets, links, secret_store
 
 A = base64.b64encode(b"a" * 32).decode()
 B = base64.b64encode(b"b" * 32).decode()
@@ -78,7 +78,7 @@ def test_a_provisioned_secret_replaces_the_stored_one() -> None:
     found, _ = event_secrets.parse(f"paperless-documents:{B}:{A}:{UNTIL}")
     now = [UNTIL - 10.0]
     registry = links.Links(
-        None,  # type: ignore[arg-type]
+        None,
         None,  # type: ignore[arg-type]
         _NoStore(),  # type: ignore[arg-type]
         provisioned=lambda: found,
@@ -138,7 +138,7 @@ class _Stored:
 
     async def read(self, connection: str, name: str) -> Any:
         if connection != links.SECRET_CONNECTION + self.link:
-            raise links.SecretError("unknown")
+            raise secret_store.SecretError("unknown")
         value = {"signing": B, "signing_previous": A}[name]
         return type("Read", (), {"value": value})()
 
@@ -147,7 +147,7 @@ def test_without_the_file_of_an_older_core_the_stored_secret_counts(tmp_path: Pa
     # A core below generation 23 renders no FLOW_EVENT_SECRETS: flow-pki-init writes no
     # file, and the secret of `flow link secret` counts as before.
     registry = links.Links(
-        None,  # type: ignore[arg-type]
+        None,
         None,  # type: ignore[arg-type]
         _Stored("archive"),  # type: ignore[arg-type]
         provisioned=event_secrets.SecretsFile(tmp_path / "event-secrets"),
@@ -163,7 +163,7 @@ def test_without_the_file_of_an_older_core_the_stored_secret_counts(tmp_path: Pa
 def test_a_link_the_file_does_not_name_keeps_the_stored_secret(tmp_path: Path) -> None:
     _write(tmp_path / "event-secrets", f"paperless-documents:{A}")
     registry = links.Links(
-        None,  # type: ignore[arg-type]
+        None,
         None,  # type: ignore[arg-type]
         _Stored("archive"),  # type: ignore[arg-type]
         provisioned=event_secrets.SecretsFile(tmp_path / "event-secrets"),

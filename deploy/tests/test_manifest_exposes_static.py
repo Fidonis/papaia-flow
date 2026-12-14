@@ -235,9 +235,9 @@ def test_flow_receives_the_events_of_add_ons_at_its_relay() -> None:
     # Readable by flow-control only: put_secret writes 0400 for the owner it names, and
     # flow-control runs as that user (the image's USER).
     assert 'chmod 0400 "$2.new"' in pki_init
-    assert "USER 10001:10001" in (
-        ADDON.parent / "images" / "flow" / "Dockerfile"
-    ).read_text(encoding="utf-8")
+    assert "USER 10001:10001" in (ADDON.parent / "images" / "flow" / "Dockerfile").read_text(
+        encoding="utf-8"
+    )
     assert "user" not in COMPOSE["services"]["flow-control"]
 
 
