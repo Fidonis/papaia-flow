@@ -71,7 +71,11 @@ offers its modules only while Flow is installed.
 - A rotated secret reaches flow-control when the add-on starts again
   (flow-pki-init writes the file): start Flow first, then the sender, as
   `papaia-ctl events rotate` prints.
-- Under `kritis` the core requires TLS between modules; the relay has no
-  certificate, so the core provisions no delivery and names it in
-  `papaia-ctl events list`. TLS on the receiver is an open point.
+- Under `kritis` the core requires TLS between modules and names the
+  receiver with `https` under a name of its certificate. The manifest
+  requests a server certificate of the suite PKI for `flow-link-in`; the
+  relay stays a byte relay without a key, and flow-ingress serves the
+  listener with that certificate under `kritis` only (plain HTTP in
+  `standard`, where the core writes `http`), so TLS ends at the receiver
+  that checks the signature.
 - Requires core 1.13.0 (`requires.addon_api: [23]`).

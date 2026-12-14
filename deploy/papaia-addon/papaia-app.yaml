@@ -134,6 +134,13 @@ pki:
     - name: flow-module-relay
       uid: 10001
       server: {dns: [papaia-flow-api]}
+    # The address of events.receive (ADR 0184): under kritis the core names
+    # flow-link-in with https under this name. The relay forwards bytes and
+    # holds no key; flow-ingress serves the listener behind it with this
+    # certificate (FLOW_LINK_CERT), so TLS ends at the receiver itself.
+    - name: flow-link-in
+      uid: 10001
+      server: {dns: [flow-link-in]}
 
 local_ca_env:
   flow-control: [SSL_CERT_FILE]
@@ -712,7 +719,9 @@ exposes:
 # http://flow-link-in:8446/links/<entry slug>/events, and one signing secret;
 # the core writes every secret of Flow into FLOW_EVENT_SECRETS, which
 # flow-control reads. The receiver is the relay flow-link-in (profile
-# flow-links), which joins the network flow-modules senders dock onto.
+# flow-links), which joins the network flow-modules senders dock onto. Under
+# kritis the core writes https://flow-link-in:8446/... with the certificate
+# requested for flow-link-in under pki; flow-ingress serves it.
 events:
   receive:
     address: {service: flow-link-in, port: 8446, scheme: http}

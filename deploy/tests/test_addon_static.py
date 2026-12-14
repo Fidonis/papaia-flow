@@ -380,6 +380,7 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
         "flow-api",
         "flow-ingress",
         "flow-module-relay",
+        "flow-link-in",
     }
     assert requested["flow-db"]["uid"] == 999  # noqa: PLR2004 - postgres of the image
     assert requested["flow-db"]["server"]["dns"] == ["flow-db"]
@@ -394,13 +395,27 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     for name in ("flow-control", "flow-ingress"):
         assert requested[name]["client"] is True, name
         assert "server" not in requested[name], name
-    for name in requested:
+    # The relay flow-link-in passes bytes and holds no key (ADR 0184): its
+    # directory goes to flow-ingress, which serves the listener behind it.
+    link_tls = "${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-link-in:/etc/papaia-flow/link-tls:ro"
+    assert requested["flow-link-in"]["server"]["dns"] == ["flow-link-in"]
+    # The core names a service by its container name, else its service name,
+    # or an alias; under kritis one of them must be a name of the certificate.
+    assert SERVICES["flow-link-in"].get("container_name", "flow-link-in") == "flow-link-in"
+    assert "volumes" not in SERVICES["flow-link-in"]
+    for name in set(requested) - {"flow-link-in"}:
         mounts = [
             v for v in SERVICES[name]["volumes"] if isinstance(v, str) and "PAPAIA_PKI_DIR" in v
         ]
-        assert mounts == [
-            f"${{PAPAIA_PKI_DIR:-./pki}}/papaia-flow/{name}:/etc/papaia-flow/tls:ro"
-        ], name
+        expected = [f"${{PAPAIA_PKI_DIR:-./pki}}/papaia-flow/{name}:/etc/papaia-flow/tls:ro"]
+        assert mounts == expected + ([link_tls] if name == "flow-ingress" else []), name
+    assert [n for n, s in SERVICES.items() if link_tls in (s.get("volumes") or [])] == [
+        "flow-ingress"
+    ]
+    ingress = SERVICES["flow-ingress"]["environment"]
+    assert ingress["FLOW_LINK_CERT"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls/tls.crt}"
+    assert ingress["FLOW_LINK_KEY"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls/tls.key}"
+    assert ingress["FLOW_LINK_TLS_DIR"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls}"
     for name in ("flow-control", "flow-api", "flow-ingress"):
         env = SERVICES[name]["environment"]
         assert env["FLOW_DSN"].endswith(

@@ -713,6 +713,13 @@ services:
       # Listener for signed events of add-ons (ADR 0115), reached only
       # through the relay flow-link-in.
       FLOW_LINK_PORT: "8446"
+      # Its certificate of the suite PKI (ADR 0184), the one requested for
+      # flow-link-in: the core names the relay with https under kritis, and
+      # the relay passes the bytes through. Used under kritis only; plain
+      # HTTP in standard, where the core names it with http.
+      FLOW_LINK_CERT: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls/tls.crt}
+      FLOW_LINK_KEY: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls/tls.key}
+      FLOW_LINK_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls}
       # Webhook callers waiting for the answer of their run (ADR 0121): the
       # longest wait (GW-05: 10 s, up to 30 s, kritis 10 s) and the bounds.
       FLOW_ANSWER_TIMEOUT_MAX_S: ${PAPAIA_FLOW_ANSWER_TIMEOUT_MAX_S:-10}
@@ -721,6 +728,7 @@ services:
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
       - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-ingress:/etc/papaia-flow/tls:ro
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-link-in:/etc/papaia-flow/link-tls:ro
       - *local-ca
     networks:
       [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-http, flow-m-ingress, flow-link-in, flow-p-link]

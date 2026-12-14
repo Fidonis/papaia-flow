@@ -207,8 +207,15 @@ longer counts. `papaia-ctl events
 list` shows the deliveries; `papaia-ctl events rotate --entry=<entry>
 --consumer=papaia-flow` gives a new secret (start Flow first, then the
 sender). The relay joins the network `flow-modules` too, which senders dock
-onto. Under `kritis` the core provisions no delivery: the relay has no
-certificate.
+onto. Under `kritis` the core writes the address with `https` under the
+name `flow-link-in`, which the manifest requests a certificate of the suite
+PKI for (`pki.services`). The relay passes the bytes through and holds no
+key; flow-ingress serves the listener with that certificate
+(`FLOW_LINK_CERT`, `FLOW_LINK_KEY`, mounted read-only from
+`<PAPAIA_PKI_DIR>/papaia-flow/flow-link-in`) under `kritis` only and plain
+HTTP in `standard`, where the core writes `http`. A missing certificate
+file stops flow-ingress under `kritis`; a new generation restarts it. The
+sender checks the certificate against the platform CA.
 
 The listener speaks HTTP; the events are signed, not encrypted. Publish it
 to applications outside the platform network only behind the TLS proxy.

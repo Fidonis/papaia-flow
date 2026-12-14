@@ -10,6 +10,15 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Added
+
+- Events of add-ons reach Flow under `kritis` too (#39, ADR 0184): the
+  manifest requests a certificate of the suite PKI for the relay
+  `flow-link-in`, whose address the core writes with `https` there, and
+  flow-ingress serves the listener for events of add-ons with it under
+  `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
+  `standard`, where the core writes `http`.
+
 ### Fixed
 
 - The personal area of the platform reaches Flow (#25, ADR 0184): the

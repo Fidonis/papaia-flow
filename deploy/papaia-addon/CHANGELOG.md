@@ -15,6 +15,12 @@ All notable changes to the papaia Flow add-on bundle.
   longer counts; during a rotation the old secret counts until the window
   ends. `flow-link-in` joins the network `flow-modules`, which senders dock
   onto. The bundle needs core 1.13.0 or later (`requires.addon_api: [23]`).
+- **Events of add-ons reach Flow under `kritis`** (ADR 0184). The manifest
+  requests a server certificate of the suite PKI for `flow-link-in`, so the
+  core writes the receiver's address with `https` there; flow-ingress serves
+  the listener behind the relay with it (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`)
+  under `kritis` only and keeps plain HTTP in `standard`. The relay stays a
+  byte relay without a key.
 
 ### Fixed
 
