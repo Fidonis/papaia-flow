@@ -62,6 +62,8 @@ RUN UV_PROJECT_ENVIRONMENT=/opt/flow uv sync --frozen --no-dev --no-editable \
 #   libssl3t64               3.5.10-1~deb13u1                  CVE-2026-107494, CVE-2026-124709
 #   openssl                  3.5.10-1~deb13u1                  CVE-2026-107494, CVE-2026-124709
 #   openssl-provider-legacy  3.5.10-1~deb13u1                  CVE-2026-107494, CVE-2026-124709
+#   libc6                    2.41-12+deb13u6                   CVE-2026-136270
+#   libc-bin                 2.41-12+deb13u6                   CVE-2026-136270
 # Only these packages and nothing new (--only-upgrade), from the Debian archive
 # and its security archive as the base names them, with apt's signature checks
 # on. The step goes once the base digest carries all fixes; the floors in
@@ -73,6 +75,7 @@ RUN apt-get update \
         --only-upgrade libzstd1=1.5.7+dfsg-1+deb13u1 zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
         libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 \
         openssl-provider-legacy=3.5.10-1~deb13u1 \
+        libc6=2.41-12+deb13u6 libc-bin=2.41-12+deb13u6 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/log/dpkg.log /var/cache/ldconfig/aux-cache
 
 FROM runtime AS services
