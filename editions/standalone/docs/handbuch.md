@@ -187,7 +187,7 @@ Client `flow-directory` ohne `kc-admin-api`.
 | Angabe | Bedeutung | Vorgabe |
 |---|---|---|
 | `--issuer URL` | Aussteller-Adresse des Anbieters (`https://`) | Pflicht |
-| `--admin KENNUNG` | Kennung der ersten Verwaltungsperson, wie sie im Token steht | Pflicht |
+| `--admin KENNUNG` | Kennung der ersten Verwaltungsperson, wie sie im Token steht; ohne `--person-claim` die Benutzer-ID von Keycloak (UUID in Kleinbuchstaben), eine andere Form lehnt Flow beim Start ab | Pflicht |
 | `--audience NAME` | Empfänger (`aud`), unter dem der Anbieter Token für die Flow-API ausstellt | `flow` |
 | `--client-id NAME` | Client, mit dem Flow Token für Schritte holt | `flow-engine` |
 | `--roles-claim`, `--groups-claim`, `--person-claim` | Claim-Namen für Rollen, Gruppen und die Kennung der Person (Name oder Pfad mit Punkten) | Claims des mitgelieferten Anmeldedienstes |

@@ -24,6 +24,11 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
+- flow-api starts only with a `PAPAIA_FLOW_BOOTSTRAP_ADMIN` that is a
+  Keycloak user id or empty (#20). An install without questions leaves
+  `CHANGE_ME` there; 0.1.0 bound it as owner for good. Check the value before
+  the upgrade; see "A first administrator that is no person" in
+  docs/operations/recovery.md.
 - `flow.me` names flow-api's way in (`flow-api:8080`, no scheme) instead of
   the main listener 8444 with Flow's own CA, so the personal area can call
   it: plain HTTP in `standard`, TLS of the suite PKI under `kritis` (#25,

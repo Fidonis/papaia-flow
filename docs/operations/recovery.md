@@ -76,3 +76,58 @@ flow-control flags runs that do not move and schedules that did not fire.
 `flow run list --stuck` lists the runs; `flow_runs_stuck{reason}` and
 `flow_schedules_late` feed the alerts `FlowRunsStuck` and
 `FlowSchedulesMissed` (runbooks.md).
+
+## A first administrator that is no person
+
+`FLOW_BOOTSTRAP_ADMIN` (in the add-on `PAPAIA_FLOW_BOOTSTRAP_ADMIN`) names
+the person id of the first administrator. flow-api binds it once, as `owner`
+of `/` in every environment, and only while no binding exists. It accepts a
+Keycloak user id; with an issuer whose claim `FLOW_OIDC_PERSON_CLAIM` names,
+an id as that claim carries it. Any other value, the placeholder `CHANGE_ME`
+included, stops flow-api with a message that names the setting. An empty value
+skips the bootstrap.
+
+Release 0.1.0 did not check the value: an installation that started with
+`CHANGE_ME` gave the owner binding to that id, and nobody can administer it.
+With a later release its flow-api does not start until the value is right, and
+the right value alone does not help, because a binding exists. Revoking that
+binding does not help either: revoked bindings count, and nobody is left who
+may revoke it.
+
+1. Recognise it. Nobody can manage folders, and every binding names the same
+   id, which is no person:
+
+   ```sh
+   docker compose exec flow-db psql -U flow_owner -d flow -c \
+     "SELECT id, kind, subject, folder, role, environment, created_by, revoked_at
+        FROM flow_access.bindings ORDER BY id"
+   docker compose exec flow-db psql -U flow_owner -d flow -c \
+     "SELECT seq, at, body FROM flow_gov.chain
+       WHERE body LIKE '%binding.bootstrapped%'"
+   ```
+
+   Go on only if these three bindings (`created_by` is `bootstrap`, one per
+   environment) are all there are. With any other binding a person
+   administers Flow already: correct the bindings in the console and do not
+   touch the database.
+2. Take a backup (docs/operations/backup.md) and stop flow-api:
+   `docker compose stop flow-api`.
+3. Remove the bindings. The statement removes nothing as soon as another
+   binding exists; it must answer `DELETE 3`:
+
+   ```sh
+   docker compose exec flow-db psql -U flow_owner -d flow -v ON_ERROR_STOP=1 -c \
+     "DELETE FROM flow_access.bindings
+       WHERE NOT EXISTS (SELECT 1 FROM flow_access.bindings
+                          WHERE created_by <> 'bootstrap')"
+   ```
+4. Set the person id of the administrator in the `.env` and start flow-api
+   again (add-on: `papaia-ctl addon start papaia-flow`; standalone:
+   `docker compose up -d flow-api`). Its log says `bootstrap binding for the
+   first administrator created`.
+5. Record the change. It did not pass through the API, so the governance
+   record holds only the two entries `binding.bootstrapped`, the wrong and the
+   right one, and nothing about the removal. Note date, operator, reason, the
+   output of steps 1 and 3 and the sequence numbers of both entries where the
+   operator keeps its changes. Never edit `flow_gov.chain`: it is append-only
+   and verified.

@@ -21,6 +21,13 @@ file mirrors the published releases.
 
 ### Fixed
 
+- flow-api refuses to start with a `FLOW_BOOTSTRAP_ADMIN` that is no person
+  id (#20), the placeholder `CHANGE_ME` of an install without questions
+  included; release 0.1.0 bound such a value as owner of `/` for good. It
+  expects a Keycloak user id, and with a claim of the issuer's own
+  (`FLOW_OIDC_PERSON_CLAIM`) an id as that claim carries it. Empty still skips
+  the bootstrap. Before an upgrade check the setting; the runbook for an
+  installation that holds such a binding is in docs/operations/recovery.md.
 - The personal area of the platform reaches Flow (#25, ADR 0184): the
   catalog entry `flow.me` names flow-api's way in on port 8080 without a
   scheme, so the core gives `http` in `standard` and `https` under `kritis`,

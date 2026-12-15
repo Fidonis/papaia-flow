@@ -14,7 +14,8 @@ in from the core's proxy, :mod:`papaia_flow_services.edge`),
 ``FLOW_CONTROL_URL``, ``FLOW_CLIENT_CERT``/``FLOW_CLIENT_KEY`` (service
 client certificate), ``FLOW_SERVICE_CA`` (issuer of the certificate of
 ``flow-control``), ``FLOW_OIDC_ISSUER``, ``FLOW_OIDC_JWKS_URL``, optional
-``FLOW_OIDC_AUDIENCE``, ``FLOW_ENVIRONMENT``, ``FLOW_BOOTSTRAP_ADMIN``,
+``FLOW_OIDC_AUDIENCE``, ``FLOW_ENVIRONMENT``, ``FLOW_BOOTSTRAP_ADMIN``
+(:func:`first_administrator`),
 ``FLOW_DECISION_CLIENTS`` (the clients that decide approvals, from
 ``decision_clients`` of the bundle; default ``flow-console``) and the
 suite-wide ``PAPAIA_DEPUTY_MAX_DAYS`` (longest deputy period, ADR 0126).
@@ -32,6 +33,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -87,6 +89,7 @@ from papaia_flow_services.health import (
 )
 from papaia_flow_services.limits import limits_from
 from papaia_flow_services.observability import HttpTelemetry, Telemetry
+from papaia_flow_services.oidc import PERSON_ID
 
 log = logging.getLogger("papaia.flow.api")
 
@@ -235,7 +238,44 @@ async def require_connections(pool: asyncpg.Pool, api: FlowApi) -> None:
         )
 
 
+# The person id of the suite is the Keycloak user id (ADR 0069); the install
+# prompt of the add-on checks the same pattern.
+_KEYCLOAK_USER_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+# What an install without questions leaves in the settings.
+_PLACEHOLDER = "CHANGE_ME"
+
+
+def first_administrator(env: Mapping[str, str]) -> str:
+    """The person id of ``FLOW_BOOTSTRAP_ADMIN``; empty without a bootstrap.
+
+    The bootstrap happens once and binds the owner of ``/``, so a value that is
+    no person id would leave Flow without anybody who can administer it: it
+    refuses the start. With the claim ``person_id`` of the suite an id is a
+    Keycloak user id. An issuer of its own whose claim is named in
+    ``FLOW_OIDC_PERSON_CLAIM`` (standalone edition, ADR 0140) sets the form of
+    its ids; there every id a token may carry counts, the placeholder of the
+    settings never.
+    """
+    person = env.get("FLOW_BOOTSTRAP_ADMIN", "")
+    if not person:
+        return ""
+    own_claim = bool(env.get("FLOW_OIDC_PERSON_CLAIM"))
+    pattern = PERSON_ID if own_claim else _KEYCLOAK_USER_ID
+    if person.startswith(_PLACEHOLDER) or not pattern.fullmatch(person):
+        expected = (
+            "the id of a person as the claim of FLOW_OIDC_PERSON_CLAIM names it"
+            if own_claim
+            else "the Keycloak user id of a person (lower case, 8-4-4-4-12 hexadecimal digits)"
+        )
+        raise WiringError(
+            f"FLOW_BOOTSTRAP_ADMIN is not {expected}; set the id of the first"
+            " administrator or leave the setting empty"
+        )
+    return person
+
+
 async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entry point
+    administrator = first_administrator(env)
     stop = asyncio.Event()
     # On SIGTERM not ready first, then drain (ADR 0110).
     state = ProcessState()
@@ -271,11 +311,11 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entr
             refused=_refusals(telemetry),
         )
         await require_connections(pool, api)
-        if env.get("FLOW_BOOTSTRAP_ADMIN"):
+        if administrator:
             # First administrator: owner of the root in every environment,
             # only while no binding exists (ADR 0042).
             try:
-                await api.access.bootstrap(env["FLOW_BOOTSTRAP_ADMIN"], actor="bootstrap")
+                await api.access.bootstrap(administrator, actor="bootstrap")
                 log.info("bootstrap binding for the first administrator created")
             except AccessStoreError:
                 pass
