@@ -1067,7 +1067,10 @@ install_notes:
     Other modules reach Flow through confirmed pairings (papaia-ctl pairing list):
     papaia-me -> papaia-flow-me (r, w, d) for the workflow settings in the personal
     area, assist-gate -> flow (r, w) for workflow starts of the assistant through the
-    relay and assist-gate -> papaia-flow-use (r, w) for Flow's tools in the assistant.
+    relay, assist-gate -> papaia-flow-use (r, w) for Flow's tools in the assistant,
+    papaia-work -> papaia-flow-use (r; w as well to start workflows from there) for
+    Flow's tools in the workplace and papaia-me -> papaia-flow-use (r) for the rights
+    overview of the personal area.
     The chat reaches the MCP surface use with the person's own token for
     papaia-flow-use; no pairing is needed for it.
   - >-

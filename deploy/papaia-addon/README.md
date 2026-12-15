@@ -357,8 +357,12 @@ and nothing is created by hand in an administration interface (FLO-44-A1).
      area); any other route answers `401` for them.
    - Pairings: `papaia-ctl pairing list` names those other modules need for
      Flow: `papaia-me` → `papaia-flow-me` (r, w, d), `assist-gate` → `flow`
-     (r, w; workflow starts through the relay) and `assist-gate` →
-     `papaia-flow-use` (r, w; Flow's tools in the assistant).
+     (r, w; workflow starts through the relay), `assist-gate` →
+     `papaia-flow-use` (r, w; Flow's tools in the assistant), `papaia-work` →
+     `papaia-flow-use` (r, and w to start workflows; Flow's tools in the
+     workplace, which an administrator of the workplace also switches on
+     there) and `papaia-me` → `papaia-flow-use` (r; the rights overview in
+     "Meine Anbindungen").
    - Reverse proxy: the core creates the proxy host of the host key `flow`
      from `integration.nginx` (generation 12); `papaia-ctl proxy list` names
      the host and its target `flow-api:8080` (see "Way in from the proxy").
