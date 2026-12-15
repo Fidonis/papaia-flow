@@ -32,7 +32,7 @@ dev = [
     "types-pyyaml>=6.0.12",
     # The archive program of the delivery runs in the Flow image; the tests
     # run it here with the version that image carries.
-    "cryptography==50.0.2",
+    "cryptography==51.0.1",
 ]
 
 [build-system]
