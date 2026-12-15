@@ -39,5 +39,6 @@ updates:
     labels: ["dependencies", "type: core"]
     ignore:
       # Keycloak and PostgreSQL follow the versions pinned by papaia Core.
-      - dependency-name: quay.io/keycloak/keycloak
+      # The updater names an image without its registry.
+      - dependency-name: keycloak/keycloak
       - dependency-name: postgres

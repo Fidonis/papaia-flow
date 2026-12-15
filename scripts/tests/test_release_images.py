@@ -1386,6 +1386,12 @@ OPENSSL_IDS = frozenset({"CVE-2026-107494", "CVE-2026-124709"})
 OPENSSL_ADDED = datetime.date(2026, 12, 7)
 OPENSSL_EXPIRES = datetime.date(2026, 12, 21)
 OPENSSL_COUNTERSIGNATURE = "signed 2026-12-07"
+# CVE-2026-136270 in the glibc packages of the same digest: a submission of
+# 2026-12-15 that waits for the countersignature.
+GLIBC_PACKAGES = frozenset({"libc-bin", "libc-l10n", "libc6", "locales"})
+GLIBC_ID = "CVE-2026-136270"
+GLIBC_ADDED = datetime.date(2026, 12, 15)
+GLIBC_EXPIRES = datetime.date(2026, 12, 29)
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
 
@@ -1414,17 +1420,19 @@ def test_both_deliveries_pin_the_rebuilt_postgres_digest() -> None:
     assert found.stdout == ""
 
 
-def _postgres_entries(*, openssl: bool) -> list[dict[str, Any]]:
+def _postgres_entries(packages: frozenset[str] | None = None) -> list[dict[str, Any]]:
+    """The entries of postgres for ``packages``; without it those of no own submission."""
+    own = OPENSSL_PACKAGES | GLIBC_PACKAGES
     return [
         e
         for e in _tree_entries()
         if str(e.get("image", "")).startswith("postgres:")
-        and (e["package"] in OPENSSL_PACKAGES) == openssl
+        and (e["package"] in packages if packages is not None else e["package"] not in own)
     ]
 
 
 def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
-    entries = _postgres_entries(openssl=False)
+    entries = _postgres_entries()
     assert {e["image"] for e in entries} == {POSTGRES}
     assert {(e["id"], e["package"]) for e in entries} == POSTGRES_FIXABLE
     assert len(entries) == len(POSTGRES_FIXABLE)
@@ -1435,7 +1443,7 @@ def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
 
 
 def test_the_openssl_entries_hold_the_renewal_of_2026_12_07() -> None:
-    entries = _postgres_entries(openssl=True)
+    entries = _postgres_entries(OPENSSL_PACKAGES)
     assert {(e["id"], e["package"]) for e in entries} == {
         (vid, package) for vid in OPENSSL_IDS for package in OPENSSL_PACKAGES
     }
@@ -1458,6 +1466,20 @@ def test_the_openssl_entries_hold_the_renewal_of_2026_12_07() -> None:
             "DSA-6682-1",
         ):
             assert text in statement, (where, text)
+
+
+def test_the_glibc_entries_hold_the_submission_of_2026_12_15() -> None:
+    entries = _postgres_entries(GLIBC_PACKAGES)
+    assert sorted((e["id"], e["package"]) for e in entries) == sorted(
+        (GLIBC_ID, package) for package in GLIBC_PACKAGES
+    )
+    for entry in entries:
+        where = (entry["id"], entry["package"])
+        assert entry["image"] == POSTGRES, where
+        assert ri._as_date(entry["added"]) == GLIBC_ADDED, where  # noqa: SLF001
+        assert ri._as_date(entry["expires"]) == GLIBC_EXPIRES, where  # noqa: SLF001
+        signature = str(entry["countersignature"])
+        assert signature == "pending" or signature.startswith("signed "), where
 
 
 def test_every_statement_names_tag_digest_date_and_platforms() -> None:
@@ -1941,9 +1963,6 @@ def test_the_edition_entries_of_the_tree_name_the_standalone_compose() -> None:
     # upstream build with it (CVE-2026-124709, OpenSSL QUIC server).
     assert owned == {
         ("CVE-2026-102554", "quay.io/keycloak/keycloak"),
-        ("CVE-2026-119373", "quay.io/keycloak/keycloak"),
-        ("CVE-2026-119379", "quay.io/keycloak/keycloak"),
-        ("CVE-2026-119586", "quay.io/keycloak/keycloak"),
         ("CVE-2026-107494", "nginx"),
         ("CVE-2026-124709", "nginx"),
         ("CVE-2026-140044", "nginx"),
