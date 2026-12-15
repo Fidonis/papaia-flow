@@ -79,3 +79,18 @@ rights only. The core derives the chat's tool server from the entry and names
 it after its audience; the knowledge source names that server (`flow`) as its
 target. The typed tools `start_<workflow>` of workflows with an `mcp` trigger
 are not declared one by one; they start a run as `run_workflow` does.
+
+## Amendment (15.12.2026): the standard operations in the form of the contract
+
+The kit's conformance contract fixes the answers of the standard operations
+(V-05), and the personal area discards anything else. `describe_access`
+therefore answers exactly `{scopes, as_of}`, each scope exactly
+`{resource_type, ids_or_pattern, rights}`; `check_access` takes
+`resources: [{type, id}]` and a right out of `read`, `write`, `delete` and
+answers exactly `{results}` with one `{type, id, allowed}` per asked resource
+in the asked order, refusing more than 100. The resource type is `workflow`.
+Flow's right to see a workflow is the contract right `read`; its right to
+start one is `write`, since a start creates a run. Flow grants no `delete`
+on this surface, so it is never held and never allowed. Workflows with the
+same rights share one scope that lists their names, at most 500 names in all;
+the answer carries no field beyond the contract to mark a cut list.
