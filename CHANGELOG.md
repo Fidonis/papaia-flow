@@ -15,6 +15,13 @@ file mirrors the published releases.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
   2.41-12+deb13u6, which fixes CVE-2026-136270 (glibc); the base digest
   carries 2.41-12+deb13u4 (Fidonis/papaia-flow#40).
+- Images: the standalone edition pins quay.io/keycloak/keycloak:26.8.2 at its
+  rebuilt digest (`sha256:8671e6d0...4406`, was `sha256:7e66a96e...38b3`),
+  which carries glibc 2.34-290.el9_9.2 and sqlite-libs 3.34.1-12.el9_9
+  (CVE-2026-136270, CVE-2026-119373, CVE-2026-119379, CVE-2026-119586); the
+  three exception entries of sqlite-libs are deleted. `postgres:18.7` has no
+  rebuilt digest with the glibc fix yet and gets four exception entries,
+  ending 2026-12-29.
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
   its rebuilt digest (`sha256:0e7fa202...6771`, was `sha256:c95c67c1...d5fe`).
   The rebuilt image carries busybox 1.38.0-r9 and libcrypto3 and libssl3
