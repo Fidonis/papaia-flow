@@ -44,7 +44,7 @@ describe("test run on the canvas (FLO-06)", () => {
     // A step inside a section is found by the last part of its path.
     expect(card("Mail").dataset.trial).toBe("would_send");
     expect(card("Buchen").dataset.trial).toBe("not_reached");
-    expect(within(card("Mail")).getByText("Nicht ausgeführt")).toBeTruthy();
+    expect(within(card("Mail")).getByText("Würde senden")).toBeTruthy();
   });
 
   it("builds nothing while the result is shown: no insert point, no step menu, no palette", () => {

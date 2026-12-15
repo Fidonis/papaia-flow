@@ -772,5 +772,9 @@
   "trial.testLead": "Der Ablauf läuft mit diesen Werten durch. Es wird nichts geschrieben oder gesendet.",
   "trial.asText": "Als Text bearbeiten",
   "trial.asFields": "Als Felder bearbeiten",
-  "trial.noFields": "Der Auslöser bringt keine Felder mit. Der Probelauf startet ohne Eingabe."
+  "trial.noFields": "Der Auslöser bringt keine Felder mit. Der Probelauf startet ohne Eingabe.",
+  "trial.wouldSendShort": "Würde senden",
+  "editor.calls": "Ruft „{title}“ auf",
+  "editor.openSubflow": "„{title}“ öffnen",
+  "editor.platform": "papaia"
 }

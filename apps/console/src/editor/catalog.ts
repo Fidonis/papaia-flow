@@ -38,6 +38,9 @@ const MAX_TEXT = 200;
 const MAX_DESCRIPTION = 500;
 const NAME = /^[a-z][a-z0-9_.-]{0,62}$/;
 const DECISIONS = new Set(["approval", "switch", "validate"]);
+// Built-in blocks that work through the papaia platform: its language models,
+// its tools and the assistant's answer.
+const PLATFORM = new Set(["llm", "mcp", "answer"]);
 const CONTROL = new Set(["for", "repeat", "parallel", "try", "block", "batch", "wait", "wait_signal", "subflow", "end"]);
 // Container blocks start with their empty step lists, so they get insert points.
 const TEMPLATES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
@@ -152,6 +155,11 @@ function groupOf(entry: CatalogEntry): Group {
   return CONTROL.has(name) || entry.group === "control" ? "control" : "data";
 }
 
+/** An app of the suite through its add-on link, or a built-in block of the platform. */
+function onPlatform(entry: CatalogEntry): boolean {
+  return entry.origin === "link" || (entry.origin === "builtin" && PLATFORM.has(entry.type.split("@")[0] ?? ""));
+}
+
 /** The blocks the person may insert, and the locked ones counted per reason. */
 export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { blocks: BlockChoice[]; hidden: Hidden[] } {
   const blocks: BlockChoice[] = [];
@@ -175,6 +183,7 @@ export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { b
       ...(e.settings === "step" ? { settings: "step" as const } : {}),
       ...(e.output === undefined ? {} : { output: e.output }),
       ...(template === undefined ? {} : { template }),
+      ...(onPlatform(e) ? { platform: true as const } : {}),
     });
   }
   return { blocks, hidden: [...hidden].map(([reason, count]) => ({ count, reason })) };

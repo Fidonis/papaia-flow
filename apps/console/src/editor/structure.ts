@@ -29,6 +29,9 @@ export interface BlockChoice {
   readonly settings?: "step";
   /** Schema of the data a trigger brings, for the value picker. */
   readonly output?: Readonly<Record<string, unknown>>;
+  /** The block works with the papaia platform: an app of the suite through
+      its add-on link, or the platform's language models and tools. */
+  readonly platform?: true;
 }
 
 /** A place between two steps, at the start or at the end of a step list. */

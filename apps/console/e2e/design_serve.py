@@ -423,6 +423,51 @@ CATALOGUE = {
             "description": _both("Trägt einen Termin in den Kalender ein.", "Adds an event."),
         },
         {
+            "type": "paperless/file_document@1",
+            "kind": "action",
+            "origin": "link",
+            "provider": "paperless",
+            "addon": "Paperless",
+            "title": _both("Dokument ablegen", "File a document"),
+            "description": _both(
+                "Legt ein Dokument in der Ablage ab.", "Files a document in the archive."
+            ),
+        },
+        {
+            "type": "llm@1",
+            "kind": "action",
+            "origin": "builtin",
+            "group": "action",
+            "settings": "step",
+            "title": _both("Sprachmodell", "Language model"),
+        },
+        {
+            "type": "subflow@1",
+            "kind": "action",
+            "origin": "builtin",
+            "group": "control",
+            "settings": "step",
+            "title": _both("Unterablauf", "Subflow"),
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "workflow": {
+                        "type": "string",
+                        "x-title": _both("Ablauf", "Workflow"),
+                        "x-description": _both(
+                            "Kurzname des Ablaufs, der als Teil dieses Ablaufs läuft.",
+                            "Short name of the workflow that runs as part of this one.",
+                        ),
+                    },
+                    "channel": {
+                        "type": "string",
+                        "x-title": _both("Freigabekanal", "Release channel"),
+                    },
+                },
+                "required": ["workflow", "channel"],
+            },
+        },
+        {
             "type": "crm/add_note@1",
             "kind": "action",
             "origin": "link",
@@ -454,6 +499,15 @@ DRAFT = {
             "steps": [
                 {"id": "freigabe", "type": "approval@1", "title": "Freigabe der Leitung"},
                 {"id": "kalender", "type": "calendar/add_event@1", "title": "Kalender"},
+                {"id": "bescheid", "type": "llm@1", "title": "Bescheid formulieren"},
+                {"id": "ablage", "type": "paperless/file_document@1", "title": "Bescheid ablegen"},
+                {
+                    "id": "uebersicht",
+                    "type": "subflow@1",
+                    "title": "Wochenübersicht aktualisieren",
+                    "workflow": "weekly-overview",
+                    "channel": "stable",
+                },
                 {"id": "fertig", "type": "set@1", "title": "Ergebnis festhalten"},
             ],
         },

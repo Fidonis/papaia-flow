@@ -1,7 +1,8 @@
 // The computed canvas fits the workflow into its box when it first shows; the
 // box changes when the palette folds, a test run's result opens below it, the
 // settings of a step take their column, or the window changes. Then the
-// workflow is fitted into the new box again, so no step lies outside of it.
+// workflow is fitted into the new box again, but only when a step would lie
+// outside of it: a view the person zoomed or moved stays as it is otherwise.
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { FitViewOptions, ReactFlowInstance } from "@xyflow/react";
@@ -31,7 +32,11 @@ export function useRefit<T extends HTMLElement>(options: FitViewOptions): {
         // The first size is the one the canvas fitted itself into already.
         // The canvas takes its own new size first; the fit follows a frame later.
         if (!first) {
-          requestAnimationFrame(() => void instance.current?.fitView(fit.current));
+          requestAnimationFrame(() => {
+            if (clipped(element)) {
+              void instance.current?.fitView(fit.current);
+            }
+          });
         }
       }
     });
@@ -39,4 +44,13 @@ export function useRefit<T extends HTMLElement>(options: FitViewOptions): {
     return () => observer.disconnect();
   }, []);
   return { box, onInit };
+}
+
+/** True when a node of the canvas lies (partly) outside of its box. */
+function clipped(box: HTMLElement): boolean {
+  const frame = box.getBoundingClientRect();
+  return [...box.querySelectorAll(".react-flow__node")].some((node) => {
+    const r = node.getBoundingClientRect();
+    return r.left < frame.left - 1 || r.right > frame.right + 1 || r.top < frame.top - 1 || r.bottom > frame.bottom + 1;
+  });
 }

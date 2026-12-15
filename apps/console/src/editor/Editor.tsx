@@ -68,8 +68,26 @@ export interface EditorProps {
   readonly saveState?: ReactNode;
   /** The test run shown on the canvas (FLO-06), or null. */
   readonly trial?: TrialShown | null;
+  /** Workflows of the library a subflow step may run (ADR 0064), offered by name. */
+  readonly workflows?: readonly Workflow[];
   readonly onCloseTrial?: () => void;
 }
+
+export interface Workflow {
+  readonly workflow: string;
+  readonly title: string;
+}
+
+/** The workflow a subflow step runs, or undefined for any other step. */
+function callsOf(step: Readonly<Record<string, unknown>> | undefined, workflows: readonly Workflow[]): Workflow | undefined {
+  if (typeof step?.type !== "string" || !step.type.startsWith("subflow@") || typeof step.workflow !== "string" || step.workflow === "") {
+    return undefined;
+  }
+  const name = step.workflow;
+  return { workflow: name, title: workflows.find((w) => w.workflow === name)?.title || name };
+}
+
+const NO_WORKFLOWS: readonly Workflow[] = [];
 
 const PALETTE_KEY = "flow.editor.palette";
 
@@ -119,6 +137,7 @@ export function Editor({
   saveState,
   trial = null,
   onCloseTrial,
+  workflows = NO_WORKFLOWS,
 }: EditorProps): ReactElement {
   const [history, setHistory] = useState<History<Definition>>(() => begin(initial));
   const [status, setStatus] = useState("");
@@ -351,7 +370,14 @@ export function Editor({
     look: (id) => {
       const step = findStep(definition, id)?.step ?? triggersOf(definition).find((t) => t.id === id);
       const block = blocks.find((b) => b.type === step?.type);
-      return { group: groupOf(block), symbol: symbolOf(block), block: block?.name ?? "" };
+      const calls = callsOf(step, workflows);
+      return {
+        group: groupOf(block),
+        symbol: symbolOf(block),
+        block: block?.name ?? "",
+        ...(block?.platform === true ? { platform: true } : {}),
+        ...(calls === undefined ? {} : { calls }),
+      };
     },
     trial: (id) => marks?.get(id) ?? null,
     open: (id) => {
@@ -524,6 +550,7 @@ export function Editor({
           blocks={blocks}
           connections={connections}
           problems={problems}
+          workflows={workflows.filter((w) => w.workflow !== meta.name)}
           target={configuring}
           label={label(configuring.id)}
           onApply={(next) => {
@@ -596,6 +623,7 @@ export function Editor({
             </div>
           ))}
         <div className="flow-editor-stage" data-side={side === null ? undefined : "open"}>
+          <div className="flow-editor-view">
           {outline ? <Outline definition={definition} actions={actions} /> : <Canvas definition={definition} actions={actions} />}
           {chooser !== null && (
             <Chooser
@@ -623,6 +651,7 @@ export function Editor({
               }}
             />
           )}
+          </div>
           <div className="flow-editor-problems-dock">
             <Problems lang={lang} problems={problems} onJump={(p: Problem) => setConfiguring({ id: p.step, field: p.field })} />
           </div>
@@ -758,6 +787,7 @@ function Configure(props: {
   readonly blocks: readonly BlockChoice[];
   readonly connections: readonly string[];
   readonly problems: readonly Problem[];
+  readonly workflows: readonly Workflow[];
   readonly target: { readonly id: string; readonly field: string | null };
   readonly label: string;
   readonly onApply: (next: Definition) => void;
@@ -789,6 +819,7 @@ function Configure(props: {
       focus={props.target.field}
       sources={sources}
       schedule={timed}
+      suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       onApply={(title, values, connection) => {
         const named = updateStep(props.definition, id, (s) => {
           if (title === "") {

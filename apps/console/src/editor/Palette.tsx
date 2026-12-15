@@ -30,6 +30,13 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
     event.dataTransfer.setData(BLOCK_TYPE, block.type);
     event.dataTransfer.effectAllowed = "copyMove";
   };
+  // The description and the platform mark describe the button; its name stays the block's name.
+  const described = (block: BlockChoice): string | undefined => {
+    const ids = [block.description === undefined ? null : `${id}-${block.type}`, block.platform === true ? `${id}-${block.type}-platform` : null].filter(
+      (x): x is string => x !== null,
+    );
+    return ids.length === 0 ? undefined : ids.join(" ");
+  };
   return (
     <aside className="flow-editor-palette" aria-label={text(lang, "editor.palette")}>
       <div className="flow-editor-palette-head">
@@ -65,13 +72,20 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
                   draggable
                   onDragStart={start(block)}
                   onClick={() => onPick(block)}
-                  aria-describedby={block.description === undefined ? undefined : `${id}-${block.type}`}
+                  aria-describedby={described(block)}
                 >
                   <span className="flow-editor-block-symbol">
                     <Icon name={symbolOf(block)} />
                   </span>
                   <span className="flow-editor-block-words">
-                    <span className="flow-editor-block-name">{block.name}</span>
+                    <span className="flow-editor-block-line">
+                      <span className="flow-editor-block-name">{block.name}</span>
+                      {block.platform === true && (
+                        <span id={`${id}-${block.type}-platform`} className="flow-editor-step-platform" aria-hidden="true">
+                          {text(lang, "editor.platform")}
+                        </span>
+                      )}
+                    </span>
                     {block.description !== undefined && (
                       <span id={`${id}-${block.type}`} className="flow-editor-block-text" aria-hidden="true">
                         {block.description}

@@ -22,7 +22,8 @@ export interface TrialShown {
 
 const STATE: Readonly<Record<TrialState, readonly [TextKey, Tone, string]>> = {
   succeeded: ["state.succeeded", "success", "circle-check"],
-  would_send: ["trial.wouldSendState", "info", "info"],
+  // On the canvas the step says what it would have done, not what it did not.
+  would_send: ["trial.wouldSendShort", "info", "info"],
   no_sample: ["trial.noSampleShort", "neutral", "clock"],
   failed: ["state.failed", "error", "circle-x"],
   not_reached: ["trial.notReached", "neutral", "clock"],

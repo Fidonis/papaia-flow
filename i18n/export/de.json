@@ -3870,6 +3870,26 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.wouldSendShort",
+    "text": "Würde senden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.calls",
+    "text": "Ruft „{title}“ auf",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.openSubflow",
+    "text": "„{title}“ öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platform",
+    "text": "papaia",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

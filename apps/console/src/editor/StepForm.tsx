@@ -41,6 +41,8 @@ export interface StepFormProps {
   readonly connection?: { readonly options: readonly string[]; readonly value: string } | null;
   /** The apps of the block "Studio-App" the person may use (FLO-37-A6); asked only when the block has the field. */
   readonly studioApps?: () => Promise<StudioApps>;
+  /** Values offered for a text field by its name, e.g. the workflows a subflow may run; others may still be typed. */
+  readonly suggestions?: Readonly<Record<string, readonly { readonly value: string; readonly label: string }[]>> | undefined;
   readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string) => void;
   readonly onCancel: () => void;
 }
@@ -596,15 +598,29 @@ export function StepForm(props: StepFormProps): ReactElement {
         </>
       );
     } else {
+      const offered = field.kind === "text" ? props.suggestions?.[field.name] : undefined;
       control = (
-        <input
-          {...common}
-          type="text"
-          inputMode={field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined}
-          maxLength={field.maxLength ?? 2000}
-          value={typed}
-          onChange={(e) => set(field.name, e.target.value)}
-        />
+        <>
+          <input
+            {...common}
+            type="text"
+            inputMode={field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined}
+            maxLength={field.maxLength ?? 2000}
+            value={typed}
+            list={offered === undefined ? undefined : `${fieldId}-offered`}
+            autoComplete={offered === undefined ? undefined : "off"}
+            onChange={(e) => set(field.name, e.target.value)}
+          />
+          {offered !== undefined && (
+            <datalist id={`${fieldId}-offered`}>
+              {offered.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </datalist>
+          )}
+        </>
       );
     }
     return (

@@ -62,6 +62,10 @@ export interface StepLook {
   readonly group: string;
   readonly symbol: string;
   readonly block: string;
+  /** The block works with the papaia platform. */
+  readonly platform?: boolean;
+  /** The workflow a subflow step runs, with its title when the library knows it. */
+  readonly calls?: { readonly workflow: string; readonly title: string };
 }
 
 /** The state of a step in the test run shown on the canvas. */
@@ -116,6 +120,7 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
   const t = (key: "editor.move" | "editor.note" | "editor.delete" | "editor.configure") => text(actions.lang, key);
+  const calls = actions.look?.(id).calls;
   return (
     <div className="flow-editor-menu nodrag nopan" role="menu" aria-label={text(actions.lang, "editor.actions", { step: actions.label(id) })} onKeyDown={arrowKeys}>
       {!trigger && (
@@ -134,6 +139,11 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
       <button ref={trigger ? first : undefined} type="button" role="menuitem" className={classes.btn} onClick={() => actions.configure(id)}>
         {t("editor.configure")}
       </button>
+      {calls !== undefined && (
+        <a role="menuitem" className={classes.btn} href={`/workflows/${encodeURIComponent(calls.workflow)}/edit`}>
+          {text(actions.lang, "editor.openSubflow", { title: calls.title })}
+        </a>
+      )}
     </div>
   );
 }
@@ -161,7 +171,12 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       actions.open(stepId);
     }
   };
-  const second = look !== undefined && look.block !== name ? look.block : null;
+  const second =
+    look?.calls !== undefined
+      ? text(actions.lang, "editor.calls", { title: look.calls.title })
+      : look !== undefined && look.block !== name
+        ? look.block
+        : null;
   return (
     <div
       className="flow-editor-step nodrag nopan"
@@ -191,7 +206,12 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
             {problems === 1 ? text(actions.lang, "editor.problemOne") : text(actions.lang, "editor.problemMany", { n: String(problems) })}
           </span>
         ) : (
-          second !== null && <span className="flow-editor-step-kind">{second}</span>
+          (second !== null || look?.platform === true) && (
+            <span className="flow-editor-step-kind">
+              {look?.platform === true && <span className="flow-editor-step-platform">{text(actions.lang, "editor.platform")}</span>}
+              {second}
+            </span>
+          )
         )}
       </span>
       {mark !== null && (

@@ -332,11 +332,18 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   const stopped = useRef(holder !== null);
   // The accounts flow-api offers this person (FLO-27-A5); it checks the choice again.
   const [accounts, setAccounts] = useState<readonly string[]>([]);
+  // The workflows a subflow step may run: the library as this person sees it.
+  const [workflows, setWorkflows] = useState<readonly { readonly workflow: string; readonly title: string }[]>([]);
   useEffect(() => {
     let live = true;
     void (api.accounts?.() ?? Promise.resolve([])).then((found) => {
       if (live) {
         setAccounts(found);
+      }
+    });
+    void (api.workflows?.() ?? Promise.resolve([])).then((found) => {
+      if (live) {
+        setWorkflows(found);
       }
     });
     return () => {
@@ -507,6 +514,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         blocks={palette.blocks}
         hidden={palette.hidden}
         accounts={accounts}
+        workflows={workflows}
         onChange={changed}
         lockedBy={lockedBy}
         connections={usable}

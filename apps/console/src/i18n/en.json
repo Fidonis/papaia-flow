@@ -772,5 +772,9 @@
   "trial.testLead": "The workflow runs with these values. Nothing is written or sent.",
   "trial.asText": "Edit as text",
   "trial.asFields": "Edit as fields",
-  "trial.noFields": "The trigger brings no fields. The test run starts without input."
+  "trial.noFields": "The trigger brings no fields. The test run starts without input.",
+  "trial.wouldSendShort": "Would send",
+  "editor.calls": "Runs “{title}”",
+  "editor.openSubflow": "Open “{title}”",
+  "editor.platform": "papaia"
 }

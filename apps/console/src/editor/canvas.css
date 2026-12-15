@@ -233,8 +233,19 @@
 
 .flow-editor-stage {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+/* Canvas or outline with their popovers; the problems go below it. */
+.flow-editor-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* Its box changes at once when the settings take their column. */
+  transition-property: none;
 }
 
 .flow-editor-canvas {
@@ -546,6 +557,25 @@
 }
 
 /* An insert point: a small round "+" on the line, larger while something is dragged. */
+/* A block that works with the papaia platform carries its name as a mark. */
+.flow-editor-step-platform {
+  display: inline-block;
+  margin-inline-end: var(--pk-space-1);
+  padding: 0 var(--pk-space-1);
+  border-radius: var(--pk-radius-btn);
+  background: var(--pk-color-primary);
+  color: var(--pk-color-on-primary);
+  font-family: var(--pk-font-brand);
+  font-size: var(--pk-text-xs);
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: baseline;
+}
+
+.flow-editor-block-line .flow-editor-step-platform {
+  margin-inline: var(--pk-space-2) 0;
+}
+
 /* The joint where an insert point would be: the line passes through it. */
 .flow-editor-joint {
   display: block;
@@ -612,7 +642,7 @@
 .flow-editor-palette {
   display: flex;
   flex-direction: column;
-  gap: var(--pk-space-3);
+  gap: var(--pk-space-2);
   min-height: 0;
   overflow-y: auto;
   padding: var(--pk-space-4);
@@ -639,6 +669,41 @@
   font-size: var(--pk-text-xs);
 }
 
+/* In a low window the blocks keep the room; the search field says the rest. */
+@media (max-height: 940px) {
+  .flow-editor-palette.flow-editor-palette {
+    gap: var(--pk-space-1-5);
+  }
+
+  .flow-editor-palette .flow-editor-palette-hint,
+  .flow-editor-palette .flow-editor-block .flow-editor-block-text {
+    display: none;
+  }
+
+  .flow-editor-palette.flow-editor-palette h2 {
+    margin: 0;
+  }
+
+  .flow-editor-palette .flow-editor-block.flow-editor-block {
+    min-height: 2.25rem;
+    padding-block: var(--pk-space-0-5);
+  }
+
+  .flow-editor-palette li + li {
+    margin-block-start: 0;
+  }
+
+  .flow-editor-palette .flow-editor-block .flow-editor-block-symbol {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .flow-editor-palette .pk-alert {
+    padding-block: var(--pk-space-2);
+    font-size: var(--pk-text-sm);
+  }
+}
+
 .flow-editor-palette-search label {
   position: absolute;
   width: 1px;
@@ -649,7 +714,7 @@
 }
 
 .flow-editor-palette h2 {
-  margin: var(--pk-space-2) 0 var(--pk-space-1);
+  margin: var(--pk-space-1) 0;
   color: var(--pk-color-text-muted);
   font-size: var(--pk-text-xs);
   font-weight: 600;
@@ -669,8 +734,8 @@
   gap: var(--pk-space-3);
   align-items: center;
   width: 100%;
-  min-height: 3.25rem;
-  padding: var(--pk-space-1-5) var(--pk-space-2);
+  min-height: 2.5rem;
+  padding: var(--pk-space-1) var(--pk-space-2);
   border: 1px solid transparent;
   border-radius: var(--pk-radius-btn);
   background: transparent;
@@ -686,8 +751,8 @@
 }
 
 .flow-editor-block .flow-editor-block-symbol {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
 }
 
 .flow-editor-block-words {
@@ -711,30 +776,26 @@
   white-space: nowrap;
 }
 
-/* Problems of the draft: a card at the bottom left of the canvas. */
+/* Problems of the draft: a band below the canvas, never over a step. */
 .flow-editor-problems-dock {
-  position: absolute;
-  left: var(--pk-space-4);
-  bottom: var(--pk-space-4);
-  z-index: 20;
-  width: min(26rem, calc(100% - var(--pk-space-8)));
-  max-height: 40%;
+  flex: none;
+  transition-property: none;
+  max-height: 30%;
   overflow-y: auto;
 }
 
 .flow-editor-problems {
-  padding: var(--pk-space-3);
-  border: 1px solid var(--pk-color-error);
-  border-radius: var(--pk-radius-box);
+  padding: var(--pk-space-3) var(--pk-space-4);
+  border-top: 3px solid var(--pk-color-error);
   background: var(--pk-color-surface-raised);
-  box-shadow: var(--pk-shadow-md);
 }
 
 /* The settings of a step take a column at the right of the canvas; the
    canvas narrows beside them, so palette, canvas and settings can be used at
    once (FLO-13-A3). */
-.flow-editor-stage[data-side] > .flow-editor-canvas {
-  right: var(--flow-side-width);
+.flow-editor-stage[data-side] > .flow-editor-view,
+.flow-editor-stage[data-side] > .flow-editor-problems-dock {
+  margin-right: var(--flow-side-width);
 }
 
 .flow-editor-stage {
@@ -859,7 +920,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   flex: 0 0 auto;
-  height: clamp(14rem, 34%, 24rem);
+  height: clamp(13rem, 30%, 22rem);
   border-top: 3px solid var(--pk-color-success);
   background: var(--pk-color-surface-raised);
 }
@@ -883,6 +944,8 @@
 }
 
 .flow-trial-note {
+  order: 3;
+  flex-basis: 100%;
   margin: 0;
   color: var(--pk-color-text-muted);
   font-size: var(--pk-text-xs);
@@ -890,6 +953,7 @@
 
 .flow-trial-actions {
   display: flex;
+  flex-wrap: nowrap;
   gap: var(--pk-space-2);
   margin-inline-start: auto;
 }
