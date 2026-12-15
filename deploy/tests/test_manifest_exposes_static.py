@@ -158,6 +158,19 @@ def test_the_mcp_entry_offers_the_standard_operations_for_persons() -> None:
     assert declared["check_access"]["resource"] == {"type": "workflow", "id_field": "resources"}
     resources = declared["check_access"]["input_schema"]["properties"]["resources"]
     assert resources["maxItems"] == 100  # noqa: PLR2004
+    # The answers and the rights of the kit's conformance contract (V-05).
+    assert set(resources["items"]["required"]) == {"type", "id"}
+    assert declared["check_access"]["input_schema"]["properties"]["right"] == {
+        "enum": ["read", "write", "delete"]
+    }
+    assert declared["describe_access"]["output_schema"]["required"] == ["scopes", "as_of"]
+    scope = declared["describe_access"]["output_schema"]["properties"]["scopes"]["items"]
+    assert set(scope["required"]) == {"resource_type", "ids_or_pattern", "rights"}
+    assert scope["additionalProperties"] is False
+    assert declared["check_access"]["output_schema"]["required"] == ["results"]
+    result = declared["check_access"]["output_schema"]["properties"]["results"]["items"]
+    assert set(result["required"]) == {"type", "id", "allowed"}
+    assert result["additionalProperties"] is False
 
 
 def test_the_knowledge_source_names_operations_of_the_mcp_entry() -> None:

@@ -10,6 +10,21 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- MCP surface `use`: the standard operations `describe_access` and
+  `check_access` answer in the form of the kit's conformance contract (V-05),
+  so the personal area shows a person's rights on Flow instead of discarding
+  the answer as off-contract. `describe_access` answers `{scopes, as_of}`: one
+  scope of resource type `workflow` per set of rights, naming its workflows
+  (at most 500 in all), `as_of` in UTC. `check_access` takes
+  `resources: [{type, id}]` and the right `read`, `write` or `delete` and
+  answers `{results}` with one `{type, id, allowed}` per asked resource in the
+  asked order. Seeing a workflow is `read`, starting a run of it `write`; no
+  one has `delete`, and a resource that is not a visible workflow is not
+  allowed. The manifest declares the new input and output schemas (ADR 0070,
+  amended).
+
 ### Security
 
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
