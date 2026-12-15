@@ -195,7 +195,7 @@ docker compose --profile flow-links up -d flow-link-in
 flow link secret archive --from-file signing.b64
 ```
 
-In the stack the core provisions the secret (ADR 0184, core 1.13.0): an
+In the stack the core provisions the secret (ADR 0185, core 1.13.0): an
 add-on that declares `events.send` gets the address
 `http://flow-link-in:8446/links/<link>/events` and a secret, and papaia-ctl
 writes every secret of Flow into `FLOW_EVENT_SECRETS` of Flow's bundle,
@@ -217,8 +217,9 @@ HTTP in `standard`, where the core writes `http`. A missing certificate
 file stops flow-ingress under `kritis`; a new generation restarts it. The
 sender checks the certificate against the platform CA.
 
-The listener speaks HTTP; the events are signed, not encrypted. Publish it
-to applications outside the platform network only behind the TLS proxy.
+Without that certificate the listener speaks HTTP; the events are signed, not
+encrypted. Publish it to applications outside the platform network only behind
+the TLS proxy.
 
 Events that match no approved declaration wait in quarantine:
 

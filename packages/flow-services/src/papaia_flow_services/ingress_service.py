@@ -18,7 +18,7 @@ secret of the link, no client certificate. The secrets are asked from
 flow-control over the same service channel and kept in memory only.
 
 The platform core renders the address of that listener for the add-ons that
-send events (ADR 0184): ``http://flow-link-in:8446`` in ``standard`` and
+send events (ADR 0185): ``http://flow-link-in:8446`` in ``standard`` and
 ``https`` under a name of the certificate of ``flow-link-in`` under
 ``kritis`` only. ``flow-link-in`` forwards bytes and holds no key, so the
 listener serves with that certificate (``FLOW_LINK_CERT``/``FLOW_LINK_KEY``,
@@ -213,7 +213,7 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entr
     drain = install_drain(state, stop, drain_delay(env))
     # New files of the suite PKI: drain and restart with them (ADR 0128).
     pki_watch = suite_pki.start_watch(env, drain)  # noqa: F841 - runs with the loop
-    # And of the certificate of the listener for events of add-ons (ADR 0184).
+    # And of the certificate of the listener for events of add-ons (ADR 0185).
     link_watch = (  # noqa: F841 - runs with the loop
         suite_pki.start_watch({suite_pki.ENV: env.get(LINK_TLS_DIR, "")}, drain)
         if link_tls(env)[0] is not None

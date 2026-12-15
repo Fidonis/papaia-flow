@@ -208,10 +208,12 @@ connections without TLS, flow-control, flow-api and flow-ingress connect with
 `https://papaia-flow-api:8080` and flow-api's way in on `https://flow-api:8080`
 (consumers verify both with `ca-bundle.crt`); in `standard` both speak plain
 HTTP, as the platform catalog names them (ADR 0184).
-flow-db, flow-api and the relay request a server certificate; flow-control
-and flow-ingress, which need only `ca.crt`, request a client certificate they
-never present, because the core writes a directory only for a server or a
-client certificate. The audit of the platform takes a certificate of its own
+flow-db, flow-api, the relay and `flow-link-in` request a server certificate;
+flow-control and flow-ingress, which need only `ca.crt`, request a client
+certificate they never present, because the core writes a directory only for a
+server or a client certificate. The certificate of `flow-link-in` is mounted
+into flow-ingress, which serves the events of add-ons behind that relay with
+it under `kritis` (ADR 0185). The audit of the platform takes a certificate of its own
 ingest CA only (see "Audit in the stack").
 Each service mounts only its own directory, read-only. When `generation`
 changes, flow-db reloads and the other services drain and restart. A missing

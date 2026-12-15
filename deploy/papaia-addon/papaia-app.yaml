@@ -134,7 +134,7 @@ pki:
     - name: flow-module-relay
       uid: 10001
       server: {dns: [papaia-flow-api]}
-    # The address of events.receive (ADR 0184): under kritis the core names
+    # The address of events.receive (ADR 0185): under kritis the core names
     # flow-link-in with https under this name. The relay forwards bytes and
     # holds no key; flow-ingress serves the listener behind it with this
     # certificate (FLOW_LINK_CERT), so TLS ends at the receiver itself.
@@ -740,7 +740,7 @@ exposes:
     audience: papaia-flow-me
     identity: [person]
 
-# Signed events of add-ons (generation 23, ADR 0184). An add-on that declares
+# Signed events of add-ons (generation 23, ADR 0185). An add-on that declares
 # events.send for an entry with events gets the receiver's address,
 # http://flow-link-in:8446/links/<entry slug>/events, and one signing secret;
 # the core writes every secret of Flow into FLOW_EVENT_SECRETS, which

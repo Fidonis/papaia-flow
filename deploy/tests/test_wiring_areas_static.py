@@ -197,7 +197,7 @@ def test_the_listener_for_events_of_addons_has_one_way_in(stack: str) -> None:
     assert "ports" not in relay
     assert "volumes" not in relay
     assert "environment" not in relay
-    # In the add-on also the network senders dock onto (ADR 0184).
+    # In the add-on also the network senders dock onto (ADR 0185).
     expected = 3 if stack == "addon" else 2
     assert len(_nets(stack, "flow-link-in")) == expected
 

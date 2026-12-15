@@ -1,5 +1,5 @@
 ---
-adr: 0184
+adr: 0185
 title: Signing secrets of add-on events come from the platform core
 status: Accepted
 date: 2026-12-13
@@ -13,7 +13,7 @@ supersedes: []
 superseded_by: null
 ---
 
-# ADR 0184: Signing secrets of add-on events come from the platform core
+# ADR 0185: Signing secrets of add-on events come from the platform core
 
 > Amends ADR 0118 (events of add-ons) and ADR 0173 (the module relay runs
 > whenever Flow runs). Requirements FLO-44 (installation without manual
@@ -53,15 +53,15 @@ offers its modules only while Flow is installed.
    `flow link secret` stores for that link no longer counts. Links the core
    does not provision keep the stored secret. A malformed item is left out
    with a warning that names its position and link, never its value.
-4. **Backward compatible.** A core below generation 23 renders no
-   `FLOW_EVENT_SECRETS`; then flow-pki-init writes no file and every link
-   works as before with the secret of `flow link secret`. The core's secret
-   replaces the stored one only for a link it is delivered for.
 3. **`flow-link-in` joins `flow-modules`** besides its own networks, so a
    sender that docks onto Flow's module network reaches it. The relay holds
    no key and forwards bytes only; flow-ingress refuses every unsigned or
    unknown event as before. Without the profile `flow-links` the module
    relay stays the only member of that network (ADR 0173).
+4. **Backward compatible.** A core below generation 23 renders no
+   `FLOW_EVENT_SECRETS`; then flow-pki-init writes no file and every link
+   works as before with the secret of `flow link secret`. The core's secret
+   replaces the stored one only for a link it is delivered for.
 
 ## Consequences
 

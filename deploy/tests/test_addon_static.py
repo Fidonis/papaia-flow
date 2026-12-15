@@ -336,7 +336,7 @@ def test_other_modules_reach_flow_api_only_through_the_relay() -> None:
     assert relay["networks"]["flow-modules"]["aliases"] == ["papaia-flow-api"]
     assert relay["networks"]["app"]["aliases"] == ["papaia-flow-api"]
     members = {n for n in SERVICES if "flow-modules" in _networks(n)}
-    # flow-link-in (profile flow-links) relays signed events of add-ons (ADR 0184).
+    # flow-link-in (profile flow-links) relays signed events of add-ons (ADR 0185).
     assert members == {"flow-module-relay", "flow-link-in"}
     assert {n for n in SERVICES if "flow-relay" in _networks(n)} == {
         "flow-api",
@@ -395,7 +395,7 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     for name in ("flow-control", "flow-ingress"):
         assert requested[name]["client"] is True, name
         assert "server" not in requested[name], name
-    # The relay flow-link-in passes bytes and holds no key (ADR 0184): its
+    # The relay flow-link-in passes bytes and holds no key (ADR 0185): its
     # directory goes to flow-ingress, which serves the listener behind it.
     link_tls = "${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-link-in:/etc/papaia-flow/link-tls:ro"
     assert requested["flow-link-in"]["server"]["dns"] == ["flow-link-in"]

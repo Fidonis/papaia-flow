@@ -321,7 +321,7 @@ services:
       FLOW_PSEUDONYM_KEY: /run/flow/pseudonym.key
       FLOW_SECRET_KEYS: /run/flow/secret-keys
       FLOW_SECRET_ACTIVE_KID: ${PAPAIA_FLOW_SECRET_ACTIVE_KID:-k1}
-      # Signing secrets of add-on events (ADR 0184): flow-pki-init writes
+      # Signing secrets of add-on events (ADR 0185): flow-pki-init writes
       # FLOW_EVENT_SECRETS of the .env there; missing without a sender.
       FLOW_EVENT_SECRETS_FILE: /run/flow/event-secrets
       FLOW_SIEM_EXPORT: /var/lib/flow/siem/governance.jsonl
@@ -713,7 +713,7 @@ services:
       # Listener for signed events of add-ons (ADR 0115), reached only
       # through the relay flow-link-in.
       FLOW_LINK_PORT: "8446"
-      # Its certificate of the suite PKI (ADR 0184), the one requested for
+      # Its certificate of the suite PKI (ADR 0185), the one requested for
       # flow-link-in: the core names the relay with https under kritis, and
       # the relay passes the bytes through. Used under kritis only; plain
       # HTTP in standard, where the core names it with http.
@@ -940,7 +940,7 @@ services:
     image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
     command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
     user: "10001:10001"
-    # flow-modules: add-ons that send events dock onto it (ADR 0184).
+    # flow-modules: add-ons that send events dock onto it (ADR 0185).
     networks: [app, flow-link-in, flow-modules]
     deploy:
       resources: {limits: {memory: 64m}}
@@ -1354,7 +1354,7 @@ networks:
   # named and internal, so the core offers it to a module that joins with
   # networks.join_addons[].network. Exists whenever Flow runs; its members
   # are the relay and, with the profile flow-links, the receiver of add-on
-  # events flow-link-in (ADR 0184).
+  # events flow-link-in (ADR 0185).
   flow-modules:
     name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-modules
     internal: true

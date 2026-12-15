@@ -12,7 +12,7 @@ file mirrors the published releases.
 
 ### Added
 
-- Events of add-ons reach Flow under `kritis` too (#39, ADR 0184): the
+- Events of add-ons reach Flow under `kritis` too (#39, ADR 0185): the
   manifest requests a certificate of the suite PKI for the relay
   `flow-link-in`, whose address the core writes with `https` there, and
   flow-ingress serves the listener for events of add-ons with it under

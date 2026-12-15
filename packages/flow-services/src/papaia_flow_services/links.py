@@ -598,7 +598,7 @@ class Links:
     # The four-eyes setting of the platform (ADR 0141); None: no platform
     # catalog, the default off. Always on under kritis.
     four_eyes: Callable[[], bool] | None = None
-    # Signing secrets the platform core provisions, by link (ADR 0184); they
+    # Signing secrets the platform core provisions, by link (ADR 0185); they
     # replace the stored ones of those links.
     provisioned: Callable[[], Mapping[str, event_secrets.Provisioned]] = dict
     clock: Callable[[], float] = time.time
@@ -1247,7 +1247,7 @@ class Links:
     async def signing_secrets(self, addon: str) -> tuple[bytes, ...]:
         """The signing secret of ``addon`` and the one before it. A secret the
         platform core provisions for the link replaces the stored one; its
-        predecessor counts until the rotation window ends (ADR 0184)."""
+        predecessor counts until the rotation window ends (ADR 0185)."""
         provisioned = self.provisioned().get(addon)
         if provisioned is not None:
             return provisioned.secrets(self.clock())

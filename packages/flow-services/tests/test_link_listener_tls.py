@@ -1,5 +1,5 @@
 """The receiver of add-on events at the address the platform core renders
-(ADR 0184, core 1.13.0, contract generation 23).
+(ADR 0185, core 1.13.0, contract generation 23).
 
 The core writes the receiver's address of ``events.receive`` as it writes
 one of the catalog: ``http://flow-link-in:8446`` in ``standard`` and

@@ -62,7 +62,7 @@ from papaia_flow_interpreter.evaluator import Evaluator, ExpressionFailedError
 from papaia_flow_services.links_api import LINK_SECRETS_PATH
 
 # The route of a delivery; the platform core renders its address up to
-# /events (ADR 0184), the sender appends the event.
+# /events (ADR 0185), the sender appends the event.
 ROUTE = "/links/{addon}/events/{event}"
 
 log = logging.getLogger("flow.ingress.links")
