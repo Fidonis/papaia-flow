@@ -83,6 +83,16 @@
 # findings; no rebuilt image carries their fix. All 46 entries run a new term
 # as one new submission: added 2026-12-07, ending 2026-12-21, countersigned by
 # the security officer on 2026-12-07.
+#
+# 2026-12-15: upstream rebuilt quay.io/keycloak/keycloak:26.8.2, now at
+# sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406
+# with glibc 2.34-290.el9_9.2 and sqlite-libs 3.34.1-12.el9_9, which fix
+# CVE-2026-136270, CVE-2026-119373, CVE-2026-119379 and CVE-2026-119586 on
+# linux/amd64 and linux/arm64. The standalone edition is re-pinned to it; the
+# three entries of sqlite-libs are deleted and the entry of guava moves to the
+# new digest with its term. postgres:18.7 still names the pinned digest with
+# glibc 2.41-12+deb13u5: four new entries for CVE-2026-136270, ending
+# 2026-12-29. These five entries wait for the countersignature.
 vulnerabilities:
   - id: CVE-2026-124851
     image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -376,24 +386,23 @@ vulnerabilities:
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-102554
-    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
+    image: "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406"
     compose: editions/standalone/docker-compose.yml
     package: com.google.guava:guava
     statement: &keycloak >-
       Guava 33.7.2 carries the fix; quay.io/keycloak/keycloak:26.8.2 is not
       rebuilt with it:
-      sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 is
-      the current digest of the tag (checked 2026-12-07 by workflow Upstream run
-      47770237480; scan of workflow Nightly run 47765351058 on linux/amd64 and
-      linux/arm64). No later release carries the fix (checked 2026-12-07, the
-      tags 26.8 and latest name the same index as 26.8.2). The bundled identity
-      provider of the standalone edition. Renewal of the entry countersigned on
-      2026-11-30, ending 2026-12-13: new submission to the security officer on
-      2026-12-07, countersigned on 2026-12-07. Re-pin and delete the entry when
-      upstream rebuilds or a release with the fix is pinned.
+      sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406 is
+      the current digest of the tag and carries guava 33.6.0-jre (tag and scan
+      checked 2026-12-15 on linux/amd64 and linux/arm64). The bundled identity
+      provider of the standalone edition. Moved from the digest before the
+      rebuild of the tag with its term unchanged; it waits for the
+      countersignature of the security officer for this digest. Re-pin and
+      delete the entry when upstream rebuilds or a release with the fix is
+      pinned.
     added: 2026-12-07
     expires: 2026-12-21
-    countersignature: signed 2026-12-07
+    countersignature: pending
   - id: CVE-2026-124709
     image: "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
     compose: editions/standalone/docker-compose.yml
@@ -420,43 +429,6 @@ vulnerabilities:
     compose: editions/standalone/docker-compose.yml
     package: libssl3
     statement: *edge-quic
-    added: 2026-12-07
-    expires: 2026-12-21
-    countersignature: signed 2026-12-07
-  - id: CVE-2026-119373
-    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
-    compose: editions/standalone/docker-compose.yml
-    package: sqlite-libs
-    statement: &keycloak-sqlite >-
-      Red Hat ships the fix (sqlite-libs 3.34.1-12.el9_9);
-      quay.io/keycloak/keycloak:26.8.2 is not rebuilt with it:
-      sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 is
-      the current digest of the tag and carries sqlite-libs 3.34.1-11.el9_8
-      (checked 2026-12-07 by workflow Upstream run 47770237480; scan of workflow
-      Nightly run 47765351058 on linux/amd64 and linux/arm64). No later release
-      carries the fix (checked 2026-12-07, the tags 26.8 and latest name the
-      same index as 26.8.2). Keycloak keeps its data in Flow's PostgreSQL and
-      opens no SQLite database; the library comes with the base image's package
-      tools. The bundled identity provider of the standalone edition. Renewal of
-      the entry countersigned on 2026-12-01, ending 2026-12-15: new submission
-      to the security officer on 2026-12-07, countersigned on 2026-12-07. Re-pin
-      and delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-07
-    expires: 2026-12-21
-    countersignature: signed 2026-12-07
-  - id: CVE-2026-119379
-    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
-    compose: editions/standalone/docker-compose.yml
-    package: sqlite-libs
-    statement: *keycloak-sqlite
-    added: 2026-12-07
-    expires: 2026-12-21
-    countersignature: signed 2026-12-07
-  - id: CVE-2026-119586
-    image: "quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3"
-    compose: editions/standalone/docker-compose.yml
-    package: sqlite-libs
-    statement: *keycloak-sqlite
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
@@ -528,3 +500,42 @@ vulnerabilities:
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
+  - id: CVE-2026-136270
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: libc-bin
+    statement: &postgres-glibc >-
+      Debian ships the fix (glibc 2.41-12+deb13u6); postgres:18.7 is not
+      rebuilt with it:
+      sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 is
+      the current digest of the tag and carries glibc 2.41-12+deb13u5 (tag
+      checked 2026-12-15; scan of workflow Images run 49290247841 on linux/amd64
+      and linux/arm64). The finding lets a caller who sets the environment
+      raise its rights through a setuid program of the same container; flow-db
+      runs with no-new-privileges in both deliveries, so a setuid program gains
+      none, and it is reachable only by the Flow roles on an internal network.
+      New submission to the security officer. Re-pin and delete the entry when
+      upstream rebuilds with the fix.
+    added: 2026-12-15
+    expires: 2026-12-29
+    countersignature: pending
+  - id: CVE-2026-136270
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: libc-l10n
+    statement: *postgres-glibc
+    added: 2026-12-15
+    expires: 2026-12-29
+    countersignature: pending
+  - id: CVE-2026-136270
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: libc6
+    statement: *postgres-glibc
+    added: 2026-12-15
+    expires: 2026-12-29
+    countersignature: pending
+  - id: CVE-2026-136270
+    image: "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    package: locales
+    statement: *postgres-glibc
+    added: 2026-12-15
+    expires: 2026-12-29
+    countersignature: pending
