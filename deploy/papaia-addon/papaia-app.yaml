@@ -639,20 +639,31 @@ exposes:
         version: 1
         title: {de: "Eigene Rechte anzeigen", en: "Describe own access"}
         description:
-          de: "Welche Abläufe die Person sehen und welche sie starten darf: nur Namen und Rechte."
-          en: "Which workflows the person may see and which they may start: names and rights only."
+          de: "Welche Abläufe die Person sehen (read) und welche sie starten darf (write): nur Namen und Rechte."
+          en: "Which workflows the person may see (read) and which they may start (write): names and rights only."
         via: tools
         effect: read
         retry: safe
         input_schema: {type: object, required: [], properties: {}, additionalProperties: false}
         output_schema:
           type: object
-          required: [resource, rights, resources, complete]
+          required: [scopes, as_of]
           properties:
-            resource: {const: workflow}
-            rights: {type: array, items: {enum: [read, start]}}
-            resources: {type: array, items: {type: object}}
-            complete: {type: boolean}
+            scopes:
+              type: array
+              items:
+                type: object
+                required: [resource_type, ids_or_pattern, rights]
+                properties:
+                  resource_type: {const: workflow}
+                  ids_or_pattern: {type: array, maxItems: 500, items: {type: string}}
+                  rights:
+                    type: array
+                    uniqueItems: true
+                    items: {enum: [read, write, delete]}
+                additionalProperties: false
+            as_of: {type: string, format: date-time}
+          additionalProperties: false
         data_class_max: internal
         rights_check: server
         timeout: 30s
@@ -660,8 +671,8 @@ exposes:
         version: 1
         title: {de: "Rechte prüfen", en: "Check access"}
         description:
-          de: "Für bis zu 100 Abläufe, ob die Person das Recht read oder start hat; ohne Titel und Inhalt."
-          en: "For up to 100 workflows, whether the person has the right read or start; no titles, no content."
+          de: "Für bis zu 100 Abläufe, ob die Person read (sehen) oder write (starten) darf; delete darf niemand. Ohne Titel und Inhalt."
+          en: "For up to 100 workflows, whether the person may read (see) or write (start); no one may delete. No titles, no content."
         via: tools
         effect: check
         retry: safe
@@ -673,16 +684,31 @@ exposes:
               type: array
               minItems: 1
               maxItems: 100
-              items: {type: string, minLength: 1, maxLength: 200}
-            right: {enum: [read, start]}
+              items:
+                type: object
+                required: [type, id]
+                properties:
+                  type: {type: string, minLength: 1, maxLength: 200}
+                  id: {type: string, minLength: 1, maxLength: 200}
+                additionalProperties: false
+            right: {enum: [read, write, delete]}
           additionalProperties: false
         output_schema:
           type: object
-          required: [resource, right, results]
+          required: [results]
           properties:
-            resource: {const: workflow}
-            right: {enum: [read, start]}
-            results: {type: array, maxItems: 100, items: {type: object}}
+            results:
+              type: array
+              maxItems: 100
+              items:
+                type: object
+                required: [type, id, allowed]
+                properties:
+                  type: {type: string}
+                  id: {type: string}
+                  allowed: {type: boolean}
+                additionalProperties: false
+          additionalProperties: false
         data_class_max: internal
         resource: {type: workflow, id_field: resources}
         rights_check: server
