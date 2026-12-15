@@ -3755,6 +3755,121 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.start",
+    "text": "Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.view",
+    "text": "Ansicht",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.map",
+    "text": "Übersichtskarte",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteShow",
+    "text": "Bausteine zeigen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHide",
+    "text": "Bausteine ausblenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHint",
+    "text": "Ziehen Sie einen Baustein auf ein + oder klicken Sie ihn an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noSampleShort",
+    "text": "Ohne Beispiel",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.waiting",
+    "text": "Läuft",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.nothing",
+    "text": "Keine Werte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedText",
+    "text": "Der Probelauf hat diesen Schritt nicht erreicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summary",
+    "text": "Durchlaufen: {n} Schritte. Würde senden: {sends}. Nicht erreicht: {open}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summaryFailed",
+    "text": "Durchlaufen: {n} Schritte. Ein Schritt ist fehlgeschlagen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replay",
+    "text": "Nachspielen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replayStop",
+    "text": "Anhalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.close",
+    "text": "Probelauf ausblenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pick",
+    "text": "Wählen Sie einen Schritt, um seine Ein- und Ausgabe zu sehen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.startInput",
+    "text": "Eingabe des Probelaufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.test",
+    "text": "Testen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testTitle",
+    "text": "Probelauf mit Beispieldaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testLead",
+    "text": "Der Ablauf läuft mit diesen Werten durch. Es wird nichts geschrieben oder gesendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asText",
+    "text": "Als Text bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asFields",
+    "text": "Als Felder bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noFields",
+    "text": "Der Auslöser bringt keine Felder mit. Der Probelauf startet ohne Eingabe.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

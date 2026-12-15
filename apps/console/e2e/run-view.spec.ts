@@ -33,13 +33,16 @@ test("the run tree shows each step of the version with its state in this run", a
   await expect(tree.getByRole("button")).toHaveCount(0);
   // The list of steps stays below the tree.
   await expect(page.getByRole("table", { name: "Schritte" })).toBeVisible();
-  // The canvas's stylesheet comes with this page, after the kit's, and is in
-  // force: the graph library's variables point at the kit's tokens.
+  // The console's own sheet (the main area at full width) and the canvas's
+  // come after the kit's, and are in force: the graph library's variables
+  // point at the kit's tokens.
   const css = await page.evaluate(() => [...document.styleSheets].map((s) => s.href));
   expect(css).toEqual([
     expect.stringMatching(/\/_kit\/[0-9.]+\/css\/papaia-kit\.css$/),
     expect.stringMatching(/\/assets\/[A-Za-z0-9_-]+\.css$/),
+    expect.stringMatching(/\/assets\/[A-Za-z0-9_-]+\.css$/),
   ]);
+  expect(await page.locator("#pk-main").evaluate((e) => getComputedStyle(e).maxWidth)).toBe("none");
   const stroke = await tree.locator(".react-flow").evaluate((e) => getComputedStyle(e).getPropertyValue("--xy-edge-stroke-width"));
   expect(stroke.trim()).toBe("1.5");
 });

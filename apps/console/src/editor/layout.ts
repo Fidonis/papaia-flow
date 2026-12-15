@@ -6,12 +6,12 @@
 
 import { insertPoints, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
 
-export const STEP_W = 240;
-export const STEP_H = 72;
-export const POINT_W = 32;
-export const POINT_H = 32;
-const GAP_Y = 16;
-const GAP_X = 48;
+export const STEP_W = 280;
+export const STEP_H = 68;
+export const POINT_W = 28;
+export const POINT_H = 28;
+const GAP_Y = 14;
+const GAP_X = 64;
 
 export interface LayoutNode {
   /** `trigger:<id>`, `step:<id>` or `insert:<list>:<index>`. */

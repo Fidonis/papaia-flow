@@ -1,0 +1,243 @@
+// The test run on the canvas (FL-05, FLO-06): the result flow-api gave for the
+// draft lies over the editor's own canvas. Each step shows what it did; the
+// band below lists the steps in the order they ran and opens one step's input
+// and output. "Nachspielen" walks the steps again one after the other, so the
+// way the run took can be followed on the canvas. Nothing is run again by
+// replaying: it shows the stored answer. Values are shown as text only.
+
+import { useEffect, useId, useRef, type ReactElement } from "react";
+import { classes, type Language } from "@papaia/kit";
+import { text, type TextKey } from "../i18n";
+import { Badge, type Tone } from "../kit";
+import { failure, shown } from "../TestRun";
+import type { Trial, TrialStep } from "../releaseApi";
+import type { TrialMark, TrialState } from "./Canvas";
+import { Icon } from "./Icon";
+
+export interface TrialShown {
+  readonly trial: Trial;
+  readonly input: Readonly<Record<string, unknown>> | null;
+  readonly approval: "approved" | "rejected" | null;
+}
+
+const STATE: Readonly<Record<TrialState, readonly [TextKey, Tone, string]>> = {
+  succeeded: ["state.succeeded", "success", "circle-check"],
+  would_send: ["trial.wouldSendState", "info", "info"],
+  no_sample: ["trial.noSampleShort", "neutral", "clock"],
+  failed: ["state.failed", "error", "circle-x"],
+  not_reached: ["trial.notReached", "neutral", "clock"],
+  waiting: ["trial.waiting", "neutral", "loader"],
+};
+
+/** Replay steps one after the other at this pace; at once with reduced motion. */
+export const REPLAY_MS = 650;
+
+/** The id of a step of the result: the last part of a path within a section. */
+function idOf(step: string): string {
+  return step.split("/").at(-1) ?? step;
+}
+
+/**
+ * The mark of every step of the result on the canvas. While the replay stands
+ * at `replay`, only the steps up to it carry their state; the one at it is the
+ * current one. Otherwise the open step (`inspected`) is the current one.
+ */
+export function trialMarks(lang: Language, trial: Trial, replay: number | null, inspected: string | null): Map<string, TrialMark> {
+  const out = new Map<string, TrialMark>();
+  trial.steps.forEach((step, index) => {
+    if (replay !== null && index > replay) {
+      return;
+    }
+    const id = idOf(step.step);
+    const current = replay === null ? inspected === id : index === replay;
+    out.set(id, { state: step.state, label: text(lang, STATE[step.state][0]), current });
+  });
+  if (replay === null) {
+    for (const step of trial.notReached) {
+      const id = idOf(step);
+      out.set(id, { state: "not_reached", label: text(lang, STATE.not_reached[0]), current: inspected === id });
+    }
+  }
+  return out;
+}
+
+/** Top-level fields of an object as rows; anything else as one value. */
+function Values({ lang, value, label }: { readonly lang: Language; readonly value: unknown; readonly label: string }): ReactElement {
+  if (value === null || value === undefined) {
+    return <p className="flow-trial-empty">{text(lang, "trial.nothing")}</p>;
+  }
+  if (typeof value !== "object" || Array.isArray(value)) {
+    return <pre className="flow-trial-value">{shown(value)}</pre>;
+  }
+  const rows = Object.entries(value as Record<string, unknown>);
+  if (rows.length === 0) {
+    return <p className="flow-trial-empty">{text(lang, "trial.nothing")}</p>;
+  }
+  return (
+    <dl className="flow-trial-values" aria-label={label}>
+      {rows.map(([key, item]) => (
+        <div key={key}>
+          <dt>{key}</dt>
+          <dd>{typeof item === "string" ? shown(item) : <pre className="flow-trial-value">{shown(item)}</pre>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Detail({ lang, step, name }: { readonly lang: Language; readonly step: TrialStep | null; readonly name: string }): ReactElement {
+  if (step === null) {
+    return (
+      <div className="flow-trial-detail">
+        <h3>{name}</h3>
+        <p>{text(lang, "trial.notReachedText")}</p>
+      </div>
+    );
+  }
+  const [label, tone, symbol] = STATE[step.state];
+  return (
+    <div className="flow-trial-detail">
+      <h3>
+        {name} <Badge text={text(lang, label)} tone={tone} symbol={symbol} />
+        {step.read && step.state === "succeeded" && <span className="flow-trial-read"> {text(lang, "trial.readLive")}</span>}
+        {step.approval !== null && <span className="flow-trial-read"> {text(lang, step.approval === "approved" ? "trial.approved" : "trial.rejected")}</span>}
+      </h3>
+      {step.state === "failed" && (
+        <p className={classes.fieldError} role="alert">
+          {failure(lang, step)}
+        </p>
+      )}
+      {step.state === "no_sample" && <p>{text(lang, "trial.noSample")}</p>}
+      <div className="flow-trial-io">
+        <section aria-label={text(lang, "trial.input")}>
+          <h4>{step.state === "would_send" ? text(lang, "trial.wouldSend") : text(lang, "trial.input")}</h4>
+          <Values lang={lang} value={step.input} label={text(lang, "trial.input")} />
+        </section>
+        <section aria-label={text(lang, "trial.output")}>
+          <h4>{text(lang, "trial.output")}</h4>
+          {step.state === "would_send" || step.state === "no_sample" ? (
+            <p className="flow-trial-empty">{text(lang, "trial.nothing")}</p>
+          ) : (
+            <Values lang={lang} value={step.output} label={text(lang, "trial.output")} />
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export interface TrialPanelProps {
+  readonly lang: Language;
+  readonly shown: TrialShown;
+  readonly label: (id: string) => string;
+  readonly inspected: string | null;
+  readonly onInspect: (id: string) => void;
+  readonly replay: number | null;
+  readonly onReplay: (at: number | null) => void;
+  readonly onClose: () => void;
+}
+
+export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose }: TrialPanelProps): ReactElement {
+  const { trial } = result;
+  const id = useId();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The replay moves on by itself until the last step, then hands back.
+  useEffect(() => {
+    if (replay === null) {
+      return undefined;
+    }
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    timer.current = setTimeout(
+      () => {
+        if (replay + 1 < trial.steps.length && !reduced) {
+          onReplay(replay + 1);
+        } else {
+          onReplay(null);
+          const last = trial.steps.at(-1);
+          if (last !== undefined) {
+            onInspect(idOf(last.step));
+          }
+        }
+      },
+      reduced ? 0 : REPLAY_MS,
+    );
+    return () => clearTimeout(timer.current);
+  }, [replay, trial, onReplay, onInspect]);
+
+  const failed = trial.steps.filter((s) => s.state === "failed").length;
+  const sends = trial.steps.filter((s) => s.state === "would_send").length;
+  const summary = text(lang, failed > 0 ? "trial.summaryFailed" : "trial.summary", {
+    n: String(trial.steps.length),
+    sends: String(sends),
+    open: String(trial.notReached.length),
+  });
+  const ordered: { id: string; step: TrialStep | null }[] = [
+    ...trial.steps.map((step) => ({ id: idOf(step.step), step })),
+    ...trial.notReached.map((step) => ({ id: idOf(step), step: null })),
+  ];
+  const open = ordered.find((o) => o.id === inspected) ?? null;
+  return (
+    <section className="flow-trial-panel" aria-labelledby={`${id}-title`} data-outcome={failed > 0 ? "failed" : "ok"}>
+      <header className="flow-trial-head">
+        <h2 id={`${id}-title`}>
+          <Badge text={text(lang, "trial.label")} tone="info" /> {summary}
+        </h2>
+        <p className="flow-trial-note">{text(lang, "trial.nothingWritten")}</p>
+        <div className="flow-trial-actions">
+          <button
+            type="button"
+            className={classes.btn}
+            data-pk-variant="secondary"
+            disabled={trial.steps.length === 0}
+            onClick={() => onReplay(replay === null ? 0 : null)}
+          >
+            <Icon name={replay === null ? "refresh-cw" : "close"} size="sm" />
+            {text(lang, replay === null ? "trial.replay" : "trial.replayStop")}
+          </button>
+          <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={onClose}>
+            {text(lang, "trial.close")}
+          </button>
+        </div>
+      </header>
+      <div className="flow-trial-body">
+        <ol className="flow-trial-steps" aria-label={text(lang, "run.steps")}>
+          {ordered.map((o, index) => {
+            const state: TrialState = o.step?.state ?? "not_reached";
+            const [stateLabel, , symbol] = STATE[state];
+            return (
+              <li key={`${o.id}-${index}`}>
+                <button
+                  type="button"
+                  className="flow-trial-step"
+                  data-trial={state}
+                  aria-current={o.id === inspected ? "step" : undefined}
+                  onClick={() => {
+                    onReplay(null);
+                    onInspect(o.id);
+                  }}
+                >
+                  <Icon name={symbol} size="sm" />
+                  <span className="flow-trial-step-name">{label(o.id)}</span>
+                  <span className="flow-trial-step-state">{text(lang, stateLabel)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        {open === null ? (
+          <div className="flow-trial-detail">
+            <p>{text(lang, "trial.pick")}</p>
+            {result.input !== null && (
+              <section aria-label={text(lang, "trial.startInput")}>
+                <h4>{text(lang, "trial.startInput")}</h4>
+                <Values lang={lang} value={result.input} label={text(lang, "trial.startInput")} />
+              </section>
+            )}
+          </div>
+        ) : (
+          <Detail lang={lang} step={open.step} name={label(open.id)} />
+        )}
+      </div>
+    </section>
+  );
+}

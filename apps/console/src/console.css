@@ -1,0 +1,6 @@
+/* The console uses the whole width of the window: the frame's main area is
+   not capped at the content width on any page of Flow (wide tables, the
+   editor's canvas). Reading width stays with the kit's text measure. */
+#pk-main {
+  max-width: none;
+}

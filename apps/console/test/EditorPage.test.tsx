@@ -273,6 +273,41 @@ describe("saving safely", () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it("shows the result of a test run on the canvas after the silent sign-in (FLO-06)", async () => {
+    const user = userEvent.setup();
+    const server = new StandIn("anna");
+    storedIn(server);
+    const trialResult = vi.fn(async () => ({
+      result: {
+        kind: "ok" as const,
+        value: {
+          workflow: "leave",
+          outcome: "succeeded",
+          steps: [{ step: "set", state: "succeeded" as const, writes: false, input: { a: 1 }, output: { b: "fertig" }, approval: null, problemClass: null, problemCode: null, read: false }],
+          notReached: [],
+        },
+      },
+      input: { grund: "Urlaub" },
+      approval: "approved" as const,
+    }));
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" trial="r1" trialResult={trialResult} />);
+    const panel = await screen.findByRole("region", { name: /^Probelauf / });
+    expect(trialResult).toHaveBeenCalledWith("r1");
+    expect(within(panel).getByText("Urlaub")).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: "Probelauf ausblenden" }));
+    expect(screen.queryByRole("region", { name: /^Probelauf / })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Aktionen für Werte setzen" })).toBeTruthy();
+  });
+
+  it("says so when the test run was refused, and keeps building", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    const trialResult = vi.fn(async () => ({ result: { kind: "refused" as const, status: 422, code: "FLOW-X" }, input: null, approval: null }));
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" trial="r2" trialResult={trialResult} />);
+    expect(await screen.findByText("Der Probelauf konnte nicht starten. Es wurde nichts ausgeführt.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Aktionen für Werte setzen" })).toBeTruthy();
+  });
+
   it("only shows a workflow another person edits, and takes no lock", async () => {
     const server = new StandIn("ben");
     storedIn(server);

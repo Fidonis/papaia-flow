@@ -13,6 +13,7 @@ import { Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } fro
 import type { Language } from "@papaia/kit";
 import { text } from "./i18n";
 import { layout } from "./editor/layout";
+import { useRefit } from "./editor/refit";
 import { treeDefinition, type RunTree as Tree, type TreeNode } from "./runs";
 
 export interface RunTreeProps {
@@ -58,6 +59,9 @@ function JointNode(): ReactElement {
     </>
   );
 }
+
+/** The run tree is fitted into its box again when the box changes. */
+const REFIT = { padding: 0.1 } as const;
 
 const NODE_TYPES = { step: StepNode, joint: JointNode };
 
@@ -111,10 +115,12 @@ export function RunTree({ lang, tree, badge }: RunTreeProps): ReactElement {
     }));
     return { nodes: flowNodes, edges: flowEdges };
   }, [tree]);
+  const { box, onInit } = useRefit<HTMLElement>(REFIT);
   return (
     <Context.Provider value={shown}>
-      <section className="flow-editor-canvas flow-run-tree" aria-label={text(lang, "tree.title")}>
+      <section ref={box} className="flow-editor-canvas flow-run-tree" aria-label={text(lang, "tree.title")}>
         <ReactFlow
+          onInit={onInit}
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}

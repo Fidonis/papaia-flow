@@ -14,14 +14,16 @@ import {
   useRef,
   type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Handle, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, Controls, Handle, MiniMap, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { layout } from "./layout";
 import { Icon } from "./Icon";
+import { useRefit } from "./refit";
 import type { Definition, InsertPoint } from "./structure";
 
 /** Drag data of a catalog block (its type) and of a step on the canvas (its id). */
@@ -48,7 +50,38 @@ export interface CanvasActions {
   readonly preview: (id: string) => void;
   /** Number of problems the check found in the step. */
   readonly problems: (id: string) => number;
+  /** Group, symbol and block name of a step, for its colour and its second line. */
+  readonly look?: (id: string) => StepLook;
+  /** What the shown test run did at the step, or null without a test run. */
+  readonly trial?: (id: string) => TrialMark | null;
+  /** Opens the step: its settings, or its result while a test run is shown. */
+  readonly open?: (id: string) => void;
 }
+
+export interface StepLook {
+  readonly group: string;
+  readonly symbol: string;
+  readonly block: string;
+}
+
+/** The state of a step in the test run shown on the canvas. */
+export type TrialState = "succeeded" | "would_send" | "no_sample" | "failed" | "not_reached" | "waiting";
+
+export interface TrialMark {
+  readonly state: TrialState;
+  readonly label: string;
+  /** The step the replay stands at, or the one whose result is open. */
+  readonly current: boolean;
+}
+
+const TRIAL_SYMBOL: Readonly<Record<TrialState, string>> = {
+  succeeded: "circle-check",
+  would_send: "info",
+  no_sample: "clock",
+  failed: "circle-x",
+  not_reached: "clock",
+  waiting: "loader",
+};
 
 const Actions = createContext<CanvasActions | null>(null);
 
@@ -114,46 +147,86 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
   const name = actions.label(stepId);
   const note = actions.note(stepId);
   const problems = actions.problems(stepId);
-  const editable = !actions.readOnly && !trigger;
+  const look = actions.look?.(stepId);
+  const mark = actions.trial?.(stepId) ?? null;
+  const editable = !actions.readOnly && !trigger && mark === null;
   const withMenu = !actions.readOnly;
   const start = (event: DragEvent<HTMLDivElement>) => {
     event.dataTransfer.setData(STEP_TYPE, stepId);
     event.dataTransfer.effectAllowed = "move";
   };
+  // A click on the card opens it; the menu stays the way for the keyboard.
+  const open = (event: MouseEvent<HTMLDivElement>) => {
+    if (actions.open !== undefined && !(event.target as HTMLElement).closest("button, [role=menu]")) {
+      actions.open(stepId);
+    }
+  };
+  const second = look !== undefined && look.block !== name ? look.block : null;
   return (
-    <div className="flow-editor-step nodrag nopan" draggable={editable} onDragStart={editable ? start : undefined}>
+    <div
+      className="flow-editor-step nodrag nopan"
+      data-group={look?.group}
+      data-trigger={trigger ? "" : undefined}
+      data-trial={mark?.state}
+      data-current={mark?.current ? "" : undefined}
+      data-problem={problems > 0 ? "" : undefined}
+      draggable={editable}
+      onDragStart={editable ? start : undefined}
+      onClick={open}
+    >
       {handles && <Handle type="target" position={Position.Top} isConnectable={false} />}
-      <span className="flow-editor-step-name">{name}</span>
+      {trigger && <span className="flow-editor-step-start">{text(actions.lang, "editor.start")}</span>}
+      {look !== undefined && (
+        <span className="flow-editor-step-symbol">
+          <Icon name={look.symbol} />
+        </span>
+      )}
+      <span className="flow-editor-step-text">
+        <span className="flow-editor-step-name" title={name}>
+          {name}
+        </span>
+        {problems > 0 ? (
+          <span className="flow-editor-step-problem">
+            <Icon name="warning" size="sm" />
+            {problems === 1 ? text(actions.lang, "editor.problemOne") : text(actions.lang, "editor.problemMany", { n: String(problems) })}
+          </span>
+        ) : (
+          second !== null && <span className="flow-editor-step-kind">{second}</span>
+        )}
+      </span>
+      {mark !== null && (
+        <span className="flow-editor-step-trial">
+          <Icon name={TRIAL_SYMBOL[mark.state]} size="sm" spin={mark.state === "waiting"} />
+          {mark.label}
+        </span>
+      )}
       {withMenu && (
         <button
           type="button"
-          className={classes.btn}
+          className={`${classes.btn} flow-editor-step-more`}
+          data-pk-variant="ghost"
           aria-label={text(actions.lang, "editor.actions", { step: name })}
           aria-haspopup="menu"
           aria-expanded={actions.menu === stepId}
           data-focus={`actions:${stepId}`}
           onClick={() => actions.openMenu(actions.menu === stepId ? null : stepId)}
         >
-          ⋯
+          <Icon name="ellipsis" />
         </button>
       )}
       {withMenu && actions.menu === stepId && <StepMenu id={stepId} trigger={trigger} />}
       {trigger && !actions.readOnly && actions.hasForm(stepId) && (
         <button
           type="button"
-          className={classes.btn}
+          className={`${classes.btn} flow-editor-step-preview`}
+          data-pk-variant="ghost"
           aria-label={text(actions.lang, "editor.previewOf", { step: name })}
           data-focus={`preview:${stepId}`}
           onClick={() => actions.preview(stepId)}
         >
+          <Icon name="eye" size="sm" />
           {text(actions.lang, "editor.formPreview")}
         </button>
-      )}
-      {problems > 0 && (
-        <p className="flow-editor-step-problem">
-          <Icon name="warning" />
-          {problems === 1 ? text(actions.lang, "editor.problemOne") : text(actions.lang, "editor.problemMany", { n: String(problems) })}
-        </p>
       )}
       {note !== "" && <p className="flow-editor-note">{note}</p>}
       {handles && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
@@ -217,13 +290,13 @@ export function PointButton({ point, compact }: PointData & { readonly compact: 
 
 function PointNode({ data }: NodeProps<Node<PointData>>): ReactElement {
   const actions = useActions();
-  if (actions.pointLabel(data.point) === null) {
-    return <span aria-hidden="true" />;
-  }
+  // Without an insert point (read only, a test run shown) the joint stays, so
+  // the line through it is still drawn.
+  const open = actions.pointLabel(data.point) !== null;
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} />
-      <PointButton point={data.point} compact />
+      {open ? <PointButton point={data.point} compact /> : <span className="flow-editor-joint" aria-hidden="true" />}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </>
   );
@@ -236,7 +309,13 @@ export function EditorActions({ value, children }: { readonly value: CanvasActio
 
 const NODE_TYPES = { step: StepNode, point: PointNode };
 
+/** The overview map shows from this many nodes (steps and insert points) on. */
+const MAP_FROM = 24;
+
+const FIT = { padding: 0.2, maxZoom: 1 } as const;
+
 export function Canvas({ definition, actions }: { readonly definition: Definition; readonly actions: CanvasActions }) {
+  const { box, onInit } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
     const computed = layout(definition);
     const flowNodes: Node[] = computed.nodes.map((n) => ({
@@ -256,20 +335,33 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       zIndex: n.kind !== "insert" && n.stepId === actions.menu ? 1 : 0,
       data: n.kind === "insert" ? { point: n.point } : { stepId: n.stepId, trigger: n.kind === "trigger" },
     }));
-    const flowEdges: Edge[] = computed.edges.map((e) => ({
-      id: e.key,
-      source: e.from,
-      target: e.to,
-      type: "smoothstep",
-      focusable: false,
-      selectable: false,
-    }));
+    const passed = (key: string): boolean => {
+      const node = computed.nodes.find((n) => n.key === key);
+      const state = node?.stepId === undefined ? undefined : actions.trial?.(node.stepId)?.state;
+      return state === "succeeded" || state === "would_send";
+    };
+    // An edge out of a step the test run passed is drawn as the way it took;
+    // an edge out of an insert point follows the edge into that point.
+    const into = new Map(computed.edges.map((e) => [e.to, e.from]));
+    const flowEdges: Edge[] = computed.edges.map((e) => {
+      const from = e.from.startsWith("insert:") ? (into.get(e.from) ?? e.from) : e.from;
+      return {
+        id: e.key,
+        source: e.from,
+        target: e.to,
+        type: "smoothstep",
+        focusable: false,
+        selectable: false,
+        ...(passed(from) ? { className: "flow-edge-passed" } : {}),
+      };
+    });
     return { nodes: flowNodes, edges: flowEdges };
-  }, [definition, actions.menu]);
+  }, [definition, actions]);
   return (
     <Actions.Provider value={actions}>
-      <section className="flow-editor-canvas" aria-label={text(actions.lang, "editor.canvas")}>
+      <section ref={box} className="flow-editor-canvas" aria-label={text(actions.lang, "editor.canvas")}>
         <ReactFlow
+          onInit={onInit}
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
@@ -284,9 +376,18 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
           disableKeyboardA11y
           zoomOnDoubleClick={false}
           fitView
+          fitViewOptions={FIT}
           minZoom={0.25}
           maxZoom={1.5}
-        />
+          panOnScroll
+          proOptions={{ hideAttribution: false }}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+          <Controls showInteractive={false} position="bottom-left" aria-label={text(actions.lang, "editor.view")} />
+          {nodes.length > MAP_FROM && (
+            <MiniMap position="top-right" pannable zoomable ariaLabel={text(actions.lang, "editor.map")} nodeBorderRadius={6} />
+          )}
+        </ReactFlow>
       </section>
     </Actions.Provider>
   );

@@ -20,6 +20,9 @@ import { AccountChoice, slug } from "./Start";
 import { usableAccounts } from "./startApi";
 import { EditorSubmit } from "./EditorSubmit";
 import { submitApi, type SubmitApi } from "./submitApi";
+import { TestLauncher } from "./editor/TestLauncher";
+import type { TrialShown } from "./editor/TrialPanel";
+import { testRunResult, type TrialOutcome } from "./releaseApi";
 
 // One client for every page; it calls fetch only when a request is made.
 const DRAFTS = draftApi();
@@ -193,7 +196,16 @@ export function EditWorkflowPage({
   review = REVIEW,
   rename = replaceAddress,
   reload = reloadPage,
-}: EditorPageProps & { readonly workflow: string }): ReactElement {
+  trial: given,
+  trialResult = testRunResult,
+}: EditorPageProps & {
+  readonly workflow: string;
+  /** The id of a test run's result after the silent sign-in (`?trial=`). */
+  readonly trial?: string | null;
+  readonly trialResult?: (id: string) => Promise<TrialOutcome | null>;
+}): ReactElement {
+  // Read once: the address loses the parameter at once (a reload shows no stale result).
+  const [trial] = useState(() => (given === undefined ? trialOfAddress() : given));
   const palette = usePalette(api, lang);
   const [opened, setOpened] = useState<{ document: Definition; revision: string; holder: string | null } | "missing" | null | undefined>(
     undefined,
@@ -250,8 +262,22 @@ export function EditWorkflowPage({
       palette={palette}
       rename={rename}
       reload={reload}
+      trial={trial}
+      trialResult={trialResult}
     />
   );
+}
+
+/** `?trial=<id>` of the address, once: the parameter is taken out at once. */
+function trialOfAddress(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const id = new URLSearchParams(window.location.search).get("trial");
+  if (id !== null) {
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+  return id;
 }
 
 interface DraftEditorProps {
@@ -266,9 +292,32 @@ interface DraftEditorProps {
   readonly palette: Palette;
   readonly rename: (address: string) => void;
   readonly reload: () => void;
+  readonly trial?: string | null;
+  readonly trialResult?: (id: string) => Promise<TrialOutcome | null>;
 }
 
-function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, holder, palette, rename, reload }: DraftEditorProps): ReactElement {
+function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, holder, palette, rename, reload, trial = null, trialResult = testRunResult }: DraftEditorProps): ReactElement {
+  const [shown, setShown] = useState<TrialShown | null>(null);
+  const [trialRefused, setTrialRefused] = useState(false);
+  useEffect(() => {
+    if (trial === null) {
+      return undefined;
+    }
+    let live = true;
+    void trialResult(trial).then((outcome) => {
+      if (!live || outcome === null) {
+        return;
+      }
+      if (outcome.result.kind === "ok") {
+        setShown({ trial: outcome.result.value, input: outcome.input, approval: outcome.approval });
+      } else {
+        setTrialRefused(true);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [trial, trialResult]);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   // The definition as the editor holds it, and the saves so far (a stored
   // version counts as one): the submission works on the stored draft.
@@ -426,8 +475,12 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   }, [api, workflow, csrf, holder]);
 
   return (
-    <div className={classes.stack}>
-      <StatusLine lang={lang} status={status} />
+    <div className={`${classes.stack} flow-editor-page`}>
+      {trialRefused && (
+        <Alert tone="error">
+          <Message>{text(lang, "trial.refused")}</Message>
+        </Alert>
+      )}
       {status.kind === "conflict" && (
         <ErrorBlock
           lang={lang}
@@ -458,7 +511,12 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         lockedBy={lockedBy}
         connections={usable}
         remoteProblems={remote}
+        saveState={<StatusLine lang={lang} status={status} />}
+        trial={shown}
+        onCloseTrial={() => setShown(null)}
         draftActions={
+          <div className="flow-editor-actions">
+          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} />
           <EditorSubmit
             lang={lang}
             csrf={csrf}
@@ -469,6 +527,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
             saves={saves}
             blocked={status.kind === "incomplete" ? "definition_invalid" : null}
           />
+          </div>
         }
       />
     </div>
