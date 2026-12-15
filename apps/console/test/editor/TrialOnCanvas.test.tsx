@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
 import { TestLauncher } from "../../src/editor/TestLauncher";
-import { trialMarks, type TrialShown } from "../../src/editor/TrialPanel";
+import { TrialPanel, trialMarks, type TrialShown } from "../../src/editor/TrialPanel";
 import type { Result, Trial, TrialRequest, TrialSample } from "../../src/releaseApi";
 import { BLOCKS, fiveSteps } from "./fixtures";
 
@@ -67,12 +67,15 @@ describe("test run on the canvas (FLO-06)", () => {
     expect(within(panel).getByRole("button", { name: /Teamleitung/ }).getAttribute("aria-current")).toBe("step");
     expect(within(panel).getByText("Freigeben?")).toBeTruthy();
     expect(within(panel).getByText("approved")).toBeTruthy();
+    // The decision was given for the test run, not taken by anyone.
+    expect(card("Teamleitung").querySelector(".flow-editor-step-trial")?.textContent).toBe("Genehmigt (vorgegeben)");
+    expect(within(panel).getByText("Die Entscheidung wurde für den Probelauf vorgegeben; niemand wurde gefragt.", { exact: false })).toBeTruthy();
     expect(card("Teamleitung").dataset.current).toBe("");
     await user.click(card("Mail"));
     expect(within(panel).getByText("Würde senden:")).toBeTruthy();
     expect(within(panel).getByText("team@example.org")).toBeTruthy();
     await user.click(card("Buchen"));
-    expect(within(panel).getByText("Der Probelauf hat diesen Schritt nicht erreicht.")).toBeTruthy();
+    expect(within(panel).getByText("Der Probelauf hat diesen Schritt nicht erreicht. Er endete nach „Mail“.")).toBeTruthy();
   });
 
   it("hands the hiding of the result to the page", async () => {
@@ -91,6 +94,17 @@ describe("test run on the canvas (FLO-06)", () => {
 });
 
 describe("replay of a test run", () => {
+  it("shows the input and output of the step the replay stands at", () => {
+    const names: Record<string, string> = { request: "Antrag", check: "Prüfen", lead: "Teamleitung", mail: "Mail", book: "Buchen", done: "Bestätigen" };
+    render(
+      <TrialPanel lang="de" shown={SHOWN} label={(id) => names[id] ?? id} inspected="request" onInspect={vi.fn()} replay={1} onReplay={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole("heading", { level: 3 }).textContent).toContain("Prüfen");
+    expect(screen.getByRole("button", { name: /Prüfen/ }).getAttribute("aria-current")).toBe("step");
+    // A yes or no reads as a word.
+    expect(screen.getByText("ja")).toBeTruthy();
+  });
+
   it("shows the steps up to the replay's position only, the one at it as current", () => {
     const marks = trialMarks("de", TRIAL, 1, null);
     expect([...marks.keys()]).toEqual(["request", "check"]);
@@ -122,11 +136,11 @@ describe("Testen in the editor (FL-05)", () => {
     const { prepare, run, go } = launcher();
     await user.click(screen.getByRole("button", { name: "Testen" }));
     const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
-    const price = await within(form).findByRole("textbox", { name: "price" });
-    expect((within(form).getByRole("textbox", { name: "item" }) as HTMLInputElement).value).toBe("Stuhl");
+    const price = await within(form).findByRole("textbox", { name: "Price" });
+    expect((within(form).getByRole("textbox", { name: "Item" }) as HTMLInputElement).value).toBe("Stuhl");
     await user.clear(price);
     await user.type(price, "340");
-    await user.click(within(form).getByRole("checkbox", { name: "urgent" }));
+    await user.click(within(form).getByRole("checkbox", { name: "Urgent" }));
     await user.click(within(form).getByRole("radio", { name: "abgelehnt" }));
     await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
     expect(prepare).toHaveBeenCalledOnce();
@@ -142,7 +156,7 @@ describe("Testen in the editor (FL-05)", () => {
     const { run } = launcher(vi.fn(() => Promise.resolve(false)));
     await user.click(screen.getByRole("button", { name: "Testen" }));
     const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
-    await within(form).findByRole("textbox", { name: "item" });
+    await within(form).findByRole("textbox", { name: "Item" });
     await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
     expect(run).not.toHaveBeenCalled();
     expect(screen.getByText("Der Probelauf konnte nicht starten. Es wurde nichts ausgeführt.")).toBeTruthy();
@@ -153,7 +167,7 @@ describe("Testen in the editor (FL-05)", () => {
     const { run } = launcher();
     await user.click(screen.getByRole("button", { name: "Testen" }));
     const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
-    await within(form).findByRole("textbox", { name: "item" });
+    await within(form).findByRole("textbox", { name: "Item" });
     await user.click(within(form).getByRole("button", { name: "Als Text bearbeiten" }));
     const raw = within(form).getByRole("textbox", { name: "Beispieleingabe (JSON-Objekt)" });
     await user.clear(raw);

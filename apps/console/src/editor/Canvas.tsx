@@ -208,7 +208,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
         ) : (
           (second !== null || look?.platform === true) && (
             <span className="flow-editor-step-kind">
-              {look?.platform === true && <span className="flow-editor-step-platform">{text(actions.lang, "editor.platform")}</span>}
+              {look?.platform === true && <span className="flow-editor-step-platform" title={text(actions.lang, "editor.platformHint")}>{text(actions.lang, "editor.platform")}</span>}
               {second}
             </span>
           )
@@ -332,7 +332,8 @@ const NODE_TYPES = { step: StepNode, point: PointNode };
 /** The overview map shows from this many nodes (steps and insert points) on. */
 const MAP_FROM = 24;
 
-const FIT = { padding: 0.2, maxZoom: 1 } as const;
+/** Steps are never drawn below 85 % so names and states stay readable. */
+const FIT = { padding: 0.15, maxZoom: 1.15, minZoom: 0.85 } as const;
 
 export function Canvas({ definition, actions }: { readonly definition: Definition; readonly actions: CanvasActions }) {
   const { box, onInit } = useRefit<HTMLElement>(FIT);
@@ -395,12 +396,10 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
           multiSelectionKeyCode={null}
           disableKeyboardA11y
           zoomOnDoubleClick={false}
-          fitView
-          fitViewOptions={FIT}
           minZoom={0.25}
           maxZoom={1.5}
           panOnScroll
-          proOptions={{ hideAttribution: false }}
+          proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
           <Controls showInteractive={false} position="bottom-left" aria-label={text(actions.lang, "editor.view")} />

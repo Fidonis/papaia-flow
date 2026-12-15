@@ -776,5 +776,12 @@
   "trial.wouldSendShort": "Würde senden",
   "editor.calls": "Ruft „{title}“ auf",
   "editor.openSubflow": "„{title}“ öffnen",
-  "editor.platform": "papaia"
+  "editor.platform": "papaia",
+  "trial.approvedGiven": "Genehmigt (vorgegeben)",
+  "trial.rejectedGiven": "Abgelehnt (vorgegeben)",
+  "trial.approvalGiven": "Die Entscheidung wurde für den Probelauf vorgegeben; niemand wurde gefragt.",
+  "trial.notReachedAfter": "Der Probelauf hat diesen Schritt nicht erreicht. Er endete nach „{step}“.",
+  "trial.yes": "ja",
+  "trial.no": "nein",
+  "editor.platformHint": "Nutzt Ihre papaia-Plattform: ihre Anwendungen, Modelle oder den Assistant."
 }

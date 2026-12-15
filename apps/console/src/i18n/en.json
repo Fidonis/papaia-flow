@@ -776,5 +776,12 @@
   "trial.wouldSendShort": "Would send",
   "editor.calls": "Runs “{title}”",
   "editor.openSubflow": "Open “{title}”",
-  "editor.platform": "papaia"
+  "editor.platform": "papaia",
+  "trial.approvedGiven": "Approved (given)",
+  "trial.rejectedGiven": "Rejected (given)",
+  "trial.approvalGiven": "The decision was given for the test run; nobody was asked.",
+  "trial.notReachedAfter": "The test run did not reach this step. It ended after “{step}”.",
+  "trial.yes": "yes",
+  "trial.no": "no",
+  "editor.platformHint": "Uses your papaia platform: its apps, models or the assistant."
 }

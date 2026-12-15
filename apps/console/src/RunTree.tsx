@@ -137,6 +137,7 @@ export function RunTree({ lang, tree, badge }: RunTreeProps): ReactElement {
           fitView
           minZoom={0.25}
           maxZoom={1.25}
+          proOptions={{ hideAttribution: true }}
         />
       </section>
     </Context.Provider>

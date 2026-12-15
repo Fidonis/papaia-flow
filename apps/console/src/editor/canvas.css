@@ -426,7 +426,7 @@
   min-width: 2rem;
   min-height: 2rem;
   padding: 0;
-  opacity: 0.55;
+  color: var(--pk-color-text-muted);
 }
 
 .flow-editor-step:hover .flow-editor-step-more,
@@ -670,7 +670,7 @@
 }
 
 /* In a low window the blocks keep the room; the search field says the rest. */
-@media (max-height: 940px) {
+@media (max-height: 820px) {
   .flow-editor-palette.flow-editor-palette {
     gap: var(--pk-space-1-5);
   }
@@ -870,6 +870,15 @@
   position: relative;
 }
 
+.flow-test-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pk-space-4));
+  margin: 0 calc(-1 * var(--pk-space-4)) calc(-1 * var(--pk-space-4));
+  padding: var(--pk-space-3) var(--pk-space-4);
+  border-top: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
 .flow-test-form {
   position: absolute;
   top: calc(100% + var(--pk-space-2));
@@ -879,7 +888,8 @@
   gap: var(--pk-space-3);
   box-sizing: border-box;
   width: min(28rem, 90vw);
-  max-height: 70vh;
+  /* Below the toolbar to the bottom of the window; the start button stays in view. */
+  max-height: calc(100dvh - var(--pk-page-header-height, 4.75rem) - 5.5rem);
   overflow-y: auto;
   padding: var(--pk-space-4);
   border: 1px solid var(--pk-color-border);

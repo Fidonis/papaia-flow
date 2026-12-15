@@ -3890,6 +3890,41 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.approvedGiven",
+    "text": "Approved (given)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rejectedGiven",
+    "text": "Rejected (given)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvalGiven",
+    "text": "The decision was given for the test run; nobody was asked.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedAfter",
+    "text": "The test run did not reach this step. It ended after “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.yes",
+    "text": "yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.no",
+    "text": "no",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platformHint",
+    "text": "Uses your papaia platform: its apps, models or the assistant.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

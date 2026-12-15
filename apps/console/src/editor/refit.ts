@@ -3,11 +3,47 @@
 // settings of a step take their column, or the window changes. Then the
 // workflow is fitted into the new box again, but only when a step would lie
 // outside of it: a view the person zoomed or moved stays as it is otherwise.
+//
+// With `minZoom` the steps are never drawn smaller than that, so their names
+// and states stay readable: a workflow too long for the box then starts at
+// its top, centred across, and the rest is reached by scrolling.
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { FitViewOptions, ReactFlowInstance } from "@xyflow/react";
 
-export function useRefit<T extends HTMLElement>(options: FitViewOptions): {
+export interface Placement extends FitViewOptions {
+  /** Steps are drawn at least at this scale; the view starts at the top instead. */
+  readonly minZoom?: number;
+}
+
+/** Space above the first step when the workflow starts at the top of the box. */
+const TOP = 24;
+
+/** Fits the workflow into the box, or shows its top at the least scale. */
+export function place(instance: ReactFlowInstance, box: HTMLElement, options: Placement): void {
+  const nodes = instance.getNodes();
+  if (nodes.length === 0 || options.minZoom === undefined) {
+    void instance.fitView(options);
+    return;
+  }
+  const bounds = instance.getNodesBounds(nodes);
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  if (bounds.width <= 0 || bounds.height <= 0 || width <= 0 || height <= 0) {
+    void instance.fitView(options);
+    return;
+  }
+  const padding = typeof options.padding === "number" ? options.padding : 0.1;
+  const fits = Math.min(width / (bounds.width * (1 + 2 * padding)), height / (bounds.height * (1 + 2 * padding)), options.maxZoom ?? 1);
+  const zoom = Math.max(fits, options.minZoom);
+  const x = (width - bounds.width * zoom) / 2 - bounds.x * zoom;
+  const y = fits >= options.minZoom ? (height - bounds.height * zoom) / 2 - bounds.y * zoom : TOP - bounds.y * zoom;
+  void instance.setViewport({ x, y, zoom });
+}
+
+export function useRefit<T extends HTMLElement>(
+  options: Placement,
+): {
   readonly box: RefObject<T | null>;
   readonly onInit: (instance: ReactFlowInstance) => void;
 } {
@@ -17,6 +53,12 @@ export function useRefit<T extends HTMLElement>(options: FitViewOptions): {
   fit.current = options;
   const onInit = useCallback((given: ReactFlowInstance) => {
     instance.current = given;
+    // The first placement, once the steps are measured.
+    requestAnimationFrame(() => {
+      if (box.current !== null) {
+        place(given, box.current, fit.current);
+      }
+    });
   }, []);
   useEffect(() => {
     const element = box.current;
@@ -29,12 +71,12 @@ export function useRefit<T extends HTMLElement>(options: FitViewOptions): {
       if (size !== last) {
         const first = last === "";
         last = size;
-        // The first size is the one the canvas fitted itself into already.
+        // The first size is the one the canvas placed itself into already.
         // The canvas takes its own new size first; the fit follows a frame later.
         if (!first) {
           requestAnimationFrame(() => {
-            if (clipped(element)) {
-              void instance.current?.fitView(fit.current);
+            if (instance.current !== null && clipped(element)) {
+              place(instance.current, element, fit.current);
             }
           });
         }

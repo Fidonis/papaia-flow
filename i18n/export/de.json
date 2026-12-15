@@ -3890,6 +3890,41 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.approvedGiven",
+    "text": "Genehmigt (vorgegeben)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rejectedGiven",
+    "text": "Abgelehnt (vorgegeben)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvalGiven",
+    "text": "Die Entscheidung wurde für den Probelauf vorgegeben; niemand wurde gefragt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedAfter",
+    "text": "Der Probelauf hat diesen Schritt nicht erreicht. Er endete nach „{step}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.yes",
+    "text": "ja",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.no",
+    "text": "nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platformHint",
+    "text": "Nutzt Ihre papaia-Plattform: ihre Anwendungen, Modelle oder den Assistant.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

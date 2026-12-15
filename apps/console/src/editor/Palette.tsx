@@ -81,7 +81,7 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
                     <span className="flow-editor-block-line">
                       <span className="flow-editor-block-name">{block.name}</span>
                       {block.platform === true && (
-                        <span id={`${id}-${block.type}-platform`} className="flow-editor-step-platform" aria-hidden="true">
+                        <span id={`${id}-${block.type}-platform`} className="flow-editor-step-platform" aria-hidden="true" title={text(lang, "editor.platformHint")}>
                           {text(lang, "editor.platform")}
                         </span>
                       )}

@@ -61,6 +61,14 @@ function typed(example: unknown, value: Value): unknown {
   }
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The field's name as a label: first letter upper case, separators as spaces. */
+export function fieldLabel(name: string): string {
+  const words = name.replace(/[_-]+/g, " ").trim();
+  return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a) }: TestLauncherProps): ReactElement {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -169,12 +177,18 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
                 const field = `${id}-f-${name}`;
                 return typeof value === "boolean" ? (
                   <label key={name} htmlFor={field} className="flow-test-check">
-                    <input id={field} type="checkbox" checked={value} onChange={(e) => setValues({ ...values, [name]: e.target.checked })} /> {name}
+                    <input id={field} type="checkbox" checked={value} onChange={(e) => setValues({ ...values, [name]: e.target.checked })} /> {fieldLabel(name)}
                   </label>
                 ) : (
                   <div key={name} className={classes.field}>
-                    <label htmlFor={field}>{name}</label>
-                    <input id={field} value={value ?? ""} maxLength={8192} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />
+                    <label htmlFor={field}>{fieldLabel(name)}</label>
+                    <input
+                      id={field}
+                      type={typeof example?.[name] === "string" && DATE.test(String(example[name])) ? "date" : "text"}
+                      value={value ?? ""}
+                      maxLength={8192}
+                      onChange={(e) => setValues({ ...values, [name]: e.target.value })}
+                    />
                   </div>
                 );
               })}
@@ -235,7 +249,7 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
               </p>
             </Alert>
           )}
-          <div className={classes.formActions}>
+          <div className={`${classes.formActions} flow-test-actions`}>
             <button type="submit" className={classes.btn} data-pk-variant="primary" disabled={busy || example === null}>
               {text(lang, "trial.start")}
             </button>
