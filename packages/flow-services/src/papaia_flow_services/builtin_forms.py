@@ -346,7 +346,16 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 ("succeeded", "skipped", "failed"),
                 ("erfolgreich", "übersprungen", "gescheitert"),
                 ("succeeded", "skipped", "failed"),
-            )
+            ),
+            "message": _text(
+                (
+                    "Meldung",
+                    "Message",
+                    "Warum der Lauf hier scheitert; steht beim Lauf. Werte einfügen geht.",
+                    "Why the run fails here; shown with the run. Values can be inserted.",
+                ),
+                maxLength=1000,
+            ),
         },
         ("outcome",),
     ),

@@ -1532,6 +1532,11 @@
             "skipped",
             "failed"
           ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "required": [

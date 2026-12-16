@@ -416,7 +416,13 @@ def _step_specific() -> dict[str, dict[str, Any]]:
             closed=False,
         ),
         "end": _obj(
-            {"outcome": {"enum": ["succeeded", "skipped", "failed"]}}, ("outcome",), closed=False
+            {
+                "outcome": {"enum": ["succeeded", "skipped", "failed"]},
+                # Why the run ends here, shown with a failed run (#63).
+                "message": _str(minLength=1, maxLength=1000),
+            },
+            ("outcome",),
+            closed=False,
         ),
         "set": _obj({"values": _ANY_OBJECT}, ("values",), closed=False),
         "transform": _obj(

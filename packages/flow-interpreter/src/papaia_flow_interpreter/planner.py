@@ -662,7 +662,10 @@ class Interpreter:
         elif kind == "end":
             outcome = step["outcome"]
             if outcome == "failed":
-                raise _End("failed", {"step": path, "outcome": "failed"})
+                ended: dict[str, Any] = {"step": path, "outcome": "failed"}
+                if "message" in step:
+                    ended["message"] = str(self._render(step["message"], scope))
+                raise _End("failed", ended)
             raise _End("succeeded", {"outcome": outcome})
         else:
             self._effect(step, scope, path, stop_at)

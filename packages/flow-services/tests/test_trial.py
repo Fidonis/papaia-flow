@@ -317,3 +317,13 @@ def test_fixed_test_data_of_a_step_is_marked_and_wins_over_a_live_read() -> None
     assert fetched["step"] == "fetch"
     assert fetched["fixed"] is True
     assert fetched["output"] == {"total": 119.0}
+
+
+def test_an_end_that_fails_on_purpose_shows_its_message(interpreter: Interpreter) -> None:
+    text = INVOICES.replace(
+        "    - {id: done, type: end@1, outcome: succeeded}",
+        '    - {id: done, type: end@1, outcome: failed, message: "Rechnung ${trigger.data.number} fehlt"}',
+    )
+    result = _walk(interpreter, text)
+    assert result["outcome"] == "failed"
+    assert result["steps"][-1]["problem"]["message"] == "Rechnung R-7 fehlt"

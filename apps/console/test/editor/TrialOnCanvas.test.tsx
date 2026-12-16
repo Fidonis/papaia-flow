@@ -225,6 +225,15 @@ describe("test data and partial trial runs (#63)", () => {
     expect(window.sessionStorage.getItem("flow-trial-input:purchase")).toBeNull();
   });
 
+  it("shows the message of an end step that fails on purpose", () => {
+    const stopped: TrialShown = {
+      ...SHOWN,
+      trial: { ...TRIAL, outcome: "failed", steps: [{ ...TRIAL.steps[0]!, step: "done", state: "failed", output: null, problemClass: "failed", problemCode: "FLOW-STEP-FAILED", problemMessage: "Budget fehlt" }], notReached: [] },
+    };
+    render(<TrialPanel lang="de" shown={stopped} label={(id) => id} inspected="done" onInspect={vi.fn()} replay={null} onReplay={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toBe("Der Ablauf hat den Lauf beendet: Budget fehlt");
+  });
+
   it("offers to stop after a step that runs as one, not after a section", () => {
     expect(stopsOf(fiveSteps()).map((s) => s.id)).toEqual(["check", "lead", "mail", "book", "done"]);
   });

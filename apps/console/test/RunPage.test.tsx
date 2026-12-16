@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RunPage } from "../src/RunPage";
+import { RunPage, stopMessage } from "../src/RunPage";
 import type { DetailsAnswer, RunAnswer, Run, RunDetails, RunStep } from "../src/runs";
 
 afterEach(cleanup);
@@ -445,5 +445,17 @@ describe("RunPage", () => {
     await act(async () => undefined);
     expect(details).toHaveBeenCalled();
     expect(screen.queryByText("Technische Angaben")).toBeNull();
+  });
+});
+
+describe("a run the workflow stopped with a message (#63)", () => {
+  it("shows the message of the end step", async () => {
+    shown({ kind: "found", run: run({ state: "failed", output: { step: "stop", outcome: "failed", message: "Kunde K-7 ist gesperrt" } }) });
+    expect(await screen.findByText("Der Ablauf hat den Lauf beendet: Kunde K-7 ist gesperrt")).toBeTruthy();
+  });
+
+  it("shows none for a run that succeeded or whose output is withheld", () => {
+    expect(stopMessage(run({ state: "succeeded", output: { message: "x" } }))).toBeNull();
+    expect(stopMessage(run({ state: "failed", output: null }))).toBeNull();
   });
 });

@@ -381,6 +381,12 @@ class Walk:
                         "class": str(error.get("class", "failed"))
                         if isinstance(error, dict)
                         else "failed",
+                        # The message of an end step that fails on purpose (#63).
+                        **(
+                            {"message": output["message"]}
+                            if isinstance(output.get("message"), str)
+                            else {}
+                        ),
                     },
                 }
             )

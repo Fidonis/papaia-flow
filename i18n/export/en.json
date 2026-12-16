@@ -4505,6 +4505,11 @@
     "kind": "text"
   },
   {
+    "key": "console.run.stoppedWith",
+    "text": "The workflow ended the run: {message}",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

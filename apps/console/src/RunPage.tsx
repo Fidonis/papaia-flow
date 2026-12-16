@@ -81,6 +81,16 @@ function origin(lang: Language, run: Run): string {
   return key === undefined ? text(lang, "run.none") : text(lang, key);
 }
 
+/** The message of the end step a failed run stopped at (#63), as the payload view lets the person see it. */
+export function stopMessage(run: Run): string | null {
+  const output = run.output;
+  if (run.state !== "failed" || output === null || typeof output !== "object" || Array.isArray(output)) {
+    return null;
+  }
+  const message = (output as Record<string, unknown>).message;
+  return typeof message === "string" && message.trim() !== "" ? message.slice(0, 1000) : null;
+}
+
 function runProblem(lang: Language, run: Run): ErrorParts | null {
   const found = run.problem;
   if (found === null) {
@@ -516,6 +526,11 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
         ]}
       />
       {problem !== null && <ErrorBlock lang={lang} parts={problem} />}
+      {stopMessage(run) !== null && (
+        <Alert tone="error">
+          <Message>{text(lang, "run.stoppedWith", { message: stopMessage(run) ?? "" })}</Message>
+        </Alert>
+      )}
       {outcome?.kind === "refused" && (
         <ErrorBlock
           lang={lang}

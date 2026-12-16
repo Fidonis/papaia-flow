@@ -899,5 +899,6 @@
   "testData.label": "Testdaten",
   "testData.help": "Feste Ausgabe dieses Schritts im Probelauf, als JSON. Der Schritt wird im Probelauf dann nicht aufgerufen. Sie steht im Entwurf und ist für Prüfende sichtbar; tragen Sie keine echten personenbezogenen Daten ein. Leer heißt: keine.",
   "stopped.until": "Angehalten nach „{step}“.",
-  "payload.tryInEditor": "Im Editor mit diesen Daten testen"
+  "payload.tryInEditor": "Im Editor mit diesen Daten testen",
+  "run.stoppedWith": "Der Ablauf hat den Lauf beendet: {message}"
 }

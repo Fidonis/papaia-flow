@@ -20,6 +20,8 @@ export interface TrialStep {
   readonly approval: string | null;
   readonly problemClass: string | null;
   readonly problemCode: string | null;
+  /** The message of an end step that fails on purpose. */
+  readonly problemMessage?: string | null;
   /** Read live under the person on a worker (ADR 0180). */
   readonly read: boolean;
   /** Answered by the test data the author keeps for the step (#63). */
@@ -142,6 +144,7 @@ export function readTrial(body: Record<string, unknown>): Trial {
       approval: str(r.approval),
       problemClass: str(record(r.problem)?.class),
       problemCode: str(record(r.problem)?.code),
+      problemMessage: str(record(r.problem)?.message),
       read: r.read === true,
       fixed: r.fixed === true,
     });

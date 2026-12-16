@@ -1129,3 +1129,25 @@ def test_validate_never_reads_what_its_schema_refers_to(
     # Read, the file would admit 5.
     end = Replay(interp, text, {"data": {"a": 5}}).end()
     assert (end.outcome, end.output["error"]["class"]) == ("failed", "invalid_input")
+
+
+def test_an_end_that_fails_names_why_in_its_message(interp: Interpreter) -> None:
+    """Stop with a message (#63): the text is rendered and kept in the output."""
+    r = Replay(
+        interp,
+        definition("""
+        - {id: check, type: set@1, values: {customer: K-7}}
+        - id: stop
+          type: end@1
+          outcome: failed
+          message: "Kunde ${steps.check.output.customer} ist gesperrt"
+        """),
+    )
+    end = r.end()
+    assert end.outcome == "failed"
+    assert end.output == {"step": "stop", "outcome": "failed", "message": "Kunde K-7 ist gesperrt"}
+
+
+def test_an_end_without_a_message_keeps_its_output(interp: Interpreter) -> None:
+    r = Replay(interp, definition("- {id: stop, type: end@1, outcome: failed}"))
+    assert r.end().output == {"step": "stop", "outcome": "failed"}
