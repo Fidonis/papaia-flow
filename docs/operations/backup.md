@@ -68,8 +68,8 @@ the database.
   Start wiederholt ihn.
 - **Ohne Löschjournal am Sicherungsziel** (Profil `lifecycle` des Kerns aus,
   Vorgabe) spielt Flow die lokale Kopie ein (Volume `papaia-erasure`). Ein
-  einfaches `restore` lässt das Volume stehen: gelöschte Läufe bleiben
-  gelöscht, eine widerrufene Vollmacht gilt nicht wieder. `rollback` und
+  einfaches `restore` lässt das Volume stehen: gelöschte Läufe und
+  Benachrichtigungen bleiben gelöscht. `rollback` und
   `restore --restart-clean` löschen es. Fehlt die Kopie oder reicht sie nicht
   bis zum Sicherungspunkt, startet Flow trotzdem und `papaia-ctl` warnt:
   Löschungen in Flow seit der Sicherung sind dann zu wiederholen.

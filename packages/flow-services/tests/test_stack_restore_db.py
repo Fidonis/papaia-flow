@@ -473,6 +473,38 @@ def test_a_damaged_local_copy_keeps_flow_down_and_names_the_way_out(
 
 
 @pytest.mark.parametrize("source", ["target", "local"])
+@pytest.mark.parametrize("trigger", sorted(stack_restore.TRIGGERS))
+def test_every_restore_command_of_the_core_runs_both_actions(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    trigger: str,
+) -> None:
+    """``recover-snapshot`` too: release 0.1.0 refused it in both actions."""
+    env = {**journal, "FLOW_DSN": dsn, stack_restore.TRIGGER_ENV: trigger}
+
+    async def body() -> None:
+        async with rig(dsn) as (r, store, _clock):
+            await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            run_id = await _person_run(r.env, ANNA)
+            await _journaled(r.env.pool, journal, 999_999)
+            await r.env.pool.execute("DELETE FROM flow_api.erasure_applied")
+            # The actions run while Flow is stopped.
+            await r.env.leader.release()
+
+            replayed = await stack_restore.run_action(stack_restore.ERASURE_REPLAY, env)
+            assert (replayed["applied"], replayed["seq"]) == (1, 1)
+            (entry,) = await _entries(r.env.pool, "restore.erasure_replayed")
+            assert entry["detail"]["trigger"] == trigger
+
+            done = await stack_restore.run_action(stack_restore.POST_RESTORE, env)
+            assert done == {"delegations": 1, "runs": 1}
+            assert await store.active(ANNA) is None
+            assert (await r.env.layer.run(run_id)).error_class == "identity_revoked"
+            assert len(await _entries(r.env.pool, "restore.post_restore_applied")) == 1
+
+    run(body())
+
+
 def test_no_entry_says_that_a_copy_was_set_aside_when_it_was_not(
     dsn: str,  # noqa: F811
     journal: dict[str, str],
@@ -511,8 +543,7 @@ def test_a_delegation_revoked_after_the_backup_stays_revoked_and_a_valid_one_con
     ``post-restore`` Bert's delegation is revoked again, by him, and his run
     stays halted when he grants anew; Anna's run continues after her new
     grant. No call reaches the target for Bert's run. The same holds without
-    a journal at a backup target: a plain restore keeps the local copy, and
-    the delegation key, with which Bert's delegation would hold again."""
+    a journal at a backup target, from the local copy."""
     copy = LocalCopy(tmp_path / "local") if source == "local" else None
     if copy is not None:
         (tmp_path / "target").rmdir()

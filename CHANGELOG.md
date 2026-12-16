@@ -38,15 +38,17 @@ file mirrors the published releases.
 
 ### Fixed
 
-- Flow starts after `papaia-ctl restore`, `rollback` and `recover-snapshot`
-  when the core keeps no erasure journal at a backup target, the default (ADR
-  0160, amended). `erasure-replay` failed with `journal_unavailable` there.
+- Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
+  erasure journal at a backup target, the default (ADR 0160, amended).
+  `erasure-replay` failed with `journal_unavailable` there.
   With core 1.14.0 or later it applies the deletions since the restore point
   from the local copy and says when the copy is too old or missing, as after
   `rollback` and `restore --restart-clean`, which delete its volume. The new
   action `journal-set-aside` is the way out of a damaged copy. Release 0.1.0
   keeps the fault: there core 1.14.0 leaves the step out, so deletions since
   the restore point have to be repeated.
+- Flow starts after `papaia-ctl recover-snapshot`. Release 0.1.0 does not know
+  this trigger: `post-restore` fails there with `trigger`, and Flow stays down.
 - Without a client for the person directory flow-control says so once, with the
   way to set it up, instead of logging a failed reconciliation every five
   minutes (ADR 0061, amended). Every other failure stays a warning in each

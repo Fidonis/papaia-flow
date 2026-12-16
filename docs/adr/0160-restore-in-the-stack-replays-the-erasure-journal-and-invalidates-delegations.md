@@ -210,15 +210,14 @@ the lines that were left out.
    Database and copy come back equally old there, so `complete` says nothing
    about deletions after the snapshot.
 7. **The copy does not survive everything.** A plain `restore` leaves its volume
-   alone. That is where the copy matters most: the volume with the delegation
-   key stays as well, so a delegation revoked after the backup would hold
-   again, and after the person's next grant the runs it had stopped would go
-   on. `rollback` and `restore --restart-clean` delete the volumes of every
+   alone. `rollback` and `restore --restart-clean` delete the volumes of every
    add-on, and `backup: exclude` does not protect this one. `missing` is
    therefore the normal case after a rollback and a new upgrade: Flow starts,
    the numbering goes on behind the restored database, and the core warns.
-   What can be back then are Flow's own deletions: runs, notifications, and
-   the halt of runs whose delegation was revoked.
+   What can be back then are deleted runs and notifications. No delegation is:
+   `post-restore` ends every one after each restore. Only the halt of a run
+   whose person had revoked the delegation is weaker then: it ends with the
+   person's next grant, as for every run the restore halted.
 
 Rejected: start without the replay and only warn (deletions come back although
 the copy holds them), and reset the applied `seq` (an older restore point would

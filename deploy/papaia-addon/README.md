@@ -933,10 +933,10 @@ starts; `addon run` does not offer them:
 **Without a journal at a backup target** (the core's profile `lifecycle` is
 off, the default) every line lies in the local copy alone, the volume
 `papaia-erasure`. `papaia-ctl restore` leaves that volume as it is, so
-`erasure-replay` applies its lines again: a deleted run stays deleted, and a
-delegation revoked after the backup does not hold again. `papaia-ctl rollback`
-and `restore --restart-clean` delete the volumes of every add-on first, this one
-too. `papaia-ctl` says when the copy does not reach far enough:
+`erasure-replay` applies its lines again: deleted runs and notifications stay
+deleted. `papaia-ctl rollback` and `restore --restart-clean` delete the volumes
+of every add-on first, this one too. `papaia-ctl` says when the copy does not
+reach far enough:
 
 | Copy | Meaning |
 |---|---|
@@ -944,11 +944,13 @@ too. `papaia-ctl` says when the copy does not reach far enough:
 | `behind` | the copy ends before the state of the restore point |
 | `missing` | no copy: `rollback` or `--restart-clean` deleted it, or this is a new host |
 
-With `behind` and `missing` Flow starts, and what was deleted in Flow since the
-restore point may be back: runs, notifications, and the halt of runs whose
-delegation was revoked. **Repeat those deletions.** The audit of the platform
-names them: the rows `run.erased` and `run_delegation.revoked` of `papaia-flow`
-carry the id of the object.
+With `behind` and `missing` Flow starts, and runs and notifications deleted in
+Flow since the restore point may be back. **Repeat those deletions.** The audit
+of the platform names them, in the rows of `papaia-flow`: `run.erased` carries
+the id of the run, `person.notifications_erased` the person, who deletes them
+again in the personal area. No delegation comes back: `post-restore` ends them
+all. But a run whose person had revoked the delegation after the restore point
+continues once that person grants a new one.
 
 A copy that is damaged or has a gap keeps Flow down. Bring back an intact copy
 of the volume, or set it aside; nothing is deleted, and Flow then starts as
