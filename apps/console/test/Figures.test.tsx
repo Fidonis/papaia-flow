@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Insights, readInsights, type Figures } from "../src/Insights";
+import { readFigures, WorkflowFigures, type Figures } from "../src/Figures";
 
 afterEach(cleanup);
 
@@ -11,7 +11,7 @@ describe("figures of a workflow (#63)", () => {
   it("shows the counts, the failed share, the durations and the time saved, and changes the period", async () => {
     const user = userEvent.setup();
     const read = vi.fn(async () => MANY);
-    render(<Insights lang="de" workflow="leave" read={read} />);
+    render(<WorkflowFigures lang="de" workflow="leave" read={read} />);
     expect(await screen.findByText("16,7 %")).toBeTruthy();
     expect(screen.getByText("42 s")).toBeTruthy();
     expect(screen.getByText("90 min")).toBeTruthy();
@@ -22,17 +22,17 @@ describe("figures of a workflow (#63)", () => {
   });
 
   it("says why there is no share below five runs and when nothing may be seen", async () => {
-    const { rerender } = render(<Insights lang="de" workflow="leave" read={async () => ({ ...MANY, runs: 3, failureRate: null, medianSeconds: null, p90Seconds: null, hoursSaved: null, enough: false })} />);
+    const { rerender } = render(<WorkflowFigures lang="de" workflow="leave" read={async () => ({ ...MANY, runs: 3, failureRate: null, medianSeconds: null, p90Seconds: null, hoursSaved: null, enough: false })} />);
     expect(await screen.findByText(/Unter fünf Läufen/)).toBeTruthy();
     expect(screen.getByText(/Nicht angegeben/)).toBeTruthy();
-    rerender(<Insights lang="de" workflow="other" read={async () => null} />);
+    rerender(<WorkflowFigures lang="de" workflow="other" read={async () => null} />);
     expect(await screen.findByText("Kennzahlen sehen nur Personen, die den Ablauf bearbeiten dürfen.")).toBeTruthy();
   });
 
   it("reads the figures of a named workflow only", async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ runs: 5, succeeded: 5, failed: 0, open: 0, failure_rate: 0, enough: true }), { status: 200 }));
-    expect((await readInsights("leave", 90, fetcher))?.failureRate).toBe(0);
-    expect(fetcher).toHaveBeenCalledWith("/api/v1/workflows/leave/insights?days=90", expect.anything());
-    expect(await readInsights("../x", 7, fetcher)).toBeNull();
+    expect((await readFigures("leave", 90, fetcher))?.failureRate).toBe(0);
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/workflows/leave/figures?days=90", expect.anything());
+    expect(await readFigures("../x", 7, fetcher)).toBeNull();
   });
 });

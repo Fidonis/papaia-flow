@@ -1,6 +1,6 @@
 """Figures of one workflow for its authors (#63).
 
-``GET /workflows/{name}/insights?days=7|30|90``: the runs created in the
+``GET /workflows/{name}/figures?days=7|30|90``: the runs created in the
 period by outcome, the share that failed, the median and 90th percentile of
 the duration of the runs that ended, and the time saved when the workflow
 names the minutes one successful run saves (``spec.ui.minutes_saved``,
@@ -34,7 +34,7 @@ FAILED = frozenset({"failed", "cancelled", "needs_review", "needs_reauth"})
 ENDED = frozenset({"succeeded", "failed", "cancelled", "skipped"})
 
 
-class InsightsError(ValueError):
+class FiguresError(ValueError):
     """A period that is not offered."""
 
 
@@ -42,7 +42,7 @@ def period(raw: str | None) -> int:
     if raw is None or raw == "":
         return PERIODS[1]
     if not raw.isdigit() or int(raw) not in PERIODS:
-        raise InsightsError(f"days is one of {list(PERIODS)}")
+        raise FiguresError(f"days is one of {list(PERIODS)}")
     return int(raw)
 
 
@@ -87,8 +87,8 @@ def _round(value: float | None) -> float | None:
 OPERATIONS: tuple[dict[str, Any], ...] = (
     {
         "method": "GET",
-        "path": "/workflows/{name}/insights",
-        "name": "workflow_insights",
+        "path": "/workflows/{name}/figures",
+        "name": "get_workflow_figures",
         "resource": "workflows",
         "summary": "Figures of a workflow for its authors: runs by outcome, failure share,"
         " durations and time saved over 7, 30 or 90 days; counts only, never a person",
@@ -98,11 +98,11 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
 )
 
 
-async def workflow_insights(api: FlowApi, call: Call) -> tuple[int, Any]:
+async def get_workflow_figures(api: FlowApi, call: Call) -> tuple[int, Any]:
     name = call.params["name"]
     try:
         days = period(call.query.get("days"))
-    except InsightsError as exc:
+    except FiguresError as exc:
         raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
     history = await api.deployments.history(name)
     if not history:
@@ -122,4 +122,4 @@ async def workflow_insights(api: FlowApi, call: Call) -> tuple[int, Any]:
     return 200, {"workflow": name, **summary(figures, days=days, minutes=minutes)}
 
 
-HANDLERS = {"workflow_insights": workflow_insights}
+HANDLERS = {"get_workflow_figures": get_workflow_figures}

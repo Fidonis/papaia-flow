@@ -46,7 +46,7 @@ def test_runs_of_the_check_folder_are_left_out(dsn: str) -> None:  # noqa: F811
 
 
 def test_the_figures_of_a_workflow_count_its_runs_by_state(dsn: str) -> None:  # noqa: F811
-    """Insights (#63): runs by state with durations of the ended ones; other
+    """Figures (#63): runs by state with durations of the ended ones; other
     workflows, older runs and the check folder stay out."""
 
     async def body() -> None:

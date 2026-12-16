@@ -4555,87 +4555,87 @@
     "kind": "text"
   },
   {
-    "key": "console.insights.title",
+    "key": "console.figures.title",
     "text": "Kennzahlen",
     "kind": "text"
   },
   {
-    "key": "console.insights.period",
+    "key": "console.figures.period",
     "text": "Zeitraum",
     "kind": "text"
   },
   {
-    "key": "console.insights.days",
+    "key": "console.figures.days",
     "text": "Letzte {n} Tage",
     "kind": "text"
   },
   {
-    "key": "console.insights.none",
+    "key": "console.figures.none",
     "text": "Kennzahlen sehen nur Personen, die den Ablauf bearbeiten dürfen.",
     "kind": "text"
   },
   {
-    "key": "console.insights.runs",
+    "key": "console.figures.runs",
     "text": "Läufe",
     "kind": "text"
   },
   {
-    "key": "console.insights.succeeded",
+    "key": "console.figures.succeeded",
     "text": "Erfolgreich",
     "kind": "text"
   },
   {
-    "key": "console.insights.failed",
+    "key": "console.figures.failed",
     "text": "Gescheitert oder abgebrochen",
     "kind": "text"
   },
   {
-    "key": "console.insights.open",
+    "key": "console.figures.open",
     "text": "Laufen noch oder warten",
     "kind": "text"
   },
   {
-    "key": "console.insights.failureRate",
+    "key": "console.figures.failureRate",
     "text": "Anteil gescheitert",
     "kind": "text"
   },
   {
-    "key": "console.insights.median",
+    "key": "console.figures.median",
     "text": "Dauer (Median)",
     "kind": "text"
   },
   {
-    "key": "console.insights.p90",
+    "key": "console.figures.p90",
     "text": "Dauer (9 von 10 Läufen höchstens)",
     "kind": "text"
   },
   {
-    "key": "console.insights.saved",
+    "key": "console.figures.saved",
     "text": "Gesparte Zeit",
     "kind": "text"
   },
   {
-    "key": "console.insights.savedUnknown",
+    "key": "console.figures.savedUnknown",
     "text": "Nicht angegeben; unter Weitere Einstellungen eintragen",
     "kind": "text"
   },
   {
-    "key": "console.insights.seconds",
+    "key": "console.figures.seconds",
     "text": "{n} s",
     "kind": "text"
   },
   {
-    "key": "console.insights.minutes",
+    "key": "console.figures.minutes",
     "text": "{n} min",
     "kind": "text"
   },
   {
-    "key": "console.insights.hours",
+    "key": "console.figures.hours",
     "text": "{n} h",
     "kind": "text"
   },
   {
-    "key": "console.insights.few",
+    "key": "console.figures.few",
     "text": "Unter fünf Läufen zeigt Flow keinen Anteil und keine Dauer, damit sich kein einzelner Lauf ablesen lässt.",
     "kind": "text"
   },

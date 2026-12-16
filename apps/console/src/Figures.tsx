@@ -28,11 +28,11 @@ function num(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export async function readInsights(workflow: string, days: Period, fetcher: Fetch = fetch): Promise<Figures | null> {
+export async function readFigures(workflow: string, days: Period, fetcher: Fetch = fetch): Promise<Figures | null> {
   if (!NAME.test(workflow)) {
     return null;
   }
-  const answer = await getJson(`/api/v1/workflows/${workflow}/insights?days=${days}`, fetcher);
+  const answer = await getJson(`/api/v1/workflows/${workflow}/figures?days=${days}`, fetcher);
   if (answer.status !== 200) {
     return null;
   }
@@ -55,15 +55,15 @@ function duration(lang: Language, seconds: number | null): string {
     return "–";
   }
   if (seconds < 120) {
-    return text(lang, "insights.seconds", { n: String(Math.round(seconds)) });
+    return text(lang, "figures.seconds", { n: String(Math.round(seconds)) });
   }
   if (seconds < 7200) {
-    return text(lang, "insights.minutes", { n: String(Math.round(seconds / 60)) });
+    return text(lang, "figures.minutes", { n: String(Math.round(seconds / 60)) });
   }
-  return text(lang, "insights.hours", { n: (seconds / 3600).toLocaleString(lang, { maximumFractionDigits: 1 }) });
+  return text(lang, "figures.hours", { n: (seconds / 3600).toLocaleString(lang, { maximumFractionDigits: 1 }) });
 }
 
-export function Insights({ lang, workflow, read = readInsights }: { readonly lang: Language; readonly workflow: string; readonly read?: typeof readInsights }): ReactElement {
+export function WorkflowFigures({ lang, workflow, read = readFigures }: { readonly lang: Language; readonly workflow: string; readonly read?: typeof readFigures }): ReactElement {
   const [days, setDays] = useState<Period>(30);
   const [figures, setFigures] = useState<Figures | null | undefined>(undefined);
   useEffect(() => {
@@ -80,43 +80,43 @@ export function Insights({ lang, workflow, read = readInsights }: { readonly lan
   }, [read, workflow, days]);
   const rate = figures?.failureRate;
   return (
-    <section className="flow-insights" aria-labelledby="flow-insights-title">
-      <h2 id="flow-insights-title" className={classes.h3}>
-        {text(lang, "insights.title")}
+    <section className="flow-figures" aria-labelledby="flow-figures-title">
+      <h2 id="flow-figures-title" className={classes.h3}>
+        {text(lang, "figures.title")}
       </h2>
       <div className={classes.field}>
-        <label htmlFor="flow-insights-days">{text(lang, "insights.period")}</label>
-        <select id="flow-insights-days" value={days} onChange={(e) => setDays(Number(e.target.value) as Period)}>
+        <label htmlFor="flow-figures-days">{text(lang, "figures.period")}</label>
+        <select id="flow-figures-days" value={days} onChange={(e) => setDays(Number(e.target.value) as Period)}>
           {PERIODS.map((d) => (
             <option key={d} value={d}>
-              {text(lang, "insights.days", { n: String(d) })}
+              {text(lang, "figures.days", { n: String(d) })}
             </option>
           ))}
         </select>
       </div>
       {figures === null && (
         <Alert tone="info">
-          <Message>{text(lang, "insights.none")}</Message>
+          <Message>{text(lang, "figures.none")}</Message>
         </Alert>
       )}
       {figures !== null && figures !== undefined && (
         <>
           <Dl
             items={[
-              [text(lang, "insights.runs"), String(figures.runs)],
-              [text(lang, "insights.succeeded"), String(figures.succeeded)],
-              [text(lang, "insights.failed"), String(figures.failed)],
-              [text(lang, "insights.open"), String(figures.open)],
-              [text(lang, "insights.failureRate"), rate === null || rate === undefined ? "–" : `${(rate * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`],
-              [text(lang, "insights.median"), duration(lang, figures.medianSeconds)],
-              [text(lang, "insights.p90"), duration(lang, figures.p90Seconds)],
+              [text(lang, "figures.runs"), String(figures.runs)],
+              [text(lang, "figures.succeeded"), String(figures.succeeded)],
+              [text(lang, "figures.failed"), String(figures.failed)],
+              [text(lang, "figures.open"), String(figures.open)],
+              [text(lang, "figures.failureRate"), rate === null || rate === undefined ? "–" : `${(rate * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`],
+              [text(lang, "figures.median"), duration(lang, figures.medianSeconds)],
+              [text(lang, "figures.p90"), duration(lang, figures.p90Seconds)],
               [
-                text(lang, "insights.saved"),
-                figures.hoursSaved === null ? text(lang, "insights.savedUnknown") : text(lang, "insights.hours", { n: figures.hoursSaved.toLocaleString(lang, { maximumFractionDigits: 1 }) }),
+                text(lang, "figures.saved"),
+                figures.hoursSaved === null ? text(lang, "figures.savedUnknown") : text(lang, "figures.hours", { n: figures.hoursSaved.toLocaleString(lang, { maximumFractionDigits: 1 }) }),
               ],
             ]}
           />
-          {!figures.enough && <p>{text(lang, "insights.few")}</p>}
+          {!figures.enough && <p>{text(lang, "figures.few")}</p>}
         </>
       )}
     </section>
