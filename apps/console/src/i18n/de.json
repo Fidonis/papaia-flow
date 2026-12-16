@@ -786,5 +786,17 @@
   "editor.callsUnreleased": "Nicht aktiv: {title}",
   "editor.subflowUnreleasedHint": "Der aufgerufene Ablauf ist noch nicht freigegeben. Dieser Ablauf kann ihn erst aufrufen, wenn er aktiv ist.",
   "draft.activeStays": "Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist.",
-  "trial.endedAfter": "Er endete nach „{step}“."
+  "trial.endedAfter": "Er endete nach „{step}“.",
+  "editor.lane.case": "Fall {n}",
+  "editor.lane.branch": "Zweig {n}",
+  "editor.lane.default": "Sonst",
+  "editor.lane.each": "Je Element",
+  "editor.lane.repeat": "Wiederholt",
+  "editor.lane.try": "Versuch",
+  "editor.lane.catch": "Bei Fehler",
+  "editor.lane.finally": "Zum Schluss",
+  "editor.lane.compensate": "Rückgängig machen",
+  "editor.lane.section": "Abschnitt",
+  "editor.lane.batch": "Je Stapel",
+  "editor.lane.steps": "Schritte"
 }

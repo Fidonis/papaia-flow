@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layout, type LayoutNode } from "../../src/editor/layout";
+import { laneName, layout, type LayoutNode } from "../../src/editor/layout";
 import { insertPoints, insertStep, moveStep, removeStep, stepFromBlock } from "../../src/editor/structure";
 import { BLOCKS, emptyDraft, fiveSteps } from "./fixtures";
 
@@ -76,5 +76,33 @@ describe("computed layout", () => {
 
   it("lays out an empty draft with its two insert points", () => {
     expect(layout(emptyDraft()).nodes.map((n) => n.key)).toEqual(["insert:/spec/triggers:0", "insert:/spec/steps:0"]);
+  });
+});
+
+describe("lanes of a step", () => {
+  it("frames every lane of a step with the same height, without frames for plain steps", () => {
+    const { frames, nodes } = layout(fiveSteps());
+    const lanes = frames.filter((f) => f.key.startsWith("frame:/spec/steps/2/branches/"));
+    expect(lanes.map((f) => f.name)).toEqual([
+      { kind: "branch", n: 1 },
+      { kind: "branch", n: 2 },
+    ]);
+    expect(new Set(lanes.map((f) => f.height)).size).toBe(1);
+    // A frame holds the steps of its lane and lies below the step that holds it.
+    const mail = at(nodes, "step:mail");
+    const first = lanes[0]!;
+    expect(mail.x).toBeGreaterThan(first.x);
+    expect(mail.x + mail.width).toBeLessThan(first.x + first.width);
+    expect(first.y).toBeGreaterThan(at(nodes, "step:both").y + at(nodes, "step:both").height);
+    expect(frames).toHaveLength(lanes.length);
+  });
+
+  it("names the lanes by what they are to their step", () => {
+    const branch = { type: "switch@1", cases: [{ when: "${a}", steps: [] }], default: [] };
+    expect(laneName(branch, "/spec/steps/0", "/spec/steps/0/cases/0/steps")).toEqual({ kind: "case", n: 1, when: "${a}" });
+    expect(laneName(branch, "/spec/steps/0", "/spec/steps/0/default")).toEqual({ kind: "default" });
+    expect(laneName({ type: "for@1" }, "/p", "/p/steps")).toEqual({ kind: "each" });
+    expect(laneName({ type: "try@1" }, "/p", "/p/catch")).toEqual({ kind: "catch" });
+    expect(laneName({ type: "try@1" }, "/p", "/p/steps")).toEqual({ kind: "try" });
   });
 });

@@ -3940,6 +3940,66 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.lane.case",
+    "text": "Case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.branch",
+    "text": "Branch {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.default",
+    "text": "Otherwise",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.each",
+    "text": "For each element",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.repeat",
+    "text": "Repeated",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.try",
+    "text": "Try",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catch",
+    "text": "If it fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.finally",
+    "text": "At the end",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.compensate",
+    "text": "Undo",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.section",
+    "text": "Section",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.batch",
+    "text": "Per batch",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.steps",
+    "text": "Steps",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

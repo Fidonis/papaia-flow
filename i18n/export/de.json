@@ -3940,6 +3940,66 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.lane.case",
+    "text": "Fall {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.branch",
+    "text": "Zweig {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.default",
+    "text": "Sonst",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.each",
+    "text": "Je Element",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.repeat",
+    "text": "Wiederholt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.try",
+    "text": "Versuch",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catch",
+    "text": "Bei Fehler",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.finally",
+    "text": "Zum Schluss",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.compensate",
+    "text": "Rückgängig machen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.section",
+    "text": "Abschnitt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.batch",
+    "text": "Je Stapel",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.steps",
+    "text": "Schritte",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

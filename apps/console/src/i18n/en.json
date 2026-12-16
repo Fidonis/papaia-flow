@@ -786,5 +786,17 @@
   "editor.callsUnreleased": "Not active: {title}",
   "editor.subflowUnreleasedHint": "The called workflow is not released yet. This workflow can call it only once it is active.",
   "draft.activeStays": "The released version stays active until this draft is reviewed.",
-  "trial.endedAfter": "It ended after “{step}”."
+  "trial.endedAfter": "It ended after “{step}”.",
+  "editor.lane.case": "Case {n}",
+  "editor.lane.branch": "Branch {n}",
+  "editor.lane.default": "Otherwise",
+  "editor.lane.each": "For each element",
+  "editor.lane.repeat": "Repeated",
+  "editor.lane.try": "Try",
+  "editor.lane.catch": "If it fails",
+  "editor.lane.finally": "At the end",
+  "editor.lane.compensate": "Undo",
+  "editor.lane.section": "Section",
+  "editor.lane.batch": "Per batch",
+  "editor.lane.steps": "Steps"
 }

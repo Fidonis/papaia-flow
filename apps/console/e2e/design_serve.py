@@ -420,6 +420,15 @@ CATALOGUE = {
             "input_schema": form_of("action", "switch"),
         },
         {
+            "type": "for@1",
+            "kind": "action",
+            "origin": "builtin",
+            "group": "control",
+            "settings": "step",
+            "title": _both("Für jedes Element", "For each element"),
+            "input_schema": form_of("action", "for"),
+        },
+        {
             "type": "set@1",
             "kind": "action",
             "origin": "builtin",
@@ -517,15 +526,50 @@ DRAFT = {
                     "outcomes": ["approve", "reject"],
                     "due": "3bd",
                 },
-                {"id": "kalender", "type": "calendar/add_event@1", "title": "Kalender"},
-                {"id": "bescheid", "type": "llm@1", "title": "Bescheid formulieren"},
-                {"id": "ablage", "type": "paperless/file_document@1", "title": "Bescheid ablegen"},
                 {
-                    "id": "uebersicht",
-                    "type": "subflow@1",
-                    "title": "Wochenübersicht aktualisieren",
-                    "workflow": "weekly-overview",
-                    "channel": "stable",
+                    "id": "entscheidung",
+                    "type": "switch@1",
+                    "title": "Genehmigt?",
+                    "cases": [
+                        {
+                            "when": "${steps.freigabe.output.outcome == 'approve'}",
+                            "steps": [
+                                {
+                                    "id": "kalender",
+                                    "type": "calendar/add_event@1",
+                                    "title": "Kalender",
+                                },
+                                {
+                                    "id": "bescheid",
+                                    "type": "llm@1",
+                                    "title": "Bescheid formulieren",
+                                },
+                                {
+                                    "id": "ablage",
+                                    "type": "paperless/file_document@1",
+                                    "title": "Bescheid ablegen",
+                                },
+                            ],
+                        }
+                    ],
+                    "default": [
+                        {"id": "absage", "type": "notify@1", "title": "Absage mitteilen"},
+                    ],
+                },
+                {
+                    "id": "tage",
+                    "type": "for@1",
+                    "title": "Für jeden Urlaubstag",
+                    "items": "${trigger.data.days}",
+                    "steps": [
+                        {
+                            "id": "uebersicht",
+                            "type": "subflow@1",
+                            "title": "Wochenübersicht aktualisieren",
+                            "workflow": "weekly-overview",
+                            "channel": "stable",
+                        },
+                    ],
                 },
                 {"id": "fertig", "type": "set@1", "title": "Ergebnis festhalten"},
             ],

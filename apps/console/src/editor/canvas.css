@@ -706,8 +706,8 @@
   }
 
   .flow-editor-palette .flow-editor-block.flow-editor-block {
-    min-height: 2.25rem;
-    padding-block: var(--pk-space-0-5);
+    min-height: 2rem;
+    padding-block: 0;
   }
 
   .flow-editor-palette li + li {
@@ -715,8 +715,8 @@
   }
 
   .flow-editor-palette .flow-editor-block .flow-editor-block-symbol {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   .flow-editor-palette .pk-alert {
@@ -1294,4 +1294,40 @@
     grid-column: 1;
     flex-wrap: wrap;
   }
+}
+
+/* The lanes of a step (branches, a loop's body, an error path): a quiet frame
+   behind their steps with the lane's name on its upper edge. */
+.flow-editor-lane {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed color-mix(in srgb, var(--pk-color-text-muted) 45%, transparent);
+  border-radius: var(--pk-radius-box);
+  background: color-mix(in srgb, var(--pk-color-surface-raised) 55%, transparent);
+}
+
+.flow-editor-lane-name {
+  position: absolute;
+  top: 0;
+  left: var(--pk-space-2);
+  transform: translateY(-50%);
+  max-width: calc(100% + 4rem);
+  overflow: hidden;
+  padding: 0 var(--pk-space-1-5);
+  border: 1px solid var(--pk-color-border);
+  border-radius: var(--pk-radius-btn);
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.flow-editor-lane[data-lane="catch"] {
+  border-color: color-mix(in srgb, var(--pk-color-error) 45%, var(--pk-color-border));
 }

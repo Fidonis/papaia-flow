@@ -18,10 +18,23 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Background, BackgroundVariant, Controls, Handle, MiniMap, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import {
+  Background,
+  BackgroundVariant,
+  BaseEdge,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  type Edge,
+  type EdgeProps,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
-import { layout } from "./layout";
+import { layout, type LaneName } from "./layout";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
 import type { Definition, InsertPoint } from "./structure";
@@ -334,7 +347,60 @@ export function EditorActions({ value, children }: { readonly value: CanvasActio
   return <Actions.Provider value={value}>{children}</Actions.Provider>;
 }
 
-const NODE_TYPES = { step: StepNode, point: PointNode };
+/** The words of a lane's name. */
+function laneText(lang: Language, name: LaneName): string {
+  switch (name.kind) {
+    case "case":
+      return text(lang, "editor.lane.case", { n: String(name.n) });
+    case "branch":
+      return text(lang, "editor.lane.branch", { n: String(name.n) });
+    default:
+      return text(lang, `editor.lane.${name.kind}`);
+  }
+}
+
+/** A frame behind the steps of one lane: a branch, a loop's body, an error path. */
+function FrameNode({ data }: NodeProps): ReactElement {
+  const lang = useContext(Actions)?.lang ?? "de";
+  const name = (data as { name: LaneName }).name;
+  return (
+    <div className="flow-editor-lane" data-lane={name.kind}>
+      <span className="flow-editor-lane-name" title={name.kind === "case" && name.when !== "" ? name.when : undefined}>
+        {laneText(lang, name)}
+      </span>
+    </div>
+  );
+}
+
+/** Radius of the corners of an edge. */
+const BEND = 8;
+
+/**
+ * An edge of the computed layout: straight down, or down, across and down.
+ * Out of a step it turns right below the step (its lanes fan out); into a
+ * joining point it turns right above that point (the lanes come together).
+ */
+function LaneEdge({ id, source, sourceX, sourceY, targetX, targetY }: EdgeProps): ReactElement {
+  if (Math.abs(sourceX - targetX) < 1) {
+    return <BaseEdge id={id} path={`M ${sourceX} ${sourceY} L ${targetX} ${targetY}`} />;
+  }
+  const fan = !source.startsWith("insert:");
+  const turn = fan ? sourceY + Math.min(8, (targetY - sourceY) / 2) : targetY - Math.min(8, (targetY - sourceY) / 2);
+  const r = Math.min(BEND, Math.abs(targetX - sourceX) / 2, Math.abs(turn - sourceY), Math.abs(targetY - turn));
+  const dir = targetX > sourceX ? 1 : -1;
+  const path = [
+    `M ${sourceX} ${sourceY}`,
+    `L ${sourceX} ${turn - r}`,
+    `Q ${sourceX} ${turn} ${sourceX + dir * r} ${turn}`,
+    `L ${targetX - dir * r} ${turn}`,
+    `Q ${targetX} ${turn} ${targetX} ${turn + r}`,
+    `L ${targetX} ${targetY}`,
+  ].join(" ");
+  return <BaseEdge id={id} path={path} />;
+}
+
+const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode };
+const EDGE_TYPES = { lane: LaneEdge };
 
 /** The overview map shows from this many nodes (steps and insert points) on. */
 const MAP_FROM = 24;
@@ -346,7 +412,22 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
   const { box, onInit, reveal } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
     const computed = layout(definition);
-    const flowNodes: Node[] = computed.nodes.map((n) => ({
+    // The frames of the lanes lie behind the steps and take no pointer.
+    const frameNodes: Node[] = computed.frames.map((f) => ({
+      id: f.key,
+      type: "frame",
+      position: { x: f.x, y: f.y },
+      width: f.width,
+      height: f.height,
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      focusable: false,
+      zIndex: -1,
+      style: { pointerEvents: "none" },
+      data: { name: f.name },
+    }));
+    const stepNodes: Node[] = computed.nodes.map((n) => ({
       id: n.key,
       type: n.kind === "insert" ? "point" : "step",
       position: { x: n.x, y: n.y },
@@ -377,13 +458,13 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
         id: e.key,
         source: e.from,
         target: e.to,
-        type: "smoothstep",
+        type: "lane",
         focusable: false,
         selectable: false,
         ...(passed(from) ? { className: "flow-edge-passed" } : {}),
       };
     });
-    return { nodes: flowNodes, edges: flowEdges };
+    return { nodes: [...frameNodes, ...stepNodes], edges: flowEdges };
   }, [definition, actions]);
   // The step a test run's list or replay stands at is moved into view, never shrunk.
   const current =
@@ -404,6 +485,7 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
           nodesDraggable={false}
           nodesConnectable={false}
           nodesFocusable={false}
@@ -421,7 +503,7 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
           <Controls showInteractive={false} position="bottom-left" aria-label={text(actions.lang, "editor.view")} />
-          {nodes.length > MAP_FROM && (
+          {nodes.filter((n) => n.type !== "frame").length > MAP_FROM && (
             <MiniMap position="top-right" pannable zoomable ariaLabel={text(actions.lang, "editor.map")} nodeBorderRadius={6} />
           )}
         </ReactFlow>
