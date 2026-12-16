@@ -64,7 +64,7 @@ write_client_jwks() { # source target
         echo "pki-init: $1 is no public JWK set; nothing is written" >&2
         return 1
     fi
-    tmp=$(mktemp "$dir/.$(basename "$2").XXXXXX") || return 1
+    tmp=$(mktemp "$dir/.jwks.json.XXXXXX") || return 1
     if ! cat "$1" > "$tmp" || ! chmod 0644 "$tmp"; then
         rm -f "$tmp"
         return 1
