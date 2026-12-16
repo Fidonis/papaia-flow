@@ -53,6 +53,16 @@ name = "libc-bin"
 version = "2.41-12+deb13u6"
 fixes = ["CVE-2026-136270"]
 
+[[package]]
+name = "passwd"
+version = "1:4.17.5-0+deb13u1"
+fixes = ["CVE-2026-150246"]
+
+[[package]]
+name = "login.defs"
+version = "1:4.17.5-0+deb13u1"
+fixes = ["CVE-2026-150246"]
+
 # Every other container runs as a numeric user other than 0 and adds no capability.
 # A deviation of the rule "capabilities" lists the capabilities; the check holds
 # `cap_add` of the service to exactly that list. Host namespaces, unconfined
