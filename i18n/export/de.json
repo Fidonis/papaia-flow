@@ -4510,6 +4510,51 @@
     "kind": "text"
   },
   {
+    "key": "console.library.onlyFavourites",
+    "text": "Nur gemerkte",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagFilter",
+    "text": "Schlagwort: {tag}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagClear",
+    "text": "Schlagwort-Filter aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagShow",
+    "text": "Abläufe mit Schlagwort {tag} zeigen",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favourite",
+    "text": "{title} merken",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favour",
+    "text": "Merken",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favourited",
+    "text": "Gemerkt",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tags",
+    "text": "Schlagwörter",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tagsHelp",
+    "text": "Durch Komma getrennt, zum Beispiel Finanzen, Einkauf. Die Bibliothek filtert danach. Ein Eintrag mit Doppelpunkt hat einen Wert, etwa team: Einkauf.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

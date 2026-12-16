@@ -23,6 +23,8 @@ export interface Item {
   readonly last_run: LastRun | null;
   readonly owner: string;
   readonly folder: string;
+  /** The tags of the workflow: the labels of its definition (#63). */
+  readonly tags?: readonly string[];
   /** flow-api: whether the caller may submit the draft for review now (FLOW-092). */
   readonly may_submit?: boolean;
   /** flow-api: why not, one code of the closed list of submitApi.REASONS. */
@@ -39,6 +41,7 @@ export interface Filter {
   readonly status: Status | "";
   readonly trigger: string;
   readonly folder: string;
+  readonly tag?: string;
 }
 
 export interface ShareRequest {
@@ -76,7 +79,7 @@ export function withoutCheckFolder(listing: Listing): Listing {
 export function query(filter: Filter): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(filter)) {
-    if (value !== "") {
+    if (typeof value === "string" && value !== "") {
       params.set(name, value);
     }
   }

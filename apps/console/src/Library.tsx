@@ -3,6 +3,7 @@ import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Cluster, Dialog, Empty, Grid, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
 import { folderText, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
+import { readFavourites, toggleFavourite } from "./favourites";
 import { useMedia } from "./media";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, waitingLine } from "./submitText";
@@ -63,6 +64,8 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
   const [filter, setFilter] = useState<Filter>(EMPTY);
   const [draft, setDraft] = useState<Filter>(EMPTY);
   const [listing, setListing] = useState<Listing | null | undefined>(undefined);
+  const [favourites, setFavourites] = useState<ReadonlySet<string>>(() => readFavourites());
+  const [onlyFavourites, setOnlyFavourites] = useState(false);
   const [sharing, setSharing] = useState<Item | null>(null);
   const [submitting, setSubmitting] = useState<{ readonly item: Item; readonly definition: string; readonly preview: Preview } | null>(null);
   const [notice, setNotice] = useState<{ readonly tone: "success" | "warning" | "error"; readonly text: string } | null>(null);
@@ -135,7 +138,20 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
               ))}
             </select>
           </div>
+          <div className={classes.field}>
+            <label className="flow-test-check" htmlFor="library-favourites">
+              <input id="library-favourites" type="checkbox" checked={onlyFavourites} onChange={(e) => setOnlyFavourites(e.target.checked)} /> {text(lang, "library.onlyFavourites")}
+            </label>
+          </div>
         </Grid>
+        {(filter.tag ?? "") !== "" && (
+          <p>
+            {text(lang, "library.tagFilter", { tag: filter.tag ?? "" })}{" "}
+            <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => choose({ ...draft, tag: "" })}>
+              {text(lang, "library.tagClear")}
+            </button>
+          </p>
+        )}
       </form>
       {listing === undefined && <Loading lang={lang} />}
       {listing === null && (
@@ -149,7 +165,10 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
       {listing && (
         <Results
           lang={lang}
-          listing={listing}
+          listing={ordered(listing, favourites, onlyFavourites)}
+          favourites={favourites}
+          star={(item) => setFavourites((old) => toggleFavourite(old, item.workflow))}
+          tag={(tag) => choose({ ...draft, tag })}
           folder={filter.folder}
           pick={(folder) => {
             setDraft({ ...draft, folder });
@@ -187,16 +206,48 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
   );
 }
 
+/** Favourites first, in the order flow-api gave; only them when asked. */
+function ordered(listing: Listing, favourites: ReadonlySet<string>, only: boolean): Listing {
+  const first = listing.workflows.filter((w) => favourites.has(w.workflow));
+  const rest = only ? [] : listing.workflows.filter((w) => !favourites.has(w.workflow));
+  return { ...listing, workflows: [...first, ...rest] };
+}
+
 interface ResultsProps {
   readonly lang: Language;
   readonly listing: Listing;
+  readonly favourites: ReadonlySet<string>;
+  readonly star: (item: Item) => void;
+  readonly tag: (tag: string) => void;
   readonly folder: string;
   readonly pick: (folder: string) => void;
   readonly share: (item: Item) => void;
   readonly submit: (item: Item) => void;
 }
 
-function Results({ lang, listing, folder, pick, share: open, submit }: ResultsProps) {
+function Results({ lang, listing, folder, pick, share: open, submit, favourites, star, tag }: ResultsProps) {
+  const starButton = (item: Item) => (
+    <button
+      type="button"
+      className={`${classes.btn} flow-favourite`}
+      data-pk-variant="ghost"
+      aria-pressed={favourites.has(item.workflow)}
+      aria-label={text(lang, "library.favourite", { title: item.title })}
+      onClick={() => star(item)}
+    >
+      {text(lang, favourites.has(item.workflow) ? "library.favourited" : "library.favour")}
+    </button>
+  );
+  const tags = (item: Item) =>
+    (item.tags ?? []).length === 0 ? null : (
+      <span className="flow-tags">
+        {(item.tags ?? []).map((t) => (
+          <button key={t} type="button" className="flow-tag" aria-label={text(lang, "library.tagShow", { tag: t })} onClick={() => tag(t)}>
+            {t}
+          </button>
+        ))}
+      </span>
+    );
   const wide = useMedia(LIBRARY_TABLE_QUERY, true);
   const lastRun = (item: Item) =>
     item.last_run === null ? "–" : new Date(item.last_run.started_at).toLocaleString(lang);
@@ -237,6 +288,7 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
               symbol="flow"
               meta={
                 <>
+                  {tags(item)}
                   <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />
                   {" · "}
                   {triggerLabels(lang, item.triggers) || "–"}
@@ -248,7 +300,12 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
                   {text(lang, "library.folder", { folder: folderText(item.folder) })}
                 </>
               }
-              trail={menu(item)}
+              trail={
+                <>
+                  {starButton(item)}
+                  {menu(item)}
+                </>
+              }
             />
           ))}
         </List>
@@ -271,9 +328,11 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
               {listing.workflows.map((item) => (
                 <tr key={item.workflow}>
                   <td>
+                    {starButton(item)}
                     <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })}>
                       {item.title}
                     </a>
+                    {tags(item)}
                   </td>
                   <td>
                     <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />

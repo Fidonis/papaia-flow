@@ -4510,6 +4510,51 @@
     "kind": "text"
   },
   {
+    "key": "console.library.onlyFavourites",
+    "text": "Only kept ones",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagFilter",
+    "text": "Tag: {tag}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagClear",
+    "text": "Clear the tag filter",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagShow",
+    "text": "Show workflows tagged {tag}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favourite",
+    "text": "Keep {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favour",
+    "text": "Keep",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favourited",
+    "text": "Kept",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tags",
+    "text": "Tags",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tagsHelp",
+    "text": "Separated by commas, for example finance, purchasing. The library filters by them. An entry with a colon has a value, such as team: purchasing.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

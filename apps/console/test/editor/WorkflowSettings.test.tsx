@@ -76,3 +76,13 @@ describe("taking a workflow out of operation", () => {
     expect(await screen.findByText("Der Ablauf ist außer Betrieb.")).toBeTruthy();
   });
 });
+
+describe("tags of a workflow (#63)", () => {
+  it("are the labels of its definition", () => {
+    const draft = { ...settingsDraft(BASE), tags: "Finanzen, team: Einkauf, " };
+    const next = withSettings(BASE, draft);
+    expect((next.metadata as Record<string, unknown>).labels).toEqual({ Finanzen: "", team: "Einkauf" });
+    expect(settingsDraft(next).tags).toBe("Finanzen, team: Einkauf");
+    expect((withSettings(next, { ...draft, tags: "" }).metadata as Record<string, unknown>).labels).toBeUndefined();
+  });
+});

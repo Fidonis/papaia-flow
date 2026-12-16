@@ -900,5 +900,14 @@
   "testData.help": "Fixed output of this step in a trial run, as JSON. The step is then not called in a trial run. It is part of the draft and visible to reviewers; do not enter real personal data. Empty means none.",
   "stopped.until": "Stopped after “{step}”.",
   "payload.tryInEditor": "Try these data in the editor",
-  "run.stoppedWith": "The workflow ended the run: {message}"
+  "run.stoppedWith": "The workflow ended the run: {message}",
+  "library.onlyFavourites": "Only kept ones",
+  "library.tagFilter": "Tag: {tag}",
+  "library.tagClear": "Clear the tag filter",
+  "library.tagShow": "Show workflows tagged {tag}",
+  "library.favourite": "Keep {title}",
+  "library.favour": "Keep",
+  "library.favourited": "Kept",
+  "settings.tags": "Tags",
+  "settings.tagsHelp": "Separated by commas, for example finance, purchasing. The library filters by them. An entry with a colon has a value, such as team: purchasing."
 }

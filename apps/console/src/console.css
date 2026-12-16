@@ -11,3 +11,27 @@
   font-weight: 600;
   box-shadow: inset 0 -2px 0 currentColor;
 }
+
+/* Tags of a workflow in the library (#63): each one filters the library. */
+.flow-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1);
+  margin-inline-start: var(--pk-space-2);
+}
+
+.flow-tag {
+  font: inherit;
+  font-size: var(--pk-text-xs);
+  line-height: var(--pk-text-xs-line-height);
+  padding: 0 var(--pk-space-2);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text-muted);
+  cursor: pointer;
+}
+
+/* "Merken" of a workflow reads as chosen once kept. */
+.flow-favourite[aria-pressed="true"] {
+  font-weight: 600;
+}

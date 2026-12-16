@@ -23,6 +23,30 @@ interface Draft {
   readonly max: string;
   readonly key: string;
   readonly conflict: Conflict;
+  readonly tags: string;
+}
+
+/** The tags of the draft as labels: "key" without a value, "key: value" with one. */
+export function labelsOf(tags: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of tags.split(",").slice(0, 20)) {
+    const [key = "", ...rest] = raw.split(":");
+    const name = key.trim().slice(0, 100);
+    if (name !== "") {
+      out[name] = rest.join(":").trim().slice(0, 100);
+    }
+  }
+  return out;
+}
+
+function tagsOf(labels: unknown): string {
+  if (!isRecord(labels)) {
+    return "";
+  }
+  return Object.entries(labels)
+    .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+    .map(([key, value]) => (value === "" || value === "true" ? key : `${key}: ${value}`))
+    .join(", ");
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -44,6 +68,7 @@ export function settingsDraft(definition: Definition): Draft {
     max: typeof concurrency.max === "number" ? String(concurrency.max) : "",
     key: typeof concurrency.key === "string" ? concurrency.key : "",
     conflict: (CONFLICTS as readonly unknown[]).includes(concurrency.on_conflict) ? (concurrency.on_conflict as Conflict) : "queue",
+    tags: tagsOf(isRecord(definition.metadata) ? definition.metadata.labels : undefined),
   };
 }
 
@@ -75,7 +100,14 @@ export function withSettings(definition: Definition, draft: Draft): Definition {
     // Without a key all runs of the workflow count together.
     spec.concurrency = { key: draft.key.trim() === "" ? "all" : draft.key.trim(), max: Number(draft.max.trim()), on_conflict: draft.conflict };
   }
-  return { ...definition, spec };
+  const metadata: Record<string, unknown> = { ...(isRecord(definition.metadata) ? definition.metadata : {}) };
+  const labels = labelsOf(draft.tags);
+  if (Object.keys(labels).length === 0) {
+    delete metadata.labels;
+  } else {
+    metadata.labels = labels;
+  }
+  return { ...definition, metadata, spec };
 }
 
 export function WorkflowSettings(props: {
@@ -180,6 +212,11 @@ export function WorkflowSettings(props: {
             </div>
           </>
         )}
+        <div className={classes.field}>
+          <label htmlFor="flow-settings-tags">{text(lang, "settings.tags")}</label>
+          <input id="flow-settings-tags" type="text" maxLength={2000} aria-describedby="flow-settings-tags-help" value={draft.tags} onChange={(e) => set({ tags: e.target.value })} />
+          <p id="flow-settings-tags-help">{text(lang, "settings.tagsHelp")}</p>
+        </div>
         <button type="submit" className={classes.btn} data-pk-variant="secondary">
           {text(lang, "settings.apply")}
         </button>

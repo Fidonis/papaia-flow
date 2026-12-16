@@ -200,3 +200,36 @@ describe("App", () => {
     }
   });
 });
+
+describe("tags and kept workflows (#63)", () => {
+  const TAGGED: Listing = {
+    workflows: [
+      { ...LISTING.workflows[0]!, workflow: "a", title: "Auftrag A", tags: ["Finanzen"] },
+      { ...LISTING.workflows[0]!, workflow: "b", title: "Auftrag B", tags: [] },
+    ],
+    folders: ["/a"],
+  };
+  afterEach(() => window.localStorage.clear());
+
+  it("filters by a tag of a workflow and clears the filter again", async () => {
+    const read = vi.fn(async () => TAGGED);
+    render(<Library lang="de" csrf="c" read={read} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Abläufe mit Schlagwort Finanzen zeigen" }))[0]!);
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ tag: "Finanzen" })));
+    expect(query({ q: "", status: "", trigger: "", folder: "", tag: "Finanzen" })).toBe("?tag=Finanzen");
+    fireEvent.click(screen.getByRole("button", { name: "Schlagwort-Filter aufheben" }));
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ tag: "" })));
+  });
+
+  it("keeps a workflow in this browser, lists it first and shows only kept ones on request", async () => {
+    render(<Library lang="de" csrf="c" read={async () => TAGGED} />);
+    const keep = (await screen.findAllByRole("button", { name: "Auftrag B merken" }))[0]!;
+    fireEvent.click(keep);
+    expect(keep.getAttribute("aria-pressed")).toBe("true");
+    expect(JSON.parse(window.localStorage.getItem("flow-favourites") ?? "[]")).toEqual(["b"]);
+    const titles = () => screen.getAllByRole("link").map((l) => l.textContent);
+    expect(titles()[0]).toBe("Auftrag B");
+    fireEvent.click(screen.getByLabelText("Nur gemerkte"));
+    expect(titles()).toEqual(["Auftrag B"]);
+  });
+});

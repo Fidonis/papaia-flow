@@ -40,8 +40,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Werkzeug",
-    "en": "Tool"
+    "de": "Aufruf als Werkzeug",
+    "en": "Call as a tool"
    },
    "type": "mcp@1"
   },
@@ -70,8 +70,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Start durch einen Ablauf",
-    "en": "Start by a workflow"
+    "de": "Fehler eines anderen Ablaufs",
+    "en": "Failure of another workflow"
    },
    "type": "workflow@1"
   },
@@ -85,8 +85,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "webhook",
-    "en": "webhook"
+    "de": "Webhook",
+    "en": "Webhook"
    },
    "type": "webhook@1"
   },
@@ -279,6 +279,18 @@
        "de": "Handelt als",
        "en": "Acts as"
       }
+     },
+     "of": {
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Bei „Person, die freigegeben hat“: die Freigabe, deren Person gemeint ist.",
+       "en": "With “approver”: the approval whose person is meant."
+      },
+      "x-title": {
+       "de": "Im Namen des Schritts",
+       "en": "On behalf of the step"
+      }
      }
     },
     "type": "object"
@@ -375,11 +387,20 @@
        "en": "Duration"
       },
       "x-widget": "duration"
+     },
+     "until": {
+      "type": "string",
+      "x-description": {
+       "de": "Statt einer Dauer: der Zeitpunkt, bis zu dem der Ablauf wartet.",
+       "en": "Instead of a duration: the time the workflow waits for."
+      },
+      "x-title": {
+       "de": "Bis zum Zeitpunkt",
+       "en": "Until the time"
+      },
+      "x-widget": "reference"
      }
     },
-    "required": [
-     "duration"
-    ],
     "type": "object"
    },
    "kind": "action",
@@ -417,6 +438,21 @@
        "de": "Signal",
        "en": "Signal"
       }
+     },
+     "signals": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Statt eines Signals: 2 bis 16 Namen mit Komma; das erste gewinnt.",
+       "en": "Instead of one signal: two to 16 names, separated by commas; the first wins."
+      },
+      "x-title": {
+       "de": "Eines von mehreren Signalen",
+       "en": "One of several signals"
+      }
      }
     },
     "required": [
@@ -449,6 +485,30 @@
        "de": "Freigabekanal",
        "en": "Release channel"
       }
+     },
+     "digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string",
+      "x-description": {
+       "de": "Prüfsumme einer freigegebenen Fassung; leer heißt: die aktuelle des Kanals.",
+       "en": "Checksum of a released version; empty means the channel's current one."
+      },
+      "x-title": {
+       "de": "Feste Fassung",
+       "en": "Fixed version"
+      }
+     },
+     "input": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile ein Name und sein Wert, die der Unterablauf als Daten erhält.",
+       "en": "One name and its value per row that the subflow gets as its data."
+      },
+      "x-title": {
+       "de": "Eingaben",
+       "en": "Inputs"
+      },
+      "x-widget": "pairs"
      },
      "workflow": {
       "pattern": "^[a-z][a-z0-9-]{0,62}$",
@@ -517,6 +577,32 @@
        "en": "When it does not match"
       }
      },
+     "review": {
+      "type": "object",
+      "x-description": {
+       "de": "Wer bei einer Abweichung entscheidet, bis wann und mit welcher Eskalation.",
+       "en": "Who decides on a mismatch, by when and with which escalation."
+      },
+      "x-title": {
+       "de": "Prüfung durch Personen",
+       "en": "Review by persons"
+      },
+      "x-widget": "json"
+     },
+     "rules": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Ausdrücke, die alle zutreffen müssen, durch Komma getrennt.",
+       "en": "Expressions that must all hold, separated by commas."
+      },
+      "x-title": {
+       "de": "Zusätzliche Bedingungen",
+       "en": "Further conditions"
+      }
+     },
      "schema": {
       "x-description": {
        "de": "Die Beschreibung, der der Wert entsprechen muss.",
@@ -549,6 +635,18 @@
    "group": "control",
    "input_schema": {
     "properties": {
+     "message": {
+      "maxLength": 1000,
+      "type": "string",
+      "x-description": {
+       "de": "Warum der Lauf hier scheitert; steht beim Lauf. Werte einfügen geht.",
+       "en": "Why the run fails here; shown with the run. Values can be inserted."
+      },
+      "x-title": {
+       "de": "Meldung",
+       "en": "Message"
+      }
+     },
      "outcome": {
       "enum": [
        "succeeded",
@@ -626,6 +724,17 @@
    "group": "control",
    "input_schema": {
     "properties": {
+     "input": {
+      "x-description": {
+       "de": "Der Wert, den das Ergebnis umformt; im Ergebnis heißt er input.",
+       "en": "The value the result reshapes; in the result it is called input."
+      },
+      "x-title": {
+       "de": "Ausgangswert",
+       "en": "Starting value"
+      },
+      "x-widget": "reference"
+     },
      "output": {
       "x-description": {
        "de": "Der Wert, den dieser Schritt weitergibt.",
@@ -656,6 +765,32 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "allow": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Nur diese Werkzeuge darf der Schritt aufrufen, durch Komma getrennt.",
+       "en": "The step may call only these tools, separated by commas."
+      },
+      "x-title": {
+       "de": "Erlaubte Werkzeuge",
+       "en": "Allowed tools"
+      }
+     },
+     "input": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile ein Name und sein Wert für das Werkzeug.",
+       "en": "One name and its value per row for the tool."
+      },
+      "x-title": {
+       "de": "Argumente",
+       "en": "Arguments"
+      },
+      "x-widget": "pairs"
+     },
      "server": {
       "maxLength": 200,
       "type": "string",
@@ -688,6 +823,13 @@
     "type": "object"
    },
    "kind": "action",
+   "locked": {
+    "code": "FLOW-REL-UNKNOWN-CAPABILITY",
+    "reason": {
+     "de": "Es ist kein MCP-Server angemeldet.",
+     "en": "No MCP server is registered."
+    }
+   },
    "origin": "builtin",
    "settings": "step",
    "title": {
@@ -700,6 +842,18 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "input": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile ein Name und sein Wert; die Anweisung liest sie als input.<Name>.",
+       "en": "One name and its value per row; the prompt reads them as input.<name>."
+      },
+      "x-title": {
+       "de": "Daten für die Anweisung",
+       "en": "Data for the prompt"
+      },
+      "x-widget": "pairs"
+     },
      "max_tokens": {
       "maximum": 32768,
       "minimum": 1,
@@ -725,6 +879,18 @@
        "en": "Model"
       }
      },
+     "output_schema": {
+      "type": "object",
+      "x-description": {
+       "de": "JSON-Schema, dem die Antwort entsprechen muss; sonst scheitert der Schritt.",
+       "en": "JSON schema the answer has to meet; otherwise the step fails."
+      },
+      "x-title": {
+       "de": "Form der Antwort",
+       "en": "Shape of the answer"
+      },
+      "x-widget": "json"
+     },
      "prompt": {
       "maxLength": 20000,
       "type": "string",
@@ -748,6 +914,18 @@
        "de": "Rahmen",
        "en": "Frame"
       }
+     },
+     "tests": {
+      "type": "object",
+      "x-description": {
+       "de": "Fälle mit Eingabe und Erwartung vor der Freigabe; Anteil, der bestehen muss.",
+       "en": "Cases with input and expectation before release; share that must pass."
+      },
+      "x-title": {
+       "de": "Testfälle",
+       "en": "Test cases"
+      },
+      "x-widget": "json"
      }
     },
     "required": [
@@ -791,6 +969,30 @@
        "en": "Due in"
       },
       "x-widget": "duration"
+     },
+     "escalation": {
+      "type": "array",
+      "x-description": {
+       "de": "Stufen nach einer Zeit: erinnern, Personen hinzunehmen oder neu zuweisen.",
+       "en": "Stages after a time: remind, add persons or reassign."
+      },
+      "x-title": {
+       "de": "Eskalation",
+       "en": "Escalation"
+      },
+      "x-widget": "json"
+     },
+     "form": {
+      "type": "object",
+      "x-description": {
+       "de": "Felder, die die Person beim Entscheiden ausfüllt (JSON-Schema, Startwerte).",
+       "en": "Fields the person fills in when deciding, as a JSON schema with initial values."
+      },
+      "x-title": {
+       "de": "Eigenes Formular",
+       "en": "Own form"
+      },
+      "x-widget": "json"
      },
      "outcomes": {
       "default": [
@@ -856,6 +1058,18 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "channel": {
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Ein eingerichteter Zustellweg; leer heißt: der übliche.",
+       "en": "A configured way of delivery; empty means the usual one."
+      },
+      "x-title": {
+       "de": "Kanal",
+       "en": "Channel"
+      }
+     },
      "on_undeliverable": {
       "enum": [
        "continue",
@@ -1117,6 +1331,17 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "expected": {
+      "x-description": {
+       "de": "Der Wert wird nur geschrieben, wenn der gespeicherte noch diesem entspricht.",
+       "en": "The value is written only while the kept one still equals this."
+      },
+      "x-title": {
+       "de": "Nur wenn bisher",
+       "en": "Only if so far"
+      },
+      "x-widget": "reference"
+     },
      "key": {
       "maxLength": 200,
       "type": "string",
@@ -1253,6 +1478,18 @@
       },
       "x-widget": "reference"
      },
+     "headers": {
+      "type": "object",
+      "x-description": {
+       "de": "content-language, etag, last-modified oder retry-after, je Zeile Name=Wert.",
+       "en": "content-language, etag, last-modified or retry-after, name=value per row."
+      },
+      "x-title": {
+       "de": "Kopfzeilen",
+       "en": "Headers"
+      },
+      "x-widget": "pairs"
+     },
      "media_type": {
       "enum": [
        "application/json",
@@ -1275,6 +1512,19 @@
       "x-title": {
        "de": "Art der Antwort",
        "en": "Kind of answer"
+      }
+     },
+     "status": {
+      "maximum": 422,
+      "minimum": 200,
+      "type": "integer",
+      "x-description": {
+       "de": "200, 201, 202, 204, 400, 404, 409 oder 422; leer heißt 200.",
+       "en": "200, 201, 202, 204, 400, 404, 409 or 422; empty means 200."
+      },
+      "x-title": {
+       "de": "Statuscode",
+       "en": "Status code"
       }
      }
     },

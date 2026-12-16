@@ -900,5 +900,14 @@
   "testData.help": "Feste Ausgabe dieses Schritts im Probelauf, als JSON. Der Schritt wird im Probelauf dann nicht aufgerufen. Sie steht im Entwurf und ist für Prüfende sichtbar; tragen Sie keine echten personenbezogenen Daten ein. Leer heißt: keine.",
   "stopped.until": "Angehalten nach „{step}“.",
   "payload.tryInEditor": "Im Editor mit diesen Daten testen",
-  "run.stoppedWith": "Der Ablauf hat den Lauf beendet: {message}"
+  "run.stoppedWith": "Der Ablauf hat den Lauf beendet: {message}",
+  "library.onlyFavourites": "Nur gemerkte",
+  "library.tagFilter": "Schlagwort: {tag}",
+  "library.tagClear": "Schlagwort-Filter aufheben",
+  "library.tagShow": "Abläufe mit Schlagwort {tag} zeigen",
+  "library.favourite": "{title} merken",
+  "library.favour": "Merken",
+  "library.favourited": "Gemerkt",
+  "settings.tags": "Schlagwörter",
+  "settings.tagsHelp": "Durch Komma getrennt, zum Beispiel Finanzen, Einkauf. Die Bibliothek filtert danach. Ein Eintrag mit Doppelpunkt hat einen Wert, etwa team: Einkauf."
 }
