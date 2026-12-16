@@ -928,5 +928,8 @@
   "insights.hours": "{n} h",
   "insights.few": "Below five runs Flow shows no share and no duration, so no single run can be read from them.",
   "settings.saved": "Minutes saved per successful run",
-  "settings.savedHelp": "For the figures: how long the work would take by hand. Empty means not given."
+  "settings.savedHelp": "For the figures: how long the work would take by hand. Empty means not given.",
+  "editor.previewLive": "With the test data this gives: {value}",
+  "editor.previewFails": "Cannot be evaluated with the test data: {message}",
+  "editor.previewFailsAt": "Cannot be evaluated with the test data (line {line}, column {column}): {message}"
 }

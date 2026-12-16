@@ -4650,6 +4650,21 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.previewLive",
+    "text": "With the test data this gives: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFails",
+    "text": "Cannot be evaluated with the test data: {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFailsAt",
+    "text": "Cannot be evaluated with the test data (line {line}, column {column}): {message}",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

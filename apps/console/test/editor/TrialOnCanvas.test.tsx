@@ -268,3 +268,27 @@ describe("test data and partial trial runs (#63)", () => {
     expect(samplesOf(onChange.mock.calls.at(-1)?.[0] as Definition)).toEqual({ check: { output: { ok: false } } });
   });
 });
+
+describe("live preview of a text that takes values (#63)", () => {
+  it("evaluates the text over the trigger sample and the test data, and shows an error with its place", async () => {
+    const user = userEvent.setup();
+    const evaluate = vi.fn(async (template: string, context: Readonly<Record<string, unknown>>) =>
+      template.includes("broken")
+        ? ({ ok: false, message: "unknown name", line: 1, column: 3 } as const)
+        : ({ ok: true, value: `Hallo ${String((context.steps as Record<string, { output: { ok: boolean } }>).check?.output.ok)}`, type: "string" } as const),
+    );
+    const MAIL = { type: "mail/send@1", kind: "step" as const, name: "E-Mail senden", schema: { type: "object", properties: { subject: { type: "string", title: "Betreff" } }, required: ["subject"] } };
+    const draft = withTestData(fiveSteps(), "check", { ok: true });
+    render(<Editor lang="de" initial={draft} blocks={[...BLOCKS.filter((b) => b.type !== "mail/send@1"), MAIL]} onChange={vi.fn()} lockedBy={null} evaluate={evaluate} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const form = screen.getByRole("form", { name: "Einstellungen für Bestätigen" });
+    const field = within(form).getByLabelText("Betreff");
+    await user.click(field);
+    await user.paste("${steps.check.output.ok}");
+    expect(await within(form).findByText("Ergibt mit den Testdaten: Hallo true", undefined, { timeout: 2000 })).toBeTruthy();
+    expect(evaluate.mock.calls.at(-1)?.[1]).toMatchObject({ steps: { check: { output: { ok: true } } } });
+    await user.paste(" broken");
+    expect(await within(form).findByText(/Zeile 1, Spalte 3/, undefined, { timeout: 2000 })).toBeTruthy();
+  });
+});

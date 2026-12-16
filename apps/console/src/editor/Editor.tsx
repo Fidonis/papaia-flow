@@ -7,6 +7,7 @@
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { testDataOf, withTestData } from "./testData";
+import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
@@ -76,6 +77,8 @@ export interface EditorProps {
   /** Workflows of the library a subflow step may run (ADR 0064), offered by name. */
   readonly workflows?: readonly Workflow[];
   readonly onCloseTrial?: () => void;
+  /** Evaluates a text over a sample context for the live preview (#63); without it the preview is local. */
+  readonly evaluate?: Evaluate;
 }
 
 export interface Workflow {
@@ -146,6 +149,7 @@ export function Editor({
   trial = null,
   onCloseTrial,
   workflows = NO_WORKFLOWS,
+  evaluate,
 }: EditorProps): ReactElement {
   const [history, setHistory] = useState<History<Definition>>(() => begin(initial));
   const [status, setStatus] = useState("");
@@ -571,6 +575,8 @@ export function Editor({
           workflows={workflows.filter((w) => w.workflow !== meta.name)}
           target={configuring}
           label={label(configuring.id)}
+          evaluate={evaluate}
+          input={trial?.input ?? null}
           onApply={(next) => {
             const id = configuring.id;
             setConfiguring(null);
@@ -809,10 +815,14 @@ function Configure(props: {
   readonly workflows: readonly Workflow[];
   readonly target: { readonly id: string; readonly field: string | null };
   readonly label: string;
+  readonly evaluate?: Evaluate | undefined;
+  /** The input of the last trial run, the trigger data of the preview. */
+  readonly input?: Readonly<Record<string, unknown>> | null;
   readonly onApply: (next: Definition) => void;
   readonly onCancel: () => void;
 }): ReactElement | null {
   const { id } = props.target;
+  const ask = props.evaluate;
   const step = findStep(props.definition, id)?.step ?? triggersOf(props.definition).find((t) => t.id === id);
   const block = props.blocks.find((b) => b.type === step?.type);
   if (step === undefined) {
@@ -855,6 +865,7 @@ function Configure(props: {
       branch={isBranch ? branchDraft(step) : undefined}
       expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
       testData={block?.kind === "trigger" || isTrigger ? undefined : { value: testDataOf(step) }}
+      evaluate={ask === undefined ? undefined : (template) => ask(template, contextOf(props.definition, sources, props.input ?? null))}
       onApply={(title, values, connection, extras) => {
         const cases = extras?.branch;
         const expert = extras?.expert;

@@ -15,6 +15,10 @@ import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, t
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
 import { ExpertFields, expertProblems, expertValue, type ExpertDraft, type ExpertValue } from "./ExpertFields";
+import { shown as shownValue, type Evaluated } from "./livePreview";
+
+/** How long the live preview waits after the last key before it asks. */
+const PREVIEW_PAUSE_MS = 400;
 
 const TITLE_MAX = 200;
 const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
@@ -49,6 +53,8 @@ export interface StepFormProps {
   readonly branch?: BranchDraft | undefined;
   /** The settings every step has (condition, time limit, errors, attempts); absent for a trigger. */
   readonly expert?: ExpertDraft | undefined;
+  /** Evaluates a text that takes values over the sample context of the draft (#63). */
+  readonly evaluate?: ((template: string) => Promise<Evaluated | null>) | undefined;
   /** The test data the author keeps for the step (#63); absent for a trigger. */
   readonly testData?: { readonly value: unknown } | undefined;
   readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string, extras?: StepExtras) => void;
@@ -704,11 +710,14 @@ export function StepForm(props: StepFormProps): ReactElement {
         )}
         {kept(field) && <p id={`${fieldId}-kept`}>{text(lang, "editor.keptValue")}</p>}
         {field.help !== "" && <p id={`${fieldId}-help`}>{field.help}</p>}
-        {shownPreview && (
-          <p id={`${fieldId}-preview`} className="flow-editor-preview">
-            {text(lang, "editor.preview", { value: preview(typed, sources) })}
-          </p>
-        )}
+        {shownPreview &&
+          (props.evaluate === undefined ? (
+            <p id={`${fieldId}-preview`} className="flow-editor-preview">
+              {text(lang, "editor.preview", { value: preview(typed, sources) })}
+            </p>
+          ) : (
+            <LivePreview id={`${fieldId}-preview`} lang={lang} template={typed} evaluate={props.evaluate} fallback={preview(typed, sources)} />
+          ))}
         {error !== null && (
           <p id={`${fieldId}-error`} className={classes.fieldError}>
             {error}
@@ -793,6 +802,52 @@ export function StepForm(props: StepFormProps): ReactElement {
         </button>
       </div>
     </form>
+  );
+}
+
+/** The value a text yields over the sample context, asked after a short pause. */
+function LivePreview(props: {
+  readonly id: string;
+  readonly lang: Language;
+  readonly template: string;
+  readonly evaluate: (template: string) => Promise<Evaluated | null>;
+  readonly fallback: string;
+}): ReactElement {
+  const { id, lang, template, evaluate, fallback } = props;
+  const [answer, setAnswer] = useState<Evaluated | null | undefined>(undefined);
+  // Asked again only when the text changes, not on every render of the form.
+  const ask = useRef(evaluate);
+  ask.current = evaluate;
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      void ask.current(template).then((found) => {
+        if (live) {
+          setAnswer(found);
+        }
+      });
+    }, PREVIEW_PAUSE_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [template]);
+  let line: string;
+  if (answer === undefined || answer === null) {
+    line = text(lang, "editor.preview", { value: fallback });
+  } else if (answer.ok) {
+    line = text(lang, "editor.previewLive", { value: shownValue(answer.value) });
+  } else {
+    line = text(lang, answer.line === null ? "editor.previewFails" : "editor.previewFailsAt", {
+      message: answer.message,
+      line: String(answer.line ?? ""),
+      column: String(answer.column ?? ""),
+    });
+  }
+  return (
+    <p id={id} className="flow-editor-preview" aria-live="polite" data-preview={answer === undefined || answer === null ? "local" : answer.ok ? "ok" : "error"}>
+      {line}
+    </p>
   );
 }
 

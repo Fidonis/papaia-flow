@@ -928,5 +928,8 @@
   "insights.hours": "{n} h",
   "insights.few": "Unter fünf Läufen zeigt Flow keinen Anteil und keine Dauer, damit sich kein einzelner Lauf ablesen lässt.",
   "settings.saved": "Gesparte Minuten je erfolgreichem Lauf",
-  "settings.savedHelp": "Für die Kennzahlen: wie lange die Arbeit von Hand dauern würde. Leer heißt: nicht angegeben."
+  "settings.savedHelp": "Für die Kennzahlen: wie lange die Arbeit von Hand dauern würde. Leer heißt: nicht angegeben.",
+  "editor.previewLive": "Ergibt mit den Testdaten: {value}",
+  "editor.previewFails": "Lässt sich mit den Testdaten nicht auswerten: {message}",
+  "editor.previewFailsAt": "Lässt sich mit den Testdaten nicht auswerten (Zeile {line}, Spalte {column}): {message}"
 }

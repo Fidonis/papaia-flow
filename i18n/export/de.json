@@ -4650,6 +4650,21 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.previewLive",
+    "text": "Ergibt mit den Testdaten: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFails",
+    "text": "Lässt sich mit den Testdaten nicht auswerten: {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFailsAt",
+    "text": "Lässt sich mit den Testdaten nicht auswerten (Zeile {line}, Spalte {column}): {message}",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
