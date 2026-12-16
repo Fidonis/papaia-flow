@@ -3935,6 +3935,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.endedAfter",
+    "text": "It ended after “{step}”.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

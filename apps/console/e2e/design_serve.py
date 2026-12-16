@@ -94,7 +94,7 @@ LIBRARY = {
             "workflow": "weekly-overview",
             "title": "Wochenübersicht",
             "description": "Jeden Montag eine Übersicht der offenen Aufgaben senden.",
-            "status": "draft",
+            "status": "active",
             "triggers": ["schedule/cron@1"],
             "last_run": None,
             "owner": "Anna Albrecht",

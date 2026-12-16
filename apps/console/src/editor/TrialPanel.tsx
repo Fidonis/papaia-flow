@@ -195,11 +195,18 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
 
   const failed = trial.steps.filter((s) => s.state === "failed").length;
   const sends = trial.steps.filter((s) => s.state === "would_send").length;
-  const summary = text(lang, failed > 0 ? "trial.summaryFailed" : "trial.summary", {
-    n: String(trial.steps.length),
-    sends: String(sends),
-    open: String(trial.notReached.length),
-  });
+  const lastStep = trial.steps.at(-1);
+  const summary = [
+    text(lang, failed > 0 ? "trial.summaryFailed" : "trial.summary", {
+      n: String(trial.steps.length),
+      sends: String(sends),
+      open: String(trial.notReached.length),
+    }),
+    // Why steps were not reached: the test run ended after the last one it reached.
+    trial.notReached.length > 0 && lastStep !== undefined ? text(lang, "trial.endedAfter", { step: label(idOf(lastStep.step)) }) : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
   const ordered: { id: string; step: TrialStep | null }[] = [
     ...trial.steps.map((step) => ({ id: idOf(step.step), step })),
     ...trial.notReached.map((step) => ({ id: idOf(step), step: null })),

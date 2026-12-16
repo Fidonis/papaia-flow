@@ -417,6 +417,23 @@
   font-weight: 600;
 }
 
+.flow-editor-step-clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Apply and cancel of a step's settings stay in view at the panel's foot. */
+.flow-editor-side-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pk-space-4));
+  z-index: 1;
+  margin: 0 calc(-1 * var(--pk-space-4)) calc(-1 * var(--pk-space-4));
+  padding: var(--pk-space-3) var(--pk-space-4);
+  border-top: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
 .flow-editor-step-problem[data-tone="warning"] {
   color: var(--pk-color-warning-text, var(--pk-color-text));
 }
@@ -1068,7 +1085,8 @@
 .flow-trial-io {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--pk-space-4);
+  gap: var(--pk-space-4) var(--pk-space-6);
+  max-width: 64rem;
 }
 
 .flow-trial-values {
@@ -1079,7 +1097,7 @@
 
 .flow-trial-values > div {
   display: grid;
-  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
+  grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
   gap: var(--pk-space-3);
   padding: var(--pk-space-1) var(--pk-space-2);
   border-radius: var(--pk-radius-btn);

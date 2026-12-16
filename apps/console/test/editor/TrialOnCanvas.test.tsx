@@ -60,7 +60,7 @@ describe("test run on the canvas (FLO-06)", () => {
     const user = userEvent.setup();
     editor(SHOWN);
     const panel = screen.getByRole("region", { name: /^Probelauf / });
-    expect(within(panel).getByText("Durchlaufen: 4 Schritte. Würde senden: 1. Nicht erreicht: 2.")).toBeTruthy();
+    expect(within(panel).getByText("Durchlaufen: 4 Schritte. Würde senden: 1. Nicht erreicht: 2. Er endete nach „Mail“.")).toBeTruthy();
     // Without a chosen step the panel shows the input of the test run.
     expect(within(panel).getByText("Monitor")).toBeTruthy();
     await user.click(within(panel).getByRole("button", { name: /Teamleitung/ }));

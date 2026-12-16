@@ -703,7 +703,7 @@ export function StepForm(props: StepFormProps): ReactElement {
           {optional.map(render)}
         </details>
       )}
-      <div className={classes.formActions}>
+      <div className={`${classes.formActions} flow-editor-side-actions`}>
         <button type="submit" className={classes.btn} data-pk-variant="primary">
           {text(lang, "editor.apply")}
         </button>

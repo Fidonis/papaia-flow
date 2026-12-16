@@ -210,7 +210,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
         ) : unreleased ? (
           <span className="flow-editor-step-problem" data-tone="warning" title={text(actions.lang, "editor.subflowUnreleasedHint")}>
             <Icon name="warning" size="sm" />
-            {text(actions.lang, "editor.callsUnreleased", { title: look?.calls?.title ?? "" })}
+            <span className="flow-editor-step-clip">{text(actions.lang, "editor.callsUnreleased", { title: look?.calls?.title ?? "" })}</span>
           </span>
         ) : (
           (second !== null || look?.platform === true) && (
@@ -343,7 +343,7 @@ const MAP_FROM = 24;
 const FIT = { padding: 0.15, maxZoom: 1.15, minZoom: 0.85 } as const;
 
 export function Canvas({ definition, actions }: { readonly definition: Definition; readonly actions: CanvasActions }) {
-  const { box, onInit } = useRefit<HTMLElement>(FIT);
+  const { box, onInit, reveal } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
     const computed = layout(definition);
     const flowNodes: Node[] = computed.nodes.map((n) => ({
@@ -385,6 +385,17 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
     });
     return { nodes: flowNodes, edges: flowEdges };
   }, [definition, actions]);
+  // The step a test run's list or replay stands at is moved into view, never shrunk.
+  const current =
+    nodes.map((n) => (n.data as { stepId?: string }).stepId).find((id) => id !== undefined && actions.trial?.(id)?.current === true) ?? null;
+
+  useEffect(() => {
+    if (current === null) {
+      return undefined;
+    }
+    const frame = requestAnimationFrame(reveal);
+    return () => cancelAnimationFrame(frame);
+  }, [current, reveal]);
   return (
     <Actions.Provider value={actions}>
       <section ref={box} className="flow-editor-canvas" aria-label={text(actions.lang, "editor.canvas")}>

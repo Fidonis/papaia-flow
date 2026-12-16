@@ -46,6 +46,8 @@ export function useRefit<T extends HTMLElement>(
 ): {
   readonly box: RefObject<T | null>;
   readonly onInit: (instance: ReactFlowInstance) => void;
+  /** Moves the view, at its scale, so the step marked current is inside the box. */
+  readonly reveal: () => void;
 } {
   const box = useRef<T>(null);
   const instance = useRef<ReactFlowInstance | null>(null);
@@ -85,7 +87,35 @@ export function useRefit<T extends HTMLElement>(
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  return { box, onInit };
+  const reveal = useCallback(() => {
+    const element = box.current;
+    const given = instance.current;
+    const marked = element?.querySelector<HTMLElement>("[data-current]") ?? null;
+    const node = marked?.closest<HTMLElement>(".react-flow__node") ?? marked;
+    if (element === null || given === null || node === null) {
+      return;
+    }
+    const frame = element.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    const margin = 32;
+    let dx = 0;
+    let dy = 0;
+    if (r.top < frame.top + margin) {
+      dy = frame.top + margin - r.top;
+    } else if (r.bottom > frame.bottom - margin) {
+      dy = frame.bottom - margin - r.bottom;
+    }
+    if (r.left < frame.left + margin) {
+      dx = frame.left + margin - r.left;
+    } else if (r.right > frame.right - margin) {
+      dx = frame.right - margin - r.right;
+    }
+    if (dx !== 0 || dy !== 0) {
+      const view = given.getViewport();
+      void given.setViewport({ x: view.x + dx, y: view.y + dy, zoom: view.zoom });
+    }
+  }, []);
+  return { box, onInit, reveal };
 }
 
 /** True when a node of the canvas lies (partly) outside of its box. */

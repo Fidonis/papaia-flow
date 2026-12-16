@@ -785,5 +785,6 @@
   "editor.platformHint": "Uses your papaia platform: its apps, models or the assistant.",
   "editor.callsUnreleased": "Not active: {title}",
   "editor.subflowUnreleasedHint": "The called workflow is not released yet. This workflow can call it only once it is active.",
-  "draft.activeStays": "The released version stays active until this draft is reviewed."
+  "draft.activeStays": "The released version stays active until this draft is reviewed.",
+  "trial.endedAfter": "It ended after “{step}”."
 }

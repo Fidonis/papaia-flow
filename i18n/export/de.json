@@ -3935,6 +3935,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.endedAfter",
+    "text": "Er endete nach „{step}“.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
