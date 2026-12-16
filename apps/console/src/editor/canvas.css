@@ -960,9 +960,10 @@
   border-top-color: var(--pk-color-error);
 }
 
+/* Summary and actions share the first line, the note has its own below. */
 .flow-trial-head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--pk-space-1) var(--pk-space-4);
   align-items: center;
   padding: var(--pk-space-3) var(--pk-space-5);
@@ -975,8 +976,8 @@
 }
 
 .flow-trial-note {
-  order: 3;
-  flex-basis: 100%;
+  grid-row: 2;
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--pk-color-text-muted);
   font-size: var(--pk-text-xs);
@@ -985,8 +986,9 @@
 .flow-trial-actions {
   display: flex;
   flex-wrap: nowrap;
+  grid-row: 1;
+  grid-column: 2;
   gap: var(--pk-space-2);
-  margin-inline-start: auto;
 }
 
 .flow-trial-body {
@@ -1280,4 +1282,16 @@
 
 .flow-editor-advanced > summary {
   margin-block: var(--pk-space-2);
+}
+
+@media (max-width: 599px) {
+  .flow-trial-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow-trial-head .flow-trial-actions {
+    grid-row: 3;
+    grid-column: 1;
+    flex-wrap: wrap;
+  }
 }
