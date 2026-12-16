@@ -21,6 +21,12 @@ All notable changes to the papaia Flow add-on bundle.
   "Person directory" of the README has the command and the steps to
   set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
 
+- **After the loss of the erasure journal a later restore can bring deletions
+  back.** When the journal at the backup target begins anew while Flow keeps its
+  database, the next deletions get numbers the database counts as applied, and a
+  restore leaves them out without a message. Release 0.1.0 is affected as well;
+  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+
 ### Changed
 
 - `PAPAIA_FLOW_POSTGRES_IMAGE` names `postgres:18.7-trixie` at its rebuild of
