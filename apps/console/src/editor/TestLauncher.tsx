@@ -1,0 +1,264 @@
+// "Testen" in the editor (FL-05, FLO-06): the author fills the fields the
+// trigger brings, prefilled with its examples, and chooses how approvals end;
+// the draft is saved first, then the test run goes through the silent sign-in
+// (ADR 0179) and comes back to the editor, which shows the result on its canvas.
+// Values that are no plain text, number or yes/no stay editable as text; the
+// whole input can be edited as text as well.
+
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { classes, type Language } from "@papaia/kit";
+import { text } from "../i18n";
+import { Alert, Message } from "../kit";
+import { testRun, testRunSample, type Result, type TrialRequest, type TrialSample } from "../releaseApi";
+import { Icon } from "./Icon";
+
+const SIGN_IN_AGAIN = "FLOW-TRIAL-SIGN-IN-REQUIRED";
+
+export interface TestLauncherProps {
+  readonly lang: Language;
+  readonly csrf: string;
+  readonly workflow: string;
+  /** Saves what is pending; true when the stored draft is the current one. */
+  readonly prepare: () => Promise<boolean>;
+  /** The input and approval of the last test run, to start from again. */
+  readonly last?: { readonly input: Readonly<Record<string, unknown>> | null; readonly approval: "approved" | "rejected" | null } | null;
+  readonly run?: (request: TrialRequest, csrf: string) => Promise<Result<string>>;
+  readonly sample?: (workflow: string) => Promise<Result<TrialSample>>;
+  readonly go?: (address: string) => void;
+}
+
+type Value = string | boolean;
+
+function editable(value: unknown): Value {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return String(value);
+  }
+  return JSON.stringify(value ?? null);
+}
+
+/** The value as typed, in the type of the example it replaces. */
+function typed(example: unknown, value: Value): unknown {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof example === "number") {
+    const n = Number(value.replace(",", "."));
+    return value.trim() !== "" && Number.isFinite(n) ? n : value;
+  }
+  if (typeof example === "string") {
+    return value;
+  }
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The field's name as a label: first letter upper case, separators as spaces. */
+export function fieldLabel(name: string): string {
+  const words = name.replace(/[_-]+/g, " ").trim();
+  return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a) }: TestLauncherProps): ReactElement {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [example, setExample] = useState<Readonly<Record<string, unknown>> | null>(null);
+  const [values, setValues] = useState<Record<string, Value>>({});
+  const [asText, setAsText] = useState(false);
+  const [raw, setRaw] = useState("{}");
+  const [approval, setApproval] = useState<"approved" | "rejected">(last?.approval ?? "approved");
+  const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!open || example !== null) {
+      return undefined;
+    }
+    let live = true;
+    void sample(workflow).then((answer) => {
+      if (!live) {
+        return;
+      }
+      const base = answer.kind === "ok" ? answer.value.input : {};
+      const start = { ...base, ...(last?.input ?? {}) };
+      setExample(start);
+      setValues(Object.fromEntries(Object.entries(start).map(([k, v]) => [k, editable(v)])));
+      setRaw(JSON.stringify(start, null, 2));
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, example, sample, workflow, last]);
+
+  useEffect(() => {
+    if (open) {
+      box.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
+    }
+  }, [open, example]);
+
+  const input = (): Record<string, unknown> | null => {
+    if (asText) {
+      try {
+        const data = JSON.parse(raw) as unknown;
+        return typeof data === "object" && data !== null && !Array.isArray(data) ? (data as Record<string, unknown>) : null;
+      } catch {
+        return null;
+      }
+    }
+    return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typed(example?.[k], v)]));
+  };
+
+  const start = async (event: FormEvent) => {
+    event.preventDefault();
+    const data = input();
+    if (data === null) {
+      setProblem("invalid");
+      return;
+    }
+    setProblem(null);
+    setBusy(true);
+    const saved = await prepare();
+    if (!saved) {
+      setBusy(false);
+      setProblem("refused");
+      return;
+    }
+    const answer = await run({ workflow, definition: null, input: data, approval, page: "editor" }, csrf);
+    if (answer.kind === "ok") {
+      go(answer.value);
+      return;
+    }
+    setBusy(false);
+    setProblem(answer.code === SIGN_IN_AGAIN ? "signIn" : "refused");
+  };
+
+  const fields = Object.keys(values);
+  return (
+    <div className="flow-test-launcher">
+      <button
+        type="button"
+        className={classes.btn}
+        data-pk-variant="secondary"
+        aria-expanded={open}
+        aria-controls={`${id}-form`}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="refresh-cw" size="sm" />
+        {text(lang, "trial.test")}
+      </button>
+      {open && (
+        <form ref={box} id={`${id}-form`} className="flow-test-form" aria-label={text(lang, "trial.testTitle")} onSubmit={(e) => void start(e)}>
+          <h2>{text(lang, "trial.testTitle")}</h2>
+          <p className="flow-test-lead">{text(lang, "trial.testLead")}</p>
+          {example === null ? (
+            <p role="status">{text(lang, "loading")}</p>
+          ) : asText ? (
+            <div className={classes.field}>
+              <label htmlFor={`${id}-raw`}>{text(lang, "trial.inputLabel")}</label>
+              <textarea id={`${id}-raw`} rows={8} maxLength={65536} value={raw} aria-invalid={problem === "invalid"} onChange={(e) => setRaw(e.target.value)} />
+            </div>
+          ) : fields.length === 0 ? (
+            <p>{text(lang, "trial.noFields")}</p>
+          ) : (
+            <div className="flow-test-fields">
+              {fields.map((name) => {
+                const value = values[name];
+                const field = `${id}-f-${name}`;
+                return typeof value === "boolean" ? (
+                  <label key={name} htmlFor={field} className="flow-test-check">
+                    <input id={field} type="checkbox" checked={value} onChange={(e) => setValues({ ...values, [name]: e.target.checked })} /> {fieldLabel(name)}
+                  </label>
+                ) : (
+                  <div key={name} className={classes.field}>
+                    <label htmlFor={field}>{fieldLabel(name)}</label>
+                    <input
+                      id={field}
+                      type={typeof example?.[name] === "string" && DATE.test(String(example[name])) ? "date" : "text"}
+                      value={value ?? ""}
+                      maxLength={8192}
+                      onChange={(e) => setValues({ ...values, [name]: e.target.value })}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {example !== null && (
+            <button
+              type="button"
+              className={`${classes.btn} flow-test-switch`}
+              data-pk-variant="ghost"
+              onClick={() => {
+                if (!asText) {
+                  setRaw(JSON.stringify(input() ?? {}, null, 2));
+                } else {
+                  const data = input();
+                  if (data !== null) {
+                    setExample({ ...(example ?? {}), ...data });
+                    setValues(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, editable(v)])));
+                  }
+                }
+                setAsText(!asText);
+              }}
+            >
+              {text(lang, asText ? "trial.asFields" : "trial.asText")}
+            </button>
+          )}
+          <fieldset className={classes.field}>
+            <legend>{text(lang, "trial.approvals")}</legend>
+            {(["approved", "rejected"] as const).map((choice) => (
+              <label key={choice} htmlFor={`${id}-approval-${choice}`} className="flow-test-check">
+                <input
+                  type="radio"
+                  id={`${id}-approval-${choice}`}
+                  name={`${id}-approval`}
+                  value={choice}
+                  checked={approval === choice}
+                  onChange={() => setApproval(choice)}
+                />{" "}
+                {text(lang, choice === "approved" ? "trial.approved" : "trial.rejected")}
+              </label>
+            ))}
+          </fieldset>
+          {problem === "invalid" && (
+            <p className={classes.fieldError} role="alert">
+              {text(lang, "trial.inputInvalid")}
+            </p>
+          )}
+          {problem === "refused" && (
+            <Alert tone="error">
+              <Message>{text(lang, "trial.refused")}</Message>
+            </Alert>
+          )}
+          {problem === "signIn" && (
+            <Alert tone="warning">
+              <Message>{text(lang, "trial.signInAgain")}</Message>
+              <p>
+                <a href={"/auth/login?return_to=" + encodeURIComponent(`/workflows/${workflow}/edit`)}>{text(lang, "trial.signIn")}</a>
+              </p>
+            </Alert>
+          )}
+          <div className={`${classes.formActions} flow-test-actions`}>
+            <button type="submit" className={classes.btn} data-pk-variant="primary" disabled={busy || example === null}>
+              {text(lang, "trial.start")}
+            </button>
+            <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => setOpen(false)}>
+              {text(lang, "editor.cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

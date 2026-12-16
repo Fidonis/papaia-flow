@@ -42,6 +42,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from papaia_flow_contract_core.context import ContextAssertions
+from papaia_flow_services import block_catalogue
 from papaia_flow_services.console import SESSION_COOKIE, Console, ConsoleConfig
 from papaia_flow_services.oidc import Jwks, OidcVerifier, TokenError
 
@@ -93,7 +94,7 @@ LIBRARY = {
             "workflow": "weekly-overview",
             "title": "Wochenübersicht",
             "description": "Jeden Montag eine Übersicht der offenen Aufgaben senden.",
-            "status": "draft",
+            "status": "active",
             "triggers": ["schedule/cron@1"],
             "last_run": None,
             "owner": "Anna Albrecht",
@@ -389,53 +390,135 @@ APPROVAL = {
         },
     },
 }
-# The palette of the editor: built-in blocks, one of a connection and one
-# locked for the person (FLO-04-A4), in the shape of GET /catalogue.
-CATALOGUE = {
-    "entries": [
-        {
-            "type": "form@1",
-            "kind": "trigger",
-            "origin": "builtin",
-            "group": "trigger",
-            "title": _both("Formular", "Form"),
-        },
-        {
-            "type": "approval@1",
-            "kind": "action",
-            "origin": "builtin",
-            "group": "action",
-            "title": _both("Freigabe", "Approval"),
-        },
-        {
-            "type": "set@1",
-            "kind": "action",
-            "origin": "builtin",
-            "group": "action",
-            "title": _both("Werte setzen", "Set values"),
-        },
-        {
-            "type": "calendar/add_event@1",
-            "kind": "action",
-            "origin": "provider",
-            "provider": "calendar",
-            "title": _both("Termin eintragen", "Add an event"),
-            "description": _both("Trägt einen Termin in den Kalender ein.", "Adds an event."),
-        },
-        {
-            "type": "crm/add_note@1",
-            "kind": "action",
-            "origin": "link",
-            "provider": "crm",
-            "addon": "CRM",
-            "title": _both("Notiz anlegen", "Add a note"),
-            "locked": {
-                "code": "FLOW-ACCESS-NO-USE-RIGHT",
-                "reason": _both("Sie dürfen „CRM“ nicht nutzen.", "You may not use “CRM”."),
+
+
+def _field(de: str, en: str, kind: str = "string", **more: Any) -> dict[str, Any]:
+    return {"type": kind, "x-title": _both(de, en), **more}
+
+
+def _source(
+    name: str, triggers: list[dict[str, Any]], actions: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """A provider manifest as an add-on declares it through the kit contract."""
+    return {
+        "name": name,
+        "state": "accepted",
+        "manifest": {
+            "metadata": {"name": name},
+            "spec": {
+                "triggers": [{"version": 1, "config_schema": {}, **t} for t in triggers],
+                "actions": [
+                    {"version": 1, "effect": "write", "retry": "at_most_once", **a} for a in actions
+                ],
             },
         },
-    ]
-}
+    }
+
+
+# The catalogue as this installation's flow-control answers it: every built-in
+# block, a calendar provider and two add-ons connected through their links.
+# Blocks that would not run here (no MCP server registered) come locked.
+SOURCES = [
+    _source(
+        "calendar",
+        [],
+        [
+            {
+                "name": "add_event",
+                "title": _both("Termin eintragen", "Add an event"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "calendar": _field("Kalender", "Calendar"),
+                        "title": _field("Betreff", "Subject"),
+                        "start": _field("Beginn", "Start", format="date"),
+                        "end": _field("Ende", "End", format="date"),
+                        "busy": _field("Als abwesend zeigen", "Show as away", "boolean"),
+                    },
+                    "required": ["calendar", "title", "start"],
+                },
+            }
+        ],
+    ),
+    _source(
+        "paperless",
+        [
+            {
+                "name": "document_added",
+                "title": _both("Dokument eingegangen", "Document received"),
+                "events": [{"data_schema": {"type": "object"}}],
+            }
+        ],
+        [
+            {
+                "name": "file_document",
+                "title": _both("Dokument ablegen", "File a document"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "document": _field("Dokument", "Document"),
+                        "correspondent": _field("Korrespondent", "Correspondent"),
+                        "tags": _field("Schlagworte", "Tags"),
+                    },
+                    "required": ["document"],
+                },
+            },
+            {
+                "name": "find_documents",
+                "title": _both("Dokumente suchen", "Find documents"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {"query": _field("Suchbegriff", "Search term")},
+                    "required": ["query"],
+                },
+            },
+        ],
+    ),
+    _source(
+        "crm",
+        [
+            {
+                "name": "contact_created",
+                "title": _both("Kontakt angelegt", "Contact created"),
+                "events": [{"data_schema": {"type": "object"}}],
+            },
+            {
+                "name": "deal_won",
+                "title": _both("Auftrag gewonnen", "Deal won"),
+                "events": [{"data_schema": {"type": "object"}}],
+            },
+        ],
+        [
+            {
+                "name": "add_note",
+                "title": _both("Notiz anlegen", "Add a note"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "record": _field("Datensatz", "Record"),
+                        "text": _field("Text", "Text", **{"x-multiline": True}),
+                    },
+                    "required": ["record", "text"],
+                },
+            },
+            {
+                "name": "find_contact",
+                "title": _both("Kontakt suchen", "Find a contact"),
+                "effect": "read",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {"email": _field("E-Mail-Adresse", "Email address")},
+                    "required": ["email"],
+                },
+            },
+        ],
+    ),
+]
+LINKS = [
+    {"provider": name, "addon": addon, "state": "active", "approved_declaration": None, "held": []}
+    for name, addon in (("paperless", "Paperless"), ("crm", "CRM"))
+]
+CATALOGUE = {"entries": block_catalogue.entries(SOURCES, LINKS)}
 # The draft of the sample workflow in the editor, its lock held by Dana.
 DRAFT = {
     "workflow": "leave-request",
@@ -452,9 +535,84 @@ DRAFT = {
             "run_as": {"mode": "caller"},
             "triggers": [{"id": "antrag", "type": "form@1", "title": "Antrag"}],
             "steps": [
-                {"id": "freigabe", "type": "approval@1", "title": "Freigabe der Leitung"},
-                {"id": "kalender", "type": "calendar/add_event@1", "title": "Kalender"},
-                {"id": "fertig", "type": "set@1", "title": "Ergebnis festhalten"},
+                {
+                    "id": "freigabe",
+                    "type": "approval@1",
+                    "title": "Freigabe der Leitung",
+                    "assignees": {"roles": ["team-lead"]},
+                    "outcomes": ["approve", "reject"],
+                    "due": "3bd",
+                },
+                {
+                    "id": "entscheidung",
+                    "type": "switch@1",
+                    "title": "Genehmigt?",
+                    "cases": [
+                        {
+                            "when": "${steps.freigabe.output.decision == 'approve'}",
+                            "steps": [
+                                {
+                                    "id": "kalender",
+                                    "type": "calendar/add_event@1",
+                                    "title": "Kalender",
+                                    "input": {
+                                        "calendar": "Team",
+                                        "title": "Urlaub ${trigger.data.name}",
+                                        "start": "${trigger.data.from}",
+                                        "end": "${trigger.data.to}",
+                                        "busy": True,
+                                    },
+                                    "timeout": "30s",
+                                    "retry": {"max_attempts": 3, "backoff": "exponential"},
+                                    "idempotency_key": "${run.id}",
+                                },
+                                {
+                                    "id": "bescheid",
+                                    "type": "llm@1",
+                                    "title": "Bescheid formulieren",
+                                    "model": "papaia-chat",
+                                    "prompt": "Schreibe einen kurzen Bescheid.",
+                                },
+                                {
+                                    "id": "ablage",
+                                    "type": "paperless/file_document@1",
+                                    "title": "Bescheid ablegen",
+                                    "input": {"document": "${steps.bescheid.output.text}"},
+                                },
+                            ],
+                        }
+                    ],
+                    "default": [
+                        {
+                            "id": "absage",
+                            "type": "llm@1",
+                            "title": "Absage formulieren",
+                            "model": "papaia-chat",
+                            "prompt": "Schreibe eine freundliche Absage.",
+                        },
+                    ],
+                },
+                {
+                    "id": "tage",
+                    "type": "for@1",
+                    "title": "Für jeden Urlaubstag",
+                    "items": "${trigger.data.days}",
+                    "steps": [
+                        {
+                            "id": "uebersicht",
+                            "type": "subflow@1",
+                            "title": "Wochenübersicht aktualisieren",
+                            "workflow": "weekly-overview",
+                            "channel": "stable",
+                        },
+                    ],
+                },
+                {
+                    "id": "fertig",
+                    "type": "set@1",
+                    "title": "Ergebnis festhalten",
+                    "values": {"entscheidung": "${steps.freigabe.output.decision}"},
+                },
             ],
         },
     },

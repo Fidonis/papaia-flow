@@ -49,7 +49,8 @@ test("Anna submits from the editor, Ben reviews, the library row submits too", a
   for (const theme of THEMES) {
     const anna = await signIn(browser, "Anna Albrecht", "/workflows/meldung/edit", theme);
     await expect(anna.getByRole("button", ACTION)).toBeVisible();
-    await expect(anna.getByRole("link", { name: "Testen" })).toHaveAttribute("href", "/workflows/meldung/test");
+    // Testen opens the test run's fields in the editor itself.
+    await expect(anna.getByRole("button", { name: "Testen" })).toHaveAttribute("aria-expanded", "false");
     await shoot(anna, `editor-action-${theme}`);
     await anna.getByRole("button", ACTION).click();
     const dialog = anna.getByRole("dialog", { name: "„meldung“ zur Prüfung einreichen" });

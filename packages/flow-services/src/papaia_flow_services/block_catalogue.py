@@ -22,6 +22,21 @@ from papaia_flow_services.problems import describe
 # The code of a block whose integration the person may not use (FLO-04-A4).
 NO_USE_RIGHT_CODE = "FLOW-ACCESS-NO-USE-RIGHT"
 
+# The code of the tool block while no MCP server is registered: a step of it
+# would be refused by the release analysis (FLOW-REL-UNKNOWN-CAPABILITY).
+NO_MCP_SERVER_CODE = "FLOW-REL-UNKNOWN-CAPABILITY"
+NO_MCP_SERVER = {
+    "de": "Es ist kein MCP-Server angemeldet.",
+    "en": "No MCP server is registered.",
+}
+
+# Triggers whose name is also a step's: German and English title.
+TRIGGER_TITLES: dict[str, tuple[str, str]] = {
+    "mcp": ("Aufruf als Werkzeug", "Call as a tool"),
+    "webhook": ("Webhook", "Webhook"),
+    "workflow": ("Fehler eines anderen Ablaufs", "Failure of another workflow"),
+}
+
 # Built-in types by name: German and English title.
 TITLES: dict[str, tuple[str, str]] = {
     "manual": ("Von Hand starten", "Start by hand"),
@@ -65,7 +80,8 @@ def _builtin() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for kind, names in (("trigger", BUILTIN_TRIGGER_TYPES), ("action", BUILTIN_STEP_TYPES)):
         for name in names:
-            de, en = TITLES.get(name, (name, name))
+            titles = TRIGGER_TITLES if kind == "trigger" and name in TRIGGER_TITLES else TITLES
+            de, en = titles.get(name, (name, name))
             # The editor's form (FLO-05-A1): the block's own fields of the
             # step, checked again by the definition schema on the server.
             schema = "config_schema" if kind == "trigger" else "input_schema"
@@ -138,15 +154,30 @@ def _without_gateway(entry: dict[str, Any]) -> dict[str, Any]:
     return {**entry, "locked": {"code": NOT_CONFIGURED_CODE, "reason": reason}}
 
 
+def _is_mcp(provider: dict[str, Any]) -> bool:
+    return provider.get("state") == "accepted" and (
+        provider.get("manifest", {}).get("metadata", {}).get("vendor") == "mcp"
+    )
+
+
 def entries(
     providers: list[dict[str, Any]], links: list[dict[str, Any]], *, model_gateway: bool = True
 ) -> list[dict[str, Any]]:
     """``providers``: name, state and manifest of each registered provider.
     ``links``: provider, add-on, state and approved declaration of each link,
     and under ``held`` the actions of it that are not offered at present.
-    Without a ``model_gateway`` the language-model block is locked."""
+    Without a ``model_gateway`` the language-model block is locked, without
+    an accepted MCP server the tool block."""
     by_provider = {str(row["provider"]): row for row in links}
     out = _builtin() if model_gateway else [_without_gateway(e) for e in _builtin()]
+    # The tool block needs a registered MCP server to call (ADR 0075).
+    if not any(_is_mcp(p) for p in providers):
+        out = [
+            {**e, "locked": {"code": NO_MCP_SERVER_CODE, "reason": dict(NO_MCP_SERVER)}}
+            if e["type"] == "mcp@1" and e["kind"] == "action"
+            else e
+            for e in out
+        ]
     for provider in sorted(providers, key=lambda p: str(p["name"])):
         row = by_provider.get(str(provider["name"]))
         if row is None:

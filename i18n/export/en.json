@@ -981,7 +981,7 @@
   },
   {
     "key": "console.library.search",
-    "text": "Search in title and description",
+    "text": "Search",
     "kind": "text"
   },
   {
@@ -997,11 +997,6 @@
   {
     "key": "console.library.all",
     "text": "All",
-    "kind": "text"
-  },
-  {
-    "key": "console.library.apply",
-    "text": "Apply",
     "kind": "text"
   },
   {
@@ -3752,6 +3747,571 @@
   {
     "key": "console.risk.other",
     "text": "Further reason: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.start",
+    "text": "Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.view",
+    "text": "View",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.map",
+    "text": "Overview map",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteShow",
+    "text": "Show the building blocks",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHide",
+    "text": "Hide the building blocks",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHint",
+    "text": "Drag a building block onto a + or click it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noSampleShort",
+    "text": "No sample",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.waiting",
+    "text": "Running",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.nothing",
+    "text": "No values.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedText",
+    "text": "The test run did not reach this step.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summary",
+    "text": "Run: {n} steps. Would send: {sends}. Not reached: {open}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summaryFailed",
+    "text": "Run: {n} steps. One step failed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replay",
+    "text": "Replay",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replayStop",
+    "text": "Stop",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.close",
+    "text": "Hide the test run",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pick",
+    "text": "Choose a step to see its input and output.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.startInput",
+    "text": "Input of the test run",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.test",
+    "text": "Test",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testTitle",
+    "text": "Test run with sample data",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testLead",
+    "text": "The workflow runs with these values. Nothing is written or sent.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asText",
+    "text": "Edit as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asFields",
+    "text": "Edit as fields",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noFields",
+    "text": "The trigger brings no fields. The test run starts without input.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.wouldSendShort",
+    "text": "Would send",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.calls",
+    "text": "Runs “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.openSubflow",
+    "text": "Open “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platform",
+    "text": "papaia",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvedGiven",
+    "text": "Approved (given)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rejectedGiven",
+    "text": "Rejected (given)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvalGiven",
+    "text": "The decision was given for the test run; nobody was asked.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedAfter",
+    "text": "The test run did not reach this step. It ended after “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.yes",
+    "text": "yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.no",
+    "text": "no",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platformHint",
+    "text": "Uses your papaia platform: its apps, models or the assistant.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.callsUnreleased",
+    "text": "Not active: {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.subflowUnreleasedHint",
+    "text": "The called workflow is not released yet. This workflow can call it only once it is active.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.activeStays",
+    "text": "The released version stays active until this draft is reviewed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.endedAfter",
+    "text": "It ended after “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.case",
+    "text": "Case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.branch",
+    "text": "Branch {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.default",
+    "text": "Otherwise",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.each",
+    "text": "For each element",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.repeat",
+    "text": "Repeated",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.try",
+    "text": "Try",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catch",
+    "text": "If it fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.finally",
+    "text": "At the end",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.compensate",
+    "text": "Undo",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.section",
+    "text": "Section",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.batch",
+    "text": "Per batch",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.steps",
+    "text": "Steps",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.help",
+    "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.subject",
+    "text": "If",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.comparison",
+    "text": "Comparison",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.value",
+    "text": "Value",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.eq",
+    "text": "equals",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.ne",
+    "text": "does not equal",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.gt",
+    "text": "is greater than",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.lt",
+    "text": "is less than",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.contains",
+    "text": "contains",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.empty",
+    "text": "is empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.filled",
+    "text": "is not empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expression",
+    "text": "Condition as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.incomplete",
+    "text": "Choose a value and say what it is compared with.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expressionInvalid",
+    "text": "The condition stands in ${…}, for example ${steps.lead.output.decision == 'approve'}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asText",
+    "text": "Edit as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asForm",
+    "text": "Put together",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.remove",
+    "text": "Remove case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.removeNote",
+    "text": "Removing the case also removes its {count} steps. Undo brings them back.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.add",
+    "text": "Add a case",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.otherwise",
+    "text": "Lane “Otherwise” for all other cases",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decision",
+    "text": "Decision: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.when",
+    "text": "{subject} {comparison} {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionShort",
+    "text": "Decision",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noStandard",
+    "text": "This building block needs nothing more. Fine settings are under “Expert settings”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.title",
+    "text": "Expert settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.description",
+    "text": "Description",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.when",
+    "text": "Run",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenMode",
+    "text": "When does this step run?",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenAlways",
+    "text": "Always",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenCondition",
+    "text": "Only if a condition holds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenText",
+    "text": "Only if an expression holds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeout",
+    "text": "Time limit",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeoutHelp",
+    "text": "If the step takes longer, it stops. Empty means the installation's default.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit",
+    "text": "Unit of {field}",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.s",
+    "text": "Seconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.m",
+    "text": "Minutes",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.h",
+    "text": "Hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.d",
+    "text": "Days",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bh",
+    "text": "Business hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bd",
+    "text": "Business days",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onError",
+    "text": "If the step fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorDefault",
+    "text": "Default (the workflow stops)",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorFail",
+    "text": "The workflow stops",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorContinue",
+    "text": "Go on without a result",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.retry",
+    "text": "Try again",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attempts",
+    "text": "Attempts in all",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsHelp",
+    "text": "Empty means one attempt. At most 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsRange",
+    "text": "Enter a whole number from 1 to 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsNeeded",
+    "text": "Enter how many attempts there are in all.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoff",
+    "text": "Pause between attempts",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffDefault",
+    "text": "Default",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffFixed",
+    "text": "The same each time",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffGrowing",
+    "text": "Longer each time",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initial",
+    "text": "First pause",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initialHelp",
+    "text": "Time before the second attempt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxInterval",
+    "text": "Longest pause",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxIntervalHelp",
+    "text": "Upper limit when the pause grows.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.wholeNumber",
+    "text": "Enter a whole number greater than 0.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.key",
+    "text": "Key against running twice",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.keyHelp",
+    "text": "Same key, same effect: a target carries out the action only once with it, for example with the number of the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.source",
+    "text": "From {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindAction",
+    "text": "Action",
     "kind": "text"
   },
   {

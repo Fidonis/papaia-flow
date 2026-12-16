@@ -13,6 +13,8 @@ import { validationMessage } from "../i18n/validation";
 import { preview, takesValues, type Field, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
+import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
+import { ExpertFields, expertProblems, expertValue, type ExpertDraft, type ExpertValue } from "./ExpertFields";
 
 const TITLE_MAX = 200;
 const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
@@ -41,8 +43,20 @@ export interface StepFormProps {
   readonly connection?: { readonly options: readonly string[]; readonly value: string } | null;
   /** The apps of the block "Studio-App" the person may use (FLO-37-A6); asked only when the block has the field. */
   readonly studioApps?: () => Promise<StudioApps>;
-  readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string) => void;
+  /** Values offered for a text field by its name, e.g. the workflows a subflow may run; others may still be typed. */
+  readonly suggestions?: Readonly<Record<string, readonly { readonly value: string; readonly label: string }[]>> | undefined;
+  /** The block is a branch: its cases are set with the branch form. */
+  readonly branch?: BranchDraft | undefined;
+  /** The settings every step has (condition, time limit, errors, attempts); absent for a trigger. */
+  readonly expert?: ExpertDraft | undefined;
+  readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string, extras?: StepExtras) => void;
   readonly onCancel: () => void;
+}
+
+/** What the form sets besides the block's own fields. */
+export interface StepExtras {
+  readonly branch?: BranchValue;
+  readonly expert?: ExpertValue;
 }
 
 type Draft = Record<string, string | boolean>;
@@ -390,6 +404,8 @@ export function StepForm(props: StepFormProps): ReactElement {
   const [title, setTitle] = useState(props.title);
   const [values, setValues] = useState(() => initial(fields, props.values));
   const [checked, setChecked] = useState(false);
+  const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
+  const [expert, setExpert] = useState<ExpertDraft | undefined>(props.expert);
   const [picking, setPicking] = useState<string | null>(null);
   const [schedule, setSchedule] = useState<ScheduleAnswers | null>(() =>
     props.schedule ? (fromConfig(props.values) ?? (props.values.cron === undefined ? { repeat: "weekdays", time: "08:00", timezone: defaultZone() } : null)) : null,
@@ -447,7 +463,9 @@ export function StepForm(props: StepFormProps): ReactElement {
   const apply = (event: FormEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (fields.some((f) => local(f) !== null) || scheduleError() !== null) {
+    const cases = branch === undefined ? undefined : branchValue(branch);
+    const expertWrong = expert !== undefined && Object.keys(expertProblems(expert)).length > 0;
+    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong) {
       return;
     }
     const out: Record<string, Value> = {};
@@ -464,7 +482,14 @@ export function StepForm(props: StepFormProps): ReactElement {
     if (props.schedule && schedule !== null) {
       Object.assign(out, toConfig(schedule));
     }
-    props.onApply(title.trim(), out, connection);
+    if (cases === undefined && expert === undefined) {
+      props.onApply(title.trim(), out, connection);
+    } else {
+      props.onApply(title.trim(), out, connection, {
+        ...(cases === undefined ? {} : { branch: cases }),
+        ...(expert === undefined ? {} : { expert: expertValue(expert) }),
+      });
+    }
   };
 
   const pick = (field: Field, source: Source) => {
@@ -596,15 +621,29 @@ export function StepForm(props: StepFormProps): ReactElement {
         </>
       );
     } else {
+      const offered = field.kind === "text" ? props.suggestions?.[field.name] : undefined;
       control = (
-        <input
-          {...common}
-          type="text"
-          inputMode={field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined}
-          maxLength={field.maxLength ?? 2000}
-          value={typed}
-          onChange={(e) => set(field.name, e.target.value)}
-        />
+        <>
+          <input
+            {...common}
+            type="text"
+            inputMode={field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined}
+            maxLength={field.maxLength ?? 2000}
+            value={typed}
+            list={offered === undefined ? undefined : `${fieldId}-offered`}
+            autoComplete={offered === undefined ? undefined : "off"}
+            onChange={(e) => set(field.name, e.target.value)}
+          />
+          {offered !== undefined && (
+            <datalist id={`${fieldId}-offered`}>
+              {offered.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </datalist>
+          )}
+        </>
       );
     }
     return (
@@ -615,7 +654,8 @@ export function StepForm(props: StepFormProps): ReactElement {
         {withPicker && (
           <button
             type="button"
-            className={classes.btn}
+            className={`${classes.btn} flow-editor-pick`}
+            data-pk-variant="ghost"
             aria-expanded={picking === field.name}
             onClick={() => setPicking(picking === field.name ? null : field.name)}
           >
@@ -679,19 +719,26 @@ export function StepForm(props: StepFormProps): ReactElement {
           onChange={setSchedule}
         />
       )}
-      {fields.length === 0 && !props.schedule && <p>{text(lang, "editor.noSettings")}</p>}
+      {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
+      {required.length === 0 && !props.schedule && branch === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
       {required.map(render)}
-      {optional.length > 0 && (
-        <details className="flow-editor-advanced" open={advancedFocus || undefined}>
-          <summary>{text(lang, "editor.advanced")}</summary>
+      {expert !== undefined ? (
+        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} open={advancedFocus} onChange={setExpert}>
           {optional.map(render)}
-        </details>
+        </ExpertFields>
+      ) : (
+        optional.length > 0 && (
+          <details className="flow-editor-advanced" open={advancedFocus || undefined}>
+            <summary>{text(lang, "editor.advanced")}</summary>
+            {optional.map(render)}
+          </details>
+        )
       )}
-      <div className={classes.formActions}>
+      <div className={`${classes.formActions} flow-editor-side-actions`}>
         <button type="submit" className={classes.btn} data-pk-variant="primary">
           {text(lang, "editor.apply")}
         </button>
-        <button type="button" className={classes.btn} onClick={props.onCancel}>
+        <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={props.onCancel}>
           {text(lang, "editor.cancel")}
         </button>
       </div>

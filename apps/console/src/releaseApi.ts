@@ -154,6 +154,8 @@ export interface TrialRequest {
   readonly definition: string | null;
   readonly input: Record<string, unknown>;
   readonly approval: "approved" | "rejected";
+  /** The page the result comes back to; the test page without one. */
+  readonly page?: "test" | "editor";
 }
 
 /** The prefilled input of a test run of the stored workflow. */
@@ -198,6 +200,9 @@ export async function testRun(request: TrialRequest, csrf: string, fetcher: Fetc
   const body: Record<string, unknown> = { workflow: request.workflow, input: request.input, approval: request.approval };
   if (request.definition !== null) {
     body.definition = request.definition;
+  }
+  if (request.page !== undefined) {
+    body.page = request.page;
   }
   const answer = await postJson("/auth/test-run", body, csrf, undefined, fetcher);
   const address = answer.status === 200 ? signInFor(answer.body) : null;

@@ -1,47 +1,298 @@
 /* Editor canvas (FL-04). Colours, spacing and type come from the kit's tokens;
    the graph library's own variables are pointed at them, nothing is defined here. */
 
-.flow-editor {
-  display: grid;
-  gap: var(--pk-space-3);
+/* The editor takes the whole main area: the frame's main loses its padding on
+   this page, and the editor runs from below the page header to the window's
+   bottom edge (the kit sets --pk-page-header-height). */
+#pk-main:has(.flow-editor-page) {
+  padding: 0;
 }
 
+#pk-main:has(.flow-editor-page) > #flow-console {
+  margin-top: 0;
+}
+
+.flow-editor-page {
+  gap: 0;
+}
+
+.flow-editor-page > [role="status"]:empty {
+  display: none;
+}
+
+/* Colours of the block groups: the kit's chart tokens, mixed with the surface
+   for the symbol's tile and with the text colour for the symbol itself, so both
+   read in light and dark. */
+[data-group="triggers"] {
+  --flow-group: var(--pk-color-accent);
+}
+
+[data-group="connections"] {
+  --flow-group: var(--pk-chart-0);
+}
+
+[data-group="decisions"] {
+  --flow-group: var(--pk-chart-6);
+}
+
+[data-group="control"] {
+  --flow-group: var(--pk-chart-2);
+}
+
+[data-group="data"] {
+  --flow-group: var(--pk-chart-1);
+}
+
+.flow-editor {
+  --flow-group: var(--pk-color-secondary);
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--pk-page-header-height, 4.75rem));
+  min-height: 34rem;
+  background: var(--pk-color-surface-page);
+}
+
+.flow-editor-narrow {
+  height: auto;
+  min-height: 0;
+  gap: var(--pk-space-3);
+  padding: var(--pk-space-4);
+}
+
+/* Toolbar: the workflow's name and saving state, the tools, then test and submit. */
 .flow-editor-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--pk-space-2);
+  gap: var(--pk-space-2) var(--pk-space-4);
+  align-items: center;
+  padding: var(--pk-space-3) var(--pk-space-5);
+  border-bottom: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-editor-title {
+  display: flex;
+  gap: var(--pk-space-3);
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.flow-editor-title-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--pk-color-primary);
+  color: var(--pk-color-on-primary);
+}
+
+.flow-editor-title-text {
+  min-width: 0;
+}
+
+.flow-editor-title h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--pk-text-lg);
+  line-height: var(--pk-text-lg-line-height);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-editor-title .flow-draft-status {
+  min-height: var(--pk-text-xs-line-height);
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  line-height: var(--pk-text-xs-line-height);
+}
+
+.flow-editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1);
   align-items: center;
 }
 
-/* The submission of the draft (FL-06) at the end of the toolbar: one row with
-   the editing actions, so that catalogue, canvas and settings keep their room
-   in the window (FLO-13-A3); a band of the submission takes a line of its own. */
+.flow-editor-icon-btn {
+  min-width: 2.5rem;
+  padding-inline: var(--pk-space-2);
+}
+
+.flow-editor-tools .pk-icon,
+.flow-editor-more summary .pk-icon,
+.flow-test-launcher .pk-icon,
+.flow-trial-actions .pk-icon,
+.flow-editor-step-preview .pk-icon {
+  margin-inline-end: var(--pk-space-1);
+}
+
+.flow-editor-icon-btn .pk-icon {
+  margin: 0;
+}
+
+/* "Weitere Einstellungen" opens as a panel below its button. */
+.flow-editor-more {
+  position: relative;
+}
+
+.flow-editor-more summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.flow-editor-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.flow-editor-more-body {
+  position: absolute;
+  top: calc(100% + var(--pk-space-2));
+  left: 0;
+  z-index: 40;
+  width: min(26rem, 80vw);
+  padding: var(--pk-space-4);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  box-shadow: var(--pk-shadow-md);
+}
+
+.flow-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+  align-items: flex-start;
+  margin-inline-start: auto;
+}
+
+/* The submission of the draft (FL-06) at the end of the toolbar. */
 .flow-editor-submit {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--pk-space-2) var(--pk-space-3);
+  gap: var(--pk-space-1) var(--pk-space-3);
   align-items: center;
   min-width: 0;
-  margin-inline-start: auto;
+}
+
+.flow-editor-submit > p {
+  margin: 0;
+  max-width: 22rem;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+.flow-editor-submit > p:empty {
+  display: none;
 }
 
 .flow-editor-submit-band {
   flex-basis: 100%;
 }
 
-.flow-editor-canvas {
+/* Palette, canvas and settings fill the rest of the window. */
+.flow-editor-body {
   position: relative;
-  height: 70vh;
-  min-height: 24rem;
-  border: 1px solid var(--pk-color-border);
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.flow-editor-body[data-palette="closed"] {
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+
+/* While a test run is shown the canvas takes the whole width; building
+   resumes once the result is hidden. */
+.flow-editor[data-trial] .flow-editor-body[data-palette] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.flow-editor[data-trial] .flow-editor-palette,
+.flow-editor[data-trial] .flow-editor-rail {
+  display: none;
+}
+
+.flow-editor-flip .pk-icon {
+  transform: scaleX(-1);
+}
+
+.flow-editor-rail {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--pk-space-3);
+  border-right: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-editor-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Canvas or outline with their popovers; the problems go below it. */
+.flow-editor-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* Its box changes at once when the settings take their column. */
+  transition-property: none;
+}
+
+.flow-editor-canvas {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  /* Its box changes at once when the settings take their column. */
+  transition-property: none;
+}
+
+/* The strip of the zoom buttons left of the drawing area. */
+.flow-editor-zoom {
+  position: relative;
+  width: 3.25rem;
+  border-right: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-page);
+}
+
+.flow-editor-canvas .flow-editor-zoom .react-flow__panel {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  margin: var(--pk-space-2);
+}
+
+.flow-editor-flow {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  transition-property: none;
 }
 
 .flow-editor-canvas .react-flow {
   --xy-background-color: var(--pk-color-surface-page);
+  --xy-background-pattern-color: var(--pk-color-border);
   --xy-edge-stroke: var(--pk-color-text-muted);
   --xy-edge-stroke-width: 1.5;
-  --xy-attribution-background-color: var(--pk-color-surface-page);
+  --xy-attribution-background-color: transparent;
+  --xy-minimap-background-color: var(--pk-color-surface-raised);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--pk-color-surface-page) 70%, transparent);
+  --xy-minimap-node-background-color: var(--pk-color-border);
+  --xy-minimap-node-stroke-color: transparent;
   color: var(--pk-color-text);
+}
+
+.flow-editor-canvas .react-flow__edge.flow-edge-passed .react-flow__edge-path {
+  stroke: var(--pk-color-success);
+  stroke-width: 2.5;
 }
 
 /* The library's notice keeps its link, in a colour of the kit that reads on
@@ -55,6 +306,48 @@
   pointer-events: none;
 }
 
+.flow-editor-canvas .react-flow__controls,
+.flow-editor-canvas .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  box-shadow: var(--pk-shadow-sm);
+}
+
+.flow-editor-canvas .react-flow__controls {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--pk-space-8);
+}
+
+.flow-editor-canvas .react-flow__controls-button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text);
+  cursor: pointer;
+}
+
+.flow-editor-canvas .react-flow__controls-button:last-child {
+  border-bottom: 0;
+}
+
+.flow-editor-canvas .react-flow__controls-button:hover {
+  background: var(--pk-color-surface-hover);
+}
+
+.flow-editor-canvas .react-flow__controls-button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentcolor;
+}
+
+/* A step: a card with the symbol of its group, its name and the block it is. */
 .flow-editor-step {
   position: relative;
   box-sizing: border-box;
@@ -62,35 +355,223 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--pk-space-2);
-  padding: var(--pk-space-2) var(--pk-space-3);
+  gap: var(--pk-space-3);
+  padding: var(--pk-space-2) var(--pk-space-2) var(--pk-space-2) var(--pk-space-3);
   border: 1px solid var(--pk-color-border);
   background: var(--pk-color-surface-raised);
+  box-shadow: inset 4px 0 0 var(--flow-group), var(--pk-shadow-sm);
+  cursor: pointer;
+  transition: box-shadow var(--pk-duration-base), border-color var(--pk-duration-base);
+}
+
+.flow-editor-step:hover {
+  border-color: color-mix(in srgb, var(--flow-group) 55%, var(--pk-color-border));
+  box-shadow: inset 4px 0 0 var(--flow-group), var(--pk-shadow-md);
+}
+
+.flow-editor-step[draggable="true"] {
+  cursor: grab;
+}
+
+.flow-editor-step[data-trigger] {
+  border-color: color-mix(in srgb, var(--flow-group) 45%, var(--pk-color-border));
+}
+
+.flow-editor-step-start {
+  position: absolute;
+  top: calc(-1 * var(--pk-space-3));
+  left: var(--pk-space-3);
+  padding: 0 var(--pk-space-2);
+  background: var(--flow-group);
+  color: var(--pk-color-on-accent);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+  line-height: var(--pk-text-xs-line-height);
+}
+
+.flow-editor-step-symbol,
+.flow-editor-block-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: color-mix(in srgb, var(--flow-group) 16%, var(--pk-color-surface-raised));
+  color: color-mix(in srgb, var(--flow-group) 72%, var(--pk-color-text));
+}
+
+.flow-editor-step-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
 }
 
 .flow-editor-step-name {
-  flex: 1;
+  display: -webkit-box;
   overflow: hidden;
+  font-weight: 600;
+  line-height: var(--pk-text-sm-line-height);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.flow-editor-step-kind,
+.flow-editor-step-problem {
+  overflow: hidden;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  line-height: var(--pk-text-xs-line-height);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.flow-editor-step-problem {
+  display: flex;
+  gap: var(--pk-space-1);
+  align-items: center;
+  color: var(--pk-color-error);
+  font-weight: 600;
+}
+
+.flow-editor-step-clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Apply and cancel of a step's settings stay in view at the panel's foot. */
+.flow-editor-side-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pk-space-4));
+  z-index: 1;
+  margin: 0 calc(-1 * var(--pk-space-4)) calc(-1 * var(--pk-space-4));
+  padding: var(--pk-space-3) var(--pk-space-4);
+  border-top: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-editor-step-problem[data-tone="warning"] {
+  color: var(--pk-color-warning-text, var(--pk-color-text));
+}
+
+.flow-editor-step[data-problem] {
+  border-color: var(--pk-color-error);
+}
+
+.flow-editor-step-more {
+  flex: none;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  color: var(--pk-color-text-muted);
+}
+
+.flow-editor-step:hover .flow-editor-step-more,
+.flow-editor-step-more:focus-visible,
+.flow-editor-step-more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.flow-editor-step-preview {
+  position: absolute;
+  right: var(--pk-space-2);
+  bottom: calc(-1 * var(--pk-space-4));
+  min-height: 1.75rem;
+  padding: 0 var(--pk-space-2);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  font-size: var(--pk-text-xs);
+}
+
+/* The state of the step in the test run shown on the canvas. */
+.flow-editor-step-trial {
+  position: absolute;
+  top: calc(-1 * var(--pk-space-3));
+  right: var(--pk-space-3);
+  display: flex;
+  gap: var(--pk-space-1);
+  align-items: center;
+  padding: 0 var(--pk-space-2);
+  border: 1px solid currentcolor;
+  background: var(--pk-color-surface-raised);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+  line-height: var(--pk-text-xs-line-height);
+}
+
+.flow-editor-step[data-trial="succeeded"] {
+  border-color: var(--pk-color-success);
+}
+
+.flow-editor-step[data-trial="succeeded"] .flow-editor-step-trial {
+  color: var(--pk-color-success);
+}
+
+.flow-editor-step[data-trial="would_send"] {
+  border-color: var(--pk-color-info);
+}
+
+.flow-editor-step[data-trial="would_send"] .flow-editor-step-trial {
+  color: var(--pk-color-info);
+}
+
+.flow-editor-step[data-trial="failed"] {
+  border-color: var(--pk-color-error);
+  background: var(--pk-color-error-subtle);
+}
+
+.flow-editor-step[data-trial="failed"] .flow-editor-step-trial {
+  color: var(--pk-color-error);
+}
+
+.flow-editor-step[data-trial="no_sample"] .flow-editor-step-trial,
+.flow-editor-step[data-trial="not_reached"] .flow-editor-step-trial {
+  color: var(--pk-color-text-muted);
+}
+
+.flow-editor-step[data-trial="not_reached"] {
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+.flow-editor-step[data-current] {
+  outline: 3px solid var(--pk-color-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow-editor-step[data-current] {
+    animation: flow-current 1.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes flow-current {
+  to {
+    outline-offset: 6px;
+  }
 }
 
 .flow-editor-note {
   position: absolute;
   top: 0;
-  left: calc(100% + var(--pk-space-3));
+  left: calc(100% + var(--pk-space-4));
   width: 14rem;
   margin: 0;
-  padding: var(--pk-space-2);
-  border-left: 3px solid var(--pk-color-info);
+  padding: var(--pk-space-2) var(--pk-space-3);
+  border-left: 3px solid var(--pk-color-accent);
   background: var(--pk-color-surface-raised);
+  box-shadow: var(--pk-shadow-sm);
   font-size: var(--pk-text-sm);
   white-space: pre-wrap;
+  cursor: auto;
 }
 
 .flow-editor-menu {
   position: absolute;
-  top: 100%;
+  top: calc(100% + var(--pk-space-1));
   right: 0;
   z-index: 10;
   display: grid;
@@ -98,54 +579,176 @@
   padding: var(--pk-space-1);
   border: 1px solid var(--pk-color-border);
   background: var(--pk-color-surface-raised);
-  box-shadow: var(--pk-shadow-peek);
+  box-shadow: var(--pk-shadow-md);
+}
+
+.flow-editor-menu .pk-btn {
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+}
+
+.flow-editor-menu .pk-btn:hover {
+  background: var(--pk-color-surface-hover);
+}
+
+/* An insert point: a small round "+" on the line, larger while something is dragged. */
+/* A block that works with the papaia platform carries its name as a mark. */
+.flow-editor-step-platform {
+  display: inline-block;
+  margin-inline-end: var(--pk-space-1);
+  padding: 0 var(--pk-space-1);
+  background: var(--pk-color-primary);
+  color: var(--pk-color-on-primary);
+  font-size: var(--pk-text-xs);
+  font-weight: 700;
+  line-height: 1.4;
+  vertical-align: baseline;
+}
+
+.flow-editor-block-line .flow-editor-step-platform {
+  margin-inline: var(--pk-space-2) 0;
+}
+
+/* The joint where an insert point would be: the line passes through it. */
+.flow-editor-joint {
+  display: block;
+  width: var(--pk-space-6);
+  height: var(--pk-space-6);
 }
 
 .flow-editor-point {
   width: 100%;
   height: 100%;
   min-width: 0;
+  min-height: 0;
   padding: 0;
+  border: 1.5px dashed var(--pk-color-text-muted);
+  background: var(--pk-color-surface-page);
+  color: var(--pk-color-text-muted);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.flow-editor-point:hover,
+.flow-editor-point:focus-visible {
+  border-style: solid;
+  border-color: var(--pk-color-primary);
+  background: var(--pk-color-primary);
+  color: var(--pk-color-on-primary);
 }
 
 .flow-editor-popover {
+  position: absolute;
+  top: var(--pk-space-4);
+  left: 50%;
+  z-index: 30;
   display: grid;
   gap: var(--pk-space-2);
-  max-width: 28rem;
-  padding: var(--pk-space-3);
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - var(--pk-space-8)));
+  max-height: calc(100% - var(--pk-space-8));
+  overflow: auto;
+  padding: var(--pk-space-4);
   border: 1px solid var(--pk-color-border);
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-peek);
+  transform: translateX(-50%);
 }
 
 .flow-editor-popover ul {
   display: grid;
-  gap: var(--pk-space-1);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--pk-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Palette, settings and problem list (FL-04 no. 1, 2, 6, 7). */
-.flow-editor-body {
-  display: grid;
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr) minmax(0, 22rem);
-  gap: var(--pk-space-3);
-  align-items: start;
+.flow-editor-popover ul .pk-btn {
+  width: 100%;
+  justify-content: flex-start;
 }
 
-.flow-editor-palette,
-.flow-editor-panel {
-  display: grid;
+/* The palette: a column with search and the blocks by group. */
+.flow-editor-palette {
+  display: flex;
+  flex-direction: column;
   gap: var(--pk-space-2);
-  padding: var(--pk-space-3);
-  border: 1px solid var(--pk-color-border);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--pk-space-4);
+  border-right: 1px solid var(--pk-color-border);
   background: var(--pk-color-surface-raised);
 }
 
-.flow-editor-palette h2 {
+.flow-editor-palette-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flow-editor-palette-title {
   margin: 0;
-  font-size: var(--pk-text-sm);
+  font-size: var(--pk-text-base);
+  font-weight: 700;
+}
+
+.flow-editor-palette-hint {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+/* In a low window the blocks keep the room; the search field says the rest. */
+@media (max-height: 820px) {
+  .flow-editor-palette.flow-editor-palette {
+    gap: var(--pk-space-1-5);
+  }
+
+  .flow-editor-palette .flow-editor-palette-hint,
+  .flow-editor-palette .flow-editor-block .flow-editor-block-text {
+    display: none;
+  }
+
+  .flow-editor-palette.flow-editor-palette h2 {
+    margin: 0;
+  }
+
+  .flow-editor-palette .flow-editor-block.flow-editor-block {
+    min-height: 2rem;
+    padding-block: 0;
+  }
+
+  .flow-editor-palette li + li {
+    margin-block-start: 0;
+  }
+
+  .flow-editor-palette .flow-editor-block .flow-editor-block-symbol {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .flow-editor-palette .pk-alert {
+    padding-block: var(--pk-space-2);
+    font-size: var(--pk-text-sm);
+  }
+}
+
+.flow-editor-palette-search label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.flow-editor-palette h2 {
+  margin: var(--pk-space-1) 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
 }
 
 .flow-editor-palette ul,
@@ -159,35 +762,128 @@
 
 .flow-editor-block {
   display: flex;
-  gap: var(--pk-space-2);
+  gap: var(--pk-space-3);
   align-items: center;
   width: 100%;
+  min-height: 2.5rem;
+  padding: var(--pk-space-1) var(--pk-space-2);
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: start;
+  justify-content: flex-start;
+  cursor: grab;
+}
+
+.flow-editor-block:hover,
+.flow-editor-block:focus-visible {
+  border-color: var(--pk-color-border);
+  background: var(--pk-color-surface-page);
+}
+
+.flow-editor-block .flow-editor-block-symbol {
+  width: 2rem;
+  height: 2rem;
+}
+
+.flow-editor-block-words {
+  display: grid;
+  min-width: 0;
+}
+
+.flow-editor-block-name {
+  font-weight: 600;
 }
 
 .flow-editor-block-text,
 .flow-editor-required {
   margin: 0;
+  overflow: hidden;
   color: var(--pk-color-text-muted);
-  font-size: var(--pk-text-sm);
+  font-size: var(--pk-text-xs);
+  font-weight: 400;
+  line-height: var(--pk-text-xs-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.flow-editor-step-problem {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  display: flex;
-  gap: var(--pk-space-1);
-  align-items: center;
-  margin: 0;
-  color: var(--pk-color-error);
-  font-size: var(--pk-text-sm);
+/* Problems of the draft: a band below the canvas, never over a step. */
+.flow-editor-problems-dock {
+  flex: none;
+  transition-property: none;
+  max-height: 30%;
+  overflow-y: auto;
 }
 
-/* The settings and, for a form, its preview beside the canvas (FLO-10-A1). */
+.flow-editor-problems {
+  padding: var(--pk-space-3) var(--pk-space-4);
+  border-top: 3px solid var(--pk-color-error);
+  background: var(--pk-color-surface-raised);
+}
+
+/* The settings of a step take a column at the right of the canvas; the
+   canvas narrows beside them, so palette, canvas and settings can be used at
+   once (FLO-13-A3). */
+.flow-editor-stage[data-side] > .flow-editor-view,
+.flow-editor-stage[data-side] > .flow-editor-problems-dock {
+  margin-right: var(--flow-side-width);
+}
+
+.flow-editor-stage {
+  --flow-side-width: min(28rem, 45%);
+}
+
 .flow-editor-side {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
   display: grid;
+  align-content: start;
   gap: var(--pk-space-3);
-  min-width: 0;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  width: var(--flow-side-width);
+  overflow-y: auto;
+  padding: var(--pk-space-4);
+  border-left: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-editor-side-head {
+  display: flex;
+  gap: var(--pk-space-3);
+  align-items: center;
+  padding-bottom: var(--pk-space-3);
+  border-bottom: 1px solid var(--pk-color-border);
+}
+
+.flow-editor-side-kind,
+.flow-editor-side-name {
+  margin: 0;
+}
+
+.flow-editor-side-kind {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+.flow-editor-side-name {
+  font-size: var(--pk-text-lg);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow-editor-side {
+    animation: flow-slide-in var(--pk-duration-base) ease-out;
+  }
+}
+
+@keyframes flow-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
 }
 
 /* The preview at the narrowest width the console supports (320 px). */
@@ -198,9 +894,265 @@
   padding: var(--pk-space-2);
 }
 
-@media (max-width: 1023px) {
+/* "Testen": the fields of the trigger in a panel below the button. */
+.flow-test-launcher {
+  position: relative;
+}
+
+.flow-test-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pk-space-4));
+  margin: 0 calc(-1 * var(--pk-space-4)) calc(-1 * var(--pk-space-4));
+  padding: var(--pk-space-3) var(--pk-space-4);
+  border-top: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-test-form {
+  position: absolute;
+  top: calc(100% + var(--pk-space-2));
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: var(--pk-space-3);
+  box-sizing: border-box;
+  width: min(28rem, 90vw);
+  /* Below the toolbar to the bottom of the window; the start button stays in view. */
+  max-height: calc(100dvh - var(--pk-page-header-height, 4.75rem) - 5.5rem);
+  overflow-y: auto;
+  padding: var(--pk-space-4);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  box-shadow: var(--pk-shadow-peek);
+}
+
+.flow-test-form h2 {
+  margin: 0;
+  font-size: var(--pk-text-lg);
+}
+
+.flow-test-lead {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-test-fields {
+  display: grid;
+  gap: var(--pk-space-2);
+}
+
+.flow-test-check {
+  display: flex;
+  gap: var(--pk-space-2);
+  align-items: center;
+}
+
+.flow-test-switch {
+  justify-self: start;
+}
+
+/* The result of a test run below the canvas. */
+.flow-trial-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 0 0 auto;
+  height: clamp(13rem, 30%, 22rem);
+  border-top: 3px solid var(--pk-color-success);
+  background: var(--pk-color-surface-raised);
+}
+
+.flow-trial-panel[data-outcome="failed"] {
+  border-top-color: var(--pk-color-error);
+}
+
+/* Summary and actions share the first line, the note has its own below. */
+.flow-trial-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--pk-space-1) var(--pk-space-4);
+  align-items: center;
+  padding: var(--pk-space-3) var(--pk-space-5);
+  border-bottom: 1px solid var(--pk-color-border);
+}
+
+.flow-trial-head h2 {
+  margin: 0;
+  font-size: var(--pk-text-base);
+}
+
+.flow-trial-note {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+.flow-trial-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  grid-row: 1;
+  grid-column: 2;
+  gap: var(--pk-space-2);
+}
+
+.flow-trial-body {
+  display: grid;
+  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.flow-trial-steps {
+  display: grid;
+  align-content: start;
+  gap: var(--pk-space-1);
+  margin: 0;
+  overflow-y: auto;
+  padding: var(--pk-space-3);
+  border-right: 1px solid var(--pk-color-border);
+  list-style: none;
+}
+
+.flow-trial-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--pk-space-2);
+  align-items: center;
+  width: 100%;
+  padding: var(--pk-space-1-5) var(--pk-space-2);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pk-color-text);
+  font: inherit;
+  font-size: var(--pk-text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.flow-trial-step:hover {
+  background: var(--pk-color-surface-hover);
+}
+
+.flow-trial-step[aria-current="step"] {
+  border-color: var(--pk-color-accent);
+  background: var(--pk-color-surface-page);
+}
+
+.flow-trial-step-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-trial-step-state {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+.flow-trial-step[data-trial="succeeded"] .pk-icon {
+  color: var(--pk-color-success);
+}
+
+.flow-trial-step[data-trial="failed"] .pk-icon {
+  color: var(--pk-color-error);
+}
+
+.flow-trial-step[data-trial="would_send"] .pk-icon {
+  color: var(--pk-color-info);
+}
+
+.flow-trial-step[data-trial="not_reached"],
+.flow-trial-step[data-trial="no_sample"] {
+  color: var(--pk-color-text-muted);
+}
+
+.flow-trial-detail {
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--pk-space-3) var(--pk-space-5);
+}
+
+.flow-trial-detail h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+  align-items: center;
+  margin: 0 0 var(--pk-space-2);
+  font-size: var(--pk-text-base);
+}
+
+.flow-trial-detail h4 {
+  margin: 0 0 var(--pk-space-1);
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+}
+
+.flow-trial-io {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--pk-space-4) var(--pk-space-6);
+  max-width: 64rem;
+}
+
+.flow-trial-values {
+  display: grid;
+  gap: var(--pk-space-1);
+  margin: 0;
+}
+
+.flow-trial-values > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+  gap: var(--pk-space-3);
+  padding: var(--pk-space-1) var(--pk-space-2);
+  background: var(--pk-color-surface-page);
+}
+
+.flow-trial-values dt {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.flow-trial-values dd {
+  margin: 0;
+  font-size: var(--pk-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.flow-trial-value {
+  margin: 0;
+  font-size: var(--pk-text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.flow-trial-empty {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-trial-read {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  font-weight: 400;
+}
+
+@media (max-width: 1279px) {
   .flow-editor-body {
+    grid-template-columns: 16rem minmax(0, 1fr);
+  }
+
+  .flow-trial-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow-trial-steps {
+    border-right: 0;
+    border-bottom: 1px solid var(--pk-color-border);
   }
 }
 
@@ -265,16 +1217,15 @@
   overflow-wrap: anywhere;
 }
 
-.flow-editor-popover {
-  max-width: min(28rem, 100%);
-  box-sizing: border-box;
-}
 
 /* Run tree of the run view (FL-07, FLOW-066): the editor's computed canvas,
    read only, with the state of each step in this run. */
 .flow-run-tree {
+  position: relative;
   height: 28rem;
   min-height: 16rem;
+  border: 1px solid var(--pk-color-border);
+  overflow: hidden;
 }
 
 .flow-run-tree-step {
@@ -333,4 +1284,147 @@
 
 .flow-editor-advanced > summary {
   margin-block: var(--pk-space-2);
+}
+
+@media (max-width: 599px) {
+  .flow-trial-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow-trial-head .flow-trial-actions {
+    grid-row: 3;
+    grid-column: 1;
+    flex-wrap: wrap;
+  }
+}
+
+/* The lanes of a step (branches, a loop's body, an error path): a quiet frame
+   behind their steps with the lane's name on its upper edge. */
+.flow-editor-lane {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed color-mix(in srgb, var(--pk-color-text-muted) 45%, transparent);
+  background: color-mix(in srgb, var(--pk-color-surface-raised) 55%, transparent);
+}
+
+.flow-editor-lane-name {
+  position: absolute;
+  top: 0;
+  left: var(--pk-space-2);
+  transform: translateY(-50%);
+  max-width: calc(100% + 4rem);
+  overflow: hidden;
+  padding: 0 var(--pk-space-1-5);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.flow-editor-lane[data-lane="catch"] {
+  border-color: color-mix(in srgb, var(--pk-color-error) 45%, var(--pk-color-border));
+}
+
+/* The cases of a branch in its settings. */
+.flow-branch {
+  display: grid;
+  gap: var(--pk-space-3);
+}
+
+.flow-branch-help,
+.flow-branch-note {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-branch-case {
+  display: grid;
+  gap: var(--pk-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+}
+
+.flow-branch-case legend {
+  padding: 0 var(--pk-space-1);
+  font-weight: 600;
+}
+
+.flow-branch-condition {
+  display: grid;
+  gap: var(--pk-space-2);
+}
+
+.flow-branch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+
+.flow-branch > .pk-btn {
+  justify-self: start;
+}
+
+/* The step whose settings are open. */
+.flow-editor-step[data-selected] {
+  outline: 2px solid var(--pk-color-primary);
+  outline-offset: 2px;
+}
+
+/* Expert settings of a step. */
+.flow-expert {
+  display: grid;
+  gap: var(--pk-space-3);
+  margin-top: var(--pk-space-3);
+}
+
+.flow-expert-group {
+  display: grid;
+  gap: var(--pk-space-2);
+  margin: 0;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+}
+
+.flow-expert-group > legend {
+  padding: 0 var(--pk-space-1);
+  font-weight: 600;
+}
+
+.flow-expert-duration {
+  display: grid;
+  grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+  gap: var(--pk-space-2);
+}
+
+/* Whether a block of a connected source starts a run or acts. */
+.flow-editor-block-kind {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+/* The value picker of a field: a quiet link under it, not a second field. */
+.flow-editor-pick {
+  justify-self: start;
+  min-height: 2rem;
+  padding-inline: 0;
+  font-size: var(--pk-text-sm);
+}
+
+.flow-editor-block-kind {
+  margin-inline-start: var(--pk-space-2);
+}
+
+.flow-editor-pick {
+  align-self: flex-start;
+  text-align: start;
 }

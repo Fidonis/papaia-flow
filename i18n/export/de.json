@@ -981,7 +981,7 @@
   },
   {
     "key": "console.library.search",
-    "text": "Suche in Titel und Beschreibung",
+    "text": "Suche",
     "kind": "text"
   },
   {
@@ -997,11 +997,6 @@
   {
     "key": "console.library.all",
     "text": "Alle",
-    "kind": "text"
-  },
-  {
-    "key": "console.library.apply",
-    "text": "Anwenden",
     "kind": "text"
   },
   {
@@ -3752,6 +3747,571 @@
   {
     "key": "console.risk.other",
     "text": "Weiterer Grund: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.start",
+    "text": "Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.view",
+    "text": "Ansicht",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.map",
+    "text": "Übersichtskarte",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteShow",
+    "text": "Bausteine zeigen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHide",
+    "text": "Bausteine ausblenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHint",
+    "text": "Ziehen Sie einen Baustein auf ein + oder klicken Sie ihn an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noSampleShort",
+    "text": "Ohne Beispiel",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.waiting",
+    "text": "Läuft",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.nothing",
+    "text": "Keine Werte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedText",
+    "text": "Der Probelauf hat diesen Schritt nicht erreicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summary",
+    "text": "Durchlaufen: {n} Schritte. Würde senden: {sends}. Nicht erreicht: {open}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summaryFailed",
+    "text": "Durchlaufen: {n} Schritte. Ein Schritt ist fehlgeschlagen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replay",
+    "text": "Nachspielen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replayStop",
+    "text": "Anhalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.close",
+    "text": "Probelauf ausblenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pick",
+    "text": "Wählen Sie einen Schritt, um seine Ein- und Ausgabe zu sehen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.startInput",
+    "text": "Eingabe des Probelaufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.test",
+    "text": "Testen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testTitle",
+    "text": "Probelauf mit Beispieldaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testLead",
+    "text": "Der Ablauf läuft mit diesen Werten durch. Es wird nichts geschrieben oder gesendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asText",
+    "text": "Als Text bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asFields",
+    "text": "Als Felder bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noFields",
+    "text": "Der Auslöser bringt keine Felder mit. Der Probelauf startet ohne Eingabe.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.wouldSendShort",
+    "text": "Würde senden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.calls",
+    "text": "Ruft „{title}“ auf",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.openSubflow",
+    "text": "„{title}“ öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platform",
+    "text": "papaia",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvedGiven",
+    "text": "Genehmigt (vorgegeben)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rejectedGiven",
+    "text": "Abgelehnt (vorgegeben)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvalGiven",
+    "text": "Die Entscheidung wurde für den Probelauf vorgegeben; niemand wurde gefragt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedAfter",
+    "text": "Der Probelauf hat diesen Schritt nicht erreicht. Er endete nach „{step}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.yes",
+    "text": "ja",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.no",
+    "text": "nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platformHint",
+    "text": "Nutzt Ihre papaia-Plattform: ihre Anwendungen, Modelle oder den Assistant.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.callsUnreleased",
+    "text": "Nicht aktiv: {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.subflowUnreleasedHint",
+    "text": "Der aufgerufene Ablauf ist noch nicht freigegeben. Dieser Ablauf kann ihn erst aufrufen, wenn er aktiv ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.activeStays",
+    "text": "Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.endedAfter",
+    "text": "Er endete nach „{step}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.case",
+    "text": "Fall {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.branch",
+    "text": "Zweig {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.default",
+    "text": "Sonst",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.each",
+    "text": "Je Element",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.repeat",
+    "text": "Wiederholt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.try",
+    "text": "Versuch",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catch",
+    "text": "Bei Fehler",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.finally",
+    "text": "Zum Schluss",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.compensate",
+    "text": "Rückgängig machen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.section",
+    "text": "Abschnitt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.batch",
+    "text": "Je Stapel",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.steps",
+    "text": "Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.help",
+    "text": "Der Ablauf nimmt den ersten Fall, der zutrifft. Trifft keiner zu, geht es im Zweig „Sonst“ weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.subject",
+    "text": "Wenn",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.comparison",
+    "text": "Vergleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.value",
+    "text": "Wert",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.eq",
+    "text": "ist gleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.ne",
+    "text": "ist nicht gleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.gt",
+    "text": "ist größer als",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.lt",
+    "text": "ist kleiner als",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.contains",
+    "text": "enthält",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.empty",
+    "text": "ist leer",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.filled",
+    "text": "ist nicht leer",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expression",
+    "text": "Bedingung als Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.incomplete",
+    "text": "Wählen Sie einen Wert und geben Sie an, womit er verglichen wird.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expressionInvalid",
+    "text": "Die Bedingung steht in ${…}, zum Beispiel ${steps.leitung.output.decision == 'approve'}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asText",
+    "text": "Als Text bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asForm",
+    "text": "Zusammenklicken",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.remove",
+    "text": "Fall {n} entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.removeNote",
+    "text": "Wird der Fall entfernt, gehen auch seine {count} Schritte. Rückgängig holt sie zurück.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.add",
+    "text": "Fall hinzufügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.otherwise",
+    "text": "Zweig „Sonst“ für alle anderen Fälle",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decision",
+    "text": "Entscheidung: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.when",
+    "text": "{subject} {comparison} {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionShort",
+    "text": "Entscheidung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noStandard",
+    "text": "Für diesen Baustein ist nichts weiter nötig. Feineinstellungen stehen unter „Experteneinstellungen“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.title",
+    "text": "Experteneinstellungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.description",
+    "text": "Beschreibung",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.when",
+    "text": "Ausführen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenMode",
+    "text": "Wann läuft dieser Schritt?",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenAlways",
+    "text": "Immer",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenCondition",
+    "text": "Nur wenn eine Bedingung zutrifft",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenText",
+    "text": "Nur wenn ein Ausdruck zutrifft",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeout",
+    "text": "Zeitlimit",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeoutHelp",
+    "text": "Dauert der Schritt länger, bricht er ab. Leer heißt: Vorgabe der Installation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit",
+    "text": "Einheit für {field}",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.s",
+    "text": "Sekunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.m",
+    "text": "Minuten",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.h",
+    "text": "Stunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.d",
+    "text": "Tage",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bh",
+    "text": "Arbeitsstunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bd",
+    "text": "Arbeitstage",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onError",
+    "text": "Wenn der Schritt scheitert",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorDefault",
+    "text": "Vorgabe (Ablauf hält an)",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorFail",
+    "text": "Ablauf hält an",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorContinue",
+    "text": "Weitermachen ohne Ergebnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.retry",
+    "text": "Erneut versuchen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attempts",
+    "text": "Versuche insgesamt",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsHelp",
+    "text": "Leer heißt: ein Versuch. Höchstens 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsRange",
+    "text": "Geben Sie eine ganze Zahl von 1 bis 100 an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsNeeded",
+    "text": "Geben Sie an, wie viele Versuche es insgesamt gibt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoff",
+    "text": "Abstand zwischen den Versuchen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffDefault",
+    "text": "Vorgabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffFixed",
+    "text": "Gleichbleibend",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffGrowing",
+    "text": "Jedes Mal länger",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initial",
+    "text": "Erster Abstand",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initialHelp",
+    "text": "Wartezeit vor dem zweiten Versuch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxInterval",
+    "text": "Längster Abstand",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxIntervalHelp",
+    "text": "Obergrenze, wenn der Abstand wächst.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.wholeNumber",
+    "text": "Geben Sie eine ganze Zahl größer als 0 an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.key",
+    "text": "Schlüssel gegen doppelte Wirkung",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.keyHelp",
+    "text": "Gleicher Schlüssel, gleiche Wirkung: ein Ziel führt die Aktion damit nur einmal aus, zum Beispiel mit der Nummer des Antrags.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.source",
+    "text": "Aus {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindAction",
+    "text": "Aktion",
     "kind": "text"
   },
   {

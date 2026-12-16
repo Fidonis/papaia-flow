@@ -23,6 +23,9 @@ import {
   type Status,
 } from "./libraryApi";
 
+/** How long the search waits after the last key before it asks again. */
+const SEARCH_PAUSE = 350;
+
 // The tone of a workflow's state badge: active is good, a rejected draft needs
 // attention, a submission waits; the rest is neutral.
 const STATUS_TONES: Readonly<Record<Status, Tone>> = {
@@ -74,6 +77,18 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
     event.preventDefault();
     setFilter(draft);
   };
+  // A choice applies at once; the search applies on Enter or after a short pause.
+  const choose = (next: Filter) => {
+    setDraft(next);
+    setFilter(next);
+  };
+  useEffect(() => {
+    if (draft.q === filter.q) {
+      return undefined;
+    }
+    const pause = setTimeout(() => setFilter((current) => ({ ...current, q: draft.q })), SEARCH_PAUSE);
+    return () => clearTimeout(pause);
+  }, [draft.q, filter.q]);
 
   // The row action "Zur Prüfung einreichen": the stored draft, flow-api's
   // preview of its submission, then the dialog of the editor.
@@ -100,7 +115,7 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
           </div>
           <div className={classes.field}>
             <label htmlFor="library-status">{text(lang, "library.status")}</label>
-            <select id="library-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as Filter["status"] })}>
+            <select id="library-status" value={draft.status} onChange={(e) => choose({ ...draft, status: e.target.value as Filter["status"] })}>
               <option value="">{text(lang, "library.all")}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -111,7 +126,7 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
           </div>
           <div className={classes.field}>
             <label htmlFor="library-trigger">{text(lang, "library.trigger")}</label>
-            <select id="library-trigger" value={draft.trigger} onChange={(e) => setDraft({ ...draft, trigger: e.target.value })}>
+            <select id="library-trigger" value={draft.trigger} onChange={(e) => choose({ ...draft, trigger: e.target.value })}>
               <option value="">{text(lang, "library.all")}</option>
               {TRIGGER_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -121,11 +136,6 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
             </select>
           </div>
         </Grid>
-        <div className={classes.formActions}>
-          <button type="submit" className={classes.btn} data-pk-variant="secondary">
-            {text(lang, "library.apply")}
-          </button>
-        </div>
       </form>
       {listing === undefined && <Loading lang={lang} />}
       {listing === null && (
@@ -203,7 +213,7 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
   };
   return (
     <div>
-      <nav aria-label={text(lang, "library.folders")}>
+      <nav className="flow-folders" aria-label={text(lang, "library.folders")}>
         <Cluster>
           <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === ""} onClick={() => pick("")}>
             {text(lang, "library.all")}

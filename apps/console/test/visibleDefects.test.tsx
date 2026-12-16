@@ -142,7 +142,7 @@ describe("Library", () => {
     ]);
     fireEvent.change(choice, { target: { value: "schedule" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Anwenden" }));
+      fireEvent.submit(screen.getByRole("search"));
     });
     expect(read).toHaveBeenLastCalledWith({ q: "", status: "", trigger: "schedule", folder: "" });
   });

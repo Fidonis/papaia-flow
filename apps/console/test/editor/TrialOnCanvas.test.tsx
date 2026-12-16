@@ -1,0 +1,179 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Editor } from "../../src/editor/Editor";
+import { TestLauncher } from "../../src/editor/TestLauncher";
+import { TrialPanel, trialMarks, type TrialShown } from "../../src/editor/TrialPanel";
+import type { Result, Trial, TrialRequest, TrialSample } from "../../src/releaseApi";
+import { BLOCKS, fiveSteps } from "./fixtures";
+
+afterEach(cleanup);
+
+const TRIAL: Trial = {
+  workflow: "purchase",
+  outcome: "succeeded",
+  steps: [
+    { step: "request", state: "succeeded", writes: false, input: {}, output: { item: "Monitor" }, approval: null, problemClass: null, problemCode: null, read: false },
+    { step: "check", state: "succeeded", writes: false, input: { item: "Monitor" }, output: { ok: true }, approval: null, problemClass: null, problemCode: null, read: false },
+    { step: "lead", state: "succeeded", writes: false, input: { question: "Freigeben?" }, output: { decision: "approved" }, approval: "approved", problemClass: null, problemCode: null, read: false },
+    { step: "both/mail", state: "would_send", writes: true, input: { to: "team@example.org" }, output: null, approval: null, problemClass: null, problemCode: null, read: false },
+  ],
+  notReached: ["book", "done"],
+};
+
+const SHOWN: TrialShown = { trial: TRIAL, input: { item: "Monitor", price: 340 }, approval: "approved" };
+
+function editor(trial: TrialShown | null, onCloseTrial = vi.fn()) {
+  render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} trial={trial} onCloseTrial={onCloseTrial} />);
+  return { onCloseTrial };
+}
+
+function card(name: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>(".flow-editor-step")].find((c) => c.querySelector(".flow-editor-step-name")?.textContent === name);
+  if (found === undefined) {
+    throw new Error(`no step ${name}`);
+  }
+  return found;
+}
+
+describe("test run on the canvas (FLO-06)", () => {
+  it("marks every step with what the test run did there", () => {
+    editor(SHOWN);
+    expect(card("Bestellantrag").dataset.trial).toBe("succeeded");
+    expect(card("Teamleitung").dataset.trial).toBe("succeeded");
+    // A step inside a section is found by the last part of its path.
+    expect(card("Mail").dataset.trial).toBe("would_send");
+    expect(card("Buchen").dataset.trial).toBe("not_reached");
+    expect(within(card("Mail")).getByText("Würde senden")).toBeTruthy();
+  });
+
+  it("builds nothing while the result is shown: no insert point, no step menu, no palette", () => {
+    editor(SHOWN);
+    expect(screen.queryByRole("button", { name: /einfügen$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Aktionen für / })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Bausteine" })).toBeNull();
+    // The joints of the insert points stay, so the lines through them are drawn.
+    expect(document.querySelectorAll(".flow-editor-joint").length).toBeGreaterThan(0);
+  });
+
+  it("opens the input and output of a step from the list and from the canvas", async () => {
+    const user = userEvent.setup();
+    editor(SHOWN);
+    const panel = screen.getByRole("region", { name: /^Probelauf / });
+    expect(within(panel).getByText("Durchlaufen: 4 Schritte. Würde senden: 1. Nicht erreicht: 2. Er endete nach „Mail“.")).toBeTruthy();
+    // Without a chosen step the panel shows the input of the test run.
+    expect(within(panel).getByText("Monitor")).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: /Teamleitung/ }));
+    expect(within(panel).getByRole("button", { name: /Teamleitung/ }).getAttribute("aria-current")).toBe("step");
+    expect(within(panel).getByText("Freigeben?")).toBeTruthy();
+    expect(within(panel).getByText("approved")).toBeTruthy();
+    // The decision was given for the test run, not taken by anyone.
+    expect(card("Teamleitung").querySelector(".flow-editor-step-trial")?.textContent).toBe("Genehmigt (vorgegeben)");
+    expect(within(panel).getByText("Die Entscheidung wurde für den Probelauf vorgegeben; niemand wurde gefragt.", { exact: false })).toBeTruthy();
+    expect(card("Teamleitung").dataset.current).toBe("");
+    await user.click(card("Mail"));
+    expect(within(panel).getByText("Würde senden:")).toBeTruthy();
+    expect(within(panel).getByText("team@example.org")).toBeTruthy();
+    await user.click(card("Buchen"));
+    expect(within(panel).getByText("Der Probelauf hat diesen Schritt nicht erreicht. Er endete nach „Mail“.")).toBeTruthy();
+  });
+
+  it("hands the hiding of the result to the page", async () => {
+    const user = userEvent.setup();
+    const { onCloseTrial } = editor(SHOWN);
+    await user.click(screen.getByRole("button", { name: "Probelauf ausblenden" }));
+    expect(onCloseTrial).toHaveBeenCalledOnce();
+  });
+
+  it("shows the canvas for building again without a result", () => {
+    editor(null);
+    expect(screen.queryByRole("region", { name: /^Probelauf / })).toBeNull();
+    expect(card("Teamleitung").dataset.trial).toBeUndefined();
+    expect(screen.getByRole("complementary", { name: "Bausteine" })).toBeTruthy();
+  });
+});
+
+describe("replay of a test run", () => {
+  it("shows the input and output of the step the replay stands at", () => {
+    const names: Record<string, string> = { request: "Antrag", check: "Prüfen", lead: "Teamleitung", mail: "Mail", book: "Buchen", done: "Bestätigen" };
+    render(
+      <TrialPanel lang="de" shown={SHOWN} label={(id) => names[id] ?? id} inspected="request" onInspect={vi.fn()} replay={1} onReplay={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole("heading", { level: 3 }).textContent).toContain("Prüfen");
+    expect(screen.getByRole("button", { name: /Prüfen/ }).getAttribute("aria-current")).toBe("step");
+    // A yes or no reads as a word.
+    expect(screen.getByText("ja")).toBeTruthy();
+  });
+
+  it("shows the steps up to the replay's position only, the one at it as current", () => {
+    const marks = trialMarks("de", TRIAL, 1, null);
+    expect([...marks.keys()]).toEqual(["request", "check"]);
+    expect(marks.get("check")?.current).toBe(true);
+    expect(marks.get("request")?.current).toBe(false);
+  });
+
+  it("shows every step and the steps not reached once the replay is over", () => {
+    const marks = trialMarks("de", TRIAL, null, "mail");
+    expect([...marks.keys()]).toEqual(["request", "check", "lead", "mail", "book", "done"]);
+    expect(marks.get("mail")?.current).toBe(true);
+    expect(marks.get("book")?.state).toBe("not_reached");
+  });
+});
+
+describe("Testen in the editor (FL-05)", () => {
+  const sample = (): Promise<Result<TrialSample>> =>
+    Promise.resolve({ kind: "ok", value: { trigger: "request", input: { item: "Stuhl", price: 120, urgent: false }, placeholders: [] } });
+
+  function launcher(prepare = vi.fn(() => Promise.resolve(true))) {
+    const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "https://id.example/authorize?x=1" }));
+    const go = vi.fn();
+    render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={prepare} run={run} sample={sample} go={go} />);
+    return { prepare, run, go };
+  }
+
+  it("asks for the trigger's fields, saves the draft, and comes back to the editor", async () => {
+    const user = userEvent.setup();
+    const { prepare, run, go } = launcher();
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    const price = await within(form).findByRole("textbox", { name: "Price" });
+    expect((within(form).getByRole("textbox", { name: "Item" }) as HTMLInputElement).value).toBe("Stuhl");
+    await user.clear(price);
+    await user.type(price, "340");
+    await user.click(within(form).getByRole("checkbox", { name: "Urgent" }));
+    await user.click(within(form).getByRole("radio", { name: "abgelehnt" }));
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledWith(
+      { workflow: "purchase", definition: null, input: { item: "Stuhl", price: 340, urgent: true }, approval: "rejected", page: "editor" },
+      "c1",
+    );
+    expect(go).toHaveBeenCalledWith("https://id.example/authorize?x=1");
+  });
+
+  it("starts nothing when the draft could not be saved", async () => {
+    const user = userEvent.setup();
+    const { run } = launcher(vi.fn(() => Promise.resolve(false)));
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    await within(form).findByRole("textbox", { name: "Item" });
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.getByText("Der Probelauf konnte nicht starten. Es wurde nichts ausgeführt.")).toBeTruthy();
+  });
+
+  it("takes the input as text and refuses text that is no object", async () => {
+    const user = userEvent.setup();
+    const { run } = launcher();
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    await within(form).findByRole("textbox", { name: "Item" });
+    await user.click(within(form).getByRole("button", { name: "Als Text bearbeiten" }));
+    const raw = within(form).getByRole("textbox", { name: "Beispieleingabe (JSON-Objekt)" });
+    await user.clear(raw);
+    await user.type(raw, "[[1]");
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(run).not.toHaveBeenCalled();
+    expect(within(form).getByRole("alert").textContent).toBe("Die Beispieleingabe ist kein JSON-Objekt.");
+  });
+});

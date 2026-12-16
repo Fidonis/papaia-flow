@@ -311,6 +311,27 @@ def test_a_definition_of_the_editor_is_tested_the_same_way(tmp_path: Path) -> No
     run(tmp_path, scenario)
 
 
+def test_the_editor_gets_the_result_back_on_its_canvas(tmp_path: Path) -> None:
+    async def scenario(r: Rig) -> None:
+        await r.sign_in()
+        asked = await r.start(TRIAL | {"page": "editor"})
+        assert asked.status_code == 200, asked.text  # noqa: PLR2004
+        back = await r.browser.get(
+            (await silently(r, asked.json()["redirect"])).headers["location"]
+        )
+        assert back.status_code == 303  # noqa: PLR2004
+        page = urlsplit(back.headers["location"])
+        assert page.path == "/workflows/invoices/edit"
+        (rid,) = parse_qs(page.query)["trial"]
+        result = await r.browser.get(f"/auth/test-run/{rid}")
+        assert result.status_code == 200  # noqa: PLR2004
+        # The page is the console's choice only; the API never sees it.
+        (call,) = r.calls
+        assert "page" not in call["body"]
+
+    run(tmp_path, scenario)
+
+
 def test_login_required_asks_for_a_new_sign_in_and_starts_nothing(tmp_path: Path) -> None:
     async def scenario(r: Rig) -> None:
         await r.sign_in()
@@ -437,6 +458,7 @@ def test_a_result_is_read_only_by_its_session(tmp_path: Path) -> None:
         TRIAL | {"input": []},
         TRIAL | {"approval": "maybe"},
         TRIAL | {"definition": 7},
+        TRIAL | {"page": "elsewhere"},
         TRIAL | {"samples": {"fetch": {"output": 1, "more": 2}}},
         ["not", "an", "object"],
     ],
