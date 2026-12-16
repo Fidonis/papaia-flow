@@ -218,6 +218,7 @@ def _bundle(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         catalog=args.catalog,
         halt_dir=args.halt_dir,
         discovery=bundle_doctor.fetch_discovery(args.idp, realm),
+        directory_state=args.directory_state,
         realm=realm,
     )
     lines, code = bundle_doctor.report(results)
@@ -254,6 +255,9 @@ def main(argv: list[str] | None = None, run: Docker = docker) -> int:  # noqa: P
     parser.add_argument("--bundle", action="store_true")
     parser.add_argument("--catalog", type=Path, default=Path("/etc/flow/platform/services.json"))
     parser.add_argument("--halt-dir", type=Path, default=Path("/run/papaia-halt"))
+    parser.add_argument(
+        "--directory-state", type=Path, default=Path("/run/flow-status/directory.json")
+    )
     parser.add_argument("--services", action="store_true")
     parser.add_argument("--chain", action="store_true")
     parser.add_argument("--directory", action="store_true")

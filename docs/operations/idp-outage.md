@@ -21,7 +21,8 @@
    ```
 
    The person is refused on the next request. The lock effects (tokens,
-   delegations, break-glass, tasks) follow in the next round.
+   delegations, break-glass, tasks) follow in the next round. An installation
+   without a person directory uses the same command when a person leaves.
 4. **When the IdP is back:**
    * A person with `flow-breakglass` activates break-glass and releases the
      global switch: `flow switch global off --reason ...`.

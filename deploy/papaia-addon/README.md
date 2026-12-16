@@ -478,6 +478,87 @@ the realm sync sets both from `client_addresses`, like the addresses of
 `flow-console`. `PAPAIA_FLOW_PUBLIC_URL` names the same origin as
 `FLOW_HOST`.
 
+### Person directory
+
+flow-control reads the persons of the realm (name, groups, roles, whether the
+account is active) every 5 minutes with a client of its own,
+`flow-directory` (ADR 0061). **The platform does not create this client**:
+its accounts never hold a right on Keycloak's administration API. Flow runs
+without it. flow-control says so once at its start, and
+`papaia-ctl addon run papaia-flow doctor` shows it as a note.
+
+Without the directory:
+
+- **Notifications reach nobody.** Flow looks up recipients and their mail
+  addresses in the directory. Tasks still appear in the console and in the
+  personal area.
+- **No deputy can be chosen in the personal area.** The search finds nobody.
+- **A person who leaves causes no follow-up.** No task to hand over their
+  folders or to change the secrets they set, and delegations *to* them and an
+  active break-glass access do not end by themselves. Keycloak still keeps the
+  person out: a disabled account gets no new token, the last one is valid for
+  minutes, and runs in the person's name stop at their next token.
+- A connection shared with a group only is refused in the run of a person,
+  names of persons are missing, and an approval nobody can decide is not
+  reported.
+
+When a person leaves, the host command `flow-outage` does what is missing.
+The person id is the `ID` of the user in Keycloak:
+
+```sh
+docker compose -p papaia-flow exec -T flow-control \
+  flow-outage --actor "<your name>" --reason "<why>" lock <person id>
+```
+
+Flow refuses the person from the next request on. Delegations to them and an
+active break-glass access end, and the tasks are created
+(`flow access tasks`). flow-admin lifts the lock with `flow access host-locks`
+and `flow access lift-lock <id> --reason ...`; see
+docs/operations/idp-outage.md.
+
+#### Setting the client up by hand
+
+This is the operator's decision, because the account reads **every** user of
+the realm, not only those who use Flow: user name, name, mail address,
+attributes, groups, roles, sessions, and which kinds of credentials exist
+(never a password). It cannot change anything and sees no clients and no
+events. Flow keeps the id, names, mail address, groups, roles and the active
+state.
+
+1. Save the public key. The private key (`.pem`) stays in the volume:
+
+   ```sh
+   docker compose -p papaia-flow exec -T flow-control \
+     cat /run/flow/idp-directory/flow-directory-jwks.json > flow-directory-jwks.json
+   ```
+
+2. Admin console of Keycloak, realm `papaia`, **Clients > Create client**:
+   type OpenID Connect, client ID `flow-directory`. **Client authentication**
+   on; of the flows only **Service account roles**. No address under **Login
+   settings**. Save.
+3. Tab **Credentials**: **Client Authenticator** `Signed Jwt`, **Signature
+   algorithm** `ES256`. Save.
+4. Tab **Keys**: **Use JWKS URL** off, then **Import**: archive format
+   `JSON Web Key Set`, the file of step 1.
+5. Tab **Service account roles > Assign role**, client roles: `view-users` of
+   `realm-management`, nothing else.
+6. Tab **Client scopes > flow-directory-dedicated > Scope**: **Full scope
+   allowed** off, then **Assign role** with the same `view-users`. Without
+   it Keycloak answers 403.
+7. Check it:
+
+   ```sh
+   docker compose -p papaia-flow exec -T flow-control flow-control reconcile-directory
+   ```
+
+   The line counts the persons or names the reason. flow-control itself
+   follows within 5 minutes, then the doctor shows `OK    directory`.
+
+The realm sync of the core leaves the client as it is and names it in a note.
+Once persons are recorded, a missing client is a fault: locks no longer
+arrive, flow-control warns in every round and the doctor reports an error.
+Removing the add-on does not delete the client.
+
 ### Test runs
 
 A test run of the console needs no delegation (ADR 0179). While the person is
@@ -518,8 +599,10 @@ entry.
 | `roles` | the entry of Flow carries `flow-member`, `flow-author`, `flow-reviewer`, `flow-admin` |
 | `realm` | the discovery document of the realm offers the scope `aud-flow` |
 | `halt` | the halt folder of the core is there; a `halt.json` in it is readable |
+| `directory` | the last reconciliation with the persons of the realm went through; without the client `flow-directory` a `NOTE`, see "Person directory" |
 
-It mounts only the catalog folder and the halt folder, read-only, reaches
+A `NOTE` is green. It mounts only the catalog folder, the halt folder and the
+volume `flow-status` with the state flow-control reports, read-only, reaches
 Keycloak through the link and holds no credential. The realm in full is the
 core's to compare (`papaia-ctl realm sync --check`).
 
@@ -800,7 +883,8 @@ signature of the audit chain can be verified), `flow-files`,
 `${PAPAIA_PROJECT}-papaia-flow-federation`, `flow-block`, `flow-siem` and
 `flow-egress`. `flow-prometheus`, `flow-delegation-key` ("Vollmachten gelten
 nach Wiederherstellung nicht"), `papaia-erasure` (local copy of the erasure
-journal) and `flow-journal` (socket of the journal service) are never backed up.
+journal), `flow-journal` (socket of the journal service) and `flow-status`
+(state for the doctor) are never backed up.
 
 ### Erasure journal
 

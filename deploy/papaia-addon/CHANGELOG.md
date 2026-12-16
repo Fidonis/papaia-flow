@@ -4,6 +4,23 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+### Known issues
+
+- **In the platform notifications reach nobody, until the operator sets up the
+  client `flow-directory`.** Flow reads the persons of the realm with it, and
+  the platform does not create it. Without it:
+  1. notifications have no recipient; tasks still appear in the console and in
+     the personal area;
+  2. no deputy can be chosen in the personal area;
+  3. a person who leaves causes no tasks (hand over folders, change secrets),
+     and delegations to them and an active break-glass access do not end by
+     themselves. Keycloak still keeps the person out. `flow-outage ... lock
+     <person id>` in flow-control does the rest.
+
+  Release 0.1.0 is affected as well; the standalone edition is not. Section
+  "Person directory" of the README has the command and the steps to
+  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
+
 ### Changed
 
 - **Signing secrets of add-on events come from the core** (ADR 0185, core
@@ -24,6 +41,10 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
+- The action `doctor` shows the person directory: a note while the realm has no
+  client `flow-directory`, an error when the reconciliation fails. flow-control
+  logs the missing client once instead of every five minutes. New volume
+  `flow-status` (never backed up).
 - **Delegations work in the platform.** `client_keys` declares the public key
   of `flow-engine` too (`keys/flow-engine.jwks.json`, written by
   flow-pki-init), and the realm sync registers it. Up to 0.1.0 the realm held

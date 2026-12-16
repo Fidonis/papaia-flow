@@ -150,7 +150,11 @@ with 401, whatever roles it carries. The scope grants no right; the doctor
 reports a directory client without it. A failed reconciliation logs the
 HTTP status and `FLOW_IDP_ADMIN_BASE`, never a token; `flow-doctor
 --directory` in flow-control says whether the directory holds an active
-person. flow-control settings:
+person. While the provider does not know the client (401 `invalid_client`)
+and no person was ever recorded, flow-control says so once instead of in
+every round; every other failure stays a warning in each round. In the
+platform the client is set up by hand, see "Person directory" in
+deploy/papaia-addon/README.md. flow-control settings:
 
 | Setting | Meaning |
 |---|---|
@@ -158,6 +162,7 @@ person. flow-control settings:
 | `FLOW_DIRECTORY_SYNC_S` | reconciliation interval, 30 to 900 s (P-11), default 300 |
 | `FLOW_DIRECTORY_IDP_KEYS` | directory holding the private key of `flow-directory` |
 | `FLOW_DIRECTORY_CLIENT_ID` | client id, default `flow-directory` |
+| `FLOW_DIRECTORY_REPORT` | file for the state of the last round (`filled`, `no_account`, `failing`), read by `flow-doctor --bundle`; unset: log only |
 | `FLOW_IDP_ADMIN_BASE` | `https://idp.example/admin/realms/<realm>` |
 | `FLOW_SCIM_PORT` | port of the internal SCIM endpoint (source `scim`), default 8446 |
 | `FLOW_SCIM_KEYS` | file of SCIM bearer keys, one `<kid> <sha256 hex of the key>` per line |

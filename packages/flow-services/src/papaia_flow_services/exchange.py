@@ -48,6 +48,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
+from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
@@ -112,6 +113,23 @@ class ExchangeError(Exception):
         super().__init__(f"{reason}: {detail}" if detail else reason)
         self.reason = reason
         self.detail = detail
+
+
+class UnknownClientError(ExchangeError):
+    """The token endpoint does not know the client itself: 401 with
+    ``invalid_client`` (RFC 6749, 5.2). Keycloak answers so for a client that
+    is not there or is turned off; a key it does not accept is a 400, a client
+    without a service account ``unauthorized_client``."""
+
+
+def _client_unknown(answer: httpx.Response) -> bool:
+    if answer.status_code != HTTPStatus.UNAUTHORIZED:
+        return False
+    try:
+        body = answer.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and body.get("error") == "invalid_client"
 
 
 @dataclass(frozen=True)
@@ -617,7 +635,8 @@ class KeycloakExchange:
 
     async def own_token(self) -> str:
         """Client credentials token of the client itself, for the reads of
-        the directory reconciliation (ADR 0061); never handed to a worker."""
+        the directory reconciliation (ADR 0061); never handed to a worker.
+        Raises :class:`UnknownClientError` when the IdP has no such client."""
         form = {
             "grant_type": "client_credentials",
             "client_id": self.client_id,
@@ -629,7 +648,8 @@ class KeycloakExchange:
         except httpx.HTTPError as exc:
             raise ExchangeError("unavailable", type(exc).__name__) from exc
         if answer.status_code >= _HTTP_BAD:
-            raise ExchangeError("refused", str(answer.status_code))
+            kind = UnknownClientError if _client_unknown(answer) else ExchangeError
+            raise kind("refused", str(answer.status_code))
         body = answer.json()
         if not isinstance(body, dict) or not isinstance(body.get("access_token"), str):
             raise ExchangeError("refused", "no access token")

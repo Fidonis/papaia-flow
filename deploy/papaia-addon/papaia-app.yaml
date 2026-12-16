@@ -1041,6 +1041,9 @@ volumes:
   - name: flow-egress
     backup: include
     reason: "targets of flow-egress, written by flow-control"
+  - name: flow-status
+    backup: exclude
+    reason: "what flow-control reports to the action doctor; written again after the start"
   - name: flow-prometheus
     backup: exclude
     reason: "metrics of Flow; collected again after the start"
@@ -1059,7 +1062,7 @@ actions:
   doctor:
     service: flow-doctor
     args: []
-    description: "Check catalog entry, roles, realm scope and halt folder; read only, no credential"
+    description: "Check catalog entry, roles, realm scope, halt folder and person directory; read only, no credential"
   # The smoke test (FLO-20, FLO-44-A1): the list of the standalone edition
   # against the addresses of the stack, as the three check accounts.
   smoke:

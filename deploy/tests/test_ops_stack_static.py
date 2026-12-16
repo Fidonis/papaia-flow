@@ -29,7 +29,7 @@ MUST_BACK_UP = {
     "flow-files": "file store",
     "flow-federation": "federation",
 }
-NEVER_BACKED_UP = {"flow-delegation-key", "papaia-erasure", "flow-journal"}
+NEVER_BACKED_UP = {"flow-delegation-key", "papaia-erasure", "flow-journal", "flow-status"}
 
 
 def _mounts(service: str) -> list[str]:

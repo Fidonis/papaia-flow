@@ -332,6 +332,11 @@ if [ -d /egress ]; then
     chown 10001:10001 /egress
     chmod 0755 /egress
 fi
+# What flow-control reports to the action doctor: no person, no address.
+if [ -d /status ]; then
+    chown 10001:10001 /status
+    chmod 0755 /status
+fi
 # Outbox of the federated governance events (ADR 0085, ADR 0099): written by
 # flow-control only; a receiver reads it with group 10001.
 if [ -d /federation ]; then

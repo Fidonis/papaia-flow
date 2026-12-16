@@ -122,6 +122,16 @@ def test_the_doctor_runs_without_a_token() -> None:
     # Not the add-on's own config folder: nothing of the operator is read.
     assert "${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow" not in sources
     assert _networks(action["service"]) == {"flow-idp"}
+    # What flow-control reports of the directory of persons (ADR 0061): the
+    # volume is read-only here, and only flow-control writes into it.
+    status = sources["flow-status"]
+    assert status["read_only"] is True
+    assert status["target"] == "/run/flow-status"
+    control = SERVICES["flow-control"]
+    assert "flow-status:/var/lib/flow/status" in control["volumes"]
+    assert control["environment"]["FLOW_DIRECTORY_REPORT"] == "/var/lib/flow/status/directory.json"
+    holders = {n for n, s in SERVICES.items() if "flow-status" in str(s.get("volumes"))}
+    assert holders == {"flow-control", "flow-doctor", "flow-pki-init"}
 
 
 # -- ingress of the core (generation 12) --------------------------------------------

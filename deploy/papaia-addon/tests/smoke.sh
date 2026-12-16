@@ -5,9 +5,11 @@
 # would (flow-idp setup twice, idempotent; the keys of flow-console and
 # flow-engine from the files flow-pki-init hands to the core, as the realm
 # sync reads them; the token goes over stdin and never lies in a file),
-# writes a platform catalog with Flow's entries, runs the
-# action doctor (no credential), checks that flow-control reads the directory
-# through the link container and that egress is enforced. It then runs the
+# writes a platform catalog with Flow's entries, checks that flow-control and
+# the action doctor name a realm without the directory client, that
+# flow-control reads the directory through the link container once the client
+# is there, that the doctor (no credential) is green and that egress is
+# enforced. It then runs the
 # action smoke (FLOW-088) as three throw-away check accounts of the realm:
 # the full list passes, the counts stay equal, no password shows in the
 # output, and with the database stopped the action fails and names the
@@ -260,6 +262,25 @@ r = httpx.post("https://keycloak:8443/admin/realms", json={"realm": "papaia", "e
                headers={"Authorization": "Bearer " + os.environ["TOKEN"]}, verify="/certs/local-ca.crt")
 assert r.status_code == 201, r.status_code
 ' || fail "create realm"
+# The realm as the platform leaves it: no client flow-directory. flow-control
+# says once that it has no directory, and the doctor shows it as a note.
+echo "== without the directory client"
+flow_log() { compose logs --no-log-prefix --since "$1" flow-control 2>/dev/null; }
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+compose restart flow-control >/dev/null 2>&1
+for _ in $(seq 1 20); do
+    grep -q 'no directory of persons' <<<"$(flow_log "$since")" && break
+    sleep 3
+done
+[[ "$(grep -c 'no directory of persons' <<<"$(flow_log "$since")")" == 1 ]] ||
+    fail "flow-control does not say once that it has no directory"
+if grep -q 'directory reconciliation failed' <<<"$(flow_log "$since")"; then
+    fail "a missing directory client is logged as a failure"
+fi
+note="$(compose --profile actions run --rm -T flow-doctor 2>/dev/null | grep ' directory: ' || true)"
+[[ "$note" == "NOTE  directory: no client flow-directory"* ]] || fail "doctor without the client: $note"
+echo "OK    flow-control and the doctor name the missing directory client"
+
 # The public keys Flow hands to the core: one file per client_keys entry of
 # the manifest, readable by everyone, writable by its owner only. The setup
 # below registers exactly these, so a client whose key is not handed over
@@ -379,10 +400,6 @@ doc = {"format": "papaia.platform-services/1", "generated_at": "2026-11-22T00:00
     "services": services, "models": []}
 open("/out/services.json", "w").write(json.dumps(doc))
 ' || fail "catalog"
-doctor="$(compose --profile actions run --rm -T flow-doctor 2>/dev/null | tail -1)"
-[[ "$doctor" == OK* ]] || fail "doctor: $doctor"
-echo "$doctor"
-
 echo "== directory through the link"
 compose restart flow-control >/dev/null 2>&1
 for _ in $(seq 1 20); do
@@ -398,6 +415,12 @@ compose logs --no-log-prefix --since 60s flow-control 2>/dev/null \
 docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$PROJECT-flow-control-1" \
     | grep -q "$APP_NET" && fail "flow-control is on the shared network"
 echo "OK    flow-control is not on $APP_NET"
+
+echo "== action doctor"
+doctor="$(compose --profile actions run --rm -T flow-doctor 2>/dev/null)" || fail "doctor: $doctor"
+grep -q '^OK    directory: reconciled with the realm' <<<"$doctor" || fail "doctor: $doctor"
+[[ "$(tail -1 <<<"$doctor")" == "OK    bundle: all "*" checks passed" ]] || fail "doctor: $doctor"
+tail -1 <<<"$doctor"
 
 echo "== action smoke"
 no_password() { # output

@@ -131,6 +131,7 @@ services:
       - flow-siem:/siem
       - flow-block:/block
       - flow-egress:/egress
+      - flow-status:/status
       - flow-prometheus:/prometheus
       - flow-federation:/federation
       # Delegation key and local copy of the erasure journal (ADR 0160): never
@@ -372,6 +373,8 @@ services:
       FLOW_OIDC_ISSUER: ${OIDC_ISSUER:?set in .env}
       FLOW_OIDC_JWKS_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/certs
       FLOW_DIRECTORY_SOURCE: idp
+      # What the action doctor shows of the last reconciliation (ADR 0061).
+      FLOW_DIRECTORY_REPORT: /var/lib/flow/status/directory.json
       FLOW_DIRECTORY_SYNC_S: "300"
       FLOW_DIRECTORY_IDP_KEYS: /run/flow/idp-directory
       # The check accounts of the smoke test (installer question, FLOW-088):
@@ -468,6 +471,7 @@ services:
       - flow-federation:/var/lib/flow/federation
       - flow-block:/var/lib/flow/block
       - flow-egress:/var/lib/flow/egress
+      - flow-status:/var/lib/flow/status
       - flow-journal:/run/flow-journal
       - {type: volume, source: flow-delegation-key, target: /var/lib/flow/delegation, read_only: true}
       - &environment-file
@@ -1130,8 +1134,9 @@ services:
     profiles: [actions]
     restart: "no"
     # The diagnosis of the bundle (FLO-44-A2): the catalog and the halt
-    # folder of the core, read-only, and the public discovery of the realm
-    # through the link. No credential and no file of the operator.
+    # folder of the core and what flow-control reports of the directory, all
+    # read-only, and the public discovery of the realm through the link. No
+    # credential and no file of the operator.
     command:
       - flow-doctor
       - --bundle
@@ -1148,6 +1153,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - {type: volume, source: flow-status, target: /run/flow-status, read_only: true}
       - *halt-dir
       - *local-ca
     networks: [flow-idp]
@@ -1404,6 +1410,8 @@ volumes:
   flow-siem:
   flow-block:
   flow-egress:
+  # What flow-control reports to the action doctor; nothing in it to keep.
+  flow-status:
   flow-prometheus:
   # Outbox of the federated governance events (ADR 0099), named for the
   # receiver, which mounts it read-only.

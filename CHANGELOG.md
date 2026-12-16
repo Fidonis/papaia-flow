@@ -10,6 +10,23 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Known issues
+
+- **In the platform notifications reach nobody, until the operator sets up the
+  client `flow-directory`.** Flow reads the persons of the realm with it, and
+  the platform does not create it. Without it:
+  1. notifications have no recipient; tasks still appear in the console and in
+     the personal area;
+  2. no deputy can be chosen in the personal area;
+  3. a person who leaves causes no tasks (hand over folders, change secrets),
+     and delegations to them and an active break-glass access do not end by
+     themselves. Keycloak still keeps the person out. `flow-outage ... lock
+     <person id>` in flow-control does the rest.
+
+  Release 0.1.0 is affected as well; the standalone edition is not. Section
+  "Person directory" of the add-on's README has the command and the steps to
+  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
+
 ### Added
 
 - Events of add-ons reach Flow under `kritis` too (#39, ADR 0185): the
@@ -21,6 +38,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Without a client for the person directory flow-control says so once, with the
+  way to set it up, instead of logging a failed reconciliation every five
+  minutes (ADR 0061, amended). Every other failure stays a warning in each
+  round, and so does a client that is lost once persons are recorded.
+  `papaia-ctl addon run papaia-flow doctor` shows the state of the directory.
 - Persons can grant Flow a delegation in the platform, and test runs of the
   console sign in. The manifest declares the public key of `flow-engine`
   under `client_keys`, and `flow-pki-init` hands it to the core next to the
@@ -70,6 +92,8 @@ file mirrors the published releases.
 
 ### Security
 
+- Images: the runtime stage of the flow image upgrades passwd and login.defs to
+  1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
   2.41-12+deb13u6, which fixes CVE-2026-136270 (glibc); the base digest
   carries 2.41-12+deb13u4 (Fidonis/papaia-flow#40).
