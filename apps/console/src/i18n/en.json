@@ -888,5 +888,15 @@
   "retire.confirmTitle": "Take “{name}” out of operation?",
   "retire.sentence": "Its triggers no longer start runs. The reason is kept in the audit log.",
   "retire.done": "The workflow is out of operation.",
-  "retire.refused": "That did not work. Is the workflow released and may you change its triggers?"
+  "retire.refused": "That did not work. Is the workflow released and may you change its triggers?",
+  "trial.until": "Stop after",
+  "trial.untilEnd": "Up to the end",
+  "trial.keptOne": "One step takes its kept test data instead of a call.",
+  "trial.keptMany": "{n} steps take their kept test data instead of a call.",
+  "trial.keep": "Keep as test data",
+  "trial.kept": "Test data kept",
+  "trial.fixed": "Kept test data",
+  "testData.label": "Test data",
+  "testData.help": "Fixed output of this step in a trial run, as JSON. The step is then not called in a trial run. It is part of the draft and visible to reviewers; do not enter real personal data. Empty means none.",
+  "stopped.until": "Stopped after “{step}”."
 }

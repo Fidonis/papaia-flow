@@ -524,7 +524,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         onCloseTrial={() => setShown(null)}
         draftActions={
           <div className="flow-editor-actions">
-          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} />
+          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} definition={() => current.current} />
           <EditorSubmit
             lang={lang}
             csrf={csrf}

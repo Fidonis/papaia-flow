@@ -4450,6 +4450,56 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.until",
+    "text": "Anhalten nach",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.untilEnd",
+    "text": "Bis zum Ende",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptOne",
+    "text": "Ein Schritt nimmt seine festgehaltenen Testdaten statt eines Aufrufs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptMany",
+    "text": "{n} Schritte nehmen ihre festgehaltenen Testdaten statt eines Aufrufs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keep",
+    "text": "Als Testdaten festhalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.kept",
+    "text": "Testdaten festgehalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.fixed",
+    "text": "Festgehaltene Testdaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.label",
+    "text": "Testdaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.help",
+    "text": "Feste Ausgabe dieses Schritts im Probelauf, als JSON. Der Schritt wird im Probelauf dann nicht aufgerufen. Sie steht im Entwurf und ist für Prüfende sichtbar; tragen Sie keine echten personenbezogenen Daten ein. Leer heißt: keine.",
+    "kind": "text"
+  },
+  {
+    "key": "console.stopped.until",
+    "text": "Angehalten nach „{step}“.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

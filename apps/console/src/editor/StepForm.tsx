@@ -49,6 +49,8 @@ export interface StepFormProps {
   readonly branch?: BranchDraft | undefined;
   /** The settings every step has (condition, time limit, errors, attempts); absent for a trigger. */
   readonly expert?: ExpertDraft | undefined;
+  /** The test data the author keeps for the step (#63); absent for a trigger. */
+  readonly testData?: { readonly value: unknown } | undefined;
   readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string, extras?: StepExtras) => void;
   readonly onCancel: () => void;
 }
@@ -57,6 +59,8 @@ export interface StepFormProps {
 export interface StepExtras {
   readonly branch?: BranchValue;
   readonly expert?: ExpertValue;
+  /** The kept test data of the step; value undefined removes it. */
+  readonly testData?: { readonly value: unknown };
 }
 
 type Draft = Record<string, string | boolean>;
@@ -425,6 +429,10 @@ export function StepForm(props: StepFormProps): ReactElement {
   const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
   const [expert, setExpert] = useState<ExpertDraft | undefined>(props.expert);
   const [picking, setPicking] = useState<string | null>(null);
+  const [testData, setTestData] = useState(() =>
+    props.testData === undefined || props.testData.value === undefined ? "" : JSON.stringify(props.testData.value, null, 2),
+  );
+  const testDataWrong = props.testData !== undefined && testData.trim() !== "" && parseJson(testData) === undefined;
   const [schedule, setSchedule] = useState<ScheduleAnswers | null>(() =>
     props.schedule ? (fromConfig(props.values) ?? (props.values.cron === undefined ? { repeat: "weekdays", time: "08:00", timezone: defaultZone() } : null)) : null,
   );
@@ -483,7 +491,7 @@ export function StepForm(props: StepFormProps): ReactElement {
     setChecked(true);
     const cases = branch === undefined ? undefined : branchValue(branch);
     const expertWrong = expert !== undefined && Object.keys(expertProblems(expert)).length > 0;
-    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong) {
+    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong || testDataWrong) {
       return;
     }
     const out: Record<string, Value> = {};
@@ -500,12 +508,14 @@ export function StepForm(props: StepFormProps): ReactElement {
     if (props.schedule && schedule !== null) {
       Object.assign(out, toConfig(schedule));
     }
-    if (cases === undefined && expert === undefined) {
+    const keptData = props.testData === undefined ? undefined : { value: testData.trim() === "" ? undefined : parseJson(testData) };
+    if (cases === undefined && expert === undefined && keptData === undefined) {
       props.onApply(title.trim(), out, connection);
     } else {
       props.onApply(title.trim(), out, connection, {
         ...(cases === undefined ? {} : { branch: cases }),
         ...(expert === undefined ? {} : { expert: expertValue(expert) }),
+        ...(keptData === undefined ? {} : { testData: keptData }),
       });
     }
   };
@@ -747,6 +757,24 @@ export function StepForm(props: StepFormProps): ReactElement {
       {expert !== undefined ? (
         <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} open={advancedFocus} onChange={setExpert}>
           {optional.map(render)}
+          {props.testData !== undefined && (
+            <div className={classes.field}>
+              <label htmlFor={`${id}-test-data`}>{text(lang, "testData.label")}</label>
+              <textarea
+                id={`${id}-test-data`}
+                className="flow-editor-json"
+                rows={5}
+                maxLength={20000}
+                spellCheck={false}
+                aria-describedby={`${id}-test-data-help`}
+                aria-invalid={checked && testDataWrong ? true : undefined}
+                value={testData}
+                onChange={(e) => setTestData(e.target.value)}
+              />
+              <p id={`${id}-test-data-help`}>{text(lang, "testData.help")}</p>
+              {checked && testDataWrong && <p className={classes.fieldError}>{text(lang, "editor.jsonInvalid")}</p>}
+            </div>
+          )}
         </ExpertFields>
       ) : (
         optional.length > 0 && (

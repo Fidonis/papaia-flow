@@ -4450,6 +4450,56 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.until",
+    "text": "Stop after",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.untilEnd",
+    "text": "Up to the end",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptOne",
+    "text": "One step takes its kept test data instead of a call.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptMany",
+    "text": "{n} steps take their kept test data instead of a call.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keep",
+    "text": "Keep as test data",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.kept",
+    "text": "Test data kept",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.fixed",
+    "text": "Kept test data",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.label",
+    "text": "Test data",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.help",
+    "text": "Fixed output of this step in a trial run, as JSON. The step is then not called in a trial run. It is part of the draft and visible to reviewers; do not enter real personal data. Empty means none.",
+    "kind": "text"
+  },
+  {
+    "key": "console.stopped.until",
+    "text": "Stopped after “{step}”.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

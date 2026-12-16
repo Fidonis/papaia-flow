@@ -266,3 +266,45 @@ def test_a_workflow_without_an_input_schema_is_prefilled_with_an_empty_object() 
     while isinstance(shallow, dict) and "x" in shallow:
         shallow, depth = shallow["x"], depth + 1
     assert depth <= trial.MAX_SAMPLE_DEPTH
+
+
+def test_a_test_run_up_to_a_step_stops_after_it(interpreter: Interpreter) -> None:
+    """Partial test run: the steps after the named one are not reached."""
+    result = _walk(interpreter, until="fetch")
+    assert [s["step"] for s in result["steps"]] == ["fetch"]
+    assert result["outcome"] == "stopped"
+    assert result["until"] == "fetch"
+    assert result["not_reached"] == ["check", "declined", "file", "done"]
+
+
+def test_the_step_to_stop_after_is_checked_at_the_boundary() -> None:
+    assert trial.request({"until": "fetch"})["until"] == "fetch"
+    assert "until" not in trial.request({})
+    for wrong in ("", "Fetch!", 7, "x" * 64):
+        with pytest.raises(ApiError):
+            trial.request({"until": wrong})
+
+
+def test_fixed_test_data_of_a_step_is_marked_and_wins_over_a_live_read() -> None:
+    """A step with test data the author keeps is answered by it, also when
+    the test run reads live: the read is not queued (it answers nothing)."""
+    walker = trial.Walk(
+        INVOICES,
+        data={"number": "R-7"},
+        approval="approved",
+        samples=SAMPLES,
+        writes=_writes,
+        person="p-anna",
+        started_at=AT,
+        live=True,
+    )
+    evaluator = Evaluator()
+    try:
+        waiting = walker.advance(Interpreter(evaluator))
+    finally:
+        evaluator.close()
+    assert waiting is None
+    fetched = walker.result()["steps"][0]
+    assert fetched["step"] == "fetch"
+    assert fetched["fixed"] is True
+    assert fetched["output"] == {"total": 119.0}

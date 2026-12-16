@@ -9,11 +9,16 @@ decides as in a real run; nothing is executed:
   capability, :func:`papaia_flow_services.run_view.writing`) is not called.
   It is reported as ``would_send`` with the input it would have been called
   with (FLO-06-A1); its output is the sample the author gives, else empty;
+* a step the author keeps test data for (a sample, ``fixed``) is answered by
+  it, also when the test run reads live; the console sends the test data of
+  the draft (``ui.test_output`` of a step, outside the behaviour digest);
 * a step that reads is answered by the sample of the author; without one the
   walk stops there (``no_sample``). Real reads under the identity of the
   person need the silent token of FL-15, which is not proven yet (EF-01);
 * an approval is decided as the author chose (``approved`` or ``rejected``);
   a timer elapses at once;
+* ``until`` names a step: the walk stops after it (a partial test run, the
+  answer names it); the steps after it are ``not_reached``;
 * a step the planner cannot plan (an expression that fails, a missing value)
   is ``failed`` with the plain code ``FLOW-STEP-FAILED`` and its error class;
   every step of the definition the walk did not reach is listed as
@@ -67,7 +72,9 @@ MAX_SAMPLES = 200
 MAX_SAMPLE_BYTES = 256 * 1024
 MAX_STEP_KEY = 300
 MAX_STEPS = 500
-FIELDS = frozenset({"input", "approval", "samples"})
+FIELDS = frozenset({"input", "approval", "samples", "until"})
+# The step a partial test run stops after (FL-05, #63).
+UNTIL = re.compile(r"^[a-z][a-z0-9_-]{0,62}$")
 # The test run whose token flow-control holds (ADR 0179). The console's
 # callback names it; the API takes it from any test-run call of a person
 # (``FIELDS`` is the form of the page, ``TRIAL`` an extra of the route). The
@@ -96,6 +103,7 @@ _PROPERTIES: dict[str, Any] = {
     "input": {"type": "object", "description": "the trigger data of the test run"},
     "approval": {"enum": list(APPROVALS)},
     "samples": {"type": "object", "description": "{step: {output: ...}} for reading steps"},
+    "until": {"type": "string", "description": "id of the step the test run stops after"},
     "trial": {
         "type": "string",
         "description": "the test run whose token flow-control holds; set by the console only",
@@ -143,6 +151,20 @@ def _size(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False, default=str).encode())
 
 
+def _samples(samples: Any) -> dict[str, Any]:
+    """The checked samples of a test run: ``{step: {output: ...}}``."""
+    if not isinstance(samples, dict) or len(samples) > MAX_SAMPLES:
+        raise ApiError("FLOW-API-INVALID-REQUEST", f"samples: an object of at most {MAX_SAMPLES}")
+    for key, sample in samples.items():
+        if not key or len(key) > MAX_STEP_KEY or not isinstance(sample, dict):
+            raise ApiError("FLOW-API-INVALID-REQUEST", "a sample is {output: ...} by step")
+        if set(sample) - {"output"}:
+            raise ApiError("FLOW-API-INVALID-REQUEST", "a sample has only output")
+    if _size(samples) > MAX_SAMPLE_BYTES:
+        raise ApiError("FLOW-API-INVALID-REQUEST", f"samples above {MAX_SAMPLE_BYTES} bytes")
+    return samples
+
+
 def request(body: Mapping[str, Any], *, extra: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The checked request of a test run: input, approval choice, samples."""
     unknown = sorted(set(body) - FIELDS - extra)
@@ -156,17 +178,13 @@ def request(body: Mapping[str, Any], *, extra: frozenset[str] = frozenset()) -> 
     approval = body.get("approval", APPROVALS[0])
     if approval not in APPROVALS:
         raise ApiError("FLOW-API-INVALID-REQUEST", "approval must be approved or rejected")
-    samples = body.get("samples", {})
-    if not isinstance(samples, dict) or len(samples) > MAX_SAMPLES:
-        raise ApiError("FLOW-API-INVALID-REQUEST", f"samples: an object of at most {MAX_SAMPLES}")
-    for key, sample in samples.items():
-        if not key or len(key) > MAX_STEP_KEY or not isinstance(sample, dict):
-            raise ApiError("FLOW-API-INVALID-REQUEST", "a sample is {output: ...} by step")
-        if set(sample) - {"output"}:
-            raise ApiError("FLOW-API-INVALID-REQUEST", "a sample has only output")
-    if _size(samples) > MAX_SAMPLE_BYTES:
-        raise ApiError("FLOW-API-INVALID-REQUEST", f"samples above {MAX_SAMPLE_BYTES} bytes")
+    samples = _samples(body.get("samples", {}))
     checked: dict[str, Any] = {"input": data, "approval": approval, "samples": samples}
+    if "until" in body:
+        until = body["until"]
+        if not isinstance(until, str) or not UNTIL.fullmatch(until):
+            raise ApiError("FLOW-API-INVALID-REQUEST", "until must name a step")
+        checked["until"] = until
     if TRIAL in extra and body.get(TRIAL) is not None:
         trial_id = body[TRIAL]
         if not isinstance(trial_id, str) or not TRIAL_ID.fullmatch(trial_id):
@@ -301,8 +319,10 @@ class Walk:
         person: str = "",
         started_at: dt.datetime | None = None,
         live: bool = False,
+        until: str = "",
     ) -> None:
         self.text = text
+        self.until = until
         self.event: dict[str, Any] = {"id": "test-run", "data": dict(data)}
         if person:
             self.event["started_by"] = person
@@ -388,26 +408,34 @@ class Walk:
             entry["state"] = "would_send"
             sample = _sample(self.samples, plan.id)
             result = sample.get("output") if sample is not None else {}
+        elif (sample := _sample(self.samples, plan.id)) is not None:
+            # Test data the author keeps for the step wins over a read (FL-05, #63).
+            entry["fixed"] = True
+            result = sample.get("output")
         elif self.live and plan.provider:
             # Read under the person on a worker (EF-01, ADR 0180).
             entry["read"] = True
             return True
         else:
-            sample = _sample(self.samples, plan.id)
-            if sample is None:
-                entry["state"] = "no_sample"
-                self._done = True
-                return False
-            result = sample.get("output")
+            entry["state"] = "no_sample"
+            self._done = True
+            return False
         entry["output"] = result
         self.records[plan.id] = Record("succeeded", result, None)
+        self._stop_at(plan.id)
         return False
+
+    def _stop_at(self, path: str) -> None:
+        """A partial test run ends after the step it names."""
+        if self.until and _step_id(path) == self.until:
+            self._done = True
 
     def read(self, plan: StepPlan, output: Any, shown: Any) -> None:
         """The output of the live read of ``plan``; ``shown`` is what the page sees."""
         self.reads += 1
         self.steps[-1]["output"] = shown
         self.records[plan.id] = Record("succeeded", output, None)
+        self._stop_at(plan.id)
 
     def fail(self, code: str, cls: str) -> None:
         """The live read failed: the step is red in plain words, the rest not reached."""
@@ -423,6 +451,7 @@ class Walk:
             "not_reached": _not_reached(self.data, self.steps)
             if self.outcome != "succeeded"
             else [],
+            **({"until": self.until} if self.until else {}),
         }
 
 
@@ -436,6 +465,7 @@ def walk(  # noqa: PLR0913 - the facts of one test run
     writes: Callable[[StepPlan], bool],
     person: str = "",
     started_at: dt.datetime | None = None,
+    until: str = "",
 ) -> dict[str, Any]:
     """One test run of ``text`` with samples; see the module text. Pure: it calls nobody."""
     walker = Walk(
@@ -446,6 +476,7 @@ def walk(  # noqa: PLR0913 - the facts of one test run
         writes=writes,
         person=person,
         started_at=started_at,
+        until=until,
     )
     walker.advance(interpreter)
     return walker.result()
@@ -566,6 +597,7 @@ async def _live(  # noqa: PLR0913 - the facts of one test run
         writes=writes,
         person=person,
         live=True,
+        until=asked.get("until", ""),
     )
     name = workflows.workflow_name(text) or ""
     # Shown as the person's own run would be shown to them (data class, SE-55).
@@ -617,6 +649,7 @@ async def _run(api: FlowApi, call: Call, text: str, env: Mapping[str, Any]) -> t
             samples=asked["samples"],
             writes=writes,
             person=person,
+            until=asked.get("until", ""),
         )
 
     try:

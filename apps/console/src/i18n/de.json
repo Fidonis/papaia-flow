@@ -888,5 +888,15 @@
   "retire.confirmTitle": "„{name}“ außer Betrieb nehmen?",
   "retire.sentence": "Seine Auslöser starten keine Läufe mehr. Der Grund steht im Audit-Log.",
   "retire.done": "Der Ablauf ist außer Betrieb.",
-  "retire.refused": "Das hat nicht geklappt. Ist der Ablauf freigegeben und dürfen Sie seine Auslöser ändern?"
+  "retire.refused": "Das hat nicht geklappt. Ist der Ablauf freigegeben und dürfen Sie seine Auslöser ändern?",
+  "trial.until": "Anhalten nach",
+  "trial.untilEnd": "Bis zum Ende",
+  "trial.keptOne": "Ein Schritt nimmt seine festgehaltenen Testdaten statt eines Aufrufs.",
+  "trial.keptMany": "{n} Schritte nehmen ihre festgehaltenen Testdaten statt eines Aufrufs.",
+  "trial.keep": "Als Testdaten festhalten",
+  "trial.kept": "Testdaten festgehalten",
+  "trial.fixed": "Festgehaltene Testdaten",
+  "testData.label": "Testdaten",
+  "testData.help": "Feste Ausgabe dieses Schritts im Probelauf, als JSON. Der Schritt wird im Probelauf dann nicht aufgerufen. Sie steht im Entwurf und ist für Prüfende sichtbar; tragen Sie keine echten personenbezogenen Daten ein. Leer heißt: keine.",
+  "stopped.until": "Angehalten nach „{step}“."
 }

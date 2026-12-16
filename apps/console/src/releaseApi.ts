@@ -22,6 +22,8 @@ export interface TrialStep {
   readonly problemCode: string | null;
   /** Read live under the person on a worker (ADR 0180). */
   readonly read: boolean;
+  /** Answered by the test data the author keeps for the step (#63). */
+  readonly fixed?: boolean;
 }
 
 export interface Trial {
@@ -29,6 +31,8 @@ export interface Trial {
   readonly outcome: string;
   readonly steps: readonly TrialStep[];
   readonly notReached: readonly string[];
+  /** The step a partial test run stopped after, or null. */
+  readonly until?: string | null;
 }
 
 export interface Decision {
@@ -139,6 +143,7 @@ export function readTrial(body: Record<string, unknown>): Trial {
       problemClass: str(record(r.problem)?.class),
       problemCode: str(record(r.problem)?.code),
       read: r.read === true,
+      fixed: r.fixed === true,
     });
   }
   return {
@@ -146,6 +151,7 @@ export function readTrial(body: Record<string, unknown>): Trial {
     outcome: str(body.outcome) ?? "",
     steps,
     notReached: list(body.not_reached).filter((s): s is string => typeof s === "string"),
+    until: str(body.until),
   };
 }
 
@@ -156,6 +162,10 @@ export interface TrialRequest {
   readonly approval: "approved" | "rejected";
   /** The page the result comes back to; the test page without one. */
   readonly page?: "test" | "editor";
+  /** Test data the author keeps, by step: the step's output instead of a call (#63). */
+  readonly samples?: Readonly<Record<string, { readonly output: unknown }>>;
+  /** The step a partial test run stops after. */
+  readonly until?: string;
 }
 
 /** The prefilled input of a test run of the stored workflow. */
@@ -203,6 +213,12 @@ export async function testRun(request: TrialRequest, csrf: string, fetcher: Fetc
   }
   if (request.page !== undefined) {
     body.page = request.page;
+  }
+  if (request.samples !== undefined && Object.keys(request.samples).length > 0) {
+    body.samples = request.samples;
+  }
+  if (request.until !== undefined && request.until !== "") {
+    body.until = request.until;
   }
   const answer = await postJson("/auth/test-run", body, csrf, undefined, fetcher);
   const address = answer.status === 200 ? signInFor(answer.body) : null;

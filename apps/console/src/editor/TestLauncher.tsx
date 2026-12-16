@@ -11,6 +11,8 @@ import { text } from "../i18n";
 import { Alert, Message } from "../kit";
 import { testRun, testRunSample, type Result, type TrialRequest, type TrialSample } from "../releaseApi";
 import { Icon } from "./Icon";
+import type { Definition } from "./structure";
+import { samplesOf, stopsOf } from "./testData";
 
 const SIGN_IN_AGAIN = "FLOW-TRIAL-SIGN-IN-REQUIRED";
 
@@ -25,6 +27,8 @@ export interface TestLauncherProps {
   readonly run?: (request: TrialRequest, csrf: string) => Promise<Result<string>>;
   readonly sample?: (workflow: string) => Promise<Result<TrialSample>>;
   readonly go?: (address: string) => void;
+  /** The draft as it is saved before the test run: its test data and steps. */
+  readonly definition?: () => Definition;
 }
 
 type Value = string | boolean;
@@ -69,7 +73,7 @@ export function fieldLabel(name: string): string {
   return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a) }: TestLauncherProps): ReactElement {
+export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition }: TestLauncherProps): ReactElement {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [example, setExample] = useState<Readonly<Record<string, unknown>> | null>(null);
@@ -79,6 +83,10 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   const [approval, setApproval] = useState<"approved" | "rejected">(last?.approval ?? "approved");
   const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [until, setUntil] = useState("");
+  const draft = open && definition !== undefined ? definition() : null;
+  const stops = draft === null ? [] : stopsOf(draft);
+  const kept = draft === null ? 0 : Object.keys(samplesOf(draft)).length;
   const box = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -134,7 +142,11 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
       setProblem("refused");
       return;
     }
-    const answer = await run({ workflow, definition: null, input: data, approval, page: "editor" }, csrf);
+    const kept_draft = definition === undefined ? null : definition();
+    const answer = await run(
+      { workflow, definition: null, input: data, approval, page: "editor", ...(kept_draft === null ? {} : { samples: samplesOf(kept_draft) }), ...(until === "" ? {} : { until }) },
+      csrf,
+    );
     if (answer.kind === "ok") {
       go(answer.value);
       return;
@@ -231,6 +243,20 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
               </label>
             ))}
           </fieldset>
+          {stops.length > 0 && (
+            <div className={classes.field}>
+              <label htmlFor={`${id}-until`}>{text(lang, "trial.until")}</label>
+              <select id={`${id}-until`} value={until} onChange={(e) => setUntil(e.target.value)}>
+                <option value="">{text(lang, "trial.untilEnd")}</option>
+                {stops.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {kept > 0 && <p className="flow-test-kept">{text(lang, kept === 1 ? "trial.keptOne" : "trial.keptMany", { n: String(kept) })}</p>}
           {problem === "invalid" && (
             <p className={classes.fieldError} role="alert">
               {text(lang, "trial.inputInvalid")}

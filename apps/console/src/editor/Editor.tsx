@@ -6,6 +6,7 @@
 
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
+import { testDataOf, withTestData } from "./testData";
 import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
@@ -684,6 +685,7 @@ export function Editor({
           onInspect={setInspected}
           replay={replay}
           onReplay={setReplay}
+          onKeep={readOnly ? undefined : (step, output) => commit(withTestData(definition, step, output), text(lang, "trial.kept"), null)}
           onClose={() => {
             setInspected(null);
             setReplay(null);
@@ -852,10 +854,12 @@ function Configure(props: {
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       branch={isBranch ? branchDraft(step) : undefined}
       expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
+      testData={block?.kind === "trigger" || isTrigger ? undefined : { value: testDataOf(step) }}
       onApply={(title, values, connection, extras) => {
         const cases = extras?.branch;
         const expert = extras?.expert;
-        const named = updateStep(props.definition, id, (s) => {
+        const base = extras?.testData === undefined ? props.definition : withTestData(props.definition, id, extras.testData.value);
+        const named = updateStep(base, id, (s) => {
           if (title === "") {
             delete s.title;
           } else {
