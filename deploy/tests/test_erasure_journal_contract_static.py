@@ -105,6 +105,17 @@ def test_the_writer_services_are_the_journal_service_and_flow_api() -> None:
     assert "FLOW_ERASURE_KEY_FILE" not in (SERVICES["flow-api"].get("environment") or {})
 
 
+def test_papaia_ctl_reads_that_the_replay_knows_the_local_copy() -> None:
+    """The core reads the label from this file at the service of the action, and
+    runs the way out while the replay is still due."""
+    service = MANIFEST["actions"]["erasure-replay"]["service"]
+    assert SERVICES[service]["labels"]["de.fidonis.erasure.local-copy"] == "1"
+    assert "extends" not in SERVICES[service]
+    way_out = MANIFEST["actions"]["journal-set-aside"]
+    assert (way_out["service"], way_out["args"]) == (service, ["journal-set-aside"])
+    assert set(SERVICES[service]["depends_on"]) == {"flow-pki-init", "flow-db"}
+
+
 def test_the_journal_service_runs_as_the_account_of_the_core_without_a_network() -> None:
     journal = SERVICES["flow-lifecycle"]
     assert journal["user"] == "${PAPAIA_FLOW_JOURNAL_UID:-1000}:10001"

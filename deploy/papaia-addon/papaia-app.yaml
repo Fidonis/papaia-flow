@@ -1052,7 +1052,7 @@ volumes:
     reason: "Vollmachten gelten nach Wiederherstellung nicht"
   - name: papaia-erasure
     backup: exclude
-    reason: "local copy of the erasure journal; the journal is kept at the backup target"
+    reason: "local copy of the erasure journal; a restored copy would lack the deletions since the backup"
   - name: flow-journal
     backup: exclude
     reason: "socket of the journal service; nothing in it to keep"
@@ -1081,6 +1081,13 @@ actions:
     service: flow-lifecycle
     args: ["erasure-replay"]
     description: "Apply Flow's erasure journal again after a restore"
+  # The way out when the local copy is the only journal and cannot be read
+  # (ADR 0160): the copy stays under another name, nothing is deleted.
+  journal-set-aside:
+    service: flow-lifecycle
+    args: ["journal-set-aside"]
+    description: "Set a damaged local copy of the erasure journal aside, so Flow starts after a restore"
+    destructive: true
   post-restore:
     service: flow-post-restore
     args: ["post-restore"]

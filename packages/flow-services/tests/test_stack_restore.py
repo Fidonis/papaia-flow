@@ -218,8 +218,8 @@ def test_a_foreign_reference_writes_no_line(tmp_path: Path) -> None:
     assert not (tmp_path / "target" / "papaia-flow.jsonl").exists()
 
 
-@pytest.mark.parametrize("value", ["", "lifecycle", "recover-snapshot", "RESTORE", "restore "])
-def test_only_restore_and_rollback_start_the_actions(value: str) -> None:
+@pytest.mark.parametrize("value", ["", "lifecycle", "RESTORE", "restore "])
+def test_only_the_restores_of_the_core_start_the_actions(value: str) -> None:
     env = {stack_restore.TRIGGER_ENV: value}
     if value.strip() == "restore":
         assert stack_restore.trigger_of(env).value == "restore"
@@ -227,7 +227,8 @@ def test_only_restore_and_rollback_start_the_actions(value: str) -> None:
     with pytest.raises(stack_restore.ActionError) as caught:
         stack_restore.trigger_of(env)
     assert caught.value.code == "trigger"
-    assert stack_restore.trigger_of({stack_restore.TRIGGER_ENV: "rollback"}).value == "rollback"
+    for other in ("rollback", "recover-snapshot"):
+        assert stack_restore.trigger_of({stack_restore.TRIGGER_ENV: other}).value == other
 
 
 def test_post_restore_replaces_the_delegation_key(tmp_path: Path) -> None:

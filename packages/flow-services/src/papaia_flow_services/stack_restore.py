@@ -1,19 +1,23 @@
 """The module actions of a restore in the stack (FL-43; FLO-50, PLT-66;
 RE-06, RE-65; Ä-22; ADR 0160).
 
-``papaia-ctl restore`` and ``rollback`` run the two reserved actions of the
-manifest once, after the database is up and before any Flow service starts,
+``papaia-ctl restore``, ``rollback`` and ``recover-snapshot`` run the two
+reserved actions of the manifest once, after the database is up and before any Flow service starts,
 as ``docker compose run --rm flow-lifecycle <action>`` with
 ``PAPAIA_ERASURE_TRIGGER`` and ``PAPAIA_CORRELATION_ID``:
 
 ``erasure-replay``
-    applies every line of ``flow.jsonl`` after the applied ``seq`` again
+    applies every line of ``papaia-flow.jsonl`` after the applied ``seq`` again
     (:mod:`papaia_flow_services.erasure_journal`), then runs the retention
     purge once (:class:`~papaia_flow_services.retention.RunPurge`): the
     payloads, envelopes and artifacts whose retention ended after the
     restore point are erased before the first request, not with the first
     hourly sweep. A journal that cannot be read in full (target unreachable,
-    damaged, gap) fails the action, and the core keeps Flow down.
+    damaged, gap) fails the action, and the core keeps Flow down. With
+    ``PAPAIA_ERASURE_TARGET=none`` the core never kept a journal at a target:
+    the local copy is the journal then (:mod:`papaia_flow_services.erasure_copy`).
+    The action prints the kit's row ``erasure_replayed`` as one JSON line, with
+    ``source`` and, for the local copy, how far it reaches.
 
 ``post-restore``
     delegations from the restore point are invalid (ISB-P05): a new sealing
@@ -27,7 +31,11 @@ as ``docker compose run --rm flow-lifecycle <action>`` with
     sessions at the identity provider and the realm's "not before" are the
     core's part of the step.
 
-Both actions are idempotent and write one governance entry each, which is one
+``journal-set-aside`` is run by an operator (``papaia-ctl addon run``) when the
+local copy is the only journal and cannot be read: it keeps the copy under
+another name, so Flow can start.
+
+The two actions of a restore are idempotent and write one governance entry each, which is one
 ``papaia.audit/1`` row in the stack, with the restore's correlation id.
 
 ``flow-lifecycle journal`` is no action of the manifest: it is the command of
@@ -40,12 +48,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import secrets
 import sys
 import uuid
+from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -58,11 +68,13 @@ from papaia_kit.erasure import (
     JournalError,
     ReplayError,
     ReplayTrigger,
+    erasure_replayed_event,
     replay,
 )
 
 from papaia_flow_engine.interface import ExecutionLayer
 from papaia_flow_services import (
+    erasure_copy,
     erasure_journal,
     governance,
     journal_service,
@@ -80,24 +92,39 @@ PROGRAM = "flow-lifecycle"
 ACTOR = PROGRAM
 ERASURE_REPLAY = "erasure-replay"
 POST_RESTORE = "post-restore"
-ACTIONS = (ERASURE_REPLAY, POST_RESTORE)
+SET_ASIDE = "journal-set-aside"
+ACTIONS = (ERASURE_REPLAY, POST_RESTORE, SET_ASIDE)
 # The command of the long-running service (ADR 0182), not an action.
 JOURNAL = "journal"
 TRIGGER_ENV = "PAPAIA_ERASURE_TRIGGER"
 CORRELATION_ENV = "PAPAIA_CORRELATION_ID"
-TRIGGERS = {"restore": ReplayTrigger.RESTORE, "rollback": ReplayTrigger.ROLLBACK}
+TRIGGERS = {
+    "restore": ReplayTrigger.RESTORE,
+    "rollback": ReplayTrigger.ROLLBACK,
+    "recover-snapshot": ReplayTrigger.RECOVER_SNAPSHOT,
+}
+# The way out when the local copy is the only journal.
+SET_ASIDE_HINT = (
+    "The local copy is the only erasure journal of this installation."
+    " Bring back an intact copy of the volume papaia-erasure, or run"
+    " 'papaia-ctl addon run papaia-flow journal-set-aside' and start Flow again:"
+    " it keeps the damaged copy under another name, and the deletions since the"
+    " restore point have to be repeated."
+)
 
 
 class ActionError(Exception):
-    """The action did not complete; ``code`` names why, without content."""
+    """The action did not complete; ``code`` names why, without content, and
+    ``hint`` the way out."""
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, hint: str = "") -> None:
         super().__init__(code)
         self.code = code
+        self.hint = hint
 
 
 def trigger_of(env: Mapping[str, str]) -> ReplayTrigger:
-    """Only ``restore`` and ``rollback`` of the core start the actions."""
+    """Only the restores of the core start the actions."""
     found = TRIGGERS.get(env.get(TRIGGER_ENV, "").strip())
     if found is None:
         raise ActionError("trigger")
@@ -113,6 +140,7 @@ class Replayed:
     last_seq: int
     by_kind: dict[str, int]
     retention_erased: int  # payloads whose retention ended after the restore point
+    row: dict[str, object]  # the kit's row erasure_replayed, for papaia-ctl
 
 
 async def _persons(con: asyncpg.Connection, query: str) -> list[str]:
@@ -196,32 +224,47 @@ async def erasure_replay(
     trigger: ReplayTrigger,
     *,
     purge: retention.RunPurge,
+    copy: erasure_copy.LocalCopy | None = None,
 ) -> Replayed:
+    """``copy``: the core keeps no journal at a target, so an unreachable target
+    is no fault and the local copy counts."""
     cid = platform_audit.current_correlation()
+    hint = "" if copy is None else SET_ASIDE_HINT
     if not isinstance(recorder.journal, ErasureJournal):
         # The replay reads the journal itself, never through the journal service.
         raise ActionError("journal_not_configured")
     try:
         read = recorder.journal.entries(correlation_id=cid)
     except JournalError as exc:
-        raise ActionError("journal_unreadable") from exc
+        raise ActionError("journal_unreadable", hint) from exc
     finally:
         rows = recorder.rows.take()
         async with pool.acquire() as con, con.transaction():
             await platform_audit.forward_rows(con, rows)
-    if read.provisional:
+    if not read.provisional:
+        copy = None  # a target is there after all, and it is the journal
+    elif copy is None:
         # The target is the journal; a copy alone may miss lines.
         raise ActionError("journal_unavailable")
+    applied_before = await erasure_journal.applied_seq(pool)
     pending: list[JournalEntry] = []
     try:
         result = replay(
             read.entries,
-            applied_seq=await erasure_journal.applied_seq(pool),
+            applied_seq=applied_before,
             handler=pending.append,
             trigger=trigger,
         )
     except (JournalError, ReplayError) as exc:
-        raise ActionError("journal_gap") from exc
+        raise ActionError("journal_gap", hint) from exc
+    source: dict[str, object] = {"source": "target"}
+    if copy is not None:
+        state = copy.state(read.entries, pending, applied_before)
+        source = {"source": "local_copy", "local_copy": state.value}
+        copy.fill(state, key, result.journal_end, applied_before)
+        # Lines that stand for lost ones are no deletions.
+        by_kind = Counter(e.kind.value for e in pending if not erasure_copy.is_filler(e))
+        result = replace(result, applied=by_kind.total(), by_kind=dict(by_kind))
     apply = Replay(pool, layer, key)
     for entry in pending:
         await apply.apply(entry)
@@ -240,9 +283,20 @@ async def erasure_replay(
             **{f"applied_{kind}": count for kind, count in sorted(result.by_kind.items())},
             "journal_behind": result.journal_behind,
             "retention_erased": retention_erased,
+            **source,
         },
     )
-    return Replayed(result.applied, result.last_seq, dict(result.by_kind), retention_erased)
+    row = erasure_replayed_event(
+        result,
+        module=erasure_journal.MODULE,
+        writer=platform_audit.writer_name(),
+        correlation_id=cid,
+    )
+    detail = row["detail"]
+    row["detail"] = {**(detail if isinstance(detail, dict) else {}), **source}
+    if copy is not None:
+        copy.settled()
+    return Replayed(result.applied, result.last_seq, dict(result.by_kind), retention_erased, row)
 
 
 # -- post-restore -----------------------------------------------------------------------------
@@ -327,6 +381,16 @@ async def release_granted(pool: asyncpg.Pool, layer: ExecutionLayer) -> int:
 # -- entry point ------------------------------------------------------------------------------
 
 
+def local_copy_of(env: Mapping[str, str]) -> erasure_copy.LocalCopy | None:
+    """The local copy when the core says that it is the only journal."""
+    try:
+        alone = erasure_copy.no_target(env)
+    except ValueError as exc:
+        raise ActionError("target") from exc
+    directory = env.get(erasure_journal.LOCAL_ENV, "").strip()
+    return erasure_copy.LocalCopy(Path(directory)) if alone and directory else None
+
+
 async def run_action(
     action: str, env: Mapping[str, str]
 ) -> dict[str, Any]:  # pragma: no cover - needs the stack
@@ -334,7 +398,8 @@ async def run_action(
     from papaia_flow_engine.leadership import Leadership  # noqa: PLC0415
     from papaia_flow_engine.pg import PgExecutionLayer  # noqa: PLC0415
 
-    trigger = trigger_of(env)
+    trigger = None if action == SET_ASIDE else trigger_of(env)
+    copy = local_copy_of(env) if action == ERASURE_REPLAY else None
     dsn = env["FLOW_DSN"]
     platform_audit.configure(env, PROGRAM)
     from papaia_flow_services.control import migrate_schemas  # noqa: PLC0415
@@ -347,18 +412,26 @@ async def run_action(
     leader = Leadership(dsn, PROGRAM)
     epoch = await leader.try_acquire()
     if epoch is None:
-        raise ActionError("flow_running")
+        raise ActionError("flow_running", "Stop Flow first: papaia-ctl addon stop papaia-flow.")
     pool = await engine_pool.create_pool(dsn, min_size=1, max_size=2)
     try:
         layer = PgExecutionLayer(pool, epoch)
         platform_audit.attach(layer)
-        if action == ERASURE_REPLAY:
+        if action == SET_ASIDE:
+            kept = erasure_copy.LocalCopy(Path(env[erasure_journal.LOCAL_ENV])).set_aside(
+                ErasureKey.from_file(Path(env[erasure_journal.KEY_ENV])),
+                await erasure_journal.applied_seq(pool),
+            )
+            return {"kept_as": kept}
+        if action == ERASURE_REPLAY and trigger is not None:
             recorder = erasure_journal.from_env(env)
             if recorder is None:
                 raise ActionError("journal_not_configured")
             key = ErasureKey.from_file(Path(env[erasure_journal.KEY_ENV]))
             purge = retention.RunPurge(pool, layer, retention.retention_from(env))
-            done = await erasure_replay(pool, layer, recorder, key, trigger, purge=purge)
+            done = await erasure_replay(pool, layer, recorder, key, trigger, purge=purge, copy=copy)
+            # The line papaia-ctl reads its counts and the source from.
+            print(json.dumps(done.row, separators=(",", ":")))
             return {
                 "applied": done.applied,
                 "seq": done.last_seq,
@@ -388,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin entry
         with platform_audit.request(correlation_id=cid):
             counts = asyncio.run(run_action(ns.action, env))
     except ActionError as exc:
-        print(f"{PROGRAM} {ns.action}: failed ({exc.code})", file=sys.stderr)
+        print(f"{PROGRAM} {ns.action}: failed ({exc.code}) {exc.hint}".rstrip(), file=sys.stderr)
         return 1
     print(f"{PROGRAM} {ns.action}: done {counts}")
     return 0

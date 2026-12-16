@@ -1277,6 +1277,9 @@ services:
       resources: {limits: {memory: 256m}}
     labels:
       de.fidonis.module: papaia-flow
+      # erasure-replay reads the local copy while the core keeps no journal at
+      # a backup target (PAPAIA_ERASURE_TARGET=none); papaia-ctl reads this.
+      de.fidonis.erasure.local-copy: "1"
 
   # The second action of a restore (contract generation 14, ADR 0160):
   # papaia-ctl restore and rollback run `post-restore` after `erasure-replay`.
@@ -1418,7 +1421,8 @@ volumes:
   flow-federation:
     name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-federation
   # Never in a backup (manifest volumes, ADR 0160): delegations from a restore
-  # point are invalid, and the journal is kept at the backup target.
+  # point are invalid, and the journal is kept at the backup target, or in
+  # papaia-erasure alone while the core keeps none there.
   flow-delegation-key:
   papaia-erasure:
   # The socket of the journal service, between flow-lifecycle and flow-control

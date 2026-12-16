@@ -41,6 +41,15 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
+- **Flow starts after a restore without an erasure journal at a backup
+  target** (the core's profile `lifecycle` is off, the default): with core
+  1.14.0 or later `erasure-replay` applies the deletions since the restore
+  point from the local copy (volume `papaia-erasure`), so a deleted run stays
+  deleted and a revoked delegation does not hold again. After `papaia-ctl
+  rollback` or `restore --restart-clean`, which delete that volume, and on a new
+  host there is no copy: Flow starts too, and `papaia-ctl` says that deletions
+  in Flow since the restore point have to be repeated. New action
+  `journal-set-aside` for a damaged copy. See "Restore" in the README.
 - The action `doctor` shows the person directory: a note while the realm has no
   client `flow-directory`, an error when the reconciliation fails. flow-control
   logs the missing client once instead of every five minutes. New volume

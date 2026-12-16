@@ -175,3 +175,48 @@ says `flow.jsonl` or `$PAPAIA_BACKUP_DIR/erasure-journal`, read the file the
 core binds; where it says that flow-control writes the journal, read that it
 writes through the journal service. The open point on the ownership of the
 folder is settled by the core: it creates the file for that account.
+
+## Addendum (2026-12-16): the local copy where no journal is kept at a target
+
+The core keeps erasure journals at the backup target only with its profile
+`lifecycle`, which is off by default. Flow then wrote every line into the local
+copy, but `erasure-replay` failed with `journal_unavailable` and the core kept
+Flow down after every restore. Leaving the step out would bring deletions back
+without a word, and for good: the next deletion raises the applied `seq` past
+the lines that were left out.
+
+1. **The core says that there is no target**: `PAPAIA_ERASURE_TARGET=none`, set
+   only while no journal of the add-on was ever kept there. Then the local copy
+   is the journal. Without it an unreachable target stays a fault. The label
+   `de.fidonis.erasure.local-copy` at the service tells the core that the action
+   knows the setting.
+2. **The row `erasure_replayed`**, printed for `papaia-ctl`, names `source`
+   (`target`, `local_copy`) and, for the copy, `complete`, `behind` (it ends
+   before the state of the restore point) or `missing`. All three let Flow
+   start; the core warns for the last two.
+3. **The numbering goes on.** A copy that ends before the applied `seq` is
+   filled up to it with lines without an object (reason `copy_lost`). Otherwise
+   the next deletions would get numbers the next replay skips. An older restore
+   point that needs such lines gets `behind`.
+4. **A new volume is told from an old one without a deletion** by a mark the
+   journal service sets when it starts.
+5. **A damaged copy or a gap stays a fault.** The operator brings back an intact
+   copy or runs the action `journal-set-aside`, which keeps the file under
+   another name; the next replay reports `missing`.
+6. **`recover-snapshot`** of the core starts the actions too; Flow refused it.
+   Database and copy come back equally old there, so `complete` says nothing
+   about deletions after the snapshot.
+7. **The copy does not survive everything.** A plain `restore` leaves its volume
+   alone. That is where the copy matters most: the volume with the delegation
+   key stays as well, so a delegation revoked after the backup would hold
+   again, and after the person's next grant the runs it had stopped would go
+   on. `rollback` and `restore --restart-clean` delete the volumes of every
+   add-on, and `backup: exclude` does not protect this one. `missing` is
+   therefore the normal case after a rollback and a new upgrade: Flow starts,
+   the numbering goes on behind the restored database, and the core warns.
+   What can be back then are Flow's own deletions: runs, notifications, and
+   the halt of runs whose delegation was revoked.
+
+Rejected: start without the replay and only warn (deletions come back although
+the copy holds them), and reset the applied `seq` (an older restore point would
+skip lines without notice).

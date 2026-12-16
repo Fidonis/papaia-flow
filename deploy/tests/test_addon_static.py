@@ -213,11 +213,14 @@ def test_bootstrap_admin_is_a_keycloak_user_id() -> None:
 # Run by papaia-ctl restore and rollback only (generation 14, ADR 0160);
 # deploy/tests/test_ops_stack_static.py checks them.
 RESERVED_ACTIONS = ("erasure-replay", "post-restore")
+# Runs in the journal service, which holds the local copy; checked by
+# deploy/tests/test_erasure_journal_contract_static.py.
+JOURNAL_ACTIONS = ("journal-set-aside",)
 
 
 def test_actions_name_services_of_the_actions_profile() -> None:
     for name, action in MANIFEST["actions"].items():
-        if name in RESERVED_ACTIONS:
+        if name in RESERVED_ACTIONS + JOURNAL_ACTIONS:
             continue
         svc = SERVICES[action["service"]]
         assert svc["profiles"] == ["actions"]

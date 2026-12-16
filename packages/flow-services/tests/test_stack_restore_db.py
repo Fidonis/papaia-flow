@@ -28,6 +28,7 @@ from test_subject_rights import restore_payload
 from papaia_flow_engine.interface import ReviewDecision, StepPlan
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_services import erasure_journal, stack_restore
+from papaia_flow_services.erasure_copy import LocalCopy
 from papaia_flow_services.retention import RunPurge
 from papaia_flow_services.run_delegation import DelegationError, DelegationVault, Sealer
 
@@ -297,7 +298,9 @@ async def _back_to_the_backup(pool: Any, delegation_id: uuid.UUID, backed_up: An
     await pool.execute("DELETE FROM flow_api.erasure_applied")
 
 
-async def _replay(env: Any, journal: dict[str, str]) -> stack_restore.Replayed:
+async def _replay(
+    env: Any, journal: dict[str, str], copy: LocalCopy | None = None
+) -> stack_restore.Replayed:
     recorder = erasure_journal.from_env(journal)
     assert recorder is not None
     key = ErasureKey.from_file(Path(journal[erasure_journal.KEY_ENV]))
@@ -308,20 +311,175 @@ async def _replay(env: Any, journal: dict[str, str]) -> stack_restore.Replayed:
         key,
         ReplayTrigger.RESTORE,
         purge=RunPurge(env.pool, env.layer),
+        copy=copy,
     )
 
 
+async def _journaled(pool: Any, journal: dict[str, str], ident: int) -> int:
+    """The line of a deleted run, with its applied seq."""
+    recorder = erasure_journal.from_env(journal)
+    assert recorder is not None
+    async with pool.acquire() as con, con.transaction():
+        return await recorder.record(
+            con, Kind.ERASE, object_ref=f"run:{ident}", sub=ADA, reason="art17"
+        )
+
+
+def test_without_a_target_the_local_copy_is_applied_again(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    tmp_path: Path,
+) -> None:
+    """The core keeps no journal at a target: the deletion after the restore
+    point is applied from the local copy, and the row for papaia-ctl says so."""
+    (tmp_path / "target").rmdir()
+    copy = LocalCopy(tmp_path / "local")
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            configure(r)
+            await r.apply(QUICK)
+            about = await _finished(r, {"customer": {"mail": MARKER}})
+            await _journaled(r.env.pool, journal, about)
+            await r.env.pool.execute("DELETE FROM flow_api.erasure_applied")
+            assert (await r.env.layer.run(about)).input is not None
+
+            # Without the word of the core the missing target stays a fault.
+            with pytest.raises(stack_restore.ActionError) as caught:
+                await _replay(r.env, journal)
+            assert (caught.value.code, caught.value.hint) == ("journal_unavailable", "")
+            assert (await r.env.layer.run(about)).input is not None
+
+            done = await _replay(r.env, journal, copy)
+            assert (done.applied, done.last_seq, done.by_kind) == (1, 1, {"erase": 1})
+            assert (await r.env.layer.run(about)).input is None
+            assert done.row["event"] == "erasure_replayed"
+            assert done.row["result"] == "allowed"
+            detail = done.row["detail"]
+            assert isinstance(detail, dict)
+            assert (detail["source"], detail["local_copy"]) == ("local_copy", "complete")
+            assert detail["by_kind"] == {"erase": 1}
+            (entry,) = [e for e in await _chain(r.env.pool) if e["action"].startswith("restore.")]
+            assert entry["detail"]["local_copy"] == "complete"
+
+    run(body())
+
+
+def test_a_new_host_starts_and_later_deletions_are_not_skipped(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    tmp_path: Path,
+) -> None:
+    """The restore point knows five deletions, the new volume none: a new host,
+    or a rollback of the core that deleted the volumes of the add-ons."""
+    (tmp_path / "target").rmdir()
+    copy = LocalCopy(tmp_path / "local")
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await erasure_journal.store_applied(r.env.pool, 5)
+            done = await _replay(r.env, journal, copy)
+            detail = done.row["detail"]
+            assert isinstance(detail, dict)
+            assert (detail["local_copy"], done.applied, done.by_kind) == ("missing", 0, {})
+            assert await _journaled(r.env.pool, journal, 999_999) == 6  # noqa: PLR2004
+            # The same restore point once more: the new deletion is applied.
+            await r.env.pool.execute("UPDATE flow_api.erasure_applied SET seq = 5")
+            again = await _replay(r.env, journal, copy)
+            detail = again.row["detail"]
+            assert isinstance(detail, dict)
+            assert (detail["local_copy"], again.applied) == ("complete", 1)
+            # An older one: lines 4 and 5 are lost, and no deletion is counted for them.
+            await r.env.pool.execute("UPDATE flow_api.erasure_applied SET seq = 3")
+            older = await _replay(r.env, journal, copy)
+            detail = older.row["detail"]
+            assert isinstance(detail, dict)
+            assert (detail["local_copy"], older.by_kind) == ("behind", {"erase": 1})
+            assert await erasure_journal.applied_seq(r.env.pool) == 6  # noqa: PLR2004
+
+    run(body())
+
+
+def test_a_deleted_volume_is_missing_even_if_the_database_knows_no_deletion(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    tmp_path: Path,
+) -> None:
+    """Deletions after the restore point were in the deleted volume only, so
+    the answer is ``missing`` until Flow has started with the new one."""
+    (tmp_path / "target").rmdir()
+    copy = LocalCopy(tmp_path / "local")
+
+    async def state(env: Any) -> object:
+        detail = (await _replay(env, journal, copy)).row["detail"]
+        assert isinstance(detail, dict)
+        return detail["local_copy"]
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            assert await state(r.env) == "missing"
+            assert await state(r.env) == "missing"  # a retry before the start
+            copy.start()
+            assert await state(r.env) == "complete"
+            assert await _journaled(r.env.pool, journal, 999_999) == 1
+
+    run(body())
+
+
+@pytest.mark.parametrize(("keep", "code"), [(1, "journal_gap"), (None, "journal_unreadable")])
+def test_a_damaged_local_copy_keeps_flow_down_and_names_the_way_out(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    tmp_path: Path,
+    keep: int | None,
+    code: str,
+) -> None:
+    (tmp_path / "target").rmdir()
+    copy = LocalCopy(tmp_path / "local")
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            for ident in (1, 2):
+                await _journaled(r.env.pool, journal, ident)
+            lines = copy.journal.read_text(encoding="utf-8").splitlines()
+            copy.journal.write_text(
+                ("{broken}" if keep is None else lines[keep]) + "\n", encoding="utf-8"
+            )
+            await r.env.pool.execute("DELETE FROM flow_api.erasure_applied")
+            with pytest.raises(stack_restore.ActionError) as caught:
+                await _replay(r.env, journal, copy)
+            assert caught.value.code == code
+            assert "journal-set-aside" in caught.value.hint
+            assert await erasure_journal.applied_seq(r.env.pool) == 0
+
+            key = ErasureKey.from_file(Path(journal[erasure_journal.KEY_ENV]))
+            assert copy.set_aside(key, 0) is not None
+            done = await _replay(r.env, journal, copy)
+            detail = done.row["detail"]
+            assert isinstance(detail, dict)
+            assert detail["local_copy"] == "missing"
+
+    run(body())
+
+
+@pytest.mark.parametrize("source", ["target", "local"])
 def test_a_delegation_revoked_after_the_backup_stays_revoked_and_a_valid_one_continues(
     dsn: str,  # noqa: F811
     journal: dict[str, str],
     tmp_path: Path,
+    source: str,
 ) -> None:
     """FLO-29, PLT-58 with the key in the holder (ADR 0172): at the restore
     point Anna and Bert hold a delegation and a waiting run. Bert ended his
     delegation after the backup. After ``erasure-replay`` and
     ``post-restore`` Bert's delegation is revoked again, by him, and his run
     stays halted when he grants anew; Anna's run continues after her new
-    grant. No call reaches the target for Bert's run."""
+    grant. No call reaches the target for Bert's run. The same holds without
+    a journal at a backup target: a plain restore keeps the local copy, and
+    the delegation key, with which Bert's delegation would hold again."""
+    copy = LocalCopy(tmp_path / "local") if source == "local" else None
+    if copy is not None:
+        (tmp_path / "target").rmdir()
 
     async def body() -> None:
         async with rig(dsn) as (r, store, _clock):
@@ -338,7 +496,7 @@ def test_a_delegation_revoked_after_the_backup_stays_revoked_and_a_valid_one_con
             )
             # After the backup: Bert ends his delegation; the journal keeps it.
             await store.revoke(bert.delegation_id, owner=BERT)
-            lines = (tmp_path / "target" / "papaia-flow.jsonl").read_text(encoding="utf-8")
+            lines = (tmp_path / source / "papaia-flow.jsonl").read_text(encoding="utf-8")
             assert [json.loads(x)["object_ref"] for x in lines.splitlines()] == [
                 f"delegation:{bert.delegation_id}"
             ]
@@ -353,8 +511,11 @@ def test_a_delegation_revoked_after_the_backup_stays_revoked_and_a_valid_one_con
             assert await r.env.layer.claim("w", 5) == []  # both wait
             assert {(await r.env.layer.run(i)).state for i in (anna_run, bert_run)} == {"waiting"}
 
-            replayed = await _replay(r.env, journal)
+            assert await store.active(BERT) is not None
+            replayed = await _replay(r.env, journal, copy)
             assert replayed.by_kind == {"revoke": 1}
+            assert await store.active(BERT) is None
+            assert await store.active(ANNA) is not None
             done = await stack_restore.post_restore(r.env.pool, r.env.layer, key_file)
             # Only Anna's delegation was still in force; Bert's run halted already.
             assert (done.delegations, done.runs) == (1, 1)

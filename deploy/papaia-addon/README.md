@@ -918,7 +918,8 @@ starts; `addon run` does not offer them:
 
 1. `erasure-replay` applies every journal line after the last one the
    restored database knows. A journal that cannot be read in full keeps Flow
-   down; the core retries on the next start.
+   down; the core retries on the next start. Without a journal at a backup
+   target it reads the local copy, see below.
 2. `post-restore` (service `flow-post-restore`) replaces the delegation key
    flow-control reads, ends every
    delegation of the restore point and halts every unfinished run that acts
@@ -928,6 +929,38 @@ starts; `addon run` does not offer them:
    again by step 1 with its reason; those runs stay halted, also after a new
    grant (ADR 0172). No step of the operator is needed beyond
    `papaia-ctl restore`.
+
+**Without a journal at a backup target** (the core's profile `lifecycle` is
+off, the default) every line lies in the local copy alone, the volume
+`papaia-erasure`. `papaia-ctl restore` leaves that volume as it is, so
+`erasure-replay` applies its lines again: a deleted run stays deleted, and a
+delegation revoked after the backup does not hold again. `papaia-ctl rollback`
+and `restore --restart-clean` delete the volumes of every add-on first, this one
+too. `papaia-ctl` says when the copy does not reach far enough:
+
+| Copy | Meaning |
+|---|---|
+| `complete` | every deletion since the restore point is applied again |
+| `behind` | the copy ends before the state of the restore point |
+| `missing` | no copy: `rollback` or `--restart-clean` deleted it, or this is a new host |
+
+With `behind` and `missing` Flow starts, and what was deleted in Flow since the
+restore point may be back: runs, notifications, and the halt of runs whose
+delegation was revoked. **Repeat those deletions.** The audit of the platform
+names them: the rows `run.erased` and `run_delegation.revoked` of `papaia-flow`
+carry the id of the object.
+
+A copy that is damaged or has a gap keeps Flow down. Bring back an intact copy
+of the volume, or set it aside; nothing is deleted, and Flow then starts as
+with `missing`:
+
+```sh
+papaia-ctl addon run papaia-flow journal-set-aside
+papaia-ctl addon start papaia-flow
+```
+
+Turn the profile `lifecycle` on to keep the journal outside this host. It then
+survives the loss of the host too.
 
 ## Upgrade
 
