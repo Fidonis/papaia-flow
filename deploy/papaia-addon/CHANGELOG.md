@@ -4,6 +4,8 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Known issues
 
 - **In the platform notifications reach nobody, until the operator sets up the

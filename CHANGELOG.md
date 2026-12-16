@@ -10,6 +10,8 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Known issues
 
 - **In the platform notifications reach nobody, until the operator sets up the
@@ -1785,5 +1787,6 @@ evaluation and is not covered by the release acceptance.
   branch under other numbers refuses to start with `applied migration ...
   was changed` and has to be set up anew.
 
-[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Fidonis/papaia-flow/releases/tag/v0.1.0
