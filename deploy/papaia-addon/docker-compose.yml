@@ -186,8 +186,9 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      # The public key of flow-console for the core's realm sync (manifest
-      # client_keys, ADR 0147); the private key stays in flow-api's directory.
+      # The public keys of flow-console and flow-engine for the core's realm
+      # sync (manifest client_keys, ADR 0147); the private keys stay in the
+      # directories of flow-api and flow-control.
       - type: bind
         source: ${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow/keys
         target: /client-keys

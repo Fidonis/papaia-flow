@@ -21,6 +21,20 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Persons can grant Flow a delegation in the platform, and test runs of the
+  console sign in. The manifest declares the public key of `flow-engine`
+  under `client_keys`, and `flow-pki-init` hands it to the core next to the
+  key of `flow-console`. Until now the realm held no key for this client:
+  Keycloak answered it with 401 (`invalid_client_credentials` in its events),
+  so nobody could grant the delegation and no workflow ran as a person.
+  Release 0.1.0 is affected; the standalone edition is not. After
+  `papaia-ctl addon upgrade papaia-flow` run
+  `papaia-ctl realm keys apply papaia-flow` once: the upgrade writes the key
+  file but runs no realm sync. A new installation needs no step, `addon
+  start` runs it.
+- The smoke test of the add-on registers the key files handed to the core
+  instead of the keys in Flow's own volume, and a test requires a key file
+  for every client Flow signs in with.
 - flow-api refuses to start with a `FLOW_BOOTSTRAP_ADMIN` that is no person
   id (#20), the placeholder `CHANGE_ME` of an install without questions
   included; release 0.1.0 bound such a value as owner of `/` for good. It

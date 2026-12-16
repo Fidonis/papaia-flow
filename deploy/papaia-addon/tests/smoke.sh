@@ -2,8 +2,10 @@
 # Smoke test of the add-on bundle (ADR 0074): starts it hardened as shipped,
 # next to a throw-away Keycloak with TLS under the name keycloak (as in the
 # core), brings the realm into Flow's state as the realm sync of the core
-# would (flow-idp setup twice, idempotent; the token goes over stdin and never
-# lies in a file), writes a platform catalog with Flow's entries, runs the
+# would (flow-idp setup twice, idempotent; the keys of flow-console and
+# flow-engine from the files flow-pki-init hands to the core, as the realm
+# sync reads them; the token goes over stdin and never lies in a file),
+# writes a platform catalog with Flow's entries, runs the
 # action doctor (no credential), checks that flow-control reads the directory
 # through the link container and that egress is enforced. It then runs the
 # action smoke (FLOW-088) as three throw-away check accounts of the realm:
@@ -258,12 +260,41 @@ r = httpx.post("https://keycloak:8443/admin/realms", json={"realm": "papaia", "e
                headers={"Authorization": "Bearer " + os.environ["TOKEN"]}, verify="/certs/local-ca.crt")
 assert r.status_code == 201, r.status_code
 ' || fail "create realm"
+# The public keys Flow hands to the core: one file per client_keys entry of
+# the manifest, readable by everyone, writable by its owner only. The setup
+# below registers exactly these, so a client whose key is not handed over
+# fails here and not first in an installation.
+KEYS="$WORK/cfg/addons/papaia-flow/keys"
+handed="$(cd "$REPO" && uv run --quiet python - "$ADDON/papaia-app.yaml" "$KEYS" <<'PY'
+import json, stat, sys
+from pathlib import Path
+import yaml
+manifest, keys = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8")), Path(sys.argv[2])
+for entry in manifest["client_keys"]:
+    path = keys.parent / entry["jwks_file"]
+    if path.is_symlink() or not path.is_file():
+        sys.exit(f"no key file {entry['jwks_file']} of {entry['client']}")
+    if stat.S_IMODE(path.stat().st_mode) != 0o644:
+        sys.exit(f"mode of {entry['jwks_file']}")
+    for key in json.loads(path.read_text(encoding="utf-8"))["keys"]:
+        if set(key) != {"kty", "crv", "x", "y", "kid", "use", "alg"}:
+            sys.exit(f"members of {entry['jwks_file']}")
+    print(entry["client"], end=" ")
+PY
+)" || fail "the public keys are not handed to the core as client_keys declares them"
+echo "OK    public keys handed to the core: $handed"
+sed -e 's#^engine_client_jwks = .*#engine_client_jwks = "/client-keys/flow-engine.jwks.json"#' \
+    -e 's#^console_client_jwks = .*#console_client_jwks = "/client-keys/flow-console.jwks.json"#' \
+    "$ADDON/integration/papaia-flow/idp-setup.toml" >"$WORK/idp-setup.toml"
+[[ "$(grep -c '"/client-keys/' "$WORK/idp-setup.toml")" == 2 ]] || fail "key files of the realm setup"
+chmod 0644 "$WORK/idp-setup.toml"
+
 # The realm sync of the core, stood in for by Flow's own setup against the
 # throw-away realm. The token reaches it over stdin only.
 realm_setup() {
     printf '%s' "$TOKEN" | docker run --rm -i --name "$PROJECT-realm-setup" --network "$APP_NET" \
         -v "$WORK/cfg/certs:/certs:ro" -e SSL_CERT_FILE=/certs/local-ca.crt \
-        -v "$ADDON/integration/papaia-flow/idp-setup.toml:/etc/flow/idp-setup.toml:ro" \
+        -v "$WORK/idp-setup.toml:/etc/flow/idp-setup.toml:ro" -v "$KEYS:/client-keys:ro" \
         --mount "type=volume,src=${PROJECT}_flow-pki,dst=/run/flow,readonly,volume-subpath=control" \
         "$IMAGE" flow-idp setup --config /etc/flow/idp-setup.toml --keys-dir /run/flow \
         --idp https://keycloak:8443 --console-url https://flow.example.com \

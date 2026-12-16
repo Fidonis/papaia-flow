@@ -900,13 +900,18 @@ personal_settings:
             de: "Nur Ordner, in denen Sie selbst berechtigt sind."
             en: "Only folders you hold a binding for."
 
-# The public key of the console's client flow-console (ADR 0147): flow-pki-init
-# writes it to keys/ of the add-on's configuration folder, the core's realm
-# sync registers it with private_key_jwt. The private key stays in flow-api's
-# directory of the volume flow-pki; the client has no secret.
+# The public keys of the clients Flow signs in with: flow-console of the
+# console (ADR 0147) and flow-engine, which holds the delegations of persons
+# and exchanges the tokens of their runs (ADR 0129, ADR 0137). flow-pki-init
+# writes them to keys/ of the add-on's configuration folder, the core's realm
+# sync registers them with private_key_jwt. The private keys stay in the
+# directories of flow-api and flow-control in the volume flow-pki; no client
+# has a secret.
 client_keys:
   - client: flow-console
     jwks_file: keys/flow-console.jwks.json
+  - client: flow-engine
+    jwks_file: keys/flow-engine.jwks.json
 
 # The sign-in addresses of Flow's clients on the host of integration.nginx
 # (generation 18; FLO-44-A1, ADR 0147, ADR 0172, ADR 0179): the core's realm

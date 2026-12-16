@@ -444,11 +444,11 @@ redirect `FLOW_HOST/auth/callback`, the web origin `FLOW_HOST`, the
 post-logout address `FLOW_HOST/` and the back-channel logout
 `FLOW_HOST/auth/backchannel-logout` on the host of `integration.nginx`, and
 nothing else. Nobody enters an address in the realm, and Flow holds no realm
-token in the stack (FLO-44-A1). A core that does not serve generation 20
-refuses the add-on (`requires.addon_api: [20]`). The realm sync reads the key
-file when it runs; a sync that ran before flow-pki-init wrote the file leaves
-the client without the key, and `papaia-ctl realm keys apply papaia-flow`
-registers it.
+token in the stack (FLO-44-A1). A core that does not serve generation 23
+refuses the add-on (`requires.addon_api: [23]`). The realm sync reads the key
+files when it runs; `papaia-ctl addon start` runs it after flow-pki-init has
+written them. `papaia-ctl addon upgrade` runs no realm sync: afterwards
+`papaia-ctl realm keys apply papaia-flow` registers the keys once.
 
 ### Delegations
 
@@ -462,6 +462,14 @@ The key lies in the volume `flow-delegation-key`, mounted read-only into
 flow-control and never backed up; the sealed material lies in the database.
 The manifest declares the delegation (`delegation` of the entry
 `flow.runs`), so the realm sync keeps `offline_access` at `flow-engine`.
+
+`flow-engine` signs in with `private_key_jwt` like the console: flow-pki-init
+writes its public JWK set to `keys/flow-engine.jwks.json` next to the
+console's file, and `client_keys` declares it. Without the registered key
+Keycloak answers every request of the client with 401
+(`invalid_client_credentials` in its events): no person can grant the
+delegation, and no run acts as a person. `papaia-ctl realm sync --check`
+names a declared client without its key.
 
 The client `flow-engine` takes the grant at
 `FLOW_HOST/auth/delegation/callback` and the silent sign-in of a test run at
@@ -716,7 +724,7 @@ refused when it is checked (`FLOW-KNOWLEDGE-NEEDS-PERSON`, FL-33).
 
 ## Contract generations
 
-The manifest requires `addon_api: [20]`, the generation of core 1.10.1. A core
+The manifest requires `addon_api: [23]`, the generation of core 1.13.0. A core
 that serves fewer generations reports the add-on as `INCOMPATIBLE` and names
 the missing ones (`papaia-ctl addon check`). The comment under `requires:` in
 `papaia-app.yaml` lists the generations the manifest uses with the meaning the
@@ -842,3 +850,8 @@ starts; `addon run` does not offer them:
 `papaia-ctl addon upgrade` keeps the volumes; flow-control migrates the
 database on start before any other service connects. From the release with
 ADR 0099 on, the start stops until `PAPAIA_FLOW_INSTALLATION_ID` is set.
+
+The upgrade runs no realm sync. `papaia-ctl realm keys apply papaia-flow`
+afterwards registers the public keys of `flow-console` and `flow-engine` in
+the realm; from 0.1.0 it is needed once, since that release did not hand over
+the key of `flow-engine`.

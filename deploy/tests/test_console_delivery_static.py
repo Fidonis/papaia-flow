@@ -121,7 +121,8 @@ def test_the_sign_in_reaches_the_identity_provider_of_the_core() -> None:
 
 
 def test_the_manifest_declares_the_public_key_of_flow_console() -> None:
-    assert MANIFEST["client_keys"] == [{"client": "flow-console", "jwks_file": JWKS_FILE}]
+    # flow-engine, the other client, is checked in test_client_keys_static.py.
+    assert {"client": "flow-console", "jwks_file": JWKS_FILE} in MANIFEST["client_keys"]
     # flow-pki-init writes it into the add-on's configuration folder of the core.
     init = SERVICES["flow-pki-init"]
     (mount,) = [
@@ -172,7 +173,7 @@ def test_pki_init_makes_the_console_key_once_in_the_directory_of_flow_api() -> N
     assert 'flow-pki idp-identity flow-console --out "$PKI/api"' in script
     assert 'chmod 0600 "$PKI/api/flow-console.pem"' in script
     lines = [ln.strip() for ln in script.splitlines() if "/client-keys" in ln]
-    assert [ln for ln in lines if not ln.startswith("#")] == [
+    assert [ln for ln in lines if not ln.startswith("#") and "flow-engine" not in ln] == [
         "if [ -d /client-keys ]; then",
         'write_client_jwks "$PKI/api/flow-console-jwks.json" /client-keys/flow-console.jwks.json'
         ' || echo "pki-init: the public key of flow-console is not handed over" >&2',

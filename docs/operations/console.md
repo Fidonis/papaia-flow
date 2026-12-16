@@ -326,8 +326,10 @@ without a step by hand.
   `flow-console-jwks.json`); only flow-api mounts it, read-only. The client
   has no secret.
 - Add-on: the manifest declares the public key under `client_keys`
-  (`keys/flow-console.jwks.json` of the add-on's configuration folder); the
-  core's realm sync registers it. The console's origin is `FLOW_HOST`. The
+  (`keys/flow-console.jwks.json` of the add-on's configuration folder), next
+  to the key of `flow-engine`, which takes the delegations and the silent
+  sign-in of test runs; the core's realm sync registers both. The console's
+  origin is `FLOW_HOST`. The
   sign-in addresses come from `client_addresses` (contract generation 18):
   `flow-console` gets `/auth/callback`, the web origin, `/` after logout and
   `/auth/backchannel-logout`; `flow-engine` gets `/auth/delegation/callback`

@@ -50,7 +50,7 @@ put_secret() { # name file owner [optional]
     mv -f "$2.new" "$2"
 }
 
-# The public JWK set of flow-console for the core's realm sync (manifest
+# The public JWK set of a client for the core's realm sync (manifest
 # client_keys, ADR 0147): only a set without a private member is copied, into
 # a temporary file moved in place, never through a link; readable by the core,
 # writable by nobody else (the sync refuses a file others may change).
@@ -64,7 +64,7 @@ write_client_jwks() { # source target
         echo "pki-init: $1 is no public JWK set; nothing is written" >&2
         return 1
     fi
-    tmp=$(mktemp "$dir/.flow-console.jwks.json.XXXXXX") || return 1
+    tmp=$(mktemp "$dir/.$(basename "$2").XXXXXX") || return 1
     if ! cat "$1" > "$tmp" || ! chmod 0644 "$tmp"; then
         rm -f "$tmp"
         return 1
@@ -196,10 +196,13 @@ cp "$PKI/api/api-ca.pem" "$PKI/relay/api-ca.pem"
 chown -R 10001:10001 "$PKI/relay"
 chmod 0500 "$PKI/relay"
 chmod 0444 "$PKI/relay/api-ca.pem"
-# The public key of flow-console for the core's realm sync; a refusal leaves
-# the console without a registered key, Flow itself starts.
+# The public keys of flow-console (flow-api) and flow-engine (flow-control)
+# for the core's realm sync; a refusal leaves that client without a registered
+# key (no sign-in to the console, or no delegation and no run as a person),
+# Flow itself starts.
 if [ -d /client-keys ]; then
     write_client_jwks "$PKI/api/flow-console-jwks.json" /client-keys/flow-console.jwks.json || echo "pki-init: the public key of flow-console is not handed over" >&2
+    write_client_jwks "$PKI/keys/idp-client-jwks.json" /client-keys/flow-engine.jwks.json || echo "pki-init: the public key of flow-engine is not handed over" >&2
 fi
 rm -f "$PKI/control/api.pem" "$PKI/control/api.key" "$PKI/control/api-ca.pem"
 for key in proof.key context.pem idp-client.pem artifact.key governance.pem pseudonym.key \

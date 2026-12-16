@@ -24,6 +24,15 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
+- **Delegations work in the platform.** `client_keys` declares the public key
+  of `flow-engine` too (`keys/flow-engine.jwks.json`, written by
+  flow-pki-init), and the realm sync registers it. Up to 0.1.0 the realm held
+  no key for this client, Keycloak refused it with 401, nobody could grant
+  the delegation and no workflow ran as a person. **After `papaia-ctl addon
+  upgrade papaia-flow` run `papaia-ctl realm keys apply papaia-flow` once**:
+  the upgrade writes the key file but runs no realm sync. A new installation
+  needs no step, `papaia-ctl addon start` runs it. `papaia-ctl realm sync
+  --check` names a declared client without its key.
 - flow-api starts only with a `PAPAIA_FLOW_BOOTSTRAP_ADMIN` that is a
   Keycloak user id or empty (#20). An install without questions leaves
   `CHANGE_ME` there; 0.1.0 bound it as owner for good. Check the value before
