@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow execution layer: queue, leases, fencing and run transitions on PostgreSQL (AR-03)."
 readme = "README.md"
 requires-python = ">=3.12"

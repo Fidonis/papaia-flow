@@ -197,7 +197,7 @@ from papaia_flow_services.tasks import summary as task_summary
 from papaia_flow_services.versions import Versions, note_and_label, run_key
 
 PREFIX = "/api/v1"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 BODY_MAX_BYTES = 1024 * 1024 + 64 * 1024
 LIST_DEFAULT = 50
 RETRYABLE_STATES = ("failed", "cancelled", "timed_out")

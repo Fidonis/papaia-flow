@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-release"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow lock file, deployment digest, capability list, capability diff and drift detection."
 readme = "README.md"
 requires-python = ">=3.12"

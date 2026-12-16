@@ -6,7 +6,7 @@ per-run identities brokered by Keycloak, role-based access with separation of
 duties, and an open provider contract for triggers and actions that run outside
 the Flow process.
 
-> **Status: 0.1.0, the first release.** Flow runs as an add-on of the papaia
+> **Status: 0.2.0.** Flow runs as an add-on of the papaia
 > platform; the standalone edition ships as an experimental preview. Changes
 > per release are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -49,7 +49,7 @@ The add-on is installed and started by the installer of the papaia core
 (`papaia-ctl addon install papaia-flow`, then `papaia-ctl addon start
 papaia-flow`); no file is edited by hand. The handbook names the questions of
 the installer and the checks after the first start (`doctor`, `smoke`); the
-manifest requires core 1.10.1 or later.
+manifest requires core 1.13.0 or later.
 
 The standalone edition is experimental in this release: it is included for
 evaluation and is not covered by the release acceptance. Its installation,
@@ -58,7 +58,7 @@ backup, restore and upgrade are described in
 handbook.
 
 Every image of both deliveries is pinned by version and digest; the Flow image
-`ghcr.io/fidonis/papaia-flow:0.1.0` is built for amd64 and arm64 and carries
+`ghcr.io/fidonis/papaia-flow:0.2.0` is built for amd64 and arm64 and carries
 `LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES.md` under
 `/usr/share/doc/papaia-flow/`.
 
@@ -76,7 +76,9 @@ particular its upgrade notes.
   and verifies a backup, loads the pinned images and restarts. Section
   [Upgrade](editions/standalone/docs/handbuch.md#upgrade) of the handbook.
 
-0.1.0 is the first release: there is nothing to upgrade from yet.
+From 0.1.0: check the first administrator (`PAPAIA_FLOW_BOOTSTRAP_ADMIN`,
+standalone `FLOW_BOOTSTRAP_ADMIN`) before the upgrade, and run `papaia-ctl
+realm keys apply papaia-flow` once after the upgrade of the add-on.
 
 ## Repository layout
 

@@ -20,6 +20,9 @@ from pathlib import Path
 from typing import Any
 
 EDITION = Path(__file__).resolve().parent.parent
+# The copy carries this version whatever version the delivery has: the tests of
+# the upgrade go from here to a later release made for the test.
+VERSION = "0.1.0"
 DELIVERY = (
     "flowctl",
     "VERSION",
@@ -536,6 +539,14 @@ def make_delivery(tmp_path: Path) -> Delivery:
             shutil.copytree(source, home / name)
         elif source.is_file():
             shutil.copy2(source, home / name)
+    delivered = (home / "VERSION").read_text(encoding="utf-8").strip()
+    (home / "VERSION").write_text(VERSION + "\n", encoding="utf-8")
+    for name in ("docker-compose.yml", ".env.example"):
+        path = home / name
+        text = path.read_text(encoding="utf-8")
+        path.write_text(
+            text.replace(f"papaia-flow:{delivered}@", f"papaia-flow:{VERSION}@"), encoding="utf-8"
+        )
     runtime_dir = tmp_path / "bin"
     runtime_dir.mkdir()
     program = runtime_dir / "docker"

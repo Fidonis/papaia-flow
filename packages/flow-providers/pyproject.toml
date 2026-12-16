@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-providers"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow shipped providers, built on papaia-flow-sdk (part 1.7, AR-51)."
 readme = "README.md"
 requires-python = ">=3.12"

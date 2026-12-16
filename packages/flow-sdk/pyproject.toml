@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-sdk"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow provider SDK: provider side, Flow client, buffer, event ids, compaction, artifacts, template and the conformance tool flow-provider-test (AR-35, AR-60)."
 readme = "README.md"
 requires-python = ">=3.12"
