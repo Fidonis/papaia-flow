@@ -4320,6 +4320,136 @@
     "kind": "text"
   },
   {
+    "key": "console.settings.title",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handler",
+    "text": "If a run fails, start",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerNone",
+    "text": "No workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerHelp",
+    "text": "This workflow learns which run failed at which step and can, for example, notify someone.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.channel",
+    "text": "Release channel of the workflow on failure",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeout",
+    "text": "Time limit of a run",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeoutHelp",
+    "text": "If a run takes longer, it stops. Empty means no limit of its own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.max",
+    "text": "At most at once",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.maxHelp",
+    "text": "How many runs may go at the same time. Empty means no limit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.key",
+    "text": "Counted per",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.keyHelp",
+    "text": "Empty: all runs together. With a value, such as the customer number, the limit holds per value.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict",
+    "text": "One run more",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.queue",
+    "text": "waits until one is done",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.reject",
+    "text": "is refused",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.cancel_oldest",
+    "text": "cancels the oldest",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.apply",
+    "text": "Apply settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.changed",
+    "text": "Settings of the workflow changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.wholeNumber",
+    "text": "Enter a whole number greater than 0.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.title",
+    "text": "Take out of operation",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.help",
+    "text": "The released workflow no longer starts afterwards. Runs already going finish. A new release puts it back into operation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.reason",
+    "text": "Reason",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.action",
+    "text": "Take out of operation",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.confirmTitle",
+    "text": "Take “{name}” out of operation?",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.sentence",
+    "text": "Its triggers no longer start runs. The reason is kept in the audit log.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.done",
+    "text": "The workflow is out of operation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.refused",
+    "text": "That did not work. Is the workflow released and may you change its triggers?",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

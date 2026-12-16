@@ -6,6 +6,7 @@
 
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
+import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
@@ -449,6 +450,7 @@ export function Editor({
     setPaletteOpen(open);
     remember(PALETTE_KEY, open);
   };
+  const spec = (definition.spec ?? {}) as Record<string, unknown>;
   const more = (
     <details className="flow-editor-more">
       <summary className={classes.btn} data-pk-variant="ghost">
@@ -462,6 +464,14 @@ export function Editor({
           accounts={accounts}
           readOnly={readOnly}
           onChoose={(next, who) => commit(next, text(lang, "editor.identityChanged", { who }), null)}
+        />
+        <WorkflowSettings
+          key={JSON.stringify([spec.on_failure, spec.timeout, spec.concurrency])}
+          lang={lang}
+          definition={definition}
+          workflows={workflows}
+          readOnly={readOnly}
+          onApply={(next) => commit(next, text(lang, "settings.changed"), null)}
         />
       </div>
     </details>

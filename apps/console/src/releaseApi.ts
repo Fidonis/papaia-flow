@@ -407,6 +407,15 @@ export async function restore(workflow: string, version: string, csrf: string, f
   return answer.status === 201 && typeof id === "number" ? { kind: "ok", value: id } : refused(answer);
 }
 
+/** Takes a released workflow out of operation (ADR 0054): its triggers stop, runs already started go on. */
+export async function retire(workflow: string, reason: string, csrf: string, fetcher: Fetch = fetch): Promise<Result<true>> {
+  if (!NAME.test(workflow) || reason.trim() === "") {
+    return { kind: "refused", status: 400, code: "" };
+  }
+  const answer = await postJson(`${API}/workflows/${workflow}/retire`, { reason: reason.trim() }, csrf, undefined, fetcher);
+  return answer.status === 200 ? { kind: "ok", value: true } : refused(answer);
+}
+
 /** Line compare of two texts in the browser (versions page): `=`, `-`, `+`. */
 export function compareLines(before: string, after: string): Line[] {
   const a = before.split("\n");

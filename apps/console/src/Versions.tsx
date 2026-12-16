@@ -4,7 +4,7 @@ import { Confirm } from "./Confirm";
 import { text } from "./i18n";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
-import { compareLines, listVersions, restore, restoreAs, versionText, type Line, type Result, type Version } from "./releaseApi";
+import { compareLines, listVersions, restore, restoreAs, retire, versionText, type Line, type Result, type Version } from "./releaseApi";
 
 // The versions of a workflow (FL-06, FLO-07-A3/A4): every version without a
 // time limit, the compare of two versions and the restore of one. A restore
@@ -20,9 +20,10 @@ export interface VersionsProps {
   readonly definition?: (workflow: string, version: string) => Promise<Result<string>>;
   readonly bringBack?: (workflow: string, version: string, csrf: string) => Promise<Result<number>>;
   readonly next?: (workflow: string, version: string) => Promise<Result<string>>;
+  readonly takeOut?: (workflow: string, reason: string, csrf: string) => Promise<Result<true>>;
 }
 
-export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs }: VersionsProps) {
+export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire }: VersionsProps) {
   const [versions, setVersions] = useState<Result<readonly Version[]> | null>(null);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
@@ -32,6 +33,9 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
   const [upcoming, setUpcoming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Result<number> | null>(null);
+  const [reason, setReason] = useState("");
+  const [retiring, setRetiring] = useState(false);
+  const [retired, setRetired] = useState<Result<true> | null>(null);
 
   const load = useCallback(() => {
     void read(workflow).then((answer) => {
@@ -170,6 +174,62 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
         </form>
       )}
       {lines !== null && <Compare lang={lang} lines={lines} cut={false} />}
+      <section className="flow-retire" aria-labelledby="flow-retire-title">
+        <h2 id="flow-retire-title" className={classes.h3}>
+          {text(lang, "retire.title")}
+        </h2>
+        <p>{text(lang, "retire.help")}</p>
+        {retired?.kind === "ok" ? (
+          <Alert tone="success">
+            <Message>{text(lang, "retire.done")}</Message>
+          </Alert>
+        ) : (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (reason.trim() !== "") {
+                setRetiring(true);
+              }
+            }}
+            noValidate
+          >
+            <div className={classes.field}>
+              <label htmlFor="flow-retire-reason">{text(lang, "retire.reason")}</label>
+              <textarea id="flow-retire-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+            {retired?.kind === "refused" && (
+              <Alert tone="error">
+                <Message>{text(lang, "retire.refused")}</Message>
+              </Alert>
+            )}
+            <div className={classes.formActions}>
+              <button type="submit" className={classes.btn} data-pk-variant="secondary" disabled={reason.trim() === ""}>
+                {text(lang, "retire.action")}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+      {retiring && (
+        <Confirm
+          lang={lang}
+          action="workflow.retire"
+          title={text(lang, "retire.confirmTitle", { name: workflow })}
+          confirm={text(lang, "retire.action")}
+          busy={busy}
+          onConfirm={() => {
+            setBusy(true);
+            void takeOut(workflow, reason, csrf).then((answer) => {
+              setBusy(false);
+              setRetiring(false);
+              setRetired(answer);
+            });
+          }}
+          onCancel={() => setRetiring(false)}
+        >
+          <p>{text(lang, "retire.sentence")}</p>
+        </Confirm>
+      )}
       {asking !== null && (
         <Confirm
           lang={lang}

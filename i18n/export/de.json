@@ -4320,6 +4320,136 @@
     "kind": "text"
   },
   {
+    "key": "console.settings.title",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handler",
+    "text": "Wenn ein Lauf scheitert, starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerNone",
+    "text": "Keinen Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerHelp",
+    "text": "Dieser Ablauf erfährt, welcher Lauf an welchem Schritt gescheitert ist, und kann zum Beispiel jemanden benachrichtigen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.channel",
+    "text": "Freigabekanal des Ablaufs bei Fehlern",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeout",
+    "text": "Zeitlimit eines Laufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeoutHelp",
+    "text": "Dauert ein Lauf länger, bricht er ab. Leer heißt: kein eigenes Limit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.max",
+    "text": "Gleichzeitig höchstens",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.maxHelp",
+    "text": "Wie viele Läufe zugleich laufen dürfen. Leer heißt: keine Grenze.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.key",
+    "text": "Gezählt je",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.keyHelp",
+    "text": "Leer: alle Läufe zusammen. Mit einem Wert, etwa der Kundennummer, gilt die Grenze je Wert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict",
+    "text": "Ein Lauf mehr",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.queue",
+    "text": "wartet, bis einer fertig ist",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.reject",
+    "text": "wird abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.cancel_oldest",
+    "text": "bricht den ältesten ab",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.apply",
+    "text": "Einstellungen übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.changed",
+    "text": "Einstellungen des Ablaufs geändert",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.wholeNumber",
+    "text": "Geben Sie eine ganze Zahl größer als 0 an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.title",
+    "text": "Außer Betrieb nehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.help",
+    "text": "Der freigegebene Ablauf startet danach nicht mehr. Läufe, die schon laufen, gehen zu Ende. Eine neue Freigabe nimmt ihn wieder in Betrieb.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.reason",
+    "text": "Grund",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.action",
+    "text": "Außer Betrieb nehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.confirmTitle",
+    "text": "„{name}“ außer Betrieb nehmen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.sentence",
+    "text": "Seine Auslöser starten keine Läufe mehr. Der Grund steht im Audit-Log.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.done",
+    "text": "Der Ablauf ist außer Betrieb.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.refused",
+    "text": "Das hat nicht geklappt. Ist der Ablauf freigegeben und dürfen Sie seine Auslöser ändern?",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
