@@ -58,6 +58,10 @@ async def _chain(pool: Any) -> list[dict[str, Any]]:
     return [json.loads(r["body"]) for r in rows]
 
 
+async def _entries(pool: Any, action: str) -> list[dict[str, Any]]:
+    return [e for e in await _chain(pool) if e["action"] == action]
+
+
 def test_a_deletion_after_the_backup_stays_deleted_after_the_restore(
     dsn: str,  # noqa: F811
     journal: dict[str, str],
@@ -445,6 +449,7 @@ def test_a_damaged_local_copy_keeps_flow_down_and_names_the_way_out(
             copy.journal.write_text(
                 ("{broken}" if keep is None else lines[keep]) + "\n", encoding="utf-8"
             )
+            damaged = copy.journal.read_bytes()
             await r.env.pool.execute("DELETE FROM flow_api.erasure_applied")
             with pytest.raises(stack_restore.ActionError) as caught:
                 await _replay(r.env, journal, copy)
@@ -453,7 +458,12 @@ def test_a_damaged_local_copy_keeps_flow_down_and_names_the_way_out(
             assert await erasure_journal.applied_seq(r.env.pool) == 0
 
             key = ErasureKey.from_file(Path(journal[erasure_journal.KEY_ENV]))
-            assert copy.set_aside(key, 0) is not None
+            kept = await stack_restore.set_aside(r.env.pool, copy, key)
+            assert kept is not None
+            assert (tmp_path / "local" / kept).read_bytes() == damaged
+            (entry,) = await _entries(r.env.pool, "restore.journal_set_aside")
+            assert (entry["object_kind"], entry["object"]) == ("erasure_journal", kept)
+            assert entry["detail"] == {"module": "papaia-flow", "applied_seq": 0}
             done = await _replay(r.env, journal, copy)
             detail = done.row["detail"]
             assert isinstance(detail, dict)
@@ -463,7 +473,33 @@ def test_a_damaged_local_copy_keeps_flow_down_and_names_the_way_out(
 
 
 @pytest.mark.parametrize("source", ["target", "local"])
-def test_a_delegation_revoked_after_the_backup_stays_revoked_and_a_valid_one_continues(
+def test_no_entry_says_that_a_copy_was_set_aside_when_it_was_not(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    copy = LocalCopy(tmp_path / "local")
+    key = ErasureKey.from_file(Path(journal[erasure_journal.KEY_ENV]))
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            # Without a copy there is nothing to do and nothing to tell.
+            assert await stack_restore.set_aside(r.env.pool, copy, key) is None
+            await _journaled(r.env.pool, journal, 1)
+
+            def full(*_: object) -> None:
+                raise OSError("no space left on device")
+
+            monkeypatch.setattr(LocalCopy, "set_aside", full)
+            with pytest.raises(OSError, match="no space"):
+                await stack_restore.set_aside(r.env.pool, copy, key)
+            assert await _entries(r.env.pool, "restore.journal_set_aside") == []
+
+    run(body())
+
+
+def test_a_delegation_revoked_after_the_backup_stays_revoked_and_a_valid_one_continues(  # noqa: PLR0915
     dsn: str,  # noqa: F811
     journal: dict[str, str],
     tmp_path: Path,

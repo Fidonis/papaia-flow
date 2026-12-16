@@ -959,6 +959,9 @@ papaia-ctl addon run papaia-flow journal-set-aside
 papaia-ctl addon start papaia-flow
 ```
 
+The audit of the platform records it as `restore.journal_set_aside` with the
+new name of the file.
+
 Turn the profile `lifecycle` on to keep the journal outside this host. It then
 survives the loss of the host too.
 

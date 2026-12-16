@@ -391,6 +391,29 @@ def local_copy_of(env: Mapping[str, str]) -> erasure_copy.LocalCopy | None:
     return erasure_copy.LocalCopy(Path(directory)) if alone and directory else None
 
 
+async def set_aside(
+    pool: asyncpg.Pool, copy: erasure_copy.LocalCopy, key: ErasureKey
+) -> str | None:
+    """Put a damaged local copy aside; None without a copy. The copy is the proof
+    of deletions, so the entry names the file and the ``seq`` applied last. The
+    entry is written first and counts only once the file has its new name."""
+    name = copy.aside_name()
+    if name is None:
+        return None
+    applied = await erasure_journal.applied_seq(pool)
+    async with pool.acquire() as con, con.transaction():
+        await governance.append(
+            con,
+            "restore.journal_set_aside",
+            object_kind="erasure_journal",
+            object_id=name,
+            actor=ACTOR,
+            detail={"module": erasure_journal.MODULE, "applied_seq": applied},
+        )
+        copy.set_aside(key, applied, name)
+    return name
+
+
 async def run_action(
     action: str, env: Mapping[str, str]
 ) -> dict[str, Any]:  # pragma: no cover - needs the stack
@@ -418,9 +441,10 @@ async def run_action(
         layer = PgExecutionLayer(pool, epoch)
         platform_audit.attach(layer)
         if action == SET_ASIDE:
-            kept = erasure_copy.LocalCopy(Path(env[erasure_journal.LOCAL_ENV])).set_aside(
+            kept = await set_aside(
+                pool,
+                erasure_copy.LocalCopy(Path(env[erasure_journal.LOCAL_ENV])),
                 ErasureKey.from_file(Path(env[erasure_journal.KEY_ENV])),
-                await erasure_journal.applied_seq(pool),
             )
             return {"kept_as": kept}
         if action == ERASURE_REPLAY and trigger is not None:

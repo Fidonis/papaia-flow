@@ -144,14 +144,16 @@ class LocalCopy:
         """The replay reported the state; the next one looks at the copy again."""
         self._lost.unlink(missing_ok=True)
 
-    def set_aside(self, key: ErasureKey, applied: int) -> str | None:
-        """Keep a copy that cannot be read under another name and go on after
-        ``applied``; None without a copy. Nothing is deleted."""
+    def aside_name(self) -> str | None:
+        """The name :meth:`set_aside` gives the copy; None without a copy."""
         if not self.journal.exists():
             return None
         stamp = datetime.now(tz=UTC).strftime("%Y%m%dT%H%M%SZ")
-        name = f"{self.journal.name}.set-aside-{stamp}"
+        return f"{self.journal.name}.set-aside-{stamp}"
+
+    def set_aside(self, key: ErasureKey, applied: int, name: str) -> None:
+        """Keep a copy that cannot be read as ``name`` and go on after
+        ``applied``. Nothing is deleted."""
         _write(self._lost, f"{CopyState.MISSING.value}\n".encode("ascii"))
         self.journal.rename(self.directory / name)
         self.fill(CopyState.MISSING, key, 0, applied)
-        return name

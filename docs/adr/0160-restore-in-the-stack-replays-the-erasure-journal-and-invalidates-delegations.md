@@ -202,7 +202,10 @@ the lines that were left out.
    journal service sets when it starts.
 5. **A damaged copy or a gap stays a fault.** The operator brings back an intact
    copy or runs the action `journal-set-aside`, which keeps the file under
-   another name; the next replay reports `missing`.
+   another name; the next replay reports `missing`. The copy is the proof of
+   deletions, so the chain and the audit of the platform get an entry
+   (`restore.journal_set_aside`) with the new file name; the one in the chain
+   also holds the applied `seq`.
 6. **`recover-snapshot`** of the core starts the actions too; Flow refused it.
    Database and copy come back equally old there, so `complete` says nothing
    about deletions after the snapshot.

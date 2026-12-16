@@ -125,8 +125,9 @@ def test_a_damaged_copy_is_set_aside_and_nothing_is_deleted(tmp_path: Path) -> N
     copy.start()
     damaged = b"{broken}\n" + copy.journal.read_bytes()
     copy.journal.write_bytes(damaged)
-    name = copy.set_aside(KEY, 2)
+    name = copy.aside_name()
     assert name is not None
+    copy.set_aside(KEY, 2, name)
     assert (tmp_path / name).read_bytes() == damaged
     assert _look(tmp_path, 2)[0] is CopyState.MISSING
     copy.settled()
@@ -135,5 +136,5 @@ def test_a_damaged_copy_is_set_aside_and_nothing_is_deleted(tmp_path: Path) -> N
 
 
 def test_without_a_copy_there_is_nothing_to_set_aside(tmp_path: Path) -> None:
-    assert LocalCopy(tmp_path).set_aside(KEY, 2) is None
+    assert LocalCopy(tmp_path).aside_name() is None
     assert list(tmp_path.iterdir()) == []

@@ -260,6 +260,22 @@ def test_the_rows_of_the_actions_are_rows_of_the_platform(action: str) -> None:
     validate_event({**row, "source_seq": 1})
 
 
+def test_the_row_of_a_copy_set_aside_names_the_file() -> None:
+    name = "papaia-flow.jsonl.set-aside-20261216T120000Z"
+    with platform_audit.request(correlation_id=CID):
+        row = platform_audit.submission(
+            "restore.journal_set_aside",
+            object_kind="erasure_journal",
+            object_id=name,
+            actor=stack_restore.ACTOR,
+            writer="papaia-flow/lifecycle",
+        )
+    assert (row["event"], row["operation"]) == ("operation", "restore.journal_set_aside")
+    assert row["object_ref"] == {"type": "erasure_journal", "id": name}
+    assert (row["effect"], row["result"]) == ("write", "allowed")
+    validate_event({**row, "source_seq": 1})
+
+
 def test_a_delegation_reference_is_its_id() -> None:
     ident = uuid.uuid4()
     assert erasure_journal.delegation_ref(ident) == f"delegation:{ident}"
