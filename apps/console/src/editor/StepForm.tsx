@@ -139,6 +139,8 @@ function shown(field: Field, stored: unknown): boolean {
       return typeof stored === "string" && DURATION.test(stored);
     case "studio_app":
       return studioApp(stored) !== null;
+    case "json":
+      return true;
   }
 }
 
@@ -180,6 +182,9 @@ function initial(fields: readonly Field[], values: Readonly<Record<string, unkno
         break;
       case "studio_app":
         out[key] = studioApp(value) ?? "";
+        break;
+      case "json":
+        out[key] = value === undefined ? "" : JSON.stringify(value, null, 2);
         break;
       case "duration": {
         const [, amount = "", unit = "h"] = typeof value === "string" ? (DURATION.exec(value) ?? []) : [];
@@ -236,8 +241,19 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
       return parsePairs(raw) === null ? text(lang, "editor.pairsInvalid") : null;
     case "duration":
       return DURATION.test(`${raw.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`) ? null : text(lang, "editor.durationInvalid");
+    case "json":
+      return parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
     default:
       return null;
+  }
+}
+
+/** A value written as JSON; undefined when it is not JSON. */
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
   }
 }
 
@@ -267,6 +283,8 @@ function valueOf(field: Field, draft: Draft, stored: unknown): Value {
       return typed.trim() === "" ? "" : `${typed.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`;
     case "studio_app":
       return typed === "" ? "" : { app_ref: typed };
+    case "json":
+      return typed.trim() === "" ? "" : ((parseJson(typed) ?? "") as Value);
     default:
       return typed;
   }
@@ -546,6 +564,10 @@ export function StepForm(props: StepFormProps): ReactElement {
       );
     } else if (field.kind === "reference" || picked) {
       control = <input {...common} type="text" readOnly value={typed === "" ? "" : (source?.label ?? typed)} placeholder={text(lang, "editor.picker.empty")} />;
+    } else if (field.kind === "json") {
+      control = (
+        <textarea {...common} className="flow-editor-json" rows={6} maxLength={20000} spellCheck={false} value={typed} onChange={(e) => set(field.name, e.target.value)} />
+      );
     } else if (field.kind === "pairs") {
       control = <textarea {...common} rows={4} maxLength={4000} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
     } else if (field.kind === "principals") {

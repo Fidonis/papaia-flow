@@ -16,7 +16,13 @@ Fields a person cannot type as plain values carry a widget for the console:
 * ``pairs``: named values, one name and one value per row;
 * ``duration``: a number with a unit (``5m``, ``2h``, ``3d``, ``8bd``);
 * ``reference``: a value taken from the trigger or an earlier step with the
-  value picker.
+  value picker;
+* ``json``: a nested value written as JSON (schemas, test cases, escalation
+  stages), checked by the console before it is applied.
+
+:data:`EXPERT_FIELDS` adds the remaining fields of each step, so every field
+the engine reads on a step can be set; they are optional and the console
+shows them under the expert settings.
 
 Nested step lists (``steps``, branches, cases) are the canvas's and have no
 field here.
@@ -244,7 +250,6 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 "string",
             )
         },
-        ("duration",),
     ),
     "wait_signal": _form(
         {
@@ -679,6 +684,230 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
         }
     ),
 }
+
+
+def _json(texts: Text, kind: str = "") -> dict[str, Any]:
+    return _widget("json", texts, kind)
+
+
+# The fields not asked for in the standard view, by step: optional, shown under
+# the expert settings. The definition schema checks each value on the server.
+EXPERT_FIELDS: dict[str, dict[str, dict[str, Any]]] = {
+    "block": {
+        "of": _text(
+            (
+                "Im Namen des Schritts",
+                "On behalf of the step",
+                "Bei „Person, die freigegeben hat“: die Freigabe, deren Person gemeint ist.",
+                "With “approver”: the approval whose person is meant.",
+            ),
+            pattern=r"^[a-z][a-z0-9_-]{0,62}$",
+        )
+    },
+    "wait": {
+        "until": _widget(
+            "reference",
+            (
+                "Bis zum Zeitpunkt",
+                "Until the time",
+                "Statt einer Dauer: der Zeitpunkt, bis zu dem der Ablauf wartet.",
+                "Instead of a duration: the time the workflow waits for.",
+            ),
+            "string",
+        )
+    },
+    "wait_signal": {
+        "signals": {
+            "type": "array",
+            "items": {"type": "string", "pattern": r"^[a-z][a-z0-9_-]{0,62}$"},
+            **_texts(
+                (
+                    "Eines von mehreren Signalen",
+                    "One of several signals",
+                    "Statt eines Signals: 2 bis 16 Namen mit Komma; das erste gewinnt.",
+                    "Instead of one signal: two to 16 names, separated by commas; the first wins.",
+                )
+            ),
+        }
+    },
+    "subflow": {
+        "input": _widget(
+            "pairs",
+            (
+                "Eingaben",
+                "Inputs",
+                "Je Zeile ein Name und sein Wert, die der Unterablauf als Daten erhält.",
+                "One name and its value per row that the subflow gets as its data.",
+            ),
+            "object",
+        ),
+        "digest": _text(
+            (
+                "Feste Fassung",
+                "Fixed version",
+                "Prüfsumme einer freigegebenen Fassung; leer heißt: die aktuelle des Kanals.",
+                "Checksum of a released version; empty means the channel's current one.",
+            ),
+            pattern=r"^sha256:[0-9a-f]{64}$",
+        ),
+    },
+    "validate": {
+        "rules": {
+            "type": "array",
+            "items": {"type": "string"},
+            **_texts(
+                (
+                    "Zusätzliche Bedingungen",
+                    "Further conditions",
+                    "Ausdrücke, die alle zutreffen müssen, durch Komma getrennt.",
+                    "Expressions that must all hold, separated by commas.",
+                )
+            ),
+        },
+        "review": _json(
+            (
+                "Prüfung durch Personen",
+                "Review by persons",
+                "Wer bei einer Abweichung entscheidet, bis wann und mit welcher Eskalation.",
+                "Who decides on a mismatch, by when and with which escalation.",
+            ),
+            "object",
+        ),
+    },
+    "transform": {
+        "input": _widget(
+            "reference",
+            (
+                "Ausgangswert",
+                "Starting value",
+                "Der Wert, den das Ergebnis umformt; im Ergebnis heißt er input.",
+                "The value the result reshapes; in the result it is called input.",
+            ),
+            "",
+        )
+    },
+    "mcp": {
+        "input": _widget(
+            "pairs",
+            (
+                "Argumente",
+                "Arguments",
+                "Je Zeile ein Name und sein Wert für das Werkzeug.",
+                "One name and its value per row for the tool.",
+            ),
+            "object",
+        ),
+        "allow": {
+            "type": "array",
+            "items": {"type": "string"},
+            **_texts(
+                (
+                    "Erlaubte Werkzeuge",
+                    "Allowed tools",
+                    "Nur diese Werkzeuge darf der Schritt aufrufen, durch Komma getrennt.",
+                    "The step may call only these tools, separated by commas.",
+                )
+            ),
+        },
+    },
+    "llm": {
+        "input": _widget(
+            "pairs",
+            (
+                "Daten für die Anweisung",
+                "Data for the prompt",
+                "Je Zeile ein Name und sein Wert; die Anweisung liest sie als input.<Name>.",
+                "One name and its value per row; the prompt reads them as input.<name>.",
+            ),
+            "object",
+        ),
+        "output_schema": _json(
+            (
+                "Form der Antwort",
+                "Shape of the answer",
+                "JSON-Schema, dem die Antwort entsprechen muss; sonst scheitert der Schritt.",
+                "JSON schema the answer has to meet; otherwise the step fails.",
+            ),
+            "object",
+        ),
+        "tests": _json(
+            (
+                "Testfälle",
+                "Test cases",
+                "Fälle mit Eingabe und Erwartung vor der Freigabe; Anteil, der bestehen muss.",
+                "Cases with input and expectation before release; share that must pass.",
+            ),
+            "object",
+        ),
+    },
+    "approval": {
+        "form": _json(
+            (
+                "Eigenes Formular",
+                "Own form",
+                "Felder, die die Person beim Entscheiden ausfüllt (JSON-Schema, Startwerte).",
+                "Fields the person fills in when deciding, as a JSON schema with initial values.",
+            ),
+            "object",
+        ),
+        "escalation": _json(
+            (
+                "Eskalation",
+                "Escalation",
+                "Stufen nach einer Zeit: erinnern, Personen hinzunehmen oder neu zuweisen.",
+                "Stages after a time: remind, add persons or reassign.",
+            ),
+            "array",
+        ),
+    },
+    "notify": {
+        "channel": _text(
+            (
+                "Kanal",
+                "Channel",
+                "Ein eingerichteter Zustellweg; leer heißt: der übliche.",
+                "A configured way of delivery; empty means the usual one.",
+            ),
+            pattern=r"^[a-z][a-z0-9_-]{0,62}$",
+        )
+    },
+    "state.set": {
+        "expected": _widget(
+            "reference",
+            (
+                "Nur wenn bisher",
+                "Only if so far",
+                "Der Wert wird nur geschrieben, wenn der gespeicherte noch diesem entspricht.",
+                "The value is written only while the kept one still equals this.",
+            ),
+            "",
+        )
+    },
+    "answer": {
+        "status": _int(
+            (
+                "Statuscode",
+                "Status code",
+                "200, 201, 202, 204, 400, 404, 409 oder 422; leer heißt 200.",
+                "200, 201, 202, 204, 400, 404, 409 or 422; empty means 200.",
+            ),
+            200,
+            422,
+        ),
+        "headers": _widget(
+            "pairs",
+            (
+                "Kopfzeilen",
+                "Headers",
+                "content-language, etag, last-modified oder retry-after, je Zeile Name=Wert.",
+                "content-language, etag, last-modified or retry-after, name=value per row.",
+            ),
+            "object",
+        ),
+    },
+}
+for _name, _extra in EXPERT_FIELDS.items():
+    STEP_FORMS[_name]["properties"].update(_extra)
 
 
 def form_of(kind: str, name: str) -> dict[str, Any]:

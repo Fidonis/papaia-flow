@@ -1428,3 +1428,10 @@
   align-self: flex-start;
   text-align: start;
 }
+
+/* A setting written as JSON. */
+.flow-editor-json {
+  font-size: var(--pk-text-sm);
+  white-space: pre;
+  tab-size: 2;
+}

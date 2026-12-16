@@ -4315,6 +4315,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.jsonInvalid",
+    "text": "Der Text ist kein gültiges JSON. Prüfen Sie Klammern, Anführungszeichen und Kommas.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

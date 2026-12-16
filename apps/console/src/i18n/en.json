@@ -861,5 +861,6 @@
   "expert.keyHelp": "Same key, same effect: a target carries out the action only once with it, for example with the number of the request.",
   "editor.group.source": "From {name}",
   "editor.kindTrigger": "Trigger",
-  "editor.kindAction": "Action"
+  "editor.kindAction": "Action",
+  "editor.jsonInvalid": "The text is not valid JSON. Check brackets, quotation marks and commas."
 }
