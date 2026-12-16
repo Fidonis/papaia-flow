@@ -4500,6 +4500,11 @@
     "kind": "text"
   },
   {
+    "key": "console.payload.tryInEditor",
+    "text": "Im Editor mit diesen Daten testen",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

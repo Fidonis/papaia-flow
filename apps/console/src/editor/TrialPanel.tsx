@@ -153,7 +153,7 @@ function Detail({
           ) : (
             <Values lang={lang} value={step.output} label={text(lang, "trial.output")} />
           )}
-          {onKeep !== undefined && step.state === "succeeded" && step.approval === null && step.fixed !== true && step.output !== null && (
+          {onKeep !== undefined && step.state === "succeeded" && step.approval === null && step.fixed !== true && !step.read && step.output !== null && (
             <KeepButton lang={lang} onKeep={() => onKeep(step.output)} />
           )}
         </section>

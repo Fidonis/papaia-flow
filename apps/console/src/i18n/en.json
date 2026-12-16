@@ -898,5 +898,6 @@
   "trial.fixed": "Kept test data",
   "testData.label": "Test data",
   "testData.help": "Fixed output of this step in a trial run, as JSON. The step is then not called in a trial run. It is part of the draft and visible to reviewers; do not enter real personal data. Empty means none.",
-  "stopped.until": "Stopped after “{step}”."
+  "stopped.until": "Stopped after “{step}”.",
+  "payload.tryInEditor": "Try these data in the editor"
 }

@@ -13,6 +13,7 @@ import { testRun, testRunSample, type Result, type TrialRequest, type TrialSampl
 import { Icon } from "./Icon";
 import type { Definition } from "./structure";
 import { samplesOf, stopsOf } from "./testData";
+import { takeOver } from "../trialHandoff";
 
 const SIGN_IN_AGAIN = "FLOW-TRIAL-SIGN-IN-REQUIRED";
 
@@ -75,7 +76,9 @@ export function fieldLabel(name: string): string {
 
 export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition }: TestLauncherProps): ReactElement {
   const id = useId();
-  const [open, setOpen] = useState(false);
+  // The input of a past run handed over from its run page opens the trial form with it.
+  const [handed] = useState(() => takeOver(workflow));
+  const [open, setOpen] = useState(handed !== null);
   const [example, setExample] = useState<Readonly<Record<string, unknown>> | null>(null);
   const [values, setValues] = useState<Record<string, Value>>({});
   const [asText, setAsText] = useState(false);
@@ -99,7 +102,7 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
         return;
       }
       const base = answer.kind === "ok" ? answer.value.input : {};
-      const start = { ...base, ...(last?.input ?? {}) };
+      const start = handed ?? { ...base, ...(last?.input ?? {}) };
       setExample(start);
       setValues(Object.fromEntries(Object.entries(start).map(([k, v]) => [k, editable(v)])));
       setRaw(JSON.stringify(start, null, 2));

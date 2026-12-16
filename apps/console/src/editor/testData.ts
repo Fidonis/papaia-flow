@@ -4,7 +4,7 @@
 // reviewers see it. A test run sends it as the step's sample; it wins over
 // a live read.
 
-import { findStep, stepIds, updateStep, type Definition } from "./structure";
+import { findStep, nestedLists, stepIds, updateStep, type Definition } from "./structure";
 
 const KEY = "test_output";
 
@@ -47,11 +47,17 @@ export function samplesOf(definition: Definition): Record<string, { output: unkn
   return out;
 }
 
-/** The steps a partial test run may stop after, in the order of the draft. */
+/** The steps a partial test run may stop after, in the order of the draft:
+ * steps that run as one, not a section that holds other steps. */
 export function stopsOf(definition: Definition): { id: string; title: string }[] {
-  return stepIds(definition).map((id) => {
+  const out: { id: string; title: string }[] = [];
+  for (const id of stepIds(definition)) {
     const step = findStep(definition, id)?.step;
-    const title = typeof step?.title === "string" && step.title.trim() !== "" ? step.title : id;
-    return { id, title };
-  });
+    if (step === undefined || nestedLists(step, "").length > 0) {
+      continue;
+    }
+    const title = typeof step.title === "string" && step.title.trim() !== "" ? step.title : id;
+    out.push({ id, title });
+  }
+  return out;
 }

@@ -8,6 +8,7 @@ import { formatDuration } from "./labels";
 import { outcomeState } from "./outcomes";
 import { RunTree } from "./RunTree";
 import { runStateText, StateBadge, who } from "./runState";
+import { handOver } from "./trialHandoff";
 import {
   actRun,
   readDetails,
@@ -128,6 +129,20 @@ function Payload({ lang, run }: { readonly lang: Language; readonly run: Run }) 
       <details>
         <summary>{text(lang, "payload.input")}</summary>
         <pre>{JSON.stringify(run.input, null, 2)}</pre>
+        {run.input !== null && typeof run.input === "object" && !Array.isArray(run.input) && (
+          <p>
+            <a
+              href={`/workflows/${run.workflow}/edit`}
+              onClick={(event) => {
+                if (!handOver(run.workflow, run.input)) {
+                  event.preventDefault();
+                }
+              }}
+            >
+              {text(lang, "payload.tryInEditor")}
+            </a>
+          </p>
+        )}
       </details>
       {run.output !== null && (
         <details>

@@ -5,7 +5,7 @@ import { Editor } from "../../src/editor/Editor";
 import { TestLauncher } from "../../src/editor/TestLauncher";
 import { TrialPanel, trialMarks, type TrialShown } from "../../src/editor/TrialPanel";
 import type { Result, Trial, TrialRequest, TrialSample } from "../../src/releaseApi";
-import { samplesOf, withTestData } from "../../src/editor/testData";
+import { samplesOf, stopsOf, withTestData } from "../../src/editor/testData";
 import type { Definition } from "../../src/editor/structure";
 import { BLOCKS, fiveSteps, withoutUi } from "./fixtures";
 
@@ -208,6 +208,25 @@ describe("test data and partial trial runs (#63)", () => {
     expect(samplesOf(next)).toEqual({ check: { output: { ok: true } } });
     expect(withoutUi(next)).toEqual(withoutUi(fiveSteps()));
     expect(within(panel).getByRole("status").textContent).toBe("Testdaten festgehalten");
+  });
+
+  it("never keeps the output of a live read: it is real data and the draft is seen by reviewers", () => {
+    const live: TrialShown = { ...SHOWN, trial: { ...TRIAL, steps: [{ ...TRIAL.steps[1]!, read: true }], notReached: [] } };
+    render(<TrialPanel lang="de" shown={live} label={(id) => id} inspected="check" onInspect={vi.fn()} replay={null} onReplay={vi.fn()} onClose={vi.fn()} onKeep={vi.fn()} />);
+    expect(screen.getByText("Ausgabe")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Als Testdaten festhalten" })).toBeNull();
+  });
+
+  it("opens the trial form with the input of a past run handed over from its run page", async () => {
+    window.sessionStorage.setItem("flow-trial-input:purchase", JSON.stringify({ item: "Lampe" }));
+    render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={vi.fn(() => Promise.resolve(true))} sample={sample} go={vi.fn()} />);
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    expect(((await within(form).findByRole("textbox", { name: "Item" })) as HTMLInputElement).value).toBe("Lampe");
+    expect(window.sessionStorage.getItem("flow-trial-input:purchase")).toBeNull();
+  });
+
+  it("offers to stop after a step that runs as one, not after a section", () => {
+    expect(stopsOf(fiveSteps()).map((s) => s.id)).toEqual(["check", "lead", "mail", "book", "done"]);
   });
 
   it("names the step a partial trial run stopped after and marks fixed data", () => {

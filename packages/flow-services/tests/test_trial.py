@@ -277,6 +277,15 @@ def test_a_test_run_up_to_a_step_stops_after_it(interpreter: Interpreter) -> Non
     assert result["not_reached"] == ["check", "declined", "file", "done"]
 
 
+def test_a_stop_at_a_step_the_walk_never_reaches_is_not_claimed(
+    interpreter: Interpreter,
+) -> None:
+    result = _walk(interpreter, until="declined")
+    assert result["outcome"] == "succeeded"
+    assert "until" not in result
+    assert "declined" not in [s["step"] for s in result["steps"]]
+
+
 def test_the_step_to_stop_after_is_checked_at_the_boundary() -> None:
     assert trial.request({"until": "fetch"})["until"] == "fetch"
     assert "until" not in trial.request({})

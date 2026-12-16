@@ -323,6 +323,7 @@ class Walk:
     ) -> None:
         self.text = text
         self.until = until
+        self.stopped = False
         self.event: dict[str, Any] = {"id": "test-run", "data": dict(data)}
         if person:
             self.event["started_by"] = person
@@ -428,7 +429,7 @@ class Walk:
     def _stop_at(self, path: str) -> None:
         """A partial test run ends after the step it names."""
         if self.until and _step_id(path) == self.until:
-            self._done = True
+            self._done = self.stopped = True
 
     def read(self, plan: StepPlan, output: Any, shown: Any) -> None:
         """The output of the live read of ``plan``; ``shown`` is what the page sees."""
@@ -451,7 +452,8 @@ class Walk:
             "not_reached": _not_reached(self.data, self.steps)
             if self.outcome != "succeeded"
             else [],
-            **({"until": self.until} if self.until else {}),
+            # Named only when the walk stopped there, not when the step was never reached.
+            **({"until": self.until} if self.stopped else {}),
         }
 
 
