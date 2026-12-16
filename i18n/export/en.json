@@ -4665,6 +4665,71 @@
     "kind": "text"
   },
   {
+    "key": "console.bundle.export",
+    "text": "Download as bundle",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.exportRefused",
+    "text": "The bundle could not be made. A workflow that names persons itself leaves Flow only with an explicit confirmation through the programming interface.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.import",
+    "text": "Import bundle",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importHelp",
+    "text": "A bundle is the signed file of a workflow from a papaia installation. Flow checks signature and content and creates drafts only; nothing starts by itself.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.file",
+    "text": "Bundle file",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importStart",
+    "text": "Import",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedReady",
+    "text": "Imported as a draft, version {version}. Everything it needs is here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedMissing",
+    "text": "Imported as a draft, version {version}. Something is still missing, such as a connection; the draft names it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.untrusted",
+    "text": "The bundle does not come from a trusted source; the draft stays marked.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.unknownSigner",
+    "text": "The bundle is not signed by a trusted source. An administrator can approve the source under administration.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.tooLarge",
+    "text": "The file is larger than 2 MB and no bundle of Flow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.refused",
+    "text": "The bundle was not accepted. Check that it is an unchanged bundle file and that you may create drafts in its folder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.done",
+    "text": "Done",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

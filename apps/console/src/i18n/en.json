@@ -931,5 +931,18 @@
   "settings.savedHelp": "For the figures: how long the work would take by hand. Empty means not given.",
   "editor.previewLive": "With the test data this gives: {value}",
   "editor.previewFails": "Cannot be evaluated with the test data: {message}",
-  "editor.previewFailsAt": "Cannot be evaluated with the test data (line {line}, column {column}): {message}"
+  "editor.previewFailsAt": "Cannot be evaluated with the test data (line {line}, column {column}): {message}",
+  "bundle.export": "Download as bundle",
+  "bundle.exportRefused": "The bundle could not be made. A workflow that names persons itself leaves Flow only with an explicit confirmation through the programming interface.",
+  "bundle.import": "Import bundle",
+  "bundle.importHelp": "A bundle is the signed file of a workflow from a papaia installation. Flow checks signature and content and creates drafts only; nothing starts by itself.",
+  "bundle.file": "Bundle file",
+  "bundle.importStart": "Import",
+  "bundle.importedReady": "Imported as a draft, version {version}. Everything it needs is here.",
+  "bundle.importedMissing": "Imported as a draft, version {version}. Something is still missing, such as a connection; the draft names it.",
+  "bundle.untrusted": "The bundle does not come from a trusted source; the draft stays marked.",
+  "bundle.unknownSigner": "The bundle is not signed by a trusted source. An administrator can approve the source under administration.",
+  "bundle.tooLarge": "The file is larger than 2 MB and no bundle of Flow.",
+  "bundle.refused": "The bundle was not accepted. Check that it is an unchanged bundle file and that you may create drafts in its folder.",
+  "bundle.done": "Done"
 }

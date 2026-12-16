@@ -4665,6 +4665,71 @@
     "kind": "text"
   },
   {
+    "key": "console.bundle.export",
+    "text": "Als Paket herunterladen",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.exportRefused",
+    "text": "Das Paket ließ sich nicht erstellen. Ein Ablauf, der selbst Personen nennt, verlässt Flow nur mit ausdrücklicher Bestätigung über die Programmierschnittstelle.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.import",
+    "text": "Paket importieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importHelp",
+    "text": "Ein Paket ist die signierte Datei eines Ablaufs aus einer papaia-Installation. Flow prüft Signatur und Inhalt und legt nur Entwürfe an; nichts startet von selbst.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.file",
+    "text": "Paketdatei",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importStart",
+    "text": "Importieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedReady",
+    "text": "Importiert als Entwurf, Version {version}. Alles, was er braucht, ist hier vorhanden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedMissing",
+    "text": "Importiert als Entwurf, Version {version}. Es fehlt noch etwas, etwa eine Verbindung; der Entwurf nennt es.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.untrusted",
+    "text": "Das Paket stammt nicht von einer vertrauten Stelle; der Entwurf bleibt markiert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.unknownSigner",
+    "text": "Das Paket ist nicht von einer vertrauten Stelle signiert. Eine Administratorin oder ein Administrator kann die Stelle unter Verwaltung freigeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.tooLarge",
+    "text": "Die Datei ist größer als 2 MB und kein Paket von Flow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.refused",
+    "text": "Das Paket wurde nicht angenommen. Prüfen Sie, ob es eine unveränderte Paketdatei ist und ob Sie im Zielordner Entwürfe anlegen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.done",
+    "text": "Fertig",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

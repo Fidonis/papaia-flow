@@ -233,3 +233,31 @@ describe("tags and kept workflows (#63)", () => {
     expect(titles()).toEqual(["Auftrag B"]);
   });
 });
+
+describe("bundles in the library (#63)", () => {
+  it("downloads the signed bundle of a workflow from its menu", async () => {
+    const take = vi.fn(async () => new Blob(["{}"]));
+    const keep = vi.fn();
+    render(<Library lang="de" csrf="c" read={async () => LISTING} bundles={{ take, bring: vi.fn(), keep }} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Als Paket herunterladen" }))[0]!);
+    await waitFor(() => expect(keep).toHaveBeenCalledWith("x", expect.any(Blob)));
+    expect(take).toHaveBeenCalledWith("x");
+  });
+
+  it("imports a bundle file as drafts and names an unknown signer in plain words", async () => {
+    const bring = vi
+      .fn()
+      .mockResolvedValueOnce({ kind: "refused", code: "FLOW-BUNDLE-UNKNOWN-SIGNER" })
+      .mockResolvedValueOnce({ kind: "ok", workflow: "x", version: "1.0", ready: false, drafts: ["x-copy"], untrusted: false });
+    render(<Library lang="de" csrf="c" read={async () => LISTING} bundles={{ take: vi.fn(), bring, keep: vi.fn() }} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Paket importieren" }));
+    const file = new File(['{"format": 2}'], "x.bundle.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Paketdatei"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Importieren" }));
+    expect(await screen.findByText(/nicht von einer vertrauten Stelle signiert/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Importieren" }));
+    expect(await screen.findByText(/Es fehlt noch etwas/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "x-copy" }).getAttribute("href")).toBe("/workflows/x-copy/edit");
+    expect(bring).toHaveBeenLastCalledWith('{"format": 2}', "c");
+  });
+});

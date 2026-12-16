@@ -931,5 +931,18 @@
   "settings.savedHelp": "Für die Kennzahlen: wie lange die Arbeit von Hand dauern würde. Leer heißt: nicht angegeben.",
   "editor.previewLive": "Ergibt mit den Testdaten: {value}",
   "editor.previewFails": "Lässt sich mit den Testdaten nicht auswerten: {message}",
-  "editor.previewFailsAt": "Lässt sich mit den Testdaten nicht auswerten (Zeile {line}, Spalte {column}): {message}"
+  "editor.previewFailsAt": "Lässt sich mit den Testdaten nicht auswerten (Zeile {line}, Spalte {column}): {message}",
+  "bundle.export": "Als Paket herunterladen",
+  "bundle.exportRefused": "Das Paket ließ sich nicht erstellen. Ein Ablauf, der selbst Personen nennt, verlässt Flow nur mit ausdrücklicher Bestätigung über die Programmierschnittstelle.",
+  "bundle.import": "Paket importieren",
+  "bundle.importHelp": "Ein Paket ist die signierte Datei eines Ablaufs aus einer papaia-Installation. Flow prüft Signatur und Inhalt und legt nur Entwürfe an; nichts startet von selbst.",
+  "bundle.file": "Paketdatei",
+  "bundle.importStart": "Importieren",
+  "bundle.importedReady": "Importiert als Entwurf, Version {version}. Alles, was er braucht, ist hier vorhanden.",
+  "bundle.importedMissing": "Importiert als Entwurf, Version {version}. Es fehlt noch etwas, etwa eine Verbindung; der Entwurf nennt es.",
+  "bundle.untrusted": "Das Paket stammt nicht von einer vertrauten Stelle; der Entwurf bleibt markiert.",
+  "bundle.unknownSigner": "Das Paket ist nicht von einer vertrauten Stelle signiert. Eine Administratorin oder ein Administrator kann die Stelle unter Verwaltung freigeben.",
+  "bundle.tooLarge": "Die Datei ist größer als 2 MB und kein Paket von Flow.",
+  "bundle.refused": "Das Paket wurde nicht angenommen. Prüfen Sie, ob es eine unveränderte Paketdatei ist und ob Sie im Zielordner Entwürfe anlegen dürfen.",
+  "bundle.done": "Fertig"
 }

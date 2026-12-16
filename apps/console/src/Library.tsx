@@ -3,6 +3,7 @@ import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Cluster, Dialog, Empty, Grid, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
 import { folderText, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
+import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
 import { useMedia } from "./media";
 import { SubmitDialog } from "./SubmitDialogLazy";
@@ -45,9 +46,12 @@ export interface LibraryProps {
   readonly send?: (request: ShareRequest, csrf: string) => Promise<Outcome>;
   /** Submission for review (FL-06); flow-api decides. */
   readonly review?: SubmitApi;
+  readonly bundles?: { readonly take: typeof exportBundle; readonly bring: typeof importBundle; readonly keep: typeof save };
 }
 
 const REVIEW = submitApi();
+
+const BUNDLES = { take: exportBundle, bring: importBundle, keep: save };
 
 const EMPTY: Filter = { q: "", status: "", trigger: "", folder: "" };
 
@@ -60,12 +64,13 @@ export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 // further actions of each row in its menu; the title opens the editor and
 // "Neuer Ablauf" (the frame's primary action) the editor on a new draft.
 // Every right is checked by flow-api; the page only shows what the API answers.
-export function Library({ lang, csrf, read = readLibrary, send = share, review = REVIEW }: LibraryProps) {
+export function Library({ lang, csrf, read = readLibrary, send = share, review = REVIEW, bundles = BUNDLES }: LibraryProps) {
   const [filter, setFilter] = useState<Filter>(EMPTY);
   const [draft, setDraft] = useState<Filter>(EMPTY);
   const [listing, setListing] = useState<Listing | null | undefined>(undefined);
   const [favourites, setFavourites] = useState<ReadonlySet<string>>(() => readFavourites());
   const [onlyFavourites, setOnlyFavourites] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [sharing, setSharing] = useState<Item | null>(null);
   const [submitting, setSubmitting] = useState<{ readonly item: Item; readonly definition: string; readonly preview: Preview } | null>(null);
   const [notice, setNotice] = useState<{ readonly tone: "success" | "warning" | "error"; readonly text: string } | null>(null);
@@ -153,6 +158,23 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
           </p>
         )}
       </form>
+      <p>
+        <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setImporting(true)}>
+          {text(lang, "bundle.import")}
+        </button>
+      </p>
+      {importing && (
+        <ImportDialog
+          lang={lang}
+          bring={(file) => bundles.bring(file, csrf)}
+          close={(changed) => {
+            setImporting(false);
+            if (changed) {
+              load();
+            }
+          }}
+        />
+      )}
       {listing === undefined && <Loading lang={lang} />}
       {listing === null && (
         <Alert tone="error">
@@ -169,6 +191,15 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
           favourites={favourites}
           star={(item) => setFavourites((old) => toggleFavourite(old, item.workflow))}
           tag={(tag) => choose({ ...draft, tag })}
+          download={(item) =>
+            void bundles.take(item.workflow).then((file) => {
+              if (file === null) {
+                setNotice({ tone: "error", text: text(lang, "bundle.exportRefused") });
+              } else {
+                bundles.keep(item.workflow, file);
+              }
+            })
+          }
           folder={filter.folder}
           pick={(folder) => {
             setDraft({ ...draft, folder });
@@ -219,13 +250,14 @@ interface ResultsProps {
   readonly favourites: ReadonlySet<string>;
   readonly star: (item: Item) => void;
   readonly tag: (tag: string) => void;
+  readonly download: (item: Item) => void;
   readonly folder: string;
   readonly pick: (folder: string) => void;
   readonly share: (item: Item) => void;
   readonly submit: (item: Item) => void;
 }
 
-function Results({ lang, listing, folder, pick, share: open, submit, favourites, star, tag }: ResultsProps) {
+function Results({ lang, listing, folder, pick, share: open, submit, favourites, star, tag, download }: ResultsProps) {
   const starButton = (item: Item) => (
     <button
       type="button"
@@ -252,7 +284,10 @@ function Results({ lang, listing, folder, pick, share: open, submit, favourites,
   const lastRun = (item: Item) =>
     item.last_run === null ? "–" : new Date(item.last_run.started_at).toLocaleString(lang);
   const menu = (item: Item) => {
-    const items: MenuItem[] = [{ label: text(lang, "share.action"), onSelect: () => open(item) }];
+    const items: MenuItem[] = [
+      { label: text(lang, "share.action"), onSelect: () => open(item) },
+      { label: text(lang, "bundle.export"), onSelect: () => download(item) },
+    ];
     const label = text(lang, item.status === "rejected" ? "submit.again" : "submit.action");
     if (item.may_submit === true) {
       items.push({ label, onSelect: () => submit(item) });
@@ -349,6 +384,69 @@ function Results({ lang, listing, folder, pick, share: open, submit, favourites,
         </div>
       )}
     </div>
+  );
+}
+
+function ImportDialog({ lang, bring, close }: { readonly lang: Language; readonly bring: (file: string) => Promise<Imported>; readonly close: (changed: boolean) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<Imported | null>(null);
+  const start = async (event: FormEvent) => {
+    event.preventDefault();
+    if (file === null) {
+      return;
+    }
+    if (file.size > BUNDLE_MAX_BYTES) {
+      setOutcome({ kind: "refused", code: "too_large" });
+      return;
+    }
+    setBusy(true);
+    setOutcome(await bring(await file.text()));
+    setBusy(false);
+  };
+  return (
+    <Dialog labelledBy="bundle-import-title" onCancel={() => close(outcome?.kind === "ok")}>
+      <h2 id="bundle-import-title">{text(lang, "bundle.import")}</h2>
+      {outcome?.kind === "ok" ? (
+        <>
+          <Alert tone={outcome.ready ? "success" : "warning"}>
+            <Message>{text(lang, outcome.ready ? "bundle.importedReady" : "bundle.importedMissing", { version: outcome.version })}</Message>
+          </Alert>
+          {outcome.untrusted && <p>{text(lang, "bundle.untrusted")}</p>}
+          <ul>
+            {outcome.drafts.map((d) => (
+              <li key={d}>
+                <a href={`/workflows/${encodeURIComponent(d)}/edit`}>{d}</a>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={classes.btn} data-pk-variant="primary" onClick={() => close(true)}>
+            {text(lang, "bundle.done")}
+          </button>
+        </>
+      ) : (
+        <form onSubmit={(e) => void start(e)} noValidate>
+          <p>{text(lang, "bundle.importHelp")}</p>
+          <div className={classes.field}>
+            <label htmlFor="bundle-file">{text(lang, "bundle.file")}</label>
+            <input id="bundle-file" type="file" accept=".json,application/json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </div>
+          {outcome?.kind === "refused" && (
+            <Alert tone="error">
+              <Message>{text(lang, outcome.code === "FLOW-BUNDLE-UNKNOWN-SIGNER" ? "bundle.unknownSigner" : outcome.code === "too_large" ? "bundle.tooLarge" : "bundle.refused")}</Message>
+            </Alert>
+          )}
+          <div className={classes.formActions}>
+            <button type="submit" className={classes.btn} data-pk-variant="primary" disabled={file === null || busy}>
+              {text(lang, "bundle.importStart")}
+            </button>
+            <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => close(false)}>
+              {text(lang, "editor.cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialog>
   );
 }
 
