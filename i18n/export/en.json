@@ -4000,6 +4000,121 @@
     "kind": "text"
   },
   {
+    "key": "console.branch.help",
+    "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.subject",
+    "text": "If",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.comparison",
+    "text": "Comparison",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.value",
+    "text": "Value",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.eq",
+    "text": "equals",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.ne",
+    "text": "does not equal",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.gt",
+    "text": "is greater than",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.lt",
+    "text": "is less than",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.contains",
+    "text": "contains",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.empty",
+    "text": "is empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.filled",
+    "text": "is not empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expression",
+    "text": "Condition as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.incomplete",
+    "text": "Choose a value and say what it is compared with.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expressionInvalid",
+    "text": "The condition stands in ${…}, for example ${steps.lead.output.decision == 'approve'}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asText",
+    "text": "Edit as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asForm",
+    "text": "Put together",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.remove",
+    "text": "Remove case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.removeNote",
+    "text": "Removing the case also removes its {count} steps. Undo brings them back.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.add",
+    "text": "Add a case",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.otherwise",
+    "text": "Lane “Otherwise” for all other cases",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decision",
+    "text": "Decision: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.when",
+    "text": "{subject} {comparison} {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionShort",
+    "text": "Decision",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

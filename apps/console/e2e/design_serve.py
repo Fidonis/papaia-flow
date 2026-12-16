@@ -532,7 +532,7 @@ DRAFT = {
                     "title": "Genehmigt?",
                     "cases": [
                         {
-                            "when": "${steps.freigabe.output.outcome == 'approve'}",
+                            "when": "${steps.freigabe.output.decision == 'approve'}",
                             "steps": [
                                 {
                                     "id": "kalender",
@@ -553,7 +553,7 @@ DRAFT = {
                         }
                     ],
                     "default": [
-                        {"id": "absage", "type": "notify@1", "title": "Absage mitteilen"},
+                        {"id": "absage", "type": "llm@1", "title": "Absage formulieren"},
                     ],
                 },
                 {

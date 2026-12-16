@@ -251,7 +251,32 @@
 .flow-editor-canvas {
   position: absolute;
   inset: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   /* Its box changes at once when the settings take their column. */
+  transition-property: none;
+}
+
+/* The strip of the zoom buttons left of the drawing area. */
+.flow-editor-zoom {
+  position: relative;
+  width: 3.25rem;
+  border-right: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-page);
+}
+
+.flow-editor-canvas .flow-editor-zoom .react-flow__panel {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  margin: var(--pk-space-2);
+}
+
+.flow-editor-flow {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
   transition-property: none;
 }
 
@@ -1330,4 +1355,53 @@
 
 .flow-editor-lane[data-lane="catch"] {
   border-color: color-mix(in srgb, var(--pk-color-error) 45%, var(--pk-color-border));
+}
+
+/* The cases of a branch in its settings. */
+.flow-branch {
+  display: grid;
+  gap: var(--pk-space-3);
+}
+
+.flow-branch-help,
+.flow-branch-note {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-branch-case {
+  display: grid;
+  gap: var(--pk-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  border-radius: var(--pk-radius-box);
+}
+
+.flow-branch-case legend {
+  padding: 0 var(--pk-space-1);
+  font-weight: 600;
+}
+
+.flow-branch-condition {
+  display: grid;
+  gap: var(--pk-space-2);
+}
+
+.flow-branch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+
+.flow-branch > .pk-btn {
+  justify-self: start;
+}
+
+/* The step whose settings are open. */
+.flow-editor-step[data-selected] {
+  outline: 2px solid var(--pk-color-primary);
+  outline-offset: 2px;
 }

@@ -79,6 +79,8 @@ export function useRefit<T extends HTMLElement>(
           requestAnimationFrame(() => {
             if (instance.current !== null && clipped(element)) {
               place(instance.current, element, fit.current);
+              // The step being worked on stays in view after the new fit.
+              requestAnimationFrame(() => show(element, instance.current));
             }
           });
         }
@@ -87,10 +89,14 @@ export function useRefit<T extends HTMLElement>(
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const reveal = useCallback(() => {
-    const element = box.current;
-    const given = instance.current;
-    const marked = element?.querySelector<HTMLElement>("[data-current]") ?? null;
+  const reveal = useCallback(() => show(box.current, instance.current), []);
+  return { box, onInit, reveal };
+}
+
+/** Moves the view, at its scale, so the step marked current or open is inside the box. */
+function show(element: HTMLElement | null, given: ReactFlowInstance | null): void {
+  {
+    const marked = element?.querySelector<HTMLElement>("[data-current], [data-selected]") ?? null;
     const node = marked?.closest<HTMLElement>(".react-flow__node") ?? marked;
     if (element === null || given === null || node === null) {
       return;
@@ -114,8 +120,7 @@ export function useRefit<T extends HTMLElement>(
       const view = given.getViewport();
       void given.setViewport({ x: view.x + dx, y: view.y + dy, zoom: view.zoom });
     }
-  }, []);
-  return { box, onInit, reveal };
+  }
 }
 
 /** True when a node of the canvas lies (partly) outside of its box. */

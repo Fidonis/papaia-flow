@@ -4,6 +4,7 @@
 // saving the draft and checking the rights to its blocks is the server's (FL-04
 // no. 14, FLO-04-A4). While another person edits the draft the editor only shows it.
 
+import { branchDraft } from "./BranchFields";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
@@ -23,6 +24,7 @@ import { Outline } from "./Outline";
 import {
   EditError,
   findStep,
+  stepIds,
   insertPoints,
   insertStep,
   insertTrigger,
@@ -358,6 +360,7 @@ export function Editor({
       setMenu(null);
       setNoting(id);
     },
+    selected: configuring?.id ?? null,
     configure: (id) => {
       setMenu(null);
       setPreviewing(null);
@@ -806,6 +809,18 @@ function Configure(props: {
   const fields = block === undefined ? [] : fieldsOf(block.schema, props.lang);
   // A trigger's own data is not offered for its own settings.
   const timed = block !== undefined && isSchedule(block.type);
+  const isBranch = typeof step.type === "string" && step.type.startsWith("switch@");
+  // A branch also asks for the decision of an approval before it.
+  const decisions = isBranch
+    ? stepIds(props.definition)
+        .map((other) => findStep(props.definition, other)?.step)
+        .filter((other) => other !== undefined && typeof other.type === "string" && other.type.startsWith("approval@"))
+        .map((other) => ({
+          reference: `\${steps.${String(other?.id ?? "")}.output.decision}`,
+          label: text(props.lang, "branch.decision", { step: typeof other?.title === "string" && other.title !== "" ? other.title : String(other?.id ?? "") }),
+          sample: Array.isArray(other?.outcomes) && typeof other.outcomes[0] === "string" ? other.outcomes[0] : "approve",
+        }))
+    : [];
   const sources = triggersOf(props.definition).some((t) => t.id === id) ? [] : sourcesOf(props.definition, props.blocks, props.lang);
   // A step of an action may name a connection; a trigger never does.
   const stored = typeof step.connection === "string" ? step.connection : "";
@@ -820,10 +835,11 @@ function Configure(props: {
       values={settingsOf(step, key)}
       problems={props.problems.filter((p) => p.step === id)}
       focus={props.target.field}
-      sources={sources}
+      sources={[...decisions, ...sources]}
       schedule={timed}
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
-      onApply={(title, values, connection) => {
+      branch={isBranch ? branchDraft(step) : undefined}
+      onApply={(title, values, connection, cases) => {
         const named = updateStep(props.definition, id, (s) => {
           if (title === "") {
             delete s.title;
@@ -835,6 +851,15 @@ function Configure(props: {
               delete s.connection;
             } else {
               s.connection = connection;
+            }
+          }
+          // The cases keep their steps; "Sonst" keeps its steps while it stays.
+          if (cases !== undefined) {
+            s.cases = cases.cases.map((c) => ({ when: c.when, steps: structuredClone(c.steps) }));
+            if (!cases.otherwise) {
+              delete s.default;
+            } else if (!Array.isArray(s.default)) {
+              s.default = [];
             }
           }
         });

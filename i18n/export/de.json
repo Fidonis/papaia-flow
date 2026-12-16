@@ -4000,6 +4000,121 @@
     "kind": "text"
   },
   {
+    "key": "console.branch.help",
+    "text": "Der Ablauf nimmt den ersten Fall, der zutrifft. Trifft keiner zu, geht es im Zweig „Sonst“ weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.subject",
+    "text": "Wenn",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.comparison",
+    "text": "Vergleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.value",
+    "text": "Wert",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.eq",
+    "text": "ist gleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.ne",
+    "text": "ist nicht gleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.gt",
+    "text": "ist größer als",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.lt",
+    "text": "ist kleiner als",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.contains",
+    "text": "enthält",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.empty",
+    "text": "ist leer",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.filled",
+    "text": "ist nicht leer",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expression",
+    "text": "Bedingung als Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.incomplete",
+    "text": "Wählen Sie einen Wert und geben Sie an, womit er verglichen wird.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expressionInvalid",
+    "text": "Die Bedingung steht in ${…}, zum Beispiel ${steps.leitung.output.decision == 'approve'}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asText",
+    "text": "Als Text bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asForm",
+    "text": "Zusammenklicken",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.remove",
+    "text": "Fall {n} entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.removeNote",
+    "text": "Wird der Fall entfernt, gehen auch seine {count} Schritte. Rückgängig holt sie zurück.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.add",
+    "text": "Fall hinzufügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.otherwise",
+    "text": "Zweig „Sonst“ für alle anderen Fälle",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decision",
+    "text": "Entscheidung: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.when",
+    "text": "{subject} {comparison} {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionShort",
+    "text": "Entscheidung",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

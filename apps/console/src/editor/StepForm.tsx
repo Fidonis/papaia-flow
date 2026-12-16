@@ -13,6 +13,7 @@ import { validationMessage } from "../i18n/validation";
 import { preview, takesValues, type Field, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
+import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
 
 const TITLE_MAX = 200;
 const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
@@ -43,7 +44,9 @@ export interface StepFormProps {
   readonly studioApps?: () => Promise<StudioApps>;
   /** Values offered for a text field by its name, e.g. the workflows a subflow may run; others may still be typed. */
   readonly suggestions?: Readonly<Record<string, readonly { readonly value: string; readonly label: string }[]>> | undefined;
-  readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string) => void;
+  /** The block is a branch: its cases are set with the branch form. */
+  readonly branch?: BranchDraft | undefined;
+  readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string, branch?: BranchValue) => void;
   readonly onCancel: () => void;
 }
 
@@ -392,6 +395,7 @@ export function StepForm(props: StepFormProps): ReactElement {
   const [title, setTitle] = useState(props.title);
   const [values, setValues] = useState(() => initial(fields, props.values));
   const [checked, setChecked] = useState(false);
+  const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
   const [picking, setPicking] = useState<string | null>(null);
   const [schedule, setSchedule] = useState<ScheduleAnswers | null>(() =>
     props.schedule ? (fromConfig(props.values) ?? (props.values.cron === undefined ? { repeat: "weekdays", time: "08:00", timezone: defaultZone() } : null)) : null,
@@ -449,7 +453,8 @@ export function StepForm(props: StepFormProps): ReactElement {
   const apply = (event: FormEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (fields.some((f) => local(f) !== null) || scheduleError() !== null) {
+    const cases = branch === undefined ? undefined : branchValue(branch);
+    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null) {
       return;
     }
     const out: Record<string, Value> = {};
@@ -466,7 +471,11 @@ export function StepForm(props: StepFormProps): ReactElement {
     if (props.schedule && schedule !== null) {
       Object.assign(out, toConfig(schedule));
     }
-    props.onApply(title.trim(), out, connection);
+    if (cases === undefined) {
+      props.onApply(title.trim(), out, connection);
+    } else {
+      props.onApply(title.trim(), out, connection, cases);
+    }
   };
 
   const pick = (field: Field, source: Source) => {
@@ -695,7 +704,8 @@ export function StepForm(props: StepFormProps): ReactElement {
           onChange={setSchedule}
         />
       )}
-      {fields.length === 0 && !props.schedule && <p>{text(lang, "editor.noSettings")}</p>}
+      {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
+      {fields.length === 0 && !props.schedule && branch === undefined && <p>{text(lang, "editor.noSettings")}</p>}
       {required.map(render)}
       {optional.length > 0 && (
         <details className="flow-editor-advanced" open={advancedFocus || undefined}>

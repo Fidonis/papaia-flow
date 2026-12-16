@@ -13,6 +13,7 @@ import {
   useMemo,
   useRef,
   type DragEvent,
+  type RefObject,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
@@ -27,6 +28,7 @@ import {
   MiniMap,
   Position,
   ReactFlow,
+  ReactFlowProvider,
   type Edge,
   type EdgeProps,
   type Node,
@@ -35,6 +37,7 @@ import {
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { layout, type LaneName } from "./layout";
+import { readCondition, subjectName } from "./branch";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
 import type { Definition, InsertPoint } from "./structure";
@@ -58,6 +61,8 @@ export interface CanvasActions {
   readonly startNote: (id: string) => void;
   readonly remove: (id: string) => void;
   readonly configure: (id: string) => void;
+  /** The step whose settings are open, kept in view. */
+  readonly selected?: string | null;
   /** Whether the trigger is a built-in form, which has a preview (FLO-10-A1). */
   readonly hasForm: (id: string) => boolean;
   readonly preview: (id: string) => void;
@@ -199,6 +204,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       data-trigger={trigger ? "" : undefined}
       data-trial={mark?.state}
       data-current={mark?.current ? "" : undefined}
+      data-selected={actions.selected === stepId ? "" : undefined}
       data-problem={problems > 0 ? "" : undefined}
       draggable={editable}
       onDragStart={editable ? start : undefined}
@@ -350,8 +356,19 @@ export function EditorActions({ value, children }: { readonly value: CanvasActio
 /** The words of a lane's name. */
 function laneText(lang: Language, name: LaneName): string {
   switch (name.kind) {
-    case "case":
-      return text(lang, "editor.lane.case", { n: String(name.n) });
+    case "case": {
+      // A condition the form can read is named by it: "Entscheidung ist gleich approve".
+      const condition = readCondition(name.when);
+      if (condition === null) {
+        return text(lang, "editor.lane.case", { n: String(name.n) });
+      }
+      const subject = /^steps\.[^.]+\.output\.decision$/.test(condition.subject) ? text(lang, "branch.decisionShort") : subjectName(condition.subject);
+      return text(lang, "editor.lane.when", {
+        subject,
+        comparison: text(lang, `branch.op.${condition.comparison}`),
+        value: condition.value,
+      }).trim();
+    }
     case "branch":
       return text(lang, "editor.lane.branch", { n: String(name.n) });
     default:
@@ -470,16 +487,23 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
   const current =
     nodes.map((n) => (n.data as { stepId?: string }).stepId).find((id) => id !== undefined && actions.trial?.(id)?.current === true) ?? null;
 
+  const selected = actions.selected ?? null;
   useEffect(() => {
-    if (current === null) {
+    if (current === null && selected === null) {
       return undefined;
     }
     const frame = requestAnimationFrame(reveal);
     return () => cancelAnimationFrame(frame);
-  }, [current, reveal]);
+  }, [current, selected, reveal]);
   return (
     <Actions.Provider value={actions}>
-      <section ref={box} className="flow-editor-canvas" aria-label={text(actions.lang, "editor.canvas")}>
+      <ReactFlowProvider>
+      <section className="flow-editor-canvas" aria-label={text(actions.lang, "editor.canvas")}>
+        {/* The zoom buttons have a strip of their own and never lie over a step. */}
+        <div className="flow-editor-zoom">
+          <Controls showInteractive={false} position="bottom-left" aria-label={text(actions.lang, "editor.view")} />
+        </div>
+        <div ref={box as RefObject<HTMLDivElement>} className="flow-editor-flow">
         <ReactFlow
           onInit={onInit}
           nodes={nodes}
@@ -502,12 +526,13 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
           proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
-          <Controls showInteractive={false} position="bottom-left" aria-label={text(actions.lang, "editor.view")} />
           {nodes.filter((n) => n.type !== "frame").length > MAP_FROM && (
             <MiniMap position="top-right" pannable zoomable ariaLabel={text(actions.lang, "editor.map")} nodeBorderRadius={6} />
           )}
         </ReactFlow>
+        </div>
       </section>
+      </ReactFlowProvider>
     </Actions.Provider>
   );
 }
