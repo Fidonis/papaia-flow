@@ -15,6 +15,10 @@ superseded_by: null
 
 # ADR 0151: The review of the own version follows the four-eyes setting
 
+> Amended by ADR 0186 on 2026-12-16: no reason besides the four-eyes setting
+> keeps the author from deciding the own version (no `confidential_write`,
+> no `untrusted_origin`), and the designated slots follow the setting too.
+
 ## Context
 
 ADR 0048 fixed the separation of duties of a release (SE-12): no author in

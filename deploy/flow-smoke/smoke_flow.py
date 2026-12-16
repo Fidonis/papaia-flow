@@ -24,10 +24,12 @@ In the check folder („Prüfordner“), with the workflows of ``--definitions``
 * ``webhook-without-token``: the webhook without a session or token is 401;
 * ``schedule-without-sa``: a schedule without a service account is refused
   at submission with ``FLOW-SCHEDULE-NO-SA``;
-* ``self-approval``: A approving A's own submission (the data owner slot of
-  a version of level H, refused whatever the four-eyes setting says) is
-  refused with ``FLOW-ACCESS-OWN-WORK`` and B rejects it; A deciding the
-  approval task of A's own run is refused (``FLOW-APPROVAL-SELF``);
+* ``self-approval``: A approving A's own submission in the data owner slot
+  of a version of level H is refused, with ``FLOW-ACCESS-OWN-WORK`` while
+  four eyes are on and with ``FLOW-RELEASE-NOT-DESIGNATED`` while they are
+  off (A is no data owner of the check folder; ADR 0186), and B rejects it;
+  A deciding the approval task of A's own run is refused
+  (``FLOW-APPROVAL-SELF``);
 * ``inventory``: persons, workflows and connections count the same before
   the first and after the last checkpoint (``/api/v1/inventory/counts``).
 
@@ -87,6 +89,9 @@ _ENDED = {"succeeded", "failed", "cancelled", "halted"}
 # release and the status of a decision are integers (FLOW-095).
 BAD_RUN_ID = "Webhook 201: Lauf-Kennung / run id"
 BAD_RELEASE_ID = "Freigabe / release: Kennung / id"
+# Refusals of A's decision on A's own level-H version: the own work while four
+# eyes are on, no designation as data owner while they are off (ADR 0186).
+_OWN_REFUSALS = frozenset({"FLOW-ACCESS-OWN-WORK", "FLOW-RELEASE-NOT-DESIGNATED"})
 BAD_DECISION = "Entscheidung / decision: Status"
 
 
@@ -431,7 +436,8 @@ class Smoke:
             raise StepError(BAD_RELEASE_ID)
         status, own = self._decision(self.a, rid, "data_owner", "approve")
         status_b, rejected = self._decision(self.b, rid, "reviewer", "reject")
-        if status != 403 or _code(own) != "FLOW-ACCESS-OWN-WORK":  # noqa: PLR2004
+        # Four eyes on: the own work; off: A holds no designation (ADR 0186).
+        if status != 403 or _code(own) not in _OWN_REFUSALS:  # noqa: PLR2004
             raise StepError(f"Freigabe / release {status} {_code(own)}")
         if status_b != 200:  # noqa: PLR2004
             raise StepError(f"{self.b.user}: {status_b} {_code(rejected)}")
@@ -440,7 +446,7 @@ class Smoke:
         status, answer = self.own_task
         if status != 403 or _code(answer) != "FLOW-APPROVAL-SELF":  # noqa: PLR2004
             raise StepError(f"Freigabeaufgabe / approval task {status} {_code(answer)}")
-        return "FLOW-ACCESS-OWN-WORK, FLOW-APPROVAL-SELF"
+        return f"{_code(own)}, FLOW-APPROVAL-SELF"
 
     # -- the list ---------------------------------------------------------------------
 

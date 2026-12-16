@@ -827,7 +827,7 @@ OPERATIONS: tuple[Op, ...] = (
         "/lookups",
         "propose_lookup",
         "lookups",
-        "Propose a new version of a lookup table; it takes effect after a second person approves",
+        "Propose a new version of a lookup table; it takes effect once approved",
         action=Action.EDIT_DRAFT,
         writes=True,
         body=_obj(
@@ -999,7 +999,7 @@ OPERATIONS: tuple[Op, ...] = (
         "/providers/{name}/decision",
         "decide_provider",
         "providers",
-        "Approve or reject a proposed provider registration (not the registering person)",
+        "Approve or reject a proposed provider registration (four-eyes rule of the platform)",
         action=Action.APPROVE_PROVIDER,
         writes=True,
         body=_obj(["decision", "reason"], decision={"enum": ["approve", "reject"]}, reason=_TEXT),
@@ -1621,7 +1621,7 @@ OPERATIONS += (
         "/breakglass/{activation_id}/confirm",
         "confirm_breakglass",
         "access",
-        "Confirm access to payloads as the second person (SE-27)",
+        "Confirm access to payloads (SE-27); by a second person while four eyes are on",
         # flow-admin or flow-breakglass, never the activating person.
         action=None,
         writes=True,
@@ -1786,7 +1786,7 @@ OPERATIONS += (
         "/bundle-publishers",
         "propose_publisher",
         "workflows",
-        "Propose a publisher key; trusted after a second person accepted it",
+        "Propose a publisher key; trusted once accepted",
         action=Action.REGISTER_PROVIDER,
         writes=True,
         body=_obj(
@@ -1801,7 +1801,7 @@ OPERATIONS += (
         "/bundle-publishers/{key_id}/decision",
         "decide_publisher",
         "workflows",
-        "Accept a proposed publisher key (not the proposer), or reject a key",
+        "Accept a proposed publisher key (four eyes: not the proposer), or reject a key",
         action=Action.APPROVE_PROVIDER,
         writes=True,
         body=_obj(["decision", "reason"], decision={"enum": ["approve", "reject"]}, reason=_TEXT),
@@ -2615,14 +2615,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
     def releases(self) -> Releases:
         return Releases(self.deployments.pool, self.access)
 
-    def _release_target(self, release: dict[str, Any], reviewing: str = "") -> Target:
-        """``reviewing``: the author who reviews the own version; flow-control
-        decides that under the four-eyes setting (ADR 0151), so the own work
-        of this person alone is not refused here."""
+    def _release_target(self, release: dict[str, Any], reviewing: Iterable[str] = ()) -> Target:
+        """``reviewing``: the persons who decide on the release (the caller and
+        the person they act for); flow-control decides their own work under
+        the four-eyes setting (ADR 0151, ADR 0186), so it is not refused
+        here."""
         return workflow_target(
             release["folder"],
             release["environment"],
-            authors=frozenset(authors_of(release) - {reviewing}),
+            authors=frozenset(authors_of(release) - set(reviewing)),
         ).replace(risk_level=release["risk_level"])
 
     async def prepare_only(self, call: Call, text: str) -> Prepared:
@@ -2842,7 +2843,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         return 201, await self.control.send("promote", args, call.command)
 
     async def confirm_promotion(self, call: Call) -> tuple[int, Any]:
-        release = await self._visible_release(call, Action.CONFIRM_PROMOTION)
+        release = await self._visible_release(call, Action.CONFIRM_PROMOTION, review=True)
         if not release.get("promoted_from") or CONFIRM not in release["slots"]:
             raise ApiError("FLOW-API-CONFLICT", "nothing to confirm")
         decision = str(_str(call.body, "decision"))
@@ -2925,16 +2926,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
         self, call: Call, action: Action, *, review: bool = False
     ) -> dict[str, Any]:
         """The release of the path if the caller may ``action`` it. ``review``:
-        the decision of the reviewer slot, whose own-work rule flow-control
-        applies for the caller in their own name (four eyes, ADR 0151)."""
+        a decision on a slot, whose own-work rule flow-control applies under
+        the four-eyes setting (ADR 0151, ADR 0186)."""
         release_id = _int(call.params["release_id"], "release_id")
         assert release_id is not None  # noqa: S101 - path parameter
         release = await self.releases.get(release_id)
         if release is None:
             raise ApiError("FLOW-API-NOT-FOUND")
         acting = call.guard.principal
-        reviewing = acting.person_id if review and not acting.deputy_for else ""
-        target = self._release_target(release, reviewing)
+        target = self._release_target(release, acting.persons() if review else ())
         # A right on the release lets its holder see it (break-glass, SE-27).
         if action is Action.VIEW_WORKFLOW or not call.guard.allows(action, target):
             call.guard.visible(Action.VIEW_WORKFLOW, self._release_target(release))
@@ -3030,7 +3030,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if decision == "reject" and not reason.strip():
             # FL-06: a rejection names its reason (FLO-07-A5).
             raise ApiError("FLOW-API-INVALID-REQUEST", "a rejection needs a reason")
-        release = await self._visible_release(call, Action.APPROVE_RELEASE, review=slot == REVIEWER)
+        release = await self._visible_release(call, Action.APPROVE_RELEASE, review=True)
         acting = call.guard.principal
         args = {
             "release": release["id"],
@@ -3327,6 +3327,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 confirmer=acting.person_id,
                 reason=str(_str(call.body, "reason")),
                 actor=self._actor(call),
+                # As flow-control recorded it; on while nothing is (ADR 0186).
+                four_eyes=await four_eyes.in_force(self.deployments.pool),
             )
         except EmergencyError as exc:
             raise self._emergency_error(exc) from exc
@@ -4089,14 +4091,17 @@ class FlowApi(NotificationApi, DeadLettersApi):
         self, call: Call, release: dict[str, Any], person: str, four_eyes_on: bool
     ) -> list[TaskItem]:
         """The slots of ``release`` the caller may decide. The own version is
-        a task of its author only while four eyes are off and nothing else
-        needs a second person (E-18, ADR 0151); otherwise it is missing."""
+        a task of its author only while four eyes are off (E-18, ADR 0151,
+        ADR 0186); otherwise it is missing."""
         if release["state"] not in {"submitted", "approved", "active"}:
             return []
         acting = call.guard.principal
         authors = authors_of(release)
         own = person in authors and not acting.deputy_for
-        target = self._release_target(release, person if own else "")
+        if four_eyes_on:
+            target = self._release_target(release, (person,) if own else ())
+        else:
+            target = self._release_target(release, acting.persons())
         if not call.guard.allows(Action.APPROVE_RELEASE, target):
             return []
         decisions = await self.releases.decisions(release["id"])
@@ -4120,6 +4125,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 person=person,
                 slot=slot,
                 designated=designated,
+                four_eyes=four_eyes_on,
             )
             if not reason:
                 out.append(release_item(release, slot))

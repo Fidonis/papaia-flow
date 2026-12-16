@@ -1,90 +1,90 @@
-"""Review of the own version under the four-eyes setting (E-18, Ä-54,
-FLO-07-A1/A3, sicherheit §1.4; ADR 0151): the rules without a database."""
+"""Decisions on the own version under the four-eyes setting (E-18, Ä-54,
+FLO-07-A1/A3; ADR 0151, ADR 0186): the rules without a database.
+
+The setting is the one switch: on (also always under ``kritis``) an author
+decides no slot of the own version and a person fills one slot; off, an
+author decides every slot the designation allows and one person may fill
+several. Neither the data class nor the origin of the version keeps a second
+person while the setting is off (ADR 0186)."""
 
 from __future__ import annotations
 
 import pytest
 
 from papaia_flow_release.approval import (
-    CONFIDENTIAL_WRITE,
+    CONFIRM,
     FOUR_EYES,
     REVIEWER,
-    UNTRUSTED_ORIGIN,
+    Decision,
+    refusal,
     second_person,
     self_review,
 )
 
-READ = ("tool:demo/find:read",)
-WRITE = ("tool:demo/add:write",)
+SLOTS = ("reviewer", "data_owner", "dpo")
 
 
-def _needs(
-    *,
-    four_eyes: bool = False,
-    reasons: tuple[str, ...] = (),
-    capabilities: tuple[str, ...] = READ,
-    untrusted: bool = False,
-) -> list[str]:
-    return second_person(
-        four_eyes=four_eyes, risk_reasons=reasons, capabilities=capabilities, untrusted=untrusted
+def test_only_the_four_eyes_setting_needs_a_second_person() -> None:
+    assert second_person(four_eyes=True) == [FOUR_EYES]
+    assert second_person(four_eyes=False) == []
+
+
+@pytest.mark.parametrize("slot", [REVIEWER, "data_owner", "dpo", "works_council", CONFIRM])
+def test_four_eyes_off_lets_the_author_decide_every_slot(slot: str) -> None:
+    assert self_review(slot=slot, deputy="", needs=second_person(four_eyes=False)) == ""
+    # Also as the deputy of the holder of the slot.
+    assert self_review(slot=slot, deputy="P-deputy", needs=[]) == ""
+
+
+def test_four_eyes_on_refuses_the_author_in_every_slot() -> None:
+    needs = second_person(four_eyes=True)
+    # The reviewer slot in the author's own name: the self review (PK-REVIEW-SELF).
+    assert self_review(slot=REVIEWER, deputy="", needs=needs) == "review_self"
+    # The designated slots and a deputy stay the own work (SE-12).
+    for slot in ("data_owner", "dpo", "works_council", CONFIRM):
+        assert self_review(slot=slot, deputy="", needs=needs) == "own_work"
+    assert self_review(slot=REVIEWER, deputy="P-deputy", needs=needs) == "own_work"
+
+
+def _refusal(person: str, slot: str, *, four_eyes: bool, taken: list[Decision]) -> str:
+    return refusal(
+        slots=SLOTS,
+        authors=["P-author"],
+        decisions=taken,
+        person=person,
+        slot=slot,
+        designated=True,
+        four_eyes=four_eyes,
     )
 
 
-def test_four_eyes_on_needs_a_second_person() -> None:
-    assert _needs(four_eyes=True) == [FOUR_EYES]
-    assert _needs(four_eyes=False) == []
+def test_one_person_fills_several_slots_only_with_four_eyes_off() -> None:
+    first = [Decision(REVIEWER, "P-rita", "approve")]
+    assert _refusal("P-rita", "data_owner", four_eyes=True, taken=first) == "same_person"
+    assert _refusal("P-rita", "data_owner", four_eyes=False, taken=first) == ""
 
 
-@pytest.mark.parametrize("four_eyes", [False, True])
-@pytest.mark.parametrize(
-    "data_class", ["confidential", "special", "professional_secret", "missing", "odd"]
-)
-def test_a_confidential_write_needs_a_second_person_whatever_the_setting(
-    four_eyes: bool, data_class: str
-) -> None:
-    reasons = (f"data_class:{data_class}", "effect:write")
-    base = [FOUR_EYES] if four_eyes else []
-    for capabilities in (
-        WRITE,
-        ("tool:demo/mail:send",),
-        ("connection:crm:write",),
-        (*READ, *WRITE),
-    ):
-        got = _needs(four_eyes=four_eyes, reasons=reasons, capabilities=capabilities)
-        assert got == [*base, CONFIDENTIAL_WRITE], capabilities
+def test_the_author_is_the_own_work_only_with_four_eyes_on() -> None:
+    assert _refusal("P-author", REVIEWER, four_eyes=True, taken=[]) == "own_work"
+    assert _refusal("P-author", REVIEWER, four_eyes=False, taken=[]) == ""
 
 
-@pytest.mark.parametrize("data_class", ["employee", "personal", "partner_contact"])
-def test_a_write_below_confidential_does_not(data_class: str) -> None:
-    # The order of the data classes of SE-50, as for links (ADR 0141).
-    assert _needs(reasons=(f"data_class:{data_class}",), capabilities=WRITE) == []
-    # public and internal raise no reason of their own (level G of SE-13).
-    assert _needs(reasons=("run_as:service",), capabilities=WRITE) == []
-
-
-def test_reading_confidential_data_alone_does_not() -> None:
-    reasons = ("data_class:confidential",)
-    assert _needs(reasons=reasons, capabilities=READ) == []
-    assert _needs(reasons=reasons, capabilities=("llm:summary:data", "state:counter")) == []
-
-
-def test_a_draft_of_an_untrusted_bundle_always_needs_a_second_person() -> None:
-    # ADR 0114: never activated by one person alone.
-    assert _needs(untrusted=True) == [UNTRUSTED_ORIGIN]
-    assert _needs(four_eyes=True, untrusted=True) == [FOUR_EYES, UNTRUSTED_ORIGIN]
-
-
-def test_the_author_reviews_the_own_version_only_in_the_reviewer_slot() -> None:
-    assert self_review(slot=REVIEWER, deputy="", needs=[]) == ""
-    # While four eyes are on the refusal is the self review (PK-REVIEW-SELF);
-    # the kit never uses it while the setting is off.
-    for needs in ([FOUR_EYES], [FOUR_EYES, CONFIDENTIAL_WRITE], [FOUR_EYES, UNTRUSTED_ORIGIN]):
-        assert self_review(slot=REVIEWER, deputy="", needs=needs) == "review_self"
-    # Off, a version that still needs a second person is the own work (SE-12).
-    for needs in ([CONFIDENTIAL_WRITE], [UNTRUSTED_ORIGIN]):
-        assert self_review(slot=REVIEWER, deputy="", needs=needs) == "own_work"
-    # The designated slots are never filled by an author (SE-12), whatever the setting.
-    for slot in ("data_owner", "dpo", "works_council", "confirm"):
-        assert self_review(slot=slot, deputy="", needs=[]) == "own_work"
-    # Nobody reviews an author's own version in their name.
-    assert self_review(slot=REVIEWER, deputy="P-deputy", needs=[]) == "own_work"
+def test_the_rules_of_the_slot_hold_whatever_the_setting() -> None:
+    taken = [Decision(REVIEWER, "P-rita", "approve")]
+    for four_eyes in (True, False):
+        assert _refusal("P-ben", REVIEWER, four_eyes=four_eyes, taken=taken) == "slot_taken"
+        assert _refusal("", REVIEWER, four_eyes=four_eyes, taken=[]) == "person_required"
+        assert _refusal("P-ben", "self", four_eyes=four_eyes, taken=[]) == "slot_unknown"
+        # A designated slot needs the designation, also for the author.
+        assert (
+            refusal(
+                slots=SLOTS,
+                authors=[],
+                decisions=[],
+                person="P-ben",
+                slot="data_owner",
+                designated=False,
+                four_eyes=four_eyes,
+            )
+            == "not_designated"
+        )

@@ -53,6 +53,7 @@ from papaia_flow_definition.schema import DATA_CLASSES
 from papaia_flow_release.environment import SERVES, ConnectionBinding, Environment
 from papaia_flow_services import governance, protected_hosts
 from papaia_flow_services.directory import standing
+from papaia_flow_services.four_eyes import person_rule
 from papaia_flow_services.protected_hosts import ProtectedHosts
 from papaia_flow_services.secret_store import RegistryLink, SecretError, registry_link_of
 
@@ -450,9 +451,12 @@ class ConnectionStore:
         approve: bool,
         reason: str,
         may_decide: bool,
+        four_eyes: bool = True,
     ) -> dict[str, Any]:
         """One slot of a version. ``may_decide`` is the role or designation
-        check of the caller for ``slot``, made by the caller of this method."""
+        check of the caller for ``slot``, made by the caller of this method.
+        While ``four_eyes`` is off the creator and a person who decided
+        another slot decide too, flagged ``selbstfreigabe`` (ADR 0186)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 _SELECT + " WHERE name = $1 AND version = $2 FOR UPDATE", name, version
@@ -477,8 +481,10 @@ class ConnectionStore:
                 name,
                 version,
             )
-            if person == row["created_by"] or any(o["person"] == person for o in others):
-                # Four eyes: never the creator, one person per version.
+            earlier = [row["created_by"], *(o["person"] for o in others)]
+            rule = person_rule(four_eyes, earlier=earlier, approver=person)
+            if not rule.allowed:
+                # Four eyes on: never the creator, one person per version.
                 raise _fail("FLOW-CONNECTION-SAME-PERSON", f"{name}@{version}")
             if any(o["slot"] == slot for o in others):
                 raise _fail("FLOW-RELEASE-SLOT-TAKEN", slot)
@@ -517,7 +523,11 @@ class ConnectionStore:
                 object_kind="connection",
                 object_id=f"{name}@{version}",
                 actor=person,
-                detail={"slot": slot, "decision": "approve" if approve else "reject"},
+                detail={
+                    "slot": slot,
+                    "decision": "approve" if approve else "reject",
+                    **rule.detail(),
+                },
             )
         return {
             "name": name,

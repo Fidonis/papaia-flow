@@ -20,8 +20,7 @@ releases anything is the policy of the installation (:func:`reasons`):
 Who releases is the rule of four eyes (:func:`second_person`, E-18): with
 the platform setting ``approvals.four_eyes`` on (always under ``kritis``) a
 second person releases what a first one asked for; with it off one person
-releases alone. A function that writes or sends data from the class
-``confidential`` up needs a second person in either case (sicherheit §1.4).
+releases alone, whatever the data class of a function (ADR 0186).
 
 The policy is checked against the whole declaration every time, so what a
 changed declaration widens is never inherited from an earlier approval;
@@ -43,8 +42,6 @@ SWITCH = "FLOW_LINK_APPROVE_AT_INSTALL"
 CEILING = "FLOW_LINK_INSTALL_MAX_CLASS"
 INTERNAL_HOSTS = "FLOW_LINK_INTERNAL_HOSTS"
 DEFAULT_CEILING = "internal"
-# From this class up a function that writes is released by two persons only.
-CONFIDENTIAL = "confidential"
 FOUR_EYES = "four_eyes"
 _ON = {"1", "true", "yes", "on"}
 _OFF = {"0", "false", "no", "off"}
@@ -54,7 +51,6 @@ _EFFECTS = ("read", "write", "send")
 # letter. Digits only, ``0x…`` and every other form the resolver of the
 # system reads as an address start with a digit and never match.
 _SERVICE = re.compile(r"[a-z][a-z0-9-]{0,62}")
-_BELOW_CONFIDENTIAL = DATA_CLASSES[DATA_CLASSES.index(CONFIDENTIAL) - 1]
 
 
 @dataclass(frozen=True)
@@ -146,14 +142,12 @@ def reasons(declaration: Mapping[str, Any], policy: InstallPolicy) -> list[str]:
 
 def second_person(declaration: Mapping[str, Any], *, four_eyes: bool) -> list[str]:
     """Why a release of ``declaration`` needs a second person (empty: one
-    person may release it alone): the four-eyes setting, and every function
-    that writes or sends data from the class ``confidential`` up, or names
-    no limit, whatever the setting says."""
-    out = [FOUR_EYES] if four_eyes else []
-    for action in declaration.get("actions", []):
-        if writes(action) and _above(action.get("data_class_max"), _BELOW_CONFIDENTIAL):
-            out.append(f"confidential_write:{action['name']}")
-    return out
+    person may release it alone): the four-eyes setting only. The data class
+    of a function no longer keeps a second person while the setting is off
+    (ADR 0186); the ceiling of the release at install still holds it back
+    (:func:`reasons`)."""
+    del declaration  # no function adds a reason of its own
+    return [FOUR_EYES] if four_eyes else []
 
 
 def _address(action: Mapping[str, Any]) -> tuple[Any, ...]:

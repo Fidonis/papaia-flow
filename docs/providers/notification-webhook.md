@@ -163,7 +163,7 @@ mail only; a webhook channel gets each message as its own event.
 
    A receiver that has no such address - a module of the same installation -
    is reached through an **internal target** instead: one whole address
-   (scheme, host, port, path) that a second person approved for exactly this
+   (scheme, host, port, path) that a person approved for exactly this
    channel and that the provider process lists too
    (`FLOW_HTTP_INTERNAL_TARGETS`; ADR 0120). The event then goes to that
    address and nowhere else, with the same envelope and the same signature;

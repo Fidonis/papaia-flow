@@ -1,14 +1,13 @@
 """Change classes (SE-56) and separation of duties on release decisions (SE-12).
 
 A release is the submitted deployment digest together with its risk
-assessment and the approval slots it needs. Each slot is filled by a distinct
-person who is neither the submitter nor an author in the diff, compared on
-``person_id`` (SE-12 b). Any rejection ends the release.
-
-One exception follows the four-eyes setting of the platform (E-18, Ä-54,
-ADR 0151): while it is off, an author may fill the reviewer slot of the own
-version (:func:`self_review`), unless the version still needs a second
-person (:func:`second_person`).
+assessment and the approval slots it needs. While the four-eyes setting of
+the platform is on (E-18, always under ``kritis``), each slot is filled by a
+distinct person who is neither the submitter nor an author in the diff,
+compared on ``person_id`` (SE-12 b). While it is off, an author may fill a
+slot of the own version and one person may fill several slots, each such
+decision flagged ``selbstfreigabe`` (ADR 0151, ADR 0186); the designation of
+a slot is checked either way. Any rejection ends the release.
 """
 
 from __future__ import annotations
@@ -20,7 +19,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from papaia_flow_definition.digest import canonical_json
-from papaia_flow_definition.schema import DATA_CLASSES
 
 NEW = "new"
 BEHAVIOUR = "behaviour"
@@ -87,7 +85,7 @@ def promotion_slots(slots: Iterable[str], level: str, change: str) -> tuple[str,
     return tuple(slots)
 
 
-def refusal(  # noqa: PLR0911 - one reason per rule
+def refusal(  # noqa: PLR0911, PLR0913 - one reason per rule
     *,
     slots: Iterable[str],
     authors: Iterable[str],
@@ -95,19 +93,22 @@ def refusal(  # noqa: PLR0911 - one reason per rule
     person: str,
     slot: str,
     designated: bool,
+    four_eyes: bool = True,
 ) -> str:
-    """Empty when ``person`` may decide ``slot``, else the reason code."""
+    """Empty when ``person`` may decide ``slot``, else the reason code. The
+    person rules (``own_work``, ``same_person``) hold while ``four_eyes`` is
+    on only (ADR 0186)."""
     wanted = list(slots)
     if not person:
         return "person_required"
-    if person in set(authors):
+    if four_eyes and person in set(authors):
         return "own_work"
     if slot not in wanted or slot == "self":
         return "slot_unknown"
     taken = list(decisions)
     if any(d.slot == slot for d in taken):
         return "slot_taken"
-    if any(d.person == person for d in taken):
+    if four_eyes and any(d.person == person for d in taken):
         return "same_person"
     if slot not in ("reviewer", CONFIRM) and not designated:
         return "not_designated"
@@ -117,63 +118,28 @@ def refusal(  # noqa: PLR0911 - one reason per rule
 REVIEWER = "reviewer"
 # Why a review of the own version needs a second person (:func:`second_person`).
 FOUR_EYES = "four_eyes"
-CONFIDENTIAL_WRITE = "confidential_write"
-UNTRUSTED_ORIGIN = "untrusted_origin"
-# From this class up a version that writes or sends is reviewed by a second
-# person whatever the setting says (sicherheit §1.4).
-_CONFIDENTIAL = DATA_CLASSES.index("confidential")
-_WRITING = frozenset({"write", "send"})
 
 
-def _writes(capabilities: Iterable[str]) -> bool:
-    for cap in capabilities:
-        kind, _, rest = str(cap).partition(":")
-        if kind in {"tool", "connection"} and rest.rpartition(":")[2] in _WRITING:
-            return True
-    return False
-
-
-def _confidential(risk_reasons: Iterable[str]) -> bool:
-    """Whether the data class the risk assessment names is ``confidential``
-    or above. ``public`` and ``internal`` raise no reason (level G); a
-    missing or unknown class is above every class."""
-    for reason in risk_reasons:
-        kind, _, value = str(reason).partition(":")
-        if kind == "data_class":
-            return value not in DATA_CLASSES or DATA_CLASSES.index(value) >= _CONFIDENTIAL
-    return False
-
-
-def second_person(
-    *,
-    four_eyes: bool,
-    risk_reasons: Iterable[str],
-    capabilities: Iterable[str],
-    untrusted: bool,
-) -> list[str]:
-    """Why a review of the own version needs a second person (empty: the
-    author may review it): the four-eyes setting, a version that writes or
-    sends data from the class ``confidential`` up (sicherheit §1.4), and a
-    draft of a bundle without a trusted signature (ADR 0114)."""
-    out = [FOUR_EYES] if four_eyes else []
-    if _writes(capabilities) and _confidential(risk_reasons):
-        out.append(CONFIDENTIAL_WRITE)
-    if untrusted:
-        out.append(UNTRUSTED_ORIGIN)
-    return out
+def second_person(*, four_eyes: bool) -> list[str]:
+    """Why a decision on the own version needs a second person (empty: the
+    author may decide it): the four-eyes setting, nothing else. The data
+    class of the version and the origin of its bundle no longer keep a
+    second person while the setting is off (ADR 0186); an unsigned bundle
+    still needs a release before its first activation (ADR 0114)."""
+    return [FOUR_EYES] if four_eyes else []
 
 
 def self_review(*, slot: str, deputy: str, needs: Iterable[str]) -> str:
     """Empty when an author may decide ``slot`` of the own version, else the
-    reason: ``review_self`` while four eyes are on (PK-REVIEW-SELF), else
-    ``own_work``. Only the reviewer slot, only in the author's own name; the
-    designated slots are never filled by an author (SE-12)."""
+    reason: while four eyes are on ``review_self`` for the reviewer slot in
+    the author's own name (PK-REVIEW-SELF) and ``own_work`` for a designated
+    slot or a deputy (SE-12). While four eyes are off an author decides any
+    slot the designation allows (ADR 0186)."""
+    if FOUR_EYES not in list(needs):
+        return ""
     if slot != REVIEWER or deputy:
         return "own_work"
-    reasons = list(needs)
-    if FOUR_EYES in reasons:
-        return "review_self"
-    return "own_work" if reasons else ""
+    return "review_self"
 
 
 def outcome(slots: Iterable[str], decisions: Iterable[Decision], *, express: bool = False) -> str:

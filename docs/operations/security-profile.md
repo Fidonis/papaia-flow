@@ -27,7 +27,7 @@ names every finding at once:
 | `FLOW_DSN` | `sslmode=disable`, `allow` or `prefer` |
 | `FLOW_CONSOLE_URL`, `FLOW_PUBLIC_URL` | set and not `https` (addresses persons receive in a message) |
 | `FLOW_LINK_BRIDGES`, `FLOW_LINK_SERVERS` | an address that is not `https` |
-| `FLOW_LINK_APPROVE_AT_INSTALL` | on: under `kritis` no installation releases a link; four eyes are always on there, a second person releases (ADR 0122, ADR 0141) |
+| `FLOW_LINK_APPROVE_AT_INSTALL` | on: under `kritis` no installation releases a link; four eyes are always on there, a second person releases (ADR 0122, ADR 0141, ADR 0186) |
 | `FLOW_NOTIFY_MAIL_MAX_CLASS` | above `internal`: the text of such a message leaves by mail as a pointer only |
 | `FLOW_NOTIFY_WEBHOOK_MAX_CLASS` | above `internal`: the title of such a message leaves by webhook as the name of the workflow only |
 | `FLOW_HTTP_INTERNAL_TARGETS` | an internal target of a notification channel that is not `https`, or one without the CA of the platform in `FLOW_HTTP_INTERNAL_CA` (ADR 0120); flow-control also refuses to take an `http` target as a proposal |
@@ -55,20 +55,38 @@ The defaults of the add-on pass `kritis` unchanged
 
 ## Four eyes
 
-Flow keeps no four-eyes setting of its own (E-18, ADR 0151). flow-control
-reads `approvals.four_eyes` from the platform catalog
-(`FLOW_PLATFORM_CATALOG`) and records the value in force for flow-api.
+Flow keeps no four-eyes setting of its own (E-18, ADR 0151, ADR 0186).
+flow-control reads `approvals.four_eyes` from the platform catalog
+(`FLOW_PLATFORM_CATALOG`) and records the value in force for flow-api. The
+setting is the one switch for every approval of Flow: no approval needs two
+persons whatever it says.
 
-| Profile | Platform catalog | Review of the own version |
+| Profile | Platform catalog | Approval by the person who asked |
 |---|---|---|
-| `kritis` | any | refused: `FLOW-REVIEW-SELF` (403), the task is missing, also for `flow-admin` |
+| `kritis` | any | refused, also for `flow-admin`: a second person decides |
 | `standard` | `approvals.four_eyes: on`, or no valid state yet | refused as under `kritis` |
-| `standard` | `approvals.four_eyes: off` (the default) | the author with `flow-reviewer` or `flow-admin` decides the reviewer slot; the chain and the platform row flag `selbstfreigabe: true` |
+| `standard` | `approvals.four_eyes: off` (the default) | allowed; the chain and the platform row flag `selbstfreigabe: true` |
 | `standard` | none (stand-alone) | as with `off` |
 
-A version that writes or sends data from the class `confidential` up, and a
-draft of a bundle without a trusted signature, always need a second person
-(`FLOW-ACCESS-OWN-WORK` while the setting is off). The designated slots
-(`data_owner`, `dpo`, `works_council`) are never filled by an author. Run
-approvals never follow the setting: the starter, the initiator and the
-person a run acts as never decide them (`FLOW-APPROVAL-SELF`, ADR 0077).
+"The person who asked" is, per approval:
+
+| Approval | Person | Refusal while on |
+|---|---|---|
+| Release of a version (every slot, also `data_owner`, `dpo`, `works_council`, `service_account`, and the confirmation of a promotion) | the submitter and every author; one person in several slots | `FLOW-REVIEW-SELF` (reviewer slot), `FLOW-ACCESS-OWN-WORK`, `FLOW-RELEASE-SAME-PERSON` |
+| Release of a link of an add-on, resumption of a suspended link | the person who asked, the person who suspended | `FLOW-LINK-SAME-PERSON` |
+| Provider registration | the registering person | `FLOW-PROVIDER-SAME-PERSON` |
+| Publisher key of bundles | the proposer | `FLOW-PUBLISHER-SAME-PERSON` |
+| Connection version (slots `admin`, `data_owner`) | the creator; one person in both slots | `FLOW-CONNECTION-SAME-PERSON` |
+| Lookup table, settings of a workflow | the proposer | `FLOW-LOOKUP-SAME-PERSON`, `FLOW-SETTINGS-SAME-PERSON` |
+| Notification channel | the proposer | `FLOW-NOTIFY-CHANNEL-SAME-PERSON` |
+| Break-glass access to payloads | the activating person | `FLOW-API-EMERGENCY-REFUSED` (`second_person`) |
+
+Neither the data class of a version or a link function nor an unsigned
+bundle keeps a second person while the setting is off. Roles, designations,
+the right to assign a service account, fresh sign-ins, time limits and
+reasons are checked as before. An unsigned bundle and a release that names
+a service account still need a release before the first activation.
+
+Run approvals (`approval@1`) do not follow the setting: the starter, the
+initiator and the person a run acts as never decide them
+(`FLOW-APPROVAL-SELF`, ADR 0077, ADR 0186).

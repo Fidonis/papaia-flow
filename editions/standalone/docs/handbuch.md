@@ -577,7 +577,7 @@ mit. Der Beispielablauf ruft keine Adresse außerhalb der Installation auf.
 | Beispielablauf Webhook → Schritt → Freigabe durch zweite Person → Abschluss | A reicht den Beispielablauf im Prüfordner ein, B prüft ihn, C gibt ihn als Datenverantwortlicher frei, A aktiviert ihn; A erteilt die Vollmacht für die eigenen Abläufe, ruft den Webhook mit der eigenen Anmeldung auf, B entscheidet die Freigabe, der Lauf endet erfolgreich |
 | Webhook ohne Token 401 | der Webhook des Beispielablaufs ohne Anmeldung wird abgelehnt |
 | Zeitplan ohne Dienstkonto abgelehnt | ein Ablauf mit Zeitplan ohne Dienstkonto wird bei der Einreichung abgelehnt (`FLOW-SCHEDULE-NO-SA`) |
-| Selbstfreigabe abgelehnt | A darf die eigene Einreichung nicht freigeben (`FLOW-ACCESS-OWN-WORK`) und die Freigabe im eigenen Lauf nicht entscheiden (`FLOW-APPROVAL-SELF`) |
+| Selbstfreigabe abgelehnt | A darf die eigene Einreichung nicht als Datenverantwortliche freigeben (`FLOW-ACCESS-OWN-WORK` bei eingeschaltetem Vier-Augen-Prinzip, sonst `FLOW-RELEASE-NOT-DESIGNATED`, weil A nicht Datenverantwortliche des Prüfordners ist) und die Freigabe im eigenen Lauf nicht entscheiden (`FLOW-APPROVAL-SELF`) |
 | Prüfkette verifiziert | `flow-doctor --chain` in der Steuerung meldet die Prüfkette und ihre Anker unversehrt |
 | Geheimnisse wie im Vertrag | `flow-doctor --secrets` in der Steuerung findet kein gespeichertes Geheimnis, das der Vertrag seiner Verbindung nicht vorsieht; sonst nennt der Prüfpunkt Verbindung und Name (nie einen Wert) |
 | Bestand unverändert | Personen, Abläufe und Verbindungen zählen vor dem ersten und nach dem letzten fachlichen Prüfpunkt gleich (die Zahlen stehen beim Prüfpunkt) |
@@ -1112,7 +1112,11 @@ Entwurf reicht die Person ein, die ihn bearbeitet:
 4. „Einreichen“ legt die Version zur Prüfung ab. Die Statuszeile im Editor
    lautet dann „Wartet auf Prüfung durch … seit …“. Die prüfende Person
    findet die Version unter „Meine Aufgaben“; die eigene Version prüft
-   niemand selbst, solange das Vier-Augen-Prinzip gilt.
+   niemand selbst, solange das Vier-Augen-Prinzip gilt. Die
+   Einzelinstallation hat keinen Plattformkatalog: Das Vier-Augen-Prinzip
+   gilt dort nur im Profil `kritis`. Sonst gibt eine Person jede Freigabe
+   von Flow auch allein, und die Governance-Kette vermerkt sie als
+   `selbstfreigabe` (ADR 0186).
 5. Nach einer Ablehnung steht über dem Editor „Abgelehnt von … am …“, die
    Aktion heißt „Neu einreichen“.
 

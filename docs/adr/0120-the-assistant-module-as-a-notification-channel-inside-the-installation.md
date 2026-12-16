@@ -16,6 +16,10 @@ superseded_by: null
 
 # ADR 0120: The assistant module as a notification channel inside the installation - an internal target by approval
 
+> Amended by ADR 0186 on 2026-12-16: the person who names the internal
+> target of a channel is a second person while `approvals.four_eyes` is on;
+> while it is off the proposer may name and approve it.
+
 ## Context
 
 ADR 0119 gave notifications the channel kind `webhook`: one signed event per

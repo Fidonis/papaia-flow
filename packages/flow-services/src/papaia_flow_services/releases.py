@@ -6,9 +6,10 @@ duties (:func:`papaia_flow_release.approval.refusal`) and the designation of
 the slot in the same transaction, writes the decision, the evidence row
 (SE-57) and the governance entry (SE-60) and moves the state.
 
-The author's review of the own version follows the four-eyes setting of
-the platform (E-18, ADR 0151): while it is off the author may fill the
-reviewer slot, and the chain flags ``selbstfreigabe: true``.
+Who decides follows the four-eyes setting of the platform (E-18, ADR 0151,
+ADR 0186): while it is off an author may fill a slot of the own version and
+one person may fill several slots; the designation of each slot is checked
+either way, and the chain flags such a decision ``selbstfreigabe: true``.
 """
 
 from __future__ import annotations
@@ -79,14 +80,10 @@ REFUSALS = {
 
 
 def review_needs(release: dict[str, Any], *, four_eyes: bool) -> list[str]:
-    """Why the review of ``release`` by one of its authors needs a second
-    person (empty: it does not)."""
-    return second_person(
-        four_eyes=four_eyes,
-        risk_reasons=release.get("risk_reasons") or [],
-        capabilities=release.get("capabilities") or [],
-        untrusted=bool(release.get("untrusted_origin")),
-    )
+    """Why a decision on ``release`` by one of its authors needs a second
+    person (empty: it does not): the four-eyes setting only (ADR 0186)."""
+    del release  # the version no longer adds a reason of its own
+    return second_person(four_eyes=four_eyes)
 
 
 def checked_reason(reason: str) -> str:
@@ -189,10 +186,13 @@ class Releases:
             return None
         out = _release(row)
         authors = authors_of(out)
-        # A decision by an author is a self-approval ("selbst geprüft", E-18).
+        # A decision by an author, or by a person who decided another slot
+        # too, is a self-approval ("selbst geprüft", E-18, ADR 0186).
+        decisions = await self.decisions(release_id)
+        persons = [d["person"] for d in decisions]
         out["decisions"] = [
-            {**d, "selbstfreigabe": d["person"] in authors}
-            for d in await self.decisions(release_id)
+            {**d, "selbstfreigabe": d["person"] in authors or persons.count(d["person"]) > 1}
+            for d in decisions
         ]
         out.update(explained(await self.definition(release_id), out))
         return out
@@ -496,9 +496,11 @@ class Releases:
         reason: str = "",
         check_owner: bool = False,
     ) -> dict[str, Any]:
-        """``person`` holds the slot; ``deputy`` decides for them (SE-28): the
-        deputy must not be an author nor have decided in another slot, and the
-        holder must not have decided as someone's deputy (ADR 0058).
+        """``person`` holds the slot; ``deputy`` decides for them (SE-28). While
+        four eyes are on the deputy must not be an author nor have decided in
+        another slot, and the holder must not have decided as someone's
+        deputy (ADR 0058); while they are off such a decision is flagged
+        ``selbstfreigabe`` (ADR 0186).
         ``reason`` is kept with the decision and shown to the author
         (FLO-07-A5); the chain records only that one was given."""
         if decision not in {"approve", "reject"}:
@@ -557,11 +559,13 @@ class Releases:
                 person=person,
                 slot=slot,
                 designated=designated,
+                four_eyes=four_eyes,
             )
             if reason:
                 raise ReleaseError(REFUSALS[reason], "" if reason != "review_self" else "four_eyes")
             if decision == "approve":
                 await self._llm_gate(con, release_id)
+            repeated = any(d.person == person for d in taken)
             if deputy or taken:
                 deputies = {
                     d["deputy"]
@@ -571,12 +575,15 @@ class Releases:
                         release_id,
                     )
                 }
-                if deputy and deputy in {*row["authors"], row["submitter"]}:
-                    raise ReleaseError(REFUSALS["own_work"])
-                if (deputy and deputy in {d.person for d in taken} | deputies) or (
+                deputy_own = bool(deputy) and deputy in {*row["authors"], row["submitter"]}
+                twice = (bool(deputy) and deputy in {d.person for d in taken} | deputies) or (
                     person in deputies
-                ):
+                )
+                if four_eyes and deputy_own:
+                    raise ReleaseError(REFUSALS["own_work"])
+                if four_eyes and twice:
                     raise ReleaseError(REFUSALS["same_person"])
+                repeated = repeated or deputy_own or twice
             await con.execute(
                 "INSERT INTO flow_api.release_decisions (release_id, slot, person, decision,"
                 " deputy, reason) VALUES ($1, $2, $3, $4, $5, $6)",
@@ -627,7 +634,7 @@ class Releases:
                     "state": state,
                     "express": bool(row["express"]),
                     "four_eyes": four_eyes,
-                    "selbstfreigabe": own,
+                    "selbstfreigabe": own or repeated,
                     "reason_given": bool(given),
                     **({"deputy_for": person} if deputy else {}),
                 },

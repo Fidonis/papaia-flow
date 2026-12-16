@@ -42,6 +42,23 @@ file mirrors the published releases.
   `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
   `standard`, where the core writes `http`.
 
+### Changed
+
+- Every approval of Flow follows the platform setting `approvals.four_eyes`
+  (Fidonis/papaia#808, ADR 0186). With `off` (the default outside
+  `kritis`) the person who asked approves alone: an author the own version
+  in every slot the designation allows, the registering person a provider,
+  the proposer a publisher key, lookup table, setting or channel, the
+  creator a connection version, the person who suspended a link its
+  resumption, the activating person the break-glass access to payloads; one
+  person may fill several slots of a release or a connection version. Each
+  such approval carries `selbstfreigabe: true` in the chain and the platform
+  row. Neither the data class `confidential` and above nor an unsigned
+  bundle keeps a second person any more. With `on`, and always under
+  `kritis`, the second person stays as before. Run approvals keep their
+  rule. Migrations `0049_approvals_follow_four_eyes.sql` and access
+  `0019_breakglass_confirmation_follows_four_eyes.sql`.
+
 ### Fixed
 
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no

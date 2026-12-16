@@ -2,8 +2,11 @@
 
 Break-glass: the realm role ``flow-breakglass`` grants nothing by itself. A
 person with the role activates it in Flow with a reason for at most four
-hours (P-12); payloads need the confirmation of a second person, never the
-activating one. Each activation enters the governance chain with the
+hours (P-12); payloads need a confirmation with a reason of its own. While
+the four-eyes setting of the platform is on (E-18, always under ``kritis``)
+a second person confirms, never the activating one; while it is off the
+activating person may confirm, and the chain flags ``selbstfreigabe``
+(ADR 0186). Each activation enters the governance chain with the
 recipients of the out-of-band notice (ISB, DPO, works council); the chain is
 exported to the SIEM outside the reach of the Flow administrators (OP-73).
 
@@ -23,6 +26,7 @@ import asyncpg
 
 from papaia_flow_definition.schema import DATA_CLASSES
 from papaia_flow_services import governance
+from papaia_flow_services.four_eyes import person_rule
 
 BREAKGLASS_MAX = dt.timedelta(hours=4)  # P-12
 SUPPORT_MAX = dt.timedelta(minutes=60)  # P-13
@@ -127,10 +131,17 @@ class Emergency:
             )
         return _row(row)
 
-    async def confirm_payload(
-        self, activation: int, *, confirmer: str, reason: str, actor: str
+    async def confirm_payload(  # noqa: PLR0913 - the facts of one confirmation
+        self,
+        activation: int,
+        *,
+        confirmer: str,
+        reason: str,
+        actor: str,
+        four_eyes: bool = True,
     ) -> dict[str, Any]:
-        """The second person confirms the access to payloads (SE-27)."""
+        """Confirm the access to payloads (SE-27): by a second person while
+        ``four_eyes`` is on, else also by the activating person (ADR 0186)."""
         text = _reason(reason)
         if not confirmer:
             raise EmergencyError("person_required")
@@ -142,7 +153,8 @@ class Emergency:
             )
             if row is None:
                 raise EmergencyError("not_active")
-            if row["person"] == confirmer:
+            rule = person_rule(four_eyes, earlier=[row["person"]], approver=confirmer)
+            if not rule.allowed:
                 raise EmergencyError("second_person")
             if row["payload_confirmed_by"] is not None:
                 raise EmergencyError("already_confirmed")
@@ -167,6 +179,7 @@ class Emergency:
                     "person": row["person"],
                     "confirmed_by": confirmer,
                     "notify": list(NOTICE_TO),
+                    **rule.detail(),
                 },
             )
         return _row(out)

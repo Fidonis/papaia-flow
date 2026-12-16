@@ -15,6 +15,10 @@ superseded_by: null
 
 # ADR 0141: Release of catalog entries with four eyes
 
+> Amended by ADR 0186 on 2026-12-16: the exception for functions that write
+> or send data from the class `confidential` up is gone; who releases
+> follows `approvals.four_eyes` only.
+
 ## Context
 
 ADR 0122 lets the administrator who installs an add-on approve its link

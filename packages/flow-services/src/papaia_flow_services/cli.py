@@ -1272,7 +1272,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
             lambda a: {"reason": a.reason},
             writes=True,
         ),
-        "confirm access to payloads as the second person",
+        "confirm access to payloads (a second person while four eyes are on)",
     )
     bc.add_argument("activation_id", type=int)
     bc.add_argument("--reason", required=True)

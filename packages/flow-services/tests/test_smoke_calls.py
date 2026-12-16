@@ -27,6 +27,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import pytest
 from api_support import ApiRig, api_rig, approvals_of, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
 from test_check_data_owner import CHECK_THREE
@@ -169,14 +170,24 @@ def test_the_example_runs_webhook_step_approval_by_the_second_person_completion(
     run(body())
 
 
-def test_a_check_person_never_approves_its_own_submission(dsn: str) -> None:  # noqa: F811
+@pytest.mark.parametrize(
+    ("on", "code"),
+    [(False, "FLOW-RELEASE-NOT-DESIGNATED"), (True, "FLOW-ACCESS-OWN-WORK")],
+)
+def test_a_check_person_never_approves_its_own_submission(
+    dsn: str,  # noqa: F811
+    on: bool,
+    code: str,
+) -> None:
+    """Off (stand-alone, no platform catalog) the check person is no data
+    owner of the check folder; on it is the own work (ADR 0186)."""
+
     async def body() -> None:
         async with api_rig(dsn) as r:
             await _check_rig(r)
-            # Stand-alone: no platform catalog, four eyes off (E-18).
             control = r.api.control
             assert isinstance(control, LocalControl)
-            control.releases.four_eyes = Setting()
+            control.releases.four_eyes = Setting(catalog=lambda: on) if on else Setting()
             submitted = await _submit(r, SELF_APPROVAL)
             assert submitted.status_code == 201, submitted.text  # noqa: PLR2004
             release = submitted.json()
@@ -189,7 +200,7 @@ def test_a_check_person_never_approves_its_own_submission(dsn: str) -> None:  # 
                 headers=_bearer(CHECK_ONE, key=True),
             )
             assert own.status_code == 403, own.text  # noqa: PLR2004
-            assert own.json()["code"] == "FLOW-ACCESS-OWN-WORK"
+            assert own.json()["code"] == code
             rejected = await r.http.post(
                 path,
                 json={"slot": "reviewer", "decision": "reject", "reason": "smoke test"},
