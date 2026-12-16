@@ -40,8 +40,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Werkzeug",
-    "en": "Tool"
+    "de": "Aufruf als Werkzeug",
+    "en": "Call as a tool"
    },
    "type": "mcp@1"
   },
@@ -70,8 +70,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Start durch einen Ablauf",
-    "en": "Start by a workflow"
+    "de": "Fehler eines anderen Ablaufs",
+    "en": "Failure of another workflow"
    },
    "type": "workflow@1"
   },
@@ -85,8 +85,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "webhook",
-    "en": "webhook"
+    "de": "Webhook",
+    "en": "Webhook"
    },
    "type": "webhook@1"
   },
@@ -688,6 +688,13 @@
     "type": "object"
    },
    "kind": "action",
+   "locked": {
+    "code": "FLOW-REL-UNKNOWN-CAPABILITY",
+    "reason": {
+     "de": "Es ist kein MCP-Server angemeldet.",
+     "en": "No MCP server is registered."
+    }
+   },
    "origin": "builtin",
    "settings": "step",
    "title": {
