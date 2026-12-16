@@ -40,8 +40,8 @@
 #
 # Entries below: one submission of 2026-12-16, ending 2026-12-30, after a scan of
 # both platforms with that day's database. It renews the entries of 2026-12-07
-# and 2026-12-15; every entry waits for the countersignature. Re-pinned the same
-# day, each to a newer build with fewer findings:
+# and 2026-12-15; countersigned by the security officer on 2026-12-16. Re-pinned
+# the same day, each to a newer build with fewer findings:
 #
 # - postgres:18.7-trixie: the rebuild of 2026-12-16 fixes zstd, OpenSSL and glibc.
 # - nginx:1.31.11-alpine-slim fixes OpenSSL; BusyBox stays.
@@ -68,7 +68,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2025-61729
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -87,7 +87,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2025-68121
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -106,7 +106,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-111943
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -125,7 +125,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-25679
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -143,7 +143,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-27145
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -162,7 +162,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-32280
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -181,7 +181,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-32281
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -200,7 +200,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-32283
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -219,7 +219,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-33811
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -237,7 +237,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-33814
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -256,7 +256,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-33818
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -275,7 +275,7 @@ vulnerabilities:
       rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-39820
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -294,7 +294,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-39821
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -313,7 +313,7 @@ vulnerabilities:
       rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-39822
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -332,7 +332,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-39836
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -351,7 +351,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-42499
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -369,7 +369,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-42504
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -387,7 +387,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-56853
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -406,7 +406,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-56858
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -425,7 +425,7 @@ vulnerabilities:
       rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-56859
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -443,7 +443,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-56860
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -462,7 +462,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-56862
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -481,7 +481,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-78667
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -500,7 +500,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-78669
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -518,7 +518,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97031
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -537,7 +537,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97044
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -556,7 +556,7 @@ vulnerabilities:
       rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97047
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -575,7 +575,7 @@ vulnerabilities:
       rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97048
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -593,7 +593,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97049
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -612,7 +612,7 @@ vulnerabilities:
       rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97053
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: stdlib
@@ -631,7 +631,7 @@ vulnerabilities:
       fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-150246
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: login.defs
@@ -648,14 +648,14 @@ vulnerabilities:
       rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-150246
     image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
     package: passwd
     statement: *shadow
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-78661
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: golang.org/x/net
@@ -670,7 +670,7 @@ vulnerabilities:
       and delete the entry when upstream rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97044
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: golang.org/x/net
@@ -689,14 +689,14 @@ vulnerabilities:
       the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97044
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: stdlib
     statement: *prom-idna
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97047
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: golang.org/x/net
@@ -713,14 +713,14 @@ vulnerabilities:
       delete the entry when upstream rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97047
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: stdlib
     statement: *prom-proxy
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97048
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: stdlib
@@ -740,7 +740,7 @@ vulnerabilities:
       delete the entry when upstream rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97049
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: stdlib
@@ -758,7 +758,7 @@ vulnerabilities:
       delete the entry when upstream rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-97053
     image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
     package: stdlib
@@ -776,7 +776,7 @@ vulnerabilities:
       upstream rebuilds with the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -793,7 +793,7 @@ vulnerabilities:
       the fix.
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -801,7 +801,7 @@ vulnerabilities:
     statement: *edge-busybox
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -809,4 +809,4 @@ vulnerabilities:
     statement: *edge-busybox
     added: 2026-12-16
     expires: 2026-12-30
-    countersignature: pending
+    countersignature: signed 2026-12-16

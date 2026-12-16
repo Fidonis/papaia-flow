@@ -120,7 +120,8 @@ file mirrors the published releases.
   2026-12-30: the Go standard library in `gosu` and passwd in
   `postgres:18.7-trixie` (33), `prom/prometheus:v3.16.0` (8; 3.17.0 fixes one
   of them) and BusyBox in `nginx:1.31.11-alpine-slim` (3). Each names whether
-  the finding can be reached.
+  the finding can be reached. Countersigned by the security officer on
+  2026-12-16.
 - Images: the runtime stage of the flow image upgrades passwd and login.defs to
   1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
