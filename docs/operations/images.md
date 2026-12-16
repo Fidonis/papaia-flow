@@ -247,10 +247,10 @@ package of one pinned digest:
 ```yaml
 vulnerabilities:
   - id: CVE-2026-12345
-    image: "postgres:18.7@sha256:<digest the deliveries pin>"
+    image: "postgres:18.7-trixie@sha256:<digest the deliveries pin>"
     package: libkrb5-3
     statement: >-
-      Debian ships the fix (1.21.3-5+deb13u2); postgres:18.7 is not rebuilt
+      Debian ships the fix (1.21.3-5+deb13u2); postgres:18.7-trixie is not rebuilt
       with it yet: sha256:<digest> is the current digest of the tag (checked
       2026-11-25, linux/amd64 and linux/arm64). Why the finding is not
       reachable in the delivery. Re-pin and delete the entry when upstream

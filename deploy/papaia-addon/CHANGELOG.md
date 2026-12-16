@@ -23,6 +23,10 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Changed
 
+- `PAPAIA_FLOW_POSTGRES_IMAGE` names `postgres:18.7-trixie` at its rebuild of
+  2026-12-16 with fixes for zstd, OpenSSL and glibc. The PostgreSQL version
+  and the sort order (glibc 2.41) are the same: an existing database volume
+  starts as it is, without a REINDEX or any other step.
 - **Signing secrets of add-on events come from the core** (ADR 0185, core
   1.13.0, contract generation 23). The manifest declares `events.receive`
   with the relay `flow-link-in`; papaia-ctl renders every secret into

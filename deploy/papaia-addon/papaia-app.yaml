@@ -50,7 +50,7 @@ components:
     role: sidecar
     kind: upstream
     image_var: PAPAIA_FLOW_POSTGRES_IMAGE
-    version: "18.7"
+    version: "18.7-trixie"
     # PostgreSQL names no patch level beyond the minor; the catalog rule reads
     # two parts as floating.
     pinned: false

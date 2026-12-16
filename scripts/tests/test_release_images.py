@@ -1318,11 +1318,11 @@ def test_the_package_check_covers_both_platforms_and_runs_in_ci() -> None:
 
 # --- postgres re-pin, countersignature at the release, upstream check (FLOW-121)
 
-# postgres:18.7 as its tag names it now (resolved 2026-11-29): upstream
-# rebuilt only the linux/riscv64 image on 2026-11-26, so the index changed
-# while the images of linux/amd64 and linux/arm64 are those of the earlier
-# pin, which upstream had rebuilt with the Kerberos and zlib fixes.
-POSTGRES = "postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+# postgres:18.7-trixie as its tag names it since the rebuild of 2026-12-16,
+# which fixes zstd, OpenSSL and glibc (the tag 18.7 names the same index).
+POSTGRES = (
+    "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+)
 # The earlier digest, split so that this file does not name it either.
 STALE_POSTGRES = "c69930" + "3802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b"
 POSTGRES_FILES = (
@@ -1332,12 +1332,12 @@ POSTGRES_FILES = (
     "editions/standalone/.env.example",
 )
 # Critical and high findings with a fixed version that the scan of POSTGRES
-# reported on both platforms (make image-scan, 2026-11-29): zstd in Debian and
-# the Go standard library of gosu. No rebuilt upstream image carries their fix.
+# reported on both platforms (2026-12-16): the Go standard library of gosu and
+# shadow in Debian. No rebuilt upstream image carries their fix.
 POSTGRES_FIXABLE = frozenset(
     {
-        ("CVE-2026-124851", "libzstd1"),
-        ("CVE-2026-124851", "zstd"),
+        ("CVE-2026-150246", "login.defs"),
+        ("CVE-2026-150246", "passwd"),
         *(
             (vid, "stdlib")
             for vid in (
@@ -1367,31 +1367,18 @@ POSTGRES_FIXABLE = frozenset(
                 "CVE-2026-78667",
                 "CVE-2026-78669",
                 "CVE-2026-97031",
+                "CVE-2026-97044",
+                "CVE-2026-97047",
+                "CVE-2026-97048",
+                "CVE-2026-97049",
+                "CVE-2026-97053",
             )
         ),
     }
 )
-# The term of the entries: the renewal of 2026-12-07, after the upstream check and
-# a new scan of both platforms, gave every entry of the file a new term of
-# 14 days (the renewal of 2026-11-29 ended on 2026-12-13).
-POSTGRES_ADDED = datetime.date(2026, 12, 7)
-POSTGRES_EXPIRES = datetime.date(2026, 12, 21)
-# The security officer countersigned the renewal on 2026-12-07.
-POSTGRES_COUNTERSIGNATURE = "signed 2026-12-07"
-# DSA-6682-1 (CVE-2026-107494, CVE-2026-124709) in the OpenSSL packages of the
-# same digest: a new submission of 2026-12-04, renewed with the others on
-# 2026-12-07.
-OPENSSL_PACKAGES = frozenset({"libssl3t64", "openssl", "openssl-provider-legacy"})
-OPENSSL_IDS = frozenset({"CVE-2026-107494", "CVE-2026-124709"})
-OPENSSL_ADDED = datetime.date(2026, 12, 7)
-OPENSSL_EXPIRES = datetime.date(2026, 12, 21)
-OPENSSL_COUNTERSIGNATURE = "signed 2026-12-07"
-# CVE-2026-136270 in the glibc packages of the same digest: a submission of
-# 2026-12-15 that waits for the countersignature.
-GLIBC_PACKAGES = frozenset({"libc-bin", "libc-l10n", "libc6", "locales"})
-GLIBC_ID = "CVE-2026-136270"
-GLIBC_ADDED = datetime.date(2026, 12, 15)
-GLIBC_EXPIRES = datetime.date(2026, 12, 29)
+# The term of all entries: one submission of 2026-12-16.
+SUBMITTED = datetime.date(2026, 12, 16)
+SUBMISSION_ENDS = datetime.date(2026, 12, 30)
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
 
@@ -1420,64 +1407,18 @@ def test_both_deliveries_pin_the_rebuilt_postgres_digest() -> None:
     assert found.stdout == ""
 
 
-def _postgres_entries(packages: frozenset[str] | None = None) -> list[dict[str, Any]]:
-    """The entries of postgres for ``packages``; without it those of no own submission."""
-    own = OPENSSL_PACKAGES | GLIBC_PACKAGES
-    return [
-        e
-        for e in _tree_entries()
-        if str(e.get("image", "")).startswith("postgres:")
-        and (e["package"] in packages if packages is not None else e["package"] not in own)
-    ]
-
-
 def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
-    entries = _postgres_entries()
+    entries = [e for e in _tree_entries() if str(e.get("image", "")).startswith("postgres:")]
     assert {e["image"] for e in entries} == {POSTGRES}
     assert {(e["id"], e["package"]) for e in entries} == POSTGRES_FIXABLE
     assert len(entries) == len(POSTGRES_FIXABLE)
-    for entry in entries:
-        assert ri._as_date(entry["added"]) == POSTGRES_ADDED, entry["id"]  # noqa: SLF001
-        assert ri._as_date(entry["expires"]) == POSTGRES_EXPIRES, entry["id"]  # noqa: SLF001
-        assert entry["countersignature"] == POSTGRES_COUNTERSIGNATURE, entry["id"]
 
 
-def test_the_openssl_entries_hold_the_renewal_of_2026_12_07() -> None:
-    entries = _postgres_entries(OPENSSL_PACKAGES)
-    assert {(e["id"], e["package"]) for e in entries} == {
-        (vid, package) for vid in OPENSSL_IDS for package in OPENSSL_PACKAGES
-    }
-    assert len(entries) == len(OPENSSL_IDS) * len(OPENSSL_PACKAGES)
-    for entry in entries:
-        where = (entry["id"], entry["package"])
-        assert entry["image"] == POSTGRES, where
-        assert ri._as_date(entry["added"]) == OPENSSL_ADDED, where  # noqa: SLF001
-        assert ri._as_date(entry["expires"]) == OPENSSL_EXPIRES, where  # noqa: SLF001
-        assert entry["countersignature"] == OPENSSL_COUNTERSIGNATURE, where
-        statement = " ".join(str(entry["statement"]).split())
-        for text in (
-            "postgres:18.7",
-            POSTGRES.split("@", 1)[1],
-            f"checked {OPENSSL_ADDED}",
-            "linux/amd64",
-            "linux/arm64",
-            "3.5.9-1~deb13u1",
-            "3.5.10-1~deb13u1",
-            "DSA-6682-1",
-        ):
-            assert text in statement, (where, text)
-
-
-def test_the_glibc_entries_hold_the_submission_of_2026_12_15() -> None:
-    entries = _postgres_entries(GLIBC_PACKAGES)
-    assert sorted((e["id"], e["package"]) for e in entries) == sorted(
-        (GLIBC_ID, package) for package in GLIBC_PACKAGES
-    )
-    for entry in entries:
-        where = (entry["id"], entry["package"])
-        assert entry["image"] == POSTGRES, where
-        assert ri._as_date(entry["added"]) == GLIBC_ADDED, where  # noqa: SLF001
-        assert ri._as_date(entry["expires"]) == GLIBC_EXPIRES, where  # noqa: SLF001
+def test_all_entries_hold_the_submission_of_2026_12_16() -> None:
+    for entry in _tree_entries():
+        where = (entry["id"], entry["image"], entry["package"])
+        assert ri._as_date(entry["added"]) == SUBMITTED, where  # noqa: SLF001
+        assert ri._as_date(entry["expires"]) == SUBMISSION_ENDS, where  # noqa: SLF001
         signature = str(entry["countersignature"])
         assert signature == "pending" or signature.startswith("signed "), where
 
@@ -1604,7 +1545,8 @@ class _Registry:
         self.calls.append((method, url, headers))
         if url.startswith("https://auth.docker.io/token?"):
             return 200, {}, b'{"token": "recorded-anonymous"}'
-        assert url == "https://registry-1.docker.io/v2/library/postgres/manifests/18.7"
+        manifests = "https://registry-1.docker.io/v2/library/postgres/manifests/"
+        assert url in {manifests + "18.7", manifests + "18.7-trixie"}
         if self.challenge and "authorization" not in {k.lower() for k in headers}:
             realm = (
                 'Bearer realm="https://auth.docker.io/token",service="registry.docker.io",'
@@ -1631,7 +1573,7 @@ def test_an_unchanged_tag_passes_the_upstream_check() -> None:
     data = {"vulnerabilities": [THIRD_PARTY | {"image": POSTGRES}]}
     unchanged, moved = ri.upstream_check(data, registry)
     assert moved == []
-    assert unchanged == [f"postgres:18.7 {POSTGRES.split('@', 1)[1]}"]
+    assert unchanged == [f"postgres:18.7-trixie {POSTGRES.split('@', 1)[1]}"]
     # Anonymous token, scope pull only; it never appears in a result line.
     token_calls = [url for _, url, _ in registry.calls if "auth.docker.io" in url]
     assert token_calls
@@ -1959,14 +1901,9 @@ def test_the_edition_entries_of_the_tree_name_the_standalone_compose() -> None:
         for entry in _tree_entries()
         if entry.get("compose") == EDITION
     }
-    # The edge runs nginx alpine-slim; its one finding with a fix waits for an
-    # upstream build with it (CVE-2026-124709, OpenSSL QUIC server).
-    assert owned == {
-        ("CVE-2026-102554", "quay.io/keycloak/keycloak"),
-        ("CVE-2026-107494", "nginx"),
-        ("CVE-2026-124709", "nginx"),
-        ("CVE-2026-140044", "nginx"),
-    }
+    # The edge runs nginx alpine-slim, which waits for a build with the fixed
+    # BusyBox; the identity provider has no finding with a fix.
+    assert owned == {("CVE-2026-140044", "nginx")}
     others = [entry for entry in _tree_entries() if entry.get("compose") != EDITION]
     assert all("compose" not in entry for entry in others)
 

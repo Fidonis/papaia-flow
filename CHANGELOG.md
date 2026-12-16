@@ -101,31 +101,29 @@ file mirrors the published releases.
 
 ### Security
 
+- Images: both deliveries pin `postgres:18.7-trixie` at the rebuild of
+  2026-12-16, which fixes zstd (CVE-2026-124851), OpenSSL (CVE-2026-107494,
+  CVE-2026-124709) and glibc (CVE-2026-136270). The standalone edition pins
+  `nginx:1.31.11-alpine-slim`, which fixes the same OpenSSL findings, and
+  `quay.io/keycloak/keycloak:26.8.3`, which fixes glibc, SQLite and
+  Guava (CVE-2026-136270, CVE-2026-119373, CVE-2026-119379, CVE-2026-119586,
+  CVE-2026-102554).
+- Exceptions: 44 entries for findings no upstream image fixes yet, until
+  2026-12-30: the Go standard library in `gosu` and passwd in
+  `postgres:18.7-trixie` (33), `prom/prometheus:v3.16.0` (8; 3.17.0 fixes one
+  of them) and BusyBox in `nginx:1.31.11-alpine-slim` (3). Each names whether
+  the finding can be reached.
 - Images: the runtime stage of the flow image upgrades passwd and login.defs to
   1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
   2.41-12+deb13u6, which fixes CVE-2026-136270 (glibc); the base digest
   carries 2.41-12+deb13u4 (Fidonis/papaia-flow#40).
-- Images: the standalone edition pins quay.io/keycloak/keycloak:26.8.2 at its
-  rebuilt digest (`sha256:8671e6d0...4406`, was `sha256:7e66a96e...38b3`),
-  which carries glibc 2.34-290.el9_9.2 and sqlite-libs 3.34.1-12.el9_9
-  (CVE-2026-136270, CVE-2026-119373, CVE-2026-119379, CVE-2026-119586); the
-  three exception entries of sqlite-libs are deleted. `postgres:18.7` has no
-  rebuilt digest with the glibc fix yet and gets four exception entries,
-  ending 2026-12-29.
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
   its rebuilt digest (`sha256:0e7fa202...6771`, was `sha256:c95c67c1...d5fe`).
   The rebuilt image carries busybox 1.38.0-r9 and libcrypto3 and libssl3
   3.5.10-r0, which fix CVE-2026-140044, CVE-2026-107494 and CVE-2026-124709
   on linux/amd64 and linux/arm64, so the seven exception entries of the old
   digest are deleted.
-- Exceptions: the 46 entries of the pinned third-party images (postgres:18.7,
-  prom/prometheus:v3.16.0 and, for the standalone edition,
-  quay.io/keycloak/keycloak:26.8.2 and nginx:1.31.10-alpine-slim) are renewed as
-  one new submission, added 2026-12-07 and ending 2026-12-21, countersigned by
-  the security officer on 2026-12-07: the workflow Upstream finds every tag at
-  its pinned digest (run 47770237480), and the scan of both platforms excepts
-  the same fixable findings (workflow Nightly run 47765351058).
 
 ## [0.1.0] - 2026-12-05
 
