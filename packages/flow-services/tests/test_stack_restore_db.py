@@ -472,7 +472,6 @@ def test_a_damaged_local_copy_keeps_flow_down_and_names_the_way_out(
     run(body())
 
 
-@pytest.mark.parametrize("source", ["target", "local"])
 @pytest.mark.parametrize("trigger", sorted(stack_restore.TRIGGERS))
 def test_every_restore_command_of_the_core_runs_both_actions(
     dsn: str,  # noqa: F811
@@ -531,6 +530,7 @@ def test_no_entry_says_that_a_copy_was_set_aside_when_it_was_not(
     run(body())
 
 
+@pytest.mark.parametrize("source", ["target", "local"])
 def test_a_delegation_revoked_after_the_backup_stays_revoked_and_a_valid_one_continues(  # noqa: PLR0915
     dsn: str,  # noqa: F811
     journal: dict[str, str],

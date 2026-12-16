@@ -110,15 +110,22 @@ openssl x509 -req -in "$WORK/kc.csr" -CA "$WORK/cfg/certs/local-ca.crt" -CAkey "
 chmod 0644 "$WORK/kc/tls.key"
 chmod 0755 "$WORK" "$WORK/cfg" "$WORK/cfg/addons" "$WORK/cfg/addons/papaia-flow"
 
-# The networks without a fixed subnet in the bundle get one in the base too,
-# so neither project takes a range from Docker's default pool.
+# Every network without a fixed subnet in the bundle gets one in the base too,
+# so neither project takes a range from Docker's default pool. The bundle names
+# them: a new network is covered without a change here.
 other_networks() {
-    local base="$1" i=30 net
-    for net in app flow-data flow-workers flow-commands flow-idp flow-redeem flow-outside \
-        flow-prefs; do
-        printf '  %s:\n    ipam: {config: [{subnet: %s.%s.0/24}]}\n' "$net" "$base" "$i"
-        i=$((i + 1))
-    done
+    (cd "$REPO" && uv run python - "$ADDON/docker-compose.yml" "$1") <<'PY'
+import sys
+from pathlib import Path
+
+import yaml
+
+networks = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))["networks"]
+free = [n for n, spec in networks.items() if not (spec or {}).get("ipam")]
+assert free and len(free) <= 20, free  # .30 to .49; the bundle uses .21 to .24, .50 and .60
+for i, name in enumerate(free, 30):
+    print(f"  {name}:\n    ipam: {{config: [{{subnet: {sys.argv[2]}.{i}.0/24}}]}}")
+PY
 }
 
 {
