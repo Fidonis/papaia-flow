@@ -11,7 +11,7 @@ PostgreSQL.
 <!-- components:start -->
 | Component | Version | Role | Image variable |
 |---|---|---|---|
-| [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.1.0` | primary | `PAPAIA_FLOW_IMAGE` |
+| [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.2.0` | primary | `PAPAIA_FLOW_IMAGE` |
 | [PostgreSQL](https://www.postgresql.org) | `18.7-trixie` (floating) | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
 | [socat (identity provider link)](https://github.com/alpine-docker/socat) | `1.8.1.3` | sidecar | `PAPAIA_FLOW_LINK_IMAGE` |
 | [Prometheus (metrics and SLO rules of Flow)](https://github.com/prometheus/prometheus) | `v3.16.0` | sidecar | `PAPAIA_FLOW_PROMETHEUS_IMAGE` |

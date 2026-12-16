@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-contract-core"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow provider contract v1alpha for providers: documents, validators, limits, signing, sealing, context assertion, mTLS, metrics and traces, without the Flow side (B-02)."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-access"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow access model: realm roles, folder bindings, rights matrix, step rights and simulation."
 readme = "README.md"
 requires-python = ">=3.12"

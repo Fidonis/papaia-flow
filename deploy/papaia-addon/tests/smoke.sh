@@ -416,13 +416,13 @@ import json
 from papaia_kit.catalog import content_hash
 text = {"de": "Flow", "en": "Flow"}
 roles = ["flow-member", "flow-author", "flow-reviewer", "flow-admin"]
-console = {"id": "flow.console", "provider": "papaia-flow", "version": "0.1.0", "kind": "ui",
+console = {"id": "flow.console", "provider": "papaia-flow", "version": "0.2.0", "kind": "ui",
     "state": "running", "trust": "platform", "title": text, "identity": ["person"],
     "ui": [{"id": "flow", "title": text, "icon": "flow", "order": 30,
             "public_url": "https://flow.example.com/", "visible_for_roles": roles,
             "opens_in": "same_tab"}],
     "roles": [{"name": r, "title": {"de": r, "en": r}} for r in roles]}
-runs = {"id": "flow.runs", "provider": "papaia-flow", "version": "0.1.0", "kind": "rest",
+runs = {"id": "flow.runs", "provider": "papaia-flow", "version": "0.2.0", "kind": "rest",
     "state": "running", "trust": "platform", "title": text,
     "address": "http://flow-module-relay:8080/", "audience": "flow", "identity": ["person"],
     "operations": [{"name": "list_tasks", "version": 1, "title": text, "via": "rest",

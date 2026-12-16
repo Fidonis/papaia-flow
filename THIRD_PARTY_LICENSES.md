@@ -1,7 +1,7 @@
 # Third-party licenses
 
-This file lists the third-party components of papaia Flow 0.1.0: the contents
-of the Flow image `ghcr.io/fidonis/papaia-flow:0.1.0` and every image the two
+This file lists the third-party components of papaia Flow 0.2.0: the contents
+of the Flow image `ghcr.io/fidonis/papaia-flow:0.2.0` and every image the two
 deliveries (`deploy/papaia-addon/`, `editions/standalone/`) pin, followed by
 the tools that build and check the repository and are never shipped. The
 image carries this file, [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE) under
@@ -20,7 +20,7 @@ environment (C4-03) and `scripts/check_release.py`, which fails when an image
 the deliveries pin has no row below. Regenerate the Python tables with
 `uv run python scripts/check_licenses.py --project . --markdown`.
 
-## Flow image `ghcr.io/fidonis/papaia-flow:0.1.0`
+## Flow image `ghcr.io/fidonis/papaia-flow:0.2.0`
 
 ### Base and system packages
 

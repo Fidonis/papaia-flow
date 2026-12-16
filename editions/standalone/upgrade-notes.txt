@@ -5,3 +5,4 @@
 #   VERSION|Deutscher Satz|English sentence
 #
 # Version 0.1.0 is the first delivery: no line.
+0.2.0|FLOW_BOOTSTRAP_ADMIN (config/install.env) muss leer sein oder die Kennung einer Person, wie sie im Token steht; ohne FLOW_OIDC_PERSON_CLAIM ist das die Benutzer-ID von Keycloak. Bei jedem anderen Wert startet flow-api nicht.|FLOW_BOOTSTRAP_ADMIN (config/install.env) must be empty or the id of a person as the token carries it; without FLOW_OIDC_PERSON_CLAIM that is the Keycloak user id. With any other value flow-api does not start.
