@@ -40,6 +40,9 @@ All notable changes to the papaia Flow add-on bundle.
   resolve the address of `flow.runs`; it listens with TLS under `kritis`
   only and answers `/healthz` in the kit form. The way in of flow-api passes
   `/healthz` (#24, ADR 0184).
+- The README and the install notes name the pairing `papaia-me` -> `flow` (r)
+  and the command that confirms it. Without it the task list "Meine Aufgaben"
+  of the personal area shows no tasks from Flow.
 
 ## [0.1.0] - 2026-12-05
 

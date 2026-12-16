@@ -26,6 +26,7 @@ COMPOSE_TEXT = (ADDON / "docker-compose.yml").read_text(encoding="utf-8")
 COMPOSE = yaml.safe_load(COMPOSE_TEXT)
 SERVICES: dict[str, Any] = COMPOSE["services"]
 ENV_EXAMPLE = (ADDON / ".env.example").read_text(encoding="utf-8")
+README = (ADDON / "README.md").read_text(encoding="utf-8")
 
 # Fields and shapes of the generation-12 ingress list as the core checks them.
 INGRESS_FIELDS = {"host_key", "service", "port", "websocket", "max_body"}
@@ -86,6 +87,21 @@ def test_install_notes_ask_for_no_manual_step() -> None:
     notes = " ".join(MANIFEST["install_notes"])
     for manual in ("nginx-proxy-manager", "idp-setup", "admin-token", "administration token"):
         assert manual not in notes, manual
+
+
+def test_the_pairing_of_the_task_list_is_documented() -> None:
+    # FL-23: the personal area reads its task list over REST with a token for the
+    # audience of the entry that declares list_tasks; only a pairing grants it.
+    (audience,) = {
+        entry["audience"]
+        for entry in MANIFEST["exposes"]
+        for operation in entry.get("operations", [])
+        if operation["name"] == "list_tasks" and operation["via"] == "rest"
+    }
+    approve = f"papaia-ctl pairing approve --client=papaia-me --audience={audience} --effects=r"
+    for text in (README, " ".join(MANIFEST["install_notes"])):
+        assert re.search(rf"{re.escape(approve)}(?!\w)", text)
+        assert "Meine Aufgaben" in text
 
 
 def test_the_doctor_runs_without_a_token() -> None:

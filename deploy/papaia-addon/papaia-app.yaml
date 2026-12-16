@@ -1099,6 +1099,11 @@ install_notes:
     The chat reaches the MCP surface use with the person's own token for
     papaia-flow-use; no pairing is needed for it.
   - >-
+    The task list "Meine Aufgaben" of the personal area needs the pairing
+    papaia-me -> flow (r). Without it the list shows no tasks from Flow. Confirm it with
+    papaia-ctl pairing approve --client=papaia-me --audience=flow --effects=r
+    and run papaia-ctl start, whose realm sync assigns it.
+  - >-
     Set PAPAIA_FLOW_BOOTSTRAP_ADMIN to the Keycloak user id of the first administrator;
     the binding is created only while none exists.
   - >-

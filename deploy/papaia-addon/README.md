@@ -365,6 +365,14 @@ and nothing is created by hand in an administration interface (FLO-44-A1).
      workplace, which an administrator of the workplace also switches on
      there) and `papaia-me` → `papaia-flow-use` (r; the rights overview in
      "Meine Anbindungen").
+   - The task list "Meine Aufgaben" of the personal area needs one more,
+     `papaia-me` → `flow` (r). Without it the list shows no tasks from Flow.
+     Confirm it on the host; the realm sync of the next start assigns it:
+
+     ```sh
+     papaia-ctl pairing approve --client=papaia-me --audience=flow --effects=r
+     papaia-ctl start
+     ```
    - Reverse proxy: the core creates the proxy host of the host key `flow`
      from `integration.nginx` (generation 12); `papaia-ctl proxy list` names
      the host and its target `flow-api:8080` (see "Way in from the proxy").
