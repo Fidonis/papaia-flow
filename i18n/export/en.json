@@ -3921,7 +3921,7 @@
   },
   {
     "key": "console.editor.callsUnreleased",
-    "text": "“{title}” is not active",
+    "text": "Not active: {title}",
     "kind": "text"
   },
   {

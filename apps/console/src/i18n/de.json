@@ -783,7 +783,7 @@
   "trial.yes": "ja",
   "trial.no": "nein",
   "editor.platformHint": "Nutzt Ihre papaia-Plattform: ihre Anwendungen, Modelle oder den Assistant.",
-  "editor.callsUnreleased": "„{title}“ ist nicht aktiv",
+  "editor.callsUnreleased": "Nicht aktiv: {title}",
   "editor.subflowUnreleasedHint": "Der aufgerufene Ablauf ist noch nicht freigegeben. Dieser Ablauf kann ihn erst aufrufen, wenn er aktiv ist.",
   "draft.activeStays": "Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist."
 }

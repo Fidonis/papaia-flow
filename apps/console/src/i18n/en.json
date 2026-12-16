@@ -783,7 +783,7 @@
   "trial.yes": "yes",
   "trial.no": "no",
   "editor.platformHint": "Uses your papaia platform: its apps, models or the assistant.",
-  "editor.callsUnreleased": "“{title}” is not active",
+  "editor.callsUnreleased": "Not active: {title}",
   "editor.subflowUnreleasedHint": "The called workflow is not released yet. This workflow can call it only once it is active.",
   "draft.activeStays": "The released version stays active until this draft is reviewed."
 }
