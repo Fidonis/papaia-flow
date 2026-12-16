@@ -26,6 +26,7 @@ from typing import Any, ClassVar
 
 import asyncpg
 
+from papaia_flow_engine import ops
 from papaia_flow_engine.interface import (
     CONCURRENCY_LIMITS,
     DEFAULT_POOL,
@@ -1999,6 +2000,11 @@ class PgExecutionLayer:
             hold_cause=row["hold_cause"],
             held=row["held_reason"] is not None,
         )
+
+    async def figures(self, workflow: str, since: dt.datetime) -> list[ops.StateFigures]:
+        """Runs of a workflow since a point in time by state (#63)."""
+        async with self._pool.acquire() as con:
+            return await ops.workflow_figures(con, workflow, since)
 
     async def runs(  # noqa: PLR0913 - one argument per filter of the search
         self,

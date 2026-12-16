@@ -467,7 +467,7 @@ export function Editor({
           onChoose={(next, who) => commit(next, text(lang, "editor.identityChanged", { who }), null)}
         />
         <WorkflowSettings
-          key={JSON.stringify([spec.on_failure, spec.timeout, spec.concurrency, (definition.metadata as Record<string, unknown> | undefined)?.labels])}
+          key={JSON.stringify([spec.on_failure, spec.timeout, spec.concurrency, spec.ui, (definition.metadata as Record<string, unknown> | undefined)?.labels])}
           lang={lang}
           definition={definition}
           workflows={workflows}

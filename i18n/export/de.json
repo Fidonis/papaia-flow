@@ -4555,6 +4555,101 @@
     "kind": "text"
   },
   {
+    "key": "console.insights.title",
+    "text": "Kennzahlen",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.period",
+    "text": "Zeitraum",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.days",
+    "text": "Letzte {n} Tage",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.none",
+    "text": "Kennzahlen sehen nur Personen, die den Ablauf bearbeiten dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.runs",
+    "text": "Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.succeeded",
+    "text": "Erfolgreich",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.failed",
+    "text": "Gescheitert oder abgebrochen",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.open",
+    "text": "Laufen noch oder warten",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.failureRate",
+    "text": "Anteil gescheitert",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.median",
+    "text": "Dauer (Median)",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.p90",
+    "text": "Dauer (9 von 10 Läufen höchstens)",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.saved",
+    "text": "Gesparte Zeit",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.savedUnknown",
+    "text": "Nicht angegeben; unter Weitere Einstellungen eintragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.seconds",
+    "text": "{n} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.minutes",
+    "text": "{n} min",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.hours",
+    "text": "{n} h",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.few",
+    "text": "Unter fünf Läufen zeigt Flow keinen Anteil und keine Dauer, damit sich kein einzelner Lauf ablesen lässt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.saved",
+    "text": "Gesparte Minuten je erfolgreichem Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.savedHelp",
+    "text": "Für die Kennzahlen: wie lange die Arbeit von Hand dauern würde. Leer heißt: nicht angegeben.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

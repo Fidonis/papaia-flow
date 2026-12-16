@@ -92,6 +92,7 @@ from papaia_flow_services import (
     forms,
     four_eyes,
     governance,
+    insights,
     inventory_api,
     library,
     library_api,
@@ -1857,12 +1858,14 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **inventory_api.HANDLERS,
     **responsibility_api.HANDLERS,
     **trial.HANDLERS,
+    **insights.HANDLERS,
     **start_api.HANDLERS,
     **drafts.HANDLERS,
     **admin_api.HANDLERS,
 }
 OPERATIONS += tuple(Op(**spec) for spec in authoring.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in trial.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in insights.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in workflow_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in api_limits.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in channels.OPERATIONS)

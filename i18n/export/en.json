@@ -4555,6 +4555,101 @@
     "kind": "text"
   },
   {
+    "key": "console.insights.title",
+    "text": "Figures",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.period",
+    "text": "Period",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.days",
+    "text": "Last {n} days",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.none",
+    "text": "Only persons who may edit the workflow see its figures.",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.runs",
+    "text": "Runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.succeeded",
+    "text": "Succeeded",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.failed",
+    "text": "Failed or cancelled",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.open",
+    "text": "Still going or waiting",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.failureRate",
+    "text": "Share failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.median",
+    "text": "Duration (median)",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.p90",
+    "text": "Duration (9 of 10 runs at most)",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.saved",
+    "text": "Time saved",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.savedUnknown",
+    "text": "Not given; enter it under more settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.seconds",
+    "text": "{n} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.minutes",
+    "text": "{n} min",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.hours",
+    "text": "{n} h",
+    "kind": "text"
+  },
+  {
+    "key": "console.insights.few",
+    "text": "Below five runs Flow shows no share and no duration, so no single run can be read from them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.saved",
+    "text": "Minutes saved per successful run",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.savedHelp",
+    "text": "For the figures: how long the work would take by hand. Empty means not given.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

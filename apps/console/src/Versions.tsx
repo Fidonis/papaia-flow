@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { Confirm } from "./Confirm";
+import { Insights, readInsights } from "./Insights";
 import { text } from "./i18n";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
@@ -21,9 +22,10 @@ export interface VersionsProps {
   readonly bringBack?: (workflow: string, version: string, csrf: string) => Promise<Result<number>>;
   readonly next?: (workflow: string, version: string) => Promise<Result<string>>;
   readonly takeOut?: (workflow: string, reason: string, csrf: string) => Promise<Result<true>>;
+  readonly figures?: typeof readInsights;
 }
 
-export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire }: VersionsProps) {
+export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readInsights }: VersionsProps) {
   const [versions, setVersions] = useState<Result<readonly Version[]> | null>(null);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
@@ -93,6 +95,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
           }}
         />
       )}
+      <Insights lang={lang} workflow={workflow} read={figures} />
       <h2>{text(lang, "versions.caption", { name: workflow })}</h2>
       <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "versions.caption", { name: workflow })}>
         <table className={classes.table}>

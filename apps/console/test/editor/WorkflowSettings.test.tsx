@@ -86,3 +86,12 @@ describe("tags of a workflow (#63)", () => {
     expect((withSettings(next, { ...draft, tags: "" }).metadata as Record<string, unknown>).labels).toBeUndefined();
   });
 });
+
+describe("minutes saved by a run (#63)", () => {
+  it("are kept outside the behaviour and removed when empty", () => {
+    const next = withSettings(BASE, { ...settingsDraft(BASE), saved: "15" });
+    expect((next.spec as Record<string, unknown>).ui).toEqual({ minutes_saved: 15 });
+    expect(settingsDraft(next).saved).toBe("15");
+    expect((withSettings(next, { ...settingsDraft(next), saved: "" }).spec as Record<string, unknown>).ui).toBeUndefined();
+  });
+});

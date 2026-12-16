@@ -43,3 +43,29 @@ def test_runs_of_the_check_folder_are_left_out(dsn: str) -> None:  # noqa: F811
                 assert (await ops.run_facts(con)).created_total == 2  # noqa: PLR2004
 
     run(body())
+
+
+def test_the_figures_of_a_workflow_count_its_runs_by_state(dsn: str) -> None:  # noqa: F811
+    """Insights (#63): runs by state with durations of the ended ones; other
+    workflows, older runs and the check folder stay out."""
+
+    async def body() -> None:
+        async with engine(dsn) as env:
+            mine = [
+                await env.layer.enqueue(plan(folder="sales", workflow="leave")) for _ in range(3)
+            ]
+            await env.layer.enqueue(plan(folder="sales", workflow="other"))
+            await env.layer.enqueue(plan(folder=ops.CHECK_FOLDER, workflow="leave"))
+            await env.layer.cancel(mine[0])
+            async with env.pool.acquire() as con:
+                figures = await ops.workflow_figures(con, "leave", LONG_AGO)
+                later = await ops.workflow_figures(
+                    con, "leave", dt.datetime(2999, 1, 1, tzinfo=dt.UTC)
+                )
+            by_state = {f.state: f for f in figures}
+            assert {s: f.runs for s, f in by_state.items()} == {"cancelled": 1, "queued": 2}
+            assert by_state["cancelled"].median_s is not None
+            assert by_state["queued"].median_s is None
+            assert later == []
+
+    run(body())

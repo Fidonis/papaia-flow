@@ -24,6 +24,7 @@ interface Draft {
   readonly key: string;
   readonly conflict: Conflict;
   readonly tags: string;
+  readonly saved: string;
 }
 
 /** The tags of the draft as labels: "key" without a value, "key: value" with one. */
@@ -69,6 +70,7 @@ export function settingsDraft(definition: Definition): Draft {
     key: typeof concurrency.key === "string" ? concurrency.key : "",
     conflict: (CONFLICTS as readonly unknown[]).includes(concurrency.on_conflict) ? (concurrency.on_conflict as Conflict) : "queue",
     tags: tagsOf(isRecord(definition.metadata) ? definition.metadata.labels : undefined),
+    saved: isRecord(spec.ui) && typeof spec.ui.minutes_saved === "number" ? String(spec.ui.minutes_saved) : "",
   };
 }
 
@@ -80,6 +82,9 @@ export function settingsProblems(draft: Draft): Record<string, "settings.wholeNu
   }
   if (draft.max.trim() !== "" && !/^[1-9][0-9]{0,4}$/.test(draft.max.trim())) {
     out.max = "settings.wholeNumber";
+  }
+  if (draft.saved.trim() !== "" && !(/^[1-9][0-9]{0,3}$/.test(draft.saved.trim()) && Number(draft.saved.trim()) <= 10000)) {
+    out.saved = "settings.wholeNumber";
   }
   return out;
 }
@@ -99,6 +104,18 @@ export function withSettings(definition: Definition, draft: Draft): Definition {
   if (draft.max.trim() !== "") {
     // Without a key all runs of the workflow count together.
     spec.concurrency = { key: draft.key.trim() === "" ? "all" : draft.key.trim(), max: Number(draft.max.trim()), on_conflict: draft.conflict };
+  }
+  // Outside the behaviour: the minutes one successful run saves, for the figures.
+  const ui: Record<string, unknown> = { ...(isRecord(spec.ui) ? spec.ui : {}) };
+  if (draft.saved.trim() === "") {
+    delete ui.minutes_saved;
+  } else {
+    ui.minutes_saved = Number(draft.saved.trim());
+  }
+  if (Object.keys(ui).length === 0) {
+    delete spec.ui;
+  } else {
+    spec.ui = ui;
   }
   const metadata: Record<string, unknown> = { ...(isRecord(definition.metadata) ? definition.metadata : {}) };
   const labels = labelsOf(draft.tags);
@@ -212,6 +229,21 @@ export function WorkflowSettings(props: {
             </div>
           </>
         )}
+        <div className={classes.field}>
+          <label htmlFor="flow-settings-saved">{text(lang, "settings.saved")}</label>
+          <input
+            id="flow-settings-saved"
+            type="text"
+            inputMode="numeric"
+            maxLength={5}
+            aria-describedby="flow-settings-saved-help"
+            aria-invalid={problems.saved === undefined ? undefined : true}
+            value={draft.saved}
+            onChange={(e) => set({ saved: e.target.value })}
+          />
+          <p id="flow-settings-saved-help">{text(lang, "settings.savedHelp")}</p>
+          {problems.saved !== undefined && <p className={classes.fieldError}>{text(lang, problems.saved)}</p>}
+        </div>
         <div className={classes.field}>
           <label htmlFor="flow-settings-tags">{text(lang, "settings.tags")}</label>
           <input id="flow-settings-tags" type="text" maxLength={2000} aria-describedby="flow-settings-tags-help" value={draft.tags} onChange={(e) => set({ tags: e.target.value })} />
