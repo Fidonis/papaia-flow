@@ -14,6 +14,8 @@ set -euo pipefail
 
 image="docker.io/library/registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373"
 refused='https://auth\.docker\.io/token[^ ]*: (401|403|429) '
+# The job may name a builder that a later step creates; the question needs none.
+unset BUILDX_BUILDER
 
 request() { timeout 60 docker buildx imagetools inspect --raw "$image" 2>&1; }
 

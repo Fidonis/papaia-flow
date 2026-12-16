@@ -423,9 +423,11 @@ _TOKEN_SERVICE = "unexpected status from GET request to https://auth.docker.io/t
 def test_a_job_signs_out_only_when_docker_hub_refuses_the_sign_in(
     tmp_path: Path, answer: str, signs_out: bool
 ) -> None:
-    """A network error is no refusal, and only the sign-in to Docker Hub goes."""
+    """A network error is no refusal, and only the sign-in to Docker Hub goes.
+    The builder the image jobs name does not exist yet when the check runs."""
     stand_ins = {
         "docker": 'echo "$*" >> "$CALLS"\n[ "$1" = logout ] && exit 0\n'
+        '[ -z "$BUILDX_BUILDER" ] || { echo "ERROR: no builder found" >&2; exit 1; }\n'
         '[ -z "$ANSWER" ] || { echo "$ANSWER" >&2; exit 1; }\n',
         "sleep": ":\n",
     }
@@ -437,7 +439,12 @@ def test_a_job_signs_out_only_when_docker_hub_refuses_the_sign_in(
     calls = tmp_path / "calls"
     done = subprocess.run(
         ["bash", str(ROOT / SIGN_IN_CHECK)],
-        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "ANSWER": answer, "CALLS": str(calls)},
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "BUILDX_BUILDER": "flow-release-1-1-images",
+            "ANSWER": answer,
+            "CALLS": str(calls),
+        },
         check=False,
         capture_output=True,
         text=True,
