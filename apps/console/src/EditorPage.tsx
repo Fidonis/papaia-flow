@@ -333,7 +333,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   // The accounts flow-api offers this person (FLO-27-A5); it checks the choice again.
   const [accounts, setAccounts] = useState<readonly string[]>([]);
   // The workflows a subflow step may run: the library as this person sees it.
-  const [workflows, setWorkflows] = useState<readonly { readonly workflow: string; readonly title: string }[]>([]);
+  const [workflows, setWorkflows] = useState<readonly { readonly workflow: string; readonly title: string; readonly status: string }[]>([]);
   useEffect(() => {
     let live = true;
     void (api.accounts?.() ?? Promise.resolve([])).then((found) => {
@@ -519,7 +519,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         lockedBy={lockedBy}
         connections={usable}
         remoteProblems={remote}
-        saveState={<StatusLine lang={lang} status={status} />}
+        saveState={<StatusLine lang={lang} status={status} active={workflows.some((w) => w.workflow === workflow && w.status === "active")} />}
         trial={shown}
         onCloseTrial={() => setShown(null)}
         draftActions={
@@ -542,7 +542,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   );
 }
 
-function StatusLine({ lang, status }: { readonly lang: Language; readonly status: Status }): ReactElement {
+function StatusLine({ lang, status, active }: { readonly lang: Language; readonly status: Status; readonly active: boolean }): ReactElement {
   let shown = "";
   if (status.kind === "saving") {
     shown = text(lang, "draft.saving");
@@ -554,9 +554,13 @@ function StatusLine({ lang, status }: { readonly lang: Language; readonly status
     shown = text(lang, "draft.incomplete");
   }
   return (
-    <p role="status" className="flow-draft-status">
-      {shown}
-    </p>
+    <>
+      <p role="status" className="flow-draft-status" hidden={shown === "" && active}>
+        {shown}
+      </p>
+      {/* A change of an active workflow is a draft beside it until its review. */}
+      {shown === "" && active && <p className="flow-draft-status">{text(lang, "draft.activeStays")}</p>}
+    </>
   );
 }
 

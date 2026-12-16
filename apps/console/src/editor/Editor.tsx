@@ -76,6 +76,8 @@ export interface EditorProps {
 export interface Workflow {
   readonly workflow: string;
   readonly title: string;
+  /** The state in the library; a subflow runs only a released workflow. */
+  readonly status?: string;
 }
 
 /** The workflow a subflow step runs, or undefined for any other step. */
@@ -84,7 +86,8 @@ function callsOf(step: Readonly<Record<string, unknown>> | undefined, workflows:
     return undefined;
   }
   const name = step.workflow;
-  return { workflow: name, title: workflows.find((w) => w.workflow === name)?.title || name };
+  const found = workflows.find((w) => w.workflow === name);
+  return { workflow: name, title: found?.title || name, ...(found?.status === undefined ? {} : { status: found.status }) };
 }
 
 const NO_WORKFLOWS: readonly Workflow[] = [];

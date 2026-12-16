@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { Library } from "../src/Library";
@@ -107,13 +107,25 @@ describe("Library", () => {
     const read = vi.fn(async () => LISTING);
     render(<Library lang="de" csrf="c" read={read} />);
     await screen.findByText("Auftrag X");
-    fireEvent.change(screen.getByLabelText("Suche in Titel und Beschreibung"), { target: { value: "Auftrag" } });
+    fireEvent.change(screen.getByLabelText("Suche"), { target: { value: "Auftrag" } });
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "draft" } });
     fireEvent.change(screen.getByLabelText("Auslöser"), { target: { value: "manual" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Anwenden" }));
+      fireEvent.submit(screen.getByRole("search"));
     });
     expect(read).toHaveBeenLastCalledWith({ q: "Auftrag", status: "draft", trigger: "manual", folder: "" });
+  });
+
+  it("applies a choice at once and the search after a pause", async () => {
+    const read = vi.fn(async () => LISTING);
+    render(<Library lang="de" csrf="c" read={read} />);
+    await screen.findByText("Auftrag X");
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Status"), { target: { value: "active" } });
+    });
+    expect(read).toHaveBeenLastCalledWith({ q: "", status: "active", trigger: "", folder: "" });
+    fireEvent.change(screen.getByLabelText("Suche"), { target: { value: "Rechnung" } });
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith({ q: "Rechnung", status: "active", trigger: "", folder: "" }));
   });
 
   it("shows the check folder in no view, filter or search", async () => {
@@ -127,9 +139,9 @@ describe("Library", () => {
       expect(screen.queryByRole("button", { name: "/pruefordner" })).toBeNull();
     };
     hidden();
-    fireEvent.change(screen.getByLabelText("Suche in Titel und Beschreibung"), { target: { value: "Prüfung" } });
+    fireEvent.change(screen.getByLabelText("Suche"), { target: { value: "Prüfung" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Anwenden" }));
+      fireEvent.submit(screen.getByRole("search"));
     });
     hidden();
     await act(async () => {

@@ -981,7 +981,7 @@
   },
   {
     "key": "console.library.search",
-    "text": "Suche in Titel und Beschreibung",
+    "text": "Suche",
     "kind": "text"
   },
   {
@@ -997,11 +997,6 @@
   {
     "key": "console.library.all",
     "text": "Alle",
-    "kind": "text"
-  },
-  {
-    "key": "console.library.apply",
-    "text": "Anwenden",
     "kind": "text"
   },
   {
@@ -3922,6 +3917,21 @@
   {
     "key": "console.editor.platformHint",
     "text": "Nutzt Ihre papaia-Plattform: ihre Anwendungen, Modelle oder den Assistant.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.callsUnreleased",
+    "text": "„{title}“ ist nicht aktiv",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.subflowUnreleasedHint",
+    "text": "Der aufgerufene Ablauf ist noch nicht freigegeben. Dieser Ablauf kann ihn erst aufrufen, wenn er aktiv ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.activeStays",
+    "text": "Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist.",
     "kind": "text"
   },
   {

@@ -42,6 +42,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from papaia_flow_contract_core.context import ContextAssertions
+from papaia_flow_services.builtin_forms import form_of
 from papaia_flow_services.console import SESSION_COOKIE, Console, ConsoleConfig
 from papaia_flow_services.oidc import Jwks, OidcVerifier, TokenError
 
@@ -406,6 +407,17 @@ CATALOGUE = {
             "origin": "builtin",
             "group": "action",
             "title": _both("Freigabe", "Approval"),
+            "settings": "step",
+            "input_schema": form_of("action", "approval"),
+        },
+        {
+            "type": "switch@1",
+            "kind": "action",
+            "origin": "builtin",
+            "group": "control",
+            "settings": "step",
+            "title": _both("Verzweigung", "Branch"),
+            "input_schema": form_of("action", "switch"),
         },
         {
             "type": "set@1",
@@ -497,7 +509,14 @@ DRAFT = {
             "run_as": {"mode": "caller"},
             "triggers": [{"id": "antrag", "type": "form@1", "title": "Antrag"}],
             "steps": [
-                {"id": "freigabe", "type": "approval@1", "title": "Freigabe der Leitung"},
+                {
+                    "id": "freigabe",
+                    "type": "approval@1",
+                    "title": "Freigabe der Leitung",
+                    "assignees": {"roles": ["team-lead"]},
+                    "outcomes": ["approve", "reject"],
+                    "due": "3bd",
+                },
                 {"id": "kalender", "type": "calendar/add_event@1", "title": "Kalender"},
                 {"id": "bescheid", "type": "llm@1", "title": "Bescheid formulieren"},
                 {"id": "ablage", "type": "paperless/file_document@1", "title": "Bescheid ablegen"},

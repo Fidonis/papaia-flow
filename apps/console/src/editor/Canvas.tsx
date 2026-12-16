@@ -65,7 +65,7 @@ export interface StepLook {
   /** The block works with the papaia platform. */
   readonly platform?: boolean;
   /** The workflow a subflow step runs, with its title when the library knows it. */
-  readonly calls?: { readonly workflow: string; readonly title: string };
+  readonly calls?: { readonly workflow: string; readonly title: string; readonly status?: string };
 }
 
 /** The state of a step in the test run shown on the canvas. */
@@ -171,6 +171,8 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       actions.open(stepId);
     }
   };
+  // A subflow runs only a workflow that is active; the card says so before the review does.
+  const unreleased = look?.calls?.status !== undefined && look.calls.status !== "active";
   const second =
     look?.calls !== undefined
       ? text(actions.lang, "editor.calls", { title: look.calls.title })
@@ -204,6 +206,11 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
           <span className="flow-editor-step-problem">
             <Icon name="warning" size="sm" />
             {problems === 1 ? text(actions.lang, "editor.problemOne") : text(actions.lang, "editor.problemMany", { n: String(problems) })}
+          </span>
+        ) : unreleased ? (
+          <span className="flow-editor-step-problem" data-tone="warning" title={text(actions.lang, "editor.subflowUnreleasedHint")}>
+            <Icon name="warning" size="sm" />
+            {text(actions.lang, "editor.callsUnreleased", { title: look?.calls?.title ?? "" })}
           </span>
         ) : (
           (second !== null || look?.platform === true) && (

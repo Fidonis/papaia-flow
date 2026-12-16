@@ -195,11 +195,10 @@
   "form.invalid": "„{field}“ passt nicht.",
   "form.choose": "Bitte wählen",
   "form.requiredMark": "Pflichtfeld",
-  "library.search": "Suche in Titel und Beschreibung",
+  "library.search": "Suche",
   "library.status": "Status",
   "library.trigger": "Auslöser",
   "library.all": "Alle",
-  "library.apply": "Anwenden",
   "library.folders": "Ordner",
   "library.empty": "Keine Abläufe gefunden.",
   "library.more": "Weitere Aktionen für {title}",
@@ -783,5 +782,8 @@
   "trial.notReachedAfter": "Der Probelauf hat diesen Schritt nicht erreicht. Er endete nach „{step}“.",
   "trial.yes": "ja",
   "trial.no": "nein",
-  "editor.platformHint": "Nutzt Ihre papaia-Plattform: ihre Anwendungen, Modelle oder den Assistant."
+  "editor.platformHint": "Nutzt Ihre papaia-Plattform: ihre Anwendungen, Modelle oder den Assistant.",
+  "editor.callsUnreleased": "„{title}“ ist nicht aktiv",
+  "editor.subflowUnreleasedHint": "Der aufgerufene Ablauf ist noch nicht freigegeben. Dieser Ablauf kann ihn erst aufrufen, wenn er aktiv ist.",
+  "draft.activeStays": "Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist."
 }

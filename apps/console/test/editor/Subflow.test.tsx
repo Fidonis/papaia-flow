@@ -78,6 +78,16 @@ describe("a workflow calls another one (ADR 0064)", () => {
     ]);
   });
 
+  it("warns on the card when the called workflow is not active", () => {
+    const listed = [{ workflow: "weekly-overview", title: "Wochenübersicht", status: "draft" }];
+    render(<Editor lang="de" initial={draft()} blocks={[FORM, LLM, SUBFLOW]} onChange={vi.fn()} lockedBy={null} workflows={listed} />);
+    expect(card("Übersicht").querySelector(".flow-editor-step-problem")?.textContent).toBe("„Wochenübersicht“ ist nicht aktiv");
+    cleanup();
+    const active = [{ workflow: "weekly-overview", title: "Wochenübersicht", status: "active" }];
+    render(<Editor lang="de" initial={draft()} blocks={[FORM, LLM, SUBFLOW]} onChange={vi.fn()} lockedBy={null} workflows={active} />);
+    expect(card("Übersicht").querySelector(".flow-editor-step-problem")).toBeNull();
+  });
+
   it("shows the short name when the library does not know the workflow", () => {
     render(<Editor lang="de" initial={draft()} blocks={[FORM, LLM, SUBFLOW]} onChange={vi.fn()} lockedBy={null} />);
     expect(within(card("Übersicht")).getByText("Ruft „weekly-overview“ auf")).toBeTruthy();

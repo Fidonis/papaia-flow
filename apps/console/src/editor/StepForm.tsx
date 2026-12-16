@@ -707,7 +707,7 @@ export function StepForm(props: StepFormProps): ReactElement {
         <button type="submit" className={classes.btn} data-pk-variant="primary">
           {text(lang, "editor.apply")}
         </button>
-        <button type="button" className={classes.btn} onClick={props.onCancel}>
+        <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={props.onCancel}>
           {text(lang, "editor.cancel")}
         </button>
       </div>

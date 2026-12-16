@@ -981,7 +981,7 @@
   },
   {
     "key": "console.library.search",
-    "text": "Search in title and description",
+    "text": "Search",
     "kind": "text"
   },
   {
@@ -997,11 +997,6 @@
   {
     "key": "console.library.all",
     "text": "All",
-    "kind": "text"
-  },
-  {
-    "key": "console.library.apply",
-    "text": "Apply",
     "kind": "text"
   },
   {
@@ -3922,6 +3917,21 @@
   {
     "key": "console.editor.platformHint",
     "text": "Uses your papaia platform: its apps, models or the assistant.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.callsUnreleased",
+    "text": "“{title}” is not active",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.subflowUnreleasedHint",
+    "text": "The called workflow is not released yet. This workflow can call it only once it is active.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.activeStays",
+    "text": "The released version stays active until this draft is reviewed.",
     "kind": "text"
   },
   {

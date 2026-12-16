@@ -417,6 +417,10 @@
   font-weight: 600;
 }
 
+.flow-editor-step-problem[data-tone="warning"] {
+  color: var(--pk-color-warning-text, var(--pk-color-text));
+}
+
 .flow-editor-step[data-problem] {
   border-color: var(--pk-color-error);
 }

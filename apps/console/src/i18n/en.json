@@ -195,11 +195,10 @@
   "form.invalid": "“{field}” does not fit.",
   "form.choose": "Please choose",
   "form.requiredMark": "required",
-  "library.search": "Search in title and description",
+  "library.search": "Search",
   "library.status": "Status",
   "library.trigger": "Trigger",
   "library.all": "All",
-  "library.apply": "Apply",
   "library.folders": "Folders",
   "library.empty": "No workflows found.",
   "library.more": "More actions for {title}",
@@ -783,5 +782,8 @@
   "trial.notReachedAfter": "The test run did not reach this step. It ended after “{step}”.",
   "trial.yes": "yes",
   "trial.no": "no",
-  "editor.platformHint": "Uses your papaia platform: its apps, models or the assistant."
+  "editor.platformHint": "Uses your papaia platform: its apps, models or the assistant.",
+  "editor.callsUnreleased": "“{title}” is not active",
+  "editor.subflowUnreleasedHint": "The called workflow is not released yet. This workflow can call it only once it is active.",
+  "draft.activeStays": "The released version stays active until this draft is reviewed."
 }

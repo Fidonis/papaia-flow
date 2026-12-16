@@ -50,7 +50,7 @@ export interface DraftApi {
   /** flow-api's findings about who decides the approvals of the draft (FLO-30), at their fields. */
   readonly assignees?: (definition: Definition, csrf: string, lang: string) => Promise<Problem[]>;
   /** Workflows of the library the person sees, offered to a subflow step (ADR 0064). */
-  readonly workflows?: () => Promise<readonly { readonly workflow: string; readonly title: string }[]>;
+  readonly workflows?: () => Promise<readonly { readonly workflow: string; readonly title: string; readonly status: string }[]>;
 }
 
 // The kind of an assignee in the words of the finding's sentence.
@@ -157,7 +157,7 @@ export function draftApi(fetcher: Fetch = (input, init) => fetch(input, init)): 
   return {
     accounts: () => usableAccounts(fetcher),
     workflows: async () =>
-      ((await readLibrary({ q: "", status: "", trigger: "", folder: "" }, fetcher))?.workflows ?? []).map((w) => ({ workflow: w.workflow, title: w.title })),
+      ((await readLibrary({ q: "", status: "", trigger: "", folder: "" }, fetcher))?.workflows ?? []).map((w) => ({ workflow: w.workflow, title: w.title, status: w.status })),
     connections: (folder) => usableConnections(folder, fetcher),
     assignees: async (definition, csrf, lang) => {
       const answer = await send(
