@@ -84,7 +84,6 @@
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: var(--pk-radius-btn);
   background: var(--pk-color-primary);
   color: var(--pk-color-on-primary);
 }
@@ -96,7 +95,6 @@
 .flow-editor-title h2 {
   margin: 0;
   overflow: hidden;
-  font-family: var(--pk-font-brand);
   font-size: var(--pk-text-lg);
   line-height: var(--pk-text-lg-line-height);
   font-weight: 700;
@@ -158,7 +156,6 @@
   width: min(26rem, 80vw);
   padding: var(--pk-space-4);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-md);
 }
@@ -287,7 +284,7 @@
   --xy-edge-stroke-width: 1.5;
   --xy-attribution-background-color: transparent;
   --xy-minimap-background-color: var(--pk-color-surface-raised);
-  --xy-minimap-mask-background-color: rgb(var(--pk-color-surface-page-rgb) / 70%);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--pk-color-surface-page) 70%, transparent);
   --xy-minimap-node-background-color: var(--pk-color-border);
   --xy-minimap-node-stroke-color: transparent;
   color: var(--pk-color-text);
@@ -313,7 +310,6 @@
 .flow-editor-canvas .react-flow__minimap {
   overflow: hidden;
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-btn);
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-sm);
 }
@@ -362,7 +358,6 @@
   gap: var(--pk-space-3);
   padding: var(--pk-space-2) var(--pk-space-2) var(--pk-space-2) var(--pk-space-3);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
   background: var(--pk-color-surface-raised);
   box-shadow: inset 4px 0 0 var(--flow-group), var(--pk-shadow-sm);
   cursor: pointer;
@@ -387,7 +382,6 @@
   top: calc(-1 * var(--pk-space-3));
   left: var(--pk-space-3);
   padding: 0 var(--pk-space-2);
-  border-radius: 999px;
   background: var(--flow-group);
   color: var(--pk-color-on-accent);
   font-size: var(--pk-text-xs);
@@ -403,7 +397,6 @@
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: var(--pk-radius-btn);
   background: color-mix(in srgb, var(--flow-group) 16%, var(--pk-color-surface-raised));
   color: color-mix(in srgb, var(--flow-group) 72%, var(--pk-color-text));
 }
@@ -502,7 +495,6 @@
   align-items: center;
   padding: 0 var(--pk-space-2);
   border: 1px solid currentcolor;
-  border-radius: 999px;
   background: var(--pk-color-surface-raised);
   font-size: var(--pk-text-xs);
   font-weight: 600;
@@ -570,7 +562,6 @@
   margin: 0;
   padding: var(--pk-space-2) var(--pk-space-3);
   border-left: 3px solid var(--pk-color-accent);
-  border-radius: 0 var(--pk-radius-btn) var(--pk-radius-btn) 0;
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-sm);
   font-size: var(--pk-text-sm);
@@ -587,7 +578,6 @@
   min-width: 12rem;
   padding: var(--pk-space-1);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-btn);
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-md);
 }
@@ -608,10 +598,8 @@
   display: inline-block;
   margin-inline-end: var(--pk-space-1);
   padding: 0 var(--pk-space-1);
-  border-radius: var(--pk-radius-btn);
   background: var(--pk-color-primary);
   color: var(--pk-color-on-primary);
-  font-family: var(--pk-font-brand);
   font-size: var(--pk-text-xs);
   font-weight: 700;
   line-height: 1.4;
@@ -636,7 +624,6 @@
   min-height: 0;
   padding: 0;
   border: 1.5px dashed var(--pk-color-text-muted);
-  border-radius: 999px;
   background: var(--pk-color-surface-page);
   color: var(--pk-color-text-muted);
   font-weight: 700;
@@ -664,7 +651,6 @@
   overflow: auto;
   padding: var(--pk-space-4);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-peek);
   transform: translateX(-50%);
@@ -704,7 +690,6 @@
 
 .flow-editor-palette-title {
   margin: 0;
-  font-family: var(--pk-font-brand);
   font-size: var(--pk-text-base);
   font-weight: 700;
 }
@@ -783,7 +768,6 @@
   min-height: 2.5rem;
   padding: var(--pk-space-1) var(--pk-space-2);
   border: 1px solid transparent;
-  border-radius: var(--pk-radius-btn);
   background: transparent;
   text-align: start;
   justify-content: flex-start;
@@ -885,7 +869,6 @@
 }
 
 .flow-editor-side-name {
-  font-family: var(--pk-font-brand);
   font-size: var(--pk-text-lg);
   font-weight: 700;
 }
@@ -939,14 +922,12 @@
   overflow-y: auto;
   padding: var(--pk-space-4);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-peek);
 }
 
 .flow-test-form h2 {
   margin: 0;
-  font-family: var(--pk-font-brand);
   font-size: var(--pk-text-lg);
 }
 
@@ -1041,7 +1022,6 @@
   width: 100%;
   padding: var(--pk-space-1-5) var(--pk-space-2);
   border: 1px solid transparent;
-  border-radius: var(--pk-radius-btn);
   background: transparent;
   color: var(--pk-color-text);
   font: inherit;
@@ -1127,7 +1107,6 @@
   grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
   gap: var(--pk-space-3);
   padding: var(--pk-space-1) var(--pk-space-2);
-  border-radius: var(--pk-radius-btn);
   background: var(--pk-color-surface-page);
 }
 
@@ -1145,7 +1124,6 @@
 
 .flow-trial-value {
   margin: 0;
-  font-family: var(--pk-font-mono);
   font-size: var(--pk-text-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1247,7 +1225,6 @@
   height: 28rem;
   min-height: 16rem;
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
   overflow: hidden;
 }
 
@@ -1329,7 +1306,6 @@
   width: 100%;
   height: 100%;
   border: 1px dashed color-mix(in srgb, var(--pk-color-text-muted) 45%, transparent);
-  border-radius: var(--pk-radius-box);
   background: color-mix(in srgb, var(--pk-color-surface-raised) 55%, transparent);
 }
 
@@ -1342,7 +1318,6 @@
   overflow: hidden;
   padding: 0 var(--pk-space-1-5);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-btn);
   background: var(--pk-color-surface-raised);
   color: var(--pk-color-text-muted);
   font-size: var(--pk-text-xs);
@@ -1377,7 +1352,6 @@
   margin: 0;
   padding: var(--pk-space-3);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
 }
 
 .flow-branch-case legend {
@@ -1404,4 +1378,53 @@
 .flow-editor-step[data-selected] {
   outline: 2px solid var(--pk-color-primary);
   outline-offset: 2px;
+}
+
+/* Expert settings of a step. */
+.flow-expert {
+  display: grid;
+  gap: var(--pk-space-3);
+  margin-top: var(--pk-space-3);
+}
+
+.flow-expert-group {
+  display: grid;
+  gap: var(--pk-space-2);
+  margin: 0;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+}
+
+.flow-expert-group > legend {
+  padding: 0 var(--pk-space-1);
+  font-weight: 600;
+}
+
+.flow-expert-duration {
+  display: grid;
+  grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+  gap: var(--pk-space-2);
+}
+
+/* Whether a block of a connected source starts a run or acts. */
+.flow-editor-block-kind {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+/* The value picker of a field: a quiet link under it, not a second field. */
+.flow-editor-pick {
+  justify-self: start;
+  min-height: 2rem;
+  padding-inline: 0;
+  font-size: var(--pk-text-sm);
+}
+
+.flow-editor-block-kind {
+  margin-inline-start: var(--pk-space-2);
+}
+
+.flow-editor-pick {
+  align-self: flex-start;
+  text-align: start;
 }

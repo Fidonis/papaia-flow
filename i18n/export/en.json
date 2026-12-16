@@ -4115,6 +4115,206 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.noStandard",
+    "text": "This building block needs nothing more. Fine settings are under “Expert settings”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.title",
+    "text": "Expert settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.description",
+    "text": "Description",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.when",
+    "text": "Run",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenMode",
+    "text": "When does this step run?",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenAlways",
+    "text": "Always",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenCondition",
+    "text": "Only if a condition holds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenText",
+    "text": "Only if an expression holds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeout",
+    "text": "Time limit",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeoutHelp",
+    "text": "If the step takes longer, it stops. Empty means the installation's default.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit",
+    "text": "Unit of {field}",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.s",
+    "text": "Seconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.m",
+    "text": "Minutes",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.h",
+    "text": "Hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.d",
+    "text": "Days",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bh",
+    "text": "Business hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bd",
+    "text": "Business days",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onError",
+    "text": "If the step fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorDefault",
+    "text": "Default (the workflow stops)",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorFail",
+    "text": "The workflow stops",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorContinue",
+    "text": "Go on without a result",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.retry",
+    "text": "Try again",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attempts",
+    "text": "Attempts in all",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsHelp",
+    "text": "Empty means one attempt. At most 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsRange",
+    "text": "Enter a whole number from 1 to 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsNeeded",
+    "text": "Enter how many attempts there are in all.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoff",
+    "text": "Pause between attempts",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffDefault",
+    "text": "Default",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffFixed",
+    "text": "The same each time",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffGrowing",
+    "text": "Longer each time",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initial",
+    "text": "First pause",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initialHelp",
+    "text": "Time before the second attempt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxInterval",
+    "text": "Longest pause",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxIntervalHelp",
+    "text": "Upper limit when the pause grows.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.wholeNumber",
+    "text": "Enter a whole number greater than 0.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.key",
+    "text": "Key against running twice",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.keyHelp",
+    "text": "Same key, same effect: a target carries out the action only once with it, for example with the number of the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.source",
+    "text": "From {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindAction",
+    "text": "Action",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

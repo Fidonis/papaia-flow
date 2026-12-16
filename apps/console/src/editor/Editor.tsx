@@ -5,6 +5,7 @@
 // no. 14, FLO-04-A4). While another person edits the draft the editor only shows it.
 
 import { branchDraft } from "./BranchFields";
+import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
@@ -821,7 +822,8 @@ function Configure(props: {
           sample: Array.isArray(other?.outcomes) && typeof other.outcomes[0] === "string" ? other.outcomes[0] : "approve",
         }))
     : [];
-  const sources = triggersOf(props.definition).some((t) => t.id === id) ? [] : sourcesOf(props.definition, props.blocks, props.lang);
+  const isTrigger = triggersOf(props.definition).some((t) => t.id === id);
+  const sources = isTrigger ? [] : sourcesOf(props.definition, props.blocks, props.lang);
   // A step of an action may name a connection; a trigger never does.
   const stored = typeof step.connection === "string" ? step.connection : "";
   const choice = block?.kind === "trigger" || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
@@ -839,7 +841,10 @@ function Configure(props: {
       schedule={timed}
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       branch={isBranch ? branchDraft(step) : undefined}
-      onApply={(title, values, connection, cases) => {
+      expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
+      onApply={(title, values, connection, extras) => {
+        const cases = extras?.branch;
+        const expert = extras?.expert;
         const named = updateStep(props.definition, id, (s) => {
           if (title === "") {
             delete s.title;
@@ -852,6 +857,12 @@ function Configure(props: {
             } else {
               s.connection = connection;
             }
+          }
+          if (expert !== undefined) {
+            for (const name of EXPERT_NAMES) {
+              delete s[name];
+            }
+            Object.assign(s, structuredClone(expert));
           }
           // The cases keep their steps; "Sonst" keeps its steps while it stays.
           if (cases !== undefined) {

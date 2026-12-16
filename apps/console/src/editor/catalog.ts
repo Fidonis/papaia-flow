@@ -16,6 +16,8 @@ export interface CatalogEntry {
   readonly title: Readonly<Record<Language, string>>;
   readonly description: Readonly<Partial<Record<Language, string>>>;
   readonly link: string;
+  /** The name a person knows the source by: the add-on's, else the provider's. */
+  readonly source: string;
   readonly schema: Readonly<Record<string, unknown>> | undefined;
   /** Where the settings live: on the step itself (built-in blocks) or in `input`/`config`. */
   readonly settings: "step" | "own";
@@ -113,6 +115,7 @@ function entry(raw: unknown): CatalogEntry | null {
     title: { de: title.de ?? title.en, en: title.en },
     description: bothLanguages(description),
     link: typeof link === "string" ? link : "",
+    source: typeof raw.addon === "string" && raw.addon.trim() !== "" && raw.addon.length <= 64 ? raw.addon.trim() : typeof link === "string" ? link : "",
     schema: isRecord(schema) ? schema : undefined,
     locked: isRecord(raw.locked) ? { de: locked.de ?? locked.en ?? "", en: locked.en ?? locked.de ?? "" } : null,
   };
@@ -143,11 +146,12 @@ function defaults(entry: CatalogEntry): Readonly<Record<string, unknown>> {
 
 function groupOf(entry: CatalogEntry): Group {
   const name = entry.type.split("@")[0] ?? "";
-  if (entry.kind === "trigger") {
-    return "triggers";
-  }
+  // A connected source shows its triggers and actions together.
   if (entry.origin !== "builtin") {
     return "connections";
+  }
+  if (entry.kind === "trigger") {
+    return "triggers";
   }
   if (DECISIONS.has(name)) {
     return "decisions";
@@ -179,6 +183,7 @@ export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { b
       group: groupOf(e),
       ...(description === undefined ? {} : { description }),
       ...(e.link === "" ? {} : { link: e.link }),
+      ...(e.source === "" ? {} : { source: e.source }),
       ...(e.schema === undefined ? {} : { schema: e.schema }),
       ...(e.settings === "step" ? { settings: "step" as const } : {}),
       ...(e.output === undefined ? {} : { output: e.output }),
@@ -202,8 +207,20 @@ export function searchBlocks(blocks: readonly BlockChoice[], query: string): Blo
   });
 }
 
-export function groupBlocks(blocks: readonly BlockChoice[]): { group: Group; blocks: BlockChoice[] }[] {
-  return GROUPS.map((group) => ({ group, blocks: blocks.filter((b) => (b.group ?? "data") === group) })).filter(
-    (g) => g.blocks.length > 0,
-  );
+export function groupBlocks(blocks: readonly BlockChoice[]): { group: Group; source?: string; blocks: BlockChoice[] }[] {
+  const out: { group: Group; source?: string; blocks: BlockChoice[] }[] = [];
+  for (const group of GROUPS) {
+    const found = blocks.filter((b) => (b.group ?? "data") === group);
+    if (group !== "connections") {
+      out.push({ group, blocks: found });
+      continue;
+    }
+    // One section per connected source, named after it; its triggers first.
+    const sources = [...new Set(found.map((b) => b.source ?? b.link ?? ""))].sort((a, b) => a.localeCompare(b));
+    for (const source of sources) {
+      const own = found.filter((b) => (b.source ?? b.link ?? "") === source).sort((a, b) => Number(b.kind === "trigger") - Number(a.kind === "trigger"));
+      out.push(source === "" ? { group, blocks: own } : { group, source, blocks: own });
+    }
+  }
+  return out.filter((g) => g.blocks.length > 0);
 }

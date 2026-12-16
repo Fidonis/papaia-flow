@@ -23,6 +23,8 @@ export interface BlockChoice {
   readonly group?: string;
   /** Name of the add-on link the block comes from, searched but not shown. */
   readonly link?: string;
+  /** The name of the connected source the block comes from, for the palette. */
+  readonly source?: string;
   /** JSON Schema of the block's settings (`input` of a step, `config` of a trigger). */
   readonly schema?: Readonly<Record<string, unknown>>;
   /** "step": the settings are fields of the step itself (a built-in block). */

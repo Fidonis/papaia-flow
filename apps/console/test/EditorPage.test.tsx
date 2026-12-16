@@ -26,6 +26,7 @@ function entry(type: string, kind: "trigger" | "action", de: string, extra: Part
     title: { de, en: de },
     description: {},
     link: "",
+    source: "",
     schema: undefined,
     settings: "own",
     output: undefined,

@@ -21,7 +21,8 @@ describe("palette", () => {
     const palette = screen.getByRole("complementary", { name: "Bausteine" });
     expect(within(palette).getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Auslöser",
-      "Anbindungen",
+      "Aus crm",
+      "Aus mail",
       "Entscheidungen",
       "Ablaufsteuerung",
       "Daten und Werte",
@@ -29,7 +30,7 @@ describe("palette", () => {
     // The six block symbols; the symbol of the notice about hidden blocks is the alert's.
     expect(palette.querySelectorAll("li svg.pk-icon use")).toHaveLength(6);
     expect(palette.querySelectorAll(".pk-alert svg.pk-icon")).toHaveLength(1);
-    expect(palette.textContent).not.toMatch(/@1|mail\/send|crm/);
+    expect(palette.textContent).not.toMatch(/@1|mail\/send|crm\//);
   });
 
   it("narrows the list to the hits of a search word", async () => {

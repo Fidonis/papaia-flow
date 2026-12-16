@@ -211,7 +211,28 @@ def test_the_block_is_listed_locked_with_its_reason() -> None:
             "en": "No language model is set up in this installation.",
         },
     }
-    assert [t for t, e in locked.items() if "locked" in e] == ["llm@1"]
+    assert [t for t, e in locked.items() if "locked" in e] == ["mcp@1", "llm@1"]
+
+
+def test_the_tool_block_is_locked_until_an_mcp_server_is_registered() -> None:
+    """No step is offered that the release analysis would refuse."""
+
+    def tool(listed: list[dict[str, Any]]) -> dict[str, Any]:
+        return next(e for e in listed if e["type"] == "mcp@1" and e["kind"] == "action")
+
+    assert tool(block_catalogue.entries([], []))["locked"]["reason"]["de"] == (
+        "Es ist kein MCP-Server angemeldet."
+    )
+    server = {
+        "name": "crm_tools",
+        "state": "accepted",
+        "manifest": {"metadata": {"name": "crm_tools", "vendor": "mcp"}, "spec": {}},
+    }
+    assert "locked" not in tool(block_catalogue.entries([server], []))
+    listed = block_catalogue.entries([], [])
+    trigger = next(e for e in listed if e["type"] == "mcp@1" and e["kind"] == "trigger")
+    assert "locked" not in trigger
+    assert trigger["title"]["de"] == "Aufruf als Werkzeug"
 
 
 # -- links of notices stay inside Flow (FLO-24-A4) ------------------------------------

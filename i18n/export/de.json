@@ -4115,6 +4115,206 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.noStandard",
+    "text": "Für diesen Baustein ist nichts weiter nötig. Feineinstellungen stehen unter „Experteneinstellungen“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.title",
+    "text": "Experteneinstellungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.description",
+    "text": "Beschreibung",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.when",
+    "text": "Ausführen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenMode",
+    "text": "Wann läuft dieser Schritt?",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenAlways",
+    "text": "Immer",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenCondition",
+    "text": "Nur wenn eine Bedingung zutrifft",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenText",
+    "text": "Nur wenn ein Ausdruck zutrifft",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeout",
+    "text": "Zeitlimit",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeoutHelp",
+    "text": "Dauert der Schritt länger, bricht er ab. Leer heißt: Vorgabe der Installation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit",
+    "text": "Einheit für {field}",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.s",
+    "text": "Sekunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.m",
+    "text": "Minuten",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.h",
+    "text": "Stunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.d",
+    "text": "Tage",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bh",
+    "text": "Arbeitsstunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bd",
+    "text": "Arbeitstage",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onError",
+    "text": "Wenn der Schritt scheitert",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorDefault",
+    "text": "Vorgabe (Ablauf hält an)",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorFail",
+    "text": "Ablauf hält an",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorContinue",
+    "text": "Weitermachen ohne Ergebnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.retry",
+    "text": "Erneut versuchen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attempts",
+    "text": "Versuche insgesamt",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsHelp",
+    "text": "Leer heißt: ein Versuch. Höchstens 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsRange",
+    "text": "Geben Sie eine ganze Zahl von 1 bis 100 an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsNeeded",
+    "text": "Geben Sie an, wie viele Versuche es insgesamt gibt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoff",
+    "text": "Abstand zwischen den Versuchen",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffDefault",
+    "text": "Vorgabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffFixed",
+    "text": "Gleichbleibend",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffGrowing",
+    "text": "Jedes Mal länger",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initial",
+    "text": "Erster Abstand",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initialHelp",
+    "text": "Wartezeit vor dem zweiten Versuch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxInterval",
+    "text": "Längster Abstand",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxIntervalHelp",
+    "text": "Obergrenze, wenn der Abstand wächst.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.wholeNumber",
+    "text": "Geben Sie eine ganze Zahl größer als 0 an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.key",
+    "text": "Schlüssel gegen doppelte Wirkung",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.keyHelp",
+    "text": "Gleicher Schlüssel, gleiche Wirkung: ein Ziel führt die Aktion damit nur einmal aus, zum Beispiel mit der Nummer des Antrags.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.source",
+    "text": "Aus {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindAction",
+    "text": "Aktion",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

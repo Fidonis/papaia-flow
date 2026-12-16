@@ -67,9 +67,10 @@ describe("palette", () => {
     expect(searchBlocks(blocks, "  ")).toEqual(blocks);
   });
 
-  it("groups the blocks in a fixed order", () => {
+  it("groups the blocks in a fixed order, a connected source with its triggers and actions", () => {
     expect(groupBlocks(blocks).map((g) => [g.group, g.blocks.map((b) => b.name)])).toEqual([
-      ["triggers", ["Formular", "Kontakt angelegt"]],
+      ["triggers", ["Formular"]],
+      ["connections", ["Kontakt angelegt"]],
       ["connections", ["E-Mail senden"]],
       ["decisions", ["Freigabe"]],
       ["control", ["Gleichzeitig"]],

@@ -53,6 +53,7 @@ const CATALOGUE: CatalogEntry[] = [
     title: { de: "Werte setzen", en: "Set values" },
     description: {},
     link: "",
+    source: "",
     schema: undefined,
     settings: "own",
     output: undefined,

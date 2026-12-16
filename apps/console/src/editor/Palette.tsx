@@ -32,7 +32,7 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
   };
   // The description and the platform mark describe the button; its name stays the block's name.
   const described = (block: BlockChoice): string | undefined => {
-    const ids = [block.description === undefined ? null : `${id}-${block.type}`, block.platform === true ? `${id}-${block.type}-platform` : null].filter(
+    const ids = [block.description === undefined ? null : `${id}-${block.type}`, block.group === "connections" ? `${id}-${block.type}-platform` : null].filter(
       (x): x is string => x !== null,
     );
     return ids.length === 0 ? undefined : ids.join(" ");
@@ -60,9 +60,9 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
         <input id={`${id}-search`} type="search" maxLength={100} placeholder={text(lang, "editor.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       {groups.length === 0 && <p role="status">{text(lang, "editor.noHits")}</p>}
-      {groups.map(({ group, blocks: found }) => (
-        <section key={group} aria-labelledby={`${id}-${group}`} data-group={group}>
-          <h2 id={`${id}-${group}`}>{text(lang, `editor.group.${group}` as TextKey)}</h2>
+      {groups.map(({ group, source, blocks: found }) => (
+        <section key={`${group}-${source ?? ""}`} aria-labelledby={`${id}-${group}-${source ?? ""}`} data-group={group}>
+          <h2 id={`${id}-${group}-${source ?? ""}`}>{source === undefined ? text(lang, `editor.group.${group}` as TextKey) : text(lang, "editor.group.source", { name: source })}</h2>
           <ul>
             {found.map((block) => (
               <li key={block.type}>
@@ -80,9 +80,9 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
                   <span className="flow-editor-block-words">
                     <span className="flow-editor-block-line">
                       <span className="flow-editor-block-name">{block.name}</span>
-                      {block.platform === true && (
-                        <span id={`${id}-${block.type}-platform`} className="flow-editor-step-platform" aria-hidden="true" title={text(lang, "editor.platformHint")}>
-                          {text(lang, "editor.platform")}
+                      {block.group === "connections" && (
+                        <span id={`${id}-${block.type}-platform`} className="flow-editor-block-kind" aria-hidden="true">
+                          {text(lang, block.kind === "trigger" ? "editor.kindTrigger" : "editor.kindAction")}
                         </span>
                       )}
                     </span>
