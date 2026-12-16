@@ -9,13 +9,13 @@
 # the action doctor name a realm without the directory client, that
 # flow-control reads the directory through the link container once the client
 # is there, that the doctor (no credential) is green and that egress is
-# enforced. It then runs the
-# action smoke (FLOW-088) as three throw-away check accounts of the realm:
+# enforced. It then runs the action smoke (FLOW-088) as three throw-away check accounts of the realm:
 # the full list passes, the counts stay equal, no password shows in the
 # output, and with the database stopped the action fails and names the
 # checkpoint (FLO-20-A1 to A3). A second project
 # with another subnet base starts flow-egress alone and checks that it listens
-# in that base (OPS-22). Everything lives in a temporary directory and the
+# in that base (OPS-22). At the end it runs the steps of a restore without an
+# erasure journal at a backup target (ADR 0160). Everything lives in a temporary directory and the
 # projects papaia-flow-smoke and papaia-flow-smoke-b, removed at the end.
 # Compose runs a copy of the bundle in that directory: Docker creates a
 # missing bind source (./pki/... without PAPAIA_PKI_DIR) as root, and
@@ -57,6 +57,16 @@ compose() {
 compose_b() {
     docker compose -p "$PROJECT_B" --env-file "$WORK/smoke-b.env" \
         -f "$BUNDLE/docker-compose.yml" -f "$WORK/override-b.yml" "$@"
+}
+# The bundle while the core keeps no erasure journal at a backup target.
+compose_no_journal() {
+    docker compose -p "$PROJECT" --env-file "$WORK/smoke.env" \
+        -f "$BUNDLE/docker-compose.yml" -f "$WORK/override.yml" "$@"
+}
+# One statement as the owner of the database.
+query() {
+    # shellcheck disable=SC2016 # expanded in the container
+    compose exec -T flow-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -qAtc "$1"' - "$1"
 }
 cleanup() {
     compose --profile actions down -v >/dev/null 2>&1 || true
@@ -212,12 +222,16 @@ echo "== erasure journal"
     fail "journal service not healthy"
 [[ "$(docker inspect -f '{{.Config.User}}' "$PROJECT-flow-lifecycle-1")" == "$(id -u):10001" ]] ||
     fail "journal service does not run as the account of the configuration"
-seq="$(compose exec -T flow-control python3 -c '
+journal_line() {
+    compose exec -T flow-control python3 -c '
+import sys
 from papaia_kit.erasure import Kind
 from papaia_flow_services import erasure_journal
 recorder = erasure_journal.from_env({"FLOW_ERASURE_SOCKET": "/run/flow-journal/journal.sock"})
-print(recorder.journal.record(Kind.ERASE, object_ref="run:999999", sub="smoke", reason="art17").seq)
-' 2>&1)" || fail "flow-control cannot hand a line to the journal service: $seq"
+print(recorder.journal.record(Kind.ERASE, object_ref=sys.argv[1], sub="smoke", reason="art17").seq)
+' "$1"
+}
+seq="$(journal_line run:999999 2>&1)" || fail "flow-control cannot hand a line to the journal service: $seq"
 python3 - "$JOURNAL" "$seq" <<'PY' || fail "no line of papaia-flow in the journal the core binds"
 import json, stat, sys
 from pathlib import Path
@@ -280,6 +294,23 @@ fi
 note="$(compose --profile actions run --rm -T flow-doctor 2>/dev/null | grep ' directory: ' || true)"
 [[ "$note" == "NOTE  directory: no client flow-directory"* ]] || fail "doctor without the client: $note"
 echo "OK    flow-control and the doctor name the missing directory client"
+# What the README gives for a person who leaves meanwhile: the host command
+# needs no directory, and the next round creates the tasks.
+leaver="11111111-2222-4333-8444-555555555555"
+query "INSERT INTO flow_access.bindings (kind, subject, folder, role, environment, created_by)
+       VALUES ('person', '$leaver', '/', 'owner', 'prod', 'smoke')" >/dev/null
+answer="$(compose exec -T flow-control flow-outage --actor "smoke" --reason "left" lock "$leaver")" ||
+    fail "flow-outage lock: $answer"
+grep -q '"kind": "lock"' <<<"$answer" || fail "flow-outage lock: $answer"
+tasks=""
+for _ in $(seq 1 20); do
+    tasks="$(query "SELECT kind || ' ' || object_id FROM flow_directory.tasks WHERE person_id = '$leaver'")"
+    [[ -n "$tasks" ]] && break
+    sleep 2
+done
+[[ "$tasks" == "hand_over_ownership /" ]] || fail "flow-outage lock left no task: $tasks"
+query "DELETE FROM flow_access.bindings WHERE subject = '$leaver'" >/dev/null
+echo "OK    flow-outage lock works without a directory: $answer"
 
 # The public keys Flow hands to the core: one file per client_keys entry of
 # the manifest, readable by everyone, writable by its owner only. The setup
@@ -469,4 +500,69 @@ echo "== second subnet base"
 compose_b up -d --quiet-pull --no-deps flow-egress >/dev/null 2>&1 || fail "compose up ($PROJECT_B)"
 egress_in_base "$PROJECT_B" "$BASE_B"
 compose_b down -v >/dev/null 2>&1
+
+# The steps papaia-ctl runs after a restore while the core keeps no journal at a
+# backup target (ADR 0160, addendum): the local copy is applied, Flow starts.
+echo "== restore without a journal at a backup target"
+compose stop flow-control flow-api flow-lifecycle >/dev/null 2>&1
+query "UPDATE flow_api.erasure_applied SET seq = 0" >/dev/null
+action() {
+    local name="$1"
+    shift
+    compose_no_journal --profile actions run --rm -T -e PAPAIA_ERASURE_TRIGGER=restore \
+        -e PAPAIA_CORRELATION_ID=0b6f5c1e-7a2d-4c3b-9e8f-1a2b3c4d5e6f "$@" "$name"
+}
+if refused="$(action erasure-replay flow-lifecycle 2>&1)"; then
+    fail "erasure-replay without a target and without the word of the core: $refused"
+fi
+grep -q 'failed (journal_unavailable)' <<<"$refused" || fail "erasure-replay: $refused"
+replayed="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>/dev/null)" ||
+    fail "erasure-replay from the local copy: $replayed"
+replay_row() {
+    python3 - "$1" "$2" "$3" <<'PY'
+import json, sys
+(row,) = [json.loads(line) for line in sys.argv[1].splitlines() if line.startswith("{")]
+assert (row["event"], row["result"]) == ("erasure_replayed", "allowed"), row
+assert row["correlation_id"] == "0b6f5c1e-7a2d-4c3b-9e8f-1a2b3c4d5e6f", row
+detail = row["detail"]
+assert (detail["source"], detail["local_copy"]) == ("local_copy", sys.argv[2]), row
+assert detail["seq"] >= int(sys.argv[3]), row
+assert sys.argv[2] != "complete" or detail["by_kind"]["erase"] >= 1, row
+PY
+}
+replay_row "$replayed" complete "$seq" || fail "the row of erasure-replay: $replayed"
+# papaia-ctl rollback and restore --restart-clean delete the copy.
+compose_no_journal rm -sf flow-lifecycle flow-pki-init >/dev/null 2>&1
+docker volume rm "${PROJECT}_papaia-erasure" >/dev/null || fail "delete the volume of the local copy"
+replayed="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>/dev/null)" ||
+    fail "erasure-replay without the volume: $replayed"
+replay_row "$replayed" missing "$seq" || fail "the row without the volume: $replayed"
+echo "OK    erasure-replay names a local copy that was deleted"
+# A damaged copy stops the replay and names the way out; after it Flow starts.
+compose_no_journal --profile actions run --rm -T --entrypoint python3 flow-lifecycle -c '
+from pathlib import Path
+copy = Path("/var/lib/flow/erasure/papaia-flow.jsonl")
+copy.write_text("{damaged}\n" + copy.read_text(encoding="utf-8"), encoding="utf-8")
+' >/dev/null 2>&1 || fail "damage the local copy"
+if refused="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>&1)"; then
+    fail "erasure-replay accepts a damaged copy: $refused"
+fi
+grep -q 'failed (journal_unreadable).*addon run papaia-flow journal-set-aside' <<<"$refused" ||
+    fail "erasure-replay with a damaged copy: $refused"
+aside="$(action journal-set-aside flow-lifecycle 2>&1)" || fail "journal-set-aside: $aside"
+replayed="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>/dev/null)" ||
+    fail "erasure-replay after journal-set-aside: $replayed"
+replay_row "$replayed" missing "$seq" || fail "the row after journal-set-aside: $replayed"
+echo "OK    a damaged local copy stops the replay, journal-set-aside is the way out"
+action post-restore flow-post-restore >/dev/null 2>&1 || fail "post-restore"
+compose_no_journal up -d >/dev/null 2>&1 || fail "start after the restore"
+for _ in $(seq 1 40); do
+    [[ "$(docker inspect -f '{{.State.Health.Status}}' "$PROJECT-flow-control-1")" == healthy ]] && break
+    sleep 3
+done
+[[ "$(docker inspect -f '{{.State.Health.Status}}' "$PROJECT-flow-control-1")" == healthy ]] ||
+    fail "flow-control not healthy after the restore"
+next="$(journal_line run:999998 2>&1)" || fail "no new line after the restore: $next"
+((next > seq)) || fail "the numbering starts again after the restore: $next"
+echo "OK    Flow starts after each of them, and the next deletion gets number $next"
 echo "add-on smoke passed"
