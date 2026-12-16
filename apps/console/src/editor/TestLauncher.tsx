@@ -13,7 +13,7 @@ import { testRun, testRunSample, type Result, type TrialRequest, type TrialSampl
 import { Icon } from "./Icon";
 import type { Definition } from "./structure";
 import { samplesOf, stopsOf } from "./testData";
-import { takeOver } from "../trialHandoff";
+import { markReal, takeOver } from "../trialHandoff";
 
 const SIGN_IN_AGAIN = "FLOW-TRIAL-SIGN-IN-REQUIRED";
 
@@ -145,6 +145,8 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
       setProblem("refused");
       return;
     }
+    // A trial run of a real run's input yields real data, even when edited.
+    markReal(workflow, handed !== null);
     const kept_draft = definition === undefined ? null : definition();
     const answer = await run(
       { workflow, definition: null, input: data, approval, page: "editor", ...(kept_draft === null ? {} : { samples: samplesOf(kept_draft) }), ...(until === "" ? {} : { until }) },

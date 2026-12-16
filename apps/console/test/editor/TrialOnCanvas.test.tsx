@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
@@ -6,6 +6,7 @@ import { TestLauncher } from "../../src/editor/TestLauncher";
 import { TrialPanel, trialMarks, type TrialShown } from "../../src/editor/TrialPanel";
 import type { Result, Trial, TrialRequest, TrialSample } from "../../src/releaseApi";
 import { samplesOf, stopsOf, withTestData } from "../../src/editor/testData";
+import { isReal } from "../../src/trialHandoff";
 import type { Definition } from "../../src/editor/structure";
 import { BLOCKS, fiveSteps, withoutUi } from "./fixtures";
 
@@ -186,7 +187,8 @@ describe("test data and partial trial runs (#63)", () => {
   it("sends the kept test data and the step to stop after", async () => {
     const user = userEvent.setup();
     const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "https://id.example/a" }));
-    const draft = withTestData(fiveSteps(), "check", { ok: true });
+    // Test data of an inline step (set@1) is never sent: the trial run would not use it.
+    const draft = withTestData(withTestData(fiveSteps(), "done", { sent: true }), "check", { ok: true });
     render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={vi.fn(() => Promise.resolve(true))} run={run} sample={sample} go={vi.fn()} definition={() => draft} />);
     await user.click(screen.getByRole("button", { name: "Testen" }));
     const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
@@ -194,25 +196,39 @@ describe("test data and partial trial runs (#63)", () => {
     await within(form).findByRole("textbox", { name: "Item" });
     await user.selectOptions(within(form).getByLabelText("Anhalten nach"), "lead");
     await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
-    expect(run.mock.calls[0]?.[0]).toMatchObject({ samples: { check: { output: { ok: true } } }, until: "lead" });
+    expect(run.mock.calls[0]?.[0]).toMatchObject({ samples: { done: { output: { sent: true } } }, until: "lead" });
+    expect(run.mock.calls[0]?.[0].samples).not.toHaveProperty("check");
   });
 
-  it("keeps a step's output from the result as its test data, outside the behaviour", async () => {
+  const CALLED: TrialShown = {
+    ...SHOWN,
+    trial: { ...TRIAL, steps: [...TRIAL.steps.slice(0, 2), { ...TRIAL.steps[1]!, step: "done", output: { id: 7 } }], notReached: [] },
+  };
+
+  it("keeps the output of a step that calls a system as its test data, outside the behaviour", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={onChange} lockedBy={null} trial={SHOWN} onCloseTrial={vi.fn()} />);
+    render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={onChange} lockedBy={null} trial={CALLED} onCloseTrial={vi.fn()} />);
     const panel = document.querySelector<HTMLElement>(".flow-trial-panel")!;
+    // An inline step is computed in every trial run; its output is no test data.
     await user.click(within(panel).getByRole("button", { name: /^Prüfen/ }));
+    expect(within(panel).queryByRole("button", { name: "Als Testdaten festhalten" })).toBeNull();
+    await user.click(within(panel).getByRole("button", { name: /^Bestätigen/ }));
     await user.click(within(panel).getByRole("button", { name: "Als Testdaten festhalten" }));
     const next = onChange.mock.calls.at(-1)?.[0] as Definition;
-    expect(samplesOf(next)).toEqual({ check: { output: { ok: true } } });
+    expect(samplesOf(next)).toEqual({ done: { output: { id: 7 } } });
     expect(withoutUi(next)).toEqual(withoutUi(fiveSteps()));
     expect(within(panel).getByRole("status").textContent).toBe("Testdaten festgehalten");
   });
 
-  it("never keeps the output of a live read: it is real data and the draft is seen by reviewers", () => {
-    const live: TrialShown = { ...SHOWN, trial: { ...TRIAL, steps: [{ ...TRIAL.steps[1]!, read: true }], notReached: [] } };
-    render(<TrialPanel lang="de" shown={live} label={(id) => id} inspected="check" onInspect={vi.fn()} replay={null} onReplay={vi.fn()} onClose={vi.fn()} onKeep={vi.fn()} />);
+  it("never keeps real data: not after a live read anywhere in the walk, not from a real run's input", () => {
+    // The live read of "request" feeds "done": its output derives from real data too.
+    const live: TrialShown = { ...CALLED, trial: { ...CALLED.trial, steps: CALLED.trial.steps.map((s, i) => (i === 0 ? { ...s, read: true } : s)) } };
+    const { unmount } = render(<TrialPanel lang="de" shown={live} label={(id) => id} inspected="done" onInspect={vi.fn()} replay={null} onReplay={vi.fn()} onClose={vi.fn()} onKeep={vi.fn()} />);
+    expect(screen.getByText("Ausgabe")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Als Testdaten festhalten" })).toBeNull();
+    unmount();
+    render(<TrialPanel lang="de" shown={{ ...CALLED, real: true }} label={(id) => id} inspected="done" onInspect={vi.fn()} replay={null} onReplay={vi.fn()} onClose={vi.fn()} onKeep={vi.fn()} />);
     expect(screen.getByText("Ausgabe")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Als Testdaten festhalten" })).toBeNull();
   });
@@ -223,6 +239,25 @@ describe("test data and partial trial runs (#63)", () => {
     const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
     expect(((await within(form).findByRole("textbox", { name: "Item" })) as HTMLInputElement).value).toBe("Lampe");
     expect(window.sessionStorage.getItem("flow-trial-input:purchase")).toBeNull();
+    expect(isReal("purchase")).toBe(false);
+  });
+
+  it("marks a trial run of a real run's input as real until a trial run starts without it", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "https://id.example/a" }));
+    window.sessionStorage.setItem("flow-trial-input:purchase", JSON.stringify({ item: "Lampe" }));
+    const { unmount } = render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={vi.fn(() => Promise.resolve(true))} run={run} sample={sample} go={vi.fn()} />);
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    await within(form).findByRole("textbox", { name: "Item" });
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    await waitFor(() => expect(isReal("purchase")).toBe(true));
+    unmount();
+    render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={vi.fn(() => Promise.resolve(true))} run={run} sample={sample} go={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const again = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    await within(again).findByRole("textbox", { name: "Item" });
+    await user.click(within(again).getByRole("button", { name: "Probelauf starten" }));
+    await waitFor(() => expect(isReal("purchase")).toBe(false));
   });
 
   it("shows the message of an end step that fails on purpose", () => {
@@ -234,8 +269,9 @@ describe("test data and partial trial runs (#63)", () => {
     expect(screen.getByRole("alert").textContent).toBe("Der Ablauf hat den Lauf beendet: Budget fehlt");
   });
 
-  it("offers to stop after a step that runs as one, not after a section", () => {
-    expect(stopsOf(fiveSteps()).map((s) => s.id)).toEqual(["check", "lead", "mail", "book", "done"]);
+  it("offers to stop only after a step the trial run answers one by one", () => {
+    // check and book are set@1 and both is a section: the planner runs them inline.
+    expect(stopsOf(fiveSteps()).map((s) => s.id)).toEqual(["lead", "mail", "done"]);
   });
 
   it("names the step a partial trial run stopped after and marks fixed data", () => {
@@ -254,7 +290,13 @@ describe("test data and partial trial runs (#63)", () => {
     render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={onChange} lockedBy={null} />);
     await user.click(screen.getByRole("button", { name: "Aktionen für Prüfen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
-    const form = screen.getByRole("form", { name: "Einstellungen für Prüfen" });
+    const inline = screen.getByRole("form", { name: "Einstellungen für Prüfen" });
+    await user.click(within(inline).getByText("Experteneinstellungen"));
+    expect(within(inline).queryByLabelText("Testdaten")).toBeNull();
+    await user.click(within(inline).getByRole("button", { name: "Abbrechen" }));
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const form = screen.getByRole("form", { name: "Einstellungen für Bestätigen" });
     await user.click(within(form).getByText("Experteneinstellungen"));
     const field = within(form).getByLabelText("Testdaten");
     await user.click(field);
@@ -265,7 +307,7 @@ describe("test data and partial trial runs (#63)", () => {
     await user.keyboard("{End}");
     await user.paste("}");
     await user.click(screen.getByRole("button", { name: "Übernehmen" }));
-    expect(samplesOf(onChange.mock.calls.at(-1)?.[0] as Definition)).toEqual({ check: { output: { ok: false } } });
+    expect(samplesOf(onChange.mock.calls.at(-1)?.[0] as Definition)).toEqual({ done: { output: { ok: false } } });
   });
 });
 
@@ -275,19 +317,19 @@ describe("live preview of a text that takes values (#63)", () => {
     const evaluate = vi.fn(async (template: string, context: Readonly<Record<string, unknown>>) =>
       template.includes("broken")
         ? ({ ok: false, message: "unknown name", line: 1, column: 3 } as const)
-        : ({ ok: true, value: `Hallo ${String((context.steps as Record<string, { output: { ok: boolean } }>).check?.output.ok)}`, type: "string" } as const),
+        : ({ ok: true, value: `Hallo ${String((context.steps as Record<string, { output: { ok: boolean } }>).mail?.output.ok)}`, type: "string" } as const),
     );
     const MAIL = { type: "mail/send@1", kind: "step" as const, name: "E-Mail senden", schema: { type: "object", properties: { subject: { type: "string", title: "Betreff" } }, required: ["subject"] } };
-    const draft = withTestData(fiveSteps(), "check", { ok: true });
+    const draft = withTestData(fiveSteps(), "mail", { ok: true });
     render(<Editor lang="de" initial={draft} blocks={[...BLOCKS.filter((b) => b.type !== "mail/send@1"), MAIL]} onChange={vi.fn()} lockedBy={null} evaluate={evaluate} />);
     await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: "Einstellungen für Bestätigen" });
     const field = within(form).getByLabelText("Betreff");
     await user.click(field);
-    await user.paste("${steps.check.output.ok}");
+    await user.paste("${steps.mail.output.ok}");
     expect(await within(form).findByText("Ergibt mit den Testdaten: Hallo true", undefined, { timeout: 2000 })).toBeTruthy();
-    expect(evaluate.mock.calls.at(-1)?.[1]).toMatchObject({ steps: { check: { output: { ok: true } } } });
+    expect(evaluate.mock.calls.at(-1)?.[1]).toMatchObject({ steps: { mail: { output: { ok: true } } } });
     await user.paste(" broken");
     expect(await within(form).findByText(/Zeile 1, Spalte 3/, undefined, { timeout: 2000 })).toBeTruthy();
   });

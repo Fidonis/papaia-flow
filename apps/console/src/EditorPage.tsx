@@ -21,6 +21,7 @@ import { usableAccounts } from "./startApi";
 import { EditorSubmit } from "./EditorSubmit";
 import { submitApi, type SubmitApi } from "./submitApi";
 import { evaluateWith } from "./editor/livePreview";
+import { isReal } from "./trialHandoff";
 import { TestLauncher } from "./editor/TestLauncher";
 import type { TrialShown } from "./editor/TrialPanel";
 import { testRunResult, type TrialOutcome } from "./releaseApi";
@@ -310,7 +311,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         return;
       }
       if (outcome.result.kind === "ok") {
-        setShown({ trial: outcome.result.value, input: outcome.input, approval: outcome.approval });
+        setShown({ trial: outcome.result.value, input: outcome.input, approval: outcome.approval, real: isReal(workflow) });
       } else {
         setTrialRefused(true);
       }

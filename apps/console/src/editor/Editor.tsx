@@ -6,7 +6,7 @@
 
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
-import { testDataOf, withTestData } from "./testData";
+import { takesTestData, testDataOf, withTestData } from "./testData";
 import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
@@ -692,6 +692,7 @@ export function Editor({
           replay={replay}
           onReplay={setReplay}
           onKeep={readOnly ? undefined : (step, output) => commit(withTestData(definition, step, output), text(lang, "trial.kept"), null)}
+          keeps={(step) => takesTestData(findStep(definition, step)?.step)}
           onClose={() => {
             setInspected(null);
             setReplay(null);
@@ -864,7 +865,7 @@ function Configure(props: {
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       branch={isBranch ? branchDraft(step) : undefined}
       expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
-      testData={block?.kind === "trigger" || isTrigger ? undefined : { value: testDataOf(step) }}
+      testData={block?.kind === "trigger" || isTrigger || !takesTestData(step) ? undefined : { value: testDataOf(step) }}
       evaluate={ask === undefined ? undefined : (template) => ask(template, contextOf(props.definition, sources, props.input ?? null))}
       onApply={(title, values, connection, extras) => {
         const cases = extras?.branch;

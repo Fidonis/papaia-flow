@@ -38,14 +38,25 @@ on, and to try the input of a run that went wrong.
    live**: the read is not queued. The step is marked `fixed: true`.
 3. **Keeping an output.** In the result of a trial run, "Als Testdaten
    festhalten" copies the output of a step into its test data. It is offered
-   only for an output that did not come from a live read (`read: true`): a
-   live read is real data of a system and does not belong in a draft.
-4. **A trial run up to a step.** `until` (a step id, the pattern of step ids)
-   stops the walk after that step; the steps after it are `not_reached`. The
-   answer carries `until` only when the walk did stop there. A step on a way
-   the walk does not take, or a section that holds other steps, never stops
-   it; the console offers only steps that run as one.
-5. **The input of a past run.** The run page offers "Im Editor mit diesen
+   only when the whole walk holds no real data: not when any step read live
+   (`read: true`), since later steps derive from that read, and not when the
+   trial run took the input of a real run (decision 5; the tab notes it in
+   its session storage and an unknown note counts as real). Real data of a
+   system does not belong in a draft, which reviewers see and a bundle
+   carries.
+4. **Only steps the walk answers one by one.** The planner runs built-in
+   kinds inline (`switch`, `for`, `repeat`, `parallel`, `try`, `block`,
+   `set`, `transform`, `validate`, `subflow`, `batch`, `end`); they never
+   reach the walk as a step of their own. So test data is offered and sent
+   only for a step that calls a system, and a wait or an approval is
+   answered by the trial run itself.
+5. **A trial run up to a step.** `until` (a step id, the pattern of step ids)
+   stops the walk after that step; the steps after it are `not_reached`. It
+   must name a step the walk answers one by one; flow-api refuses any other
+   (`FLOW-API-INVALID-REQUEST`) and the console offers no other. The answer
+   carries `until` only when the walk did stop there: a step on a way the
+   walk does not take never stops it.
+6. **The input of a past run.** The run page offers "Im Editor mit diesen
    Daten testen" for an input the person may see (the payload view of the
    run). The input goes to the editor of the workflow in the session storage
    of the tab, is read once and removed, and opens the trial form with it. It

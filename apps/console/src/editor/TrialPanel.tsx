@@ -18,6 +18,8 @@ export interface TrialShown {
   readonly trial: Trial;
   readonly input: Readonly<Record<string, unknown>> | null;
   readonly approval: "approved" | "rejected" | null;
+  /** The trial run took the input of a real run (#63); nothing of it is kept as test data. */
+  readonly real?: boolean;
 }
 
 const STATE: Readonly<Record<TrialState, readonly [TextKey, Tone, string]>> = {
@@ -194,10 +196,15 @@ export interface TrialPanelProps {
   readonly onClose: () => void;
   /** Keep a step's output as its test data in the draft (#63). */
   readonly onKeep?: ((step: string, output: unknown) => void) | undefined;
+  /** Whether the step takes test data; without it every step does. */
+  readonly keeps?: ((step: string) => boolean) | undefined;
 }
 
-export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose, onKeep }: TrialPanelProps): ReactElement {
+export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose, onKeep, keeps = () => true }: TrialPanelProps): ReactElement {
   const { trial } = result;
+  // Real data never becomes test data: not after a live read anywhere in the
+  // walk (later steps derive from it) and not from the input of a real run.
+  const keeping = onKeep !== undefined && result.real !== true && !trial.steps.some((s) => s.read === true);
   const id = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The replay moves on by itself until the last step, then hands back.
@@ -320,7 +327,7 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
             )}
           </div>
         ) : (
-          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} onKeep={onKeep === undefined ? undefined : (output) => onKeep(open.id, output)} />
+          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} onKeep={!keeping || !keeps(open.id) ? undefined : (output) => onKeep(open.id, output)} />
         )}
       </div>
     </section>

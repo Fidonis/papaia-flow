@@ -35,7 +35,8 @@ export function save(workflow: string, file: Blob): void {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Some browsers start the download after the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function importBundle(text: string, csrf: string, fetcher: Fetch = fetch): Promise<Imported> {

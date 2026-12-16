@@ -53,7 +53,13 @@ from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.walk import iter_steps
 from papaia_flow_engine.interface import Complete, Extend, StepPlan
 from papaia_flow_interpreter.evaluator import Evaluator
-from papaia_flow_interpreter.planner import DefinitionNotRunnableError, Interpreter, Record
+from papaia_flow_interpreter.planner import (
+    CONTROL,
+    DefinitionNotRunnableError,
+    Interpreter,
+    Record,
+    base_type,
+)
 from papaia_flow_services import authoring, run_view, workflows
 from papaia_flow_services.guard import payload_view, run_target, shape
 from papaia_flow_services.problems import ApiError
@@ -323,6 +329,7 @@ class Walk:
     ) -> None:
         self.text = text
         self.until = until
+        stoppable(text, until)
         self.stopped = False
         self.event: dict[str, Any] = {"id": "test-run", "data": dict(data)}
         if person:
@@ -488,6 +495,20 @@ def walk(  # noqa: PLR0913 - the facts of one test run
     )
     walker.advance(interpreter)
     return walker.result()
+
+
+def stoppable(text: str, until: str) -> None:
+    """Refuses a step to stop after that the walk never answers one by one:
+    none of the definition, or one the planner runs inline (a section,
+    ``set``, ``transform``, ``validate``, ``end`` ...), #63."""
+    if not until:
+        return
+    ref = next((r for r in iter_steps(dict(load(text).data)) if r.id == until), None)
+    if ref is None or base_type(ref.type) in CONTROL | {"subflow", "batch"}:
+        raise ApiError(
+            "FLOW-API-INVALID-REQUEST",
+            "until names no step a test run stops after: a step that calls a system or waits",
+        )
 
 
 def _step_id(path: str) -> str:

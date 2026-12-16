@@ -5,6 +5,9 @@
 // address bar or the history. A trial run is no run and writes nothing.
 
 const KEY = "flow-trial-input:";
+// Set while the next trial run of the workflow starts from the input of a
+// real run: its outputs are then real data and are never kept as test data.
+const REAL = "flow-trial-real:";
 const WORKFLOW = /^[a-z][a-z0-9-]{0,62}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,5 +39,30 @@ export function takeOver(workflow: string): Record<string, unknown> | null {
     return isRecord(value) ? value : null;
   } catch {
     return null;
+  }
+}
+
+/** Notes whether the trial run about to start takes the input of a real run. */
+export function markReal(workflow: string, real: boolean): void {
+  if (!WORKFLOW.test(workflow)) {
+    return;
+  }
+  try {
+    if (real) {
+      window.sessionStorage.setItem(REAL + workflow, "1");
+    } else {
+      window.sessionStorage.removeItem(REAL + workflow);
+    }
+  } catch {
+    // Without session storage nothing was handed over either.
+  }
+}
+
+/** Whether the trial run shown took the input of a real run; unknown counts as real. */
+export function isReal(workflow: string): boolean {
+  try {
+    return window.sessionStorage.getItem(REAL + workflow) !== null;
+  } catch {
+    return true;
   }
 }

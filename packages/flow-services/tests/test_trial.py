@@ -280,10 +280,18 @@ def test_a_test_run_up_to_a_step_stops_after_it(interpreter: Interpreter) -> Non
 def test_a_stop_at_a_step_the_walk_never_reaches_is_not_claimed(
     interpreter: Interpreter,
 ) -> None:
-    result = _walk(interpreter, until="declined")
+    result = _walk(interpreter, until="file", approval="rejected")
     assert result["outcome"] == "succeeded"
     assert "until" not in result
-    assert "declined" not in [s["step"] for s in result["steps"]]
+    assert "file" not in [s["step"] for s in result["steps"]]
+
+
+def test_a_stop_at_a_step_the_planner_runs_inline_is_refused(interpreter: Interpreter) -> None:
+    """end@1, set@1 and sections never reach the walk one by one (#63)."""
+    for inline in ("declined", "done", "nowhere"):
+        with pytest.raises(ApiError):
+            _walk(interpreter, until=inline)
+    assert _walk(interpreter, until="check")["until"] == "check"
 
 
 def test_the_step_to_stop_after_is_checked_at_the_boundary() -> None:

@@ -17,8 +17,8 @@ describe("the live preview's call and context (#63)", () => {
   });
 
   it("builds the context from the trigger sample, the last trial input and the test data", () => {
-    const draft = withTestData(fiveSteps(), "check", { ok: true });
+    const draft = withTestData(fiveSteps(), "done", { ok: true });
     const sources = [{ reference: "${trigger.data.item}", label: "Item", sample: "Stuhl" }];
-    expect(contextOf(draft, sources, { price: 3 })).toEqual({ trigger: { data: { item: "Stuhl", price: 3 } }, steps: { check: { output: { ok: true } } } });
+    expect(contextOf(draft, sources, { price: 3 })).toEqual({ trigger: { data: { item: "Stuhl", price: 3 } }, steps: { done: { output: { ok: true } } } });
   });
 });
