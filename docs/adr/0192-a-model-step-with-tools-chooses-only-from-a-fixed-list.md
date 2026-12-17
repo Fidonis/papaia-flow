@@ -74,9 +74,13 @@ tools only; the release check refuses any other
 its calls wait for an approval, so it may not be milder than the effect its
 provider registered (`FLOW-REL-MODEL-TOOL-EFFECT`).
 
+`max_total_tokens` bounds the tokens of all rounds together as the gateway
+counts them: each round may answer with no more than is left, and once it
+is spent the step fails with `tools_limit`, the tokens used and the
+transcript. The run budget of ADR 0084 admits each round as before.
+
 Open: the full run in the worker and flow-control against a real gateway,
-a total token budget over all rounds, and a view of the transcript in the
-run page.
+and a view of the transcript in the run page.
 
 ## Consequences
 

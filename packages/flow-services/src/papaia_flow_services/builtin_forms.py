@@ -531,6 +531,18 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 1,
                 LLM_MAX_TOKENS,
             ),
+            "max_total_tokens": _int(
+                (
+                    "Budget aller Runden",
+                    "Budget of all rounds",
+                    "Höchstzahl der Wortteile aller Runden zusammen, Auftrag und Antworten;"
+                    " danach scheitert der Schritt mit dem Verlauf.",
+                    "Largest number of tokens of all rounds together, prompts and answers;"
+                    " after it the step fails with the transcript.",
+                ),
+                1,
+                LLM_MAX_TOKENS * TOOL_ROUNDS_MAX,
+            ),
             "tools": _widget(
                 "json",
                 (

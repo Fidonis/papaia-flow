@@ -756,25 +756,43 @@ class Interpreter:
         its own, ``<path>[r]/call[i]``, with an approval before it,
         ``<path>[r]/call[i]/approve``, when the tool writes or sends. What
         the model asked for is data: it is never rendered as an expression.
-        The step ends when a round asks for no tool; past ``max_rounds``
-        it fails with ``tools_limit`` and the transcript."""
+        The step ends when a round asks for no tool; past ``max_rounds``,
+        or once its rounds used ``max_total_tokens``, it fails with
+        ``tools_limit`` and the transcript. Each round may answer with no
+        more tokens than are left of that budget."""
         sid = step["id"]
         if stop_at == path:
             # A trial run up to this step stops before its first round (ADR 0185).
             raise _Found(step, scope)
         rounds = int(step.get("max_rounds", 5))
+        budget = step.get("max_total_tokens")
         transcript: list[dict[str, Any]] = []
+        used = 0
         for r in range(rounds):
             model_path = f"{path}[{r}]/model"
             record = scope.records.get(model_path)
             if record is None:
-                raise _Next(self._tools_round(step, scope, model_path, transcript))
+                left = None if budget is None else int(budget) - used
+                if left is not None and left <= 0:
+                    raise PlanFailure(
+                        path,
+                        {
+                            "class": "tools_limit",
+                            "detail": {
+                                "max_total_tokens": budget,
+                                "used": used,
+                                "transcript": transcript,
+                            },
+                        },
+                    )
+                raise _Next(self._tools_round(step, scope, model_path, transcript, left))
             if record.status != "succeeded":
                 scope.steps[sid] = {"output": None, "error": record.error}
                 if step.get("on_error") == "continue":
                     return
                 raise PlanFailure(path, record.error)
             answer = record.output if isinstance(record.output, dict) else {}
+            used += tool_rounds.tokens_of(answer)
             calls = tool_rounds.calls_of(answer)
             if not calls:
                 scope.steps[sid] = {
@@ -782,6 +800,7 @@ class Interpreter:
                         "text": answer.get("text"),
                         "data": answer.get("data"),
                         "rounds": r + 1,
+                        "tokens": used,
                         "transcript": transcript,
                     }
                 }
@@ -794,11 +813,19 @@ class Interpreter:
         )
 
     def _tools_round(
-        self, step: dict[str, Any], scope: _Scope, path: str, transcript: list[dict[str, Any]]
+        self,
+        step: dict[str, Any],
+        scope: _Scope,
+        path: str,
+        transcript: list[dict[str, Any]],
+        left: int | None,
     ) -> StepPlan:
         own: dict[str, Any] = {
             k: step[k] for k in ("model", "system", "prompt", "max_tokens") if k in step
         }
+        if left is not None:
+            # No round answers with more than is left of the budget of the step.
+            own["max_tokens"] = min(int(own.get("max_tokens", left)), left)
         plan = self.plan_step({"id": "model", "type": step["type"], **own}, scope, path)
         config = {
             **plan.config,

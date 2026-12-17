@@ -157,3 +157,37 @@ def test_more_calls_in_a_round_than_allowed_are_refused() -> None:
     assert tool_rounds.check(tools, call, 0)[0] is not None
     assert tool_rounds.check(tools, call, tool_rounds.CALLS_PER_ROUND_MAX)[0] is None
     assert tool_rounds.writes({"name": "x"})
+
+
+def test_the_rounds_share_one_budget_of_tokens(interp: Interpreter) -> None:
+    budgeted = STEP.replace("  max_rounds: 3\n", "  max_rounds: 3\n  max_total_tokens: 1000\n")
+    asked = {"name": "find", "arguments": {"name": "x"}}
+    first = {"output": {"text": None, "tool_calls": [asked], "usage": {"total_tokens": 700}}}
+    result = _replay(
+        interp,
+        {
+            "research[0]/model": first,
+            "research[0]/call[0]": {"output": {}},
+            "research[1]/model": {
+                "output": {"text": None, "tool_calls": [asked], "usage": {"total_tokens": 400}}
+            },
+            "research[1]/call[0]": {"output": {}},
+        },
+        budgeted,
+    )
+    # The second round may answer with no more than is left of the budget.
+    assert result.trace[2]["config"]["max_tokens"] == 300  # noqa: PLR2004
+    # After it the budget is spent: no third round, the step fails.
+    assert "research[2]/model" not in result.steps
+    assert result.outcome == "failed"
+    done = _replay(
+        interp,
+        {
+            "research[0]/model": {
+                "output": {"text": "ok", "usage": {"prompt_tokens": 5, "completion_tokens": 7}}
+            }
+        },
+        budgeted,
+    )
+    assert done.outcome == "succeeded"
+    assert tool_rounds.tokens_of({"usage": {"prompt_tokens": 5, "completion_tokens": 7}}) == 12  # noqa: PLR2004

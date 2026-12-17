@@ -52,6 +52,19 @@ def calls_of(answer: Any) -> list[ToolCall]:
     return out
 
 
+def tokens_of(answer: Mapping[str, Any]) -> int:
+    """Tokens a round used as the gateway counted them; prompt and answer
+    when no total is given, 0 when the gateway counted nothing."""
+    usage = answer.get("usage")
+    if not isinstance(usage, Mapping):
+        return 0
+    total = usage.get("total_tokens")
+    if isinstance(total, int) and total >= 0:
+        return total
+    parts = (usage.get("prompt_tokens"), usage.get("completion_tokens"))
+    return sum(p for p in parts if isinstance(p, int) and p >= 0)
+
+
 def writes(tool: Mapping[str, Any]) -> bool:
     """A tool without a declared effect counts as writing."""
     return tool.get("effect", "write") in WRITING

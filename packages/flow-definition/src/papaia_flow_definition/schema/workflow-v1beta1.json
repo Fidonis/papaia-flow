@@ -1849,6 +1849,11 @@
           "minimum": 1,
           "maximum": 20
         },
+        "max_total_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 655360
+        },
         "max_tokens": {
           "type": "integer",
           "minimum": 1,

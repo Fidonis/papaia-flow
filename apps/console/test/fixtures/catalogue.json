@@ -846,6 +846,19 @@
        "en": "Length of an answer"
       }
      },
+     "max_total_tokens": {
+      "maximum": 655360,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Wortteile aller Runden zusammen, Auftrag und Antworten; danach scheitert der Schritt mit dem Verlauf.",
+       "en": "Largest number of tokens of all rounds together, prompts and answers; after it the step fails with the transcript."
+      },
+      "x-title": {
+       "de": "Budget aller Runden",
+       "en": "Budget of all rounds"
+      }
+     },
      "model": {
       "maxLength": 200,
       "type": "string",

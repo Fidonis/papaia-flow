@@ -513,6 +513,12 @@ def _step_specific() -> dict[str, dict[str, Any]]:
                 "system": _str(),
                 "prompt": _str(),
                 "max_rounds": {"type": "integer", "minimum": 1, "maximum": TOOL_ROUNDS_MAX},
+                # Tokens of all rounds together, as the gateway counts them.
+                "max_total_tokens": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": LLM_MAX_TOKENS * TOOL_ROUNDS_MAX,
+                },
                 "max_tokens": {"type": "integer", "minimum": 1, "maximum": LLM_MAX_TOKENS},
                 # Who approves a call of a tool that writes or sends.
                 "assignees": _PRINCIPALS,
