@@ -1,7 +1,7 @@
 ---
 adr: 0189
 title: Own templates are signed bundles in a store of the installation
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -25,22 +25,28 @@ installation as a starting point, without giving them the workflow itself.
 
 ## Decision
 
-1. **A template is a signed bundle.** "Als Vorlage speichern" exports the
-   current version of a workflow as an ADR 0114 bundle, signed by flow-control
-   with the export key of the installation. It is kept in
-   `flow_api.templates` with title and description (de/en), the folder it came
-   from, the person who saved it and the bundle digest.
+1. **A template is a signed bundle.** "Als Vorlage speichern"
+   (`POST /workflows/{name}/template`) exports the active version of a
+   workflow as an ADR 0114 bundle, signed by flow-control with the export key
+   of the installation. It is kept in `flow_api.templates` with a title, an
+   optional description, the folder and workflow it came from, the person who
+   saved it and the bundle digest. The same version is kept once.
 2. **Without persons, connection values and test data.** The bundle never
-   carries persons or connection values (ADR 0114). Test data of steps
-   (`ui.test_output`, ADR 0185) and samples are removed before signing; a
-   definition that names persons literally is refused (`FLOW-BUNDLE-PERSONS`).
+   carries connection values (ADR 0114); a definition that names persons
+   literally is refused (`FLOW-BUNDLE-PERSONS`). The bundle is never handed
+   out again: a draft is made from its root definition, and the test data of
+   its steps (`ui.test_output`, ADR 0185) is removed from that draft.
 3. **Who may save, who may use.** Saving needs the admin right of the folder
-   of the workflow (`MANAGE_FOLDER`). Every author of the installation sees
-   the templates in the gallery under "Eigene"; using one imports the bundle
-   through the existing import path as a draft in a folder the author may edit
-   (ADR 0114 decision on import). Activation needs the normal review.
+   of the workflow (`MANAGE_BINDINGS`, the right of a folder owner). Every
+   author of the installation sees the templates in the gallery under
+   "Eigene Vorlagen"; using one (`POST /start/drafts` with `own_template`)
+   checks the bundle and its signature again and stores the root definition
+   under the new name, folder and title as a draft, the way of every draft.
+   It keeps the identity the workflow was released with. Activation needs the
+   normal review.
 4. **Removing.** The person who saved a template and the admins of its folder
-   may remove it; drafts made from it stay.
+   may remove it (`DELETE /start/templates/{template}`); drafts made from it
+   stay. Saving and removing are entries of the governance chain.
 5. **Same gallery.** Own templates appear next to the shipped ones and, once
    ADR 0184 is built, under the filter "Eigene" of the catalogue page. A
    template that needs a block or link the installation lacks is shown

@@ -266,6 +266,35 @@ describe("TemplatesPage", () => {
     expect(screen.getByRole("status").textContent).toContain("angelegt");
   });
 
+  it("takes an own template without a service account and removes one after asking (ADR 0189)", async () => {
+    const own = {
+      templates: [],
+      own: [
+        { own_template: 7, title: { de: "Angebot", en: "Offer" }, description: { de: "Mit Summe", en: "" }, removable: true },
+        { own_template: 0, title: { de: "kaputt" } },
+      ],
+    };
+    const { fetcher, posts } = api({ ...ACCOUNTS, ...CREATED, "GET /api/v1/start/templates": { status: 200, body: own }, "DELETE /api/v1/start/templates/7": { status: 200, body: {} } });
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
+    const section = within(await screen.findByRole("region", { name: "Eigene Vorlagen" }));
+    expect(section.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(section.getByRole("button", { name: "Angebot übernehmen" }));
+    expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "sales" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    });
+    expect(posts[0]?.body).toEqual({ own_template: 7, name: "angebot", folder: "sales", title: "Angebot" });
+    cleanup();
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Vorlage Angebot entfernen" }));
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Vorlage entfernen" }));
+    });
+    expect(fetcher.mock.calls.some(([path, init]) => init?.method === "DELETE" && path === "/api/v1/start/templates/7")).toBe(true);
+  });
+
   it("tells a person without the right of an author that they cannot create workflows", async () => {
     const { fetcher } = api({ "GET /api/v1/start/templates": { status: 403, body: { code: "FLOW-ACCESS-DENIED" } } });
     render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);

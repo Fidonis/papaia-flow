@@ -5,6 +5,7 @@ import { Alert, Badge, Cluster, Dialog, Empty, Grid, List, ListRow, Loading, Men
 import { folderText, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
+import { saveTemplate } from "./startApi";
 import { useMedia } from "./media";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, waitingLine } from "./submitText";
@@ -47,6 +48,8 @@ export interface LibraryProps {
   /** Submission for review (FL-06); flow-api decides. */
   readonly review?: SubmitApi;
   readonly bundles?: { readonly take: typeof exportBundle; readonly bring: typeof importBundle; readonly keep: typeof save };
+  /** Keeping the active version as an own template (ADR 0189). */
+  readonly keepTemplate?: typeof saveTemplate;
 }
 
 const REVIEW = submitApi();
@@ -64,7 +67,7 @@ export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 // further actions of each row in its menu; the title opens the editor and
 // "Neuer Ablauf" (the frame's primary action) the editor on a new draft.
 // Every right is checked by flow-api; the page only shows what the API answers.
-export function Library({ lang, csrf, read = readLibrary, send = share, review = REVIEW, bundles = BUNDLES }: LibraryProps) {
+export function Library({ lang, csrf, read = readLibrary, send = share, review = REVIEW, bundles = BUNDLES, keepTemplate = saveTemplate }: LibraryProps) {
   const [filter, setFilter] = useState<Filter>(EMPTY);
   const [draft, setDraft] = useState<Filter>(EMPTY);
   const [listing, setListing] = useState<Listing | null | undefined>(undefined);
@@ -72,6 +75,7 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
   const [onlyFavourites, setOnlyFavourites] = useState(false);
   const [importing, setImporting] = useState(false);
   const [sharing, setSharing] = useState<Item | null>(null);
+  const [templating, setTemplating] = useState<Item | null>(null);
   const [submitting, setSubmitting] = useState<{ readonly item: Item; readonly definition: string; readonly preview: Preview } | null>(null);
   const [notice, setNotice] = useState<{ readonly tone: "success" | "warning" | "error"; readonly text: string } | null>(null);
 
@@ -206,6 +210,7 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
             setFilter({ ...filter, folder });
           }}
           share={setSharing}
+          template={setTemplating}
           submit={(item) => void startSubmit(item)}
         />
       )}
@@ -228,6 +233,19 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
             setNotice({ tone: "success", text: text(lang, "submit.done", { status: waitingLine(lang, done) }) });
             load();
           }}
+        />
+      )}
+      {templating !== null && (
+        <TemplateDialog
+          lang={lang}
+          item={templating}
+          close={(saved) => {
+            setTemplating(null);
+            if (saved) {
+              setNotice({ tone: "success", text: text(lang, "templates.saved") });
+            }
+          }}
+          keep={(request) => keepTemplate(templating.workflow, request, csrf, lang)}
         />
       )}
       {sharing !== null && (
@@ -254,10 +272,11 @@ interface ResultsProps {
   readonly folder: string;
   readonly pick: (folder: string) => void;
   readonly share: (item: Item) => void;
+  readonly template?: (item: Item) => void;
   readonly submit: (item: Item) => void;
 }
 
-function Results({ lang, listing, folder, pick, share: open, submit, favourites, star, tag, download }: ResultsProps) {
+function Results({ lang, listing, folder, pick, share: open, template, submit, favourites, star, tag, download }: ResultsProps) {
   const starButton = (item: Item) => (
     <button
       type="button"
@@ -293,6 +312,10 @@ function Results({ lang, listing, folder, pick, share: open, submit, favourites,
       items.push({ label, onSelect: () => undefined, disabledReason: reasonText(lang, item.reason) });
     }
     // Last: submitting keeps its place right after sharing.
+    if (item.status === "active" && template !== undefined) {
+      // flow-api decides: only an admin of the folder keeps a template (ADR 0189).
+      items.push({ label: text(lang, "templates.save"), onSelect: () => template(item) });
+    }
     items.push({ label: text(lang, "bundle.export"), onSelect: () => download(item) });
     return <Menu label={text(lang, "library.more", { title: item.title })} items={items} />;
   };
@@ -383,6 +406,83 @@ function Results({ lang, listing, folder, pick, share: open, submit, favourites,
         </div>
       )}
     </div>
+  );
+}
+
+type Kept = Awaited<ReturnType<typeof saveTemplate>>;
+
+/** Why a template was not kept, in the person's words. */
+function keptProblem(lang: Language, kept: Kept): string {
+  if (kept.code === "FLOW-BUNDLE-PERSONS") {
+    return text(lang, "templates.persons");
+  }
+  if (kept.code === "FLOW-API-CONFLICT") {
+    return text(lang, "templates.taken");
+  }
+  if (kept.code.startsWith("FLOW-ACCESS-")) {
+    return text(lang, "templates.notAdmin");
+  }
+  return kept.problem === "" ? text(lang, "unreachable.text") : kept.problem;
+}
+
+function TemplateDialog({
+  lang,
+  item,
+  keep,
+  close,
+}: {
+  readonly lang: Language;
+  readonly item: Item;
+  readonly keep: (request: { readonly title: string; readonly description: string }) => Promise<Kept>;
+  readonly close: (saved: boolean) => void;
+}) {
+  const [title, setTitle] = useState(item.title === "" ? item.workflow : item.title);
+  const [description, setDescription] = useState(item.description);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const start = async (event: FormEvent) => {
+    event.preventDefault();
+    if (title.trim() === "" || title.length > 120 || title.includes("${") || description.length > 500) {
+      setProblem(text(lang, "templates.invalid"));
+      return;
+    }
+    setBusy(true);
+    const kept = await keep({ title: title.trim(), description: description.trim() });
+    setBusy(false);
+    if (kept.ok) {
+      close(true);
+    } else {
+      setProblem(keptProblem(lang, kept));
+    }
+  };
+  return (
+    <Dialog labelledBy="template-save-title" onCancel={() => close(false)}>
+      <h2 id="template-save-title">{text(lang, "templates.save")}</h2>
+      <form onSubmit={(e) => void start(e)} noValidate>
+        <p>{text(lang, "templates.saveHelp")}</p>
+        <div className={classes.field}>
+          <label htmlFor="template-title">{text(lang, "templates.saveTitle")}</label>
+          <input id="template-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div className={classes.field}>
+          <label htmlFor="template-description">{text(lang, "templates.saveDescription")}</label>
+          <textarea id="template-description" value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        {problem !== "" && (
+          <Alert tone="error">
+            <Message>{problem}</Message>
+          </Alert>
+        )}
+        <div className={classes.formActions}>
+          <button type="submit" className={classes.btn} data-pk-variant="primary" disabled={busy}>
+            {text(lang, "templates.save")}
+          </button>
+          <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => close(false)}>
+            {text(lang, "editor.cancel")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

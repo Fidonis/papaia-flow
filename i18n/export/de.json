@@ -2155,6 +2155,86 @@
     "kind": "text"
   },
   {
+    "key": "console.templates.own",
+    "text": "Eigene Vorlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.ownNone",
+    "text": "Noch keine eigenen Vorlagen. Wer einen Ordner verwaltet, kann einen aktiven Ablauf in der Bibliothek als Vorlage speichern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.remove",
+    "text": "Vorlage entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeNamed",
+    "text": "Vorlage {name} entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeTitle",
+    "text": "Vorlage „{name}“ endgültig entfernen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeText",
+    "text": "Die Vorlage verschwindet für alle. Entwürfe, die daraus entstanden sind, bleiben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeFailed",
+    "text": "Die Vorlage wurde nicht entfernt. Entfernen dürfen nur die Person, die sie gespeichert hat, und wer den Ordner verwaltet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.save",
+    "text": "Als Vorlage speichern",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveHelp",
+    "text": "Die aktive Version wird für alle Autorinnen und Autoren dieser Installation als Vorlage angeboten. Personen, Verbindungswerte und Testdaten gehen nicht mit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveTitle",
+    "text": "Name der Vorlage",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveDescription",
+    "text": "Beschreibung (optional)",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saved",
+    "text": "Die Vorlage ist gespeichert und steht in der Vorlagengalerie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.invalid",
+    "text": "Der Name hat 1 bis 120 Zeichen und keinen Platzhalter, die Beschreibung ist höchstens fünfhundert Zeichen lang.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.persons",
+    "text": "Der Ablauf nennt Personen direkt. Ersetzen Sie sie durch Gruppen oder Rollen, dann kann er Vorlage werden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.taken",
+    "text": "Diese Version ist schon eine Vorlage.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.notAdmin",
+    "text": "Als Vorlage speichern darf nur, wer den Ordner des Ablaufs verwaltet.",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.take",
     "text": "Übernehmen",
     "kind": "text"

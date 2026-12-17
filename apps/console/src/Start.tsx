@@ -15,7 +15,8 @@ import { readProblemRuns, type RunEntry } from "./runs";
 import { runStateText, StateBadge } from "./runState";
 import type { CatalogEntry } from "./editor/catalog";
 import { fieldsOf, type Field as SettingField } from "./editor/form";
-import { createDraft, eventTriggers, templates, usableAccounts, type Loaded, type Template } from "./startApi";
+import { Confirm } from "./Confirm";
+import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type Template } from "./startApi";
 import { readTasks, TaskRows, type TaskList } from "./Tasks";
 
 export const AUTHOR_ROLES = ["flow-author", "flow-deployer", "flow-admin"];
@@ -675,9 +676,12 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
   const [problem, setProblem] = useState("");
   const [created, setCreated] = useState<string | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const [removing, setRemoving] = useState<Template | null>(null);
+  const [removeFailed, setRemoveFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     void templates(lang, fetcher).then(setList);
-  }, [lang, fetcher]);
+  }, [lang, fetcher, version]);
 
   if (list === null) {
     return <Loading lang={lang} />;
@@ -702,12 +706,14 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
     if (chosen === null) {
       return;
     }
-    const found = placementProblem(place, true);
+    const found = placementProblem(place, chosen.own === null);
     if (found !== null) {
       setProblem(text(lang, found));
       return;
     }
-    const request = { template: chosen.id, name: place.name, folder: place.folder, title: place.title.trim(), service_account: place.account };
+    const where = { name: place.name, folder: place.folder, title: place.title.trim() };
+    // An own template keeps the identity it was released with (ADR 0189).
+    const request = chosen.own === null ? { template: chosen.id, ...where, service_account: place.account } : { own_template: chosen.own, ...where };
     const answer = await createDraft(request, csrf, key, lang, fetcher);
     if (answer.ok) {
       setCreated(answer.workflow);
@@ -715,10 +721,21 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
       setProblem(answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
     }
   };
-  return (
-    <Section title={text(lang, "templates.title")} id="templates-heading">
-      <ul className={classes.tiles}>
-        {list.value.map((t) => (
+  const remove = async () => {
+    if (removing?.own == null) {
+      return;
+    }
+    const done = await removeTemplate(removing.own, csrf, fetcher);
+    setRemoving(null);
+    setRemoveFailed(!done);
+    if (chosen?.id === removing.id) {
+      setChosen(null);
+    }
+    setVersion((v) => v + 1);
+  };
+  const tiles = (shown: readonly Template[]) => (
+    <ul className={classes.tiles}>
+      {shown.map((t) => (
           <li key={t.id} className={classes.tile} data-pk-state={t.locked === null ? "open" : "no_access"}>
             <span className={classes.tileSymbol}>
               <Icon name="flow" />
@@ -741,13 +758,40 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
                 </p>
               </>
             )}
+            {t.removable && (
+              <p>
+                <button type="button" className={classes.btn} data-pk-variant="ghost" aria-label={text(lang, "templates.removeNamed", { name: t.title })} onClick={() => setRemoving(t)}>
+                  {text(lang, "templates.remove")}
+                </button>
+              </p>
+            )}
           </li>
         ))}
       </ul>
+  );
+  const shipped = list.value.filter((t) => t.own === null);
+  const own = list.value.filter((t) => t.own !== null);
+  return (
+    <>
+    <Section title={text(lang, "templates.title")} id="templates-heading">
+      {tiles(shipped)}
+    </Section>
+    <Section title={text(lang, "templates.own")} id="templates-own">
+      {own.length === 0 ? <p>{text(lang, "templates.ownNone")}</p> : tiles(own)}
+      {removeFailed && (
+        <Alert tone="error">
+          <Message>{text(lang, "templates.removeFailed")}</Message>
+        </Alert>
+      )}
+      {removing !== null && (
+        <Confirm lang={lang} action="template.remove" title={text(lang, "templates.removeTitle", { name: removing.title })} confirm={text(lang, "templates.remove")} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
+          <p>{text(lang, "templates.removeText")}</p>
+        </Confirm>
+      )}
       {chosen !== null && (
         <Card title={text(lang, "templates.from", { name: chosen.title })} id="templates-chosen">
           <PlacementFields lang={lang} value={place} onChange={setPlace} />
-          <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />
+          {chosen.own === null && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
           {problem !== "" && (
             <Alert tone="error">
               <Message>{problem}</Message>
@@ -761,5 +805,6 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
         </Card>
       )}
     </Section>
+    </>
   );
 }

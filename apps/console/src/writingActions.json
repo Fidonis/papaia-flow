@@ -7,5 +7,6 @@
   "run.resume": "others",
   "halt.set": "others",
   "halt.clear": "others",
-  "workflow.retire": "others"
+  "workflow.retire": "others",
+  "template.remove": "final"
 }

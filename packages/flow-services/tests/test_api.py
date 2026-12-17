@@ -138,6 +138,8 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "retire_workflow",
         "restore_version",
         "create_start_draft",
+        "save_template",
+        "remove_template",
         "test_run_definition",
         "test_run_workflow",
         "create_connection",

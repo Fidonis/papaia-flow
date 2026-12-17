@@ -188,6 +188,11 @@ def _metadata(body: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def placement(body: Mapping[str, Any]) -> dict[str, Any]:
+    """Name, folder and title of a new draft, checked as for a template."""
+    return _metadata(body)
+
+
 def _account(body: Mapping[str, Any]) -> str | None:
     account = body.get("service_account")
     if account is None:

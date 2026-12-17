@@ -1,4 +1,4 @@
-import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, waitFor, within, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { Library } from "../src/Library";
@@ -242,6 +242,22 @@ describe("bundles in the library (#63)", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "Als Paket herunterladen" }))[0]!);
     await waitFor(() => expect(keep).toHaveBeenCalledWith("x", expect.any(Blob)));
     expect(take).toHaveBeenCalledWith("x");
+  });
+
+  it("keeps an active workflow as a template and says why it was refused (ADR 0189)", async () => {
+    const keepTemplate = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, code: "FLOW-BUNDLE-PERSONS", problem: "" })
+      .mockResolvedValueOnce({ ok: true, code: "", problem: "" });
+    render(<Library lang="de" csrf="c" read={async () => LISTING} keepTemplate={keepTemplate} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Als Vorlage speichern" }))[0]!);
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Beschreibung (optional)"), { target: { value: "Für alle" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Als Vorlage speichern" }));
+    expect(await dialog.findByText(/nennt Personen direkt/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Als Vorlage speichern" }));
+    expect(await screen.findByText(/Die Vorlage ist gespeichert/)).toBeTruthy();
+    expect(keepTemplate).toHaveBeenLastCalledWith("x", { title: LISTING.workflows[0]!.title, description: "Für alle" }, "c", "de");
   });
 
   it("imports a bundle file as drafts and names an unknown signer in plain words", async () => {

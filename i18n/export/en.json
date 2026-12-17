@@ -2155,6 +2155,86 @@
     "kind": "text"
   },
   {
+    "key": "console.templates.own",
+    "text": "Own templates",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.ownNone",
+    "text": "No own templates yet. Whoever manages a folder can keep an active workflow of the library as a template.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.remove",
+    "text": "Remove template",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeNamed",
+    "text": "Remove template {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeTitle",
+    "text": "Remove template “{name}” for good?",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeText",
+    "text": "The template is gone for everyone. Drafts made from it stay.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeFailed",
+    "text": "The template was not removed. Only the person who saved it and whoever manages the folder may remove it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.save",
+    "text": "Keep as template",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveHelp",
+    "text": "The active version is offered to every author of this installation as a template. Persons, connection values and test data do not go along.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveTitle",
+    "text": "Name of the template",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveDescription",
+    "text": "Description (optional)",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saved",
+    "text": "The template is kept and shown in the template gallery.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.invalid",
+    "text": "The name has 1 to 120 characters and no placeholder, the description at most five hundred characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.persons",
+    "text": "The workflow names persons directly. Replace them with groups or roles, then it can become a template.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.taken",
+    "text": "This version is a template already.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.notAdmin",
+    "text": "Only whoever manages the folder of the workflow may keep it as a template.",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.take",
     "text": "Use",
     "kind": "text"
