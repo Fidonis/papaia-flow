@@ -3621,7 +3621,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
             # A step served by a Studio app lists as such (FL-24).
             apps = {(w.run_id, w.position): studio_app_of(w.config) for w in waits}
             groups, roles = await self._assignee(call)
-            for task in await self._approvals().open_for(person, groups, roles):
+            # What flow-control follows, as it recorded it (ADR 0151, ADR 0186).
+            followed = await four_eyes.in_force(self.deployments.pool)
+            mine = await self._approvals().open_for(person, groups, roles, four_eyes=followed)
+            for task in mine:
                 # Tasks of check runs belong to the check persons, and they
                 # have no other (ADR 0176).
                 if in_check_folder(str(task["folder"])) != call.guard.principal.check:
@@ -3635,12 +3638,12 @@ class FlowApi(NotificationApi, DeadLettersApi):
                         escalated=task["escalated"],
                     )
                 )
-            items += await self._deputy_tasks(person, {i.id for i in items}, with_form, apps)
+            items += await self._deputy_tasks(
+                person, {i.id for i in items}, with_form, apps, four_eyes=followed
+            )
             for r in await self.layer.runs(state="needs_reauth", limit=TASK_SCAN):
                 if r.started_by == person:
                     items.append(run_item(r, "run_reauth"))
-            # What flow-control follows, as it recorded it (ADR 0151).
-            followed = await four_eyes.in_force(self.deployments.pool)
             for release in await self.releases.listing():
                 items += await self._release_tasks(call, release, person, followed)
         return items
@@ -3651,22 +3654,25 @@ class FlowApi(NotificationApi, DeadLettersApi):
         listed: set[str],
         with_form: set[tuple[int, int]],
         apps: Mapping[tuple[int, int], str | None],
+        *,
+        four_eyes: bool = True,
     ) -> list[TaskItem]:
         """The approvals of the persons ``deputy`` stands in for, within the
         period of the deputy record and its folder only (FLO-41-A5, N-08,
         ADR 0175). Assigned to the delegator by name, through the delegator's
-        groups or roles of the directory, never through the deputy's own. A
-        run the deputy or the delegator started is never theirs to decide
-        (FL-16), so it is not listed."""
+        groups or roles of the directory, never through the deputy's own.
+        While ``four_eyes`` is on a run the deputy or the delegator started
+        is never theirs to decide (FL-16), so it is not listed (ADR 0186)."""
         items: list[TaskItem] = []
         for found in await self.access.in_force_for_deputy(deputy, self.environment.name):
             delegator = str(found["delegator"])
             groups, roles = await self._directory_assignee(delegator)
-            for task in await self._approvals().open_for(delegator, groups, roles):
+            tasks = await self._approvals().open_for(delegator, groups, roles, four_eyes=four_eyes)
+            for task in tasks:
                 tid = f"flow:approval:{task['id']}"
                 if (
                     tid in listed
-                    or task["started_by"] in {deputy, delegator}
+                    or (four_eyes and task["started_by"] in {deputy, delegator})
                     or not within(_access_folder(task["folder"]), str(found["folder"]))
                 ):
                     continue

@@ -62,8 +62,8 @@ approvals in the task list.
 - **Tasks of the delegator**: `GET /me/tasks` lists to the deputy the open
   approvals assigned to the delegator by name, in the folder of the record,
   while it is in force; the item says "Vertretung:" and carries
-  `ref.on_behalf_of`. A run the deputy or the delegator started is never
-  listed (FL-16). Approvals assigned through groups are not listed: the
+  `ref.on_behalf_of`. While four eyes are on, a run the deputy or the
+  delegator started is not listed (FL-16, ADR 0186). Approvals assigned through groups are not listed: the
   groups of the delegator are known at their own sign-in only.
 - **Studio reads the record**: `GET /api/v1/deputies/{sub}` with a person
   token (audience `flow`) answers `{deputy_sub, until}` of the deputy in

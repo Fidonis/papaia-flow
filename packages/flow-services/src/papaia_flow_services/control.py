@@ -1022,6 +1022,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         catalog=catalog.four_eyes if catalog is not None else None,
         release_at_install=link_registry.install.enabled,
     )
+    # Run approvals follow it too (ADR 0186): who is asked, who counts.
+    if loops.approvals is not None:
+        loops.approvals.four_eyes = loops.four_eyes.on
     if "FLOW_COMMAND_PORT" in env:
         commands.releases.four_eyes = loops.four_eyes
     if loops.directory is not None and loops.directory.source == "scim":

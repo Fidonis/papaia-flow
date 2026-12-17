@@ -18,6 +18,7 @@ superseded_by: null
 > Amended by ADR 0186 on 2026-12-16: no reason besides the four-eyes setting
 > keeps the author from deciding the own version (no `confidential_write`,
 > no `untrusted_origin`), and the designated slots follow the setting too.
+> Since 2026-12-17 run approvals (FLO-30) follow it as well (ADR 0186).
 
 ## Context
 

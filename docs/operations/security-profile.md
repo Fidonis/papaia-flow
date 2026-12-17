@@ -80,6 +80,7 @@ persons whatever it says.
 | Lookup table, settings of a workflow | the proposer | `FLOW-LOOKUP-SAME-PERSON`, `FLOW-SETTINGS-SAME-PERSON` |
 | Notification channel | the proposer | `FLOW-NOTIFY-CHANNEL-SAME-PERSON` |
 | Break-glass access to payloads | the activating person | `FLOW-API-EMERGENCY-REFUSED` (`second_person`) |
+| Approval step of a run (`approval@1`) | the starter, the initiator and the person the run acts as, also through a deputy | `FLOW-APPROVAL-SELF` |
 
 Neither the data class of a version or a link function nor an unsigned
 bundle keeps a second person while the setting is off. Roles, designations,
@@ -87,6 +88,8 @@ the right to assign a service account, fresh sign-ins, time limits and
 reasons are checked as before. An unsigned bundle and a release that names
 a service account still need a release before the first activation.
 
-Run approvals (`approval@1`) do not follow the setting: the starter, the
-initiator and the person a run acts as never decide them
-(`FLOW-APPROVAL-SELF`, ADR 0077, ADR 0186).
+Run approvals (`approval@1`) follow the setting like every other approval
+(ADR 0077, ADR 0186): while it is off the starter finds the task in the
+task list and is told about it; while it is on the task is not offered to
+the starter. A setting that cannot be read counts as on. Delegations keep
+their rule: a person never stands in for themselves.

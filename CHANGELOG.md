@@ -50,13 +50,17 @@ file mirrors the published releases.
   in every slot the designation allows, the registering person a provider,
   the proposer a publisher key, lookup table, setting or channel, the
   creator a connection version, the person who suspended a link its
-  resumption, the activating person the break-glass access to payloads; one
-  person may fill several slots of a release or a connection version. Each
+  resumption, the activating person the break-glass access to payloads, and
+  the person who started a run, its initiator or the person it acts as the
+  run's approval step (`approval@1`), also through a deputy; one person may
+  fill several slots of a release or a connection version. Such a run
+  approval is listed to the starter and the starter is told about it. Each
   such approval carries `selbstfreigabe: true` in the chain and the platform
   row. Neither the data class `confidential` and above nor an unsigned
   bundle keeps a second person any more. With `on`, and always under
-  `kritis`, the second person stays as before. Run approvals keep their
-  rule. Migrations `0049_approvals_follow_four_eyes.sql` and access
+  `kritis`, the second person stays as before (`FLOW-APPROVAL-SELF` for run
+  approvals); a setting that cannot be read counts as `on`. Delegations
+  keep their rule. Migrations `0049_approvals_follow_four_eyes.sql` and access
   `0019_breakglass_confirmation_follows_four_eyes.sql`.
 
 ### Fixed

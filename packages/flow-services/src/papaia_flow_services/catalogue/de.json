@@ -661,7 +661,7 @@
  },
  "FLOW-APPROVAL-SELF": {
   "text": "Den eigenen Lauf geben Sie nicht frei.",
-  "cause": "Sie haben diesen Lauf gestartet, oder er läuft für Sie. Das gilt auch für Verwaltende und für Ihre Vertretung; keine Einstellung hebt das auf.",
+  "cause": "Sie haben diesen Lauf gestartet, oder er läuft für Sie, und in dieser Installation gilt das Vier-Augen-Prinzip. Das gilt auch für Verwaltende und für Ihre Vertretung.",
   "next": "Bitten Sie eine andere zugewiesene Person."
  },
  "FLOW-APPROVAL-STALE": {

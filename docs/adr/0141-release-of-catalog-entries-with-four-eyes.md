@@ -17,7 +17,8 @@ superseded_by: null
 
 > Amended by ADR 0186 on 2026-12-16: the exception for functions that write
 > or send data from the class `confidential` up is gone; who releases
-> follows `approvals.four_eyes` only.
+> follows `approvals.four_eyes` only. Run approvals (FLO-30) follow the
+> setting too (ADR 0186, 2026-12-17).
 
 ## Context
 

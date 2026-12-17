@@ -371,6 +371,8 @@ class LocalControl:
             self.environment.name,
             Calendar.default(self.timezone, self.holidays),
             notifications=self.notifications,
+            # Run approvals follow the setting too (ADR 0186).
+            four_eyes=self.four_eyes_on,
         )
         self.base_environment = self.environment
         self.quotas = run_limits.Quotas(self.pool)

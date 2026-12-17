@@ -661,7 +661,7 @@
  },
  "FLOW-APPROVAL-SELF": {
   "text": "You do not approve your own run.",
-  "cause": "You started this run, or it runs for you. This holds for administrators and for your deputy too; no setting lifts it.",
+  "cause": "You started this run, or it runs for you, and four eyes are on in this installation. This holds for administrators and for your deputy too.",
   "next": "Ask another assigned person."
  },
  "FLOW-APPROVAL-STALE": {
