@@ -810,3 +810,58 @@ vulnerabilities:
     added: 2026-12-16
     expires: 2026-12-30
     countersignature: signed 2026-12-16
+  # Submission of 2026-12-17: two findings published after the scan of
+  # 2026-12-16, on the same pinned digests; waiting for the countersignature.
+  - id: CVE-2026-97050
+    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    package: stdlib
+    statement: >-
+      Go ships the fix (Go 1.27.5); no release of Prometheus is built with it:
+      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
+      the current digest of prom/prometheus:v3.16.0 (checked 2026-12-17, scan on
+      linux/amd64 and linux/arm64), and v3.17.0 carries the finding too (Go
+      1.27.4). The finding costs CPU and memory when encoding/json decodes a
+      crafted document. Prometheus decodes JSON only from requests to its own
+      API; it scrapes the text and protobuf formats. flow-prometheus listens on
+      127.0.0.1 inside its container, has no published port and scrapes only the
+      Flow processes and the two shipped providers over http on internal
+      networks; promtool is never run. Re-pin and delete the entry when
+      upstream rebuilds with the fix.
+    added: 2026-12-17
+    expires: 2026-12-30
+    countersignature: pending
+  - id: CVE-2026-38754
+    image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+    compose: editions/standalone/docker-compose.yml
+    package: busybox
+    statement: &edge-busybox-ash >-
+      Alpine ships the fix (busybox 1.37.0-r33); nginx:1.31.11-alpine-slim is
+      not rebuilt with it:
+      sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 is
+      the current digest of the tag, the newest nginx release, and carries
+      busybox 1.37.0-r31 (checked 2026-12-17, scan on linux/amd64 and
+      linux/arm64). The finding is a heap overflow in the word splitting of the
+      ash shell on crafted input. The shell runs only the entrypoint scripts of
+      the image when flow-edge starts and edge-cert.sh in flow-edge-cert, which
+      has no network; both read the settings of the compose file and the files
+      of the operator only. nginx serves every request and starts no shell.
+      Re-pin and delete the entry when upstream rebuilds with the fix.
+    added: 2026-12-17
+    expires: 2026-12-30
+    countersignature: pending
+  - id: CVE-2026-38754
+    image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+    compose: editions/standalone/docker-compose.yml
+    package: busybox-binsh
+    statement: *edge-busybox-ash
+    added: 2026-12-17
+    expires: 2026-12-30
+    countersignature: pending
+  - id: CVE-2026-38754
+    image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+    compose: editions/standalone/docker-compose.yml
+    package: ssl_client
+    statement: *edge-busybox-ash
+    added: 2026-12-17
+    expires: 2026-12-30
+    countersignature: pending

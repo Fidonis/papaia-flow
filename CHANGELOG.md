@@ -143,6 +143,11 @@ file mirrors the published releases.
   of them) and BusyBox in `nginx:1.31.11-alpine-slim` (3). Each names whether
   the finding can be reached. Countersigned by the security officer on
   2026-12-16.
+- Exceptions: 4 entries of 2026-12-17, until 2026-12-30, for two findings
+  published after that scan on the same digests: the Go standard library in
+  `prom/prometheus:v3.16.0` (CVE-2026-97050, 1) and BusyBox's ash in
+  `nginx:1.31.11-alpine-slim` (CVE-2026-38754, 3). Neither is reachable from a
+  request. They wait for the countersignature.
 - Images: the runtime stage of the flow image upgrades passwd and login.defs to
   1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
