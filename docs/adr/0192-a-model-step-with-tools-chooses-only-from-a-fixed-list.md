@@ -1,0 +1,62 @@
+---
+adr: 0192
+title: A model step with tools chooses only from a fixed list
+status: Proposed
+date: 2026-12-17
+deciders:
+  - WilhelmSebastian
+tags:
+  - model
+  - security
+supersedes: null
+superseded_by: null
+---
+
+# ADR 0192: A model step with tools chooses only from a fixed list
+
+> Extends ADR 0159 (foreign content is data; model answers never choose
+> targets). Decision 3 of ADR 0159 (no tools are sent) stays for `llm@1`.
+
+## Context
+
+Authors want a step in which a model works on a task in several rounds and
+uses tools: look up a customer, read a document, search the knowledge map.
+ADR 0159 forbids that a model answer chooses a target. A model that may call
+any tool would break that rule.
+
+## Decision
+
+1. **`llm.tools@1` ("Sprachmodell mit Werkzeugen") is a new built-in step.**
+   It takes a model route, a task (system text and prompt), input and
+   `tools`: a closed list of tool references fixed in the definition (a
+   provider action, an `mcp@1` tool of a pinned server or a link action),
+   each with fixed fields the model cannot change (connection, server,
+   identity).
+2. **The model chooses only among these tools** and only their free
+   arguments; the validator treats the tool list like any target field: it
+   never comes from a model answer (`FLOW-MODEL-SELECTS-TARGET`). An argument
+   the model fills is data; the step is model-dependent (ADR 0159
+   decision 2).
+3. **Bounds.** `max_rounds` (at most 20), `max_tokens` in total and a time
+   limit; a breach ends the step with `tools_limit` and the transcript so far.
+4. **Writing tools need a person.** A tool whose effect is `write`, `send` or
+   `delete` is called only after an approval of the call (the assignees of
+   the step, shown with the arguments); `read` tools run directly. An
+   installation may forbid writing tools in this step altogether.
+5. **One identity.** Tools run under the identity of the run (ADR 0133),
+   never with more rights; each call is a step attempt of its own with audit,
+   retries and the egress rules of a normal step.
+6. **Output.** The final answer (text or data by `output_schema`), the list
+   of tool calls with the size of their results, and usage. The transcript is
+   run payload and follows its view rules and retention.
+
+## Consequences
+
+* A model can use tools without picking where data goes.
+* Every tool call is visible in the run like a step.
+
+## Alternatives considered
+
+* **Any tool of a server.** Rejected: the model would choose the target.
+* **Lifting ADR 0159 decision 3.** Rejected: `llm@1` stays a single call
+  without tools; the step with tools is a separate, bounded one.
