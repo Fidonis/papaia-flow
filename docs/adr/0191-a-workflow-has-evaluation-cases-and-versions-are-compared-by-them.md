@@ -53,10 +53,12 @@ versions on it.
 Built: the cases, the checks `exact`, `contains` and `schema`, the replay
 on two versions and the table on the versions page. Each version is
 replayed with the `env.*` values pinned in its own lock file, as its runs
-read them. Not built yet: `judged`
+read them. `FLOW_EVALUATION_GATE=on` on flow-control and flow-api refuses
+a release in which a case fails that passed on the active version
+(`FLOW-REL-EVALUATION-WORSE`); every path into an environment prepares the
+release and so meets the gate. Not built yet: `judged`
 runs in the worker as a test set of ADR 0083 does; until then it is
-reported as not run and counts neither way. `FLOW_EVALUATION_GATE` follows
-with it.
+reported as not run and counts neither way, also for the gate.
 
 ## Consequences
 

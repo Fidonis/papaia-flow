@@ -302,6 +302,7 @@ def with_identity_limits(env: Mapping[str, str], environment: Environment) -> En
 
 DELEGATION_UPSTREAM_ENV = delegation_forward.UPSTREAM_ENV
 MODEL_TOOLS_WRITE_ENV = "FLOW_MODEL_TOOLS_WRITE"
+EVALUATION_GATE_ENV = "FLOW_EVALUATION_GATE"
 
 
 def with_model_tools(env: Mapping[str, str], environment: Environment) -> Environment:
@@ -314,6 +315,18 @@ def with_model_tools(env: Mapping[str, str], environment: Environment) -> Enviro
     if value != "off":
         raise ValueError(f"{MODEL_TOOLS_WRITE_ENV} is on or off")
     return dataclasses.replace(environment, model_tools_write=False)
+
+
+def with_evaluation_gate(env: Mapping[str, str], environment: Environment) -> Environment:
+    """``environment`` with the release gate on evaluation cases (ADR 0191):
+    ``on`` refuses a release in which a case got worse; unset or ``off``
+    shows the comparison only."""
+    value = env.get(EVALUATION_GATE_ENV, "").strip().lower()
+    if value in ("", "off"):
+        return environment
+    if value != "on":
+        raise ValueError(f"{EVALUATION_GATE_ENV} is on or off")
+    return dataclasses.replace(environment, evaluation_gate=True)
 
 
 def with_delegation(env: Mapping[str, str], environment: Environment) -> Environment:

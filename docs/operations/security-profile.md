@@ -47,6 +47,11 @@ sends or deletes only after a person approved that call.
 read only: the release check refuses such a tool
 (`FLOW-REL-MODEL-TOOL-WRITES`). Unset or `on` keeps the approval as the gate.
 
+`FLOW_EVALUATION_GATE` set to `on` on flow-control and flow-api refuses a
+release in which an evaluation case of the workflow fails that passed on
+the active version (`FLOW-REL-EVALUATION-WORSE`, ADR 0191). Unset or `off`
+shows the comparison on the versions page only.
+
 Under `kritis` the worker speaks TLS 1.3 only to the gateway. A TLS setting
 for an `http` gateway, a certificate without its key or an unreadable file
 refuses the start and names the variable. The core proposal CORE-P05 has the

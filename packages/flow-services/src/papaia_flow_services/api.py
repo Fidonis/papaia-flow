@@ -2674,6 +2674,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             submitter=call.principal.person_id,
             use_rights=call.guard.principal.use_rights,
             codetermination=self.codetermination,
+            planner=self.interpreter,
         )
 
     async def _prepare(self, call: Call, text: str) -> Prepared:

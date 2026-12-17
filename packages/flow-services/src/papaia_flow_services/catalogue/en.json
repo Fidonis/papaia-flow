@@ -869,6 +869,11 @@
   "cause": "A connection and its secret are bound to one provider.",
   "next": "Use a connection of the provider of this step."
  },
+ "FLOW-REL-EVALUATION-WORSE": {
+  "text": "An evaluation case got worse.",
+  "cause": "This installation releases a version only when no evaluation case fails that passed on the active version.",
+  "next": "Compare the two versions on the versions page and correct the version, or the case if it no longer fits."
+ },
  "FLOW-REL-MODEL-TOOL-EFFECT": {
   "text": "The function is declared as reading, but it changes something.",
   "cause": "Its provider registered the action as writing or sending; a call of it would run without the approval of a person.",

@@ -82,3 +82,7 @@ class Environment:
     # writes, sends or deletes (ADR 0192). Decided by the service from
     # FLOW_MODEL_TOOLS_WRITE; not in the lock file.
     model_tools_write: bool = True
+    # True: a release is refused when an evaluation case of the new version
+    # fails that passed on the active one (ADR 0191). Decided by the service
+    # from FLOW_EVALUATION_GATE; not in the lock file.
+    evaluation_gate: bool = False

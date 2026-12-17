@@ -370,6 +370,11 @@
       "consequence": "submit_blocked",
       "todo": "Ergänzen Sie die fehlenden Angaben in den Einstellungen des Ablaufs und reichen Sie erneut ein."
     },
+    "FLOW-REL-EVALUATION-WORSE": {
+      "what": "Ein Bewertungsfall scheitert, der bei der aktiven Version bestanden hat.",
+      "consequence": "submit_blocked",
+      "todo": "Vergleichen Sie beide Versionen auf der Versionsseite und korrigieren Sie die Version oder den Fall."
+    },
     "FLOW-REL-MODEL-TOOL-EFFECT": {
       "what": "Eine Funktion im Schritt „{step}“ ist als lesend angegeben, ihr System ändert damit aber Daten.",
       "consequence": "submit_blocked",

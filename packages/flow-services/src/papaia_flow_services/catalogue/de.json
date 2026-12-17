@@ -869,6 +869,11 @@
   "cause": "Eine Verbindung und ihr Geheimnis sind an genau einen Anbieter gebunden.",
   "next": "Nutzen Sie eine Verbindung des Anbieters dieses Schritts."
  },
+ "FLOW-REL-EVALUATION-WORSE": {
+  "text": "Ein Bewertungsfall ist schlechter geworden.",
+  "cause": "Diese Installation gibt eine Version nur frei, wenn kein Bewertungsfall scheitert, der bei der aktiven Version bestanden hat.",
+  "next": "Vergleichen Sie beide Versionen auf der Versionsseite und korrigieren Sie die Version oder den Fall, wenn er nicht mehr passt."
+ },
  "FLOW-REL-MODEL-TOOL-EFFECT": {
   "text": "Die Funktion ist als lesend angegeben, ändert aber etwas.",
   "cause": "Ihr Anbieter führt die Aktion als schreibend oder sendend; ein Aufruf liefe ohne Freigabe durch eine Person.",

@@ -370,6 +370,11 @@
       "consequence": "submit_blocked",
       "todo": "Add the missing statements in the settings of the workflow and submit again."
     },
+    "FLOW-REL-EVALUATION-WORSE": {
+      "what": "An evaluation case fails that passed on the active version.",
+      "consequence": "submit_blocked",
+      "todo": "Compare the two versions on the versions page and correct the version or the case."
+    },
     "FLOW-REL-MODEL-TOOL-EFFECT": {
       "what": "A function in the step “{step}” is declared as reading, but its system changes data with it.",
       "consequence": "submit_blocked",

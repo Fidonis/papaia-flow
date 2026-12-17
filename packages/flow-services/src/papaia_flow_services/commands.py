@@ -887,6 +887,7 @@ class LocalControl:
             submitter=str(args.get("person") or ""),
             use_rights=frozenset(str(c) for c in args.get("use_rights", [])),
             codetermination=self.codetermination,
+            planner=self.interpreter,
         )
 
     @staticmethod
