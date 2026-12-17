@@ -869,6 +869,16 @@
   "cause": "Eine Verbindung und ihr Geheimnis sind an genau einen Anbieter gebunden.",
   "next": "Nutzen Sie eine Verbindung des Anbieters dieses Schritts."
  },
+ "FLOW-REL-MODEL-TOOL-EFFECT": {
+  "text": "Das Werkzeug ist als lesend angegeben, ändert aber etwas.",
+  "cause": "Sein Anbieter führt die Aktion als schreibend oder sendend; ein Aufruf liefe ohne Freigabe durch eine Person.",
+  "next": "Geben Sie die Wirkung an, die der Anbieter führt; Aufrufe warten dann auf eine Freigabe."
+ },
+ "FLOW-REL-MODEL-TOOL-WRITES": {
+  "text": "Ein Modell darf hier nur lesende Werkzeuge nutzen.",
+  "cause": "Diese Installation erlaubt einem Modell mit Werkzeugen nur lesende Werkzeuge; dieses Werkzeug schreibt, sendet oder löscht.",
+  "next": "Nehmen Sie das Werkzeug aus der Liste und nutzen Sie dafür einen eigenen Schritt."
+ },
  "FLOW-REL-CONNECTION-EFFECT": {
   "text": "Die Verbindung erlaubt diese Art des Zugriffs nicht.",
   "cause": "Der Schritt schreibt oder sendet über eine Verbindung zum Lesen oder umgekehrt.",

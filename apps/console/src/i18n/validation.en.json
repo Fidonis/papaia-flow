@@ -370,6 +370,16 @@
       "consequence": "submit_blocked",
       "todo": "Add the missing statements in the settings of the workflow and submit again."
     },
+    "FLOW-REL-MODEL-TOOL-EFFECT": {
+      "what": "A tool in the step “{step}” is declared as reading, but its system changes data with it.",
+      "consequence": "submit_blocked",
+      "todo": "Declare the tool as writing or sending; each call then waits for an approval."
+    },
+    "FLOW-REL-MODEL-TOOL-WRITES": {
+      "what": "The step “{step}” lets the model use a tool that writes, sends or deletes; this installation allows reading tools only.",
+      "consequence": "submit_blocked",
+      "todo": "Take the tool out of the list and use a step of its own for it."
+    },
     "FLOW-REL-CONNECTION-EFFECT": {
       "what": "The connection in the step “{step}” does not allow this kind of access.",
       "consequence": "submit_blocked",

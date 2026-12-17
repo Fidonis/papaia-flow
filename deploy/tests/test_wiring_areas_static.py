@@ -66,8 +66,14 @@ SETTINGS = {
         "FLOW_WATCHDOG_QUEUE_AGE_S",
         "FLOW_WATCHDOG_SCHEDULE_LATE_S",
         "FLOW_LINK_BRIDGES",
+        "FLOW_MODEL_TOOLS_WRITE",
     },
-    "flow-api": {"FLOW_API_RATE_PER_S", "FLOW_API_RATE_BURST", "FLOW_API_RATE_ROLES"},
+    "flow-api": {
+        "FLOW_API_RATE_PER_S",
+        "FLOW_API_RATE_BURST",
+        "FLOW_API_RATE_ROLES",
+        "FLOW_MODEL_TOOLS_WRITE",
+    },
     "flow-worker": {"FLOW_WORKER_NOTIFICATIONS"},
     "flow-ingress": {"FLOW_LINK_PORT"},
     "provider-link": {

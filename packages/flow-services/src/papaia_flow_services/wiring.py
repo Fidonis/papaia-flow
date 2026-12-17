@@ -301,6 +301,19 @@ def with_identity_limits(env: Mapping[str, str], environment: Environment) -> En
 
 
 DELEGATION_UPSTREAM_ENV = delegation_forward.UPSTREAM_ENV
+MODEL_TOOLS_WRITE_ENV = "FLOW_MODEL_TOOLS_WRITE"
+
+
+def with_model_tools(env: Mapping[str, str], environment: Environment) -> Environment:
+    """``environment`` with whether a model may call tools that write, send
+    or delete (ADR 0192): ``off`` lets it read only; unset or ``on`` keeps
+    the approval of each such call as the only gate."""
+    value = env.get(MODEL_TOOLS_WRITE_ENV, "").strip().lower()
+    if value in ("", "on"):
+        return environment
+    if value != "off":
+        raise ValueError(f"{MODEL_TOOLS_WRITE_ENV} is on or off")
+    return dataclasses.replace(environment, model_tools_write=False)
 
 
 def with_delegation(env: Mapping[str, str], environment: Environment) -> Environment:

@@ -323,6 +323,7 @@ services:
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_MODEL_TOOLS_WRITE: ${PAPAIA_FLOW_MODEL_TOOLS_WRITE:-on}
       FLOW_CODETERMINATION_FILE: ${PAPAIA_FLOW_CODETERMINATION_FILE:-}
       FLOW_GOVERNANCE_KEY: /run/flow/governance.pem
       FLOW_PSEUDONYM_KEY: /run/flow/pseudonym.key
@@ -640,6 +641,7 @@ services:
       FLOW_IDP_TOKEN_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/token
       FLOW_CONSOLE_LOGOUT_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/logout
       FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_MODEL_TOOLS_WRITE: ${PAPAIA_FLOW_MODEL_TOOLS_WRITE:-on}
       # The model routes of the release check are the aliases of the
       # platform catalog, the same flow-control checks the claim against
       # (ADR 0155).

@@ -516,3 +516,31 @@ def test_every_tool_of_a_model_with_tools_is_pinned_like_a_step() -> None:
     assert "llm:fixed-model" in found
     assert set(caps(plain)[0]) <= set(found)
     assert caps(tools.replace("sql/query@1", "nowhere/query@1"))[1]
+
+
+def test_an_installation_may_let_a_model_call_reading_tools_only() -> None:
+    steps = (
+        "    - id: a\n"
+        "      type: llm.tools@1\n"
+        "      model: fixed-model\n"
+        "      prompt: hello\n"
+        "      assignees: {roles: [sales]}\n"
+        "      tools:\n"
+        "        - {name: look, type: sql/query@1, effect: read, with: {connection: helpdesk-db}}\n"
+        "        - {name: open, type: tickets/create@1}\n"
+    )
+    assert caps(steps)[1] == []
+    assert caps(steps, model_tools_write=False)[1] == ["FLOW-REL-MODEL-TOOL-WRITES"]
+
+
+def test_a_tool_cannot_be_declared_milder_than_its_provider_registered_it() -> None:
+    steps = (
+        "    - id: a\n"
+        "      type: llm.tools@1\n"
+        "      model: fixed-model\n"
+        "      prompt: hello\n"
+        "      tools:\n"
+        "        - {name: open, type: tickets/create@1, effect: read}\n"
+    )
+    assert caps(steps)[1] == ["FLOW-REL-MODEL-TOOL-EFFECT"]
+    assert caps(steps.replace("effect: read", "effect: write"))[1] == []

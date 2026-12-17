@@ -145,6 +145,8 @@ PLAN_CODES: frozenset[str] = frozenset(
         "FLOW-REL-LINK-DATA-CLASS",
         "FLOW-REL-LINK-IDENTITY",
         "FLOW-REL-MODEL-NOT-CONFIGURED",
+        "FLOW-REL-MODEL-TOOL-EFFECT",
+        "FLOW-REL-MODEL-TOOL-WRITES",
         "FLOW-REL-MODEL-ROUTE-FORBIDDEN",
         # The block 'Studio-App' without Studio (FL-24, FLO-37-A6).
         "FLOW-REL-STUDIO-NOT-CONFIGURED",

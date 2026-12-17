@@ -78,3 +78,7 @@ class Environment:
     # delegation flow.run per step and may wait (addendum to ADR 0137).
     # Decided by the service from its settings; not in the lock file.
     delegated_person_runs: bool = False
+    # False: a model with tools may only read; the check refuses a tool that
+    # writes, sends or deletes (ADR 0192). Decided by the service from
+    # FLOW_MODEL_TOOLS_WRITE; not in the lock file.
+    model_tools_write: bool = True

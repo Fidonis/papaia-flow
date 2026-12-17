@@ -171,6 +171,7 @@ services:
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_MODEL_TOOLS_WRITE: ${FLOW_DEV_MODEL_TOOLS_WRITE:-on}
       # Dev only: test-set runs answered by the llm stand-in count for the
       # release gate (ADR 0083). Never set in an installation.
       FLOW_LLM_ACCEPT_STANDIN: "1"
@@ -336,6 +337,7 @@ services:
       # of keycloak/idp-setup.toml, FL-16).
       FLOW_DECISION_CLIENTS: flow-dev-cli
       FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_MODEL_TOOLS_WRITE: ${FLOW_DEV_MODEL_TOOLS_WRITE:-on}
       # Dev only: the llm stand-in of the worker counts as a model gateway, so
       # the check lets a language-model step pass (FLO-24). Never set in an
       # installation.

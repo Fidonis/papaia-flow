@@ -68,9 +68,15 @@ budget of the run (ADR 0084), the model route is pinned in the lock, and
 every tool of the list is pinned like a step of its own (provider,
 connection, effect).
 
+`FLOW_MODEL_TOOLS_WRITE=off` lets a model of the installation call reading
+tools only; the release check refuses any other
+(`FLOW-REL-MODEL-TOOL-WRITES`). The effect a tool declares decides whether
+its calls wait for an approval, so it may not be milder than the effect its
+provider registered (`FLOW-REL-MODEL-TOOL-EFFECT`).
+
 Open: the full run in the worker and flow-control against a real gateway,
-the switch of an installation that forbids writing tools, a total token
-budget over all rounds, and a view of the transcript in the run page.
+a total token budget over all rounds, and a view of the transcript in the
+run page.
 
 ## Consequences
 

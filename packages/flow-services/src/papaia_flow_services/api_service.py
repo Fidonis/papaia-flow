@@ -157,14 +157,17 @@ def installation_environment(env: dict[str, str]) -> Environment:
     # gateway is entered (FLO-24-A2); without token exchange it refuses a
     # step as the person against an OIDC resource (FLO-18-A3). With the
     # delegation key at flow-control a person run may wait (FLO-20).
-    return wiring.with_delegation(
+    return wiring.with_model_tools(
         env,
-        wiring.with_identity_limits(
+        wiring.with_delegation(
             env,
-            connected_services.environment_for(
-                load_environment(env.get("FLOW_ENVIRONMENT")),
+            wiring.with_identity_limits(
                 env,
-                stack=platform_audit.stack_mode(env),
+                connected_services.environment_for(
+                    load_environment(env.get("FLOW_ENVIRONMENT")),
+                    env,
+                    stack=platform_audit.stack_mode(env),
+                ),
             ),
         ),
     )

@@ -390,6 +390,39 @@ class _Analyser:
         entry[1].add(effect)
         _append(entry[2], pointer)
 
+    def tools(self, step: dict[str, Any], pointer: str, reads: dict[str, set[str]]) -> None:
+        # Every tool of the fixed list is pinned like a step of its own:
+        # provider, connection and effect (ADR 0192).
+        # The effect a tool declares decides whether a call waits for an
+        # approval; it must not be milder than the one its provider registered.
+        for index, tool in enumerate(step.get("tools") or []):
+            fixed = {**(tool.get("with") or {}), "type": tool.get("type")}
+            at = f"{pointer}/tools/{index}"
+            reads_only = tool.get("effect", "write") == "read"
+            registered = self.registered_effect(fixed)
+            if reads_only and registered not in (None, "read"):
+                self.issue(
+                    "FLOW-REL-MODEL-TOOL-EFFECT",
+                    f"{at}/effect",
+                    f"the tool is declared as reading; its provider registered {registered}",
+                )
+            if not self.env.model_tools_write and not reads_only:
+                self.issue(
+                    "FLOW-REL-MODEL-TOOL-WRITES",
+                    at,
+                    "this installation lets a model call tools that read only",
+                )
+            self.step(fixed, f"{pointer}/tools/{index}", reads)
+
+    def registered_effect(self, node: dict[str, Any]) -> str | None:
+        """The effect the registry knows for the action of ``node``; None
+        when it is unknown (the walk of the step reports that)."""
+        type_name = str(node.get("type", ""))
+        if type_name.split("@", 1)[0] == "mcp":
+            type_name = capability_type(str(node.get("server")), str(node.get("tool")))
+        descriptor = self.registry.get(type_name)
+        return descriptor.effect if descriptor is not None else None
+
     def step(self, step: dict[str, Any], pointer: str, reads: dict[str, set[str]]) -> None:
         type_name = str(step.get("type", ""))
         base = type_name.split("@", 1)[0]
@@ -412,11 +445,7 @@ class _Analyser:
                 )
         elif base in MODEL_TYPES:
             self.model(step, pointer, reads)
-            # Every tool of the fixed list is pinned like a step of its own:
-            # provider, connection and effect (ADR 0192).
-            for index, tool in enumerate(step.get("tools") or []):
-                fixed = {**(tool.get("with") or {}), "type": tool.get("type")}
-                self.step(fixed, f"{pointer}/tools/{index}", reads)
+            self.tools(step, pointer, reads)
         elif base == "artifact.get":
             self.artifact_reads.append(pointer)
         elif base in ("state.get", "state.set"):
