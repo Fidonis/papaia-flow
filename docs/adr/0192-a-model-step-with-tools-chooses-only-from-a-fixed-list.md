@@ -85,7 +85,14 @@ whether each was called, failed, waits or was not called (refused or not
 approved). It reads only the step records the page has, so without the
 payload of the run it names the rounds and withholds their content.
 
-Open: the full run in the worker and flow-control against a real gateway.
+A run goes through flow-control and the worker as any other: each round
+is admitted on the route and budget of the run and its usage is counted per
+round, each call is claimed and reported as a step of its own, and the next
+round reads what the calls returned.
+
+Open: a run against the model gateway of the platform itself (the gateway
+client is tested against a recorded answer form, the run with a model
+stand-in in the worker).
 
 ## Consequences
 
