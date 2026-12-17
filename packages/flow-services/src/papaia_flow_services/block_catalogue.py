@@ -140,6 +140,8 @@ def _manifest(
                 # data class it may be used; providers act with the run's.
                 "identity": own.get("identity"),
                 "data_class_max": own.get("data_class_max"),
+                # What a link says the action is for (ADR 0194).
+                "tags": sorted(own.get("tags") or []),
                 "input_schema": action.get("input_schema", {}),
                 "output_schema": action.get("output_schema", {}),
             }

@@ -240,6 +240,7 @@
   "editor.hiddenMany": "{n} Bausteine sind ausgeblendet: {reason}",
   "editor.group.triggers": "Auslöser",
   "editor.group.connections": "Anbindungen",
+  "editor.group.knowledge": "Wissen ablegen",
   "editor.group.decisions": "Entscheidungen",
   "editor.group.control": "Ablaufsteuerung",
   "editor.group.data": "Daten und Werte",

@@ -1671,6 +1671,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "CSV lesen",
     "en": "Read CSV"
@@ -1725,6 +1726,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "CSV schreiben",
     "en": "Write CSV"
@@ -1771,6 +1773,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "XML lesen",
     "en": "Read XML"
@@ -1837,6 +1840,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Excel-Tabelle lesen",
     "en": "Read Excel sheet"
@@ -1901,6 +1905,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "PDF-Text lesen",
     "en": "Read PDF text"
@@ -2005,6 +2010,7 @@
    },
    "provider": "files",
    "repeatability": "idempotent",
+   "tags": [],
    "title": {
     "de": "Datei schreiben",
     "en": "Write file"
@@ -2070,6 +2076,7 @@
    },
    "provider": "files",
    "repeatability": "idempotent",
+   "tags": [],
    "title": {
     "de": "Datei verschieben",
     "en": "Move file"
@@ -2122,6 +2129,7 @@
    },
    "provider": "http",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Aus einer API lesen",
     "en": "Read from an API"
@@ -2197,6 +2205,7 @@
    },
    "provider": "http",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "An eine API senden",
     "en": "Send to an API"
@@ -2300,6 +2309,7 @@
    },
    "provider": "http",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Ein signiertes Ereignis senden",
     "en": "Send a signed event"
@@ -2495,6 +2505,7 @@
    },
    "provider": "mail",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Mail senden",
     "en": "Send mail"
@@ -2551,6 +2562,7 @@
    },
    "provider": "mail",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Mail verschieben",
     "en": "Move mail"
@@ -2632,6 +2644,7 @@
    },
    "provider": "mail",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Mail-Anhang abrufen",
     "en": "Fetch mail attachment"
@@ -2848,6 +2861,7 @@
    },
    "provider": "modbus",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Register lesen",
     "en": "Read registers"
@@ -2934,6 +2948,7 @@
    },
    "provider": "modbus",
    "repeatability": "idempotent",
+   "tags": [],
    "title": {
     "de": "Register schreiben",
     "en": "Write registers"
@@ -3100,6 +3115,7 @@
    },
    "provider": "mqtt",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "MQTT-Nachricht senden",
     "en": "Publish MQTT message"
@@ -3220,6 +3236,7 @@
    },
    "provider": "paperless",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Schlagworte setzen",
     "en": "Set tags"
@@ -3258,6 +3275,7 @@
    },
    "provider": "paperless",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Dokument lesen",
     "en": "Read document"
@@ -3310,6 +3328,7 @@
    },
    "provider": "paperless",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Dokument ablegen",
     "en": "File document"
@@ -3375,6 +3394,7 @@
    },
    "provider": "qdrant",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Ähnliche Einträge suchen",
     "en": "Search similar entries"
@@ -3427,6 +3447,7 @@
    },
    "provider": "qdrant",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Eintrag speichern",
     "en": "Store entry"
@@ -3581,6 +3602,7 @@
    },
    "provider": "soap",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "SOAP-Operation aufrufen",
     "en": "Call a SOAP operation"
@@ -3664,6 +3686,7 @@
    },
    "provider": "sql",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Abfrage (nur lesen)",
     "en": "Query (read only)"
@@ -3711,6 +3734,7 @@
    },
    "provider": "sql",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Zeilen ändern",
     "en": "Change rows"

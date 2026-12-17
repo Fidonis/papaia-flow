@@ -240,6 +240,7 @@
   "editor.hiddenMany": "{n} building blocks are hidden: {reason}",
   "editor.group.triggers": "Triggers",
   "editor.group.connections": "Integrations",
+  "editor.group.knowledge": "Store knowledge",
   "editor.group.decisions": "Decisions",
   "editor.group.control": "Flow control",
   "editor.group.data": "Data and values",

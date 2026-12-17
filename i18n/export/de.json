@@ -1205,6 +1205,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.group.knowledge",
+    "text": "Wissen ablegen",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.group.decisions",
     "text": "Entscheidungen",
     "kind": "text"

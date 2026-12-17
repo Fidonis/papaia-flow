@@ -1205,6 +1205,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.group.knowledge",
+    "text": "Store knowledge",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.group.decisions",
     "text": "Decisions",
     "kind": "text"

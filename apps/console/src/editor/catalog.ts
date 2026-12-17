@@ -24,10 +24,15 @@ export interface CatalogEntry {
   /** Data a trigger brings (its event's schema), for the value picker. */
   readonly output: Readonly<Record<string, unknown>> | undefined;
   readonly locked: Readonly<Record<Language, string>> | null;
+  /** An action of a link that stores knowledge in its system (ADR 0194). */
+  readonly knowledge?: boolean;
 }
 
+/** The tag of a link action that stores knowledge (ADR 0194). */
+export const KNOWLEDGE_TAG = "knowledge.store";
+
 /** Groups of the palette in the order it shows them. */
-export const GROUPS = ["triggers", "connections", "decisions", "control", "data"] as const;
+export const GROUPS = ["triggers", "connections", "knowledge", "decisions", "control", "data"] as const;
 export type Group = (typeof GROUPS)[number];
 
 export interface Hidden {
@@ -118,6 +123,8 @@ function entry(raw: unknown): CatalogEntry | null {
     source: typeof raw.addon === "string" && raw.addon.trim() !== "" && raw.addon.length <= 64 ? raw.addon.trim() : typeof link === "string" ? link : "",
     schema: isRecord(schema) ? schema : undefined,
     locked: isRecord(raw.locked) ? { de: locked.de ?? locked.en ?? "", en: locked.en ?? locked.de ?? "" } : null,
+    // Only a writing action of a link stores knowledge, whatever else it says.
+    knowledge: origin === "link" && kind === "action" && raw.effect === "write" && Array.isArray(raw.tags) && raw.tags.includes(KNOWLEDGE_TAG),
   };
 }
 
@@ -146,6 +153,10 @@ function defaults(entry: CatalogEntry): Readonly<Record<string, unknown>> {
 
 function groupOf(entry: CatalogEntry): Group {
   const name = entry.type.split("@")[0] ?? "";
+  // "Wissen ablegen": the actions of linked systems that store knowledge.
+  if (entry.knowledge === true) {
+    return "knowledge";
+  }
   // A connected source shows its triggers and actions together.
   if (entry.origin !== "builtin") {
     return "connections";
