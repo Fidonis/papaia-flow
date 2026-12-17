@@ -21,6 +21,7 @@ well. The worker hands `notify@1` to the outbox with
 | `FLOW_NOTIFY_WEBHOOK_NAME` | name of that channel (default `webhook`) |
 | `FLOW_NOTIFY_WEBHOOK_MAX_CLASS` | highest data class whose title is sent to the receiver (default `internal`); above it only the name of the workflow |
 | `FLOW_NOTIFY_CONVERSATION_CHANNEL` | the channel of the assistant, for example `assist`: the reply of a run started from a conversation goes there (ADR 0150); empty keeps it on the task list |
+| `FLOW_NOTIFY_WORK_CHANNEL` | the channel of papaia-work: the reply of a run started from a conversation there (`origin: work`) goes to it (ADR 0193); empty keeps it on the task list |
 | `FLOW_PREFS_URL` | address of the core service `prefs`, for example `http://prefs:8080`: the preference of a person comes from the core (ADR 0153, see below); empty: Flow's own preferences |
 | `FLOW_INSTALLATION_NAME`, `FLOW_ME_NOTIFICATIONS_URL` | the mail of the kit: name of the installation in the template and the `https` address of the notifications in My area; both or neither, checked at start; the sender comes from the mail exit of the platform |
 | `FLOW_NOTIFY_WORKER_POOLS` | worker pools that may claim deliveries of the channels `mail` and `webhook`, comma separated (both stacks: `default`); every other pool gets `403 pool_not_allowed` and the entry `notification.claim_refused`; never `poller` |

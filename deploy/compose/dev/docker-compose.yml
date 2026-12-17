@@ -238,6 +238,8 @@ services:
       FLOW_NOTIFY_WEBHOOK_MAX_CLASS: internal
       # The channel of the assistant for the reply into the conversation (ADR 0150).
       FLOW_NOTIFY_CONVERSATION_CHANNEL: ${FLOW_DEV_NOTIFY_CONVERSATION_CHANNEL:-}
+      # The channel of papaia-work for replies into its conversations (ADR 0193).
+      FLOW_NOTIFY_WORK_CHANNEL: ${FLOW_DEV_NOTIFY_WORK_CHANNEL:-}
       # The worker pools that may claim deliveries (ADR 0113); a delivery
       # carries an address and a reference to the secret of the channel.
       FLOW_NOTIFY_WORKER_POOLS: default

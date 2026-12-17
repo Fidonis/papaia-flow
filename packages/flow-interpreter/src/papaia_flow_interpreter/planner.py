@@ -598,7 +598,11 @@ class Interpreter:
         that cannot be rendered sends no reply and never changes the outcome."""
         if not isinstance(event, Mapping) or event.get("source") != conversation.SOURCE:
             return None
-        step = conversation.reply_step(workflow.data, str(event.get("started_by") or ""))
+        step = conversation.reply_step(
+            workflow.data,
+            str(event.get("started_by") or ""),
+            str(event.get("conversation_origin") or "platform-chat"),
+        )
         if step is None:
             return None
         try:

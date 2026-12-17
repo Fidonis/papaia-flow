@@ -1,7 +1,7 @@
 ---
 adr: 0193
 title: A run starts from the platform chat and from papaia-work
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -27,12 +27,14 @@ chat page or an embeddable widget of Flow was considered and not wanted.
 
 1. **Two channels, one contract.** The start from a conversation
    (`POST /api/v1/runs` with `channel: conversation`, ADR 0150) names its
-   origin: `platform-chat` or `work`. Both use the same opt-in
+   origin in `origin`: `platform-chat` (the default) or `work`. Both use the
+   same opt-in
    (`spec.conversation.startable`), the same listing and the same reply.
-2. **The reply goes back where the start came from.** The run keeps the
-   origin and the conversation id in its trigger data; the reply step sends
-   to that origin's channel. A channel that is not configured falls back to
-   mail as in ADR 0150.
+2. **The reply goes back where the start came from.** The start event keeps
+   the origin (`conversation_origin`); the reply step asks for the channel
+   of that origin, `FLOW_NOTIFY_CONVERSATION_CHANNEL` or
+   `FLOW_NOTIFY_WORK_CHANNEL`. Without a configured channel the reply stays
+   on the task list, as in ADR 0150.
 3. **Persons only.** Only a person starts from a conversation; nothing in a
    conversation decides an approval (KE-28 stays).
 4. **No own surface.** Flow serves no chat page, no widget and no public

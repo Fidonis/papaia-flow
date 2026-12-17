@@ -669,6 +669,11 @@ OPERATIONS: tuple[Op, ...] = (
                 workflow=_TEXT,
                 input={"type": "object"},
                 channel={"enum": [conversation.CHANNEL]},
+                origin={
+                    "enum": list(conversation.ORIGINS),
+                    "description": "with channel conversation: where the conversation took"
+                    " place; the reply goes back there (ADR 0193)",
+                },
             ),
             "additionalProperties": False,
         },
@@ -3470,6 +3475,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if channel is not None and channel != conversation.CHANNEL:
             raise ApiError("FLOW-API-INVALID-REQUEST", "channel is conversation or absent")
         from_conversation = channel == conversation.CHANNEL
+        origin = _conversation_origin(call.body.get("origin"), from_conversation=from_conversation)
         if from_conversation and (call.principal.service or not call.principal.person_id):
             raise ApiError("FLOW-CONVERSATION-PERSON-ONLY")
         dep = await self.deployments.active(name)
@@ -3497,6 +3503,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             # value the run keeps as started_by; no name, no mail address.
             "started_by": call.principal.person_id or None,
         }
+        if origin is not None:
+            event["conversation_origin"] = origin
         # The run acts as its declared account or as the person who started
         # it (FL-14, D-06); a module that started it for the person is the
         # initiator, never the identity.
@@ -5620,7 +5628,21 @@ def _answer_headers(op: Op, request: Request, status: int, answer: Any) -> dict[
     return headers
 
 
-START_FIELDS = frozenset({"workflow", "input", "channel"})
+START_FIELDS = frozenset({"workflow", "input", "channel", "origin"})
+
+
+def _conversation_origin(value: Any, *, from_conversation: bool) -> str | None:
+    """Where a conversation took place (ADR 0193): platform-chat by default,
+    only with a start from a conversation; None for any other start."""
+    if value is not None and (not from_conversation or value not in conversation.ORIGINS):
+        raise ApiError(
+            "FLOW-API-INVALID-REQUEST", "origin is platform-chat or work, with a conversation"
+        )
+    if not from_conversation:
+        return None
+    return str(value) if value is not None else conversation.ORIGINS[0]
+
+
 # Refusals for the rights of the caller (PLT-19-A2); a 404 of a route that
 # hides whether an object exists counts as one.
 _REFUSED_STATUS = frozenset({403, 404})

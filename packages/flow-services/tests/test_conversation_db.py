@@ -156,6 +156,19 @@ def test_a_start_from_a_conversation_is_checked_at_the_boundary(
             assert service.json()["code"] == "FLOW-CONVERSATION-PERSON-ONLY"
             half = await r.http.get(f"{PREFIX}/workflows?startable=true", headers=_anna())
             assert half.status_code == 400  # noqa: PLR2004
+            # ADR 0193: the origin of the conversation, only with one.
+            for body, key in (
+                ({"workflow": "x-order", "origin": "work"}, "k-4"),
+                ({"workflow": "x-order", "channel": "conversation", "origin": "teams"}, "k-5"),
+            ):
+                odd = await r.http.post(f"{PREFIX}/runs", json=body, headers=_anna(key))
+                assert odd.status_code == 400, odd.text  # noqa: PLR2004
+            work = await r.http.post(
+                f"{PREFIX}/runs",
+                json={"workflow": "x-order", "channel": "conversation", "origin": "work"},
+                headers=_anna("k-6"),
+            )
+            assert work.status_code == 201, work.text  # noqa: PLR2004
 
     run(body())
 

@@ -435,6 +435,8 @@ exposes:
             input: {type: object}
             # Start from a conversation with the assistant (ADR 0150).
             channel: {type: string, pattern: "^conversation$"}
+            # Where the conversation took place; the reply goes back there (ADR 0193).
+            origin: {type: string, pattern: "^(platform-chat|work)$"}
         output_schema: {type: object}
         data_class_max: confidential
         resource: {type: workflow, id_field: workflow}

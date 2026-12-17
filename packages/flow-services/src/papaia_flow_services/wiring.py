@@ -372,7 +372,8 @@ async def notification_outbox(env: dict[str, str], pool: asyncpg.Pool) -> Notifi
     ``FLOW_NOTIFY_WEBHOOK_MAX_CLASS`` for the subject as title (ADR 0119).
     ``FLOW_NOTIFY_CONVERSATION_CHANNEL`` names the channel of the assistant:
     the reply of a run started from a conversation goes there (ADR 0150);
-    without it the reply is on the task list only."""
+    without it the reply is on the task list only. ``FLOW_NOTIFY_WORK_CHANNEL``
+    does the same for conversations in papaia-work (ADR 0193)."""
     locale = env.get("FLOW_NOTIFY_LOCALE", "de")
     if locale not in LOCALES:
         raise ValueError(f"FLOW_NOTIFY_LOCALE must be one of {LOCALES}")
@@ -387,6 +388,7 @@ async def notification_outbox(env: dict[str, str], pool: asyncpg.Pool) -> Notifi
         run_cap=int(env.get("FLOW_NOTIFY_RUN_CAP", str(RUN_CAP))),
         identity=env.get("FLOW_NOTIFY_IDENTITY", ""),
         conversation_channel=conversation_channel(env),
+        work_channel=conversation_channel(env, "FLOW_NOTIFY_WORK_CHANNEL"),
     )
     connection = env.get("FLOW_NOTIFY_MAIL_CONNECTION", "")
     if connection:
@@ -523,11 +525,14 @@ def mail_template(env: Mapping[str, str]) -> tuple[str, str]:
 _CHANNEL = re.compile(r"^[a-z][a-z0-9_-]{0,62}$")
 
 
-def conversation_channel(env: Mapping[str, str]) -> str:
-    """The channel of the assistant (ADR 0150): a channel name or empty."""
-    name = env.get("FLOW_NOTIFY_CONVERSATION_CHANNEL", "").strip()
+def conversation_channel(
+    env: Mapping[str, str], variable: str = "FLOW_NOTIFY_CONVERSATION_CHANNEL"
+) -> str:
+    """The channel of the assistant (ADR 0150) or of papaia-work (ADR 0193,
+    ``FLOW_NOTIFY_WORK_CHANNEL``): a channel name or empty."""
+    name = env.get(variable, "").strip()
     if name and (not _CHANNEL.match(name) or name == "tasklist"):
-        raise ValueError("FLOW_NOTIFY_CONVERSATION_CHANNEL must name a notification channel")
+        raise ValueError(f"{variable} must name a notification channel")
     return name
 
 

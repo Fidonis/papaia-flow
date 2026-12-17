@@ -410,6 +410,8 @@ services:
       # The channel of the assistant: the reply of a run started from a
       # conversation goes there (ADR 0150); empty: the task list only.
       FLOW_NOTIFY_CONVERSATION_CHANNEL: ${PAPAIA_FLOW_NOTIFY_CONVERSATION_CHANNEL:-}
+      # The same for conversations in papaia-work (ADR 0193).
+      FLOW_NOTIFY_WORK_CHANNEL: ${PAPAIA_FLOW_NOTIFY_WORK_CHANNEL:-}
       # The preference of a person from the core service prefs (FL-25,
       # ADR 0153, W-16), reached through flow-prefs-link and read with the
       # service account svc-flow-notify, whose key the core keeps and
