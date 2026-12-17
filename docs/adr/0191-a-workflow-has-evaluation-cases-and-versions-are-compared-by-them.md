@@ -51,7 +51,9 @@ versions on it.
 ## State of the build
 
 Built: the cases, the checks `exact`, `contains` and `schema`, the replay
-on two versions and the table on the versions page. Not built yet: `judged`
+on two versions and the table on the versions page. Each version is
+replayed with the `env.*` values pinned in its own lock file, as its runs
+read them. Not built yet: `judged`
 runs in the worker as a test set of ADR 0083 does; until then it is
 reported as not run and counts neither way. `FLOW_EVALUATION_GATE` follows
 with it.

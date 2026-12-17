@@ -45,7 +45,7 @@ from papaia_flow_interpreter import evaluation, preview, regression, steptest
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import DefinitionNotRunnableError, Interpreter
 from papaia_flow_release.lock import pinned_env
-from papaia_flow_services import webhook_answers, workflows
+from papaia_flow_services import versions, webhook_answers, workflows
 from papaia_flow_services.guard import payload_view
 from papaia_flow_services.problems import ApiError
 
@@ -404,11 +404,25 @@ async def evaluate_version(api: FlowApi, call: Call) -> tuple[int, Any]:
         cases = evaluation.cases_of(load(str(new["definition"])).data)
     except evaluation.EvaluationFormatError as exc:
         raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+    # Each version reads the env.* values pinned in its own lock file, as
+    # its runs do.
+    pool = api.versions.pool
+    new_env = await versions.pinned_values(pool, new["workflow"], str(new["version"]))
+    old_env = (
+        {}
+        if old is None
+        else await versions.pinned_values(pool, old["workflow"], str(old["version"]))
+    )
 
     def work(evaluator: Evaluator) -> dict[str, Any]:
-        interpreter = _interpreter(api, evaluator, {})
-        after = evaluation.run(interpreter, str(new["definition"]), cases)
-        before = [] if old is None else evaluation.run(interpreter, str(old["definition"]), cases)
+        after = evaluation.run(_interpreter(api, evaluator, new_env), str(new["definition"]), cases)
+        before = (
+            []
+            if old is None
+            else evaluation.run(
+                _interpreter(api, evaluator, old_env), str(old["definition"]), cases
+            )
+        )
         return {
             "version": new["version"],
             "against": None if old is None else old["version"],
