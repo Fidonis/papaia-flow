@@ -1,7 +1,7 @@
 ---
 adr: 0185
 title: Test data of a step and a trial run up to a step
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -14,7 +14,7 @@ superseded_by: null
 
 # ADR 0185: Test data of a step and a trial run up to a step
 
-> Proposal. Extends ADR 0163 (the test run) and ADR 0180 (reading steps of a
+> Extends ADR 0163 (the test run) and ADR 0180 (reading steps of a
 > test run on a worker). Nothing of ADR 0179 (the silent sign-in) changes.
 
 ## Context
