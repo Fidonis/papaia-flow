@@ -722,6 +722,35 @@ async def _retire(r: ApiRig) -> Any:
     return "/workflows/hello/retire", {"reason": "replaced"}, effect
 
 
+async def _templates(r: ApiRig) -> Any:
+    return await r.env.val("SELECT count(*) FROM flow_api.templates")
+
+
+def _signing(r: ApiRig) -> None:
+    """Own templates are signed bundles: the installation needs its key."""
+    control = r.api.control
+    assert isinstance(control, LocalControl)
+    control.export_key = Ed25519PrivateKey.generate()
+
+
+async def _save_template(r: ApiRig) -> Any:
+    _signing(r)
+    await r.apply()
+    return "/workflows/hello/template", {"title": "Hallo"}, lambda: _templates(r)
+
+
+async def _remove_template(r: ApiRig) -> Any:
+    _signing(r)
+    await r.apply()
+    saved = await r.http.post(
+        PREFIX + "/workflows/hello/template",
+        json={"title": "Hallo"},
+        headers=auth("flow-admin", key="template-1"),
+    )
+    assert saved.status_code == 201, saved.text  # noqa: PLR2004
+    return f"/start/templates/{saved.json()['own_template']}", {}, lambda: _templates(r)
+
+
 async def _restore(r: ApiRig) -> Any:
     await r.apply()
     await r.apply(HELLO.replace("duration: 1h", "duration: 2h"))
@@ -1329,6 +1358,8 @@ async def _disable_channel(r: ApiRig) -> Any:
 
 
 SETUPS: dict[str, Setup] = {
+    "save_template": _save_template,
+    "remove_template": _remove_template,
     "discard_link_event": _discard_link_event,
     "configure_notification_channel": _configure_channel,
     "decide_notification_channel": _decide_channel,
