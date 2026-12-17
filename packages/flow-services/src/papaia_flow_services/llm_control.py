@@ -23,7 +23,7 @@ import datetime as dt
 import hashlib
 import json
 import secrets
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -110,7 +110,7 @@ def cases_of(definition: str, lock: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def judge_cases(items: list[Mapping[str, Any]], data_class: str) -> list[dict[str, Any]]:
+def judge_cases(items: Sequence[Mapping[str, Any]], data_class: str) -> list[dict[str, Any]]:
     """The calls of a judging run: per judged check the route it names, a
     fixed prompt, the criterion and the value as input."""
     return [

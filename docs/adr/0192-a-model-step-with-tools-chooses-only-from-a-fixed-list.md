@@ -90,9 +90,11 @@ is admitted on the route and budget of the run and its usage is counted per
 round, each call is claimed and reported as a step of its own, and the next
 round reads what the calls returned.
 
-Open: a run against the model gateway of the platform itself (the gateway
-client is tested against a recorded answer form, the run with a model
-stand-in in the worker).
+`packages/flow-services/tests/test_gateway_live.py` runs the step and a
+model judge (ADR 0191) with the wiring of the worker against a real
+gateway an operator names (`FLOW_LIVE_GATEWAY_URL`,
+`FLOW_LIVE_GATEWAY_KEY_FILE`, `FLOW_LIVE_MODEL`); without them it is
+skipped. Open: its first run against the gateway of the platform.
 
 ## Consequences
 
