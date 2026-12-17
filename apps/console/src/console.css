@@ -66,3 +66,99 @@
   margin: 0 0 1rem;
   padding-inline-start: 1.25rem;
 }
+
+/* The steps of a run open to their inspector (FL-07): the name of a step is
+   the button, its details span the row below. */
+.flow-run-step-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pk-color-primary);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.flow-run-step-caret {
+  display: inline-block;
+  width: 1ch;
+}
+.flow-run-step-problem > td:first-child {
+  box-shadow: inset 3px 0 0 var(--pk-color-error);
+}
+.flow-run-step-detail > td {
+  padding: var(--pk-space-3) var(--pk-space-4) var(--pk-space-4);
+  background: var(--pk-color-surface-page);
+}
+.flow-run-inspector {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  gap: var(--pk-space-4);
+  align-items: start;
+}
+@media (max-width: 60rem) {
+  .flow-run-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.flow-run-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pk-space-2);
+}
+.flow-run-inspector-head h3 {
+  margin: 0;
+}
+.flow-run-inspector-output pre {
+  max-height: 24rem;
+  overflow: auto;
+  margin: var(--pk-space-2) 0 0;
+  white-space: pre;
+}
+.flow-copyable,
+.flow-copy {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+.flow-copyable code {
+  overflow-wrap: anywhere;
+}
+.flow-copy-state:empty {
+  display: none;
+}
+.flow-run-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pk-space-3);
+  margin-block: var(--pk-space-3);
+}
+.flow-run-refresh p {
+  margin: 0;
+}
+/* The inspector is read at a glance: term and value side by side, tight. */
+.flow-run-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--pk-space-4);
+  row-gap: var(--pk-space-1);
+  align-items: baseline;
+  margin: 0;
+}
+.flow-run-facts dt,
+.flow-run-facts dd {
+  margin: 0;
+}
+.flow-run-facts dt {
+  color: var(--pk-color-text-muted);
+}
+.flow-run-inspector-note {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+}

@@ -40,8 +40,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Aufruf als Werkzeug",
-    "en": "Call as a tool"
+    "de": "Aufruf als Funktion",
+    "en": "Call as a function"
    },
    "type": "mcp@1"
   },
@@ -863,7 +863,7 @@
       "maxLength": 200,
       "type": "string",
       "x-description": {
-       "de": "Name des Sprachmodells aus der Liste der Installation.",
+       "de": "Name des Modells aus der Liste der Installation.",
        "en": "Name of the language model from the list of the installation."
       },
       "x-title": {
@@ -919,8 +919,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Sprachmodell mit Funktionen",
-    "en": "Language model with functions"
+    "de": "Modell mit Funktionen",
+    "en": "Model with functions"
    },
    "type": "llm.tools@1"
   },
@@ -934,19 +934,19 @@
       },
       "type": "array",
       "x-description": {
-       "de": "Nur diese Werkzeuge darf der Schritt aufrufen, durch Komma getrennt.",
-       "en": "The step may call only these tools, separated by commas."
+       "de": "Nur diese Funktionen darf der Schritt aufrufen, durch Komma getrennt.",
+       "en": "The step may call only these functions, separated by commas."
       },
       "x-title": {
-       "de": "Erlaubte Werkzeuge",
-       "en": "Allowed tools"
+       "de": "Erlaubte Funktionen",
+       "en": "Allowed functions"
       }
      },
      "input": {
       "type": "object",
       "x-description": {
-       "de": "Je Zeile ein Name und sein Wert für das Werkzeug.",
-       "en": "One name and its value per row for the tool."
+       "de": "Je Zeile ein Name und sein Wert für die Funktion.",
+       "en": "One name and its value per row for the function."
       },
       "x-title": {
        "de": "Argumente",
@@ -958,24 +958,24 @@
       "maxLength": 200,
       "type": "string",
       "x-description": {
-       "de": "Name des angebundenen Werkzeugdienstes.",
-       "en": "Name of the connected tool service."
+       "de": "Name des angebundenen Funktionsdienstes.",
+       "en": "Name of the connected function service."
       },
       "x-title": {
-       "de": "Werkzeugdienst",
-       "en": "Tool service"
+       "de": "Funktionsdienst",
+       "en": "Function service"
       }
      },
      "tool": {
       "maxLength": 200,
       "type": "string",
       "x-description": {
-       "de": "Name des Werkzeugs, das aufgerufen wird.",
-       "en": "Name of the tool that is called."
+       "de": "Name der Funktion, die aufgerufen wird.",
+       "en": "Name of the function that is called."
       },
       "x-title": {
-       "de": "Werkzeug",
-       "en": "Tool"
+       "de": "Funktion",
+       "en": "Function"
       }
      }
     },
@@ -996,8 +996,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Werkzeug",
-    "en": "Tool"
+    "de": "Funktion aufrufen",
+    "en": "Call a function"
    },
    "type": "mcp@1"
   },
@@ -1034,7 +1034,7 @@
       "maxLength": 200,
       "type": "string",
       "x-description": {
-       "de": "Name des Sprachmodells aus der Liste der Installation.",
+       "de": "Name des Modells aus der Liste der Installation.",
        "en": "Name of the language model from the list of the installation."
       },
       "x-title": {
@@ -1100,8 +1100,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Sprachmodell",
-    "en": "Language model"
+    "de": "Modell befragen",
+    "en": "Ask a model"
    },
    "type": "llm@1"
   },
@@ -2374,8 +2374,8 @@
        "en": "Where the event comes from."
       },
       "x-title": {
-       "de": "Quelle",
-       "en": "Source"
+       "de": "Absender",
+       "en": "Sender"
       }
      },
      "subject": {

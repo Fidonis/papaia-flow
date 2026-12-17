@@ -232,7 +232,7 @@ def test_the_tool_block_is_locked_until_an_mcp_server_is_registered() -> None:
     listed = block_catalogue.entries([], [])
     trigger = next(e for e in listed if e["type"] == "mcp@1" and e["kind"] == "trigger")
     assert "locked" not in trigger
-    assert trigger["title"]["de"] == "Aufruf als Werkzeug"
+    assert trigger["title"]["de"] == "Aufruf als Funktion"
 
 
 # -- links of notices stay inside Flow (FLO-24-A4) ------------------------------------

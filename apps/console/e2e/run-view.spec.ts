@@ -24,6 +24,13 @@ test("the run tree shows each step of the version with its state in this run", a
   await signIn(page, "Anna Albrecht", "/runs/8");
   const tree = page.getByRole("region", { name: "Schrittbaum" });
   await expect(tree).toBeVisible();
+  // The drawing takes the width of the tree, not a zero-wide column of the
+  // editor's grid, and a step is drawn inside it.
+  const outer = await tree.boundingBox();
+  const drawing = await tree.locator(".react-flow").boundingBox();
+  expect(outer !== null && drawing !== null && drawing.width > outer.width * 0.9).toBe(true);
+  const first = await node(page, "Rechnung lesen").boundingBox();
+  expect(first !== null && outer !== null && first.x >= outer.x && first.x + first.width <= outer.x + outer.width).toBe(true);
   await expect(node(page, "Von Hand")).toBeVisible();
   await expect(node(page, "Rechnung lesen")).toContainText("Erfolgreich");
   await expect(node(page, "Im Archiv ablegen")).toContainText("Noch nicht gestartet");

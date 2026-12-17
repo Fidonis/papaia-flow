@@ -32,7 +32,7 @@ NO_MCP_SERVER = {
 
 # Triggers whose name is also a step's: German and English title.
 TRIGGER_TITLES: dict[str, tuple[str, str]] = {
-    "mcp": ("Aufruf als Werkzeug", "Call as a tool"),
+    "mcp": ("Aufruf als Funktion", "Call as a function"),
     "webhook": ("Webhook", "Webhook"),
     "workflow": ("Fehler eines anderen Ablaufs", "Failure of another workflow"),
 }
@@ -41,7 +41,7 @@ TRIGGER_TITLES: dict[str, tuple[str, str]] = {
 TITLES: dict[str, tuple[str, str]] = {
     "manual": ("Von Hand starten", "Start by hand"),
     "api": ("Start über die Schnittstelle", "Start over the interface"),
-    "mcp": ("Werkzeug", "Tool"),
+    "mcp": ("Funktion aufrufen", "Call a function"),
     "form": ("Formular", "Form"),
     "workflow": ("Start durch einen Ablauf", "Start by a workflow"),
     "switch": ("Verzweigung", "Branch"),
@@ -59,8 +59,8 @@ TITLES: dict[str, tuple[str, str]] = {
     "set": ("Werte setzen", "Set values"),
     "transform": ("Umformen", "Transform"),
     "data": ("Listen bearbeiten", "Work on lists"),
-    "llm.tools": ("Sprachmodell mit Funktionen", "Language model with functions"),
-    "llm": ("Sprachmodell", "Language model"),
+    "llm.tools": ("Modell mit Funktionen", "Model with functions"),
+    "llm": ("Modell befragen", "Ask a model"),
     "approval": ("Freigabe", "Approval"),
     "notify": ("Benachrichtigen", "Notify"),
     "artifact.put": ("Datei ablegen", "Store a file"),

@@ -4405,6 +4405,21 @@
     "kind": "text"
   },
   {
+    "key": "console.branch.decisionValue.approve",
+    "text": "genehmigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionValue.reject",
+    "text": "abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.quoted",
+    "text": "„{value}“",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.noStandard",
     "text": "Für diesen Baustein ist nichts weiter nötig. Feineinstellungen stehen unter „Experteneinstellungen“.",
     "kind": "text"

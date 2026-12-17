@@ -4405,6 +4405,21 @@
     "kind": "text"
   },
   {
+    "key": "console.branch.decisionValue.approve",
+    "text": "approved",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionValue.reject",
+    "text": "rejected",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.quoted",
+    "text": "“{value}”",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.noStandard",
     "text": "This building block needs nothing more. Fine settings are under “Expert settings”.",
     "kind": "text"

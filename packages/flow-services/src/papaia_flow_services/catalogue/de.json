@@ -756,7 +756,7 @@
  },
  "FLOW-REL-MODEL-NOT-CONFIGURED": {
   "text": "Sprachmodell ist in dieser Installation nicht eingerichtet.",
-  "cause": "Der Ablauf enthält einen Baustein „Sprachmodell“, für diese Installation ist aber kein Modell-Gateway eingetragen.",
+  "cause": "Der Ablauf enthält einen Baustein „Modell befragen“, für diese Installation ist aber kein Modell-Gateway eingetragen.",
   "next": "Entfernen Sie den Baustein oder bitten Sie den Betrieb, ein Modell-Gateway einzutragen."
  },
  "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
@@ -986,7 +986,7 @@
  },
  "FLOW-MCP-UNPINNED": {
   "text": "Feste Quellen fehlen.",
-  "cause": "Ein Schritt, dessen Ziel erst im Lauf feststeht, darf nur Quellen erreichen, die bei der Freigabe feststehen, jeweils als 'Server/Werkzeug'.",
+  "cause": "Ein Schritt, dessen Ziel erst im Lauf feststeht, darf nur Quellen erreichen, die bei der Freigabe feststehen, jeweils als 'Server/Funktion'.",
   "next": "Unter 'allow' die erlaubten Quellen eintragen."
  },
  "FLOW-COMPLIANCE-AUTOMATED-DECISION": {
@@ -1566,7 +1566,7 @@
  },
  "FLOW-MODEL-SELECTS-TARGET": {
   "text": "Das Ziel darf nicht aus der Antwort eines Sprachmodells kommen.",
-  "cause": "Server, Werkzeug, Empfänger, Entscheidende oder Schlüssel eines Schritts werden aus der Antwort eines Modellschritts gelesen. Eine eingeschleuste Anweisung im gelesenen Inhalt könnte so ein anderes Ziel wählen.",
+  "cause": "Server, Funktion, Empfänger, Entscheidende oder Schlüssel eines Schritts werden aus der Antwort eines Modellschritts gelesen. Eine eingeschleuste Anweisung im gelesenen Inhalt könnte so ein anderes Ziel wählen.",
   "next": "Das Ziel fest in die Definition schreiben; die Antwort des Modells nur als Wert verwenden."
  },
  "FLOW-ACCESS-SHARE-BEYOND-OWN": {

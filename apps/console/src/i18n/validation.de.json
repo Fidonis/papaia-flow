@@ -418,7 +418,7 @@
     "FLOW-REL-MODEL-NOT-CONFIGURED": {
       "what": "In dieser Installation ist kein Sprachmodell eingerichtet.",
       "consequence": "submit_blocked",
-      "todo": "Entfernen Sie den Baustein „Sprachmodell“ oder bitten Sie den Betrieb, ein Sprachmodell einzurichten."
+      "todo": "Entfernen Sie den Baustein „Modell befragen“ oder bitten Sie den Betrieb, ein Sprachmodell einzurichten."
     },
     "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
       "what": "Das Sprachmodell im Schritt „{step}“ ist für die Datenklasse des Ablaufs nicht zugelassen.",

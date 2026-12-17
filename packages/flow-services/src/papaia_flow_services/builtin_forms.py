@@ -421,19 +421,19 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
         {
             "server": _text(
                 (
-                    "Werkzeugdienst",
-                    "Tool service",
-                    "Name des angebundenen Werkzeugdienstes.",
-                    "Name of the connected tool service.",
+                    "Funktionsdienst",
+                    "Function service",
+                    "Name des angebundenen Funktionsdienstes.",
+                    "Name of the connected function service.",
                 ),
                 maxLength=200,
             ),
             "tool": _text(
                 (
-                    "Werkzeug",
-                    "Tool",
-                    "Name des Werkzeugs, das aufgerufen wird.",
-                    "Name of the tool that is called.",
+                    "Funktion",
+                    "Function",
+                    "Name der Funktion, die aufgerufen wird.",
+                    "Name of the function that is called.",
                 ),
                 maxLength=200,
             ),
@@ -446,7 +446,7 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 (
                     "Modell",
                     "Model",
-                    "Name des Sprachmodells aus der Liste der Installation.",
+                    "Name des Modells aus der Liste der Installation.",
                     "Name of the language model from the list of the installation.",
                 ),
                 maxLength=200,
@@ -488,7 +488,7 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 (
                     "Modell",
                     "Model",
-                    "Name des Sprachmodells aus der Liste der Installation.",
+                    "Name des Modells aus der Liste der Installation.",
                     "Name of the language model from the list of the installation.",
                 ),
                 maxLength=200,
@@ -916,8 +916,8 @@ EXPERT_FIELDS: dict[str, dict[str, dict[str, Any]]] = {
             (
                 "Argumente",
                 "Arguments",
-                "Je Zeile ein Name und sein Wert für das Werkzeug.",
-                "One name and its value per row for the tool.",
+                "Je Zeile ein Name und sein Wert für die Funktion.",
+                "One name and its value per row for the function.",
             ),
             "object",
         ),
@@ -926,10 +926,10 @@ EXPERT_FIELDS: dict[str, dict[str, dict[str, Any]]] = {
             "items": {"type": "string"},
             **_texts(
                 (
-                    "Erlaubte Werkzeuge",
-                    "Allowed tools",
-                    "Nur diese Werkzeuge darf der Schritt aufrufen, durch Komma getrennt.",
-                    "The step may call only these tools, separated by commas.",
+                    "Erlaubte Funktionen",
+                    "Allowed functions",
+                    "Nur diese Funktionen darf der Schritt aufrufen, durch Komma getrennt.",
+                    "The step may call only these functions, separated by commas.",
                 )
             ),
         },

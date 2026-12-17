@@ -1224,6 +1224,9 @@
   position: relative;
   height: 28rem;
   min-height: 16rem;
+  /* No zoom strip here: the drawing takes the one column (the editor's
+     grid would leave it the auto column, zero wide). */
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--pk-color-border);
   overflow: hidden;
 }

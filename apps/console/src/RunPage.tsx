@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import "./editor/canvas.css";
 import { Confirm } from "./Confirm";
+import { Copyable, CopyButton } from "./Copy";
 import { text, type TextKey } from "./i18n";
 import { Alert, Dl, ErrorBlock, Loading, Message, StatePage, type ErrorParts } from "./kit";
 import { formatDuration } from "./labels";
@@ -22,7 +23,9 @@ import {
   type Run,
   type RunAnswer,
   type RunDetails,
+  type PayloadView,
   type RunStep,
+  type StepDetails,
   type Unreachable,
 } from "./runs";
 
@@ -267,10 +270,37 @@ function Actions({
   );
 }
 
-function Steps({ lang, steps }: { readonly lang: Language; readonly steps: readonly RunStep[] }) {
+interface StepsProps {
+  readonly lang: Language;
+  readonly steps: readonly RunStep[];
+  /** The technical details of each step, for flow-admin only; null for everyone else. */
+  readonly details: readonly StepDetails[] | null;
+  readonly payloadView: PayloadView;
+  /** The step open at first: the one that failed or holds the run. */
+  readonly failed: string | null;
+}
+
+/**
+ * The steps of the run. Each row opens to what a technician needs to find a
+ * fault: the step's name to copy, its kind and integration, when it began
+ * and ended, the error with class, code and reason, and its result as JSON
+ * to copy. The step that failed is open from the start.
+ */
+function Steps({ lang, steps, details, payloadView, failed }: StepsProps) {
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(failed === null ? [] : [failed]));
+  const toggle = (id: string) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   return (
     <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "run.steps")}>
-      <table className={classes.table}>
+      <table className={`${classes.table} flow-run-steps`}>
         <caption className={classes.srOnly}>{text(lang, "run.steps")}</caption>
         <thead>
           <tr>
@@ -283,20 +313,95 @@ function Steps({ lang, steps }: { readonly lang: Language; readonly steps: reado
           </tr>
         </thead>
         <tbody>
-          {steps.map((step) => (
-            <tr key={step.id}>
-              <td>{step.id}</td>
-              <td>
-                <StateBadge state={step.status} label={stepState(lang, step)} />
-              </td>
-              <td>{formatDuration(lang, step.durationS)}</td>
-              <td>{who(lang, step.identity)}</td>
-              <td>{String(step.attempts)}</td>
-              <td>{step.writes ? text(lang, "step.writes") : ""}</td>
-            </tr>
-          ))}
+          {steps.map((step) => {
+            const shown = open.has(step.id);
+            const panel = `flow-step-${step.id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+            return (
+              <Fragment key={step.id}>
+                <tr className={step.problem !== null ? "flow-run-step-problem" : undefined}>
+                  <td>
+                    <button type="button" className="flow-run-step-toggle" aria-expanded={shown} aria-controls={panel} onClick={() => toggle(step.id)}>
+                      <span aria-hidden="true" className="flow-run-step-caret">
+                        {shown ? "\u25BE" : "\u25B8"}
+                      </span>
+                      <code>{step.id}</code>
+                    </button>
+                  </td>
+                  <td>
+                    <StateBadge state={step.status} label={stepState(lang, step)} />
+                  </td>
+                  <td>{formatDuration(lang, step.durationS)}</td>
+                  <td>{who(lang, step.identity)}</td>
+                  <td>{String(step.attempts)}</td>
+                  <td>{step.writes ? text(lang, "step.writes") : ""}</td>
+                </tr>
+                {shown && (
+                  <tr className="flow-run-step-detail">
+                    <td colSpan={6} id={panel}>
+                      <StepInspector lang={lang} step={step} detail={details?.find((d) => d.id === step.id) ?? null} payloadView={payloadView} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function StepInspector({ lang, step, detail, payloadView }: { readonly lang: Language; readonly step: RunStep; readonly detail: StepDetails | null; readonly payloadView: PayloadView }) {
+  const time = (value: string | null): string => (value === null ? text(lang, "run.none") : new Date(value).toLocaleString(lang));
+  const items: [string, ReactNode][] = [[text(lang, "inspect.id"), <Copyable key="id" lang={lang} value={step.id} what={text(lang, "inspect.id")} />]];
+  const kind = detail?.type ?? null;
+  if (kind !== null) {
+    items.push([text(lang, "tech.type"), <code key="type">{kind}</code>]);
+  }
+  const provider = detail?.provider ?? step.provider;
+  if (provider !== null) {
+    items.push([text(lang, "tech.provider"), <code key="provider">{detail?.capability ? `${provider}/${detail.capability}` : provider}</code>]);
+  }
+  if (detail !== null) {
+    items.push([text(lang, "tech.stepStarted"), time(detail.startedAt)], [text(lang, "tech.stepFinished"), time(detail.finishedAt)]);
+    if (detail.notSent > 0) {
+      items.push([text(lang, "tech.notSent"), String(detail.notSent)]);
+    }
+  }
+  if (step.problem !== null) {
+    items.push([text(lang, "inspect.problem"), <code key="problem">{step.problem.code}</code>]);
+  }
+  if (detail !== null && (detail.errorClass !== null || detail.errorCode !== null)) {
+    items.push([text(lang, "tech.errorClass"), detail.errorClass ?? text(lang, "run.none")], [text(lang, "tech.errorCode"), <code key="code">{detail.errorCode ?? "–"}</code>]);
+  }
+  if (detail?.errorReason) {
+    const key = REASONS[detail.errorReason];
+    items.push([text(lang, "tech.reason"), key === undefined ? detail.errorReason : `${detail.errorReason}: ${text(lang, key)}`]);
+  }
+  const result = step.output === null || step.output === undefined ? null : JSON.stringify(step.output, null, 2);
+  return (
+    <div className="flow-run-inspector">
+      <dl className="flow-run-facts">
+        {items.map(([term, value]) => (
+          <Fragment key={term}>
+            <dt>{term}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {payloadView === "withheld" ? (
+        <p className="flow-run-inspector-note">{text(lang, "payload.withheld")}</p>
+      ) : result === null ? (
+        <p className="flow-run-inspector-note">{text(lang, "inspect.noOutput")}</p>
+      ) : (
+        <div className="flow-run-inspector-output">
+          <div className="flow-run-inspector-head">
+            <h3 className={classes.h3}>{text(lang, "payload.output")}</h3>
+            <CopyButton lang={lang} value={result} what={text(lang, "inspect.outputOf", { step: step.id })} />
+          </div>
+          <pre>{result}</pre>
+        </div>
+      )}
     </div>
   );
 }
@@ -317,16 +422,18 @@ function TechnicalDetails({ lang, details }: { readonly lang: Language; readonly
     const key = code === null ? undefined : REASONS[code];
     return code === null ? none : key === undefined ? code : `${code}: ${text(lang, key)}`;
   };
+  const copied = (value: string | null, label: "tech.digest" | "tech.correlation" | "tech.trace"): ReactNode =>
+    value === null ? none : <Copyable key={label} lang={lang} value={value} what={text(lang, label)} />;
   return (
     <details className="flow-technical">
       <summary>{text(lang, "tech.title")}</summary>
       <Dl
         items={[
-          [text(lang, "tech.runId"), shown(details.runId)],
+          [text(lang, "tech.runId"), <Copyable key="run" lang={lang} value={String(details.runId)} what={text(lang, "tech.runId")} />],
           [text(lang, "tech.state"), details.state],
-          [text(lang, "tech.digest"), <code key="digest">{shown(details.deploymentDigest)}</code>],
-          [text(lang, "tech.correlation"), <code key="correlation">{shown(details.correlationId)}</code>],
-          [text(lang, "tech.trace"), <code key="trace">{shown(details.traceId)}</code>],
+          [text(lang, "tech.digest"), copied(details.deploymentDigest, "tech.digest")],
+          [text(lang, "tech.correlation"), copied(details.correlationId, "tech.correlation")],
+          [text(lang, "tech.trace"), copied(details.traceId, "tech.trace")],
           [text(lang, "tech.startedAt"), shown(details.startedAt)],
           [text(lang, "tech.position"), shown(details.position)],
           [text(lang, "tech.retryOf"), shown(details.retryOf)],
@@ -414,6 +521,8 @@ function Decisions({ lang, decisions }: { readonly lang: Language; readonly deci
 
 /** States after which no call of a round can follow any more. */
 const ENDED: ReadonlySet<string> = new Set(["succeeded", "failed", "timed_out", "cancelled", "compensated"]);
+/** How often a run that has not ended is read again. */
+const LIVE_MS = 5000;
 
 const CALL_STATES: Readonly<Record<CallState, TextKey>> = {
   called: "run.tools.called",
@@ -503,12 +612,33 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
   }, [read, runId]);
   useEffect(load, [load]);
 
+  // While the run has not ended, read it again every 5 seconds, in place:
+  // the page keeps what is open and only the states change.
+  const live = answer?.kind === "found" && !ENDED.has(answer.run.state);
+  const refresh = useCallback(() => {
+    void read(runId).then((got) => {
+      if (got.kind === "found") {
+        setAnswer(got);
+      }
+    });
+  }, [read, runId]);
+  useEffect(() => {
+    if (!live) {
+      return;
+    }
+    const timer = window.setInterval(refresh, LIVE_MS);
+    return () => window.clearInterval(timer);
+  }, [live, refresh]);
+
   // "Technische Angaben" only when flow-api says the person has them
   // (flow-admin); the endpoint checks the role again and refuses everyone else.
   const wanted = answer?.kind === "found" && answer.run.technical;
+  // A new run clears them; reading the same run again keeps them until the
+  // new ones are in, so a refresh does not make them flicker.
+  useEffect(() => setTechnical(null), [runId]);
   useEffect(() => {
-    setTechnical(null);
     if (!wanted) {
+      setTechnical(null);
       return;
     }
     let current = true;
@@ -586,6 +716,12 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
           [text(lang, "run.startedAt"), run.startedAt === null ? text(lang, "run.none") : new Date(run.startedAt).toLocaleString(lang)],
         ]}
       />
+      <div className="flow-run-refresh">
+        {live && <p>{text(lang, "run.live")}</p>}
+        <button type="button" className={classes.btn} onClick={refresh}>
+          {text(lang, "run.refresh")}
+        </button>
+      </div>
       {problem !== null && <ErrorBlock lang={lang} parts={problem} />}
       {stopMessage(run) !== null && (
         <Alert tone="error">
@@ -619,7 +755,7 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
       )}
       {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} />}
       <UnreachableApprovals lang={lang} items={run.unreachable ?? []} />
-      <Steps lang={lang} steps={run.steps} />
+      <Steps key={run.runId} lang={lang} steps={run.steps} details={technical?.steps ?? null} payloadView={run.payloadView} failed={run.problem?.step ?? null} />
       <ToolTranscripts lang={lang} items={transcripts(run.steps, ENDED.has(run.state))} />
       <Decisions lang={lang} decisions={run.decisions ?? []} />
       <Payload lang={lang} run={run} />

@@ -460,3 +460,133 @@ describe("a run the workflow stopped with a message (#63)", () => {
     expect(stopMessage(run({ state: "failed", output: null }))).toBeNull();
   });
 });
+
+describe("the step inspector of the run view", () => {
+  const FAILED_PROBLEM = { code: "FLOW-TARGET-UNREACHABLE", attempts: 3, next: "resume" } as const;
+  const failing = (): Run =>
+    run({
+      state: "failed",
+      steps: [step("lesen", { output: { betrag: 12 } }), step("ablegen", { status: "failed", writes: true, provider: "archive", attempts: 3, problem: FAILED_PROBLEM })],
+      problem: { ...FAILED_PROBLEM, step: "ablegen" },
+    });
+
+  it("opens the failed step from the start and every other step on request", async () => {
+    shown({ kind: "found", run: failing() });
+    const open = await screen.findByRole("button", { name: /ablegen/, expanded: true });
+    expect(document.getElementById(open.getAttribute("aria-controls") ?? "")?.textContent).toContain("FLOW-TARGET-UNREACHABLE");
+    const closed = screen.getByRole("button", { name: /lesen/, expanded: false });
+    fireEvent.click(closed);
+    expect(closed.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(closed.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(within(panel).getByText(/"betrag": 12/)).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Ergebnis von lesen kopieren" })).toBeTruthy();
+    fireEvent.click(closed);
+    expect(closed.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("copies the result of a step and says so", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    shown({ kind: "found", run: failing() });
+    fireEvent.click(await screen.findByRole("button", { name: /lesen/, expanded: false }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ergebnis von lesen kopieren" }));
+    });
+    expect(writeText).toHaveBeenCalledWith(JSON.stringify({ betrag: 12 }, null, 2));
+    expect(screen.getByText("Kopiert")).toBeTruthy();
+  });
+
+  it("shows no result of a step whose payload is withheld", async () => {
+    shown({ kind: "found", run: { ...failing(), payloadView: "withheld" } });
+    fireEvent.click(await screen.findByRole("button", { name: /lesen/, expanded: false }));
+    expect(screen.queryByText(/"betrag"/)).toBeNull();
+  });
+
+  it("adds kind, integration, times and the error to flow-admin's inspector", async () => {
+    const details = vi.fn(
+      async (): Promise<DetailsAnswer> => ({
+        kind: "found",
+        details: {
+          runId: 42,
+          workflow: "Rechnungseingang",
+          deploymentDigest: null,
+          state: "failed",
+          position: 1,
+          held: false,
+          holdCause: null,
+          stuckReason: null,
+          retryOf: null,
+          originRun: null,
+          failedStep: "ablegen",
+          errorClass: "retryable",
+          errorCode: "HTTP-503",
+          errorReason: null,
+          correlationId: null,
+          traceId: null,
+          startedAt: null,
+          steps: [
+            {
+              id: "ablegen",
+              status: "failed",
+              type: "archive/put@1",
+              provider: "archive",
+              capability: "put",
+              attempts: 3,
+              notSent: 0,
+              startedAt: "2026-11-22T09:14:00+00:00",
+              finishedAt: "2026-11-22T09:14:02+00:00",
+              durationS: 2.2,
+              errorClass: "retryable",
+              errorCode: "HTTP-503",
+              errorReason: null,
+            },
+          ],
+        },
+      }),
+    );
+    shown({ kind: "found", run: { ...failing(), technical: true } }, { details });
+    const open = await screen.findByRole("button", { name: /ablegen/, expanded: true });
+    const panel = document.getElementById(open.getAttribute("aria-controls") ?? "") as HTMLElement;
+    await within(panel).findByText("archive/put@1");
+    for (const value of ["archive/put", "retryable", "HTTP-503"]) {
+      expect(panel.textContent).toContain(value);
+    }
+  });
+
+  it("reads a run that has not ended again every 5 seconds, in place", async () => {
+    vi.useFakeTimers();
+    try {
+      const { read } = shown({ kind: "found", run: run({ state: "running" }) });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText(/aktualisiert sich alle 5 Sekunden/)).toBeTruthy();
+      const before = read.mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(read.mock.calls.length).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads an ended run only when asked", async () => {
+    vi.useFakeTimers();
+    try {
+      const { read } = shown({ kind: "found", run: run() });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(12000);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/aktualisiert sich/)).toBeNull();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Aktualisieren" }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

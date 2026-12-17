@@ -84,6 +84,8 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
       <h2 id="flow-figures-title" className={classes.h3}>
         {text(lang, "figures.title")}
       </h2>
+      {/* Without figures to show, a period to choose means nothing. */}
+      {figures !== null && (
       <div className={classes.field}>
         <label htmlFor="flow-figures-days">{text(lang, "figures.period")}</label>
         <select id="flow-figures-days" value={days} onChange={(e) => setDays(Number(e.target.value) as Period)}>
@@ -94,6 +96,7 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
           ))}
         </select>
       </div>
+      )}
       {figures === null && (
         <Alert tone="info">
           <Message>{text(lang, "figures.none")}</Message>
