@@ -230,6 +230,61 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.source",
+    "text": "Source",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.title",
+    "text": "Definition as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.help",
+    "text": "JSON, which is valid YAML too. Change the text and choose “Apply” or Ctrl+Enter. Undo brings back the former version; on saving Flow checks the rules as for every change.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.helpReadOnly",
+    "text": "JSON, which is valid YAML too. The draft cannot be changed right now.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.apply",
+    "text": "Apply",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.reset",
+    "text": "Discard",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.download",
+    "text": "Download",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.applied",
+    "text": "Text applied to the draft.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalid",
+    "text": "The text is not valid JSON.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalidAt",
+    "text": "The text is not valid JSON: line {line}, column {column}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.notObject",
+    "text": "A definition is an object in curly braces.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.outlineView",
     "text": "Outline of the workflow",
     "kind": "text"
@@ -787,6 +842,56 @@
   {
     "key": "console.tech.stepFinished",
     "text": "End",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.button",
+    "text": "Copy",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.label",
+    "text": "Copy {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.done",
+    "text": "Copied",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.refused",
+    "text": "The browser does not allow copying.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.id",
+    "text": "Step",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.problem",
+    "text": "Cause",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.noOutput",
+    "text": "The step has no result.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.outputOf",
+    "text": "Result of {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.refresh",
+    "text": "Refresh",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.live",
+    "text": "The run has not ended yet. The page refreshes every 5 seconds.",
     "kind": "text"
   },
   {

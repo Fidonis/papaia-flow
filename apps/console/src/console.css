@@ -162,3 +162,54 @@
   margin: 0;
   color: var(--pk-color-text-muted);
 }
+
+/* The definition as text in the editor (FL-04): fills the drawing area. */
+.flow-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pk-space-2);
+  height: 100%;
+  min-height: 0;
+  padding: var(--pk-space-4);
+  box-sizing: border-box;
+  overflow: auto;
+}
+.flow-source-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pk-space-2);
+}
+.flow-source-head h3,
+.flow-source-help {
+  margin: 0;
+}
+.flow-source-help {
+  color: var(--pk-color-text-muted);
+  max-width: 72ch;
+}
+.flow-source-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+}
+.flow-source-text {
+  flex: 1 1 auto;
+  min-height: 20rem;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  border-radius: 4px;
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+  resize: vertical;
+}

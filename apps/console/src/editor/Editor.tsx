@@ -25,6 +25,7 @@ import { Palette } from "./Palette";
 import { Problems, StepForm } from "./StepForm";
 import { formOf, FormPreview } from "./FormPreview";
 import { Outline } from "./Outline";
+import { SourceView } from "./SourceView";
 import {
   EditError,
   findStep,
@@ -129,6 +130,13 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** The workflow's name in its definition, for the file of a download. */
+function nameOf(definition: Definition): string {
+  const meta = definition.metadata;
+  const name = meta !== null && typeof meta === "object" && !Array.isArray(meta) ? (meta as Record<string, unknown>).name : undefined;
+  return typeof name === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(name) ? name : "workflow";
+}
+
 function inside(point: InsertPoint, own: string): boolean {
   return point.list === own || point.list.startsWith(`${own}/`);
 }
@@ -162,6 +170,8 @@ export function Editor({
   // The form trigger whose preview is open beside the canvas (FLO-10-A1).
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [outline, setOutline] = useState(false);
+  // The definition as text (JSON, which is YAML too), for those who write it.
+  const [source, setSource] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
   // The step whose result of the test run is open, and the replay's position.
   const [inspected, setInspected] = useState<string | null>(null);
@@ -524,9 +534,28 @@ export function Editor({
           </>
         )}
         {wide && (
-          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={outline} onClick={() => setOutline(!outline)}>
+          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={outline} onClick={() => {
+            setOutline(!outline);
+            setSource(false);
+          }}>
             <Icon name="menu" size="sm" />
             {text(lang, "editor.outline")}
+          </button>
+        )}
+        {wide && (
+          <button
+            type="button"
+            className={`${classes.btn} flow-editor-icon-btn`}
+            data-pk-variant="ghost"
+            aria-label={text(lang, "editor.source")}
+            title={text(lang, "editor.source")}
+            aria-pressed={source}
+            onClick={() => {
+              setSource(!source);
+              setOutline(false);
+            }}
+          >
+            <Icon name="data" />
           </button>
         )}
         {wide && more}
@@ -648,7 +677,18 @@ export function Editor({
           ))}
         <div className="flow-editor-stage" data-side={side === null ? undefined : "open"}>
           <div className="flow-editor-view">
-          {outline ? <Outline definition={definition} actions={actions} /> : <Canvas definition={definition} actions={actions} />}
+          {source ? (
+            <SourceView
+              lang={lang}
+              definition={definition}
+              name={nameOf(definition)}
+              onApply={readOnly || trial !== null ? undefined : (next) => commit(next, text(lang, "source.applied"), null)}
+            />
+          ) : outline ? (
+            <Outline definition={definition} actions={actions} />
+          ) : (
+            <Canvas definition={definition} actions={actions} />
+          )}
           {chooser !== null && (
             <Chooser
               lang={lang}

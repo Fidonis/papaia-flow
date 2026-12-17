@@ -230,6 +230,61 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.source",
+    "text": "Quelltext",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.title",
+    "text": "Definition als Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.help",
+    "text": "JSON, das auch als YAML gilt. Ändern Sie den Text und wählen Sie „Übernehmen“ oder Strg+Eingabe. Rückgängig holt die vorige Fassung zurück; beim Speichern prüft Flow die Regeln wie bei jeder Änderung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.helpReadOnly",
+    "text": "JSON, das auch als YAML gilt. Der Entwurf lässt sich gerade nicht ändern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.apply",
+    "text": "Übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.reset",
+    "text": "Verwerfen",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.download",
+    "text": "Herunterladen",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.applied",
+    "text": "Text in den Entwurf übernommen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalid",
+    "text": "Der Text ist kein gültiges JSON.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalidAt",
+    "text": "Der Text ist kein gültiges JSON: Zeile {line}, Spalte {column}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.notObject",
+    "text": "Eine Definition ist ein Objekt in geschweiften Klammern.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.outlineView",
     "text": "Gliederung des Ablaufs",
     "kind": "text"
@@ -787,6 +842,56 @@
   {
     "key": "console.tech.stepFinished",
     "text": "Ende",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.button",
+    "text": "Kopieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.label",
+    "text": "{what} kopieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.done",
+    "text": "Kopiert",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.refused",
+    "text": "Der Browser lässt das Kopieren nicht zu.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.id",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.problem",
+    "text": "Fehler",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.noOutput",
+    "text": "Der Schritt hat kein Ergebnis.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.outputOf",
+    "text": "Ergebnis von {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.refresh",
+    "text": "Aktualisieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.live",
+    "text": "Der Lauf ist noch nicht beendet. Die Seite aktualisiert sich alle 5 Sekunden.",
     "kind": "text"
   },
   {
