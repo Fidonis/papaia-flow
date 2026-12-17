@@ -44,6 +44,17 @@ file system, no credentials, time and memory bounds, probes per property).
 6. **Prototype first.** A spike (`spikes/i-wasm/`) shows the bounds with
    wasmtime and a module without imports before the step is built.
 
+## Findings of the spike
+
+`spikes/i-wasm/` (wasmtime 51.0.0, 17.12.2026) shows the bounds with hand
+written modules: fuel ends an endless loop, the epoch deadline ends it after
+about the set time when fuel is unlimited, the store limit refuses memory at
+1, 64 and 256 MiB, and a module that imports network, files, clock or random
+never starts with an empty linker. A call in its own process with only
+`PATH` in the environment takes about 36 ms, the call alone about 2 ms.
+Still open before this ADR is accepted: the QuickJS module (size, start
+time, memory at rest) and the probes of ADR 0135 against it.
+
 ## Consequences
 
 * Authors can write a short function where nothing else fits, without code
