@@ -1,7 +1,7 @@
 ---
 adr: 0188
 title: A test run takes the next real call of a webhook
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -26,25 +26,25 @@ has to be secured like the first.
 
 ## Decision
 
-1. **Recording instead of a second address.** In the editor, "Nächsten
-   Aufruf mitschneiden" asks flow-api to record the next call of a webhook
-   trigger of this workflow. The recording lasts at most 10 minutes and
-   ends with the first call.
+1. **Waiting instead of a second address.** The trial form of a workflow
+   started by a webhook (`webhook@1` or `webhook/receive@1`) offers
+   "Nächsten Aufruf abwarten". The console waits at most 10 minutes for the
+   next run of the workflow and ends with the first one.
 2. **The receiver stays as it is.** The call arrives at the existing hook,
-   is verified by its profile and starts a run as always. flow-api copies the
-   input of the run started by that call into `flow_api.trial_captures`; no
-   call is answered, held back or changed because of a recording.
-3. **Only for those who may see it.** A recording is offered and handed over
-   only to a person whose payload view of that run is full (ADR 0185
-   decision 6); else the console says that the input exists but may not be
-   shown. The copy belongs to the person who started the recording.
-4. **Kept short.** A recorded input is kept at most 24 hours and removed
-   earlier when it was used or when the recording person removes it. It is
-   never part of the draft, the bundle or the address; the console hands it
-   to the trial form as in ADR 0185 decision 6.
+   is verified by its profile and starts a run as always. No call is
+   answered, held back or changed because someone waits for it.
+3. **Read through the run view.** The console takes the input of that run
+   through `GET /runs/{id}`, so the payload view decides: only a person who
+   sees the payload of that run in full gets the input; anyone else is told
+   that a call came but its data may not be shown. A workflow with several
+   triggers takes its next run, whichever trigger started it.
+4. **Nothing is stored.** The input goes into the trial form only, never
+   into the draft, the bundle, the address or a store of its own; the run it
+   came from keeps it under its own retention. A trial run with it is marked
+   real (ADR 0185 decision 3), so its outputs are never kept as test data.
 5. **Only an active hook can be recorded.** A workflow that has never been
-   activated has no hook; the console says so and offers the sample input of
-   the trigger as today.
+   activated has no hook; when no call comes, the console says that the
+   workflow has to be active.
 
 ## Consequences
 
@@ -57,3 +57,5 @@ has to be secured like the first.
   secrets and checks.
 * **Holding the call back during a recording.** Rejected: a real event
   would be lost to the workflow.
+* **A copy of the input in a store of flow-api.** Rejected: the run already
+  keeps it under its retention and view rules; a copy would need both again.

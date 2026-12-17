@@ -14,6 +14,7 @@ import { Icon } from "./Icon";
 import type { Definition } from "./structure";
 import { samplesOf, stopsOf } from "./testData";
 import { markReal, takeOver } from "../trialHandoff";
+import { awaitNextCall, startedByWebhook, type NextCall } from "./nextCall";
 
 const SIGN_IN_AGAIN = "FLOW-TRIAL-SIGN-IN-REQUIRED";
 
@@ -30,6 +31,8 @@ export interface TestLauncherProps {
   readonly go?: (address: string) => void;
   /** The draft as it is saved before the test run: its test data and steps. */
   readonly definition?: () => Definition;
+  /** Waits for the next real call of a webhook (ADR 0188). */
+  readonly listen?: (workflow: string, signal: AbortSignal) => Promise<NextCall>;
 }
 
 type Value = string | boolean;
@@ -74,7 +77,7 @@ export function fieldLabel(name: string): string {
   return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition }: TestLauncherProps): ReactElement {
+export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition, listen = awaitNextCall }: TestLauncherProps): ReactElement {
   const id = useId();
   // The input of a past run handed over from its run page opens the trial form with it.
   const [handed] = useState(() => takeOver(workflow));
@@ -87,6 +90,11 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | null>(null);
   const [busy, setBusy] = useState(false);
   const [until, setUntil] = useState("");
+  // The input comes from a real run: handed over from its run page or recorded.
+  const [real, setReal] = useState(handed !== null);
+  const [waiting, setWaiting] = useState<AbortController | null>(null);
+  const [heard, setHeard] = useState<"hidden" | "none" | null>(null);
+  useEffect(() => () => waiting?.abort(), [waiting]);
   const draft = open && definition !== undefined ? definition() : null;
   const stops = draft === null ? [] : stopsOf(draft);
   const kept = draft === null ? 0 : Object.keys(samplesOf(draft)).length;
@@ -146,7 +154,7 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
       return;
     }
     // A trial run of a real run's input yields real data, even when edited.
-    markReal(workflow, handed !== null);
+    markReal(workflow, real);
     const kept_draft = definition === undefined ? null : definition();
     const answer = await run(
       { workflow, definition: null, input: data, approval, page: "editor", ...(kept_draft === null ? {} : { samples: samplesOf(kept_draft) }), ...(until === "" ? {} : { until }) },
@@ -159,6 +167,26 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
     setBusy(false);
     setProblem(answer.code === SIGN_IN_AGAIN ? "signIn" : "refused");
   };
+
+  const record = async () => {
+    const control = new AbortController();
+    setHeard(null);
+    setWaiting(control);
+    const answer = await listen(workflow, control.signal);
+    if (control.signal.aborted && answer.kind !== "ok") {
+      return;
+    }
+    setWaiting(null);
+    if (answer.kind === "ok") {
+      setExample(answer.input);
+      setValues(Object.fromEntries(Object.entries(answer.input).map(([k, v]) => [k, editable(v)])));
+      setRaw(JSON.stringify(answer.input, null, 2));
+      setReal(true);
+    } else if (answer.kind === "hidden" || answer.kind === "none") {
+      setHeard(answer.kind);
+    }
+  };
+  const recordable = draft !== null && startedByWebhook(draft);
 
   const fields = Object.keys(values);
   return (
@@ -231,6 +259,33 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
             >
               {text(lang, asText ? "trial.asFields" : "trial.asText")}
             </button>
+          )}
+          {recordable && (
+            <div className="flow-test-record">
+              {waiting === null ? (
+                <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => void record()}>
+                  {text(lang, "trial.record")}
+                </button>
+              ) : (
+                <>
+                  <p role="status">{text(lang, "trial.recording")}</p>
+                  <button
+                    type="button"
+                    className={classes.btn}
+                    data-pk-variant="ghost"
+                    onClick={() => {
+                      waiting.abort();
+                      setWaiting(null);
+                    }}
+                  >
+                    {text(lang, "trial.recordStop")}
+                  </button>
+                </>
+              )}
+              {real && waiting === null && <p className="flow-test-kept">{text(lang, "trial.recordReal")}</p>}
+              {heard === "hidden" && <p role="alert">{text(lang, "trial.recordHidden")}</p>}
+              {heard === "none" && <p role="alert">{text(lang, "trial.recordNone")}</p>}
+            </div>
           )}
           <fieldset className={classes.field}>
             <legend>{text(lang, "trial.approvals")}</legend>

@@ -1380,6 +1380,36 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.record",
+    "text": "Nächsten Aufruf abwarten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recording",
+    "text": "Warte bis zu zehn Minuten auf den nächsten Aufruf. Er läuft wie immer; seine Eingabe kommt in dieses Formular.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordStop",
+    "text": "Nicht mehr warten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordReal",
+    "text": "Die Eingabe stammt aus einem echten Lauf. Ergebnisse dieses Testlaufs lassen sich nicht als Testdaten festhalten.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordHidden",
+    "text": "Es kam ein Aufruf, aber Sie dürfen die Daten dieses Laufs nicht ganz sehen. Die Eingabe bleibt deshalb leer.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordNone",
+    "text": "In zehn Minuten kam kein Aufruf. Der Ablauf muss aktiv sein, damit seine Adresse Aufrufe annimmt.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.approvals",
     "text": "Freigaben im Probelauf",
     "kind": "text"

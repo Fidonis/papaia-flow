@@ -1380,6 +1380,36 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.record",
+    "text": "Wait for the next call",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recording",
+    "text": "Waiting up to ten minutes for the next call. It runs as always; its input comes into this form.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordStop",
+    "text": "Stop waiting",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordReal",
+    "text": "The input comes from a real run. Results of this trial run cannot be kept as test data.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordHidden",
+    "text": "A call came, but you may not see the data of its run in full. So the input stays empty.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordNone",
+    "text": "No call came within ten minutes. The workflow has to be active for its address to accept calls.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.approvals",
     "text": "Approvals in the test run",
     "kind": "text"

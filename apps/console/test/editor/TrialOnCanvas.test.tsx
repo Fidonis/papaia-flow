@@ -242,6 +242,45 @@ describe("test data and partial trial runs (#63)", () => {
     expect(isReal("purchase")).toBe(false);
   });
 
+  it("waits for the next call of a webhook and takes its input as real data (ADR 0188)", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "https://id.example/a" }));
+    const hooked: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "purchase" },
+      spec: { triggers: [{ id: "hook", type: "webhook/receive@1" }], steps: [] },
+    };
+    const listen = vi.fn(() => Promise.resolve({ kind: "ok" as const, input: { item: "Tisch", price: 99 }, runId: 7 }));
+    render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={vi.fn(() => Promise.resolve(true))} run={run} sample={sample} go={vi.fn()} definition={() => hooked} listen={listen} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    await within(form).findByRole("textbox", { name: "Item" });
+    await user.click(within(form).getByRole("button", { name: "Nächsten Aufruf abwarten" }));
+    await waitFor(() => expect((within(form).getByRole("textbox", { name: "Item" }) as HTMLInputElement).value).toBe("Tisch"));
+    expect(within(form).getByText(/stammt aus einem echten Lauf/)).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(run.mock.calls[0]?.[0].input).toEqual({ item: "Tisch", price: 99 });
+    expect(isReal("purchase")).toBe(true);
+  });
+
+  it("offers no recording without a webhook and says why a call gave no input", async () => {
+    const user = userEvent.setup();
+    const manual: Definition = { apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "purchase" }, spec: { triggers: [{ id: "s", type: "manual@1" }], steps: [] } };
+    const { unmount } = render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={vi.fn(() => Promise.resolve(true))} sample={sample} go={vi.fn()} definition={() => manual} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    await screen.findByRole("textbox", { name: "Item" });
+    expect(screen.queryByRole("button", { name: "Nächsten Aufruf abwarten" })).toBeNull();
+    unmount();
+    const hooked: Definition = { ...manual, spec: { triggers: [{ id: "h", type: "webhook@1" }], steps: [] } };
+    const listen = vi.fn(() => Promise.resolve({ kind: "hidden" as const, runId: 8 }));
+    render(<TestLauncher lang="de" csrf="c1" workflow="purchase" prepare={vi.fn(() => Promise.resolve(true))} sample={sample} go={vi.fn()} definition={() => hooked} listen={listen} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    await screen.findByRole("textbox", { name: "Item" });
+    await user.click(screen.getByRole("button", { name: "Nächsten Aufruf abwarten" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/nicht ganz sehen/);
+  });
+
   it("marks a trial run of a real run's input as real until a trial run starts without it", async () => {
     const user = userEvent.setup();
     const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "https://id.example/a" }));
