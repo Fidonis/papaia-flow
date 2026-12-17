@@ -1376,8 +1376,16 @@ POSTGRES_FIXABLE = frozenset(
         ),
     }
 )
-# The term of all entries: one submission of 2026-12-16.
+# The term of all entries: one submission of 2026-12-16, and one of 2026-12-17
+# for two findings published after that scan on the same digests.
 SUBMITTED = datetime.date(2026, 12, 16)
+LATE_SUBMITTED = datetime.date(2026, 12, 17)
+LATE_FINDINGS = {
+    ("CVE-2026-97050", "stdlib"),
+    ("CVE-2026-38754", "busybox"),
+    ("CVE-2026-38754", "busybox-binsh"),
+    ("CVE-2026-38754", "ssl_client"),
+}
 SUBMISSION_ENDS = datetime.date(2026, 12, 30)
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
@@ -1414,13 +1422,20 @@ def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
     assert len(entries) == len(POSTGRES_FIXABLE)
 
 
-def test_all_entries_hold_the_submission_of_2026_12_16() -> None:
+def test_all_entries_hold_the_submission_of_2026_12_16_or_17() -> None:
+    late = set()
     for entry in _tree_entries():
         where = (entry["id"], entry["image"], entry["package"])
-        assert ri._as_date(entry["added"]) == SUBMITTED, where  # noqa: SLF001
+        added = ri._as_date(entry["added"])  # noqa: SLF001
+        if (entry["id"], entry["package"]) in LATE_FINDINGS:
+            late.add((entry["id"], entry["package"]))
+            assert added == LATE_SUBMITTED, where
+        else:
+            assert added == SUBMITTED, where
         assert ri._as_date(entry["expires"]) == SUBMISSION_ENDS, where  # noqa: SLF001
         signature = str(entry["countersignature"])
         assert signature == "pending" or signature.startswith("signed "), where
+    assert late == LATE_FINDINGS
 
 
 def test_every_statement_names_tag_digest_date_and_platforms() -> None:
@@ -1903,7 +1918,7 @@ def test_the_edition_entries_of_the_tree_name_the_standalone_compose() -> None:
     }
     # The edge runs nginx alpine-slim, which waits for a build with the fixed
     # BusyBox; the identity provider has no finding with a fix.
-    assert owned == {("CVE-2026-140044", "nginx")}
+    assert owned == {("CVE-2026-140044", "nginx"), ("CVE-2026-38754", "nginx")}
     others = [entry for entry in _tree_entries() if entry.get("compose") != EDITION]
     assert all("compose" not in entry for entry in others)
 

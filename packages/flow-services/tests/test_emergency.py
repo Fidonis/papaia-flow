@@ -1,7 +1,8 @@
 """Break-glass in Flow and the support view (SE-27, SE-55, SE-63; ADR 0060).
 
 T-35: break-glass for payloads by the administrator alone, a support view
-without a reason or in a foreign folder are refused.
+without a reason or in a foreign folder are refused. The activating person
+confirms the payloads only while four eyes are off (ADR 0186).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from api_support import HELLO, ApiRig, api_rig, auth, classed
 from engine_support import dsn, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
+from papaia_flow_services import four_eyes
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.emergency import class_allowed, support_max_class
 from papaia_flow_services.problems import ApiError
@@ -121,6 +123,41 @@ def test_breakglass_needs_activation_and_a_second_person(dsn: str) -> None:  # n
             assert (await get(r, f"/runs/{run_id}", "flow-breakglass", **BEA)).json()[
                 "code"
             ] == INACTIVE
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", ["off", "on", "kritis"])
+def test_the_activating_person_confirms_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0186: flow-api follows what flow-control recorded."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.apply()
+            run_id = await r.start()
+            setting = four_eyes.Setting(kritis=mode == "kritis", catalog=lambda: mode == "on")
+            await four_eyes.record(r.env.pool, on=setting.on())
+            made = await post(
+                r, "/breakglass", {"reason": "incident", "minutes": 30}, "flow-breakglass", **BEA
+            )
+            activation = made.json()["id"]
+            own = await post(
+                r, f"/breakglass/{activation}/confirm", {"reason": "ok"}, "flow-breakglass", **BEA
+            )
+            if mode != "off":
+                assert own.json()["detail"] == "second_person", own.text
+                return
+            assert own.status_code == 200, own.text  # noqa: PLR2004
+            assert own.json()["payload_confirmed_by"] == "P-bea"
+            full = (await get(r, f"/runs/{run_id}", "flow-breakglass", **BEA)).json()
+            assert full["payload_view"] == "full"
+            confirmed = next(
+                e for e in await chain(r) if e["action"] == "breakglass.payload_confirmed"
+            )
+            assert confirmed["detail"]["selbstfreigabe"] is True
 
     run(body())
 

@@ -18,7 +18,16 @@ from typing import Any
 
 import httpx
 import pytest
-from api_support import ALL, HELLO, ApiRig, api_rig, approvals_of, auth
+from api_support import (
+    ALL,
+    FOUR_EYES_MODES,
+    HELLO,
+    ApiRig,
+    api_rig,
+    approvals_of,
+    auth,
+    follow_four_eyes,
+)
 from contract_support import manifest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -1987,5 +1996,43 @@ def test_a_signal_wakes_only_the_correlated_run_of_its_workflow(dsn: str) -> Non
             assert [b["detail"]["phase"] for b in bodies] == ["requested", "done"]
             assert {b["object"] for b in bodies} == {"ask/reply"}
             assert all("k-1" not in c["body"] for c in chained)
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", FOUR_EYES_MODES)
+def test_the_registering_person_approves_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0186: the provider registration follows the four-eyes setting."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await follow_four_eyes(r, mode)
+            reg = await r.http.post(
+                PREFIX + "/providers",
+                json={"manifest": manifest("other")},
+                headers=auth("flow-admin", "flow-reviewer", sub="adm1", key="r1"),
+            )
+            assert reg.status_code == 201, reg.text  # noqa: PLR2004
+            own = await r.http.post(
+                PREFIX + "/providers/other/decision",
+                json={"decision": "approve", "reason": "checked"},
+                headers=auth("flow-reviewer", sub="adm1", key="d1"),
+            )
+            if mode != "off":
+                assert (own.status_code, own.json()["code"]) == (403, "FLOW-PROVIDER-SAME-PERSON")
+                return
+            assert (own.status_code, own.json()["state"]) == (200, "accepted"), own.text
+            assert own.json()["selbstfreigabe"] is True
+            rows = await r.env.pool.fetch("SELECT body FROM flow_gov.chain ORDER BY seq")
+            bodies = [json.loads(row["body"]) for row in rows]
+            done = [
+                b
+                for b in bodies
+                if "provider" in b["action"] and (b.get("detail") or {}).get("selbstfreigabe")
+            ]
+            assert done, "the outcome entry flags the self-approval"
 
     run(body())

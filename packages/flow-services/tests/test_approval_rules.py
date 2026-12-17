@@ -1,7 +1,8 @@
-"""Who may decide an approval task of a run (FLO-30, FL-16, E-18, RE-58).
+"""Who may decide an approval task of a run (FLO-30, FL-16, E-18, RE-58;
+ADR 0186).
 
-Pure rules without a database: the persons a run excludes from its own
-approvals, and the check of one decider. The database path is covered in
+Pure rules without a database: the persons who caused a run, and the check
+of one decider while four eyes are on (the default) and off. The database path is covered in
 ``test_approvals.py`` (``make test-db``).
 """
 
@@ -12,7 +13,8 @@ from typing import Any
 import pytest
 
 from papaia_flow_services import api, approvals, problems
-from papaia_flow_services.approvals import ApprovalError, check_decider, excluded
+from papaia_flow_services.approvals import ApprovalError, check_decider, excluded, judge_decider
+from papaia_flow_services.four_eyes import PersonRule
 
 GROUP = "/sales/clerk"
 
@@ -111,12 +113,64 @@ def test_somebody_outside_the_assignees_is_refused() -> None:
 
 @pytest.mark.parametrize("roles", [("flow-admin",), ("flow-admin", "flow-reviewer"), ()])
 def test_no_role_lifts_the_exclusion(roles: tuple[str, ...]) -> None:
-    """The check knows no role and no installation setting: an administrator
-    and the four-eyes setting ``approvals.four_eyes`` (E-18) never open the
-    own run's approval."""
+    """While four eyes are on no role opens the own run's approval, also not
+    that of an administrator (E-18, ADR 0186)."""
     groups = [GROUP, *roles]
     code = _code(person="P-anna", deputy="", groups=groups, excluded=frozenset({"P-anna"}))
     assert code == "FLOW-APPROVAL-SELF"
+
+
+# -- four eyes off (ADR 0186) ------------------------------------------------------
+
+ANNA = frozenset({"P-anna"})
+
+
+@pytest.mark.parametrize(
+    ("person", "deputy"),
+    [
+        ("P-anna", ""),  # the initiator in the group
+        ("P-anna", "P-xaver"),  # a deputy fills the initiator's slot
+        ("P-ben", "P-anna"),  # the initiator as somebody's deputy
+    ],
+)
+def test_off_the_person_who_caused_the_run_decides_flagged(person: str, deputy: str) -> None:
+    kind, rule = judge_decider(
+        _task(), person=person, deputy=deputy, groups=[GROUP], excluded=ANNA, four_eyes=False
+    )
+    assert (kind, rule) == ("group", PersonRule(allowed=True, self_approval=True))
+    assert rule.detail() == {"selbstfreigabe": True}
+
+
+def test_off_another_person_is_no_self_approval() -> None:
+    kind, rule = judge_decider(
+        _task(), person="P-ben", deputy="", groups=[GROUP], excluded=ANNA, four_eyes=False
+    )
+    assert (kind, rule.self_approval) == ("group", False)
+
+
+def test_off_still_needs_the_assignment() -> None:
+    with pytest.raises(ApprovalError) as refused:
+        judge_decider(
+            _task(), person="P-anna", deputy="", groups=["/other"], excluded=ANNA, four_eyes=False
+        )
+    assert refused.value.code == "FLOW-APPROVAL-NOT-ASSIGNED"
+
+
+@pytest.mark.parametrize("four_eyes", [None, True])
+def test_on_is_the_default_and_refuses(four_eyes: bool | None) -> None:
+    with pytest.raises(ApprovalError) as refused:
+        if four_eyes is None:
+            judge_decider(_task(), person="P-anna", deputy="", groups=[GROUP], excluded=ANNA)
+        else:
+            judge_decider(
+                _task(),
+                person="P-anna",
+                deputy="",
+                groups=[GROUP],
+                excluded=ANNA,
+                four_eyes=four_eyes,
+            )
+    assert refused.value.code == "FLOW-APPROVAL-SELF"
 
 
 # -- texts -------------------------------------------------------------------------

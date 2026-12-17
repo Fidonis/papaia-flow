@@ -1,8 +1,9 @@
 # Submitted by one check person in every smoke test: approving it oneself is
 # refused (FLO-20-A1 "Selbstfreigabe"), the second check person rejects it.
-# Its webhook trigger makes it level H: the data owner slot is never the
-# author's, whatever the four-eyes setting says. It is never activated and
-# lives in the check folder.
+# Its webhook trigger makes it level H: the data owner slot is the author's
+# own work while four eyes are on, and while they are off the author is no
+# data owner of the check folder (ADR 0186). It is never activated and lives
+# in the check folder.
 apiVersion: flow.papaia/v1beta1
 kind: Workflow
 metadata:

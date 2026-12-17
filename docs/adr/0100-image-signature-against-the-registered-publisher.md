@@ -15,6 +15,10 @@ superseded_by: null
 
 # ADR 0100: Check a new provider image against the registered publisher
 
+> Amended by ADR 0186 on 2026-12-16: a capability change is approved by a
+> second person while `approvals.four_eyes` is on; while it is off the
+> registering person may approve it.
+
 ## Context
 
 SE-96 splits changes of a provider into two classes:

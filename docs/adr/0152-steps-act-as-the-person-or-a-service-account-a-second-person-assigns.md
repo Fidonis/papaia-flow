@@ -16,6 +16,10 @@ superseded_by: null
 
 # ADR 0152: Steps act as the person or a service account a second person assigns
 
+> Amended by ADR 0186 on 2026-12-16: the slot `service_account` is filled by
+> a person who may assign the account; while `approvals.four_eyes` is off
+> that person may be an author of the version.
+
 > Builds on ADR 0056 (per-step tokens), ADR 0133 (named identity of a run) and
 > ADR 0137 (delegation `flow.run`).
 

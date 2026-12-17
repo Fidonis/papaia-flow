@@ -199,7 +199,7 @@ MATRIX: Mapping[Action, Mapping[RealmRole, Rule]] = MappingProxyType(
 DEPLOYER_RULES: Mapping[Action, Rule] = MappingProxyType({Action.EDIT_DRAFT: _f(_EDITOR)})
 
 # flow-breakglass (SE-27): only with an activation in Flow, limited in time;
-# payloads only after confirmation by a second person.
+# payloads only after a confirmation (a second person while four eyes are on).
 BREAKGLASS_RULES: Mapping[Action, Rule] = MappingProxyType(
     {
         Action.CANCEL_RUN: _I,
@@ -350,10 +350,10 @@ def _breakglass(principal: Principal, action: Action, now: dt.datetime) -> str:
     activation = principal.breakglass
     if activation is None or activation.until <= now:
         return "breakglass_inactive"
-    if action in _PAYLOAD:
-        confirmer = activation.payload_confirmed_by
-        if not confirmer or confirmer == principal.person_id:
-            return "second_person"
+    if action in _PAYLOAD and not activation.payload_confirmed_by:
+        # The confirmation follows the four-eyes setting in force when it was
+        # given (ADR 0186); without one no payload is opened.
+        return "second_person"
     return ""
 
 

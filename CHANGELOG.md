@@ -42,6 +42,27 @@ file mirrors the published releases.
   `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
   `standard`, where the core writes `http`.
 
+### Changed
+
+- Every approval of Flow follows the platform setting `approvals.four_eyes`
+  (Fidonis/papaia#808, ADR 0186). With `off` (the default outside
+  `kritis`) the person who asked approves alone: an author the own version
+  in every slot the designation allows, the registering person a provider,
+  the proposer a publisher key, lookup table, setting or channel, the
+  creator a connection version, the person who suspended a link its
+  resumption, the activating person the break-glass access to payloads, and
+  the person who started a run, its initiator or the person it acts as the
+  run's approval step (`approval@1`), also through a deputy; one person may
+  fill several slots of a release or a connection version. Such a run
+  approval is listed to the starter and the starter is told about it. Each
+  such approval carries `selbstfreigabe: true` in the chain and the platform
+  row. Neither the data class `confidential` and above nor an unsigned
+  bundle keeps a second person any more. With `on`, and always under
+  `kritis`, the second person stays as before (`FLOW-APPROVAL-SELF` for run
+  approvals); a setting that cannot be read counts as `on`. Delegations
+  keep their rule. Migrations `0049_approvals_follow_four_eyes.sql` and access
+  `0019_breakglass_confirmation_follows_four_eyes.sql`.
+
 ### Fixed
 
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
@@ -122,6 +143,11 @@ file mirrors the published releases.
   of them) and BusyBox in `nginx:1.31.11-alpine-slim` (3). Each names whether
   the finding can be reached. Countersigned by the security officer on
   2026-12-16.
+- Exceptions: 4 entries of 2026-12-17, until 2026-12-30, for two findings
+  published after that scan on the same digests: the Go standard library in
+  `prom/prometheus:v3.16.0` (CVE-2026-97050, 1) and BusyBox's ash in
+  `nginx:1.31.11-alpine-slim` (CVE-2026-38754, 3). Neither is reachable from a
+  request. They wait for the countersignature.
 - Images: the runtime stage of the flow image upgrades passwd and login.defs to
   1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to

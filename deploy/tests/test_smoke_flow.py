@@ -68,6 +68,8 @@ class World:
     # The run id as the API answers it: an integer (FLOW-095).
     run_id: Any = 101
     task_run_id: Any = 101
+    # The four-eyes setting of the installation (ADR 0186).
+    four_eyes: bool = True
 
 
 @dataclass
@@ -139,8 +141,10 @@ class FakePerson:
     def decide(self, task: int, outcome: str, digest: str) -> tuple[int, Any]:
         self.world.decisions.append((self.user, task))
         if self.user == "flow-check-1":
+            if not self.world.four_eyes:
+                return 200, {"decided": True, "selbstfreigabe": True}
             return 403, {"code": "FLOW-APPROVAL-SELF"}
-        return 200, {"decided": True}
+        return 200, {"decided": True, "selbstfreigabe": False}
 
 
 def _smoke(world: World, **kw: Any) -> Any:
@@ -296,6 +300,16 @@ def test_an_open_release_of_a_crashed_smoke_is_carried_on() -> None:
     assert results["example"][0] == "passed", results
     posts = [p for _, m, p in world.calls if m == "POST" and p.startswith("/releases")]
     assert posts[0] == "/releases/7/activate"
+
+
+def test_four_eyes_off_lets_a_decide_the_own_run_and_b_is_not_asked() -> None:
+    """ADR 0186: while four eyes are off A's vote on A's own run decides it,
+    flagged; the checkpoint self-approval names the flag."""
+    world = World(four_eyes=False)
+    results = _results(world)
+    assert {r for r, _ in results.values()} == {"passed"}, results
+    assert [d for d in world.decisions if d[1] == 42] == [("flow-check-1", 42)]  # noqa: PLR2004
+    assert results["self-approval"][1].endswith(", selbstfreigabe")
 
 
 def test_a_run_that_does_not_complete_fails_the_example() -> None:

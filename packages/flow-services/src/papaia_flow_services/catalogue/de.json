@@ -26,7 +26,7 @@
  },
  "FLOW-ACCESS-OWN-WORK": {
   "text": "Über eigene Arbeit können Sie nicht entscheiden.",
-  "cause": "Sie haben das zu Entscheidende eingereicht oder verfasst (Funktionstrennung).",
+  "cause": "Sie haben das zu Entscheidende eingereicht oder verfasst, und das Vier-Augen-Prinzip ist an (Profil kritis oder Einstellung der Installation).",
   "next": "Eine andere prüfende Person fragen."
  },
  "FLOW-ACCESS-OWN-WORKFLOW-ONLY": {
@@ -35,9 +35,9 @@
   "next": "Den Betrieb oder einen Autor des Workflows fragen."
  },
  "FLOW-ACCESS-SECOND-PERSON": {
-  "text": "Notfallzugang zu Lauf-Daten braucht eine zweite Person.",
-  "cause": "Eine zweite Person hat den Zugang nicht bestätigt.",
-  "next": "Eine zweite berechtigte Person um Bestätigung bitten."
+  "text": "Notfallzugang zu Lauf-Daten braucht eine Bestätigung.",
+  "cause": "Der Zugang zu den Lauf-Daten ist nicht bestätigt. Ist das Vier-Augen-Prinzip an, bestätigt eine zweite Person.",
+  "next": "Den Zugang mit Begründung bestätigen oder, bei eingeschaltetem Vier-Augen-Prinzip, eine zweite berechtigte Person um Bestätigung bitten."
  },
  "FLOW-ACCESS-SERVICE-RUN-ONLY": {
   "text": "Diese Aktion ist nur bei Läufen mit Dienst- oder Besitzer-Identität möglich.",
@@ -290,8 +290,8 @@
   "next": "Mit einem persönlichen Konto anmelden."
  },
  "FLOW-RELEASE-SAME-PERSON": {
-  "text": "Eine Person kann nur eine Freigabe je Fassung geben.",
-  "cause": "Sie haben für diese Fassung bereits in einer anderen Rolle entschieden.",
+  "text": "Bei eingeschaltetem Vier-Augen-Prinzip gibt eine Person nur eine Freigabe je Fassung.",
+  "cause": "Sie haben für diese Fassung bereits in einer anderen Rolle entschieden, und das Vier-Augen-Prinzip ist an (Profil kritis oder Einstellung der Installation).",
   "next": "Eine weitere berechtigte Person fragen."
  },
  "FLOW-RELEASE-SLOT-TAKEN": {
@@ -575,8 +575,8 @@
   "next": "Registrieren Sie den Anbieter neu, wenn sich Manifest, Endpunkt oder Vertrauensstufe geändert haben."
  },
  "FLOW-PROVIDER-SAME-PERSON": {
-  "text": "Wer einen Anbieter registriert hat, gibt ihn nicht frei.",
-  "cause": "Registrierung und Freigabe brauchen zwei Personen.",
+  "text": "Bei eingeschaltetem Vier-Augen-Prinzip gibt nicht frei, wer einen Anbieter registriert hat.",
+  "cause": "Registrierung und Freigabe brauchen zwei Personen, solange das Vier-Augen-Prinzip an ist (Profil kritis oder Einstellung der Installation).",
   "next": "Bitten Sie eine andere Reviewerin oder einen anderen Reviewer."
  },
  "FLOW-PROVIDER-SIGNATURE-REFUSED": {
@@ -610,8 +610,8 @@
   "next": "Bitten Sie die Person mit dieser Rolle oder Benennung."
  },
  "FLOW-CONNECTION-SAME-PERSON": {
-  "text": "Eine Person gibt eine Fassung nur einmal frei und nie die eigene.",
-  "cause": "Sie haben die Fassung angelegt oder schon eine andere Freigabe dazu erteilt.",
+  "text": "Bei eingeschaltetem Vier-Augen-Prinzip gibt eine Person eine Fassung nur einmal frei und nie die eigene.",
+  "cause": "Sie haben die Fassung angelegt oder schon eine andere Freigabe dazu erteilt, und das Vier-Augen-Prinzip ist an (Profil kritis oder Einstellung der Installation).",
   "next": "Bitten Sie eine andere berechtigte Person."
  },
  "FLOW-CONNECTION-NOT-APPROVED": {
@@ -625,8 +625,8 @@
   "next": "Verwenden Sie den Baustein „Anbindung“ mit dieser Anbindung oder wenden Sie sich an Ihre Administration."
  },
  "FLOW-LOOKUP-SAME-PERSON": {
-  "text": "Eine Nachschlagetabelle gibt nie die Person frei, die sie vorgeschlagen hat.",
-  "cause": "Sie haben diese Fassung vorgeschlagen.",
+  "text": "Bei eingeschaltetem Vier-Augen-Prinzip gibt nie die Person eine Nachschlagetabelle frei, die sie vorgeschlagen hat.",
+  "cause": "Sie haben diese Fassung vorgeschlagen, und das Vier-Augen-Prinzip ist an (Profil kritis oder Einstellung der Installation).",
   "next": "Bitten Sie eine andere berechtigte Person."
  },
  "FLOW-LOOKUP-NOT-PROPOSED": {
@@ -661,7 +661,7 @@
  },
  "FLOW-APPROVAL-SELF": {
   "text": "Den eigenen Lauf geben Sie nicht frei.",
-  "cause": "Sie haben diesen Lauf gestartet, oder er läuft für Sie. Das gilt auch für Verwaltende und für Ihre Vertretung; keine Einstellung hebt das auf.",
+  "cause": "Sie haben diesen Lauf gestartet, oder er läuft für Sie, und in dieser Installation gilt das Vier-Augen-Prinzip. Das gilt auch für Verwaltende und für Ihre Vertretung.",
   "next": "Bitten Sie eine andere zugewiesene Person."
  },
  "FLOW-APPROVAL-STALE": {
@@ -906,7 +906,7 @@
  },
  "FLOW-API-EMERGENCY-REFUSED": {
   "text": "Die Anfrage für Break-Glass oder Fachbetreuer-Einsicht wurde abgelehnt.",
-  "cause": "Sie verletzt eine Regel: eine Begründung, Break-Glass höchstens 240 Minuten, nur eine Aktivierung zugleich, eine zweite Person, die nicht die aktivierende ist, eine Person statt eines Dienstes, eine Datenklasse, die die Installation für die Einsicht zulässt; der Zusatz nennt die Regel.",
+  "cause": "Sie verletzt eine Regel: eine Begründung, Break-Glass höchstens 240 Minuten, nur eine Aktivierung zugleich, bei eingeschaltetem Vier-Augen-Prinzip eine zweite Person, die nicht die aktivierende ist, eine Person statt eines Dienstes, eine Datenklasse, die die Installation für die Einsicht zulässt; der Zusatz nennt die Regel.",
   "next": "Die Anfrage anpassen, eine zweite Person um Bestätigung bitten oder beim Datenschutzbeauftragten die Datenklasse klären."
  },
  "FLOW-API-HANDOVER-REFUSED": {
@@ -1085,8 +1085,8 @@
   "next": "Schlüssel erneut vorschlagen, dann eine zweite Person entscheiden lassen."
  },
  "FLOW-PUBLISHER-SAME-PERSON": {
-  "text": "Wer den Schlüssel vorgeschlagen hat, kann ihn nicht annehmen.",
-  "cause": "Einem Herausgeberschlüssel wird erst vertraut, wenn eine zweite Person ihn angenommen hat.",
+  "text": "Bei eingeschaltetem Vier-Augen-Prinzip kann nicht annehmen, wer den Schlüssel vorgeschlagen hat.",
+  "cause": "Ist das Vier-Augen-Prinzip an (Profil kritis oder Einstellung der Installation), wird einem Herausgeberschlüssel erst vertraut, wenn eine zweite Person ihn angenommen hat.",
   "next": "Eine andere prüfende Person entscheiden lassen."
  },
  "FLOW-NOTIFY-RUN-CAP": {
@@ -1155,8 +1155,8 @@
   "next": "Die Einstellungen des Workflows lesen und über die vorgeschlagene Version entscheiden, falls es eine gibt."
  },
  "FLOW-SETTINGS-SAME-PERSON": {
-  "text": "Wer vorschlägt, kann nicht über die Einstellungen entscheiden.",
-  "cause": "Werte von Einstellungen können einen Workflow steuern, zum Beispiel wer freigibt. Sie gelten erst, nachdem eine zweite Person sie freigegeben hat.",
+  "text": "Bei eingeschaltetem Vier-Augen-Prinzip kann nicht über die Einstellungen entscheiden, wer sie vorschlägt.",
+  "cause": "Werte von Einstellungen können einen Workflow steuern, zum Beispiel wer freigibt. Ist das Vier-Augen-Prinzip an (Profil kritis oder Einstellung der Installation), gelten sie erst, nachdem eine zweite Person sie freigegeben hat.",
   "next": "Eine andere Person mit dem Recht zur Freigabe in diesem Ordner bitten."
  },
  "FLOW-API-RATE-LIMITED": {
@@ -1181,7 +1181,7 @@
  },
  "FLOW-LINK-SAME-PERSON": {
   "text": "Entscheidung durch dieselbe Person abgelehnt.",
-  "cause": "Eine Anbindung wird von einer zweiten Person freigegeben oder fortgesetzt, nie von der Person, die sie vorgeschlagen oder ausgesetzt hat.",
+  "cause": "Ist das Vier-Augen-Prinzip an (Profil kritis oder Einstellung der Installation), wird eine Anbindung von einer zweiten Person freigegeben oder fortgesetzt, nie von der Person, die sie vorgeschlagen oder ausgesetzt hat.",
   "next": "Eine andere Person mit dem Recht zur Freigabe von Anbietern bitten."
  },
  "FLOW-LINK-NOT-ACTIVE": {
@@ -1240,8 +1240,8 @@
   "next": "Heben Sie die Datenklasse dieses Ablaufs mindestens auf die des meldenden Ablaufs an."
  },
  "FLOW-NOTIFY-CHANNEL-SAME-PERSON": {
-  "text": "Sie haben diesen Kanal vorgeschlagen und können nicht selbst darüber entscheiden.",
-  "cause": "Ein Benachrichtigungskanal, der die Installation verlässt, braucht eine zweite Person.",
+  "text": "Sie haben diesen Kanal vorgeschlagen und können bei eingeschaltetem Vier-Augen-Prinzip nicht selbst darüber entscheiden.",
+  "cause": "Ist das Vier-Augen-Prinzip an (Profil kritis oder Einstellung der Installation), braucht ein Benachrichtigungskanal, der die Installation verlässt, eine zweite Person.",
   "next": "Bitten Sie eine andere Person mit dem Recht, Anbieter freizugeben, um die Entscheidung."
  },
  "FLOW-NOTIFY-CHANNEL-NOT-PROPOSED": {

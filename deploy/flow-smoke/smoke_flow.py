@@ -20,14 +20,19 @@ In the check folder („Prüfordner“), with the workflows of ``--definitions``
   slot by C (the designated data owner of the check folder) and activated by
   A; a repeated smoke finds it active (the same digest gives no new
   version). A grants the delegation ``flow.run``, A's webhook call starts a
-  run as A, B decides the approval task, and the run ends ``succeeded``;
+  run as A, A tries the approval task first: while four eyes are off A's
+  vote decides it (a self-approval, ADR 0186), else B decides it; the run
+  ends ``succeeded``;
 * ``webhook-without-token``: the webhook without a session or token is 401;
 * ``schedule-without-sa``: a schedule without a service account is refused
   at submission with ``FLOW-SCHEDULE-NO-SA``;
-* ``self-approval``: A approving A's own submission (the data owner slot of
-  a version of level H, refused whatever the four-eyes setting says) is
-  refused with ``FLOW-ACCESS-OWN-WORK`` and B rejects it; A deciding the
-  approval task of A's own run is refused (``FLOW-APPROVAL-SELF``);
+* ``self-approval``: A approving A's own submission in the data owner slot
+  of a version of level H is refused, with ``FLOW-ACCESS-OWN-WORK`` while
+  four eyes are on and with ``FLOW-RELEASE-NOT-DESIGNATED`` while they are
+  off (A is no data owner of the check folder; ADR 0186), and B rejects it;
+  A deciding the approval task of A's own run is refused while four eyes are
+  on (``FLOW-APPROVAL-SELF``) and accepted flagged ``selbstfreigabe`` while
+  they are off (ADR 0186);
 * ``inventory``: persons, workflows and connections count the same before
   the first and after the last checkpoint (``/api/v1/inventory/counts``).
 
@@ -87,7 +92,13 @@ _ENDED = {"succeeded", "failed", "cancelled", "halted"}
 # release and the status of a decision are integers (FLOW-095).
 BAD_RUN_ID = "Webhook 201: Lauf-Kennung / run id"
 BAD_RELEASE_ID = "Freigabe / release: Kennung / id"
+# Refusals of A's decision on A's own level-H version: the own work while four
+# eyes are on, no designation as data owner while they are off (ADR 0186).
+_OWN_REFUSALS = frozenset({"FLOW-ACCESS-OWN-WORK", "FLOW-RELEASE-NOT-DESIGNATED"})
 BAD_DECISION = "Entscheidung / decision: Status"
+# The flag of a decision of a person who caused the run, made while four eyes
+# are off (ADR 0186); the detail of the checkpoint names it in this case.
+SELF_APPROVAL_FLAG = "selbstfreigabe"
 
 
 GRANT_PAGE = "/delegation"
@@ -168,6 +179,17 @@ class Person(Protocol):
     def delegate(self) -> None: ...
 
     def decide(self, task: int, outcome: str, digest: str) -> tuple[int, Any]: ...
+
+
+def _self_approved(status: int, answer: Any) -> bool:
+    """A's decision on A's own run was accepted as a self-approval: four eyes
+    are off (ADR 0186)."""
+    return (
+        status == 200  # noqa: PLR2004
+        and isinstance(answer, dict)
+        and answer.get("decided") is True
+        and answer.get(SELF_APPROVAL_FLAG) is True
+    )
 
 
 def _code(answer: Any) -> str:
@@ -398,11 +420,14 @@ class Smoke:
         digest = shown.get("parameter_hash") if isinstance(shown, dict) else None
         if status != 200 or not isinstance(digest, str):  # noqa: PLR2004
             raise StepError(f"Freigabeaufgabe / approval task {status} {_code(shown)}")
-        # A on the task of A's own run first: refused (checkpoint self-approval).
+        # A on the task of A's own run first (checkpoint self-approval):
+        # refused while four eyes are on, then B decides; while they are off
+        # A's vote decides it (ADR 0186).
         self.own_task = self.a.decide(task, "approved", digest)
-        status, answer = self.b.decide(task, "approved", digest)
-        if status != 200 or not (isinstance(answer, dict) and answer.get("decided") is True):  # noqa: PLR2004
-            raise StepError(f"Entscheidung / decision {self.b.user}: {status} {_code(answer)}")
+        if not _self_approved(*self.own_task):
+            status, answer = self.b.decide(task, "approved", digest)
+            if status != 200 or not (isinstance(answer, dict) and answer.get("decided") is True):  # noqa: PLR2004
+                raise StepError(f"Entscheidung / decision {self.b.user}: {status} {_code(answer)}")
         state = self._wait("Abschluss / completion", lambda: self._state_of(run_id))
         if state not in _DONE:
             raise StepError(f"Lauf / run {state}")
@@ -431,16 +456,19 @@ class Smoke:
             raise StepError(BAD_RELEASE_ID)
         status, own = self._decision(self.a, rid, "data_owner", "approve")
         status_b, rejected = self._decision(self.b, rid, "reviewer", "reject")
-        if status != 403 or _code(own) != "FLOW-ACCESS-OWN-WORK":  # noqa: PLR2004
+        # Four eyes on: the own work; off: A holds no designation (ADR 0186).
+        if status != 403 or _code(own) not in _OWN_REFUSALS:  # noqa: PLR2004
             raise StepError(f"Freigabe / release {status} {_code(own)}")
         if status_b != 200:  # noqa: PLR2004
             raise StepError(f"{self.b.user}: {status_b} {_code(rejected)}")
         if self.own_task is None:
             raise StepError("Freigabeaufgabe / approval task")
         status, answer = self.own_task
+        if _self_approved(status, answer):
+            return f"{_code(own)}, {SELF_APPROVAL_FLAG}"
         if status != 403 or _code(answer) != "FLOW-APPROVAL-SELF":  # noqa: PLR2004
             raise StepError(f"Freigabeaufgabe / approval task {status} {_code(answer)}")
-        return "FLOW-ACCESS-OWN-WORK, FLOW-APPROVAL-SELF"
+        return f"{_code(own)}, FLOW-APPROVAL-SELF"
 
     # -- the list ---------------------------------------------------------------------
 

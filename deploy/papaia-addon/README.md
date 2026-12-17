@@ -620,10 +620,10 @@ Standalone-Ausgabe: 0, wenn alle Prüfpunkte bestanden sind, sonst 1.
 | API ohne Token 401 | ein Aufruf der API ohne Token wird abgewiesen |
 | Prüfkonten eingetragen | `PAPAIA_FLOW_CHECK_ACCOUNTS` nennt drei Konten und die Kennwortdatei passt dazu |
 | Anmeldung einer Person über den Code-Weg | jedes Prüfkonto meldet sich an der Konsole an (Code-Weg, PKCE `S256`) |
-| Beispielablauf Webhook → Schritt → Freigabe durch zweite Person → Abschluss | A startet, B gibt frei, der Lauf endet `succeeded` |
+| Beispielablauf Webhook → Schritt → Freigabe durch zweite Person → Abschluss | A startet, B gibt frei (bei ausgeschaltetem Vier-Augen-Prinzip A selbst), der Lauf endet `succeeded` |
 | Webhook ohne Token 401 | der Webhook ohne Sitzung oder Token wird abgewiesen |
 | Zeitplan ohne Dienstkonto abgelehnt | `FLOW-SCHEDULE-NO-SA` |
-| Selbstfreigabe abgelehnt | `FLOW-ACCESS-OWN-WORK` und `FLOW-APPROVAL-SELF` |
+| Selbstfreigabe abgelehnt | `FLOW-ACCESS-OWN-WORK` (Vier-Augen-Prinzip an) oder `FLOW-RELEASE-NOT-DESIGNATED` (aus) und `FLOW-APPROVAL-SELF` (an) oder `selbstfreigabe` (aus) |
 | Prüfkette verifiziert | Governance-Kette und Anker sind unverändert |
 | Bestand unverändert | Personen, Abläufe und Verbindungen zählen vorher und nachher gleich |
 
@@ -724,6 +724,26 @@ and of the Flow image.
   project must be labelled `operator`.
 - Run the command again with every `--provider` to add or remove one;
   without any, it removes the override.
+
+## Four eyes
+
+Flow keeps no four-eyes setting of its own. Every approval of Flow follows
+`approvals.four_eyes` of the core (ADR 0186), read from the platform catalog:
+
+- `off` (the default): the person who asked approves alone - an author the
+  own version (every slot the designation allows), the registering person a
+  provider, the proposer a publisher key, lookup table, setting or channel,
+  the creator a connection version, the activating person the break-glass
+  access to payloads. Each such approval is flagged `selbstfreigabe: true`
+  in the chain and in the platform row.
+- `on`, and always under the profile `kritis`: a second person approves.
+  Change it in the core with `tools/papaia-ctl settings set
+  approvals.four_eyes on|off`.
+
+Run approvals (`approval@1`) follow the setting too: with `off` whoever
+started a run, or the person it acts as, may decide its approval step (flagged
+`selbstfreigabe: true`); with `on` and under `kritis` they never do
+(`FLOW-APPROVAL-SELF`).
 
 ## Works council
 

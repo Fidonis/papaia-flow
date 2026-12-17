@@ -24,8 +24,10 @@ sides:
 
 Every body the provider sends to flow-ingress is signed (SE-91). Flow
 registers the provider from its **manifest**: name, version, actions,
-triggers and JSON schemas. A flow-admin registers it, and a second person
-approves it before it becomes active (SE-96).
+triggers and JSON schemas. A flow-admin registers it, and it is approved
+before it becomes active (SE-96): by a second person while the four-eyes
+setting of the platform is on, otherwise also by the registering person
+(ADR 0186).
 
 ## 2. Start from the template
 
@@ -319,7 +321,8 @@ new signing key (mode 0600) and prints the public key.
    provider needs egress.
 5. **Register.** A flow-admin runs
    `flow provider register integration/flow/providers/meter.yaml --endpoint https://...:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`.
-   A second person approves it. Registration by file only ever creates
+   It is approved with `flow provider approve` (by a second person while four
+   eyes are on, ADR 0186). Registration by file only ever creates
    `proposed` (OP-108).
 6. **New image, same capabilities.** Sign the new image as in step 2. A
    flow-admin then runs
@@ -327,8 +330,8 @@ new signing key (mode 0600) and prints the public key.
    where `sig.json` is the line of `cosign download signature <image>@sha256:...`.
    If the signature comes from the registered publisher and the manifest
    differs only in `metadata.version` and `spec.conformance`, the change
-   needs no second person and pauses no run (SE-96 a, ADR 0100). Any other
-   change is proposed for a second person. A signature by another key is
+   needs no approval and pauses no run (SE-96 a, ADR 0100). Any other
+   change is a proposal that needs an approval. A signature by another key is
    refused.
 
 The add-on's provider runs read-only, without capabilities, on an internal

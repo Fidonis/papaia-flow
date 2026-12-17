@@ -16,6 +16,10 @@ superseded_by: null
 
 # ADR 0122: Approval of a link at the installation of its add-on
 
+> Amended by ADR 0186 on 2026-12-16: who releases a link follows
+> `approvals.four_eyes` only; no function keeps a second person for its data
+> class.
+
 ## Context
 
 A link of an add-on (ADR 0115) is a proposal that a second person

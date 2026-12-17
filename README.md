@@ -15,7 +15,8 @@ the Flow process.
 - **Definitions**: workflows as YAML with a JSON Schema, expressions with a
   preview, settings per installation, templates with regression files, dry
   run and step test without effects.
-- **Versions**: human version numbers, approval by a second person,
+- **Versions**: human version numbers, approval (by a second person while
+  the four-eyes setting of the platform is on),
   environments, rollback, signed bundles between installations, clone.
 - **Triggers and steps**: built-in steps, shipped providers behind an open
   provider contract, and links of platform add-ons that declare events and

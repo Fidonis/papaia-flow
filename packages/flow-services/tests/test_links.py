@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import dataclasses
 import json
 import threading
 import time
@@ -102,6 +103,20 @@ async def _chain(r: ApiRig, prefix: str = "link.") -> list[tuple[str, str, str]]
     ]
 
 
+async def _proposer_refused(r: ApiRig, digest: str) -> str:
+    """The reason the proposer is refused with four eyes on (ADR 0186)."""
+    registry = _links(r)
+    registry.four_eyes = lambda: True
+    try:
+        with pytest.raises(links.LinkError) as refused:
+            await registry.decide(
+                "crm-standin", approve=True, actor=FILE_ACTOR, reason="x", digest=digest
+            )
+    finally:
+        registry.four_eyes = None
+    return refused.value.reason
+
+
 def test_a_scanned_declaration_is_a_proposal_until_a_second_person_approves(  # noqa: PLR0915
     dsn: str,  # noqa: F811
     tmp_path: Path,
@@ -131,16 +146,9 @@ def test_a_scanned_declaration_is_a_proposal_until_a_second_person_approves(  # 
             assert await r.api.catalog.providers() == [
                 p for p in await r.api.catalog.providers() if p["name"] == "demo"
             ]
-            # The proposer cannot approve, nor a person without the right.
-            with pytest.raises(links.LinkError) as refused:
-                await _links(r).decide(
-                    "crm-standin",
-                    approve=True,
-                    actor=FILE_ACTOR,
-                    reason="x",
-                    digest=shown["declaration_digest"],
-                )
-            assert refused.value.reason == "same_person"
+            # The proposer cannot approve while four eyes are on (ADR 0186),
+            # nor a person without the right.
+            assert await _proposer_refused(r, shown["declaration_digest"]) == "same_person"
             admin = await r.http.post(
                 PREFIX + "/links/crm-standin/decision",
                 json={
@@ -232,10 +240,9 @@ def test_a_changed_declaration_is_a_new_proposal_while_the_old_one_stays_in_forc
             wider["actions"][0]["data_class_max"] = "confidential"
             write_addon(tmp_path, "crm-standin", wider, version="1.3.1")
             assert await _links(r).scan(tmp_path) == {"proposed": 1, "unchanged": 1}
-            # Sending confidential data: released by two persons (ADR 0141).
-            asked = (await _decide(r, "crm-standin")).json()
-            assert (asked["awaiting"], asked["state"]) == ("second_person", "active")
-            assert (await _decide(r, "crm-standin", sub="rev2")).json()["state"] == "active"
+            # Sending confidential data: one person while four eyes are off (ADR 0186).
+            alone = (await _decide(r, "crm-standin")).json()
+            assert (alone["state"], alone["selbstfreigabe"]) == ("active", True)
             assert (await _plan(r))["capabilities"][1] == "tool:crm_standin/add_note:send"
 
     run(body())
@@ -359,13 +366,20 @@ def test_declarations_that_are_not_sound_have_no_effect(
     run(body())
 
 
+@pytest.mark.parametrize("mode", ["off", "on", "kritis"])
 def test_an_administrator_suspends_and_a_reviewer_resumes(
     dsn: str,  # noqa: F811
     tmp_path: Path,
+    mode: str,
 ) -> None:
+    """The suspending person resumes only while four eyes are off (ADR 0186)."""
+
     async def body() -> None:
         async with api_rig(dsn) as r:
             await _approve_both(r, tmp_path)
+            registry = _links(r)
+            registry.four_eyes = lambda: mode == "on"
+            registry.install = dataclasses.replace(registry.install, kritis=mode == "kritis")
             url = PREFIX + "/links/crm-standin/suspend"
             reviewer = await r.http.post(
                 url, json={"reason": "incident"}, headers=auth("flow-reviewer", **_key())
@@ -378,11 +392,16 @@ def test_an_administrator_suspends_and_a_reviewer_resumes(
             shown = await _get(r, "/links/crm-standin")
             assert (shown["suspended_by"], shown["suspended_reason"]) == ("P-adm", "incident")
             assert (await _plan(r))["ok"] is False
-            # A scan does not bring it back; the suspending person does not either.
+            # A scan does not bring it back.
             assert await _links(r).scan(tmp_path) == {"unchanged": 2}
             same = await _decide(r, "crm-standin", sub="adm")
-            assert (same.status_code, same.json()["code"]) == (403, "FLOW-LINK-SAME-PERSON")
-            assert (await _decide(r, "crm-standin")).json()["state"] == "active"
+            if mode == "off":
+                # The suspending person resumes alone, flagged.
+                assert (same.json()["state"], same.json()["selbstfreigabe"]) == ("active", True)
+            else:
+                assert (same.status_code, same.json()["code"]) == (403, "FLOW-LINK-SAME-PERSON")
+                resumed = (await _decide(r, "crm-standin")).json()
+                assert (resumed["state"], resumed["selbstfreigabe"]) == ("active", False)
             assert (await _plan(r))["ok"] is True
             chain = await _chain(r)
             assert ("link.suspended", "crm-standin", "P-adm") in chain
@@ -778,10 +797,8 @@ def test_a_decision_is_bound_to_the_declaration_that_was_read(
             assert refused.value.reason == "changed"
             decided = await _decide(r, "crm-standin", digest=shown["decision_digest"])
             assert decided.status_code == 200, decided.text  # noqa: PLR2004
-            # Sending special data: a second person releases (ADR 0141).
-            assert decided.json()["awaiting"] == "second_person"
-            second = await _decide(r, "crm-standin", sub="rev2", digest=shown["decision_digest"])
-            assert second.json()["released_by"] == ["P-rev", "P-rev2"]
+            # Sending special data: one person while four eyes are off (ADR 0186).
+            assert decided.json()["released_by"] == ["P-rev"]
             active = await _get(r, "/links/crm-standin")
             assert active["approved_digest"] == shown["declaration_digest"]
             # Nothing to decide: no digest is offered.

@@ -216,7 +216,7 @@
   },
   {
     "key": "console.editor.identityHint",
-    "text": "A second person who may assign a service account approves it. Schedules and events need a service account.",
+    "text": "A person who may assign a service account approves it. Schedules and events need a service account.",
     "kind": "text"
   },
   {
@@ -1816,7 +1816,7 @@
   },
   {
     "key": "console.welcome.text",
-    "text": "With Flow, recurring work runs by fixed rules: a trigger starts the workflow, steps do the work, and where needed a second person decides.",
+    "text": "With Flow, recurring work runs by fixed rules: a trigger starts the workflow, steps do the work, and where needed a person approves.",
     "kind": "text"
   },
   {

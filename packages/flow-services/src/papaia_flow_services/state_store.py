@@ -28,6 +28,7 @@ import asyncpg
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.executors import Call, Result
 from papaia_flow_interpreter.planner import Workflow, base_type
+from papaia_flow_services.four_eyes import person_rule
 
 KEYS_MAX = 1000
 VALUE_MAX = 64 * 1024
@@ -195,7 +196,10 @@ class StateStore:
         approve: bool,
         person: str,
         reason: str,
+        four_eyes: bool = True,
     ) -> dict[str, Any]:
+        """Decide a proposed version. The proposer decides it only while
+        ``four_eyes`` is off, flagged ``selbstfreigabe`` (ADR 0186)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT state, proposed_by FROM flow_api.lookup_tables"
@@ -208,8 +212,9 @@ class StateStore:
                 raise LookupError_("FLOW-API-NOT-FOUND", f"{folder}/{name}@{version}")
             if row["state"] != "proposed":
                 raise LookupError_("FLOW-LOOKUP-NOT-PROPOSED", f"version is {row['state']}")
-            if row["proposed_by"] == person:
-                # Separation of duties: the proposer never approves.
+            rule = person_rule(four_eyes, earlier=[row["proposed_by"]], approver=person)
+            if not rule.allowed:
+                # Four eyes on: the proposer never decides (ADR 0186).
                 raise LookupError_("FLOW-LOOKUP-SAME-PERSON", "the proposer cannot decide")
             if approve:
                 await con.execute(
@@ -230,7 +235,13 @@ class StateStore:
                 person,
                 reason,
             )
-        return {"folder": folder, "name": name, "version": version, "state": state}
+        return {
+            "folder": folder,
+            "name": name,
+            "version": version,
+            "state": state,
+            **rule.detail(),
+        }
 
 
 async def lookups(pool: asyncpg.Pool, folder: str) -> list[dict[str, Any]]:

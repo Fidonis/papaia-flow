@@ -1,26 +1,47 @@
-"""The four-eyes setting of the platform as Flow follows it (E-18; ADR 0151).
+"""The four-eyes setting of the platform as Flow follows it (E-18; ADR 0151,
+ADR 0186).
 
 One installation setting ``approvals.four_eyes`` in the platform catalog
-decides whether the review of the own version needs a second person; it is
+decides for every approval of Flow whether it needs a second person; it is
 always on under the security profile ``kritis``. Flow keeps no setting of its
-own (OPS-18-A3). Without a platform catalog (stand-alone) the default ``off``
+own (OPS-18-A3) and no approval that needs two persons whatever the setting
+says (ADR 0186). Without a platform catalog (stand-alone) the default ``off``
 of the setting holds.
 
-flow-control alone reads the catalog and decides with what it read
+:func:`person_rule` is the one decision about the person: while the setting
+is on, a person who asked for or already decided the object is refused;
+while it is off, that person decides and the decision is flagged
+``selbstfreigabe`` (:data:`SELF_APPROVAL_FLAG`). Roles, designations, fresh
+sign-ins, time limits and reasons are checked by each approval as before.
+
+flow-control reads the catalog and decides with what it read
 (:class:`Setting`). It records the value in force in ``flow_api.four_eyes``
-(:func:`record`), so that flow-api can leave the own version out of the
-tasks of its author while the setting is on (:func:`in_force`). The record
-never decides anything: flow-control checks every decision itself.
+(:func:`record`). flow-api reads the record (:func:`in_force`, on while
+nothing is recorded) for its task lists and for the one approval it decides
+itself, the confirmation of a break-glass activation (ADR 0186).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 import asyncpg
+from papaia_kit.catalog import SELF_APPROVAL_FLAG
 
 from papaia_flow_services import governance
+
+__all__ = [
+    "OFF",
+    "ON",
+    "SELF_APPROVAL_FLAG",
+    "PersonRule",
+    "Setting",
+    "in_force",
+    "person_rule",
+    "record",
+    "shown",
+]
 
 ON = "on"
 OFF = "off"
@@ -41,6 +62,35 @@ class Setting:
 
     def on(self) -> bool:
         return self.kritis or (self.catalog is not None and bool(self.catalog()))
+
+
+@dataclass(frozen=True)
+class PersonRule:
+    """Outcome of :func:`person_rule`: ``allowed`` is False only while four
+    eyes are on; ``self_approval`` marks a decision of a person who asked
+    for or already decided the object, made while four eyes are off."""
+
+    allowed: bool
+    self_approval: bool
+
+    def detail(self) -> dict[str, bool]:
+        """What the chain entry of the decision carries (E-18)."""
+        return {SELF_APPROVAL_FLAG: self.self_approval}
+
+
+def person_rule(on: bool, *, earlier: Iterable[str | None], approver: str) -> PersonRule:
+    """Apply the four-eyes rule to ``approver``. ``earlier`` names the persons
+    who asked for the object (proposer, submitter, registering, activating
+    or suspending person) or already decided it; empty names and names that
+    are no person (``catalog:``, ``file:``) never match. An empty
+    ``approver`` is refused whatever the setting."""
+    if not approver:
+        return PersonRule(allowed=False, self_approval=False)
+    if approver not in {p for p in earlier if p}:
+        return PersonRule(allowed=True, self_approval=False)
+    if on:
+        return PersonRule(allowed=False, self_approval=False)
+    return PersonRule(allowed=True, self_approval=True)
 
 
 def _value(on: bool) -> str:

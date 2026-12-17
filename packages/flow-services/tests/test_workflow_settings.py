@@ -10,7 +10,8 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from api_support import ApiRig, api_rig, auth
+import pytest
+from api_support import FOUR_EYES_MODES, ApiRig, api_rig, auth, follow_four_eyes
 from engine_support import dsn, run  # noqa: F401 - fixture
 
 from papaia_flow_definition.templates import templates
@@ -212,5 +213,33 @@ def test_values_are_validated_and_need_a_second_person(dsn: str) -> None:  # noq
                 PREFIX + "/workflows/nope/settings", headers=auth("flow-author")
             )
             assert missing.status_code == 404
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", FOUR_EYES_MODES)
+def test_the_proposer_approves_settings_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0186: the settings of a workflow follow the four-eyes setting."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await follow_four_eyes(r, mode)
+            await r.apply(OFFER)
+            proposed = await _propose(r, {"limit": 5})
+            assert proposed.status_code == 201, proposed.text  # noqa: PLR2004
+            own = await _decide(r, 1, **AUTHOR)
+            if mode != "off":
+                assert (own.status_code, own.json()["code"]) == (
+                    403,
+                    "FLOW-SETTINGS-SAME-PERSON",
+                ), own.text
+                return
+            assert own.status_code == 200, own.text  # noqa: PLR2004
+            assert own.json()["selbstfreigabe"] is True
+            shown = (await r.http.get(SETTINGS, headers=auth("flow-author"))).json()
+            assert (shown["version"], shown["values"]["limit"]) == (1, 5)
 
     run(body())

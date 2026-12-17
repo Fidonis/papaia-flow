@@ -227,10 +227,12 @@ def test_a_second_person_who_names_other_functions_asks_anew(
     run(body())
 
 
-def test_a_confidential_write_needs_two_persons_also_with_four_eyes_off(
+def test_a_confidential_write_is_released_by_one_person_with_four_eyes_off(
     dsn: str,  # noqa: F811
     tmp_path: Path,
 ) -> None:
+    """ADR 0186: the data class keeps no second person."""
+
     async def body() -> None:
         async with api_rig(dsn) as r:
             registry = _links(r, four_eyes_on=False)
@@ -238,18 +240,12 @@ def test_a_confidential_write_needs_two_persons_also_with_four_eyes_off(
             declaration["actions"][0]["data_class_max"] = "confidential"
             write_addon(tmp_path, ADDON, declaration)
             await registry.scan(tmp_path)
-            # The read alone: one person, flagged.
-            alone = await _decide(r, "rev", ["find-customer"])
-            assert (alone.json()["released_by"], alone.json()["selbstfreigabe"]) == (
-                ["P-rev"],
-                True,
-            )
-            asked = await _decide(r, "rev", ["add_note"])
-            assert asked.json()["reasons"] == ["confidential_write:add_note"]
-            same = await _decide(r, "rev", ["add_note"])
-            assert same.status_code == 403  # noqa: PLR2004
-            done = await _decide(r, "rev2", ["add_note"])
-            assert done.json()["released_by"] == ["P-rev", "P-rev2"]
+            for function in ("find-customer", "add_note"):
+                alone = await _decide(r, "rev", [function])
+                assert (alone.json()["released_by"], alone.json()["selbstfreigabe"]) == (
+                    ["P-rev"],
+                    True,
+                ), alone.text
 
     run(body())
 

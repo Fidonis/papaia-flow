@@ -16,6 +16,10 @@ superseded_by: null
 
 # ADR 0117: Preview, dry run and step test over the API, settings per installation, rate limits and quotas
 
+> Amended by ADR 0186 on 2026-12-16: the proposer of settings of a workflow
+> approves them while `approvals.four_eyes` is off (flagged
+> `selbstfreigabe`); a second person approves them while the setting is on.
+
 ## Context
 
 An author could check a definition only from the command line: the replay of
