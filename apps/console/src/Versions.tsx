@@ -5,7 +5,7 @@ import { readFigures, WorkflowFigures } from "./Figures";
 import { text } from "./i18n";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
-import { compareLines, listVersions, restore, restoreAs, retire, versionChanges, versionText, type Line, type Result, type StepChange, type Version } from "./releaseApi";
+import { compareLines, listVersions, restore, restoreAs, retire, versionChanges, versionEvaluation, versionText, type EvaluationRow, type Line, type Result, type StepChange, type Version } from "./releaseApi";
 
 // The versions of a workflow (FL-06, FLO-07-A3/A4): every version without a
 // time limit, the compare of two versions and the restore of one. A restore
@@ -24,6 +24,40 @@ export interface VersionsProps {
   readonly takeOut?: (workflow: string, reason: string, csrf: string) => Promise<Result<true>>;
   readonly figures?: typeof readFigures;
   readonly changes?: typeof versionChanges;
+  readonly evaluate?: typeof versionEvaluation;
+}
+
+/** The evaluation cases on both versions (ADR 0191); nothing without cases. */
+function Evaluations({ lang, rows, left, right }: { readonly lang: Language; readonly rows: readonly EvaluationRow[]; readonly left: string; readonly right: string }) {
+  if (rows.length === 0) {
+    return null;
+  }
+  const result = (passed: boolean | null) => text(lang, passed === null ? "versions.evalNone" : passed ? "versions.evalPassed" : "versions.evalFailed");
+  return (
+    <section className="flow-evaluations" aria-labelledby="flow-evaluations-title">
+      <h3 id="flow-evaluations-title">{text(lang, "versions.evaluations")}</h3>
+      <table className={classes.table}>
+        <thead>
+          <tr>
+            <th scope="col">{text(lang, "versions.evalCase")}</th>
+            <th scope="col">{text(lang, "versions.evalIn", { version: left })}</th>
+            <th scope="col">{text(lang, "versions.evalIn", { version: right })}</th>
+            <th scope="col">{text(lang, "versions.evalChange")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name}>
+              <td>{r.name}</td>
+              <td>{result(r.before)}</td>
+              <td>{result(r.after)}</td>
+              <td>{text(lang, `versions.eval.${r.change}`)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 }
 
 /** The steps that differ between two versions, before the line by line compare (ADR 0190). */
@@ -52,12 +86,13 @@ function StepChanges({ lang, changes }: { readonly lang: Language; readonly chan
   );
 }
 
-export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges }: VersionsProps) {
+export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges, evaluate = versionEvaluation }: VersionsProps) {
   const [versions, setVersions] = useState<Result<readonly Version[]> | null>(null);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
   const [lines, setLines] = useState<readonly Line[] | null>(null);
   const [steps, setSteps] = useState<readonly StepChange[] | null>(null);
+  const [evaluated, setEvaluated] = useState<readonly EvaluationRow[] | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   // The number the restore would create; null while it is asked for.
   const [upcoming, setUpcoming] = useState<string | null>(null);
@@ -86,7 +121,8 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
   }
 
   const compare = async () => {
-    const [a, b, c] = await Promise.all([definition(workflow, left), definition(workflow, right), changes(workflow, left, right)]);
+    const [a, b, c, e] = await Promise.all([definition(workflow, left), definition(workflow, right), changes(workflow, left, right), evaluate(workflow, left, right)]);
+    setEvaluated(e.kind === "ok" ? e.value : null);
     setLines(a.kind === "ok" && b.kind === "ok" ? compareLines(a.value, b.value) : null);
     setSteps(c.kind === "ok" ? c.value : null);
   };
@@ -206,6 +242,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
         </form>
       )}
       {steps !== null && <StepChanges lang={lang} changes={steps} />}
+      {evaluated !== null && <Evaluations lang={lang} rows={evaluated} left={left} right={right} />}
       {lines !== null && <Compare lang={lang} lines={lines} cut={false} />}
       <section className="flow-retire" aria-labelledby="flow-retire-title">
         <h2 id="flow-retire-title" className={classes.h3}>

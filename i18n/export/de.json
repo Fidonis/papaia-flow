@@ -1870,6 +1870,61 @@
     "kind": "text"
   },
   {
+    "key": "console.versions.evaluations",
+    "text": "Bewertungsfälle",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalCase",
+    "text": "Fall",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalIn",
+    "text": "Version {version}",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalChange",
+    "text": "Veränderung",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalPassed",
+    "text": "bestanden",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalFailed",
+    "text": "nicht bestanden",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalNone",
+    "text": "–",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.better",
+    "text": "besser",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.worse",
+    "text": "schlechter",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.same",
+    "text": "gleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.new",
+    "text": "neuer Fall",
+    "kind": "text"
+  },
+  {
     "key": "console.versions.compare",
     "text": "Vergleichen",
     "kind": "text"

@@ -446,6 +446,47 @@ export async function versionChanges(workflow: string, from: string, to: string,
   return { kind: "ok", value: out };
 }
 
+/** One evaluation case on two versions (ADR 0191). */
+export interface EvaluationRow {
+  readonly name: string;
+  readonly change: "better" | "worse" | "same" | "new";
+  readonly before: boolean | null;
+  readonly after: boolean;
+}
+
+const EVALUATION_CHANGES = ["better", "worse", "same", "new"] as const;
+
+function passedOf(value: unknown): boolean | null {
+  return value !== null && typeof value === "object" && typeof (value as Record<string, unknown>).passed === "boolean" ? ((value as Record<string, unknown>).passed as boolean) : null;
+}
+
+/** The evaluation cases of version `to`, run on `to` and on `from`. */
+export async function versionEvaluation(workflow: string, from: string, to: string, fetcher: Fetch = fetch): Promise<Result<readonly EvaluationRow[]>> {
+  if (!NAME.test(workflow) || !VERSION.test(from) || !VERSION.test(to)) {
+    return { kind: "refused", status: 404, code: "" };
+  }
+  const answer = await getJson(`${API}/workflows/${workflow}/versions/${to}/evaluation?against=${encodeURIComponent(from)}`, fetcher);
+  const cases = answer.body.cases;
+  if (answer.status !== 200 || !Array.isArray(cases)) {
+    return refused(answer);
+  }
+  const out: EvaluationRow[] = [];
+  for (const item of cases.slice(0, 50) as unknown[]) {
+    if (item === null || typeof item !== "object") {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const name = str(raw.name);
+    const change = (EVALUATION_CHANGES as readonly unknown[]).includes(raw.change) ? (raw.change as EvaluationRow["change"]) : null;
+    const after = passedOf(raw.after);
+    if (name === null || change === null || after === null) {
+      continue;
+    }
+    out.push({ name, change, before: passedOf(raw.before), after });
+  }
+  return { kind: "ok", value: out };
+}
+
 /** The number a restore of ``version`` now would create (FL-06). */
 export async function restoreAs(workflow: string, version: string, fetcher: Fetch = fetch): Promise<Result<string>> {
   if (!NAME.test(workflow) || !VERSION.test(version)) {

@@ -1,7 +1,7 @@
 ---
 adr: 0191
 title: A workflow has evaluation cases and versions are compared by them
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -35,16 +35,26 @@ versions on it.
    `judged` (a model route grades the answer against a written criterion
    and gives pass or fail with a reason). `judged` needs a model route the
    workflow may use and counts against its budget (ADR 0083).
-3. **Running.** Cases run as regression replays (no system is called; the
-   steps that call systems take the scripted results); model steps run
-   against their pinned route as in ADR 0083. A run of the set is queued and
-   kept with its results per case.
+3. **Running.** Cases run as regression replays (ADR 0093): no system is
+   called, every planned step takes its scripted result, model steps too.
+   `GET /workflows/{name}/versions/{version}/evaluation?against=<v>` runs
+   the cases of a version on it and on another one; a check looks at the
+   output of the run (`output`), of a step (`steps.<id>`) or at the
+   rendered configuration of a step (`config.<id>`). Nothing is stored.
 4. **Comparing versions.** The console runs the set on two versions and
    shows per case: both results, and whether it got better, worse or stayed.
    A release may require that no case got worse (`FLOW_EVALUATION_GATE`,
    off by default).
 5. **Data.** Cases are entered by authors; the console asks not to use real
    personal data, as for test data. A case never reads a real run.
+
+## State of the build
+
+Built: the cases, the checks `exact`, `contains` and `schema`, the replay
+on two versions and the table on the versions page. Not built yet: `judged`
+runs in the worker as a test set of ADR 0083 does; until then it is
+reported as not run and counts neither way. `FLOW_EVALUATION_GATE` follows
+with it.
 
 ## Consequences
 

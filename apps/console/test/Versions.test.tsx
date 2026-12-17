@@ -150,6 +150,29 @@ describe("VersionsPage", () => {
     expect(list.getAllByRole("listitem")[2]?.textContent).toBe("mail neu");
   });
 
+  it("shows the evaluation cases on both versions (ADR 0191)", async () => {
+    const read = vi.fn(async () => ({ kind: "ok" as const, value: VERSIONS }));
+    const definition = vi.fn(async (_w: string, v: string) => ({ kind: "ok" as const, value: `v: ${v}\n` }));
+    const changes = vi.fn(async () => ({ kind: "ok" as const, value: [] }));
+    const evaluate = vi.fn(async () => ({
+      kind: "ok" as const,
+      value: [
+        { name: "kleine Summe", change: "worse" as const, before: true, after: false },
+        { name: "neu", change: "new" as const, before: null, after: true },
+      ],
+    }));
+    render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} evaluate={evaluate} />);
+    await screen.findByRole("table");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+    });
+    expect(evaluate).toHaveBeenCalledWith("ra1", "1.3", "1.4");
+    const cases = within(screen.getByRole("region", { name: "Bewertungsfälle" }));
+    const rows = cases.getAllByRole("row").map((r) => r.textContent);
+    expect(rows[1]).toBe("kleine Summebestandennicht bestandenschlechter");
+    expect(rows[2]).toBe("neu–bestandenneuer Fall");
+  });
+
   it("keeps lines both texts share and marks the others", () => {
     expect(compareLines("a\nb\nc", "a\nx\nc")).toEqual([
       { op: "=", text: "a" },
