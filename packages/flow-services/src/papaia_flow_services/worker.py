@@ -161,7 +161,11 @@ def standin_executors(names: str, llm_text: str = STANDIN_LLM_TEXT) -> dict[str,
     unknown = sorted(set(chosen) - set(known))
     if unknown:
         raise ValueError(f"no stand-in for {', '.join(unknown)}")
-    return {n: known[n] for n in chosen}
+    out = {n: known[n] for n in chosen}
+    if "llm" in out:
+        # The stand-in answers a round of llm.tools@1 with text alone (ADR 0192).
+        out["llm.tools"] = out["llm"]
+    return out
 
 
 def llm_executor(complete: Complete) -> LocalExecutor:

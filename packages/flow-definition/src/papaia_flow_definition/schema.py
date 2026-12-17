@@ -141,6 +141,9 @@ EFFECT_TYPES = (
     "answer",
 )
 BUILTIN_STEP_TYPES = CONTROL_TYPES + EFFECT_TYPES
+# Steps that call a language model: every rule on models holds for each
+# (route, budget, class, answer of a model; ADR 0084, ADR 0159, ADR 0192).
+MODEL_TYPES = frozenset({"llm", "llm.tools"})
 
 # Type of an event a workflow emits (ADR 0119): dotted lower-case words.
 EVENT_TYPE_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$"

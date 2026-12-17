@@ -61,7 +61,12 @@ field or do not fit `input_schema`, and more than five calls in a round are
 refused and never made; the model reads why in the next round. Arguments
 are data and are never rendered as expressions. The gateway sends tools
 only for a round of this step, never for `llm@1`. A breach of `max_rounds`
-ends with `tools_limit` and the transcript.
+ends with `tools_limit` and the transcript. Every rule on model steps
+holds for this step too (`MODEL_TYPES`): its answer counts as the answer of
+a model for targets (ADR 0159), each round is admitted on the route and
+budget of the run (ADR 0084), the model route is pinned in the lock, and
+every tool of the list is pinned like a step of its own (provider,
+connection, effect).
 
 Open: the full run in the worker and flow-control against a real gateway,
 the switch of an installation that forbids writing tools, a total token

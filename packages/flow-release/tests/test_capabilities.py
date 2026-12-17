@@ -495,3 +495,24 @@ def test_an_artifact_read_in_an_answer_has_the_class_of_its_own_run() -> None:
     # In a child it counts with the child's class.
     assert _with_children(SUB, {CHILD: _child(step)}) == []
     assert _with_children(SUB, {CHILD: _child(step, own="personal")}) == [f"{CODE}@/spec/steps/0"]
+
+
+def test_every_tool_of_a_model_with_tools_is_pinned_like_a_step() -> None:
+    tools = (
+        "    - id: a\n"
+        "      type: llm.tools@1\n"
+        "      model: fixed-model\n"
+        "      prompt: hello\n"
+        "      tools:\n"
+        "        - {name: look, type: sql/query@1, effect: read, with: {connection: helpdesk-db}}\n"
+        "        - {name: open, type: tickets/create@1}\n"
+    )
+    plain = (
+        "    - {id: b, type: sql/query@1, connection: helpdesk-db}\n"
+        "    - {id: c, type: tickets/create@1}\n"
+    )
+    found, issues = caps(tools)
+    assert issues == []
+    assert "llm:fixed-model" in found
+    assert set(caps(plain)[0]) <= set(found)
+    assert caps(tools.replace("sql/query@1", "nowhere/query@1"))[1]

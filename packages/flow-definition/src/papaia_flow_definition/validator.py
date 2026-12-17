@@ -33,6 +33,7 @@ from papaia_flow_definition.schema import (
     BUILTIN_STEP_TYPES,
     BUILTIN_TRIGGER_TYPES,
     DATA_CLASSES,
+    MODEL_TYPES,
     PROVIDER_TYPE_PATTERN,
     SERVICE_ACCOUNT_PATTERN,
     WAITING_TYPES,
@@ -63,7 +64,7 @@ _LOOP_TYPES = frozenset({"for", "batch"})
 _DERIVING_TYPES = frozenset({"set", "transform", "data", "validate", "artifact.get"})
 # Steps whose output may be the answer of a model: a model step, and a
 # subflow, whose child definition the check does not read (ADR 0159).
-_ANSWER_TYPES = frozenset({"llm", "subflow"})
+_ANSWER_TYPES = MODEL_TYPES | {"subflow"}
 # Fields that name where a step acts or who acts on it. Their value never
 # comes from the answer of a model (PLT-60 (1)(2), LLM06). ``connection``,
 # ``channel``, ``event_type``, subflows and identities are literals by the

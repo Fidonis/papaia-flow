@@ -700,7 +700,7 @@ class Interpreter:
             output = self._kept(scope, path, "output", lambda: self._data(step, scope, path))
             scope.steps[sid] = {"output": output}
         elif kind == "llm.tools":
-            self._llm_tools(step, scope, path)
+            self._llm_tools(step, scope, path, stop_at)
         elif kind == "validate":
             self._validate(step, scope, path)
         elif kind == "subflow":
@@ -747,7 +747,9 @@ class Interpreter:
                 },
             ) from failure
 
-    def _llm_tools(self, step: dict[str, Any], scope: _Scope, path: str) -> None:
+    def _llm_tools(
+        self, step: dict[str, Any], scope: _Scope, path: str, stop_at: str | None
+    ) -> None:
         """Rounds of a model with a fixed list of tools (ADR 0192). A round
         is the model call ``<path>[r]/model``; each call it asks for is
         checked against the list (:mod:`tool_rounds`) and made as a step of
@@ -757,6 +759,9 @@ class Interpreter:
         The step ends when a round asks for no tool; past ``max_rounds``
         it fails with ``tools_limit`` and the transcript."""
         sid = step["id"]
+        if stop_at == path:
+            # A trial run up to this step stops before its first round (ADR 0185).
+            raise _Found(step, scope)
         rounds = int(step.get("max_rounds", 5))
         transcript: list[dict[str, Any]] = []
         for r in range(rounds):

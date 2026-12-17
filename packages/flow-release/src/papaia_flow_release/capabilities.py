@@ -35,7 +35,7 @@ from typing import Any
 from papaia_flow_definition import conversation
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.mcp import capability_type
-from papaia_flow_definition.schema import ANSWER_CLASSES, DATA_CLASSES
+from papaia_flow_definition.schema import ANSWER_CLASSES, DATA_CLASSES, MODEL_TYPES
 from papaia_flow_definition.sections import is_service_block
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import ValidatorSettings, validate_text
@@ -410,8 +410,13 @@ class _Analyser:
                 self.provider(
                     step, pointer, "action", capability_type(str(target[0]), str(target[1]))
                 )
-        elif base == "llm":
+        elif base in MODEL_TYPES:
             self.model(step, pointer, reads)
+            # Every tool of the fixed list is pinned like a step of its own:
+            # provider, connection and effect (ADR 0192).
+            for index, tool in enumerate(step.get("tools") or []):
+                fixed = {**(tool.get("with") or {}), "type": tool.get("type")}
+                self.step(fixed, f"{pointer}/tools/{index}", reads)
         elif base == "artifact.get":
             self.artifact_reads.append(pointer)
         elif base in ("state.get", "state.set"):
