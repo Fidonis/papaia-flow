@@ -870,14 +870,14 @@
   "next": "Use a connection of the provider of this step."
  },
  "FLOW-REL-MODEL-TOOL-EFFECT": {
-  "text": "The tool is declared as reading, but it changes something.",
+  "text": "The function is declared as reading, but it changes something.",
   "cause": "Its provider registered the action as writing or sending; a call of it would run without the approval of a person.",
   "next": "Declare the effect the provider registered; calls then wait for an approval."
  },
  "FLOW-REL-MODEL-TOOL-WRITES": {
-  "text": "A model may only use tools that read here.",
-  "cause": "This installation lets a model with tools call reading tools only; this tool writes, sends or deletes.",
-  "next": "Take the tool out of the list and use a step of its own for it."
+  "text": "A model may only use functions that read here.",
+  "cause": "This installation lets a model with functions call reading functions only; this function writes, sends or deletes.",
+  "next": "Take the function out of the list and use a step of its own for it."
  },
  "FLOW-REL-CONNECTION-EFFECT": {
   "text": "The connection does not allow this kind of access.",

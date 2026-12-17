@@ -59,7 +59,7 @@ TITLES: dict[str, tuple[str, str]] = {
     "set": ("Werte setzen", "Set values"),
     "transform": ("Umformen", "Transform"),
     "data": ("Listen bearbeiten", "Work on lists"),
-    "llm.tools": ("Sprachmodell mit Werkzeugen", "Language model with tools"),
+    "llm.tools": ("Sprachmodell mit Funktionen", "Language model with functions"),
     "llm": ("Sprachmodell", "Language model"),
     "approval": ("Freigabe", "Approval"),
     "notify": ("Benachrichtigen", "Notify"),

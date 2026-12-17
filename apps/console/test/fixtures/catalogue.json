@@ -811,8 +811,8 @@
      "assignees": {
       "type": "object",
       "x-description": {
-       "de": "Ein Werkzeug, das schreibt oder sendet, wird erst nach dieser Freigabe aufgerufen.",
-       "en": "A tool that writes or sends is called only after this approval."
+       "de": "Eine Funktion, die schreibt oder sendet, wird erst nach dieser Freigabe aufgerufen.",
+       "en": "A function that writes or sends is called only after this approval."
       },
       "x-title": {
        "de": "Wer Schreibendes freigibt",
@@ -875,8 +875,8 @@
       "maxLength": 20000,
       "type": "string",
       "x-description": {
-       "de": "Was das Modell mit den Werkzeugen erledigen soll.",
-       "en": "What the model is to do with the tools."
+       "de": "Was das Modell mit den Funktionen erledigen soll.",
+       "en": "What the model is to do with the functions."
       },
       "x-title": {
        "de": "Auftrag",
@@ -898,12 +898,12 @@
      "tools": {
       "type": "array",
       "x-description": {
-       "de": "Die feste Liste: je Werkzeug Name, Typ, Wirkung, feste Felder und die Form der Argumente. Das Modell wählt nur daraus.",
-       "en": "The fixed list: per tool name, type, effect, fixed fields and the shape of the arguments. The model chooses only from it."
+       "de": "Die feste Liste: je Funktion Name, Typ, Wirkung, feste Felder und die Form der Argumente. Das Modell wählt nur daraus.",
+       "en": "The fixed list: per function name, type, effect, fixed fields and the shape of the arguments. The model chooses only from it."
       },
       "x-title": {
-       "de": "Werkzeuge",
-       "en": "Tools"
+       "de": "Funktionen",
+       "en": "Functions"
       },
       "x-widget": "json"
      }
@@ -919,8 +919,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Sprachmodell mit Werkzeugen",
-    "en": "Language model with tools"
+    "de": "Sprachmodell mit Funktionen",
+    "en": "Language model with functions"
    },
    "type": "llm.tools@1"
   },

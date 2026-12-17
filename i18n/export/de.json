@@ -3600,6 +3600,46 @@
     "kind": "text"
   },
   {
+    "key": "console.run.tools",
+    "text": "Runden mit Funktionen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.round",
+    "text": "Runde {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.call",
+    "text": "{name}: {state}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.called",
+    "text": "aufgerufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.failed",
+    "text": "fehlgeschlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.notCalled",
+    "text": "nicht aufgerufen (abgelehnt oder nicht freigegeben)",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.waiting",
+    "text": "wartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.withheld",
+    "text": "Der Inhalt der Runde ist zurückgehalten.",
+    "kind": "text"
+  },
+  {
     "key": "console.run.decisions",
     "text": "Entscheidungen",
     "kind": "text"

@@ -497,8 +497,8 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 (
                     "Auftrag",
                     "Instruction",
-                    "Was das Modell mit den Werkzeugen erledigen soll.",
-                    "What the model is to do with the tools.",
+                    "Was das Modell mit den Funktionen erledigen soll.",
+                    "What the model is to do with the functions.",
                 ),
                 maxLength=20000,
             ),
@@ -546,11 +546,11 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
             "tools": _widget(
                 "json",
                 (
-                    "Werkzeuge",
-                    "Tools",
-                    "Die feste Liste: je Werkzeug Name, Typ, Wirkung, feste Felder und die"
+                    "Funktionen",
+                    "Functions",
+                    "Die feste Liste: je Funktion Name, Typ, Wirkung, feste Felder und die"
                     " Form der Argumente. Das Modell wählt nur daraus.",
-                    "The fixed list: per tool name, type, effect, fixed fields and the shape"
+                    "The fixed list: per function name, type, effect, fixed fields and the shape"
                     " of the arguments. The model chooses only from it.",
                 ),
                 "array",
@@ -560,9 +560,9 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 (
                     "Wer Schreibendes freigibt",
                     "Who approves writing calls",
-                    "Ein Werkzeug, das schreibt oder sendet, wird erst nach dieser Freigabe"
+                    "Eine Funktion, die schreibt oder sendet, wird erst nach dieser Freigabe"
                     " aufgerufen.",
-                    "A tool that writes or sends is called only after this approval.",
+                    "A function that writes or sends is called only after this approval.",
                 ),
                 "object",
             ),

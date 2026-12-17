@@ -3600,6 +3600,46 @@
     "kind": "text"
   },
   {
+    "key": "console.run.tools",
+    "text": "Rounds with functions",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.round",
+    "text": "Round {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.call",
+    "text": "{name}: {state}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.called",
+    "text": "called",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.failed",
+    "text": "failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.notCalled",
+    "text": "not called (refused or not approved)",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.waiting",
+    "text": "waiting",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.withheld",
+    "text": "The content of the round is withheld.",
+    "kind": "text"
+  },
+  {
     "key": "console.run.decisions",
     "text": "Decisions",
     "kind": "text"

@@ -371,14 +371,14 @@
       "todo": "Ergänzen Sie die fehlenden Angaben in den Einstellungen des Ablaufs und reichen Sie erneut ein."
     },
     "FLOW-REL-MODEL-TOOL-EFFECT": {
-      "what": "Ein Werkzeug im Schritt „{step}“ ist als lesend angegeben, sein System ändert damit aber Daten.",
+      "what": "Eine Funktion im Schritt „{step}“ ist als lesend angegeben, ihr System ändert damit aber Daten.",
       "consequence": "submit_blocked",
-      "todo": "Geben Sie das Werkzeug als schreibend oder sendend an; jeder Aufruf wartet dann auf eine Freigabe."
+      "todo": "Geben Sie die Funktion als schreibend oder sendend an; jeder Aufruf wartet dann auf eine Freigabe."
     },
     "FLOW-REL-MODEL-TOOL-WRITES": {
-      "what": "Im Schritt „{step}“ darf das Modell ein Werkzeug nutzen, das schreibt, sendet oder löscht; diese Installation erlaubt nur lesende Werkzeuge.",
+      "what": "Im Schritt „{step}“ darf das Modell eine Funktion nutzen, die schreibt, sendet oder löscht; diese Installation erlaubt nur lesende Funktionen.",
       "consequence": "submit_blocked",
-      "todo": "Nehmen Sie das Werkzeug aus der Liste und nutzen Sie dafür einen eigenen Schritt."
+      "todo": "Nehmen Sie die Funktion aus der Liste und nutzen Sie dafür einen eigenen Schritt."
     },
     "FLOW-REL-CONNECTION-EFFECT": {
       "what": "Die Verbindung im Schritt „{step}“ erlaubt diese Art des Zugriffs nicht.",

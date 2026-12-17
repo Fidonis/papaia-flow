@@ -8,6 +8,7 @@ import { formatDuration } from "./labels";
 import { outcomeState } from "./outcomes";
 import { RunTree } from "./RunTree";
 import { runStateText, StateBadge, who } from "./runState";
+import { transcripts, type CallState, type Transcript } from "./toolTranscript";
 import { handOver } from "./trialHandoff";
 import {
   actRun,
@@ -411,6 +412,56 @@ function Decisions({ lang, decisions }: { readonly lang: Language; readonly deci
   );
 }
 
+/** States after which no call of a round can follow any more. */
+const ENDED: ReadonlySet<string> = new Set(["succeeded", "failed", "timed_out", "cancelled", "compensated"]);
+
+const CALL_STATES: Readonly<Record<CallState, TextKey>> = {
+  called: "run.tools.called",
+  failed: "run.tools.failed",
+  notCalled: "run.tools.notCalled",
+  waiting: "run.tools.waiting",
+};
+
+/** The rounds of a model with tools (ADR 0192): what it said and which tools it called. */
+function ToolTranscripts({ lang, items }: { readonly lang: Language; readonly items: readonly Transcript[] }) {
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="run-tools">
+      <h3 id="run-tools">{text(lang, "run.tools")}</h3>
+      {items.map((t) => (
+        <div key={t.step}>
+          <h4>{t.step}</h4>
+          <ol className={classes.stack}>
+            {t.rounds.map((round, r) => (
+              <li key={r}>
+                <p>{text(lang, "run.tools.round", { n: String(r + 1) })}</p>
+                {round.calls === null ? (
+                  <p>{text(lang, "run.tools.withheld")}</p>
+                ) : (
+                  <>
+                    {round.text !== null && <blockquote>{round.text}</blockquote>}
+                    {round.calls.length > 0 && (
+                      <ul>
+                        {round.calls.map((c, i) => (
+                          <li key={i}>
+                            {text(lang, "run.tools.call", { name: c.name, state: text(lang, CALL_STATES[c.state]) })}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** Waiting approvals nobody can decide any more (FLO-30): named in plain words, never silent. */
 function UnreachableApprovals({ lang, items }: { readonly lang: Language; readonly items: readonly Unreachable[] }) {
   if (items.length === 0) {
@@ -569,6 +620,7 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
       {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} />}
       <UnreachableApprovals lang={lang} items={run.unreachable ?? []} />
       <Steps lang={lang} steps={run.steps} />
+      <ToolTranscripts lang={lang} items={transcripts(run.steps, ENDED.has(run.state))} />
       <Decisions lang={lang} decisions={run.decisions ?? []} />
       <Payload lang={lang} run={run} />
       {technical !== null && <TechnicalDetails lang={lang} details={technical} />}

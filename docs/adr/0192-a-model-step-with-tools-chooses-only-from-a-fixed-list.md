@@ -26,7 +26,7 @@ any tool would break that rule.
 
 ## Decision
 
-1. **`llm.tools@1` ("Sprachmodell mit Werkzeugen") is a new built-in step.**
+1. **`llm.tools@1` ("Sprachmodell mit Funktionen"; the console says "Funktion" for a tool) is a new built-in step.**
    It takes a model route, a task (system text and prompt), input and
    `tools`: a closed list of tool references fixed in the definition (a
    provider action, an `mcp@1` tool of a pinned server or a link action),
@@ -79,8 +79,13 @@ counts them: each round may answer with no more than is left, and once it
 is spent the step fails with `tools_limit`, the tokens used and the
 transcript. The run budget of ADR 0084 admits each round as before.
 
-Open: the full run in the worker and flow-control against a real gateway,
-and a view of the transcript in the run page.
+The run page shows the rounds of the step under "Runden mit Funktionen":
+what the model answered in each round, which tools it asked for and
+whether each was called, failed, waits or was not called (refused or not
+approved). It reads only the step records the page has, so without the
+payload of the run it names the rounds and withholds their content.
+
+Open: the full run in the worker and flow-control against a real gateway.
 
 ## Consequences
 
