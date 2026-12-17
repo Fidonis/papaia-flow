@@ -284,10 +284,7 @@ function Results({ lang, listing, folder, pick, share: open, submit, favourites,
   const lastRun = (item: Item) =>
     item.last_run === null ? "–" : new Date(item.last_run.started_at).toLocaleString(lang);
   const menu = (item: Item) => {
-    const items: MenuItem[] = [
-      { label: text(lang, "share.action"), onSelect: () => open(item) },
-      { label: text(lang, "bundle.export"), onSelect: () => download(item) },
-    ];
+    const items: MenuItem[] = [{ label: text(lang, "share.action"), onSelect: () => open(item) }];
     const label = text(lang, item.status === "rejected" ? "submit.again" : "submit.action");
     if (item.may_submit === true) {
       items.push({ label, onSelect: () => submit(item) });
@@ -295,6 +292,8 @@ function Results({ lang, listing, folder, pick, share: open, submit, favourites,
       // Disabled with the reason flow-api gave; a row without a new draft has no such action.
       items.push({ label, onSelect: () => undefined, disabledReason: reasonText(lang, item.reason) });
     }
+    // Last: submitting keeps its place right after sharing.
+    items.push({ label: text(lang, "bundle.export"), onSelect: () => download(item) });
     return <Menu label={text(lang, "library.more", { title: item.title })} items={items} />;
   };
   return (
