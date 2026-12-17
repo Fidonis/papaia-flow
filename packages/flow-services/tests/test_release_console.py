@@ -271,6 +271,12 @@ def test_restore_gives_the_old_content_a_new_version_and_keeps_every_version(  #
             before = {v["version"]: v for v in listed}
             old = (await _get(r, "/workflows/ra1/versions/1.0")).json()
             assert old["definition"] == V1
+            # The comparison by step (ADR 0190) reads both versions.
+            changes = (await _get(r, "/workflows/ra1/versions/1.1/changes?from=1.0")).json()
+            assert (changes["from"], changes["to"]) == ("1.0", "1.1")
+            assert isinstance(changes["steps"], list)
+            nothing = await _get(r, "/workflows/ra1/versions/1.1/changes")
+            assert nothing.status_code == 400  # noqa: PLR2004
             # What the confirmation names before anything is created.
             assert old["restore_as"] == "1.2"
             missing = await _get(r, "/workflows/ra1/versions/7.0")

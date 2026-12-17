@@ -53,3 +53,9 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* The steps that changed between two versions (ADR 0190). */
+.flow-step-changes ul {
+  margin: 0 0 1rem;
+  padding-inline-start: 1.25rem;
+}

@@ -407,6 +407,45 @@ export async function versionText(workflow: string, version: string, fetcher: Fe
   return answer.status === 200 && definition !== null ? { kind: "ok", value: definition } : refused(answer);
 }
 
+/** A step that differs between two versions (ADR 0190). */
+export interface StepChange {
+  readonly step: string;
+  readonly type: string;
+  readonly change: "added" | "removed" | "moved" | "changed";
+  readonly fields: readonly string[];
+  readonly layoutOnly: boolean;
+}
+
+const CHANGES = ["added", "removed", "moved", "changed"] as const;
+const CHANGES_MAX = 2000;
+
+/** What changed by step from version `from` to version `to`. */
+export async function versionChanges(workflow: string, from: string, to: string, fetcher: Fetch = fetch): Promise<Result<readonly StepChange[]>> {
+  if (!NAME.test(workflow) || !VERSION.test(from) || !VERSION.test(to)) {
+    return { kind: "refused", status: 404, code: "" };
+  }
+  const answer = await getJson(`${API}/workflows/${workflow}/versions/${to}/changes?from=${encodeURIComponent(from)}`, fetcher);
+  const steps = answer.body.steps;
+  if (answer.status !== 200 || !Array.isArray(steps)) {
+    return refused(answer);
+  }
+  const out: StepChange[] = [];
+  for (const item of steps.slice(0, CHANGES_MAX) as unknown[]) {
+    if (item === null || typeof item !== "object") {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const step = str(raw.step);
+    const change = (CHANGES as readonly unknown[]).includes(raw.change) ? (raw.change as StepChange["change"]) : null;
+    if (step === null || change === null) {
+      continue;
+    }
+    const fields = Array.isArray(raw.fields) ? raw.fields.filter((f): f is string => typeof f === "string") : [];
+    out.push({ step, type: str(raw.type) ?? "", change, fields, layoutOnly: raw.layout_only === true });
+  }
+  return { kind: "ok", value: out };
+}
+
 /** The number a restore of ``version`` now would create (FL-06). */
 export async function restoreAs(workflow: string, version: string, fetcher: Fetch = fetch): Promise<Result<string>> {
   if (!NAME.test(workflow) || !VERSION.test(version)) {

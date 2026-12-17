@@ -1835,6 +1835,41 @@
     "kind": "text"
   },
   {
+    "key": "console.versions.steps",
+    "text": "Changed steps",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepsSame",
+    "text": "The steps are the same in both versions.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.added",
+    "text": "added",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.removed",
+    "text": "removed",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.moved",
+    "text": "moved",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.changed",
+    "text": "changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepLayout",
+    "text": "label or layout only",
+    "kind": "text"
+  },
+  {
     "key": "console.versions.compare",
     "text": "Compare",
     "kind": "text"

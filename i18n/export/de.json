@@ -1835,6 +1835,41 @@
     "kind": "text"
   },
   {
+    "key": "console.versions.steps",
+    "text": "Geänderte Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepsSame",
+    "text": "Die Schritte sind in beiden Versionen gleich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.added",
+    "text": "neu",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.removed",
+    "text": "entfernt",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.moved",
+    "text": "verschoben",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.changed",
+    "text": "geändert",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepLayout",
+    "text": "nur Beschriftung oder Anordnung",
+    "kind": "text"
+  },
+  {
     "key": "console.versions.compare",
     "text": "Vergleichen",
     "kind": "text"

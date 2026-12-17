@@ -59,6 +59,7 @@ from papaia_flow_contract.admin import Catalog, NotFoundError
 from papaia_flow_contract.answer import SafeApp
 from papaia_flow_definition import conversation, templates
 from papaia_flow_definition import settings as setting_rules
+from papaia_flow_definition.compare import step_changes
 from papaia_flow_definition.compliance import Codetermination
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.schema import DATA_CLASSES, ID_PATTERN, NOTE_MAX_LENGTH
@@ -1744,6 +1745,16 @@ OPERATIONS += (
         action=Action.VIEW_WORKFLOW,
     ),
     Op(
+        "GET",
+        "/workflows/{name}/versions/{version}/changes",
+        "get_version_changes",
+        "workflows",
+        "What changed by step from the version named in 'from' to this one: added, removed,"
+        " moved and changed steps with the changed fields (ADR 0190)",
+        action=Action.VIEW_WORKFLOW,
+        query=("from",),
+    ),
+    Op(
         "POST",
         "/workflows/{name}/versions/{version}/restore",
         "restore_version",
@@ -2430,6 +2441,24 @@ class FlowApi(NotificationApi, DeadLettersApi):
             found["workflow"], str(found["definition"]), found["capabilities"]
         )
         return 200, found
+
+    async def get_version_changes(self, call: Call) -> tuple[int, Any]:
+        """The comparison of two versions by step (ADR 0190); both versions
+        are read with the same rights as one."""
+        other = call.query.get("from")
+        if not isinstance(other, str) or not other:
+            raise ApiError("FLOW-API-INVALID-REQUEST", "from names a version")
+        new = await self._version(call)
+        old = await self._version(
+            dataclasses.replace(call, params={**call.params, "version": other})
+        )
+        try:
+            changes = step_changes(
+                load(str(old["definition"])).data, load(str(new["definition"])).data
+            )
+        except DefinitionError as exc:
+            raise ApiError("FLOW-API-INVALID-REQUEST", "a version does not load") from exc
+        return 200, {"from": old["version"], "to": new["version"], "steps": changes}
 
     async def restore_version(self, call: Call) -> tuple[int, Any]:
         """FLO-07-A3: the content of an earlier version becomes a submission

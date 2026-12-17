@@ -5,7 +5,7 @@ import { readFigures, WorkflowFigures } from "./Figures";
 import { text } from "./i18n";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
-import { compareLines, listVersions, restore, restoreAs, retire, versionText, type Line, type Result, type Version } from "./releaseApi";
+import { compareLines, listVersions, restore, restoreAs, retire, versionChanges, versionText, type Line, type Result, type StepChange, type Version } from "./releaseApi";
 
 // The versions of a workflow (FL-06, FLO-07-A3/A4): every version without a
 // time limit, the compare of two versions and the restore of one. A restore
@@ -23,13 +23,41 @@ export interface VersionsProps {
   readonly next?: (workflow: string, version: string) => Promise<Result<string>>;
   readonly takeOut?: (workflow: string, reason: string, csrf: string) => Promise<Result<true>>;
   readonly figures?: typeof readFigures;
+  readonly changes?: typeof versionChanges;
 }
 
-export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures }: VersionsProps) {
+/** The steps that differ between two versions, before the line by line compare (ADR 0190). */
+function StepChanges({ lang, changes }: { readonly lang: Language; readonly changes: readonly StepChange[] }) {
+  if (changes.length === 0) {
+    return <p className="flow-step-changes">{text(lang, "versions.stepsSame")}</p>;
+  }
+  return (
+    <section className="flow-step-changes" aria-labelledby="flow-step-changes-title">
+      <h3 id="flow-step-changes-title">{text(lang, "versions.steps")}</h3>
+      <ul>
+        {changes.map((c) => (
+          <li key={`${c.change}-${c.step}`}>
+            <code>{c.step}</code> {text(lang, `versions.step.${c.change}`)}
+            {c.change === "changed" && (
+              <>
+                {": "}
+                {c.fields.join(", ")}
+                {c.layoutOnly && ` (${text(lang, "versions.stepLayout")})`}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges }: VersionsProps) {
   const [versions, setVersions] = useState<Result<readonly Version[]> | null>(null);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
   const [lines, setLines] = useState<readonly Line[] | null>(null);
+  const [steps, setSteps] = useState<readonly StepChange[] | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   // The number the restore would create; null while it is asked for.
   const [upcoming, setUpcoming] = useState<string | null>(null);
@@ -58,8 +86,9 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
   }
 
   const compare = async () => {
-    const [a, b] = await Promise.all([definition(workflow, left), definition(workflow, right)]);
+    const [a, b, c] = await Promise.all([definition(workflow, left), definition(workflow, right), changes(workflow, left, right)]);
     setLines(a.kind === "ok" && b.kind === "ok" ? compareLines(a.value, b.value) : null);
+    setSteps(c.kind === "ok" ? c.value : null);
   };
   const ask = (version: string) => {
     setUpcoming(null);
@@ -176,6 +205,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
           </div>
         </form>
       )}
+      {steps !== null && <StepChanges lang={lang} changes={steps} />}
       {lines !== null && <Compare lang={lang} lines={lines} cut={false} />}
       <section className="flow-retire" aria-labelledby="flow-retire-title">
         <h2 id="flow-retire-title" className={classes.h3}>

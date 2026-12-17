@@ -127,6 +127,29 @@ describe("VersionsPage", () => {
     expect(screen.getByLabelText("hinzugefügt").textContent).toContain("wait: 1.4");
   });
 
+  it("names the steps that changed before the lines (ADR 0190)", async () => {
+    const read = vi.fn(async () => ({ kind: "ok" as const, value: VERSIONS }));
+    const definition = vi.fn(async (_w: string, v: string) => ({ kind: "ok" as const, value: `v: ${v}\n` }));
+    const changes = vi.fn(async () => ({
+      kind: "ok" as const,
+      value: [
+        { step: "pruefen", type: "validate@1", change: "changed" as const, fields: ["rules"], layoutOnly: false },
+        { step: "titel", type: "set@1", change: "changed" as const, fields: ["title"], layoutOnly: true },
+        { step: "mail", type: "notify@1", change: "added" as const, fields: [], layoutOnly: false },
+      ],
+    }));
+    render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} />);
+    await screen.findByRole("table");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+    });
+    expect(changes).toHaveBeenCalledWith("ra1", "1.3", "1.4");
+    const list = within(screen.getByRole("region", { name: "Geänderte Schritte" }));
+    expect(list.getByText(/rules/).textContent).toContain("geändert");
+    expect(list.getByText(/nur Beschriftung oder Anordnung/)).toBeTruthy();
+    expect(list.getAllByRole("listitem")[2]?.textContent).toBe("mail neu");
+  });
+
   it("keeps lines both texts share and marks the others", () => {
     expect(compareLines("a\nb\nc", "a\nx\nc")).toEqual([
       { op: "=", text: "a" },
