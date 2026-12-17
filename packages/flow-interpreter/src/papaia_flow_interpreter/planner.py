@@ -31,6 +31,7 @@ from papaia_flow_definition import closed_schema, conversation
 from papaia_flow_definition import settings as setting_rules
 from papaia_flow_definition.interpolation import InterpolationError, interpolate
 from papaia_flow_definition.mcp import provider_name
+from papaia_flow_definition.schema import NOTE_MAX_LENGTH
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import ValidatorSettings, validate_text
 from papaia_flow_definition.walk import iter_steps, nested_ids
@@ -562,11 +563,33 @@ class Interpreter:
             return Extend((nxt.step,))
         except _End as end:
             if end.outcome == "succeeded":
-                return self._reply(workflow, event, scope) or Complete(end.outcome, end.output)
-            return Complete(end.outcome, end.output)
+                return self._reply(workflow, event, scope) or self._complete(
+                    workflow, scope, end.outcome, end.output
+                )
+            return self._complete(workflow, scope, end.outcome, end.output)
         except PlanFailure as failure:
-            return Complete("failed", {"step": failure.path, "error": failure.error})
-        return self._reply(workflow, event, scope) or Complete("succeeded", None)
+            return self._complete(
+                workflow, scope, "failed", {"step": failure.path, "error": failure.error}
+            )
+        return self._reply(workflow, event, scope) or self._complete(
+            workflow, scope, "succeeded", None
+        )
+
+    def _complete(self, workflow: Workflow, scope: _Scope, outcome: str, output: Any) -> Complete:
+        """The end of the run with its notes (ADR 0187): each rendered once
+        over the steps that ran; a note that cannot be rendered is left out,
+        a long one is cut."""
+        notes: dict[str, str] = {}
+        for name, template in (workflow.spec.get("notes") or {}).items():
+            try:
+                value = self._render(template, scope)
+            except PlanFailure:
+                continue
+            if value is None or value == "":
+                continue
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            notes[name] = text[:NOTE_MAX_LENGTH]
+        return Complete(outcome, output, notes or None)
 
     def _reply(self, workflow: Workflow, event: Any, scope: _Scope) -> Extend | None:
         """The reply into the conversation (FL-26, ADR 0150): after the last

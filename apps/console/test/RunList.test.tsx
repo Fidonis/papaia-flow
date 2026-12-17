@@ -51,9 +51,18 @@ function media(wide: boolean) {
 }
 
 describe("filters of the run list", () => {
+  it("searches by a note and drops a search that names no note (ADR 0187)", () => {
+    const { filter } = parseRunFilter("?note=bestellung%3A%204711");
+    expect(filter.note).toBe("bestellung: 4711");
+    expect(runListAddress(filter, null)).toContain("note=bestellung%3A+4711");
+    for (const search of ["?note=4711", "?note=Bestellung%3A4711", "?note=bestellung%3A"]) {
+      expect(parseRunFilter(search)).toEqual({ filter: NO_FILTER, invalid: true });
+    }
+  });
+
   it("reads state, workflow and the days of the start from the address", () => {
     expect(parseRunFilter("?state=failed&workflow=leave-request&from=2026-11-01&to=2026-11-20")).toEqual({
-      filter: { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20" },
+      filter: { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20", note: "" },
       invalid: false,
     });
     expect(parseRunFilter("")).toEqual({ filter: NO_FILTER, invalid: false });
@@ -80,7 +89,7 @@ describe("filters of the run list", () => {
   });
 
   it("asks flow-api with its own names, the whole days in the browser's time zone and a page size", () => {
-    const filter: RunFilter = { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20" };
+    const filter: RunFilter = { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20", note: "" };
     const address = new URL(runListAddress(filter, null), "https://flow.test");
     expect(address.pathname).toBe("/api/v1/runs");
     expect(Object.fromEntries(address.searchParams)).toEqual({
@@ -217,7 +226,7 @@ describe("the run list page", () => {
     const { read } = page("?state=failed&workflow=leave-request&from=2026-11-01&to=2026-11-20", ok([FAILED]));
     await screen.findByRole("table");
     expect(read).toHaveBeenCalledWith(
-      { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20" },
+      { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20", note: "" },
       null,
     );
     expect((screen.getByLabelText("Zustand") as HTMLSelectElement).value).toBe("failed");

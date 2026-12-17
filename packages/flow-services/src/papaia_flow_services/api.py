@@ -61,7 +61,7 @@ from papaia_flow_definition import conversation, templates
 from papaia_flow_definition import settings as setting_rules
 from papaia_flow_definition.compliance import Codetermination
 from papaia_flow_definition.errors import DefinitionError
-from papaia_flow_definition.schema import DATA_CLASSES
+from papaia_flow_definition.schema import DATA_CLASSES, ID_PATTERN, NOTE_MAX_LENGTH
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import PERSON_WEBHOOK, ValidatorSettings, validate_text
 from papaia_flow_engine import switches
@@ -4130,15 +4130,27 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def list_runs(self, call: Call) -> tuple[int, Any]:
         """Runs the caller may see; ``next_before`` continues the scan even
-        when a page holds fewer visible runs than ``limit``."""
+        when a page holds fewer visible runs than ``limit``.
+
+        ``note=<name>:<text>`` finds runs by a note (ADR 0187), only among
+        runs whose payload the caller sees in full: the search tells nothing
+        about runs whose notes the caller may not read."""
+        note = _note_filter(call.query.get("note"))
         runs = await self.layer.runs(
             workflow=call.query.get("workflow"),
             state=call.query.get("state"),
             before=_int(call.query.get("before"), "before"),
             limit=_int(call.query.get("limit"), "limit") or LIST_DEFAULT,
+            note=note,
             **recovery.search(call.query),
         )
         seen = [r for r in runs if call.guard.allows(Action.VIEW_RUN_METADATA, self._run(r))]
+        if note:
+            seen = [
+                r
+                for r in seen
+                if not r.restricted and payload_view(call.guard, self._run(r)) == "full"
+            ]
         return 200, run_list_body(
             seen,
             next_before=runs[-1].run_id if runs else None,
@@ -4195,6 +4207,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
         secrets = self._form_secrets(definition, view.input)
         out["input"] = shape(redaction.redact(out["input"], secrets), mode)
         out["output"] = shape(redaction.redact(out["output"], secrets), mode)
+        # Notes are payload (ADR 0187).
+        out["notes"] = shape(redaction.redact(out["notes"], secrets), mode)
         for step in out["steps"]:
             step["output"] = shape(redaction.redact(step["output"], secrets), mode)
             step["error"] = error_shape(redaction.redact(step["error"], secrets), mode)
@@ -5639,3 +5653,18 @@ def error_response(error: ApiError, lang: str = "en") -> JSONResponse:
 
 
 OPS_BY_NAME = {op.name: op for op in OPERATIONS}
+
+
+def _note_filter(value: Any) -> tuple[str, str] | None:
+    """``<name>:<text>`` of the note search (ADR 0187)."""
+    if value is None or value == "":
+        return None
+    name, sep, text = str(value).partition(":")
+    if (
+        not sep
+        or not re.fullmatch(ID_PATTERN, name)
+        or not text.strip()
+        or len(text) > NOTE_MAX_LENGTH
+    ):
+        raise ApiError("FLOW-API-INVALID-REQUEST", "note is <name>:<text>")
+    return name, text.strip()

@@ -193,6 +193,8 @@ LLM_TEST_CASES_MAX = 50  # cases of one test set (ADR 0083)
 LLM_BUDGET_PERIODS = ("day", "month")
 BATCH_SIZE_MAX = 5000  # GW-16
 BATCH_PARALLEL_MAX = 32  # GW-16
+NOTES_MAX = 10  # notes of a run (ADR 0187)
+NOTE_MAX_LENGTH = 200  # characters of one note; cut beyond
 DATA_OPS_MAX = 20  # operations of one data step (ADR 0186)
 DATA_ITEMS_MAX = 10_000  # elements of a list a data step reads (ADR 0186)
 
@@ -846,6 +848,15 @@ def build_schema() -> dict[str, Any]:
                         },
                         ("startable",),
                     ),
+                    # Notes of a run (ADR 0187): rendered when the walk ends,
+                    # kept and shown like the payload, searchable by those
+                    # who may see it.
+                    "notes": {
+                        "type": "object",
+                        "maxProperties": NOTES_MAX,
+                        "propertyNames": {"pattern": ID_PATTERN},
+                        "additionalProperties": _str(minLength=1, maxLength=1000),
+                    },
                     "ui": _UI,
                     "settings": _SETTINGS,
                     "triggers": {

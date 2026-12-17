@@ -136,6 +136,16 @@ function Payload({ lang, run }: { readonly lang: Language; readonly run: Run }) 
           <Message>{text(lang, "payload.redacted")}</Message>
         </Alert>
       )}
+      {Object.keys(run.notes).length > 0 && (
+        <dl className="flow-run-notes" aria-label={text(lang, "payload.notes")}>
+          {Object.entries(run.notes).map(([name, note]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{note}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <details>
         <summary>{text(lang, "payload.input")}</summary>
         <pre>{JSON.stringify(run.input, null, 2)}</pre>

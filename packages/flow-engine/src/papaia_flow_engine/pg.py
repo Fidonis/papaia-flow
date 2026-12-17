@@ -417,7 +417,10 @@ class PgExecutionLayer:
             return
         assert isinstance(decision, Complete)  # noqa: S101
         await con.execute(
-            "UPDATE flow_exec.runs SET output = $2 WHERE run_id = $1", run.run_id, decision.output
+            "UPDATE flow_exec.runs SET output = $2, notes = $3 WHERE run_id = $1",
+            run.run_id,
+            decision.output,
+            dict(decision.notes) if decision.notes else None,
         )
         if decision.outcome == "succeeded":
             if run.state not in ("running", "needs_review"):
@@ -1984,6 +1987,7 @@ class PgExecutionLayer:
             input=row["input"],
             started_at=row["created_at"],
             output=row["output"],
+            notes=row["notes"],
             started_by=row["started_by"],
             run_mode=row["run_mode"],
             erased_at=row["erased_at"],
@@ -2021,6 +2025,7 @@ class PgExecutionLayer:
         until: dt.datetime | None = None,
         stuck: bool | None = None,
         retry_of: int | None = None,
+        note: tuple[str, str] | None = None,
     ) -> list[RunSummary]:
         """Newest runs first; ``before`` pages by run id (FA-19).
 
@@ -2028,7 +2033,9 @@ class PgExecutionLayer:
         signal-or-start run, the concurrency key (with or without the
         workflow name in front) or the correlation an unfinished run waits
         for; ``folder`` includes the folders below; ``since`` and ``until``
-        bound the start time; ``stuck`` reads the watchdog flag.
+        bound the start time; ``stuck`` reads the watchdog flag; ``note``
+        is a name and the start of the text of a note (ADR 0187), case
+        ignored. Who may see a found run is the caller's to check.
         """
         conds: list[str] = []
         args: list[Any] = []
@@ -2057,6 +2064,9 @@ class PgExecutionLayer:
             add("retry_of = ?::bigint", retry_of)
         if stuck is not None:
             conds.append(f"stuck_reason IS {'NOT ' if stuck else ''}NULL")
+        if note is not None:
+            args.append(note[0])
+            add(f"starts_with(lower(notes ->> ${len(args)}::text), lower(?::text))", note[1])
         if key is not None:
             add(
                 "(start_key = ?::text OR live_key = ?::text"
@@ -2392,7 +2402,9 @@ class PgExecutionLayer:
     ) -> list[RunSummary]:
         """Runs started by ``started_by`` or whose payload (input, output, step
         outputs and errors) holds one of ``values`` as a whole string at any
-        depth; newest first. Erased runs hold no payload and no starter."""
+        depth, or whose notes (ADR 0187) contain one, since a note is text
+        built around values; newest first. Erased runs hold no payload and no
+        starter."""
         wanted = [v for v in values if v]
         if not started_by and not wanted:
             return []
@@ -2406,6 +2418,8 @@ class PgExecutionLayer:
             "  LATERAL (SELECT jsonb_build_object('v', v.value) AS vars) AS x"
             "  WHERE jsonb_path_exists(r.input, '$.** ? (@ == $v)', x.vars)"
             "  OR jsonb_path_exists(r.output, '$.** ? (@ == $v)', x.vars)"
+            "  OR EXISTS (SELECT 1 FROM jsonb_each_text(coalesce(r.notes, '{}'::jsonb)) n"
+            "   WHERE strpos(n.value, v.value) > 0)"
             "  OR EXISTS (SELECT 1 FROM flow_exec.step_states s WHERE s.run_id = r.run_id"
             "   AND (jsonb_path_exists(s.output, '$.** ? (@ == $v)', x.vars)"
             "   OR jsonb_path_exists(s.error, '$.** ? (@ == $v)', x.vars)))))"
@@ -2440,7 +2454,8 @@ class PgExecutionLayer:
             )
             await con.execute("SELECT set_config('flow_exec.erase', $1, true)", str(run_id))
             await con.execute(
-                "UPDATE flow_exec.runs SET input = NULL, output = NULL, started_by = '',"
+                "UPDATE flow_exec.runs SET input = NULL, output = NULL, notes = NULL,"
+                " started_by = '',"
                 " erased_at = clock_timestamp(), steps = (SELECT coalesce(jsonb_agg("
                 "  e || jsonb_build_object('config', NULL, 'idempotency_key', NULL)"
                 "  ORDER BY i), '[]'::jsonb)"

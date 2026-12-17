@@ -336,6 +336,8 @@ class RunView:
     input: Any = None
     started_at: dt.datetime | None = None
     output: Any = None
+    # Notes of the run (ADR 0187), payload like ``output``.
+    notes: dict[str, str] | None = None
     started_by: str = ""
     run_mode: str = "service"
     # Data-subject rights (ADR 0087): the payload was erased, or processing
@@ -552,10 +554,12 @@ class Extend:
 
 @dataclass(frozen=True)
 class Complete:
-    """End the run: ``succeeded`` or ``failed`` (then compensation, AR-17)."""
+    """End the run: ``succeeded`` or ``failed`` (then compensation, AR-17).
+    ``notes`` are the notes of the run (ADR 0187), payload like ``output``."""
 
     outcome: str
     output: Any = None
+    notes: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
         if self.outcome not in ("succeeded", "failed"):

@@ -67,6 +67,8 @@ export interface Run {
   readonly payloadView: PayloadView;
   readonly input: unknown;
   readonly output: unknown;
+  /** The notes of the run (ADR 0187) as the payload view shows them; empty without. */
+  readonly notes: Readonly<Record<string, string>>;
   readonly traceId: string | null;
   readonly steps: readonly RunStep[];
   readonly problem: (Problem & { readonly step: string }) | null;
@@ -275,6 +277,24 @@ function version(body: Fields): string | null {
 }
 
 /** The run view's reading of an answer of `GET /api/v1/runs/{run_id}`, or null. */
+const NOTE_NAME = /^[a-z][a-z0-9_-]{0,62}$/;
+const NOTES_MAX = 10;
+const NOTE_LENGTH = 200;
+
+/** The notes of a run that are text; a redacted note shows no text and is left out. */
+function notesOf(value: unknown): Readonly<Record<string, string>> {
+  if (!isFields(value)) {
+    return {};
+  }
+  const out: Record<string, string> = {};
+  for (const [name, note] of Object.entries(value).slice(0, NOTES_MAX)) {
+    if (NOTE_NAME.test(name) && typeof note === "string") {
+      out[name] = note.slice(0, NOTE_LENGTH);
+    }
+  }
+  return out;
+}
+
 export function parseRun(body: unknown): Run | null {
   if (!isFields(body)) {
     return null;
@@ -312,6 +332,7 @@ export function parseRun(body: unknown): Run | null {
     payloadView,
     input: body.input ?? null,
     output: body.output ?? null,
+    notes: notesOf(body.notes),
     traceId: trace?.[1] ?? null,
     steps: steps as RunStep[],
     problem: failedProblem && failedStep ? { ...failedProblem, step: failedStep } : null,
@@ -532,9 +553,13 @@ export interface RunFilter {
   /** First and last day of the start (yyyy-mm-dd) in the browser's time zone. */
   readonly from: string;
   readonly to: string;
+  /** A note as `<name>:<start of its text>` (ADR 0187); empty for none. */
+  readonly note: string;
 }
 
-export const NO_FILTER: RunFilter = { state: "", workflow: "", from: "", to: "" };
+export const NO_FILTER: RunFilter = { state: "", workflow: "", from: "", to: "", note: "" };
+// A note search: the name of a note, a colon and the start of its text.
+const NOTE_SEARCH = /^[a-z][a-z0-9_-]{0,62}:\s*\S.{0,199}$/;
 
 /** A run of the run list. */
 export interface ListedRun extends RunEntry {
@@ -552,7 +577,7 @@ export const RUN_PAGE = 25;
 // A workflow name as the definition schema has it.
 const WORKFLOW = /^[a-z][a-z0-9-]{0,62}$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const FILTER_NAMES = ["state", "workflow", "from", "to"] as const;
+const FILTER_NAMES = ["state", "workflow", "from", "to", "note"] as const;
 
 /** The date of a day field in the browser's time zone, or null for no real day. */
 function day(value: string, end: boolean): Date | null {
@@ -591,6 +616,7 @@ export function parseRunFilter(search: string): { readonly filter: RunFilter; re
     workflow: keep("workflow", (v) => WORKFLOW.test(v)),
     from: keep("from", (v) => day(v, false) !== null),
     to: keep("to", (v) => day(v, true) !== null),
+    note: keep("note", (v) => NOTE_SEARCH.test(v)),
   };
   if (reversed(filter)) {
     return { filter: { ...filter, from: "", to: "" }, invalid: true };
@@ -626,6 +652,9 @@ export function runListAddress(filter: RunFilter, before: number | null): string
   }
   if (until !== null) {
     params.set("until", until.toISOString());
+  }
+  if (filter.note !== "") {
+    params.set("note", filter.note);
   }
   params.set("limit", String(RUN_PAGE));
   if (before !== null) {

@@ -1,7 +1,7 @@
 ---
 adr: 0187
 title: A run keeps notes protected like its payload
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -38,11 +38,12 @@ would bypass the payload view.
    shows their shape, withheld shows nothing), the same data class, the same
    retention and erasure (ADR 0088), and a restricted run withholds them.
 4. **Search only for those who may see them.** `GET /runs?note=<name>:<text>`
-   finds runs whose note starts with the text, and only among runs whose
+   finds runs whose note starts with the text (case ignored), and only among runs whose
    payload the caller sees in full; other runs are never matched, so a search
    tells nothing about runs the caller may not read.
-5. **The run list and the run page** show the notes where the payload view
-   allows.
+5. **The run page** shows the notes where the payload view allows; the run
+   list searches by them. The console sets them under "Weitere
+   Einstellungen", one `name = template` per line.
 
 ## Consequences
 

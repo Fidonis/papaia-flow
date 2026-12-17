@@ -37,6 +37,7 @@ function run(extra: Partial<Run> = {}): Run {
     payloadView: "full",
     input: { data: { betrag: 12 } },
     output: null,
+    notes: {},
     traceId: null,
     steps: [step("lesen"), step("ablegen", { writes: true, provider: "archiv" })],
     problem: null,

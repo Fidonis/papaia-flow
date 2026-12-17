@@ -1494,6 +1494,11 @@
   "cause": "The template of the reply uses another value, such as item, input or settings.",
   "next": "Use only steps.<id>.output.<field> or trigger in the template."
  },
+ "FLOW-NOTES-SCOPE": {
+  "text": "A note of the run reads step outputs and the trigger only.",
+  "cause": "The template of the note uses another value, such as item, input or settings.",
+  "next": "Use only steps.<id>.output.<field> or trigger in the note."
+ },
  "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
   "text": "A reply into the conversation needs the start from a conversation.",
   "cause": "spec.conversation declares reply, but startable is not true.",

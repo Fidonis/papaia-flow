@@ -520,6 +520,11 @@
     "kind": "text"
   },
   {
+    "key": "console.payload.notes",
+    "text": "Notizen",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.unreachable",
     "text": "Zielsystem nicht erreichbar.",
     "kind": "message"
@@ -2337,6 +2342,16 @@
   {
     "key": "console.runs.workflow",
     "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noteHelp",
+    "text": "Name der Notiz, Doppelpunkt, Anfang des Textes, etwa bestellung: 4711. Gefunden werden nur Läufe, deren Daten Sie ganz sehen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.note",
+    "text": "Notiz",
     "kind": "text"
   },
   {
@@ -4542,6 +4557,21 @@
   {
     "key": "console.library.favourited",
     "text": "Gemerkt",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notes",
+    "text": "Notizen zum Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesHelp",
+    "text": "Je Zeile ein Name und ein Text mit Werten, etwa bestellung = ${steps.lesen.output.nummer}. Höchstens zehn. Sie werden am Ende jedes Laufs geschrieben, sind wie die Daten des Laufs geschützt und in der Liste der Läufe suchbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesInvalid",
+    "text": "Jede Zeile braucht einen Namen aus Kleinbuchstaben, ein Gleichheitszeichen und einen Text; höchstens zehn verschiedene Namen.",
     "kind": "text"
   },
   {

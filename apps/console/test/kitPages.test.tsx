@@ -327,6 +327,7 @@ function run(extra: Partial<Run> = {}): Run {
     payloadView: "full",
     input: {},
     output: null,
+    notes: {},
     traceId: null,
     steps: [step("lesen"), step("ablegen", { status: "failed" })],
     problem: null,

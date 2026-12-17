@@ -520,6 +520,11 @@
     "kind": "text"
   },
   {
+    "key": "console.payload.notes",
+    "text": "Notes",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.unreachable",
     "text": "Target system not reachable.",
     "kind": "message"
@@ -2337,6 +2342,16 @@
   {
     "key": "console.runs.workflow",
     "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noteHelp",
+    "text": "Name of the note, a colon, the start of its text, such as order: 4711. Only runs whose data you may see in full are found.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.note",
+    "text": "Note",
     "kind": "text"
   },
   {
@@ -4542,6 +4557,21 @@
   {
     "key": "console.library.favourited",
     "text": "Kept",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notes",
+    "text": "Notes of a run",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesHelp",
+    "text": "One name and a text with values per line, such as order = ${steps.read.output.number}. At most ten. They are written at the end of every run, protected like the data of the run and searchable in the run list.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesInvalid",
+    "text": "Each line needs a name in lower-case letters, an equals sign and a text; at most ten different names.",
     "kind": "text"
   },
   {

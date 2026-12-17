@@ -133,6 +133,19 @@ def test_item_in_the_operations_of_data_but_not_in_its_input_or_with() -> None:
         assert "FLOW-EXPR-ITEM-OUTSIDE" in _codes(with_steps(bad))
 
 
+def test_notes_read_the_trigger_and_steps_only() -> None:
+    """ADR 0187."""
+    steps = "    - {id: a, type: set@1, values: {x: 1}}\n"
+    good = with_steps(steps).replace(
+        "  steps:\n", '  notes: {x: "${steps.a.output.x} ${trigger.data.y}"}\n  steps:\n', 1
+    )
+    assert validate_text(good).ok
+    bad = good.replace("${trigger.data.y}", "${item}")
+    assert "FLOW-NOTES-SCOPE" in _codes(bad)
+    unknown = good.replace("steps.a.output", "steps.zz.output")
+    assert "FLOW-EXPR-UNKNOWN-STEP" in _codes(unknown)
+
+
 def test_container_cannot_read_its_own_children_in_its_header() -> None:
     steps = (
         "    - id: loop\n      type: repeat@1\n      max: 3\n"

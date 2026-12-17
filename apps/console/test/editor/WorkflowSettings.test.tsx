@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { settingsDraft, withSettings, WorkflowSettings } from "../../src/editor/WorkflowSettings";
+import { notesOf, settingsDraft, withSettings, WorkflowSettings } from "../../src/editor/WorkflowSettings";
 import type { Definition } from "../../src/editor/structure";
 import { VersionsPage } from "../../src/Versions";
 
@@ -93,5 +93,15 @@ describe("minutes saved by a run (#63)", () => {
     expect((next.spec as Record<string, unknown>).ui).toEqual({ minutes_saved: 15 });
     expect(settingsDraft(next).saved).toBe("15");
     expect((withSettings(next, { ...settingsDraft(next), saved: "" }).spec as Record<string, unknown>).ui).toBeUndefined();
+  });
+
+  it("keeps the notes of a run as one name and template per line (ADR 0187)", () => {
+    const next = withSettings(BASE, { ...settingsDraft(BASE), notes: "bestellung = ${trigger.data.nummer}\nkunde = ${steps.a.output.name}" });
+    expect((next.spec as Record<string, unknown>).notes).toEqual({ bestellung: "${trigger.data.nummer}", kunde: "${steps.a.output.name}" });
+    expect(settingsDraft(next).notes).toBe("bestellung = ${trigger.data.nummer}\nkunde = ${steps.a.output.name}");
+    expect((withSettings(next, { ...settingsDraft(next), notes: "" }).spec as Record<string, unknown>).notes).toBeUndefined();
+    expect(notesOf("Bestellung = x")).toBeNull();
+    expect(notesOf("a = x\na = y")).toBeNull();
+    expect(notesOf(Array.from({ length: 11 }, (_, i) => `n${i} = x`).join("\n"))).toBeNull();
   });
 });

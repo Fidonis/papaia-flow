@@ -102,6 +102,7 @@ PERSON_WEBHOOK = "webhook@1"
 STARTED_BY = "trigger.started_by"
 # Expressions of the reply into the conversation (ADR 0150).
 REPLY_POINTER = "/spec/conversation/reply/"
+NOTES_POINTER = "/spec/notes/"
 # A pinned source of a dynamic MCP step: literal ``<server>/<tool>`` (C7).
 _PINNED = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+$")
 # Tools of the map a run must not call: feedback reaches the map offline (C4).
@@ -377,7 +378,10 @@ class _Checker:
     def _scope(self, pointer: str, reads: frozenset[str], by_id: dict[str, StepRef]) -> None:
         owner = self._owner(pointer)
         if pointer.startswith(REPLY_POINTER):
-            self._reply_scope(pointer, reads, by_id)
+            self._reply_scope(pointer, reads, by_id, "FLOW-CONVERSATION-REPLY-SCOPE", "the reply")
+            return
+        if pointer.startswith(NOTES_POINTER):
+            self._reply_scope(pointer, reads, by_id, "FLOW-NOTES-SCOPE", "a note")
             return
         for path in sorted(reads):
             root = path.split(".")[0].split("[")[0]
@@ -415,21 +419,24 @@ class _Checker:
                     "FLOW-EXPR-INPUT-OUTSIDE", pointer, "'input' is only defined in validate rules"
                 )
 
-    def _reply_scope(self, pointer: str, reads: frozenset[str], by_id: dict[str, StepRef]) -> None:
-        """The reply into the conversation (ADR 0150) is planned after the
-        last step: it reads outputs of steps of the definition and the start
-        event, nothing else."""
+    def _reply_scope(
+        self,
+        pointer: str,
+        reads: frozenset[str],
+        by_id: dict[str, StepRef],
+        code: str,
+        what: str,
+    ) -> None:
+        """The reply into the conversation (ADR 0150) and the notes of a run
+        (ADR 0187) are rendered after the last step: they read outputs of
+        steps of the definition and the start event, nothing else."""
         for path in sorted(reads):
             root = path.split(".")[0].split("[")[0]
             if root == "trigger":
                 continue
             target = path.split(".")[1].split("[")[0] if "." in path else ""
             if root != "steps" or not target:
-                self.add(
-                    "FLOW-CONVERSATION-REPLY-SCOPE",
-                    pointer,
-                    "the reply reads steps.<id>.output and the trigger only",
-                )
+                self.add(code, pointer, f"{what} reads steps.<id>.output and the trigger only")
             elif target not in by_id:
                 self.add("FLOW-EXPR-UNKNOWN-STEP", pointer, f"no step with id {target!r}")
 

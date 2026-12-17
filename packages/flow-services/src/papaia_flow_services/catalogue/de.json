@@ -1494,6 +1494,11 @@
   "cause": "Die Vorlage der Antwort nutzt einen anderen Wert, etwa item, input oder settings.",
   "next": "In der Vorlage nur steps.<id>.output.<feld> oder trigger verwenden."
  },
+ "FLOW-NOTES-SCOPE": {
+  "text": "Eine Notiz des Laufs liest nur Ausgaben von Schritten und den Auslöser.",
+  "cause": "Die Vorlage der Notiz nutzt einen anderen Wert, etwa item, input oder settings.",
+  "next": "In der Notiz nur steps.<id>.output.<feld> oder trigger verwenden."
+ },
  "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
   "text": "Eine Antwort ins Gespräch braucht den Start aus dem Gespräch.",
   "cause": "spec.conversation erklärt reply, aber startable ist nicht true.",

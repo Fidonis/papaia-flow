@@ -162,6 +162,18 @@ export function RunsPage({
             </select>
           </div>
           <div className={classes.field}>
+            <label htmlFor="runs-note">{text(lang, "runs.note")}</label>
+            <input
+              id="runs-note"
+              type="search"
+              maxLength={264}
+              aria-describedby="runs-note-help"
+              value={draft.note}
+              onChange={(e) => setDraft({ ...draft, note: e.target.value })}
+            />
+            <p id="runs-note-help">{text(lang, "runs.noteHelp")}</p>
+          </div>
+          <div className={classes.field}>
             <label htmlFor="runs-from">{text(lang, "runs.from")}</label>
             <input
               id="runs-from"

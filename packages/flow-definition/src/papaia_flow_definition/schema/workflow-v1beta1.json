@@ -398,6 +398,18 @@
           ],
           "additionalProperties": false
         },
+        "notes": {
+          "type": "object",
+          "maxProperties": 10,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
         "ui": {
           "type": "object"
         },

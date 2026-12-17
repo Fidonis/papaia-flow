@@ -100,6 +100,7 @@ DEFINITION_CODES: frozenset[str] = frozenset(
         "FLOW-MCP-UNPINNED",
         "FLOW-MODEL-DEPENDENT",
         "FLOW-MODEL-SELECTS-TARGET",
+        "FLOW-NOTES-SCOPE",
         "FLOW-SCHEDULE-NO-SA",
         "FLOW-SCHEMA-INVALID",
         "FLOW-SCHEMA-ONE-OF",

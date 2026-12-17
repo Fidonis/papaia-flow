@@ -1229,3 +1229,47 @@ def test_data_fails_on_input_that_is_no_list(interp: Interpreter) -> None:
         """)
     end = Replay(interp, text, {"data": {"a": 1}}).end()
     assert (end.outcome, end.output["error"]["class"]) == ("failed", "invalid_input")
+
+
+NOTED = definition(
+    """
+    - {id: fetch, type: erp/get@1, connection: erp-main}
+    - {id: book, type: erp/book@1, connection: erp-main}
+    """,
+    spec="""
+    notes:
+      order: "Bestellung ${trigger.data.order}"
+      customer: "${steps.fetch.output.customer}"
+      booked: "${steps.book.output.id}"
+      long: "${trigger.data.long}"
+    """,
+)
+
+
+def test_notes_are_rendered_when_the_run_ends(interp: Interpreter) -> None:
+    """ADR 0187: over the steps that ran; a long note is cut."""
+    r = Replay(interp, NOTED, {"data": {"order": 4711, "long": "x" * 300}})
+    r.done({"customer": "Ada"})
+    r.done({"id": "B-1"})
+    end = r.end()
+    assert end.outcome == "succeeded"
+    assert end.notes == {
+        "order": "Bestellung 4711",
+        "customer": "Ada",
+        "booked": "B-1",
+        "long": "x" * 200,
+    }
+
+
+def test_a_failed_run_keeps_the_notes_of_the_steps_that_ran(interp: Interpreter) -> None:
+    r = Replay(interp, NOTED, {"data": {"order": 7}})
+    r.done({"customer": "Ada"})
+    r.fail()
+    end = r.end()
+    assert end.outcome == "failed"
+    assert end.notes == {"order": "Bestellung 7", "customer": "Ada"}
+
+
+def test_a_run_without_notes_has_none(interp: Interpreter) -> None:
+    r = Replay(interp, definition("- {id: a, type: set@1, values: {x: 1}}"))
+    assert r.end().notes is None

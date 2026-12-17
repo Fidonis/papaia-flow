@@ -165,6 +165,11 @@
       "consequence": "submit_blocked",
       "todo": "Use only steps.<id>.output.<field> or trigger in the template."
     },
+    "FLOW-NOTES-SCOPE": {
+      "what": "A note of the run reads step outputs and the trigger only.",
+      "consequence": "submit_blocked",
+      "todo": "Use only steps.<id>.output.<field> or trigger in the note."
+    },
     "FLOW-DEF-DUPLICATE-ID": {
       "what": "An id is used twice.",
       "consequence": "submit_blocked",

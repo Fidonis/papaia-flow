@@ -35,3 +35,21 @@
 .flow-favourite[aria-pressed="true"] {
   font-weight: 600;
 }
+
+/* Notes of a run (ADR 0187): name and text side by side. */
+.flow-run-notes {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1rem;
+}
+.flow-run-notes div {
+  display: contents;
+}
+.flow-run-notes dt {
+  font-weight: 600;
+}
+.flow-run-notes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

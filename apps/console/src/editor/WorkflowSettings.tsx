@@ -1,7 +1,8 @@
 // "Weitere Einstellungen › Ablauf": the settings of the whole workflow that
 // the engine reads (definition schema, `spec`): the workflow that handles a
-// failed run (ADR 0116), the time limit of a run, and how many runs may go
-// at once with what happens to one more. A setting left empty is removed.
+// failed run (ADR 0116), the time limit of a run, how many runs may go at
+// once with what happens to one more, and the notes of a run (ADR 0187). A
+// setting left empty is removed.
 
 import { useState, type FormEvent, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
@@ -25,6 +26,39 @@ interface Draft {
   readonly conflict: Conflict;
   readonly tags: string;
   readonly saved: string;
+  /** The notes of a run, one `name = template` per line (ADR 0187). */
+  readonly notes: string;
+}
+
+const NOTE_NAME = /^[a-z][a-z0-9_-]{0,62}$/;
+const NOTES_MAX = 10;
+
+/** The notes of the draft by name, or null when a line is not `name = template`. */
+export function notesOf(raw: string): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const line of raw.split("\n")) {
+    if (line.trim() === "") {
+      continue;
+    }
+    const at = line.indexOf("=");
+    const name = at < 0 ? "" : line.slice(0, at).trim();
+    const template = line.slice(at + 1).trim();
+    if (!NOTE_NAME.test(name) || name in out || template === "" || template.length > 1000) {
+      return null;
+    }
+    out[name] = template;
+  }
+  return Object.keys(out).length > NOTES_MAX ? null : out;
+}
+
+function notesText(notes: unknown): string {
+  if (!isRecord(notes)) {
+    return "";
+  }
+  return Object.entries(notes)
+    .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+    .map(([name, template]) => `${name} = ${template}`)
+    .join("\n");
 }
 
 /** The tags of the draft as labels: "key" without a value, "key: value" with one. */
@@ -71,12 +105,16 @@ export function settingsDraft(definition: Definition): Draft {
     conflict: (CONFLICTS as readonly unknown[]).includes(concurrency.on_conflict) ? (concurrency.on_conflict as Conflict) : "queue",
     tags: tagsOf(isRecord(definition.metadata) ? definition.metadata.labels : undefined),
     saved: isRecord(spec.ui) && typeof spec.ui.minutes_saved === "number" ? String(spec.ui.minutes_saved) : "",
+    notes: notesText(spec.notes),
   };
 }
 
 /** The problems of the draft by field; empty when it can be applied. */
-export function settingsProblems(draft: Draft): Record<string, "settings.wholeNumber"> {
-  const out: Record<string, "settings.wholeNumber"> = {};
+export function settingsProblems(draft: Draft): Record<string, "settings.wholeNumber" | "settings.notesInvalid"> {
+  const out: Record<string, "settings.wholeNumber" | "settings.notesInvalid"> = {};
+  if (notesOf(draft.notes) === null) {
+    out.notes = "settings.notesInvalid";
+  }
   if (draft.amount.trim() !== "" && !/^[1-9][0-9]{0,5}$/.test(draft.amount.trim())) {
     out.amount = "settings.wholeNumber";
   }
@@ -95,6 +133,11 @@ export function withSettings(definition: Definition, draft: Draft): Definition {
   delete spec.on_failure;
   delete spec.timeout;
   delete spec.concurrency;
+  delete spec.notes;
+  const notes = notesOf(draft.notes);
+  if (notes !== null && Object.keys(notes).length > 0) {
+    spec.notes = notes;
+  }
   if (draft.handler !== "") {
     spec.on_failure = { workflow: draft.handler, ...(draft.channel.trim() === "" ? {} : { channel: draft.channel.trim() }) };
   }
@@ -243,6 +286,20 @@ export function WorkflowSettings(props: {
           />
           <p id="flow-settings-saved-help">{text(lang, "settings.savedHelp")}</p>
           {problems.saved !== undefined && <p className={classes.fieldError}>{text(lang, problems.saved)}</p>}
+        </div>
+        <div className={classes.field}>
+          <label htmlFor="flow-settings-notes">{text(lang, "settings.notes")}</label>
+          <textarea
+            id="flow-settings-notes"
+            rows={3}
+            maxLength={11000}
+            aria-describedby="flow-settings-notes-help"
+            aria-invalid={problems.notes === undefined ? undefined : true}
+            value={draft.notes}
+            onChange={(e) => set({ notes: e.target.value })}
+          />
+          <p id="flow-settings-notes-help">{text(lang, "settings.notesHelp")}</p>
+          {problems.notes !== undefined && <p className={classes.fieldError}>{text(lang, problems.notes)}</p>}
         </div>
         <div className={classes.field}>
           <label htmlFor="flow-settings-tags">{text(lang, "settings.tags")}</label>
