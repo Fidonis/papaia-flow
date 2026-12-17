@@ -14,7 +14,7 @@ reviewer slot, and the chain flags ``selbstfreigabe: true``.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,7 +45,7 @@ from papaia_flow_services import evaluation_gate, governance, service_accounts, 
 from papaia_flow_services.access_store import AccessStore
 from papaia_flow_services.api_store import Deployments
 from papaia_flow_services.four_eyes import Setting
-from papaia_flow_services.llm_control import LlmControl
+from papaia_flow_services.llm_control import LlmControl, verdicts
 from papaia_flow_services.service_accounts import ServiceAccountRights
 
 _COLUMNS = (
@@ -928,7 +928,8 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         )
         diff = workflows.diff(active["definition"], text, registry, environment)
         if environment.evaluation_gate:
-            await _evaluated(planner, active, text, lock)
+            known = await verdicts(deployments.pool, meta["name"])
+            await _evaluated(planner, active, text, lock, known)
     authors = set(await deployments.draft_authors(meta["name"]))
     if submitter:
         authors.add(submitter)
@@ -964,7 +965,11 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
 
 
 async def _evaluated(
-    planner: Interpreter | None, active: dict[str, Any], text: str, lock: dict[str, Any]
+    planner: Interpreter | None,
+    active: dict[str, Any],
+    text: str,
+    lock: dict[str, Any],
+    known: Mapping[str, bool],
 ) -> None:
     """ADR 0191: no case of the evaluation got worse than on the active version."""
     if planner is None:
@@ -973,6 +978,7 @@ async def _evaluated(
         planner,
         (str(active["definition"]), pinned_env(active.get("lock")) or {}),
         (text, pinned_env(lock) or {}),
+        known,
     )
     if worse:
         raise ReleaseError("FLOW-REL-EVALUATION-WORSE", ", ".join(worse[:10]))

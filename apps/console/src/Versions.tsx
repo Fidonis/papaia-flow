@@ -5,7 +5,7 @@ import { readFigures, WorkflowFigures } from "./Figures";
 import { text } from "./i18n";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
-import { compareLines, listVersions, restore, restoreAs, retire, versionChanges, versionEvaluation, versionText, type EvaluationRow, type Line, type Result, type StepChange, type Version } from "./releaseApi";
+import { compareLines, judgeVersion, listVersions, restore, restoreAs, retire, versionChanges, versionEvaluation, versionText, type EvaluationRow, type Line, type Result, type StepChange, type Version } from "./releaseApi";
 
 // The versions of a workflow (FL-06, FLO-07-A3/A4): every version without a
 // time limit, the compare of two versions and the restore of one. A restore
@@ -25,13 +25,34 @@ export interface VersionsProps {
   readonly figures?: typeof readFigures;
   readonly changes?: typeof versionChanges;
   readonly evaluate?: typeof versionEvaluation;
+  readonly judge?: typeof judgeVersion;
+}
+
+interface EvaluationsProps {
+  readonly lang: Language;
+  readonly rows: readonly EvaluationRow[];
+  readonly left: string;
+  readonly right: string;
+  // Asks for the model judge of the open checks; absent: no button.
+  readonly onJudge?: () => Promise<Result<"queued" | "none">>;
 }
 
 /** The evaluation cases on both versions (ADR 0191); nothing without cases. */
-function Evaluations({ lang, rows, left, right }: { readonly lang: Language; readonly rows: readonly EvaluationRow[]; readonly left: string; readonly right: string }) {
+function Evaluations({ lang, rows, left, right, onJudge }: EvaluationsProps) {
+  const [judged, setJudged] = useState<Result<"queued" | "none"> | null>(null);
+  const [judging, setJudging] = useState(false);
   if (rows.length === 0) {
     return null;
   }
+  const open = rows.reduce((n, r) => n + (r.pending ?? 0), 0);
+  const ask = async () => {
+    if (onJudge === undefined) {
+      return;
+    }
+    setJudging(true);
+    setJudged(await onJudge());
+    setJudging(false);
+  };
   const result = (passed: boolean | null) => text(lang, passed === null ? "versions.evalNone" : passed ? "versions.evalPassed" : "versions.evalFailed");
   return (
     <section className="flow-evaluations" aria-labelledby="flow-evaluations-title">
@@ -48,7 +69,10 @@ function Evaluations({ lang, rows, left, right }: { readonly lang: Language; rea
         <tbody>
           {rows.map((r) => (
             <tr key={r.name}>
-              <td>{r.name}</td>
+              <td>
+                {r.name}
+                {(r.pending ?? 0) > 0 && <> {text(lang, "versions.evalOpen")}</>}
+              </td>
               <td>{result(r.before)}</td>
               <td>{result(r.after)}</td>
               <td>{text(lang, `versions.eval.${r.change}`)}</td>
@@ -56,6 +80,19 @@ function Evaluations({ lang, rows, left, right }: { readonly lang: Language; rea
           ))}
         </tbody>
       </table>
+      {open > 0 && onJudge !== undefined && (
+        <p>
+          {text(lang, "versions.evalOpenCount", { count: String(open) })}{" "}
+          <button type="button" className={classes.btn} disabled={judging} onClick={() => void ask()}>
+            {text(lang, "versions.evalJudge")}
+          </button>
+        </p>
+      )}
+      {judged !== null && (
+        <Alert tone={judged.kind === "ok" ? "info" : "error"}>
+          {judged.kind === "ok" ? text(lang, judged.value === "queued" ? "versions.evalJudgeQueued" : "versions.evalJudgeNone") : text(lang, "versions.evalJudgeRefused")}
+        </Alert>
+      )}
     </section>
   );
 }
@@ -86,7 +123,7 @@ function StepChanges({ lang, changes }: { readonly lang: Language; readonly chan
   );
 }
 
-export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges, evaluate = versionEvaluation }: VersionsProps) {
+export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges, evaluate = versionEvaluation, judge = judgeVersion }: VersionsProps) {
   const [versions, setVersions] = useState<Result<readonly Version[]> | null>(null);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
@@ -242,7 +279,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
         </form>
       )}
       {steps !== null && <StepChanges lang={lang} changes={steps} />}
-      {evaluated !== null && <Evaluations lang={lang} rows={evaluated} left={left} right={right} />}
+      {evaluated !== null && <Evaluations lang={lang} rows={evaluated} left={left} right={right} onJudge={() => judge(workflow, left, right, csrf)} />}
       {lines !== null && <Compare lang={lang} lines={lines} cut={false} />}
       <section className="flow-retire" aria-labelledby="flow-retire-title">
         <h2 id="flow-retire-title" className={classes.h3}>

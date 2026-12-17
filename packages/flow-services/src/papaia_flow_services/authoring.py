@@ -45,7 +45,7 @@ from papaia_flow_interpreter import evaluation, preview, regression, steptest
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import DefinitionNotRunnableError, Interpreter
 from papaia_flow_release.lock import pinned_env
-from papaia_flow_services import versions, webhook_answers, workflows
+from papaia_flow_services import llm_control, versions, webhook_answers, workflows
 from papaia_flow_services.guard import payload_view
 from papaia_flow_services.problems import ApiError
 
@@ -393,7 +393,17 @@ Handler = Callable[["FlowApi", "Call"], Awaitable[tuple[int, Any]]]
 
 async def evaluate_version(api: FlowApi, call: Call) -> tuple[int, Any]:
     """ADR 0191: the cases of this version, replayed on it and on ``against``.
-    No system is called and nothing is stored."""
+    No system is called and nothing is stored; a judged check takes the
+    verdict the worker gave before, or counts as not run."""
+    body, _new, _pending = await evaluated(api, call)
+    return 200, body
+
+
+async def evaluated(
+    api: FlowApi, call: Call
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """The comparison of :func:`evaluate_version`, the version in the path
+    and the judged checks of both versions without a verdict."""
     new = await api._version(call)  # noqa: SLF001 - the same reading as a version
     against = call.query.get("against")
     old = None
@@ -413,20 +423,28 @@ async def evaluate_version(api: FlowApi, call: Call) -> tuple[int, Any]:
         if old is None
         else await versions.pinned_values(pool, old["workflow"], str(old["version"]))
     )
+    known = await llm_control.verdicts(pool, str(new["workflow"]))
+    waiting: list[dict[str, Any]] = []
 
     def work(evaluator: Evaluator) -> dict[str, Any]:
-        after = evaluation.run(_interpreter(api, evaluator, new_env), str(new["definition"]), cases)
+        after = evaluation.run(
+            _interpreter(api, evaluator, new_env), str(new["definition"]), cases, known
+        )
         before = (
             []
             if old is None
             else evaluation.run(
-                _interpreter(api, evaluator, old_env), str(old["definition"]), cases
+                _interpreter(api, evaluator, old_env), str(old["definition"]), cases, known
             )
         )
+        waiting.extend(evaluation.pending(after, before))
+        todo = len(waiting)
         return {
             "version": new["version"],
             "against": None if old is None else old["version"],
             "passed": sum(1 for c in after if c.passed),
+            # Judged checks without a verdict: a request queues them.
+            "pending": todo,
             "cases": evaluation.compare(before, after)
             if old is not None
             else [
@@ -436,11 +454,12 @@ async def evaluate_version(api: FlowApi, call: Call) -> tuple[int, Any]:
         }
 
     try:
-        return 200, await bounded(api, work)
+        body = await bounded(api, work)
     except DefinitionNotRunnableError as exc:
         raise ApiError("FLOW-API-NOT-RUNNABLE", str(exc)) from exc
     except (evaluation.EvaluationFormatError, regression.RegressionFormatError) as exc:
         raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+    return body, new, waiting
 
 
 HANDLERS: dict[str, Handler] = {

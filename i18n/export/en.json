@@ -1910,6 +1910,36 @@
     "kind": "text"
   },
   {
+    "key": "console.versions.evalOpen",
+    "text": "(check with a model open)",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalOpenCount",
+    "text": "{count} checks with a model are not judged yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudge",
+    "text": "Have a model judge them",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeQueued",
+    "text": "Requested. Once the checks are judged, a new compare shows the result.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeNone",
+    "text": "Every check with a model is judged already.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeRefused",
+    "text": "The check with a model was refused: the model route is not allowed for this workflow, or its budget is used up.",
+    "kind": "text"
+  },
+  {
     "key": "console.versions.eval.better",
     "text": "better",
     "kind": "text"

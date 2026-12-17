@@ -207,7 +207,8 @@ GOVERNED: dict[str, tuple[str, str, Callable[[dict[str, Any]], object]]] = {
         lambda a: a["request"]["kind"],
     ),
     "subject_export": ("subject_request.exported", "subject_request", lambda a: a["request"]),
-    # The request is chained by LlmControl.request with the evaluation id.
+    # The request is chained by LlmControl.request with the evaluation id,
+    # a judging request by LlmControl.judge.
     # A definition leaves the installation as a signed bundle (ADR 0114).
     "export_bundle": ("workflow.exported", "workflow", lambda a: a["workflow"]),
     # The trust store of publisher keys decides what is imported as trusted.
@@ -391,6 +392,7 @@ class LocalControl:
             "set_deputy": self.set_deputy,
             "decide_release": self.decide_release,
             "evaluate_release": self.evaluate_release,
+            "judge_version": self.judge_version,
             "promote": self.promote,
             "rollback": self.rollback,
             "retire": self.retire,
@@ -1034,6 +1036,39 @@ class LocalControl:
             )
         except EvaluationError as exc:
             raise _error(exc.code, exc.detail) from exc
+
+    async def judge_version(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Queue the judged checks of a version's evaluation cases without a
+        verdict (ADR 0191); flow-api replayed them. ``judging`` is None when
+        every check has its verdict."""
+        items = args.get("items")
+        if not isinstance(items, list) or not all(
+            isinstance(i, dict) and {"key", "model", "criterion", "value"} <= set(i) for i in items
+        ):
+            raise _error("FLOW-API-INVALID-REQUEST", "items")
+        row = await self.pool.fetchrow(
+            "SELECT deployment_digest, definition FROM flow_api.deployments WHERE workflow = $1"
+            " AND definition_digest = $2 AND deployment_digest IS NOT NULL"
+            " ORDER BY id DESC LIMIT 1",
+            args["workflow"],
+            args["definition_digest"],
+        )
+        if row is None:
+            raise _error("FLOW-API-NOT-FOUND")
+        # The class the routes are judged by is that of the stored version.
+        spec = load(str(row["definition"])).data.get("spec") or {}
+        try:
+            judging = await self.llm.judge(
+                environment=self.environment.name,
+                workflow=str(args["workflow"]),
+                deployment_digest=str(row["deployment_digest"]),
+                data_class=str(spec.get("data_class", "")),
+                items=items,
+                actor=str(args["actor"]),
+            )
+        except EvaluationError as exc:
+            raise _error(exc.code, exc.detail) from exc
+        return {"judging": judging}
 
     async def promote(self, args: dict[str, Any]) -> dict[str, Any]:
         """Promotion into this installation (AR-37): the definition of another

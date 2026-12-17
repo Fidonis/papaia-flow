@@ -13,17 +13,20 @@ behaviour like test data (ADR 0185)::
           - {kind: exact, target: output, value: {approved: true}}
           - {kind: contains, target: steps.mail, value: "120"}
           - {kind: schema, target: config.mail, schema: {type: object, required: [to]}}
-          - {kind: judged, target: output, criterion: "polite and names the sum"}
+          - {kind: judged, target: output, criterion: "polite and names the sum", model: local-chat}
 
 A case runs as a regression replay (ADR 0093): no system is called, every
 step that is planned takes its scripted result. ``target`` is ``output``
 (the output of the run), ``steps.<id>`` (the result output of the last plan
 of that step) or ``config.<id>`` (its rendered configuration). ``judged``
-grades with a model route in the worker; this module reports it as not run.
+grades with the model route ``model`` in the worker: this module takes the
+verdicts the worker gave before, keyed by model, criterion and the judged
+value, and reports a check without one as not run (``pending``).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -41,6 +44,9 @@ KINDS = ("exact", "contains", "schema", "judged")
 NAME_MAX = 120
 # Characters of a value named in the reason of a failed check.
 SHOWN_MAX = 200
+# Bytes of a value a model judges (canonical JSON).
+JUDGED_MAX_BYTES = 8 * 1024
+MODEL_MAX = 120
 
 
 class EvaluationFormatError(ValueError):
@@ -51,9 +57,20 @@ class EvaluationFormatError(ValueError):
 class CheckResult:
     kind: str
     target: str
-    # None: not run (a model judge outside the worker).
+    # None: not run (a model judge without a verdict yet).
     passed: bool | None
     reason: str = ""
+    # A judged check without a verdict: what the worker is to judge.
+    pending: dict[str, Any] | None = None
+
+    def report(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "target": self.target,
+            "passed": self.passed,
+            "reason": self.reason,
+            **({"pending": True} if self.pending is not None else {}),
+        }
 
 
 @dataclass
@@ -74,7 +91,7 @@ class CaseOutcome:
             "passed": self.passed,
             "outcome": self.outcome,
             "problems": self.problems,
-            "checks": [c.__dict__ for c in self.checks],
+            "checks": [c.report() for c in self.checks],
         }
 
 
@@ -113,6 +130,29 @@ def _check_case(case: Any, names: set[str]) -> None:
             raise EvaluationFormatError(
                 f"case {name}: {check['kind']} needs {needed[check['kind']]}"
             )
+        if check["kind"] == "judged":
+            _check_judged(name, check)
+
+
+def _check_judged(name: str, check: Mapping[str, Any]) -> None:
+    criterion, model = check.get("criterion"), check.get("model")
+    if not isinstance(criterion, str) or not criterion.strip():
+        raise EvaluationFormatError(f"case {name}: judged needs a criterion text")
+    if model is not None and (not isinstance(model, str) or not 0 < len(model) <= MODEL_MAX):
+        raise EvaluationFormatError(f"case {name}: model is a route alias")
+
+
+def judged_key(model: str, criterion: str, value: Any) -> str:
+    """The key of one verdict: the same model on the same criterion and
+    value gives the same verdict, whichever case or version asked."""
+    text = json.dumps(
+        [model, criterion, value],
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
 
 
 def _named(path: str, step: str) -> bool:
@@ -151,13 +191,31 @@ def _contains(value: Any, part: Any) -> bool:
     return False
 
 
-def _check(check: Mapping[str, Any], result: regression.CaseResult) -> CheckResult:
+def _judged(
+    check: Mapping[str, Any], target: str, value: Any, verdicts: Mapping[str, bool]
+) -> CheckResult:
+    model = check.get("model")
+    if not model:
+        return CheckResult("judged", target, None, "names no model")
+    if len(json.dumps(value, ensure_ascii=False, default=str).encode()) > JUDGED_MAX_BYTES:
+        return CheckResult("judged", target, None, "value too large to judge")
+    key = judged_key(str(model), str(check["criterion"]), value)
+    if key in verdicts:
+        met = verdicts[key]
+        return CheckResult("judged", target, met, "" if met else "judged as not met")
+    pending = {"key": key, "model": model, "criterion": check["criterion"], "value": value}
+    return CheckResult("judged", target, None, "not judged yet", pending)
+
+
+def _check(
+    check: Mapping[str, Any], result: regression.CaseResult, verdicts: Mapping[str, bool]
+) -> CheckResult:
     kind, target = str(check["kind"]), str(check["target"])
-    if kind == "judged":
-        return CheckResult(kind, target, None, "the model judge runs in the worker")
     there, value = _target(result, target)
     if not there:
         return CheckResult(kind, target, False, f"{target} was not reached")
+    if kind == "judged":
+        return _judged(check, target, value, verdicts)
     if kind == "exact":
         same = value == check["value"]
         return CheckResult(kind, target, same, "" if same else f"got {_short(value)}")
@@ -177,8 +235,14 @@ def _short(value: Any) -> str:
     return text if len(text) <= SHOWN_MAX else text[: SHOWN_MAX - 1] + "…"
 
 
-def run(interpreter: Interpreter, text: str, cases: list[dict[str, Any]]) -> list[CaseOutcome]:
-    """Every case against the definition ``text``."""
+def run(
+    interpreter: Interpreter,
+    text: str,
+    cases: list[dict[str, Any]],
+    verdicts: Mapping[str, bool] | None = None,
+) -> list[CaseOutcome]:
+    """Every case against the definition ``text``; ``verdicts`` are the
+    model judgements given before, by :func:`judged_key`."""
     workflow = interpreter.load(text)
     out = []
     for case in cases:
@@ -194,7 +258,7 @@ def run(interpreter: Interpreter, text: str, cases: list[dict[str, Any]]) -> lis
             },
         )
         outcome = CaseOutcome(str(case["name"]), replayed.outcome, list(replayed.problems))
-        outcome.checks = [_check(c, replayed) for c in case["checks"]]
+        outcome.checks = [_check(c, replayed, verdicts or {}) for c in case["checks"]]
         out.append(outcome)
     return out
 
@@ -221,3 +285,14 @@ def compare(before: list[CaseOutcome], after: list[CaseOutcome]) -> list[dict[st
             }
         )
     return rows
+
+
+def pending(*runs: list[CaseOutcome]) -> list[dict[str, Any]]:
+    """The judged checks of ``runs`` without a verdict, each key once."""
+    seen: dict[str, dict[str, Any]] = {}
+    for outcomes in runs:
+        for case in outcomes:
+            for check in case.checks:
+                if check.pending is not None:
+                    seen.setdefault(check.pending["key"], check.pending)
+    return list(seen.values())

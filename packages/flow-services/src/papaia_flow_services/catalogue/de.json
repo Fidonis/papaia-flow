@@ -114,6 +114,11 @@
   "cause": "Die Ressource existiert nicht oder ist für Sie nicht sichtbar.",
   "next": "Name oder Kennung prüfen."
  },
+ "FLOW-API-JUDGE-REFUSED": {
+  "text": "Die Prüfungen mit Modell werden nicht angefordert.",
+  "cause": "Die genannte Modellroute ist für die Datenklasse des Ablaufs nicht zugelassen, oder sein Budget für diesen Zeitraum ist aufgebraucht.",
+  "next": "Eine zugelassene Route in der Prüfung nennen oder auf den nächsten Budgetzeitraum warten."
+ },
  "FLOW-API-NOT-RUNNABLE": {
   "text": "Der Workflow ist in dieser Version nicht ausführbar.",
   "cause": "Er nutzt einen Schritttyp, den M1 nicht ausführt.",
@@ -755,7 +760,7 @@
   "next": "Entfernen Sie den Baustein oder bitten Sie den Betrieb, ein Modell-Gateway einzutragen."
  },
  "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
-  "text": "Das Sprachmodell ist für die Datenklasse des Workflows nicht zugelassen.",
+  "text": "Das Sprachmodell ist für die Datenklasse des Ablaufs nicht zugelassen.",
   "cause": "Die Modellroute der Suite erlaubt für diese Klasse nur andere Standorte (lokal, EU, Drittland) oder eine niedrigere Höchstklasse.",
   "next": "Wählen Sie ein Modell, dessen Route für die Datenklasse zugelassen ist."
  },

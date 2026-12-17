@@ -173,6 +173,30 @@ describe("VersionsPage", () => {
     expect(rows[2]).toBe("neu–bestandenneuer Fall");
   });
 
+  it("asks for the model judge of the open checks (ADR 0191)", async () => {
+    const read = vi.fn(async () => ({ kind: "ok" as const, value: VERSIONS }));
+    const definition = vi.fn(async (_w: string, v: string) => ({ kind: "ok" as const, value: `v: ${v}\n` }));
+    const changes = vi.fn(async () => ({ kind: "ok" as const, value: [] }));
+    const evaluate = vi.fn(async () => ({
+      kind: "ok" as const,
+      value: [{ name: "höflich", change: "same" as const, before: true, after: true, pending: 2 }],
+    }));
+    const judge = vi.fn(async () => ({ kind: "ok" as const, value: "queued" as const }));
+    render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} evaluate={evaluate} judge={judge} />);
+    await screen.findByRole("table");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+    });
+    const cases = within(screen.getByRole("region", { name: "Bewertungsfälle" }));
+    expect(cases.getAllByRole("row")[1]?.textContent).toContain("(Prüfung mit Modell offen)");
+    expect(cases.getByText(/2 Prüfungen mit Modell/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(cases.getByRole("button", { name: "Mit Modell prüfen lassen" }));
+    });
+    expect(judge).toHaveBeenCalledWith("ra1", "1.3", "1.4", "c");
+    expect(cases.getByRole("status").textContent).toContain("Angefordert");
+  });
+
   it("keeps lines both texts share and marks the others", () => {
     expect(compareLines("a\nb\nc", "a\nx\nc")).toEqual([
       { op: "=", text: "a" },

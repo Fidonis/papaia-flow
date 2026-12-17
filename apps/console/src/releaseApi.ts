@@ -452,9 +452,18 @@ export interface EvaluationRow {
   readonly change: "better" | "worse" | "same" | "new";
   readonly before: boolean | null;
   readonly after: boolean;
+  // Checks with a model judge on either version without a verdict yet.
+  readonly pending?: number;
 }
 
 const EVALUATION_CHANGES = ["better", "worse", "same", "new"] as const;
+
+function pendingOf(value: unknown): number {
+  if (value === null || typeof value !== "object" || !Array.isArray((value as Record<string, unknown>).checks)) {
+    return 0;
+  }
+  return ((value as Record<string, unknown>).checks as unknown[]).filter((c) => c !== null && typeof c === "object" && (c as Record<string, unknown>).pending === true).length;
+}
 
 function passedOf(value: unknown): boolean | null {
   return value !== null && typeof value === "object" && typeof (value as Record<string, unknown>).passed === "boolean" ? ((value as Record<string, unknown>).passed as boolean) : null;
@@ -482,9 +491,18 @@ export async function versionEvaluation(workflow: string, from: string, to: stri
     if (name === null || change === null || after === null) {
       continue;
     }
-    out.push({ name, change, before: passedOf(raw.before), after });
+    out.push({ name, change, before: passedOf(raw.before), after, pending: pendingOf(raw.before) + pendingOf(raw.after) });
   }
   return { kind: "ok", value: out };
+}
+
+/** Asks for the model judge of the checks of `to` and `from` without a verdict (ADR 0191): "queued", or "none" when every check has one. */
+export async function judgeVersion(workflow: string, from: string, to: string, csrf: string, fetcher: Fetch = fetch): Promise<Result<"queued" | "none">> {
+  if (!NAME.test(workflow) || !VERSION.test(from) || !VERSION.test(to)) {
+    return { kind: "refused", status: 404, code: "" };
+  }
+  const answer = await postJson(`${API}/workflows/${workflow}/versions/${to}/judgements?against=${encodeURIComponent(from)}`, {}, csrf, undefined, fetcher);
+  return answer.status === 201 ? { kind: "ok", value: answer.body.judging ? "queued" : "none" } : refused(answer);
 }
 
 /** The number a restore of ``version`` now would create (FL-06). */

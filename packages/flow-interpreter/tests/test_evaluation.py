@@ -104,3 +104,49 @@ def test_the_cases_are_read_from_the_definition_and_checked() -> None:
         data["spec"]["ui"] = {"evaluations": broken}
         with pytest.raises(evaluation.EvaluationFormatError):
             evaluation.cases_of(data)
+
+
+JUDGED: list[dict[str, Any]] = [
+    {
+        "name": "polite",
+        "input": {"sum": 120},
+        "results": {"mail": {"output": {"notification": 1}}},
+        "checks": [
+            {"kind": "judged", "target": "steps.ok", "criterion": "approves", "model": "m"},
+            {"kind": "judged", "target": "steps.no", "criterion": "refuses", "model": "m"},
+        ],
+    }
+]
+
+
+def test_a_judged_check_waits_for_its_verdict_and_then_counts(interp: Interpreter) -> None:
+    (waiting,) = evaluation.run(interp, _version(500), JUDGED)
+    approves, refuses = waiting.checks
+    # A step the run does not reach fails without a judge.
+    assert (refuses.passed, refuses.reason) == (False, "steps.no was not reached")
+    assert (approves.passed, approves.reason) == (None, "not judged yet")
+    assert approves.report()["pending"] is True
+    (item,) = evaluation.pending([waiting], [waiting])
+    assert item == {
+        "key": evaluation.judged_key("m", "approves", {"approved": True}),
+        "model": "m",
+        "criterion": "approves",
+        "value": {"approved": True},
+    }
+    (met,) = evaluation.run(interp, _version(500), JUDGED, {item["key"]: True})
+    assert met.checks[0].passed is True
+    assert met.checks[0].pending is None
+    (unmet,) = evaluation.run(interp, _version(500), JUDGED, {item["key"]: False})
+    assert (unmet.checks[0].passed, unmet.checks[0].reason) == (False, "judged as not met")
+    # Another value is another judgement.
+    assert evaluation.judged_key("m", "approves", {"approved": False}) != item["key"]
+
+
+def test_a_judged_check_names_its_model_and_a_criterion() -> None:
+    def case(check: dict[str, Any]) -> dict[str, Any]:
+        return {"name": "c", "checks": [{"kind": "judged", "target": "output", **check}]}
+
+    for bad in ({"criterion": " ", "model": "m"}, {"criterion": "ok", "model": 3}):
+        with pytest.raises(evaluation.EvaluationFormatError):
+            evaluation.cases_of({"spec": {"ui": {"evaluations": [case(bad)]}}})
+    evaluation.cases_of({"spec": {"ui": {"evaluations": [case({"criterion": "ok"})]}}})

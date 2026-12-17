@@ -1910,6 +1910,36 @@
     "kind": "text"
   },
   {
+    "key": "console.versions.evalOpen",
+    "text": "(Prüfung mit Modell offen)",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalOpenCount",
+    "text": "{count} Prüfungen mit Modell sind noch nicht bewertet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudge",
+    "text": "Mit Modell prüfen lassen",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeQueued",
+    "text": "Angefordert. Sobald die Prüfungen bewertet sind, zeigt ein neuer Vergleich das Ergebnis.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeNone",
+    "text": "Alle Prüfungen mit Modell sind bereits bewertet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeRefused",
+    "text": "Die Prüfung mit Modell wurde abgelehnt: Die Modellroute ist für diesen Ablauf nicht zugelassen oder sein Budget ist aufgebraucht.",
+    "kind": "text"
+  },
+  {
     "key": "console.versions.eval.better",
     "text": "besser",
     "kind": "text"

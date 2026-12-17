@@ -1404,6 +1404,18 @@ OPERATIONS += (
         status=201,
     ),
     Op(
+        "POST",
+        "/workflows/{name}/versions/{version}/judgements",
+        "judge_version",
+        "workflows",
+        "Queue the judged checks of the evaluation cases without a verdict for a model"
+        " judge in the worker; with 'against' those of both versions (ADR 0191)",
+        action=Action.EDIT_DRAFT,
+        writes=True,
+        status=201,
+        query=("against",),
+    ),
+    Op(
         "GET",
         "/releases/{release_id}/evaluation",
         "release_evaluation",
@@ -3101,6 +3113,18 @@ class FlowApi(NotificationApi, DeadLettersApi):
         release = await self._visible_release(call, Action.EDIT_DRAFT)
         args = {"release": release["id"], "actor": self._actor(call)}
         return 201, await self.control.send("evaluate_release", args, call.command)
+
+    async def judge_version(self, call: Call) -> tuple[int, Any]:
+        _body, version, items = await authoring.evaluated(self, call)
+        for folder in {h["folder"] for h in await self.deployments.history(version["workflow"])}:
+            call.guard.visible(Action.EDIT_DRAFT, self._wf(folder, version["workflow"]))
+        args = {
+            "workflow": version["workflow"],
+            "definition_digest": version["definition_digest"],
+            "items": items,
+            "actor": self._actor(call),
+        }
+        return 201, await self.control.send("judge_version", args, call.command)
 
     async def release_evaluation(self, call: Call) -> tuple[int, Any]:
         release = await self._visible_release(call, Action.VIEW_WORKFLOW)

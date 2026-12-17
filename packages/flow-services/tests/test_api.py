@@ -129,6 +129,7 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "submit_release",
         "decide_release",
         "evaluate_release",
+        "judge_version",
         "activate_release",
         "create_designation",
         "revoke_designation",
@@ -749,6 +750,28 @@ async def _remove_template(r: ApiRig) -> Any:
     )
     assert saved.status_code == 201, saved.text  # noqa: PLR2004
     return f"/start/templates/{saved.json()['own_template']}", {}, lambda: _templates(r)
+
+
+async def _judge(r: ApiRig) -> Any:
+    # ADR 0191: a judged check without a verdict is queued once.
+    control = r.api.control
+    assert isinstance(control, LocalControl)
+    control.llm.routes = policy_from(
+        {"models": [{"alias": "m", "location": "local", "max_class": "professional_secret"}]}
+    )
+    await r.apply(
+        HELLO.replace(
+            "  steps:\n",
+            "  ui:\n    evaluations:\n      - name: c\n        checks:\n"
+            "          - {kind: judged, target: steps.note, criterion: ok, model: m}\n"
+            "  steps:\n    - {id: note, type: set@1, values: {n: 1}}\n",
+        )
+    )
+
+    async def effect() -> Any:
+        return await r.env.val("SELECT count(*) FROM flow_api.llm_evaluations")
+
+    return "/workflows/hello/versions/1.0/judgements", {}, effect
 
 
 async def _restore(r: ApiRig) -> Any:
@@ -1413,6 +1436,7 @@ SETUPS: dict[str, Setup] = {
     "activate_release": _activate_release,
     "decide_release": _decide,
     "evaluate_release": _evaluate,
+    "judge_version": _judge,
     "create_designation": _designate,
     "revoke_designation": _undesignate,
     "create_folder": _folder,

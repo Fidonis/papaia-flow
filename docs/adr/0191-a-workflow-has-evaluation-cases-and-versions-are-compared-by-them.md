@@ -32,9 +32,10 @@ versions on it.
    expectation.
 2. **Four kinds of checks** on the output of the run or of a step: `exact`
    (equal), `contains` (text or list contains), `schema` (JSON Schema), and
-   `judged` (a model route grades the answer against a written criterion
-   and gives pass or fail with a reason). `judged` needs a model route the
-   workflow may use and counts against its budget (ADR 0083).
+   `judged` (the model route `model` grades the value against a written
+   criterion and gives met or not met). `judged` needs a model route the
+   workflow's data class may use and counts against its period budget
+   (ADR 0084).
 3. **Running.** Cases run as regression replays (ADR 0093): no system is
    called, every planned step takes its scripted result, model steps too.
    `GET /workflows/{name}/versions/{version}/evaluation?against=<v>` runs
@@ -56,9 +57,23 @@ replayed with the `env.*` values pinned in its own lock file, as its runs
 read them. `FLOW_EVALUATION_GATE=on` on flow-control and flow-api refuses
 a release in which a case fails that passed on the active version
 (`FLOW-REL-EVALUATION-WORSE`); every path into an environment prepares the
-release and so meets the gate. Not built yet: `judged`
-runs in the worker as a test set of ADR 0083 does; until then it is
-reported as not run and counts neither way, also for the gate.
+release and so meets the gate.
+
+`judged` runs in the worker as a test set of ADR 0083 does.
+`POST /workflows/{name}/versions/{version}/judgements?against=<v>` replays
+both versions in flow-api and hands the judged checks without a verdict to
+flow-control, which queues them as a test-set run of their own: one case
+per check, the route the check names, a fixed prompt with criterion and
+value as input, the answer schema `{met, reason}` and the expectation
+`met: true`. flow-control refuses a route the workflow's data class may not
+use, and a request when the period budget is used up
+(`FLOW-API-JUDGE-REFUSED`). The worker reports met or not met and the
+tokens; the model's reason stays in the worker (F2, SE-61). A verdict is
+kept by the digest of route, criterion and value, so the same value is
+judged once whichever case or version asks; the tokens of a judgement count
+against the period budget of the workflow. A check without a verdict, one
+whose call failed and one answered by the stand-in are not run and count
+neither way, also for the gate.
 
 ## Consequences
 
