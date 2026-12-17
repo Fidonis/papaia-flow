@@ -432,3 +432,25 @@ describe("links to the run list", () => {
     expect(all.getAttribute("href")).toBe("/runs");
   });
 });
+
+describe("opening a run by its number", () => {
+  it("goes to the run view of a number, also with a leading #", async () => {
+    const { go } = page("", ok());
+    await screen.findByRole("table");
+    const field = screen.getByRole("textbox", { name: "Laufnummer" });
+    fireEvent.change(field, { target: { value: " #4711 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Öffnen" }));
+    expect(go).toHaveBeenCalledWith("/runs/4711");
+  });
+
+  it("says what a number is and goes nowhere for anything else", async () => {
+    const { go } = page("", ok());
+    await screen.findByRole("table");
+    const field = screen.getByRole("textbox", { name: "Laufnummer" });
+    fireEvent.change(field, { target: { value: "../admin" } });
+    fireEvent.click(screen.getByRole("button", { name: "Öffnen" }));
+    expect(go).not.toHaveBeenCalled();
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(/zum Beispiel 4711/)).toBeTruthy();
+  });
+});

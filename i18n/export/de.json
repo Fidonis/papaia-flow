@@ -2690,6 +2690,26 @@
     "kind": "text"
   },
   {
+    "key": "console.runs.jump",
+    "text": "Lauf nach Nummer öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpLabel",
+    "text": "Laufnummer",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpOpen",
+    "text": "Öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpInvalid",
+    "text": "Geben Sie die Nummer eines Laufs ein, zum Beispiel 4711.",
+    "kind": "text"
+  },
+  {
     "key": "console.runs.note",
     "text": "Notiz",
     "kind": "text"

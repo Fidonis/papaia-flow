@@ -2690,6 +2690,26 @@
     "kind": "text"
   },
   {
+    "key": "console.runs.jump",
+    "text": "Open a run by its number",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpLabel",
+    "text": "Run number",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpOpen",
+    "text": "Open",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpInvalid",
+    "text": "Enter the number of a run, for example 4711.",
+    "kind": "text"
+  },
+  {
     "key": "console.runs.note",
     "text": "Note",
     "kind": "text"

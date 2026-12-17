@@ -85,6 +85,9 @@ export function RunsPage({
   const [workflows, setWorkflows] = useState<readonly WorkflowChoice[]>([]);
   const [shown, setShown] = useState<Shown | Exclude<RunListAnswer, { kind: "ok" }> | undefined>(undefined);
   const [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
+  // A technician often knows the number of the run from a message or a log.
+  const [jump, setJump] = useState("");
+  const [jumpInvalid, setJumpInvalid] = useState(false);
 
   const load = useCallback(() => {
     setShown(undefined);
@@ -132,6 +135,44 @@ export function RunsPage({
 
   return (
     <div>
+      <form
+        className="flow-run-jump"
+        aria-label={text(lang, "runs.jump")}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          const number = jump.trim().replace(/^#/, "");
+          if (/^[1-9]\d{0,17}$/.test(number)) {
+            go(`/runs/${number}`);
+          } else {
+            setJumpInvalid(true);
+          }
+        }}
+      >
+        <div className={classes.field}>
+          <label htmlFor="runs-jump">{text(lang, "runs.jumpLabel")}</label>
+          <input
+            id="runs-jump"
+            inputMode="numeric"
+            autoComplete="off"
+            value={jump}
+            aria-invalid={jumpInvalid || undefined}
+            aria-describedby={jumpInvalid ? "runs-jump-problem" : undefined}
+            onChange={(e) => {
+              setJump(e.target.value);
+              setJumpInvalid(false);
+            }}
+          />
+          {jumpInvalid && (
+            <p id="runs-jump-problem" className="flow-hint">
+              {text(lang, "runs.jumpInvalid")}
+            </p>
+          )}
+        </div>
+        <button type="submit" className={classes.btn} data-pk-variant="secondary">
+          {text(lang, "runs.jumpOpen")}
+        </button>
+      </form>
       <form role="search" aria-label={text(lang, "runs.filters")} noValidate onSubmit={submit}>
         {range && (
           <Alert tone="error">
@@ -171,7 +212,7 @@ export function RunsPage({
               value={draft.note}
               onChange={(e) => setDraft({ ...draft, note: e.target.value })}
             />
-            <p id="runs-note-help">{text(lang, "runs.noteHelp")}</p>
+            <p id="runs-note-help" className="flow-hint">{text(lang, "runs.noteHelp")}</p>
           </div>
           <div className={classes.field}>
             <label htmlFor="runs-from">{text(lang, "runs.from")}</label>

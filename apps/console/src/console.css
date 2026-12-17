@@ -213,3 +213,25 @@
   white-space: pre;
   resize: vertical;
 }
+
+/* A hint under a field: smaller and quieter than the field's own text. */
+.flow-hint {
+  margin: var(--pk-space-1) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--pk-color-text-muted);
+}
+
+/* Opening a run by its number, above the filters of the run list. */
+.flow-run-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--pk-space-2);
+  margin-block-end: var(--pk-space-4);
+}
+.flow-run-jump .pk-field,
+.flow-run-jump > div {
+  margin: 0;
+  max-width: 14rem;
+}
