@@ -762,6 +762,49 @@
    "type": "transform@1"
   },
   {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "input": {
+      "x-description": {
+       "de": "Die Liste, auf die die Schritte unten angewendet werden.",
+       "en": "The list the operations below work on."
+      },
+      "x-title": {
+       "de": "Liste",
+       "en": "List"
+      },
+      "x-widget": "reference"
+     },
+     "ops": {
+      "type": "array",
+      "x-description": {
+       "de": "Der Reihe nach: filter, sort, limit, dedupe, group, split, pick, join, compare. In einem Ausdruck ist item das Element, um das es gerade geht.",
+       "en": "In order: filter, sort, limit, dedupe, group, split, pick, join, compare. In an expression, item is the element at hand."
+      },
+      "x-title": {
+       "de": "Arbeitsschritte",
+       "en": "Operations"
+      },
+      "x-widget": "json"
+     }
+    },
+    "required": [
+     "input",
+     "ops"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Listen bearbeiten",
+    "en": "Work on lists"
+   },
+   "type": "data@1"
+  },
+  {
    "group": "action",
    "input_schema": {
     "properties": {

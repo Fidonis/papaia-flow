@@ -3,7 +3,7 @@
 A run is planned step by step. Each time the planned steps are done, the
 definition is walked again from the start over the recorded steps (replay):
 control steps (``switch``, ``for``, ``repeat``, ``parallel``, ``try``,
-``block``, ``set``, ``transform``, ``validate``, ``end``) are evaluated inline,
+``block``, ``set``, ``transform``, ``data``, ``validate``, ``end``) are evaluated inline,
 recorded effect and wait steps contribute their output, and the first effect
 or wait step that has no record yet is returned as the next step. The walk is
 deterministic: ``now`` is the start time of the run, and every expression sees
@@ -45,6 +45,8 @@ from papaia_flow_engine.interface import (
 from papaia_flow_engine.retry import DEFAULT_ATTEMPTS
 from papaia_flow_engine.run_identity import EVENT_NO_SA, RunIdentity, RunIdentityError, for_run
 from papaia_flow_interpreter.calendar import is_business
+from papaia_flow_interpreter.dataops import DataError
+from papaia_flow_interpreter.dataops import apply as apply_data
 from papaia_flow_interpreter.evaluator import Evaluator, ExpressionFailedError
 
 
@@ -79,7 +81,19 @@ BATCH_FRAME_MAX = 64 * 1024
 # Detail of a row error kept in the error list.
 ROW_ERROR_DETAIL_MAX = 500
 CONTROL = frozenset(
-    {"switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "validate", "end"}
+    {
+        "switch",
+        "for",
+        "repeat",
+        "parallel",
+        "try",
+        "block",
+        "set",
+        "transform",
+        "data",
+        "validate",
+        "end",
+    }
 )
 WAITS = frozenset({"wait", "wait_signal", "approval"})
 # Outcomes of the review task of a rejected checked pass (ADR 0094).
@@ -653,6 +667,9 @@ class Interpreter:
             output = self._kept(scope, path, "output", lambda: self._render(step["output"], scope))
             scope.steps[sid] = {"output": output}
             scope.local = local
+        elif kind == "data":
+            output = self._kept(scope, path, "output", lambda: self._data(step, scope, path))
+            scope.steps[sid] = {"output": output}
         elif kind == "validate":
             self._validate(step, scope, path)
         elif kind == "subflow":
@@ -669,6 +686,35 @@ class Interpreter:
             raise _End("succeeded", {"outcome": outcome})
         else:
             self._effect(step, scope, path, stop_at)
+
+    def _data(self, step: dict[str, Any], scope: _Scope, path: str) -> Any:
+        """The operations of a ``data`` step (ADR 0186) on its input. An
+        expression of an operation sees the element at hand as ``item``; the
+        ``item`` of an enclosing loop comes back afterwards."""
+        outer = scope.item
+
+        def key(expr: str, element: Any) -> Any:
+            scope.item = element
+            try:
+                return self._value(expr, scope)
+            finally:
+                scope.item = outer
+
+        try:
+            return apply_data(
+                self._value(step["input"], scope),
+                step["ops"],
+                key,
+                lambda value: self._value(value, scope),
+            )
+        except DataError as failure:
+            raise PlanFailure(
+                path,
+                {
+                    "class": "invalid_input",
+                    "detail": f"operation {failure.index}: {failure.detail}",
+                },
+            ) from failure
 
     def _repeat(self, step: dict[str, Any], scope: _Scope, path: str, stop_at: str | None) -> None:
         """Rounds of ``repeat`` (FA-32). A round reads the steps of the body

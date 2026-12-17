@@ -36,7 +36,7 @@ function workflow(triggers: unknown[], steps: unknown[]): Definition {
 describe("a form for every block of the catalogue (FLO-05-A1)", () => {
   it("reads every entry: built-in, shipped and both links", () => {
     expect(ENTRIES).toHaveLength(catalogue.entries.length);
-    expect(ENTRIES.filter((e) => e.origin === "builtin")).toHaveLength(30);
+    expect(ENTRIES.filter((e) => e.origin === "builtin")).toHaveLength(31);
     expect(ENTRIES.filter((e) => e.origin === "link").map((e) => e.link).sort()).toEqual(["paperless", "paperless", "paperless", "paperless", "qdrant", "qdrant"]);
     for (const entry of ENTRIES) {
       expect(entry.schema, entry.type).toBeDefined();

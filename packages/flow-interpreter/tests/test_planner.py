@@ -1151,3 +1151,81 @@ def test_an_end_that_fails_names_why_in_its_message(interp: Interpreter) -> None
 def test_an_end_without_a_message_keeps_its_output(interp: Interpreter) -> None:
     r = Replay(interp, definition("- {id: stop, type: end@1, outcome: failed}"))
     assert r.end().output == {"step": "stop", "outcome": "failed"}
+
+
+def test_data_works_on_a_list_and_keeps_the_loop_item(interp: Interpreter) -> None:
+    text = definition("""
+        - id: each
+          type: for@1
+          items: "${trigger.data.teams}"
+          steps:
+            - id: open
+              type: data@1
+              input: "${trigger.data.tasks}"
+              ops:
+                - filter: "${item.team == 'a' && item.open}"
+                - sort: {by: "${item.due}", order: desc}
+                - pick: [id]
+            - id: send
+              type: erp/put@1
+              connection: erp-main
+              input: {team: "${item}", ids: "${steps.open.output}"}
+        """)
+    tasks = [
+        {"id": 1, "team": "a", "open": True, "due": 3},
+        {"id": 2, "team": "b", "open": True, "due": 9},
+        {"id": 3, "team": "a", "open": False, "due": 5},
+        {"id": 4, "team": "a", "open": True, "due": 7},
+    ]
+    r = Replay(interp, text, {"data": {"teams": ["x"], "tasks": tasks}})
+    assert r.step().config["input"] == {"team": "x", "ids": [{"id": 4}, {"id": 1}]}
+
+
+def test_data_joins_and_compares(interp: Interpreter) -> None:
+    text = definition("""
+        - id: pairs
+          type: data@1
+          input: "${trigger.data.orders}"
+          ops:
+            - join:
+                with: "${trigger.data.people}"
+                left: "${item.who}"
+                right: "${item.id}"
+                mode: left
+        - id: diff
+          type: data@1
+          input: "${trigger.data.orders}"
+          ops:
+            - compare: {with: "${trigger.data.now}", by: "${item.id}"}
+        - id: send
+          type: erp/put@1
+          connection: erp-main
+          input: {pairs: "${steps.pairs.output}", diff: "${steps.diff.output}"}
+        """)
+    orders = [{"id": 1, "who": "p1"}, {"id": 2, "who": "p9"}]
+    people = [{"id": "p1", "name": "Ada"}]
+    now = [{"id": 1, "who": "p2"}, {"id": 3, "who": "p1"}]
+    data = {"orders": orders, "people": people, "now": now}
+    sent = Replay(interp, text, {"data": data}).step().config["input"]
+    assert sent["pairs"] == [
+        {"left": orders[0], "right": people[0]},
+        {"left": orders[1], "right": None},
+    ]
+    assert sent["diff"] == {
+        "added": [now[1]],
+        "removed": [orders[1]],
+        "changed": [{"before": orders[0], "after": now[0]}],
+        "same": [],
+    }
+
+
+def test_data_fails_on_input_that_is_no_list(interp: Interpreter) -> None:
+    text = definition("""
+        - id: shape
+          type: data@1
+          input: "${trigger.data}"
+          ops: [{limit: 2}]
+        - {id: send, type: erp/put@1, connection: erp-main}
+        """)
+    end = Replay(interp, text, {"data": {"a": 1}}).end()
+    assert (end.outcome, end.output["error"]["class"]) == ("failed", "invalid_input")

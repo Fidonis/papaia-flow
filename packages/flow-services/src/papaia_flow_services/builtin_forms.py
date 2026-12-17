@@ -389,6 +389,33 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
         },
         ("output",),
     ),
+    "data": _form(
+        {
+            "input": _widget(
+                "reference",
+                (
+                    "Liste",
+                    "List",
+                    "Die Liste, auf die die Schritte unten angewendet werden.",
+                    "The list the operations below work on.",
+                ),
+                "",
+            ),
+            "ops": _widget(
+                "json",
+                (
+                    "Arbeitsschritte",
+                    "Operations",
+                    "Der Reihe nach: filter, sort, limit, dedupe, group, split, pick, join,"
+                    " compare. In einem Ausdruck ist item das Element, um das es gerade geht.",
+                    "In order: filter, sort, limit, dedupe, group, split, pick, join, compare."
+                    " In an expression, item is the element at hand.",
+                ),
+                "array",
+            ),
+        },
+        ("input", "ops"),
+    ),
     "mcp": _form(
         {
             "server": _text(

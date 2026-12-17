@@ -117,6 +117,22 @@ def test_nested_references() -> None:
     assert validate_text(with_steps(steps)).ok
 
 
+def test_item_in_the_operations_of_data_but_not_in_its_input_or_with() -> None:
+    ok = (
+        "    - {id: a, type: set@1, values: {list: [1]}}\n"
+        '    - id: d\n      type: data@1\n      input: "${steps.a.output.list}"\n'
+        "      ops:\n"
+        '        - filter: "${item > 0}"\n'
+        '        - join: {with: "${steps.a.output.list}", left: "${item}", right: "${item}"}\n'
+    )
+    assert validate_text(with_steps(ok)).ok
+    for bad in (
+        ok.replace('input: "${steps.a.output.list}"', 'input: "${item}"'),
+        ok.replace('with: "${steps.a.output.list}"', 'with: "${item}"'),
+    ):
+        assert "FLOW-EXPR-ITEM-OUTSIDE" in _codes(with_steps(bad))
+
+
 def test_container_cannot_read_its_own_children_in_its_header() -> None:
     steps = (
         "    - id: loop\n      type: repeat@1\n      max: 3\n"

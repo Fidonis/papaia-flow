@@ -11,7 +11,7 @@ const KEY = "test_output";
 // Built-in kinds the planner runs inline, within the decision before: a trial
 // run never answers them one by one, so they neither stop it nor take test
 // data (planner.py, `_step`).
-const INLINE = new Set(["switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "validate", "subflow", "batch", "end"]);
+const INLINE = new Set(["switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "validate", "subflow", "batch", "end"]);
 // Waits are answered by the trial run itself (the approval as chosen, a timer
 // at once); test data does not apply to them.
 const WAITS = new Set(["wait", "wait_signal", "approval"]);

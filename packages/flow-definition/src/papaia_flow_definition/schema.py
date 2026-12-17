@@ -8,8 +8,9 @@ Design rules:
 
 * block-structured control flow only (AR-11): nested step lists, no jump target;
 * every type name carries a major version ``@<n>`` (AR-27);
-* built-in catalogue of at most 30 types (FA-05); everything that touches a
-  foreign system is a provider action ``<provider>/<action>@<n>`` or ``mcp@1``;
+* built-in types touch no foreign system (ADR 0186 lifted the bound of 30
+  of FA-05); everything that does is a provider action
+  ``<provider>/<action>@<n>`` or ``mcp@1``;
 * unknown fields are rejected (``unevaluatedProperties: false``).
 """
 
@@ -122,6 +123,7 @@ CONTROL_TYPES = (
     "end",
     "set",
     "transform",
+    "data",
 )
 EFFECT_TYPES = (
     "mcp",
@@ -191,6 +193,8 @@ LLM_TEST_CASES_MAX = 50  # cases of one test set (ADR 0083)
 LLM_BUDGET_PERIODS = ("day", "month")
 BATCH_SIZE_MAX = 5000  # GW-16
 BATCH_PARALLEL_MAX = 32  # GW-16
+DATA_OPS_MAX = 20  # operations of one data step (ADR 0186)
+DATA_ITEMS_MAX = 10_000  # elements of a list a data step reads (ADR 0186)
 
 
 def _str(**extra: Any) -> dict[str, Any]:
@@ -232,6 +236,54 @@ _EXPR_OR_VALUE: dict[str, Any] = {}
 # A value given by one expression (AR-46: a lone ``${…}`` keeps its type).
 _EXPR = _str(pattern=r"^\$\{.*\}$")
 _STEPS = {"$ref": "#/$defs/steps"}
+_DATA_KEY = _str(minLength=1, maxLength=1000)
+_DATA_OPS: list[dict[str, Any]] = [
+    _obj({"filter": _str(minLength=1, maxLength=1000)}, ("filter",)),
+    _obj(
+        {"sort": _obj({"by": _DATA_KEY, "order": {"enum": ["asc", "desc"]}}, ("by",))},
+        ("sort",),
+    ),
+    _obj({"limit": {"type": "integer", "minimum": 1, "maximum": DATA_ITEMS_MAX}}, ("limit",)),
+    _obj({"dedupe": _obj({"by": _DATA_KEY})}, ("dedupe",)),
+    _obj({"group": _obj({"by": _DATA_KEY}, ("by",))}, ("group",)),
+    _obj(
+        {
+            "split": _obj(
+                {"size": {"type": "integer", "minimum": 1, "maximum": DATA_ITEMS_MAX}}, ("size",)
+            )
+        },
+        ("split",),
+    ),
+    _obj(
+        {
+            "pick": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": True,
+                "items": _str(minLength=1, maxLength=100),
+            }
+        },
+        ("pick",),
+    ),
+    _obj(
+        {
+            "join": _obj(
+                {
+                    "with": _EXPR_OR_VALUE,
+                    "left": _DATA_KEY,
+                    "right": _DATA_KEY,
+                    "mode": {"enum": ["inner", "left"]},
+                },
+                ("with", "left", "right"),
+            )
+        },
+        ("join",),
+    ),
+    _obj(
+        {"compare": _obj({"with": _EXPR_OR_VALUE, "by": _DATA_KEY}, ("with", "by"))}, ("compare",)
+    ),
+]
 _UI = {"type": "object"}
 # Test set of an ``llm`` step (ADR 0083): literal cases checked against the
 # answer of the pinned model route before a release can be approved.
@@ -427,6 +479,21 @@ def _step_specific() -> dict[str, dict[str, Any]]:
         "set": _obj({"values": _ANY_OBJECT}, ("values",), closed=False),
         "transform": _obj(
             {"input": _EXPR_OR_VALUE, "output": _EXPR_OR_VALUE}, ("output",), closed=False
+        ),
+        # Bounded operations on lists (ADR 0186), applied in order. Inside an
+        # operation ``item`` is the element at hand; ``with`` reads no element.
+        "data": _obj(
+            {
+                "input": _EXPR_OR_VALUE,
+                "ops": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": DATA_OPS_MAX,
+                    "items": {"oneOf": _DATA_OPS},
+                },
+            },
+            ("input", "ops"),
+            closed=False,
         ),
         "mcp": _obj(
             {
