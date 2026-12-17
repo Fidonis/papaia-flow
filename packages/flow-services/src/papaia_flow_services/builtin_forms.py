@@ -39,6 +39,7 @@ from papaia_flow_definition.schema import (
     IDENTITY_MODES,
     LLM_MAX_TOKENS,
     MAX_REPEAT,
+    TOOL_ROUNDS_MAX,
 )
 
 # Where the settings of a built-in block live: on the step itself.
@@ -480,6 +481,81 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
             ),
         },
         ("model",),
+    ),
+    "llm.tools": _form(
+        {
+            "model": _text(
+                (
+                    "Modell",
+                    "Model",
+                    "Name des Sprachmodells aus der Liste der Installation.",
+                    "Name of the language model from the list of the installation.",
+                ),
+                maxLength=200,
+            ),
+            "prompt": _text(
+                (
+                    "Auftrag",
+                    "Instruction",
+                    "Was das Modell mit den Werkzeugen erledigen soll.",
+                    "What the model is to do with the tools.",
+                ),
+                maxLength=20000,
+            ),
+            "system": _text(
+                (
+                    "Rahmen",
+                    "Frame",
+                    "Feste Vorgaben für jede Runde des Modells.",
+                    "Fixed rules for every round of the model.",
+                ),
+                maxLength=20000,
+            ),
+            "max_rounds": _int(
+                (
+                    "Runden",
+                    "Rounds",
+                    "Höchstzahl der Runden; danach scheitert der Schritt mit dem Verlauf.",
+                    "Largest number of rounds; after it the step fails with the transcript.",
+                ),
+                1,
+                TOOL_ROUNDS_MAX,
+            ),
+            "max_tokens": _int(
+                (
+                    "Länge einer Antwort",
+                    "Length of an answer",
+                    "Höchstzahl der Wortteile je Runde.",
+                    "Largest number of tokens per round.",
+                ),
+                1,
+                LLM_MAX_TOKENS,
+            ),
+            "tools": _widget(
+                "json",
+                (
+                    "Werkzeuge",
+                    "Tools",
+                    "Die feste Liste: je Werkzeug Name, Typ, Wirkung, feste Felder und die"
+                    " Form der Argumente. Das Modell wählt nur daraus.",
+                    "The fixed list: per tool name, type, effect, fixed fields and the shape"
+                    " of the arguments. The model chooses only from it.",
+                ),
+                "array",
+            ),
+            "assignees": _widget(
+                "principals",
+                (
+                    "Wer Schreibendes freigibt",
+                    "Who approves writing calls",
+                    "Ein Werkzeug, das schreibt oder sendet, wird erst nach dieser Freigabe"
+                    " aufgerufen.",
+                    "A tool that writes or sends is called only after this approval.",
+                ),
+                "object",
+            ),
+        },
+        ("model", "prompt", "tools"),
     ),
     "approval": _form(
         {

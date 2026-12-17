@@ -1,7 +1,7 @@
 ---
 adr: 0192
 title: A model step with tools chooses only from a fixed list
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -49,6 +49,23 @@ any tool would break that rule.
 6. **Output.** The final answer (text or data by `output_schema`), the list
    of tool calls with the size of their results, and usage. The transcript is
    run payload and follows its view rules and retention.
+
+## State of the build
+
+Built: the step type with its form and catalogue entry; the walk plans each
+round as `<id>[r]/model` and each call as `<id>[r]/call[i]`, with an
+approval `<id>[r]/call[i]/approve` before a tool whose effect is `write`,
+`send` or `delete` (or none). Every call is checked against the list
+first: a tool not on it, arguments that are not an object, name a fixed
+field or do not fit `input_schema`, and more than five calls in a round are
+refused and never made; the model reads why in the next round. Arguments
+are data and are never rendered as expressions. The gateway sends tools
+only for a round of this step, never for `llm@1`. A breach of `max_rounds`
+ends with `tools_limit` and the transcript.
+
+Open: the full run in the worker and flow-control against a real gateway,
+the switch of an installation that forbids writing tools, a total token
+budget over all rounds, and a view of the transcript in the run page.
 
 ## Consequences
 

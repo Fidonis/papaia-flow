@@ -45,6 +45,7 @@ from papaia_flow_engine.interface import (
 )
 from papaia_flow_engine.retry import DEFAULT_ATTEMPTS
 from papaia_flow_engine.run_identity import EVENT_NO_SA, RunIdentity, RunIdentityError, for_run
+from papaia_flow_interpreter import tool_rounds
 from papaia_flow_interpreter.calendar import is_business
 from papaia_flow_interpreter.dataops import DataError
 from papaia_flow_interpreter.dataops import apply as apply_data
@@ -94,6 +95,7 @@ CONTROL = frozenset(
         "data",
         "validate",
         "end",
+        "llm.tools",
     }
 )
 WAITS = frozenset({"wait", "wait_signal", "approval"})
@@ -119,7 +121,7 @@ COMMON = frozenset(
     }
 )
 # AR-13: without a declared idempotency key only reads are repeatable.
-SAFE = frozenset({"llm", "artifact.get", "state.get"})
+SAFE = frozenset({"llm", "llm.tools", "artifact.get", "state.get"})
 DEFAULT_STEP_TIMEOUT_S = 300.0  # GW-21
 
 _DURATION = re.compile(r"^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$")
@@ -697,6 +699,8 @@ class Interpreter:
         elif kind == "data":
             output = self._kept(scope, path, "output", lambda: self._data(step, scope, path))
             scope.steps[sid] = {"output": output}
+        elif kind == "llm.tools":
+            self._llm_tools(step, scope, path)
         elif kind == "validate":
             self._validate(step, scope, path)
         elif kind == "subflow":
@@ -742,6 +746,110 @@ class Interpreter:
                     "detail": f"operation {failure.index}: {failure.detail}",
                 },
             ) from failure
+
+    def _llm_tools(self, step: dict[str, Any], scope: _Scope, path: str) -> None:
+        """Rounds of a model with a fixed list of tools (ADR 0192). A round
+        is the model call ``<path>[r]/model``; each call it asks for is
+        checked against the list (:mod:`tool_rounds`) and made as a step of
+        its own, ``<path>[r]/call[i]``, with an approval before it,
+        ``<path>[r]/call[i]/approve``, when the tool writes or sends. What
+        the model asked for is data: it is never rendered as an expression.
+        The step ends when a round asks for no tool; past ``max_rounds``
+        it fails with ``tools_limit`` and the transcript."""
+        sid = step["id"]
+        rounds = int(step.get("max_rounds", 5))
+        transcript: list[dict[str, Any]] = []
+        for r in range(rounds):
+            model_path = f"{path}[{r}]/model"
+            record = scope.records.get(model_path)
+            if record is None:
+                raise _Next(self._tools_round(step, scope, model_path, transcript))
+            if record.status != "succeeded":
+                scope.steps[sid] = {"output": None, "error": record.error}
+                if step.get("on_error") == "continue":
+                    return
+                raise PlanFailure(path, record.error)
+            answer = record.output if isinstance(record.output, dict) else {}
+            calls = tool_rounds.calls_of(answer)
+            if not calls:
+                scope.steps[sid] = {
+                    "output": {
+                        "text": answer.get("text"),
+                        "data": answer.get("data"),
+                        "rounds": r + 1,
+                        "transcript": transcript,
+                    }
+                }
+                return
+            made = [self._tool_call(step, scope, f"{path}[{r}]", i, c) for i, c in enumerate(calls)]
+            transcript.append({"text": answer.get("text"), "calls": made})
+        raise PlanFailure(
+            path,
+            {"class": "tools_limit", "detail": {"max_rounds": rounds, "transcript": transcript}},
+        )
+
+    def _tools_round(
+        self, step: dict[str, Any], scope: _Scope, path: str, transcript: list[dict[str, Any]]
+    ) -> StepPlan:
+        own: dict[str, Any] = {
+            k: step[k] for k in ("model", "system", "prompt", "max_tokens") if k in step
+        }
+        plan = self.plan_step({"id": "model", "type": step["type"], **own}, scope, path)
+        config = {
+            **plan.config,
+            "tools": tool_rounds.offered(step["tools"]),
+            "transcript": transcript,
+        }
+        return dataclasses.replace(plan, config=config)
+
+    def _tool_call(
+        self, step: dict[str, Any], scope: _Scope, prefix: str, index: int, call: Any
+    ) -> dict[str, Any]:
+        """One call a round asked for: refused, approved and made, or made."""
+        entry: dict[str, Any] = {"id": call.ident, "name": call.name, "arguments": call.arguments}
+        tool, refusal = tool_rounds.check(step["tools"], call, index)
+        if tool is None:
+            entry["refused"] = refusal
+            return entry
+        base = f"{prefix}/call[{index}]"
+        if tool_rounds.writes(tool):
+            if "assignees" not in step:
+                raise PlanFailure(
+                    base, {"class": "invalid_input", "detail": "a tool that writes needs assignees"}
+                )
+            decided = scope.records.get(base + "/approve")
+            if decided is None:
+                ask = {
+                    "id": "approve",
+                    "type": "approval@1",
+                    "assignees": step["assignees"],
+                    "outcomes": ["approve", "reject"],
+                }
+                plan = self.plan_step(ask, scope, base + "/approve")
+                shown = {"tool": tool["name"], "arguments": call.arguments}
+                form = {"schema": {"type": "object"}, "initial": shown}
+                # A rejection or a lapsed approval only means: not called.
+                raise _Next(
+                    dataclasses.replace(
+                        plan, config={**plan.config, "form": form}, on_failure="continue"
+                    )
+                )
+            output = decided.output if isinstance(decided.output, dict) else {}
+            if decided.status != "succeeded" or output.get("decision") != "approve":
+                entry["refused"] = "not approved"
+                return entry
+        record = scope.records.get(base)
+        if record is None:
+            fixed = dict(tool.get("with") or {})
+            plan = self.plan_step({"id": tool["name"], "type": tool["type"], **fixed}, scope, base)
+            # The arguments go in as the model gave them, never rendered.
+            config = {**plan.config, "input": call.arguments}
+            raise _Next(dataclasses.replace(plan, config=config, on_failure="continue"))
+        if record.status == "succeeded":
+            entry["result"] = record.output
+        else:
+            entry["error"] = record.error
+        return entry
 
     def _repeat(self, step: dict[str, Any], scope: _Scope, path: str, stop_at: str | None) -> None:
         """Rounds of ``repeat`` (FA-32). A round reads the steps of the body
@@ -1151,7 +1259,9 @@ class Interpreter:
             else "end",
             idempotency_key=key,
             connection=str(step["connection"]) if "connection" in step else None,
-            model=self._text(step["model"], scope) if kind == "llm" and "model" in step else None,
+            model=self._text(step["model"], scope)
+            if kind in ("llm", "llm.tools") and "model" in step
+            else None,
             **backoff,
         )
 

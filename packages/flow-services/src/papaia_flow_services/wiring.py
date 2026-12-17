@@ -16,6 +16,7 @@ adapter of the platform.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import re
 import ssl
@@ -629,7 +630,9 @@ def language_model(
     if not env.get("FLOW_LLM_GATEWAY_URL"):
         return local, None
     complete = Gateway.from_env(env, gateway).complete
-    return {**local, "llm": llm_executor(complete)}, complete
+    # A round of llm.tools@1 is the only call that sends tools (ADR 0192).
+    rounds = functools.partial(complete, tools=True)
+    return {**local, "llm": llm_executor(complete), "llm.tools": llm_executor(rounds)}, complete
 
 
 GATEWAY_CA = "FLOW_LLM_GATEWAY_CA_FILE"

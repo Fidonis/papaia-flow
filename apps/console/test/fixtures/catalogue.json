@@ -805,6 +805,113 @@
    "type": "data@1"
   },
   {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "assignees": {
+      "type": "object",
+      "x-description": {
+       "de": "Ein Werkzeug, das schreibt oder sendet, wird erst nach dieser Freigabe aufgerufen.",
+       "en": "A tool that writes or sends is called only after this approval."
+      },
+      "x-title": {
+       "de": "Wer Schreibendes freigibt",
+       "en": "Who approves writing calls"
+      },
+      "x-widget": "principals"
+     },
+     "max_rounds": {
+      "maximum": 20,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Runden; danach scheitert der Schritt mit dem Verlauf.",
+       "en": "Largest number of rounds; after it the step fails with the transcript."
+      },
+      "x-title": {
+       "de": "Runden",
+       "en": "Rounds"
+      }
+     },
+     "max_tokens": {
+      "maximum": 32768,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Wortteile je Runde.",
+       "en": "Largest number of tokens per round."
+      },
+      "x-title": {
+       "de": "Länge einer Antwort",
+       "en": "Length of an answer"
+      }
+     },
+     "model": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Name des Sprachmodells aus der Liste der Installation.",
+       "en": "Name of the language model from the list of the installation."
+      },
+      "x-title": {
+       "de": "Modell",
+       "en": "Model"
+      }
+     },
+     "prompt": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Was das Modell mit den Werkzeugen erledigen soll.",
+       "en": "What the model is to do with the tools."
+      },
+      "x-title": {
+       "de": "Auftrag",
+       "en": "Instruction"
+      }
+     },
+     "system": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Feste Vorgaben für jede Runde des Modells.",
+       "en": "Fixed rules for every round of the model."
+      },
+      "x-title": {
+       "de": "Rahmen",
+       "en": "Frame"
+      }
+     },
+     "tools": {
+      "type": "array",
+      "x-description": {
+       "de": "Die feste Liste: je Werkzeug Name, Typ, Wirkung, feste Felder und die Form der Argumente. Das Modell wählt nur daraus.",
+       "en": "The fixed list: per tool name, type, effect, fixed fields and the shape of the arguments. The model chooses only from it."
+      },
+      "x-title": {
+       "de": "Werkzeuge",
+       "en": "Tools"
+      },
+      "x-widget": "json"
+     }
+    },
+    "required": [
+     "model",
+     "prompt",
+     "tools"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Sprachmodell mit Werkzeugen",
+    "en": "Language model with tools"
+   },
+   "type": "llm.tools@1"
+  },
+  {
    "group": "action",
    "input_schema": {
     "properties": {

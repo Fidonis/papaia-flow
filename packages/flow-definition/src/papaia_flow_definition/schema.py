@@ -124,6 +124,9 @@ CONTROL_TYPES = (
     "set",
     "transform",
     "data",
+    # A model with a fixed list of tools (ADR 0192): the walk plans its
+    # rounds and every tool call as steps of their own.
+    "llm.tools",
 )
 EFFECT_TYPES = (
     "mcp",
@@ -196,6 +199,10 @@ BATCH_PARALLEL_MAX = 32  # GW-16
 NOTES_MAX = 10  # notes of a run (ADR 0187)
 NOTE_MAX_LENGTH = 200  # characters of one note; cut beyond
 DATA_OPS_MAX = 20  # operations of one data step (ADR 0186)
+TOOLS_MAX = 20  # tools of one llm.tools step (ADR 0192)
+TOOL_ROUNDS_MAX = 20  # rounds of one llm.tools step
+# A tool is an action of a provider or link, or a tool of a pinned MCP server.
+TOOL_TYPE_PATTERN = r"^([a-z][a-z0-9_]*/[a-z][a-z0-9_]*|mcp)@[1-9][0-9]*$"
 DATA_ITEMS_MAX = 10_000  # elements of a list a data step reads (ADR 0186)
 
 
@@ -495,6 +502,47 @@ def _step_specific() -> dict[str, dict[str, Any]]:
                 },
             },
             ("input", "ops"),
+            closed=False,
+        ),
+        "llm.tools": _obj(
+            {
+                "model": _str(),
+                "system": _str(),
+                "prompt": _str(),
+                "max_rounds": {"type": "integer", "minimum": 1, "maximum": TOOL_ROUNDS_MAX},
+                "max_tokens": {"type": "integer", "minimum": 1, "maximum": LLM_MAX_TOKENS},
+                # Who approves a call of a tool that writes or sends.
+                "assignees": _PRINCIPALS,
+                # Literal only: a tool, its type and its fixed fields never
+                # come from an expression, so never from a model (ADR 0159).
+                "tools": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": TOOLS_MAX,
+                    "items": _obj(
+                        {
+                            "name": _str(pattern=ID_PATTERN),
+                            "description": _str(maxLength=500, pattern=r"^[^$]*$"),
+                            "type": _str(pattern=TOOL_TYPE_PATTERN),
+                            # Absent counts as writing: an approval first.
+                            "effect": {"enum": ["read", "write", "send", "delete"]},
+                            "with": {
+                                "type": "object",
+                                "maxProperties": 10,
+                                "additionalProperties": {
+                                    "oneOf": [
+                                        _str(maxLength=500, pattern=r"^[^$]*$"),
+                                        {"type": ["number", "boolean"]},
+                                    ]
+                                },
+                            },
+                            "input_schema": _ANY_OBJECT,
+                        },
+                        ("name", "type"),
+                    ),
+                },
+            },
+            ("model", "prompt", "tools"),
             closed=False,
         ),
         "mcp": _obj(
