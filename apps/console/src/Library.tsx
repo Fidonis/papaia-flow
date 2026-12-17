@@ -358,10 +358,10 @@ function Results({ lang, listing, folder, pick, share: open, template, submit, f
                 </>
               }
               trail={
-                <>
+                <span className="flow-trail">
                   {starButton(item)}
                   {menu(item)}
-                </>
+                </span>
               }
             />
           ))}

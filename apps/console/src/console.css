@@ -12,6 +12,13 @@
   box-shadow: inset 0 -2px 0 currentColor;
 }
 
+/* Remembering and the menu of a workflow stay apart enough to tap. */
+.flow-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+}
+
 /* Tags of a workflow in the library (#63): each one filters the library. */
 .flow-tags {
   display: inline-flex;
