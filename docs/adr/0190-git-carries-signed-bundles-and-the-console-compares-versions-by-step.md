@@ -1,7 +1,7 @@
 ---
 adr: 0190
 title: Git carries signed bundles and the console compares versions by step
-status: Proposed
+status: Accepted
 date: 2026-12-17
 deciders:
   - WilhelmSebastian
@@ -32,7 +32,8 @@ text lines.
    readable definition beside it (`<name>.yaml`) for the review in Git.
 2. **The command line does it.** `flow git export <dir>` writes the bundles
    and definitions of the workflows a person may export; `flow git import
-   <dir>` sends every bundle that changed to `POST /imports`. Import creates
+   <dir>` sends every bundle of the directory to `POST /imports`, keyed by
+   its digest, so a bundle imported before has no second effect. Import creates
    drafts only and checks signature and publisher (ADR 0114); a bundle signed
    by an unknown key is refused as today. The command calls the API with the
    person's token; Flow stores no Git credentials and opens no connection to
@@ -42,9 +43,10 @@ text lines.
    differing and not imported.
 4. **Comparing versions by step.** The console compares two versions by
    step: added, removed, moved and changed steps, and for a changed step the
-   fields that changed, with the behaviour digest of each side
-   (ADR 0063). The text diff stays available. `POST /workflows/diff` gains
-   the step list, computed by the same helper.
+   fields that changed; a change of only title, description or layout is
+   marked, as it leaves the behaviour digest as it is (ADR 0063). The list
+   comes from `GET /workflows/{name}/versions/{version}/changes?from=<v>`
+   and is shown before the text diff, which stays available.
 
 ## Consequences
 
