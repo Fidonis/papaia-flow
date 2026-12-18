@@ -480,9 +480,18 @@ def test_the_migration_creates_the_outbox_of_the_kit() -> None:
         line for line in (raw.strip() for raw in text.splitlines()) if not line.startswith("--")
     )
     statements = [s.strip() for s in plain.split(";") if s.strip()]
-    expected = [
+    kit = [
         " ".join(s.replace("audit_outbox", "public.audit_outbox").split())
         for s in outbox_ddl("postgres")
+    ]
+    # Kit 0.4 adds the tables of its quarantine, which only a writer with the
+    # option `source` uses; Flow's writer runs without it, so they are not
+    # migrated (no new grants either). Any other change of the kit shows here.
+    quarantine = ("public.audit_outbox_quarantine", "public.audit_outbox_breaker")
+    expected = [s for s in kit if not any(t in s for t in quarantine)]
+    added = [s for s in kit if s not in expected]
+    assert [s.split(" (")[0] for s in added] == [
+        f"CREATE TABLE IF NOT EXISTS {t}" for t in quarantine
     ]
     assert [" ".join(s.split()) for s in statements] == expected
 
