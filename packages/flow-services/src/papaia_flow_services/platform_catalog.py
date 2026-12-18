@@ -34,6 +34,12 @@ path) stays in the catalog entry; the declaration names the entry as
 The catalog also carries the four-eyes setting of the installation
 (``approvals.four_eyes``, E-18), the only one of the platform: Flow keeps
 none of its own (:func:`four_eyes_of`, ADR 0141).
+
+Which links get a run token (ADR 0196) follows the confirmed pairings the
+core renders as ``azp`` of an entry: an entry that serves persons and names
+Flow's exchanging client there is a target with its audience
+(:func:`run_token_targets`, :class:`RunTokenTargets`). An add-on cannot
+declare ``azp``; what is not paired gets no target.
 """
 
 from __future__ import annotations
@@ -41,7 +47,7 @@ from __future__ import annotations
 import logging
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -214,6 +220,36 @@ def offered(
     return sorted(out.items())
 
 
+def run_token_targets(
+    catalog: kit.Catalog, client: str, *, own_audiences: tuple[str, ...] = names.AUDIENCES
+) -> dict[str, str]:
+    """The run-token targets the confirmed pairings of ``client`` give, by
+    link name, with the audience of the entry (ADR 0196). An entry counts
+    when it declares operations, serves persons, names an audience that is
+    not Flow's own and names ``client`` among its approved callers
+    (``azp``, rendered by the core from the confirmed pairings, never from
+    a manifest). Ids that share a link name give no target, as they give
+    no link (rule 2 of ADR 0136)."""
+    named: Counter[str] = Counter()
+    paired: dict[str, str] = {}
+    for entry_id in sorted(catalog.entries):
+        name = link_name(entry_id)
+        if name is None:
+            continue
+        named[name] += 1
+        data = catalog.entries[entry_id].data
+        audience = data.get("audience")
+        if (
+            isinstance(audience, str)
+            and audience not in own_audiences
+            and data.get("operations")
+            and "person" in data.get("identity", ())
+            and client in data.get("azp", ())
+        ):
+            paired[name] = audience
+    return {name: audience for name, audience in paired.items() if named[name] == 1}
+
+
 class PlatformCatalog:
     """The platform catalog as flow-control reads it: the last valid state.
     Every pass of the file reader looks at the file (size, time and inode)
@@ -253,6 +289,44 @@ class PlatformCatalog:
             log.info("platform catalog: %d links offered, refused: %s", len(found), dict(reasons))
             self._derived = (catalog.digest, found)
         return self._derived[1]
+
+
+class RunTokenTargets(Mapping[str, str]):
+    """The resources of run tokens of flow-control (ADR 0196): ``provider``
+    to ``audience``. The targets of the platform catalog for ``client``,
+    read anew whenever the file changed, and over them ``configured``
+    (``FLOW_OIDC_RESOURCES``), which wins for every provider it names.
+    Without a catalog that was ever valid only ``configured`` counts; a file
+    that is not valid keeps the last valid state."""
+
+    def __init__(self, configured: Mapping[str, str], source: PlatformCatalog, client: str) -> None:
+        self.configured = dict(configured)
+        self.source = source
+        self.client = client
+        self._digest = ""
+        self._derived: list[str] | None = None
+        self._merged: Mapping[str, str] = self.configured
+
+    def _current(self) -> Mapping[str, str]:
+        catalog = self.source.reader.refresh()
+        if catalog is None or catalog.digest == self._digest:
+            return self._merged
+        derived = run_token_targets(catalog, self.client)
+        if sorted(derived) != self._derived:
+            # Link names only: which links Flow asks tokens for, no token.
+            log.info("platform catalog: run tokens for the links %s", sorted(derived))
+        self._digest, self._derived = catalog.digest, sorted(derived)
+        self._merged = {**derived, **self.configured}
+        return self._merged
+
+    def __getitem__(self, provider: str) -> str:
+        return self._current()[provider]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(dict(self._current()))
+
+    def __len__(self) -> int:
+        return len(self._current())
 
 
 def from_env(env: Mapping[str, str]) -> PlatformCatalog | None:
