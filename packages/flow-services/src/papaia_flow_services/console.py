@@ -1334,7 +1334,8 @@ class Console:
             # earlier release goes first, so it cannot shadow it (kit 0.4).
             domain = None if self.prefs is None else self.prefs.domain
             if domain is not None:
-                answer.headers.append("set-cookie", f"{console_shell.SIDEBAR_COOKIE}=; Path=/; Max-Age=0")
+                gone = f"{console_shell.SIDEBAR_COOKIE}=; Path=/; Max-Age=0"
+                answer.headers.append("set-cookie", gone)
             answer.headers.append("set-cookie", sidebar_set_cookie(value, domain=domain))
         # The line names no value; prefs records the field name (ADR 0148, ADR 0178).
         log.info("console frame setting changed: %s", name)

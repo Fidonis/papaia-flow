@@ -549,7 +549,8 @@ def test_every_row_of_the_navigation_has_a_symbol_of_the_sprite() -> None:
     )
     assert page.count("data-pk-nav-symbol") == 1 + len(symbols)
     assert "pk-nav-mark" not in page
-    assert re.search(r'class="pk-version"[^>]*>.*Flow ' + re.escape(console_shell.RELEASE), page, re.S)
+    version = r'class="pk-version"[^>]*>.*Flow ' + re.escape(console_shell.RELEASE)
+    assert re.search(version, page, re.S)
 
 
 def test_the_administration_is_offered_to_flow_admin_only() -> None:

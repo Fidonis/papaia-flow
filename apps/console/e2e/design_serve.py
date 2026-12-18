@@ -843,6 +843,8 @@ EMPTY: dict[str, Any] = {
     "/api/v1/workflows/leave-request/versions/1.0": None,
     "/api/v1/workflows/leave-request/test-run/sample": None,
     "/api/v1/releases/12": None,
+    # The other listed runs are not there either.
+    **dict.fromkeys(LISTED_VIEWS),
 }
 
 
