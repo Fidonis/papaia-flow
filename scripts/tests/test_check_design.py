@@ -40,7 +40,7 @@ ENTRY = """\
 - check: target-gap
   page: /workflows
   ticket: FLOW-047
-  reason: two targets of the library sit too close until the rebuild
+  reason: the library sets two targets too close until the rebuild
 """
 
 
