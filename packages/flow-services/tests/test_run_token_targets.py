@@ -15,6 +15,7 @@ from papaia_kit.catalog import parse_services
 from test_exchange import REQ, FakeIdp, Vault, _exchange, sync
 from test_oidc import token
 
+from papaia_flow_contract import link
 from papaia_flow_contract.context import ContextAssertions
 from papaia_flow_services import names, platform_catalog, wiring
 from papaia_flow_services.exchange import StepAuth
@@ -39,7 +40,7 @@ def test_a_confirmed_pairing_of_flow_engine_makes_the_entry_a_target() -> None:
         _paired("qdrant.search", audience="mcp-qdrant"),
         cs.entry("probe.items", azp=["papaia-studio-gateway"]),
     )
-    assert targets == {"qdrant-search": "mcp-qdrant"}
+    assert targets == {"qdrant_search": "mcp-qdrant"}
 
 
 def test_an_entry_without_a_pairing_of_flow_engine_is_no_target() -> None:
@@ -80,7 +81,7 @@ def test_entries_that_share_a_link_name_give_no_target() -> None:
 def test_the_exchanging_client_of_the_installation_is_looked_for() -> None:
     entry = cs.entry("probe.items", azp=["flow-engine-test"])
     assert _targets(entry) == {}
-    assert _targets(entry, client="flow-engine-test") == {"probe-items": "mcp-probe"}
+    assert _targets(entry, client="flow-engine-test") == {"probe_items": "mcp-probe"}
 
 
 # -- the live set of flow-control --------------------------------------------------
@@ -97,16 +98,16 @@ def test_the_targets_follow_the_catalog_without_a_restart(tmp_path: Path) -> Non
     auth = wiring.step_auth(_env(path), None)
     # Not rendered yet: nothing is known, nothing is a target.
     assert dict(auth.resources) == {}
-    assert "probe-items" not in auth.resources
+    assert "probe_items" not in auth.resources
     cs.write(path, cs.entry("probe.items"))
     assert dict(auth.resources) == {}
     cs.write(path, _paired("probe.items"))
-    assert auth.resources.get("probe-items") == "mcp-probe"
-    assert "probe-items" in auth.resources
+    assert auth.resources.get("probe_items") == "mcp-probe"
+    assert "probe_items" in auth.resources
     path.write_bytes(b"not json")
-    assert dict(auth.resources) == {"probe-items": "mcp-probe"}
+    assert dict(auth.resources) == {"probe_items": "mcp-probe"}
     cs.write(path, cs.entry("probe.items"))
-    assert auth.resources.get("probe-items") is None
+    assert auth.resources.get("probe_items") is None
     assert len(auth.resources) == 0
 
 
@@ -118,11 +119,11 @@ def test_the_setting_is_an_explicit_override(tmp_path: Path) -> None:
         _paired("probe.items"),
         _paired("probe.more", audience="mcp-more"),
     )
-    env = _env(path, FLOW_OIDC_RESOURCES="probe-items=mcp-override, sql=provider-sql")
+    env = _env(path, FLOW_OIDC_RESOURCES="probe_items=mcp-override, sql=provider-sql")
     auth = wiring.step_auth(env, None)
     assert dict(auth.resources) == {
-        "probe-items": "mcp-override",
-        "probe-more": "mcp-more",
+        "probe_items": "mcp-override",
+        "probe_more": "mcp-more",
         "sql": "provider-sql",
     }
 
@@ -136,7 +137,7 @@ def test_the_exchanging_client_comes_from_its_setting(tmp_path: Path) -> None:
     path = cs.write(tmp_path / "services.json", cs.entry("probe.items", azp=["flow-engine-b"]))
     assert dict(wiring.step_auth(_env(path), None).resources) == {}
     auth = wiring.step_auth(_env(path, FLOW_IDP_CLIENT_ID="flow-engine-b"), None)
-    assert dict(auth.resources) == {"probe-items": "mcp-probe"}
+    assert dict(auth.resources) == {"probe_items": "mcp-probe"}
 
 
 def test_without_token_exchange_no_target_is_derived(tmp_path: Path) -> None:
@@ -167,11 +168,18 @@ async def test_a_person_step_on_a_paired_entry_gets_a_token_for_its_audience(
     """FLO-67-A1: the step searches as the delegating person; the token is
     exchanged for exactly the entry's audience."""
     path = cs.write(tmp_path / "services.json", _paired("qdrant.search", audience="mcp-qdrant"))
+    # The provider as a step of the link carries it: the registry name of the
+    # link manifest, not the link name.
+    (name, found), *_ = platform_catalog.offered(
+        parse_services(cs.services(_paired("qdrant.search", audience="mcp-qdrant")))
+    )
+    assert found[1] is not None
+    provider = link.manifest_of(name, found[0], found[1])["metadata"]["name"]
     idp = FakeIdp()
     idp.issue(sub="u-1", aud="mcp-qdrant")
     subject = token(sub="u-1", azp=ENGINE)
     got = await _auth(path, idp, Vault(subject)).for_step(
-        provider="qdrant-search", trust="addon", run_as={"mode": "caller"}, **REQ
+        provider=provider, trust="addon", run_as={"mode": "caller"}, **REQ
     )
     assert got.refused is None and got.token is not None and got.context is not None
     assert idp.requests[0]["audience"] == "mcp-qdrant"
@@ -183,7 +191,7 @@ async def test_a_step_on_an_unpaired_entry_asks_for_no_token(tmp_path: Path) -> 
     path = cs.write(tmp_path / "services.json", cs.entry("qdrant.search", audience="mcp-qdrant"))
     idp = FakeIdp()
     got = await _auth(path, idp, Vault(token(sub="u-1", azp=ENGINE))).for_step(
-        provider="qdrant-search", trust="addon", run_as={"mode": "caller"}, **REQ
+        provider="qdrant_search", trust="addon", run_as={"mode": "caller"}, **REQ
     )
     assert (got.token, got.context, got.refused) == (None, None, None)
     assert idp.requests == []

@@ -1267,7 +1267,7 @@
  "FLOW-LINK-NO-RUN-TOKEN": {
   "text": "No run token for an action as the person.",
   "cause": "The action forwards the token of the run's identity to the application: the person's in a section of a person, the service identity's in a run started by an event. The installation lists the add-on as no resource of run tokens, so there is no token the call could carry; nothing was sent.",
-  "next": "Ask operations to confirm the pairing of flow-engine with the audience of the add-on (papaia-ctl pairing approve), or to list the add-on in FLOW_OIDC_RESOURCES with that audience; in a run started by an event the service identity needs the audience in the identity provider as well. Or take what the step needs from the event."
+  "next": "Ask operations to list the add-on in FLOW_OIDC_RESOURCES with the audience the add-on declares, or, with a core that shows the approved callers of an entry in the platform catalog, to confirm the pairing of flow-engine with that audience (papaia-ctl pairing approve); in a run started by an event the service identity needs the audience in the identity provider as well. Or take what the step needs from the event."
  },
  "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
   "text": "The decision does not name the internal target of the proposal.",

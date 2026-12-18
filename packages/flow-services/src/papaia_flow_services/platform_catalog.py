@@ -224,7 +224,7 @@ def run_token_targets(
     catalog: kit.Catalog, client: str, *, own_audiences: tuple[str, ...] = names.AUDIENCES
 ) -> dict[str, str]:
     """The run-token targets the confirmed pairings of ``client`` give, by
-    link name, with the audience of the entry (ADR 0196). An entry counts
+    the provider name of the link, with the audience of the entry (ADR 0196). An entry counts
     when it declares operations, serves persons, names an audience that is
     not Flow's own and names ``client`` among its approved callers
     (``azp``, rendered by the core from the confirmed pairings, never from
@@ -247,7 +247,11 @@ def run_token_targets(
             and client in data.get("azp", ())
         ):
             paired[name] = audience
-    return {name: audience for name, audience in paired.items() if named[name] == 1}
+    # Keyed as steps name the provider of a link (its registry name, as
+    # ``link.manifest_of`` gives it), not by the link name itself.
+    return {
+        link.provider_id(name): audience for name, audience in paired.items() if named[name] == 1
+    }
 
 
 class PlatformCatalog:
