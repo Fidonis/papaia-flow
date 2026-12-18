@@ -5,6 +5,7 @@ import { readFigures, WorkflowFigures } from "./Figures";
 import { text } from "./i18n";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
+import { libraryWorkflows, type WorkflowChoice } from "./RunList";
 import { compareLines, judgeVersion, listVersions, restore, restoreAs, retire, versionChanges, versionEvaluation, versionText, type EvaluationRow, type Line, type Result, type StepChange, type Version } from "./releaseApi";
 
 // The versions of a workflow (FL-06, FLO-07-A3/A4): every version without a
@@ -26,6 +27,8 @@ export interface VersionsProps {
   readonly changes?: typeof versionChanges;
   readonly evaluate?: typeof versionEvaluation;
   readonly judge?: typeof judgeVersion;
+  /** The workflows of the library, for the title of this one. */
+  readonly titles?: () => Promise<readonly WorkflowChoice[] | null>;
 }
 
 interface EvaluationsProps {
@@ -123,7 +126,21 @@ function StepChanges({ lang, changes }: { readonly lang: Language; readonly chan
   );
 }
 
-export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges, evaluate = versionEvaluation, judge = judgeVersion }: VersionsProps) {
+export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges, evaluate = versionEvaluation, judge = judgeVersion, titles = libraryWorkflows }: VersionsProps) {
+  // The page names the workflow by its title, as the library does; the name until it is known.
+  const [title, setTitle] = useState(workflow);
+  useEffect(() => {
+    let live = true;
+    void titles().then((found) => {
+      const own = found?.find((w) => w.workflow === workflow);
+      if (live && own !== undefined) {
+        setTitle(own.title);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [titles, workflow]);
   const [versions, setVersions] = useState<Result<readonly Version[]> | null>(null);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
@@ -197,11 +214,15 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
           }}
         />
       )}
+      <nav className="flow-context" aria-label={text(lang, "versions.context")}>
+        <a href={`/workflows/${encodeURIComponent(workflow)}/edit`}>{text(lang, "versions.toEditor")}</a>
+        <a href={`/runs?workflow=${encodeURIComponent(workflow)}`}>{text(lang, "versions.toRuns")}</a>
+      </nav>
       <WorkflowFigures lang={lang} workflow={workflow} read={figures} />
-      <h2>{text(lang, "versions.caption", { name: workflow })}</h2>
-      <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "versions.caption", { name: workflow })}>
+      <h2>{text(lang, "versions.caption", { name: title })}</h2>
+      <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "versions.caption", { name: title })}>
         <table className={classes.table}>
-          <caption className={classes.srOnly}>{text(lang, "versions.caption", { name: workflow })}</caption>
+          <caption className={classes.srOnly}>{text(lang, "versions.caption", { name: title })}</caption>
           <thead>
             <tr>
               <th scope="col">{text(lang, "versions.version")}</th>

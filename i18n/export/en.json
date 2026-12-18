@@ -891,7 +891,7 @@
   },
   {
     "key": "console.run.live",
-    "text": "The run has not ended yet. The page refreshes every 5 seconds.",
+    "text": "The run is under way. The page refreshes every 5 seconds.",
     "kind": "text"
   },
   {
@@ -1857,6 +1857,21 @@
   {
     "key": "console.versions.caption",
     "text": "Versions of “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.context",
+    "text": "About the workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toEditor",
+    "text": "Edit the workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toRuns",
+    "text": "Runs of this workflow",
     "kind": "text"
   },
   {

@@ -571,6 +571,22 @@ describe("the step inspector of the run view", () => {
     }
   });
 
+  it("does not read a run again by itself that waits for a person or holds", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const waiting of [run({ state: "waiting" }), run({ state: "running", held: true }), run({ state: "paused" })]) {
+        const { read } = shown({ kind: "found", run: waiting });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(12000);
+        });
+        expect(read).toHaveBeenCalledTimes(1);
+        cleanup();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads an ended run only when asked", async () => {
     vi.useFakeTimers();
     try {

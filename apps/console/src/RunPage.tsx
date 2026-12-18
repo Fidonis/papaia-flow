@@ -521,7 +521,9 @@ function Decisions({ lang, decisions }: { readonly lang: Language; readonly deci
 
 /** States after which no call of a round can follow any more. */
 const ENDED: ReadonlySet<string> = new Set(["succeeded", "failed", "timed_out", "cancelled", "compensated"]);
-/** How often a run that has not ended is read again. */
+/** The states in which a run moves on without a person: only those are read again by themselves. */
+const MOVING: ReadonlySet<string> = new Set(["queued", "running"]);
+/** How often such a run is read again. */
 const LIVE_MS = 5000;
 
 const CALL_STATES: Readonly<Record<CallState, TextKey>> = {
@@ -612,9 +614,11 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
   }, [read, runId]);
   useEffect(load, [load]);
 
-  // While the run has not ended, read it again every 5 seconds, in place:
-  // the page keeps what is open and only the states change.
-  const live = answer?.kind === "found" && !ENDED.has(answer.run.state);
+  // While the run moves on by itself (queued or running, not held), read it
+  // again every 5 seconds, in place: the page keeps what is open and only the
+  // states change. A run that waits for a person or holds can wait for days;
+  // "Aktualisieren" reads it, and so does a hidden tab never.
+  const live = answer?.kind === "found" && MOVING.has(answer.run.state) && !answer.run.held;
   const refresh = useCallback(() => {
     void read(runId).then((got) => {
       if (got.kind === "found") {
@@ -626,7 +630,11 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
     if (!live) {
       return;
     }
-    const timer = window.setInterval(refresh, LIVE_MS);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        refresh();
+      }
+    }, LIVE_MS);
     return () => window.clearInterval(timer);
   }, [live, refresh]);
 

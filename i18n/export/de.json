@@ -891,7 +891,7 @@
   },
   {
     "key": "console.run.live",
-    "text": "Der Lauf ist noch nicht beendet. Die Seite aktualisiert sich alle 5 Sekunden.",
+    "text": "Der Lauf ist in Arbeit. Die Seite aktualisiert sich alle 5 Sekunden.",
     "kind": "text"
   },
   {
@@ -1857,6 +1857,21 @@
   {
     "key": "console.versions.caption",
     "text": "Versionen von „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.context",
+    "text": "Zum Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toEditor",
+    "text": "Ablauf bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toRuns",
+    "text": "Läufe dieses Ablaufs",
     "kind": "text"
   },
   {

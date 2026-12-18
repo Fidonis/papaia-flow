@@ -54,6 +54,27 @@ test("the run tree shows each step of the version with its state in this run", a
   expect(stroke.trim()).toBe("1.5");
 });
 
+test("a step opens to its details, the held one from the start, and its result copies", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page, "Anna Albrecht", "/runs/8");
+  const steps = page.getByRole("table", { name: "Schritte" });
+  // The step that holds the run is open, with its error.
+  const held = steps.getByRole("button", { name: "ablegen", exact: true });
+  await expect(held).toHaveAttribute("aria-expanded", "true");
+  await expect(steps.locator(`#${await held.getAttribute("aria-controls")}`)).toContainText("FLOW-TARGET-UNREACHABLE");
+  // Another step opens on request and shows its result as JSON to copy.
+  const read = steps.getByRole("button", { name: "lesen", exact: true });
+  await read.click();
+  await expect(read).toHaveAttribute("aria-expanded", "true");
+  const panel = steps.locator(`#${await read.getAttribute("aria-controls")}`);
+  await expect(panel.locator("pre")).toContainText('"betrag": 1234');
+  await panel.getByRole("button", { name: "Ergebnis von lesen kopieren" }).click();
+  await expect(panel.getByText("Kopiert")).toBeVisible();
+  expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual({ betrag: 1234 });
+  // A held run waits for a person: the page does not read it again by itself.
+  await expect(page.getByText(/aktualisiert sich alle 5 Sekunden/)).toHaveCount(0);
+});
+
 test("only flow-admin reads the technical details, and they carry no payload", async ({ page, browser }) => {
   await signIn(page, "Anna Albrecht", "/runs/8");
   await expect(page.getByRole("table", { name: "Schritte" })).toBeVisible();

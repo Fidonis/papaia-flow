@@ -235,3 +235,11 @@
   margin: 0;
   max-width: 14rem;
 }
+
+/* Links from a page about one workflow to its other pages. */
+.flow-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-4);
+  margin-block-end: var(--pk-space-4);
+}

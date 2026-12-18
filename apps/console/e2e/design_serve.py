@@ -628,6 +628,39 @@ LOCK = {
 LIST_FIXTURE = Path(__file__).resolve().parents[1] / "test/fixtures/run-list.json"
 LISTED = json.loads(LIST_FIXTURE.read_text("utf-8"))
 RUNS: list[dict[str, Any]] = LISTED["runs"]
+
+
+def _listed_view(entry: dict[str, Any]) -> dict[str, Any]:
+    """The run view of a listed run other than 7, so every link of the list
+    opens a run: its header from the list entry, no steps of its own."""
+    held = entry["state"] == "paused"
+    return {
+        "run_id": entry["run_id"],
+        "workflow": entry["workflow"],
+        "workflow_title": entry.get("workflow_title"),
+        "state": entry["state"],
+        "held": held,
+        "wait_reason": entry.get("wait_reason"),
+        "version": entry.get("version"),
+        "started_at": entry["started_at"],
+        "origin": {"trigger": "manual", "module": "flow-console"},
+        "identity": entry.get("identity"),
+        "payload_view": "redacted",
+        "input": {},
+        "output": None,
+        "steps": [],
+        "problem": None,
+        "actions": ["cancel"] if not entry.get("finished") else [],
+        "tree": None,
+        "technical": False,
+    }
+
+
+LISTED_VIEWS: dict[str, Any] = {
+    f"/api/v1/runs/{entry['run_id']}": _listed_view(entry)
+    for entry in RUNS
+    if entry["run_id"] != RUN["run_id"]
+}
 # Versions of the leave request with a restored number waiting for its review,
 # one whose review rejected it (FLO-07-A3, ADR 0170) and the prefilled input
 # of its test run (FL-05).
@@ -779,6 +812,7 @@ ROUTES: dict[str, Any] = {
     "/api/v1/runs": {"runs": RUNS, "next_before": None},
     "/api/v1/runs/7": RUN,
     "/api/v1/runs/7/details": RUN_DETAILS,
+    **LISTED_VIEWS,
     "/api/v1/approvals/1": APPROVAL,
     "/api/v1/workflows/leave-request/versions": VERSIONS,
     "/api/v1/workflows/leave-request/versions/1.0": VERSION_1_0,
