@@ -17,6 +17,7 @@ from typing import Any
 import papaia_kit
 import pytest
 import yaml
+from markupsafe import Markup
 from papaia_kit import contract_dir, ui_dist_dir
 from papaia_kit.ui.glossary import load_glossary
 from papaia_kit.ui.pages import load_part
@@ -316,8 +317,10 @@ def test_sidebar_choice_is_kept_in_its_cookie(tmp_path: Path) -> None:
         done = await _post(r, "/_kit/sidebar", {"pk_csrf": csrf, "sidebar": "collapsed"})
         assert done.status_code == 303  # noqa: PLR2004
         [cookie] = [c for c in done.headers.get_list("set-cookie") if c.startswith("pk_sidebar=")]
-        for part in ("pk_sidebar=collapsed", "HttpOnly", "Secure", "SameSite=lax", "Path=/"):
+        for part in ("pk_sidebar=collapsed", "HttpOnly", "Secure", "SameSite=Lax", "Path=/"):
             assert part in cookie
+        # Without the domain of pk_ui the cookie stays with this host.
+        assert "Domain=" not in cookie
         page = await r.browser.get("/")
         assert 'data-pk-sidebar="collapsed"' in page.text
         session = r.browser.cookies[SESSION_COOKIE]
@@ -521,6 +524,34 @@ def _nav(roles: tuple[str, ...]) -> list[str]:
     return [item["href"] for group in shell.document["nav"]["groups"] for item in group["items"]]
 
 
+def test_every_row_of_the_navigation_has_a_symbol_of_the_sprite() -> None:
+    """Kit shell 0.4, sections 13 and 15: row symbols and Flow's release in the footer."""
+    sprite = (ui_dist_dir() / "icons" / "sprite.svg").read_text(encoding="utf-8")
+    symbols = [symbol for _group, rows in console_shell.NAV for _path, _key, symbol in rows]
+    assert len(set(symbols)) == len(symbols)
+    for symbol in symbols:
+        assert f'id="pk-icon-{symbol}"' in sprite, symbol
+    page = console_shell.document(
+        console_shell.shell_input(
+            path="/runs",
+            lang="de",
+            setting="browser",
+            appearance="light",
+            sidebar="pinned",
+            name="Dana",
+            roles=("flow-admin",),
+            csrf="c" * 32,
+            catalog=None,
+            installation="papaia",
+            title=console_shell.texts("de")["runs_title"],
+        ),
+        Markup(""),
+    )
+    assert page.count("data-pk-nav-symbol") == 1 + len(symbols)
+    assert "pk-nav-mark" not in page
+    assert re.search(r'class="pk-version"[^>]*>.*Flow ' + re.escape(console_shell.RELEASE), page, re.S)
+
+
 def test_the_administration_is_offered_to_flow_admin_only() -> None:
     """FL-10: the group "Verwaltung"; the pages' data stay refused to others."""
     assert "/admin/settings" in _nav(("flow-admin",))
@@ -563,7 +594,7 @@ def test_page_list_part_is_valid_and_names_the_pages_flow_api_serves() -> None:
     assert any(row.get("state") == "no_access" for row in part["pages"])
     nav = [row for row in part["pages"] if row.get("nav_group")]
     assert [(row["nav_group"], row["path"]) for row in nav] == [
-        (f"flow.{group}", path) for group, rows in console_shell.NAV for path, _ in rows
+        (f"flow.{group}", path) for group, rows in console_shell.NAV for path, _, _ in rows
     ]
 
 
@@ -588,7 +619,7 @@ def test_the_run_list_is_a_page_with_its_title_and_its_entry_in_the_navigation()
     assert console_shell.texts("de")["runs_title"] == "Läufe"
     assert console_shell.texts("en")["runs_title"] == "Runs"
     work = dict(console_shell.NAV)["nav_work"]
-    assert ("/runs", "runs_title") in work
+    assert ("/runs", "runs_title", "history") in work
     assert console_shell.nav_current("/runs/42") == "/runs"
     part = load_part((REPO / "ui" / "pages.yaml").read_bytes())
     rows = {row.get("path"): row for row in part["pages"]}

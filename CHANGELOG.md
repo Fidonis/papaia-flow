@@ -10,6 +10,16 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Changed
+
+- papaia-kit 0.4.1 (kit tag `v0.4.1`, commit `b1e050e`) replaces 0.1.0 for the
+  services, the console and the check tool, the kit's release build files
+  copied unchanged. The frame of the console takes the kit's shell in the look
+  of the manager: every row of the navigation has its symbol, and the footer
+  names Flow's release. The sidebar state goes to the domain of `pk_ui`, so it
+  is the same in every module of the platform. The audit writer runs without
+  the kit's new quarantine option, as before, so no migration is needed.
+
 ### Security
 
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at

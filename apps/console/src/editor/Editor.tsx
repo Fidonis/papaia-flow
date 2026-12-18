@@ -558,7 +558,7 @@ export function Editor({
               setOutline(false);
             }}
           >
-            <Icon name="data" />
+            <Icon name="code" />
           </button>
         )}
         {wide && more}
