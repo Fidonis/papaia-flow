@@ -59,7 +59,7 @@ them and the CycloneDX list of the image names them.
 | pypdf | 7.1.1 | BSD-3-Clause | provider `docs` (PDF text); license checked in `LICENSE` of the wheel and the PyPI metadata (`License-Expression: BSD-3-Clause`), listed as allowed in spec 4.7; pure Python, no further runtime dependency on Python 3.12 |
 | pymodbus | 3.16.1 | BSD-3-Clause (metadata "BSD License") | provider `modbus` (spec 4.7, FA-36); license checked in `LICENSE` at tag v3.16.1 of github.com/pymodbus-dev/pymodbus (BSD three-clause text) and the PyPI metadata; no runtime dependency for Modbus TCP (pyserial only for the serial variant, not used) |
 | paho-mqtt | 2.1.0 | EPL-2.0 OR BSD-3-Clause (EDL-1.0; BSD-3-Clause chosen) | provider `mqtt` (spec 4.7, FA-36); license checked in `LICENSE.txt`, `epl-v20` and `edl-v10` at tag v2.1.0 of github.com/eclipse-paho/paho.mqtt.python ("dual licensed under the Eclipse Public License 2.0 and the Eclipse Distribution License 1.0"; EDL-1.0 is the BSD three-clause text); no runtime dependency (PySocks optional, not used) |
-| papaia-kit | 0.1.0 | MIT | ADR 0132, ADR 0136, ADR 0148; audit writer and outbox, catalog reader of the platform, frame and macros of the console; the kit's release build, unchanged, with its `LICENSE` and `THIRD_PARTY_LICENSES.md` in the dist-info; wheel under `vendor/papaia-kit/`, kit commit and SHA-256 in `vendor/papaia-kit/kit.lock` |
+| papaia-kit | 0.4.1 | MIT | ADR 0132, ADR 0136, ADR 0148; audit writer and outbox, catalog reader of the platform, frame and macros of the console; the kit's release build, unchanged, with its `LICENSE` and `THIRD_PARTY_LICENSES.md` in the dist-info; wheel under `vendor/papaia-kit/`, kit commit and SHA-256 in `vendor/papaia-kit/kit.lock` |
 | papaia-connect-client | 0.1.0 | MIT | ADR 0158; the client modules of the connection registry `papaia-connect` 0.1.0 (tag v0.1.0), unchanged; wheel under `vendor/papaia-connect/`, source commit and SHA-256 in `vendor/papaia-connect/connect.lock` |
 | PyJWT | 2.15.1 | MIT | via papaia-kit |
 | PyYAML | 6.0.3 | MIT | also used by the tool chain |
@@ -79,7 +79,7 @@ Checked by `make check-licenses` against `apps/console/package-lock.json`.
 |---|---|---|
 | `react`, `react-dom` | 19.3.1 | MIT |
 | `scheduler` | 0.28.0 | MIT |
-| `@papaia/kit` | 0.1.0 | MIT |
+| `@papaia/kit` | 0.4.1 | MIT |
 | `@xyflow/react` (React Flow) | 12.12.1 | MIT |
 | `@xyflow/system` | 0.0.84 | MIT |
 | `classcat` | 5.0.5 | MIT |
@@ -175,7 +175,7 @@ well.
 | jsonschema-specifications | 2025.9.1 | MIT | via jsonschema |
 | Jinja2 | 3.1.6 | BSD-3-Clause | via papaia-kit |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | via Jinja2 |
-| papaia-kit | 0.1.0 | MIT | check tool, the vendored wheel of the services |
+| papaia-kit | 0.4.1 | MIT | check tool, the vendored wheel of the services |
 | pycparser | 3.12 | BSD-3-Clause | via cffi |
 | PyJWT | 2.15.1 | MIT | via papaia-kit |
 | PyYAML | 6.0.4 | MIT | via papaia-kit |
