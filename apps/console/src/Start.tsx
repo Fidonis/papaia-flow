@@ -696,7 +696,36 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
 
 // -- template gallery ----------------------------------------------------------------
 
-export function TemplatesPage({ lang, csrf, fetcher, roles = [] }: StartPageProps & { readonly roles?: readonly string[] }) {
+// An address in the contact of the installation, for a prepared mail.
+const MAIL_IN = /[^\s@<>()",;]{1,64}@[^\s@<>()",;]{1,190}\.[A-Za-z]{2,24}/;
+
+/** Who may unlock a template and how to ask them (#66 study, 10 of 100):
+ * the contact of the installation, with a prepared mail when it holds an
+ * address; without a contact, the administration of Flow. */
+export function AskToUnlock({ lang, title, reason, contact }: { readonly lang: Language; readonly title: string; readonly reason: string; readonly contact: string | null }) {
+  const mail = contact === null ? null : (MAIL_IN.exec(contact)?.[0] ?? null);
+  const subject = text(lang, "templates.askSubject", { name: title });
+  const body = text(lang, "templates.askBody", { name: title, reason });
+  return (
+    <p>
+      {contact === null ? text(lang, "templates.askAdmin") : text(lang, "templates.askContact", { contact })}
+      {mail !== null && (
+        <>
+          {" "}
+          <a href={`mailto:${mail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>{text(lang, "templates.askMail")}</a>
+        </>
+      )}
+    </p>
+  );
+}
+
+export function TemplatesPage({
+  lang,
+  csrf,
+  fetcher,
+  roles = [],
+  contact = null,
+}: StartPageProps & { readonly roles?: readonly string[]; readonly contact?: string | null }) {
   // Who sets up connections gets the way there from a template that needs one.
   const admin = roles.includes("flow-admin");
   const accounts = useAccounts(fetcher);
@@ -777,10 +806,12 @@ export function TemplatesPage({ lang, csrf, fetcher, roles = [] }: StartPageProp
                   <Icon name="lock" /> {text(lang, "templates.locked")}
                 </p>{" "}
                 <p className={classes.tileContact}>{t.locked}</p>
-                {admin && (
+                {admin ? (
                   <p>
                     <a href="/admin/connections">{text(lang, "templates.toConnections")}</a>
                   </p>
+                ) : (
+                  <AskToUnlock lang={lang} title={t.title} reason={t.locked} contact={contact} />
                 )}
               </>
             ) : (

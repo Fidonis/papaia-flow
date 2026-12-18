@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { auditQuery } from "../src/adminApi";
 import { approvalOf, byDue, isOverdue, TasksPage, type TaskRow } from "../src/Tasks";
-import { Terms } from "../src/Start";
+import { AskToUnlock, Terms } from "../src/Start";
 
 afterEach(cleanup);
 
@@ -75,5 +75,26 @@ describe("the terms (study, 13 of 100)", () => {
     const details = screen.getByRole("region", { name: "Was bedeuten die Begriffe?" });
     expect(within(details).getAllByRole("term").map((t) => t.textContent)).toEqual(["Ablauf", "Lauf", "Auslöser", "Schritt", "Freigabe", "Version", "Aufgabe"]);
     expect(within(details).getAllByRole("definition").every((d) => (d.textContent ?? "").endsWith("."))).toBe(true);
+  });
+});
+
+describe("asking to unlock a template (study, 10 of 100)", () => {
+  it("names the contact and prepares a mail with the template and the reason", () => {
+    render(<AskToUnlock lang="de" title="Rechnungsprüfung" reason="Braucht eine Verbindung zur Buchhaltung." contact="IT-Service <it@example.org>" />);
+    expect(screen.getByText(/Freischalten kann Ihre Ansprechstelle: IT-Service/)).toBeTruthy();
+    const mail = new URL(screen.getByRole("link", { name: "Per E-Mail anfragen" }).getAttribute("href") ?? "");
+    expect(mail.protocol).toBe("mailto:");
+    expect(mail.pathname).toBe("it@example.org");
+    expect(mail.searchParams.get("subject")).toBe("Vorlage „Rechnungsprüfung“ in Flow freischalten");
+    expect(mail.searchParams.get("body")).toContain("Braucht eine Verbindung zur Buchhaltung.");
+  });
+
+  it("offers no mail for a contact without an address, and the administration without a contact", () => {
+    render(<AskToUnlock lang="de" title="T" reason="R" contact="IT-Service, Telefon 100" />);
+    expect(screen.getByText("Freischalten kann Ihre Ansprechstelle: IT-Service, Telefon 100.")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    cleanup();
+    render(<AskToUnlock lang="en" title="T" reason="R" contact={null} />);
+    expect(screen.getByText("The administration of Flow can unlock it.")).toBeTruthy();
   });
 });

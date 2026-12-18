@@ -964,6 +964,9 @@ class Console:
                 "user": session.user,
                 "roles": list(session.roles),
                 "csrf": session.csrf,
+                # Whom to ask for what only the administration sets up, as a
+                # locked template (#66 study); null when none is configured.
+                "contact": self.config.contact or None,
             },
             headers={"cache-control": "no-store"},
         )

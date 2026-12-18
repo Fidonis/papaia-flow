@@ -2615,6 +2615,31 @@
     "kind": "text"
   },
   {
+    "key": "console.templates.askContact",
+    "text": "Freischalten kann Ihre Ansprechstelle: {contact}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askAdmin",
+    "text": "Freischalten kann die Verwaltung von Flow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askMail",
+    "text": "Per E-Mail anfragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askSubject",
+    "text": "Vorlage „{name}“ in Flow freischalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askBody",
+    "text": "Bitte schalten Sie in Flow die Vorlage „{name}“ frei. Flow nennt als Grund: {reason}",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.from",
     "text": "Entwurf aus „{name}“",
     "kind": "text"
