@@ -28,7 +28,7 @@ export function CopyButton({ lang, value, what }: { readonly lang: Language; rea
   }, [state]);
   return (
     <span className="flow-copy">
-      <button type="button" className={`${classes.btn} flow-copy-button`} aria-label={text(lang, "copy.label", { what })} onClick={() => void write(value).then((ok) => setState(ok ? "done" : "refused"))}>
+      <button type="button" className={`${classes.btn} flow-copy-button`} data-pk-variant="ghost" aria-label={text(lang, "copy.label", { what })} onClick={() => void write(value).then((ok) => setState(ok ? "done" : "refused"))}>
         {text(lang, "copy.button")}
       </button>
       <span className="flow-copy-state" aria-live="polite">

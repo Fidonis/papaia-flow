@@ -29,7 +29,7 @@ import type { Fetch } from "./api";
 import { Refused } from "./Admin";
 import { Confirm } from "./Confirm";
 import { text, type TextKey } from "./i18n";
-import { Alert, Badge, Empty, Message, Section, type Tone } from "./kit";
+import { Alert, Badge, Empty, Grid, Message, Section, type Tone } from "./kit";
 import type { Loaded } from "./startApi";
 
 export interface AdminPageProps {
@@ -660,6 +660,7 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
     <>
       <Section title={text(lang, "admin.audit.filter")} id="audit-filter">
         <form onSubmit={apply} noValidate>
+          <Grid min="sm">
           <Field id="a-action" label={text(lang, "admin.audit.action")}>
             <input id="a-action" maxLength={200} value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })} />
           </Field>
@@ -669,6 +670,7 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
           <Field id="a-run" label={text(lang, "admin.audit.run")}>
             <input id="a-run" inputMode="numeric" maxLength={18} value={draft.run} onChange={(e) => setDraft({ ...draft, run: e.target.value })} />
           </Field>
+          </Grid>
           <div className={classes.formActions}>
             <button type="submit" className={classes.btn} data-pk-variant="secondary">
               {text(lang, "admin.audit.apply")}

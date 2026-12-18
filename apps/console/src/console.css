@@ -70,6 +70,8 @@
 /* The steps of a run open to their inspector (FL-07): the name of a step is
    the button, its details span the row below. */
 .flow-run-step-toggle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
   display: inline-flex;
   align-items: center;
   gap: var(--pk-space-2);
@@ -77,7 +79,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--pk-color-primary);
+  color: var(--pk-color-text);
   font: inherit;
   cursor: pointer;
   text-align: start;
@@ -91,7 +93,7 @@
 }
 .flow-run-step-detail > td {
   padding: var(--pk-space-3) var(--pk-space-4) var(--pk-space-4);
-  background: var(--pk-color-surface-page);
+  border-top: 1px dashed var(--pk-color-border);
 }
 .flow-run-inspector {
   display: grid;
