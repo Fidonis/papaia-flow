@@ -39,8 +39,13 @@
 }
 
 /* "Merken" of a workflow reads as chosen once kept. */
+/* A pinned workflow: the pin in the colour of the primary action, the
+   others muted until pointed at. */
+.flow-favourite {
+  color: var(--pk-color-text-muted);
+}
 .flow-favourite[aria-pressed="true"] {
-  font-weight: 600;
+  color: var(--pk-color-primary);
 }
 
 /* Notes of a run (ADR 0187): name and text side by side. */
@@ -236,10 +241,62 @@
   max-width: 14rem;
 }
 
+/* The workflow a page of versions and figures is about, above its links. */
+.flow-versions-name {
+  margin-block: 0 var(--pk-space-2);
+}
+
+/* "Außer Betrieb nehmen" at the end of the versions: closed until opened. */
+.flow-retire {
+  margin-block-start: var(--pk-space-8);
+  padding-block-start: var(--pk-space-4);
+  border-block-start: 1px solid var(--pk-color-border);
+}
+.flow-retire > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 /* Links from a page about one workflow to its other pages. */
 .flow-context {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pk-space-4);
   margin-block-end: var(--pk-space-4);
+}
+
+/* What the person's workflows brought (overview): four figures in a row
+   that wraps, each a large number over its label. */
+.flow-overview-figures {
+  margin-block-end: var(--pk-space-8);
+}
+.flow-overview-figures > dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--pk-space-4);
+  margin: 0;
+}
+.flow-overview-figures > dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--pk-space-1);
+  margin: 0;
+  padding: var(--pk-space-4);
+}
+.flow-overview-figures dt {
+  color: var(--pk-color-text-muted);
+}
+.flow-overview-figures dd {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.flow-overview-figure {
+  font-size: var(--pk-text-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.flow-overview-figure-note {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
 }

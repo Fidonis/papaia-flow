@@ -5,7 +5,7 @@ import { Confirm } from "./Confirm";
 import { Copyable, CopyButton } from "./Copy";
 import { text, type TextKey } from "./i18n";
 import { Alert, Dl, ErrorBlock, Loading, Message, StatePage, type ErrorParts } from "./kit";
-import { formatDuration } from "./labels";
+import { formatDuration, formatWhen } from "./labels";
 import { outcomeState } from "./outcomes";
 import { RunTree } from "./RunTree";
 import { runStateText, StateBadge, who } from "./runState";
@@ -15,6 +15,7 @@ import {
   actRun,
   readDetails,
   readRun,
+  stepTitles,
   type Act,
   type Action,
   type ActResult,
@@ -68,6 +69,9 @@ const ORIGINS: Readonly<Record<string, TextKey>> = {
   assistant: "origin.assistant",
 };
 
+/** The title of a step as the person reads it; the step's id where the run has no tree. */
+type Named = (stepId: string) => string;
+
 function runState(lang: Language, run: Run): string {
   if (run.state === "waiting" && run.waitReason === "approval") {
     return text(lang, "state.waitingApproval");
@@ -95,7 +99,7 @@ export function stopMessage(run: Run): string | null {
   return typeof message === "string" && message.trim() !== "" ? message.slice(0, 1000) : null;
 }
 
-function runProblem(lang: Language, run: Run): ErrorParts | null {
+function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
   const found = run.problem;
   if (found === null) {
     return null;
@@ -107,12 +111,12 @@ function runProblem(lang: Language, run: Run): ErrorParts | null {
         ? text(lang, "problem.forbidden")
         : found.code === "FLOW-CONNECTION-WITHDRAWN"
           ? text(lang, "problem.connectionWithdrawn")
-          : text(lang, "problem.failed", { step: found.step });
+          : text(lang, "problem.failed", { step: named(found.step) });
   const consequence =
     found.code === "FLOW-TARGET-FORBIDDEN"
       ? text(lang, "consequence.noOtherIdentity")
       : found.code === "FLOW-CONNECTION-WITHDRAWN"
-        ? text(lang, "consequence.waitsBeforeStep", { step: found.step })
+        ? text(lang, "consequence.waitsBeforeStep", { step: named(found.step) })
         : text(lang, "consequence.pausedAfterAttempts", { n: String(found.attempts) });
   const todo =
     found.next === "resume"
@@ -186,9 +190,11 @@ function Actions({
   run,
   busy,
   onAct,
+  named,
 }: {
   readonly lang: Language;
   readonly run: Run;
+  readonly named: Named;
   readonly busy: boolean;
   readonly onAct: (action: Action, reason: string) => void;
 }) {
@@ -213,8 +219,8 @@ function Actions({
     >
       <p>
         {failed?.writes === true
-          ? text(lang, "action.writes", { step: failed.id, target: failed.provider ?? "" })
-          : text(lang, "action.resumesAt", { step: failed?.id ?? run.problem?.step ?? "" })}
+          ? text(lang, "action.writes", { step: named(failed.id), target: failed.provider ?? "" })
+          : text(lang, "action.resumesAt", { step: named(failed?.id ?? run.problem?.step ?? "") })}
       </p>
     </Confirm>
   );
@@ -278,6 +284,7 @@ interface StepsProps {
   readonly payloadView: PayloadView;
   /** The step open at first: the one that failed or holds the run. */
   readonly failed: string | null;
+  readonly named: Named;
 }
 
 /**
@@ -286,7 +293,7 @@ interface StepsProps {
  * and ended, the error with class, code and reason, and its result as JSON
  * to copy. The step that failed is open from the start.
  */
-function Steps({ lang, steps, details, payloadView, failed }: StepsProps) {
+function Steps({ lang, steps, details, payloadView, failed, named }: StepsProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(failed === null ? [] : [failed]));
   const toggle = (id: string) =>
     setOpen((was) => {
@@ -324,7 +331,7 @@ function Steps({ lang, steps, details, payloadView, failed }: StepsProps) {
                       <span aria-hidden="true" className="flow-run-step-caret">
                         {shown ? "\u25BE" : "\u25B8"}
                       </span>
-                      <code>{step.id}</code>
+                      {named(step.id)}
                     </button>
                   </td>
                   <td>
@@ -338,7 +345,7 @@ function Steps({ lang, steps, details, payloadView, failed }: StepsProps) {
                 {shown && (
                   <tr className="flow-run-step-detail">
                     <td colSpan={6} id={panel}>
-                      <StepInspector lang={lang} step={step} detail={details?.find((d) => d.id === step.id) ?? null} payloadView={payloadView} />
+                      <StepInspector lang={lang} step={step} title={named(step.id)} detail={details?.find((d) => d.id === step.id) ?? null} payloadView={payloadView} />
                     </td>
                   </tr>
                 )}
@@ -351,8 +358,20 @@ function Steps({ lang, steps, details, payloadView, failed }: StepsProps) {
   );
 }
 
-function StepInspector({ lang, step, detail, payloadView }: { readonly lang: Language; readonly step: RunStep; readonly detail: StepDetails | null; readonly payloadView: PayloadView }) {
-  const time = (value: string | null): string => (value === null ? text(lang, "run.none") : new Date(value).toLocaleString(lang));
+function StepInspector({
+  lang,
+  step,
+  title,
+  detail,
+  payloadView,
+}: {
+  readonly lang: Language;
+  readonly step: RunStep;
+  readonly title: string;
+  readonly detail: StepDetails | null;
+  readonly payloadView: PayloadView;
+}) {
+  const time = (value: string | null): string => (value === null ? text(lang, "run.none") : formatWhen(lang, value, true));
   const items: [string, ReactNode][] = [[text(lang, "inspect.id"), <Copyable key="id" lang={lang} value={step.id} what={text(lang, "inspect.id")} />]];
   const kind = detail?.type ?? null;
   if (kind !== null) {
@@ -397,7 +416,7 @@ function StepInspector({ lang, step, detail, payloadView }: { readonly lang: Lan
         <div className="flow-run-inspector-output">
           <div className="flow-run-inspector-head">
             <h3 className={classes.h3}>{text(lang, "payload.output")}</h3>
-            <CopyButton lang={lang} value={result} what={text(lang, "inspect.outputOf", { step: step.id })} />
+            <CopyButton lang={lang} value={result} what={text(lang, "inspect.outputOf", { step: title })} />
           </div>
           <pre>{result}</pre>
         </div>
@@ -490,7 +509,7 @@ function TechnicalDetails({ lang, details }: { readonly lang: Language; readonly
 }
 
 /** Who decided the run's approvals, how and with which comment (FLO-09-A1). */
-function Decisions({ lang, decisions }: { readonly lang: Language; readonly decisions: readonly Decision[] }) {
+function Decisions({ lang, decisions, named }: { readonly lang: Language; readonly decisions: readonly Decision[]; readonly named: Named }) {
   if (decisions.length === 0) {
     return null;
   }
@@ -501,11 +520,11 @@ function Decisions({ lang, decisions }: { readonly lang: Language; readonly deci
         {decisions.map((d, i) => (
           <li key={`${d.step}:${d.name}:${i}`}>
             <p>
-              {text(lang, "run.decision.by", { name: d.name, step: d.step, outcome: outcomeState(lang, d.outcome) })}
+              {text(lang, "run.decision.by", { name: d.name, step: named(d.step), outcome: outcomeState(lang, d.outcome) })}
               {d.decidedAt !== null && (
                 <>
                   {" · "}
-                  <time dateTime={d.decidedAt}>{new Date(d.decidedAt).toLocaleString(lang)}</time>
+                  <time dateTime={d.decidedAt}>{formatWhen(lang, d.decidedAt)}</time>
                 </>
               )}
               {d.deputy !== null && <> {"· "}{text(lang, "run.decision.deputy", { name: d.deputy })}</>}
@@ -534,7 +553,7 @@ const CALL_STATES: Readonly<Record<CallState, TextKey>> = {
 };
 
 /** The rounds of a model with tools (ADR 0192): what it said and which tools it called. */
-function ToolTranscripts({ lang, items }: { readonly lang: Language; readonly items: readonly Transcript[] }) {
+function ToolTranscripts({ lang, items, named }: { readonly lang: Language; readonly items: readonly Transcript[]; readonly named: Named }) {
   if (items.length === 0) {
     return null;
   }
@@ -543,7 +562,7 @@ function ToolTranscripts({ lang, items }: { readonly lang: Language; readonly it
       <h3 id="run-tools">{text(lang, "run.tools")}</h3>
       {items.map((t) => (
         <div key={t.step}>
-          <h4>{t.step}</h4>
+          <h4>{named(t.step)}</h4>
           <ol className={classes.stack}>
             {t.rounds.map((round, r) => (
               <li key={r}>
@@ -574,7 +593,7 @@ function ToolTranscripts({ lang, items }: { readonly lang: Language; readonly it
 }
 
 /** Waiting approvals nobody can decide any more (FLO-30): named in plain words, never silent. */
-function UnreachableApprovals({ lang, items }: { readonly lang: Language; readonly items: readonly Unreachable[] }) {
+function UnreachableApprovals({ lang, items, named }: { readonly lang: Language; readonly items: readonly Unreachable[]; readonly named: Named }) {
   if (items.length === 0) {
     return null;
   }
@@ -584,14 +603,14 @@ function UnreachableApprovals({ lang, items }: { readonly lang: Language; readon
       <Alert tone="warning">
         <ul className={classes.stack}>
           {items.map((u, i) => {
-            const named = [
+            const list = [
               ...u.roles.map((r) => text(lang, "run.unreachable.role", { name: r })),
               ...u.groups.map((g) => text(lang, "run.unreachable.group", { name: g })),
               ...(u.persons > 0 ? [text(lang, "run.unreachable.persons", { n: String(u.persons) })] : []),
             ].join(", ");
             return (
               <li key={`${u.step}:${i}`}>
-                <p>{text(lang, "run.unreachable.what", { step: u.step, named })}</p>
+                <p>{text(lang, "run.unreachable.what", { step: named(u.step), named: list })}</p>
               </li>
             );
           })}
@@ -711,17 +730,24 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
     );
   }
   const run = answer.run;
-  const problem = runProblem(lang, run);
+  const titles = run.tree === null ? null : stepTitles(run.tree);
+  const named: Named = (stepId) => titles?.get(stepId) ?? stepId;
+  const problem = runProblem(lang, run, named);
   return (
     <div>
       <Dl
         items={[
-          [text(lang, "run.workflow"), run.workflowTitle ?? run.workflow],
+          [
+            text(lang, "run.workflow"),
+            <a key="workflow" href={`/workflows/${encodeURIComponent(run.workflow)}/versions`}>
+              {run.workflowTitle ?? run.workflow}
+            </a>,
+          ],
           [text(lang, "run.versionLabel"), run.version === null ? text(lang, "run.none") : text(lang, "run.version", { version: run.version })],
           [text(lang, "run.state"), <StateBadge key="state" state={run.state} label={runState(lang, run)} />],
           [text(lang, "run.origin"), origin(lang, run)],
           [text(lang, "run.identity"), who(lang, run.identity)],
-          [text(lang, "run.startedAt"), run.startedAt === null ? text(lang, "run.none") : new Date(run.startedAt).toLocaleString(lang)],
+          [text(lang, "run.startedAt"), run.startedAt === null ? text(lang, "run.none") : formatWhen(lang, run.startedAt)],
         ]}
       />
       <div className="flow-run-refresh">
@@ -759,13 +785,13 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
           )}
         </div>
       ) : (
-        <Actions lang={lang} run={run} busy={busy} onAct={onAct} />
+        <Actions lang={lang} run={run} named={named} busy={busy} onAct={onAct} />
       )}
       {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} />}
-      <UnreachableApprovals lang={lang} items={run.unreachable ?? []} />
-      <Steps key={run.runId} lang={lang} steps={run.steps} details={technical?.steps ?? null} payloadView={run.payloadView} failed={run.problem?.step ?? null} />
-      <ToolTranscripts lang={lang} items={transcripts(run.steps, ENDED.has(run.state))} />
-      <Decisions lang={lang} decisions={run.decisions ?? []} />
+      <UnreachableApprovals lang={lang} items={run.unreachable ?? []} named={named} />
+      <Steps key={run.runId} lang={lang} steps={run.steps} details={technical?.steps ?? null} payloadView={run.payloadView} failed={run.problem?.step ?? null} named={named} />
+      <ToolTranscripts lang={lang} items={transcripts(run.steps, ENDED.has(run.state))} named={named} />
+      <Decisions lang={lang} decisions={run.decisions ?? []} named={named} />
       <Payload lang={lang} run={run} />
       {technical !== null && <TechnicalDetails lang={lang} details={technical} />}
     </div>

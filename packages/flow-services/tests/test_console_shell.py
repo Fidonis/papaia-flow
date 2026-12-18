@@ -612,6 +612,10 @@ def test_the_run_view_has_its_title_and_its_row_in_the_page_list() -> None:
     for path in ("/runs/", "/runs/x", "/runs/42/steps", "/runs/" + "9" * 19):
         assert console_shell.title_key(path) == "runs_title"
     assert console_shell.title_key("/help") == "help_title"
+    # The versions of a workflow name themselves; the navigation stays at the library.
+    assert console_shell.title_key("/workflows/leave-request/versions") == "versions_title"
+    assert console_shell.texts("de")["versions_title"] == "Versionen und Kennzahlen"
+    assert console_shell.section("/workflows/leave-request/versions") == "/workflows"
 
 
 def test_the_run_list_is_a_page_with_its_title_and_its_entry_in_the_navigation() -> None:

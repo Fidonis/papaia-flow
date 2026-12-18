@@ -117,9 +117,9 @@ describe("VersionsPage", () => {
   it("compares two versions line by line", async () => {
     const { definition } = shown();
     await screen.findByRole("table");
-    fireEvent.change(screen.getByLabelText("Version links"), { target: { value: "1.0" } });
+    fireEvent.change(screen.getByLabelText("Ältere Version"), { target: { value: "1.0" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
     });
     expect(definition).toHaveBeenCalledWith("ra1", "1.0");
     expect(definition).toHaveBeenCalledWith("ra1", "1.4");
@@ -141,7 +141,7 @@ describe("VersionsPage", () => {
     render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} />);
     await screen.findByRole("table");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
     });
     expect(changes).toHaveBeenCalledWith("ra1", "1.3", "1.4");
     const list = within(screen.getByRole("region", { name: "Geänderte Schritte" }));
@@ -164,7 +164,7 @@ describe("VersionsPage", () => {
     render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} evaluate={evaluate} />);
     await screen.findByRole("table");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
     });
     expect(evaluate).toHaveBeenCalledWith("ra1", "1.3", "1.4");
     const cases = within(screen.getByRole("region", { name: "Bewertungsfälle" }));
@@ -185,7 +185,7 @@ describe("VersionsPage", () => {
     render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} evaluate={evaluate} judge={judge} />);
     await screen.findByRole("table");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
     });
     const cases = within(screen.getByRole("region", { name: "Bewertungsfälle" }));
     expect(cases.getAllByRole("row")[1]?.textContent).toContain("(Prüfung mit Modell offen)");

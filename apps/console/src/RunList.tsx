@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
+import { formatWhen } from "./labels";
 import { Alert, ButtonLink, Empty, Grid, List, ListRow, Loading, Message } from "./kit";
 import { readLibrary } from "./libraryApi";
 import { useMedia } from "./media";
@@ -320,7 +321,7 @@ function Results({ lang, shown, filtered, retry }: ResultsProps) {
     const key = filtered ? (end ? "runs.noMatch" : "runs.noMatchSoFar") : end ? "runs.empty" : "runs.emptySoFar";
     return <Empty text={text(lang, key)} symbol="flow" />;
   }
-  const started = (run: ListedRun) => (run.startedAt === null ? "–" : new Date(run.startedAt).toLocaleString(lang));
+  const started = (run: ListedRun) => (run.startedAt === null ? "–" : formatWhen(lang, run.startedAt));
   const number = (run: ListedRun) => text(lang, "runs.number", { id: String(run.runId) });
   if (!wide) {
     return (

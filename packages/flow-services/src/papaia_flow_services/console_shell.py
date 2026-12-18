@@ -146,6 +146,13 @@ PAGE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
     # both belong to the library in the navigation.
     (re.compile(r"/workflows/new"), "new_workflow_title", "/workflows/new"),
     (re.compile(r"/workflows/[a-z][a-z0-9-]{0,62}/edit"), "editor_title", "/workflows/{id}/edit"),
+    # The versions and figures of one workflow (FL-06, #63) say what they are,
+    # not only the library they belong to.
+    (
+        re.compile(r"/workflows/[a-z][a-z0-9-]{0,62}/versions"),
+        "versions_title",
+        "/workflows/{id}/versions",
+    ),
 )
 # Navigation after the fixed first entry "Übersicht": (group key, ((path,
 # title key, symbol of the kit's sprite), ...)). It equals the rows of

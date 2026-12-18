@@ -556,12 +556,12 @@
   },
   {
     "key": "console.payload.withheld",
-    "text": "Nutzdaten: zurückgehalten",
+    "text": "Die Daten dieses Laufs sind für Sie nicht sichtbar.",
     "kind": "text"
   },
   {
     "key": "console.payload.redacted",
-    "text": "Nutzdaten: gekürzt",
+    "text": "Sie sehen die Daten dieses Laufs nur im Aufbau: welche Felder es gibt und wie groß sie sind, nicht ihre Werte.",
     "kind": "text"
   },
   {
@@ -1961,12 +1961,12 @@
   },
   {
     "key": "console.versions.from",
-    "text": "Version links",
+    "text": "Ältere Version",
     "kind": "text"
   },
   {
     "key": "console.versions.to",
-    "text": "Version rechts",
+    "text": "Neuere Version",
     "kind": "text"
   },
   {
@@ -2091,7 +2091,7 @@
   },
   {
     "key": "console.versions.compare",
-    "text": "Vergleichen",
+    "text": "Unterschiede zeigen",
     "kind": "text"
   },
   {
@@ -2467,6 +2467,11 @@
   {
     "key": "console.templates.locked",
     "text": "Gesperrt",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.toConnections",
+    "text": "Verbindungen einrichten",
     "kind": "text"
   },
   {
@@ -2857,6 +2862,26 @@
   {
     "key": "console.overview.allRuns",
     "text": "Alle Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.title",
+    "text": "Ihre Abläufe in den letzten {n} Tagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runs",
+    "text": "Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.fewShort",
+    "text": "ab fünf Läufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedHow",
+    "text": "je Ablauf unter Weitere Einstellungen eintragen",
     "kind": "text"
   },
   {
@@ -4990,16 +5015,6 @@
     "kind": "text"
   },
   {
-    "key": "console.library.favour",
-    "text": "Merken",
-    "kind": "text"
-  },
-  {
-    "key": "console.library.favourited",
-    "text": "Gemerkt",
-    "kind": "text"
-  },
-  {
     "key": "console.settings.notes",
     "text": "Notizen zum Lauf",
     "kind": "text"
@@ -5042,6 +5057,11 @@
   {
     "key": "console.figures.none",
     "text": "Kennzahlen sehen nur Personen, die den Ablauf bearbeiten dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.unreadable",
+    "text": "Die Kennzahlen lassen sich gerade nicht lesen. Laden Sie die Seite später neu.",
     "kind": "text"
   },
   {
@@ -5237,6 +5257,11 @@
   {
     "key": "flow.editor_title",
     "text": "Ablauf bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "flow.versions_title",
+    "text": "Versionen und Kennzahlen",
     "kind": "text"
   },
   {

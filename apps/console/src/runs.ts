@@ -420,6 +420,31 @@ export function parseTree(value: unknown): RunTree | null {
   }
 }
 
+/** The title of each trigger and step of the run tree by its id; the id where it names none. */
+export function stepTitles(tree: RunTree): Map<string, string> {
+  const out = new Map<string, string>();
+  const visit = (nodes: readonly TreeNode[]): void => {
+    for (const node of nodes) {
+      out.set(node.id, node.title ?? node.id);
+      for (const value of Object.values(node)) {
+        if (!Array.isArray(value)) {
+          continue;
+        }
+        for (const item of value as unknown[]) {
+          if (item !== null && typeof item === "object" && "id" in item) {
+            visit([item as TreeNode]);
+          } else if (item !== null && typeof item === "object" && "steps" in item) {
+            visit((item as { steps: TreeNode[] }).steps);
+          }
+        }
+      }
+    }
+  };
+  visit(tree.triggers);
+  visit(tree.steps);
+  return out;
+}
+
 /** The run tree as a definition, for the computed layout of the editor's canvas. */
 export function treeDefinition(tree: RunTree): Readonly<Record<string, unknown>> {
   return { spec: { triggers: tree.triggers, steps: tree.steps } };

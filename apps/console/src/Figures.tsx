@@ -28,15 +28,26 @@ function num(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export async function readFigures(workflow: string, days: Period, fetcher: Fetch = fetch): Promise<Figures | null> {
+/**
+ * The figures of a workflow; "forbidden" when the person may not edit it,
+ * null when they could not be read.
+ */
+export async function readFigures(workflow: string, days: Period, fetcher: Fetch = fetch): Promise<Figures | "forbidden" | null> {
   if (!NAME.test(workflow)) {
     return null;
   }
   const answer = await getJson(`/api/v1/workflows/${workflow}/figures?days=${days}`, fetcher);
+  if (answer.status === 403) {
+    return "forbidden";
+  }
   if (answer.status !== 200) {
     return null;
   }
-  const b = answer.body;
+  return figuresOf(answer.body);
+}
+
+/** The figures of an answer of flow-api, of one workflow or of all the person may edit. */
+export function figuresOf(b: Readonly<Record<string, unknown>>): Figures {
   return {
     runs: num(b.runs) ?? 0,
     succeeded: num(b.succeeded) ?? 0,
@@ -65,7 +76,7 @@ function duration(lang: Language, seconds: number | null): string {
 
 export function WorkflowFigures({ lang, workflow, read = readFigures }: { readonly lang: Language; readonly workflow: string; readonly read?: typeof readFigures }): ReactElement {
   const [days, setDays] = useState<Period>(30);
-  const [figures, setFigures] = useState<Figures | null | undefined>(undefined);
+  const [figures, setFigures] = useState<Figures | "forbidden" | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     setFigures(undefined);
@@ -78,14 +89,14 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
       live = false;
     };
   }, [read, workflow, days]);
-  const rate = figures?.failureRate;
+  const rate = typeof figures === "object" && figures !== null ? figures.failureRate : null;
   return (
     <section className="flow-figures" aria-labelledby="flow-figures-title">
       <h2 id="flow-figures-title" className={classes.h3}>
         {text(lang, "figures.title")}
       </h2>
       {/* Without figures to show, a period to choose means nothing. */}
-      {figures !== null && (
+      {typeof figures === "object" && figures !== null && (
       <div className={classes.field}>
         <label htmlFor="flow-figures-days">{text(lang, "figures.period")}</label>
         <select id="flow-figures-days" value={days} onChange={(e) => setDays(Number(e.target.value) as Period)}>
@@ -97,12 +108,17 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
         </select>
       </div>
       )}
-      {figures === null && (
+      {figures === "forbidden" && (
         <Alert tone="info">
           <Message>{text(lang, "figures.none")}</Message>
         </Alert>
       )}
-      {figures !== null && figures !== undefined && (
+      {figures === null && (
+        <Alert tone="error">
+          <Message>{text(lang, "figures.unreadable")}</Message>
+        </Alert>
+      )}
+      {typeof figures === "object" && figures !== null && (
         <>
           <Dl
             items={[
@@ -122,6 +138,65 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
           {!figures.enough && <p>{text(lang, "figures.few")}</p>}
         </>
       )}
+    </section>
+  );
+}
+
+/** The figures of every workflow the person may edit, together (GET /figures); null when there are none to show. */
+export async function readOverallFigures(fetcher: Fetch = fetch): Promise<Figures | null> {
+  const answer = await getJson(`/api/v1/figures?days=${OVERVIEW_DAYS}`, fetcher);
+  return answer.status === 200 ? figuresOf(answer.body) : null;
+}
+
+const OVERVIEW_DAYS = 30;
+
+/**
+ * What the workflows of the person brought in the last 30 days, on the
+ * overview: runs, how many succeeded, the share that failed and the time
+ * saved. Nothing when flow-api gives no figures (no right, no answer): the
+ * overview does not warn about what it only adds.
+ */
+export function OverallFigures({ lang, read = readOverallFigures }: { readonly lang: Language; readonly read?: () => Promise<Figures | null> }): ReactElement | null {
+  const [figures, setFigures] = useState<Figures | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void read().then((found) => {
+      if (live) {
+        setFigures(found);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [read]);
+  if (figures === null || figures === undefined) {
+    return null;
+  }
+  const rate = figures.failureRate;
+  const items: readonly (readonly [string, string, (string | undefined)?])[] = [
+    [text(lang, "overview.figures.runs"), figures.runs.toLocaleString(lang)],
+    [text(lang, "figures.succeeded"), figures.succeeded.toLocaleString(lang)],
+    [text(lang, "figures.failureRate"), rate === null ? "–" : `${(rate * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`, rate === null ? text(lang, "overview.figures.fewShort") : undefined],
+    [
+      text(lang, "figures.saved"),
+      figures.hoursSaved === null ? "–" : text(lang, "figures.hours", { n: figures.hoursSaved.toLocaleString(lang, { maximumFractionDigits: 1 }) }),
+      figures.hoursSaved === null ? text(lang, "overview.figures.savedHow") : undefined,
+    ],
+  ];
+  return (
+    <section className="flow-overview-figures" aria-labelledby="overview-figures-heading">
+      <h2 id="overview-figures-heading">{text(lang, "overview.figures.title", { n: String(OVERVIEW_DAYS) })}</h2>
+      <dl>
+        {items.map(([term, value, note]) => (
+          <div key={term} className={classes.card}>
+            <dt>{term}</dt>
+            <dd>
+              <span className="flow-overview-figure">{value}</span>
+              {note !== undefined && <span className="flow-overview-figure-note">{note}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

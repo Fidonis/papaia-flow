@@ -10,7 +10,27 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Added
+
+- The overview shows an author what their workflows brought in the last 30
+  days: runs, how many succeeded, the share that failed and the time saved.
+  `GET /figures` adds up the figures of every workflow the caller may edit in
+  every folder it lived in, without durations and without the check folder;
+  below five runs it gives no share.
+
 ### Changed
+
+- The run view names each step by its title and keeps the id in the details
+  of the step; the workflow links to its versions and figures, the run tree is
+  drawn at about the size of the editor, and the note on the data of a run
+  says in a sentence what the person sees. The versions page is titled
+  "Versionen und Kennzahlen", names the workflow on top, compares an older
+  with a newer version and keeps "Außer Betrieb nehmen" closed at its end.
+  Every page gives a point in time as day, month, year and minute. The library
+  pins a workflow with the kit's pin instead of the word "Merken", and a
+  template locked for want of a connection leads an administrator to
+  "Verbindungen". A refused figure says so, an unreadable one says that it
+  could not be read.
 
 - papaia-kit 0.4.1 (kit tag `v0.4.1`, commit `b1e050e`) replaces 0.1.0 for the
   services, the console and the check tool, the kit's release build files

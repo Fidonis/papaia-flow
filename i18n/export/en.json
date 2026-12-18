@@ -556,12 +556,12 @@
   },
   {
     "key": "console.payload.withheld",
-    "text": "Payload: withheld",
+    "text": "The data of this run is not visible to you.",
     "kind": "text"
   },
   {
     "key": "console.payload.redacted",
-    "text": "Payload: shortened",
+    "text": "You see the data of this run only in outline: which fields there are and how large they are, not their values.",
     "kind": "text"
   },
   {
@@ -1961,12 +1961,12 @@
   },
   {
     "key": "console.versions.from",
-    "text": "Left version",
+    "text": "Older version",
     "kind": "text"
   },
   {
     "key": "console.versions.to",
-    "text": "Right version",
+    "text": "Newer version",
     "kind": "text"
   },
   {
@@ -2091,7 +2091,7 @@
   },
   {
     "key": "console.versions.compare",
-    "text": "Compare",
+    "text": "Show differences",
     "kind": "text"
   },
   {
@@ -2467,6 +2467,11 @@
   {
     "key": "console.templates.locked",
     "text": "Locked",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.toConnections",
+    "text": "Set up connections",
     "kind": "text"
   },
   {
@@ -2857,6 +2862,26 @@
   {
     "key": "console.overview.allRuns",
     "text": "All runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.title",
+    "text": "Your workflows in the last {n} days",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runs",
+    "text": "Runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.fewShort",
+    "text": "from five runs on",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedHow",
+    "text": "enter it per workflow under More settings",
     "kind": "text"
   },
   {
@@ -4990,16 +5015,6 @@
     "kind": "text"
   },
   {
-    "key": "console.library.favour",
-    "text": "Keep",
-    "kind": "text"
-  },
-  {
-    "key": "console.library.favourited",
-    "text": "Kept",
-    "kind": "text"
-  },
-  {
     "key": "console.settings.notes",
     "text": "Notes of a run",
     "kind": "text"
@@ -5042,6 +5057,11 @@
   {
     "key": "console.figures.none",
     "text": "Only persons who may edit the workflow see its figures.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.unreadable",
+    "text": "The figures cannot be read right now. Reload the page later.",
     "kind": "text"
   },
   {
@@ -5237,6 +5257,11 @@
   {
     "key": "flow.editor_title",
     "text": "Edit workflow",
+    "kind": "text"
+  },
+  {
+    "key": "flow.versions_title",
+    "text": "Versions and figures",
     "kind": "text"
   },
   {

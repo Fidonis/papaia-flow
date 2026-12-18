@@ -14,7 +14,7 @@ import type { Language } from "@papaia/kit";
 import { text } from "./i18n";
 import { layout } from "./editor/layout";
 import { useRefit } from "./editor/refit";
-import { treeDefinition, type RunTree as Tree, type TreeNode } from "./runs";
+import { stepTitles, treeDefinition, type RunTree as Tree } from "./runs";
 
 export interface RunTreeProps {
   readonly lang: Language;
@@ -60,38 +60,31 @@ function JointNode(): ReactElement {
   );
 }
 
+/**
+ * The height of the box by the height of the drawing, so that the steps are
+ * drawn at about their size in the editor: a short workflow gets a short box,
+ * a long one a tall box up to the last size, which then scales the drawing
+ * down. The sizes are those of canvas.css (rem of 16 px).
+ */
+const SIZES: readonly (readonly [string, number])[] = [
+  ["s", 320],
+  ["m", 448],
+  ["l", 576],
+  ["xl", 704],
+];
+
+export function treeSize(height: number): string {
+  return (SIZES.find(([, px]) => px >= height) ?? SIZES[SIZES.length - 1]!)[0];
+}
+
 /** The run tree is fitted into its box again when the box changes. */
 const REFIT = { padding: 0.1 } as const;
 
 const NODE_TYPES = { step: StepNode, joint: JointNode };
 
-function names(tree: Tree): Map<string, string> {
-  const out = new Map<string, string>();
-  const visit = (nodes: readonly TreeNode[]): void => {
-    for (const node of nodes) {
-      out.set(node.id, node.title ?? node.id);
-      for (const value of Object.values(node)) {
-        if (!Array.isArray(value)) {
-          continue;
-        }
-        for (const item of value as unknown[]) {
-          if (item !== null && typeof item === "object" && "id" in item) {
-            visit([item as TreeNode]);
-          } else if (item !== null && typeof item === "object" && "steps" in item) {
-            visit((item as { steps: TreeNode[] }).steps);
-          }
-        }
-      }
-    }
-  };
-  visit(tree.triggers);
-  visit(tree.steps);
-  return out;
-}
-
 export function RunTree({ lang, tree, badge }: RunTreeProps): ReactElement {
-  const shown = useMemo<Shown>(() => ({ lang, names: names(tree), badge }), [lang, tree, badge]);
-  const { nodes, edges } = useMemo(() => {
+  const shown = useMemo<Shown>(() => ({ lang, names: stepTitles(tree), badge }), [lang, tree, badge]);
+  const { nodes, edges, size } = useMemo(() => {
     const computed = layout(treeDefinition(tree));
     const flowNodes: Node[] = computed.nodes.map((n) => ({
       id: n.key,
@@ -113,12 +106,15 @@ export function RunTree({ lang, tree, badge }: RunTreeProps): ReactElement {
       focusable: false,
       selectable: false,
     }));
-    return { nodes: flowNodes, edges: flowEdges };
+    const top = Math.min(0, ...computed.nodes.map((n) => n.y));
+    const bottom = Math.max(0, ...computed.nodes.map((n) => n.y + n.height));
+    // The padding of the fit on both sides and room for the state of each step.
+    return { nodes: flowNodes, edges: flowEdges, size: treeSize((bottom - top) * 1.25 + 32) };
   }, [tree]);
   const { box, onInit } = useRefit<HTMLElement>(REFIT);
   return (
     <Context.Provider value={shown}>
-      <section ref={box} className="flow-editor-canvas flow-run-tree" aria-label={text(lang, "tree.title")}>
+      <section ref={box} className="flow-editor-canvas flow-run-tree" data-size={size} aria-label={text(lang, "tree.title")}>
         <ReactFlow
           onInit={onInit}
           nodes={nodes}
@@ -135,8 +131,8 @@ export function RunTree({ lang, tree, badge }: RunTreeProps): ReactElement {
           disableKeyboardA11y
           zoomOnDoubleClick={false}
           fitView
-          minZoom={0.25}
-          maxZoom={1.25}
+          minZoom={0.4}
+          maxZoom={1}
           proOptions={{ hideAttribution: true }}
         />
       </section>

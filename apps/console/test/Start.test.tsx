@@ -66,6 +66,42 @@ describe("Overview", () => {
   });
 });
 
+describe("the figures on the overview", () => {
+  const FIGURES = { runs: 128, succeeded: 117, failed: 6, open: 5, failureRate: 0.047, medianSeconds: null, p90Seconds: null, hoursSaved: 31.5, enough: true };
+
+  it("shows an author what the workflows brought in 30 days", async () => {
+    render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={null} figures={async () => FIGURES} />);
+    const row = await screen.findByRole("region", { name: "Ihre Abläufe in den letzten 30 Tagen" });
+    expect(row.textContent).toContain("Läufe128");
+    expect(row.textContent).toContain("Erfolgreich117");
+    expect(row.textContent).toContain("Anteil gescheitert4,7 %");
+    expect(row.textContent).toContain("Gesparte Zeit31,5 h");
+  });
+
+  it("says where the time saved comes from and gives no share below five runs", async () => {
+    const few = { ...FIGURES, runs: 3, succeeded: 3, failed: 0, failureRate: null, hoursSaved: null, enough: false };
+    render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={null} figures={async () => few} />);
+    const row = await screen.findByRole("region", { name: "Ihre Abläufe in den letzten 30 Tagen" });
+    expect(row.textContent).toContain("ab fünf Läufen");
+    expect(row.textContent).toContain("je Ablauf unter Weitere Einstellungen eintragen");
+  });
+
+  it("reads the figures from flow-api and shows nothing without them or to a person who does not build", async () => {
+    const { fetcher } = api({ "GET /api/v1/figures?days=30": { status: 403, body: { code: "FLOW-API-FORBIDDEN" } } });
+    render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={null} fetcher={fetcher} />);
+    await screen.findByRole("heading", { name: "Meine Aufgaben" });
+    await act(async () => {});
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/figures?days=30", expect.anything());
+    expect(screen.queryByRole("region", { name: /Ihre Abläufe/ })).toBeNull();
+    cleanup();
+    const read = vi.fn(async () => FIGURES);
+    render(<Overview lang="de" name="Cem" roles={["flow-user"]} storage={null} figures={read} />);
+    await screen.findByRole("heading", { name: "Meine Aufgaben" });
+    expect(read).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: /Ihre Abläufe/ })).toBeNull();
+  });
+});
+
 describe("GuidedStartPage", () => {
   it("walks all questions inside the guide and creates a draft with trigger, step and approval", async () => {
     const { fetcher, posts } = api({ ...ACCOUNTS, ...CREATED });
@@ -264,6 +300,17 @@ describe("TemplatesPage", () => {
       service_account: "svc-flow-hr",
     });
     expect(screen.getByRole("status").textContent).toContain("angelegt");
+  });
+
+  it("shows an administrator the way to the connections a locked template needs", async () => {
+    const routes = { "GET /api/v1/start/templates": { status: 200, body: GALLERY } };
+    render(<TemplatesPage lang="de" csrf="c" fetcher={api(routes).fetcher} roles={["flow-admin"]} />);
+    const link = await screen.findByRole("link", { name: "Verbindungen einrichten" });
+    expect(link.getAttribute("href")).toBe("/admin/connections");
+    cleanup();
+    render(<TemplatesPage lang="de" csrf="c" fetcher={api(routes).fetcher} roles={["flow-author"]} />);
+    await screen.findByRole("list");
+    expect(screen.queryByRole("link", { name: "Verbindungen einrichten" })).toBeNull();
   });
 
   it("takes an own template without a service account and removes one after asking (ADR 0189)", async () => {

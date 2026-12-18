@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
-import { Alert, Badge, Cluster, Dialog, Empty, Grid, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
-import { folderText, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
+import { Alert, Badge, Cluster, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
 import { saveTemplate } from "./startApi";
@@ -286,7 +286,8 @@ function Results({ lang, listing, folder, pick, share: open, template, submit, f
       aria-label={text(lang, "library.favourite", { title: item.title })}
       onClick={() => star(item)}
     >
-      {text(lang, favourites.has(item.workflow) ? "library.favourited" : "library.favour")}
+      {/* The pin says it, the name says which: "Urlaubsantrag merken", pressed or not. */}
+      <Icon name="pin" />
     </button>
   );
   const tags = (item: Item) =>
@@ -301,7 +302,7 @@ function Results({ lang, listing, folder, pick, share: open, template, submit, f
     );
   const wide = useMedia(LIBRARY_TABLE_QUERY, true);
   const lastRun = (item: Item) =>
-    item.last_run === null ? "–" : new Date(item.last_run.started_at).toLocaleString(lang);
+    item.last_run === null ? "–" : formatWhen(lang, item.last_run.started_at);
   const menu = (item: Item) => {
     const items: MenuItem[] = [{ label: text(lang, "share.action"), onSelect: () => open(item) }];
     const label = text(lang, item.status === "rejected" ? "submit.again" : "submit.action");

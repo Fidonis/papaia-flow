@@ -164,7 +164,7 @@ describe("RunPage", () => {
 
   it("marks withheld payloads and shows no payload", async () => {
     shown({ kind: "found", run: run({ payloadView: "withheld", input: null }) });
-    expect(await screen.findByText("Nutzdaten: zurückgehalten")).toBeTruthy();
+    expect(await screen.findByText("Die Daten dieses Laufs sind für Sie nicht sichtbar.")).toBeTruthy();
     expect(document.body.textContent).not.toContain("betrag");
   });
 
@@ -331,6 +331,25 @@ describe("RunPage", () => {
     const canvas = await screen.findByRole("region", { name: "Schrittbaum" });
     const melden = within(canvas).getByText("melden").closest("[data-step]");
     expect(melden?.textContent).toContain("Nicht durchlaufen");
+  });
+
+  it("names the steps by their titles in the table and keeps the id to copy", async () => {
+    const steps = [step("lesen"), step("ablegen", { status: "failed", writes: true, problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "ask_operator" } })];
+    shown({ kind: "found", run: run({ state: "failed", steps, tree: TREE, problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "ask_operator", step: "ablegen" } }) });
+    const table = await screen.findByRole("table", { name: "Schritte" });
+    // A step with a title shows it; one without keeps its id.
+    expect(within(table).getByRole("button", { name: "Rechnung lesen" })).toBeTruthy();
+    const held = within(table).getByRole("button", { name: "ablegen" });
+    expect(held.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(within(table).getByRole("button", { name: "Rechnung lesen" }));
+    // The id of the step stays in its details, to copy.
+    expect(within(table).getByText("lesen")).toBeTruthy();
+  });
+
+  it("links the workflow of the run to its versions and figures", async () => {
+    shown({ kind: "found", run: run() });
+    const link = await screen.findByRole("link", { name: "Rechnungseingang" });
+    expect(link.getAttribute("href")).toBe("/workflows/Rechnungseingang/versions");
   });
 
   it("draws no tree when flow-api gives none", async () => {

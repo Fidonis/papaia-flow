@@ -1277,8 +1277,23 @@
   font-size: var(--pk-text-sm);
 }
 
+/* The box grows with the drawing (RunTree.treeSize), so a step keeps about
+   its size in the editor instead of shrinking into a fixed box. */
+.flow-run-tree[data-size="s"] {
+  height: 20rem;
+}
+
+.flow-run-tree[data-size="l"] {
+  height: 36rem;
+}
+
+.flow-run-tree[data-size="xl"] {
+  height: 44rem;
+}
+
 @media (max-width: 599px) {
-  .flow-run-tree {
+  .flow-run-tree,
+  .flow-run-tree[data-size] {
     height: 20rem;
   }
 }

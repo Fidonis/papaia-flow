@@ -59,16 +59,18 @@ test("a step opens to its details, the held one from the start, and its result c
   await signIn(page, "Anna Albrecht", "/runs/8");
   const steps = page.getByRole("table", { name: "Schritte" });
   // The step that holds the run is open, with its error.
-  const held = steps.getByRole("button", { name: "ablegen", exact: true });
+  const held = steps.getByRole("button", { name: "Im Archiv ablegen", exact: true });
   await expect(held).toHaveAttribute("aria-expanded", "true");
   await expect(steps.locator(`#${await held.getAttribute("aria-controls")}`)).toContainText("FLOW-TARGET-UNREACHABLE");
+  // A step is named by its title; its id stays in the details to copy.
+  await expect(steps.locator(`#${await held.getAttribute("aria-controls")}`)).toContainText("ablegen");
   // Another step opens on request and shows its result as JSON to copy.
-  const read = steps.getByRole("button", { name: "lesen", exact: true });
+  const read = steps.getByRole("button", { name: "Rechnung lesen", exact: true });
   await read.click();
   await expect(read).toHaveAttribute("aria-expanded", "true");
   const panel = steps.locator(`#${await read.getAttribute("aria-controls")}`);
   await expect(panel.locator("pre")).toContainText('"betrag": 1234');
-  await panel.getByRole("button", { name: "Ergebnis von lesen kopieren" }).click();
+  await panel.getByRole("button", { name: "Ergebnis von Rechnung lesen kopieren" }).click();
   await expect(panel.getByText("Kopiert")).toBeVisible();
   expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual({ betrag: 1234 });
   // A held run waits for a person: the page does not read it again by itself.
@@ -114,7 +116,7 @@ test("Fortsetzen asks in the kit's dialog and ends the held run without a second
   await page.getByRole("button", { name: "Fortsetzen" }).click();
   const dialog = page.getByRole("dialog", { name: "Lauf fortsetzen?" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Der Schritt „ablegen“ schreibt in archiv. Fortsetzen?");
+  await expect(dialog).toContainText("Der Schritt „Im Archiv ablegen“ schreibt in archiv. Fortsetzen?");
   await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

@@ -14,6 +14,7 @@ texts:
   help_contact_missing: No contact point is set.
   run_title: Run
   editor_title: Edit workflow
+  versions_title: Versions and figures
   new_workflow_title: New workflow
   nav_build: Build
   workflows_title: Workflows

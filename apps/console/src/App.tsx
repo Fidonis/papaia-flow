@@ -63,7 +63,7 @@ function Page({
     return <GuidedStartPage lang={lang} csrf={csrf} />;
   }
   if (path === "/templates") {
-    return <TemplatesPage lang={lang} csrf={csrf} />;
+    return <TemplatesPage lang={lang} csrf={csrf} roles={roles} />;
   }
   if (path === "/admin/service-accounts") {
     return <ServiceAccountsPage lang={lang} />;

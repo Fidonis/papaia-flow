@@ -7,9 +7,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
+import { OverallFigures, readOverallFigures, type Figures } from "./Figures";
 import { readForms, type FormEntry } from "./Forms";
 import { getJson } from "./api";
 import { text, type TextKey } from "./i18n";
+import { formatWhen } from "./labels";
 import { Alert, ButtonLink, Card, Empty, Icon, List, ListRow, Lead, Loading, Message, Section } from "./kit";
 import { readProblemRuns, type RunEntry } from "./runs";
 import { runStateText, StateBadge } from "./runState";
@@ -65,9 +67,13 @@ export interface OverviewProps {
   readonly search?: string;
   readonly storage?: Storage | null;
   readonly fetcher?: Fetch;
+  /** The figures of the person's workflows together; flow-api's by default. */
+  readonly figures?: () => Promise<Figures | null>;
 }
 
-export function Overview({ lang, name, roles, search = "", storage = browserStorage(), fetcher }: OverviewProps) {
+export function Overview({ lang, name, roles, search = "", storage = browserStorage(), fetcher, figures }: OverviewProps) {
+  // One reader for the life of the page, so the figures are read once.
+  const [readFigures] = useState(() => figures ?? (() => readOverallFigures(fetcher)));
   const again = new URLSearchParams(search).get("welcome") === "1";
   const [hidden, setHidden] = useState(() => !again && dismissed(storage));
   const author = isAuthor(roles);
@@ -103,6 +109,7 @@ export function Overview({ lang, name, roles, search = "", storage = browserStor
           </div>
         </section>
       )}
+      {author && <OverallFigures lang={lang} read={readFigures} />}
       <OpenTasks lang={lang} fetcher={fetcher} />
       <ProblemRuns lang={lang} fetcher={fetcher} />
       {!author && <Startable lang={lang} fetcher={fetcher} />}
@@ -176,7 +183,7 @@ function ProblemRuns({ lang, fetcher }: { readonly lang: Language; readonly fetc
                 <>
                   <StateBadge state={r.state} label={runStateText(lang, r.state)} />
                   {r.startedAt !== null && " · "}
-                  {r.startedAt !== null && new Date(r.startedAt).toLocaleString(lang)}
+                  {r.startedAt !== null && formatWhen(lang, r.startedAt)}
                 </>
               }
             />
@@ -668,7 +675,9 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
 
 // -- template gallery ----------------------------------------------------------------
 
-export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
+export function TemplatesPage({ lang, csrf, fetcher, roles = [] }: StartPageProps & { readonly roles?: readonly string[] }) {
+  // Who sets up connections gets the way there from a template that needs one.
+  const admin = roles.includes("flow-admin");
   const accounts = useAccounts(fetcher);
   const [list, setList] = useState<Loaded<Template[]> | null>(null);
   const [chosen, setChosen] = useState<Template | null>(null);
@@ -747,6 +756,11 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
                   <Icon name="lock" /> {text(lang, "templates.locked")}
                 </p>{" "}
                 <p className={classes.tileContact}>{t.locked}</p>
+                {admin && (
+                  <p>
+                    <a href="/admin/connections">{text(lang, "templates.toConnections")}</a>
+                  </p>
+                )}
               </>
             ) : (
               <>

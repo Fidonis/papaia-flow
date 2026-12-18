@@ -3,6 +3,7 @@ import { classes, type Language } from "@papaia/kit";
 import { Confirm } from "./Confirm";
 import { readFigures, WorkflowFigures } from "./Figures";
 import { text } from "./i18n";
+import { formatWhen } from "./labels";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
 import { libraryWorkflows, type WorkflowChoice } from "./RunList";
@@ -214,6 +215,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
           }}
         />
       )}
+      <h2 className="flow-versions-name">{title}</h2>
       <nav className="flow-context" aria-label={text(lang, "versions.context")}>
         <a href={`/workflows/${encodeURIComponent(workflow)}/edit`}>{text(lang, "versions.toEditor")}</a>
         <a href={`/runs?workflow=${encodeURIComponent(workflow)}`}>{text(lang, "versions.toRuns")}</a>
@@ -253,7 +255,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
                     </>
                   )}
                 </td>
-                <td>{v.createdAt === "" ? "–" : new Date(v.createdAt).toLocaleString(lang)}</td>
+                <td>{v.createdAt === "" ? "–" : formatWhen(lang, v.createdAt)}</td>
                 <td>
                   {!v.active && v.draft !== true && (
                     <button type="button" className={classes.btn} data-pk-variant="secondary" disabled={busy} onClick={() => ask(v.version)}>
@@ -302,10 +304,9 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
       {steps !== null && <StepChanges lang={lang} changes={steps} />}
       {evaluated !== null && <Evaluations lang={lang} rows={evaluated} left={left} right={right} onJudge={() => judge(workflow, left, right, csrf)} />}
       {lines !== null && <Compare lang={lang} lines={lines} cut={false} />}
-      <section className="flow-retire" aria-labelledby="flow-retire-title">
-        <h2 id="flow-retire-title" className={classes.h3}>
-          {text(lang, "retire.title")}
-        </h2>
+      {/* Rarely needed and with consequences: closed until asked for, and it asks again before it acts. */}
+      <details className="flow-retire" open={retired !== null}>
+        <summary>{text(lang, "retire.title")}</summary>
         <p>{text(lang, "retire.help")}</p>
         {retired?.kind === "ok" ? (
           <Alert tone="success">
@@ -337,12 +338,12 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
             </div>
           </form>
         )}
-      </section>
+      </details>
       {retiring && (
         <Confirm
           lang={lang}
           action="workflow.retire"
-          title={text(lang, "retire.confirmTitle", { name: workflow })}
+          title={text(lang, "retire.confirmTitle", { name: title })}
           confirm={text(lang, "retire.action")}
           busy={busy}
           onConfirm={() => {
@@ -362,7 +363,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
         <Confirm
           lang={lang}
           action="version.restore"
-          title={text(lang, "versions.restoreTitle", { version: asking, name: workflow })}
+          title={text(lang, "versions.restoreTitle", { version: asking, name: title })}
           confirm={text(lang, "versions.restore")}
           busy={busy}
           onConfirm={() => onRestore(asking)}
@@ -373,7 +374,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
               ? text(lang, "versions.restoreSentence", { version: asking })
               : text(lang, "versions.restoreSentenceNumbered", { version: asking, next: upcoming })}
           </p>
-          <p>{text(lang, "versions.affects", { name: workflow })}</p>
+          <p>{text(lang, "versions.affects", { name: title })}</p>
         </Confirm>
       )}
     </div>

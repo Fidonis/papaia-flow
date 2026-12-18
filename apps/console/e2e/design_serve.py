@@ -221,7 +221,8 @@ RUN = {
     "workflow": "leave-request",
     "workflow_title": "Urlaubsantrag",
     "state": "failed",
-    "version": "3",
+    # The active version of the versions page below.
+    "version": "1.2",
     "started_at": "2026-11-20T08:00:00Z",
     "origin": {"trigger": "form", "module": None},
     "identity": {"kind": "service", "subject": "svc-flow-hr", "name": "svc-flow-hr"},
@@ -277,7 +278,13 @@ RUN = {
                         "title": "Kalender",
                     }
                 ],
-                "catch": [{"id": "personal-informieren", "type": "notify@1"}],
+                "catch": [
+                    {
+                        "id": "personal-informieren",
+                        "type": "notify@1",
+                        "title": "Personalabteilung informieren",
+                    }
+                ],
             },
         ],
     },
@@ -711,6 +718,34 @@ VERSIONS = {
         },
     ],
 }
+# Figures of the leave request (#63) and of every workflow Dana may edit,
+# for the versions page and the overview: 30 days, one of them failed.
+FIGURES = {
+    "workflow": "leave-request",
+    "days": 30,
+    "runs": 46,
+    "succeeded": 41,
+    "failed": 3,
+    "open": 2,
+    "failure_rate": 0.065,
+    "median_seconds": 5400.0,
+    "p90_seconds": 86400.0,
+    "minutes_saved": 20,
+    "hours_saved": 13.7,
+    "enough": True,
+}
+OVERALL = {
+    **{k: v for k, v in FIGURES.items() if k not in ("workflow", "minutes_saved")},
+    "runs": 128,
+    "succeeded": 117,
+    "failed": 6,
+    "open": 5,
+    "failure_rate": 0.047,
+    "median_seconds": None,
+    "p90_seconds": None,
+    "hours_saved": 31.5,
+    "workflows": 4,
+}
 VERSION_1_0 = {
     "workflow": "leave-request",
     "version": "1.0",
@@ -817,6 +852,8 @@ ROUTES: dict[str, Any] = {
     "/api/v1/workflows/leave-request/versions": VERSIONS,
     "/api/v1/workflows/leave-request/versions/1.0": VERSION_1_0,
     "/api/v1/workflows/leave-request/test-run/sample": SAMPLE,
+    "/api/v1/workflows/leave-request/figures": FIGURES,
+    "/api/v1/figures": OVERALL,
     "/api/v1/releases/12": RELEASE,
 }
 # The same routes with nothing in them; None answers 404 (no such run or approval).
@@ -842,6 +879,14 @@ EMPTY: dict[str, Any] = {
     "/api/v1/workflows/leave-request/versions": {"workflow": "leave-request", "versions": []},
     "/api/v1/workflows/leave-request/versions/1.0": None,
     "/api/v1/workflows/leave-request/test-run/sample": None,
+    "/api/v1/workflows/leave-request/figures": None,
+    "/api/v1/figures": {
+        **OVERALL,
+        **dict.fromkeys(("runs", "succeeded", "failed", "open", "workflows"), 0),
+        "failure_rate": None,
+        "hours_saved": None,
+        "enough": False,
+    },
     "/api/v1/releases/12": None,
     # The other listed runs are not there either.
     **dict.fromkeys(LISTED_VIEWS),
