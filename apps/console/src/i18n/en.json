@@ -266,6 +266,8 @@
   "editor.group.control": "Flow control",
   "editor.group.data": "Data and values",
   "editor.configure": "Settings …",
+  "editor.settingsLarge": "Enlarge",
+  "editor.settingsSmall": "Make smaller",
   "editor.settingsTitle": "Settings for {step}",
   "editor.stepTitle": "Name",
   "editor.required": "Required",

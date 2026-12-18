@@ -266,6 +266,8 @@
   "editor.group.control": "Ablaufsteuerung",
   "editor.group.data": "Daten und Werte",
   "editor.configure": "Einstellungen …",
+  "editor.settingsLarge": "Vergrößern",
+  "editor.settingsSmall": "Verkleinern",
   "editor.settingsTitle": "Einstellungen für {step}",
   "editor.stepTitle": "Bezeichnung",
   "editor.required": "Pflichtfeld",

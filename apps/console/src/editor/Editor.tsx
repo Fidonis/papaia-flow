@@ -102,6 +102,7 @@ function callsOf(step: Readonly<Record<string, unknown>> | undefined, workflows:
 const NO_WORKFLOWS: readonly Workflow[] = [];
 
 const PALETTE_KEY = "flow.editor.palette";
+const LARGE_KEY = "flow.editor.settingsLarge";
 
 function remembered(key: string, fallback: boolean): boolean {
   try {
@@ -172,6 +173,8 @@ export function Editor({
   const [outline, setOutline] = useState(false);
   // The definition as text (JSON, which is YAML too), for those who write it.
   const [source, setSource] = useState(false);
+  // The settings of a step in a column beside the canvas, or over it at full size.
+  const [large, setLarge] = useState(() => remembered(LARGE_KEY, false));
   const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
   // The step whose result of the test run is open, and the replay's position.
   const [inspected, setInspected] = useState<string | null>(null);
@@ -593,7 +596,16 @@ export function Editor({
   const side =
     configuring !== null && !readOnly ? (
       <div className="flow-editor-side">
-        <SideHead lang={lang} name={label(configuring.id)} look={actions.look?.(configuring.id)} />
+        <SideHead
+          lang={lang}
+          name={label(configuring.id)}
+          look={actions.look?.(configuring.id)}
+          large={large}
+          onLarge={(next) => {
+            setLarge(next);
+            remember(LARGE_KEY, next);
+          }}
+        />
         <Configure
           key={`${configuring.id}:${configuring.field ?? ""}:${history.past.length}`}
           lang={lang}
@@ -675,7 +687,7 @@ export function Editor({
               </button>
             </div>
           ))}
-        <div className="flow-editor-stage" data-side={side === null ? undefined : "open"}>
+        <div className="flow-editor-stage" data-side={side === null ? undefined : configuring !== null && large ? "large" : "open"}>
           <div className="flow-editor-view">
           {source ? (
             <SourceView
@@ -745,7 +757,19 @@ export function Editor({
 }
 
 /** The head of the settings panel: the step's symbol, its name and its block. */
-function SideHead({ lang, name, look }: { readonly lang: Language; readonly name: string; readonly look: StepLook | undefined }): ReactElement {
+function SideHead({
+  lang,
+  name,
+  look,
+  large,
+  onLarge,
+}: {
+  readonly lang: Language;
+  readonly name: string;
+  readonly look: StepLook | undefined;
+  readonly large: boolean;
+  readonly onLarge: (large: boolean) => void;
+}): ReactElement {
   return (
     <div className="flow-editor-side-head" data-group={look?.group}>
       {look !== undefined && (
@@ -757,6 +781,9 @@ function SideHead({ lang, name, look }: { readonly lang: Language; readonly name
         <p className="flow-editor-side-kind">{look?.block !== undefined && look.block !== "" ? look.block : text(lang, "editor.configure")}</p>
         <p className="flow-editor-side-name">{name}</p>
       </div>
+      <button type="button" className={`${classes.btn} flow-editor-side-size`} data-pk-variant="ghost" onClick={() => onLarge(!large)}>
+        {text(lang, large ? "editor.settingsSmall" : "editor.settingsLarge")}
+      </button>
     </div>
   );
 }

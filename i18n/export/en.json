@@ -1335,6 +1335,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.settingsLarge",
+    "text": "Enlarge",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.settingsSmall",
+    "text": "Make smaller",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.settingsTitle",
     "text": "Settings for {step}",
     "kind": "text"

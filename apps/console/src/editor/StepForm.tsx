@@ -17,6 +17,9 @@ import { BranchFields, branchValue, type BranchDraft, type BranchValue } from ".
 import { ExpertFields, expertProblems, expertValue, type ExpertDraft, type ExpertValue } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
 
+/** From this length on a text field has several lines. */
+const LONG_TEXT = 4000;
+
 /** How long the live preview waits after the last key before it asks. */
 const PREVIEW_PAUSE_MS = 400;
 
@@ -658,6 +661,10 @@ export function StepForm(props: StepFormProps): ReactElement {
           </select>
         </>
       );
+    } else if (field.kind === "text" && (field.maxLength ?? 0) >= LONG_TEXT) {
+      // A text meant to be long (the instruction of a model, a message) gets
+      // lines of its own; Enter starts a new one.
+      control = <textarea {...common} className="flow-editor-long" rows={6} maxLength={field.maxLength} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
     } else {
       const offered = field.kind === "text" ? props.suggestions?.[field.name] : undefined;
       control = (

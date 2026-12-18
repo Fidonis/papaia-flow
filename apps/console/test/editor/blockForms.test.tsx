@@ -92,6 +92,20 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     expect(checkDefinition(start, BLOCKS, "de").map((p) => p.field)).toEqual(["assignees"]);
   });
 
+  it("gives the instruction of a model several lines and a short field one", async () => {
+    const user = userEvent.setup();
+    const start = workflow([{ id: "start", type: "manual@1" }], [{ id: "ask", type: "llm@1", input: {} }]);
+    render(<Editor lang="de" initial={start} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getAllByRole("button", { name: "Zum Feld" })[0]!);
+    const form = screen.getByRole("form", { name: /Einstellungen für/ });
+    for (const summary of form.querySelectorAll("summary")) {
+      await user.click(summary);
+    }
+    expect(within(form).getByRole("textbox", { name: "Auftrag" }).tagName).toBe("TEXTAREA");
+    expect(within(form).getByRole("textbox", { name: "Rahmen" }).tagName).toBe("TEXTAREA");
+    expect(within(form).getByRole("textbox", { name: "Modell" }).tagName).toBe("INPUT");
+  });
+
   it("sets a person or a group, named values and a duration without an expression", async () => {
     const user = userEvent.setup();
     const onApply = vi.fn();

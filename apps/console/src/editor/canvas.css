@@ -858,6 +858,32 @@
   border-bottom: 1px solid var(--pk-color-border);
 }
 
+/* Enlarged, the settings cover the canvas, which keeps its size below them
+   and so does not move when they shrink again. The fields stay at a length
+   that reads well. */
+.flow-editor-stage[data-side="large"] > .flow-editor-side {
+  width: 100%;
+  grid-template-columns: minmax(0, 60rem);
+  justify-content: center;
+}
+
+/* Over the whole width of the editor, palette included. */
+.flow-editor-stage[data-side="large"] {
+  position: static;
+}
+
+.flow-editor-stage[data-side="large"] > .flow-editor-side :is(input, select, textarea) {
+  max-width: none;
+}
+
+.flow-editor-stage[data-side="large"] .flow-editor-long {
+  min-height: 16rem;
+}
+
+.flow-editor-side-size {
+  margin-left: auto;
+}
+
 .flow-editor-side-kind,
 .flow-editor-side-name {
   margin: 0;
