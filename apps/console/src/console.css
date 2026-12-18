@@ -205,12 +205,10 @@
   box-sizing: border-box;
   padding: var(--pk-space-3);
   border: 1px solid var(--pk-color-border);
-  border-radius: 4px;
   background: var(--pk-color-surface-raised);
   color: var(--pk-color-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  /* The kit's own monospace face: a definition is code. */
+  font: 0.875rem/1.5 var(--pk-font-mono);
   tab-size: 2;
   white-space: pre;
   resize: vertical;

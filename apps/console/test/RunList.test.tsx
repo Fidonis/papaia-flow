@@ -438,7 +438,7 @@ describe("opening a run by its number", () => {
     const { go } = page("", ok());
     await screen.findByRole("table");
     const field = screen.getByRole("textbox", { name: "Laufnummer" });
-    fireEvent.change(field, { target: { value: " #4711 " } });
+    fireEvent.change(field, { target: { value: " #" + "4711 " } });
     fireEvent.click(screen.getByRole("button", { name: "Öffnen" }));
     expect(go).toHaveBeenCalledWith("/runs/4711");
   });
