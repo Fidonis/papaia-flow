@@ -9,6 +9,12 @@ a value of a run. Shares and durations appear only from ``MIN_GROUP`` runs
 on, so a single run cannot be read from them (P-34, as the review rate).
 The right is the one of a test run: editing the draft in every folder the
 workflow lived in.
+
+``GET /figures?days=7|30|90`` sums the same over every workflow the caller
+has that right for, for the overview: runs by outcome, the share that
+failed and the time saved by the workflows that name their minutes. No
+duration, since medians of several workflows do not add up; the check folder
+stays out, as in the library.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from papaia_flow_access.matrix import Action
+from papaia_flow_access.model import in_check_folder
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_engine.ops import StateFigures
@@ -80,6 +87,31 @@ def summary(figures: Iterable[StateFigures], *, days: int, minutes: int | None) 
     }
 
 
+def overall(
+    per_workflow: Iterable[tuple[list[StateFigures], int | None]], *, days: int
+) -> dict[str, Any]:
+    """The figures of several workflows together: the runs of each state
+    added up, the time saved by the workflows that name their minutes (null
+    when none does), no duration."""
+    counts: dict[str, int] = {}
+    saved = 0.0
+    named = False
+    workflows = 0
+    for rows, minutes in per_workflow:
+        workflows += 1
+        for row in rows:
+            counts[row.state] = counts.get(row.state, 0) + row.runs
+        if minutes is not None:
+            named = True
+            saved += sum(r.runs for r in rows if r.state in SUCCEEDED) * minutes / 60
+    merged = [StateFigures(state, n, None, None) for state, n in sorted(counts.items())]
+    out = summary(merged, days=days, minutes=None)
+    del out["minutes_saved"]
+    out["hours_saved"] = round(saved, 1) if named else None
+    out["workflows"] = workflows
+    return out
+
+
 def _round(value: float | None) -> float | None:
     return None if value is None else round(value, 1)
 
@@ -92,6 +124,16 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
         "resource": "workflows",
         "summary": "Figures of a workflow for its authors: runs by outcome, failure share,"
         " durations and time saved over 7, 30 or 90 days; counts only, never a person",
+        "action": Action.EDIT_DRAFT,
+        "query": ("days",),
+    },
+    {
+        "method": "GET",
+        "path": "/figures",
+        "name": "get_figures",
+        "resource": "workflows",
+        "summary": "Figures of every workflow the caller may edit, together, for the overview:"
+        " runs by outcome, failure share and time saved over 7, 30 or 90 days; counts only",
         "action": Action.EDIT_DRAFT,
         "query": ("days",),
     },
@@ -112,14 +154,39 @@ async def get_workflow_figures(api: FlowApi, call: Call) -> tuple[int, Any]:
         call.guard.require(Action.EDIT_DRAFT, api._wf(each))  # noqa: SLF001 - the target of the API
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=days)
     figures = await api.layer.figures(name, since)
+    return 200, {"workflow": name, **summary(figures, days=days, minutes=await _minutes(api, name))}
+
+
+async def _minutes(api: FlowApi, name: str) -> int | None:
+    """The minutes the active version of ``name`` names as saved per run."""
     active = await api.deployments.active(name)
-    minutes = None
-    if active is not None:
-        try:
-            minutes = minutes_saved(load(str(active.get("definition") or "")).data)
-        except DefinitionError:
-            minutes = None
-    return 200, {"workflow": name, **summary(figures, days=days, minutes=minutes)}
+    if active is None:
+        return None
+    try:
+        return minutes_saved(load(str(active.get("definition") or "")).data)
+    except DefinitionError:
+        return None
 
 
-HANDLERS = {"get_workflow_figures": get_workflow_figures}
+async def get_figures(api: FlowApi, call: Call) -> tuple[int, Any]:
+    try:
+        days = period(call.query.get("days"))
+    except FiguresError as exc:
+        raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+    since = dt.datetime.now(dt.UTC) - dt.timedelta(days=days)
+    found: list[tuple[list[StateFigures], int | None]] = []
+    for newest in await api.deployments.workflows():
+        name = str(newest["workflow"])
+        if in_check_folder(str(newest["folder"])):
+            continue
+        # The right of the figures of one workflow, in every folder it lived
+        # in; a workflow without it is left out before anything of it is read.
+        folders = {str(h["folder"]) for h in await api.deployments.history(name)}
+        targets = [api._wf(f) for f in sorted(folders)]  # noqa: SLF001 - the target of the API
+        if not all(call.guard.allows(Action.EDIT_DRAFT, t) for t in targets):
+            continue
+        found.append((await api.layer.figures(name, since), await _minutes(api, name)))
+    return 200, overall(found, days=days)
+
+
+HANDLERS = {"get_workflow_figures": get_workflow_figures, "get_figures": get_figures}

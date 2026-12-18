@@ -120,3 +120,83 @@ def test_an_unknown_workflow_is_not_found_and_a_wrong_period_refused() -> None:
     with pytest.raises(ApiError) as wrong:
         _figures_of(_Api([{"folder": "a"}]), _Guard({"a"}), days="31")
     assert wrong.value.code == "FLOW-API-INVALID-REQUEST"
+
+
+def test_the_overall_figures_add_the_runs_and_the_time_saved_of_each_workflow() -> None:
+    leave = [StateFigures("succeeded", 4, 2.0, 3.0), StateFigures("failed", 1, 1.0, 1.0)]
+    invoice = [StateFigures("succeeded", 2, 9.0, 9.0), StateFigures("waiting", 3, None, None)]
+    body = figures.overall([(leave, 15), (invoice, None)], days=30)
+    assert body == {
+        "days": 30,
+        "runs": 10,
+        "succeeded": 6,
+        "failed": 1,
+        "open": 3,
+        "failure_rate": 0.1,
+        # Medians of several workflows do not add up: none is given.
+        "median_seconds": None,
+        "p90_seconds": None,
+        # Only the workflow that names its minutes counts: 4 runs of 15 minutes.
+        "hours_saved": 1.0,
+        "enough": True,
+        "workflows": 2,
+    }
+    assert figures.overall([(leave, None)], days=7)["hours_saved"] is None
+    assert figures.overall([], days=7)["runs"] == 0
+
+
+class _Allows:
+    """Allows editing the draft only in the folders it names, without raising."""
+
+    def __init__(self, folders: set[str]) -> None:
+        self.folders = folders
+
+    def allows(self, action: Action, target: Any) -> bool:
+        return action is Action.EDIT_DRAFT and target in self.folders
+
+
+class _Many:
+    """Three workflows: one in folder a, one that moved from a to b, one in the check folder."""
+
+    def __init__(self) -> None:
+        self.read: list[str] = []
+        newest = [
+            {"workflow": "leave", "folder": "a"},
+            {"workflow": "moved", "folder": "a"},
+            {"workflow": "probe", "folder": "pruefordner"},
+        ]
+        lived = {"leave": ["a"], "moved": ["a", "b"], "probe": ["pruefordner"]}
+        self.deployments = SimpleNamespace(
+            workflows=self._async(newest),
+            history=lambda name: self._async([{"folder": f} for f in lived[name]])(),
+            active=lambda _name: self._async(None)(),
+        )
+        self.layer = SimpleNamespace(figures=self._figures)
+
+    @staticmethod
+    def _async(value: Any) -> Any:
+        async def answer() -> Any:
+            return value
+
+        return answer
+
+    async def _figures(self, name: str, _since: Any) -> list[StateFigures]:
+        self.read.append(name)
+        return [StateFigures("succeeded", 3, 1.0, 1.0)]
+
+    def _wf(self, folder: str) -> str:
+        return folder
+
+
+def test_the_overall_figures_read_only_workflows_editable_in_every_folder_they_lived_in() -> None:
+    api = _Many()
+    call = SimpleNamespace(params={}, query={"days": "30"}, guard=_Allows({"a", "pruefordner"}))
+    status, body = asyncio.run(figures.get_figures(cast("Any", api), cast("Any", call)))
+    # "moved" also lived in b, the check folder never counts.
+    assert (status, api.read, body["runs"], body["workflows"]) == (200, ["leave"], 3, 1)
+    # Below five runs no share is given, as for one workflow.
+    assert (body["failure_rate"], body["enough"]) == (None, False)
+    wrong = SimpleNamespace(params={}, query={"days": "8"}, guard=_Allows({"a"}))
+    with pytest.raises(ApiError) as refused:
+        asyncio.run(figures.get_figures(cast("Any", api), cast("Any", wrong)))
+    assert refused.value.code == "FLOW-API-INVALID-REQUEST"
