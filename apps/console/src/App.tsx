@@ -87,7 +87,7 @@ function Page({
     return <MePage lang={lang} csrf={csrf} />;
   }
   if (path === "/tasks") {
-    return <TasksPage lang={lang} />;
+    return <TasksPage lang={lang} csrf={csrf} />;
   }
   if (path === "/forms") {
     return <FormsPage lang={lang} />;

@@ -245,6 +245,12 @@ def test_runs_are_listed_newest_first_with_filters_and_paging(dsn: str) -> None:
             assert [r.run_id for r in await env.layer.runs(workflow="w")] == [third, first]
             listed = await env.layer.runs(state="cancelled")
             assert [(r.run_id, r.finished) for r in listed] == [(third, True)]
+            # The end of a run for its duration in the list (#66); a queued run
+            # has none and stands at no step it waits at.
+            assert listed[0].finished_at is not None
+            assert listed[0].finished_at >= listed[0].started_at
+            queued = (await env.layer.runs(workflow="v"))[0]
+            assert (queued.finished_at, queued.at_step) == (None, None)
             assert [r.run_id for r in await env.layer.runs(before=second)] == [first]
             assert len(await env.layer.runs(limit=1)) == 1
 

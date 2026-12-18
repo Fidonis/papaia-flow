@@ -4,7 +4,7 @@
 // without the right of an author gets no offer of a new workflow but the
 // tasks and the workflows they may start. Every draft is stored by flow-api,
 // which checks the answers, the folder and the service account again.
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
 import { OverallFigures, readOverallFigures, type Figures } from "./Figures";
@@ -19,7 +19,7 @@ import type { CatalogEntry } from "./editor/catalog";
 import { fieldsOf, type Field as SettingField } from "./editor/form";
 import { Confirm } from "./Confirm";
 import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type Template } from "./startApi";
-import { readTasks, TaskRows, type TaskList } from "./Tasks";
+import { byDue, readTasks, TaskRows, type TaskList } from "./Tasks";
 
 export const AUTHOR_ROLES = ["flow-author", "flow-deployer", "flow-admin"];
 const DISMISSED = "flow.welcome.dismissed";
@@ -113,7 +113,28 @@ export function Overview({ lang, name, roles, search = "", storage = browserStor
       <OpenTasks lang={lang} fetcher={fetcher} />
       <ProblemRuns lang={lang} fetcher={fetcher} />
       {!author && <Startable lang={lang} fetcher={fetcher} />}
+      <Terms lang={lang} />
     </div>
+  );
+}
+
+const TERMS = ["workflow", "run", "trigger", "step", "approval", "version", "task"] as const;
+
+/** The words of Flow in one sentence each, at the end of the overview for
+ * everyone (#66 study). A section of its own, not a disclosure: the kit's
+ * design check does not finish on the overview with a details element there. */
+export function Terms({ lang }: { readonly lang: Language }) {
+  return (
+    <Section title={text(lang, "terms.title")} id="terms-heading">
+      <dl className={classes.dl}>
+        {TERMS.map((term) => (
+          <Fragment key={term}>
+            <dt>{text(lang, `terms.${term}` as TextKey)}</dt>
+            <dd>{text(lang, `terms.${term}.means` as TextKey)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </Section>
   );
 }
 
@@ -142,7 +163,7 @@ function OpenTasks({ lang, fetcher }: { readonly lang: Language; readonly fetche
       ) : list.tasks.length === 0 ? (
         <Empty text={text(lang, "tasks.empty")} symbol="check" />
       ) : (
-        <TaskRows lang={lang} tasks={list.tasks.slice(0, OVERVIEW_TASKS)} />
+        <TaskRows lang={lang} tasks={byDue(list.tasks).slice(0, OVERVIEW_TASKS)} />
       )}
     </Section>
   );

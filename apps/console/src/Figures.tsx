@@ -1,8 +1,9 @@
 // Figures of one workflow for its authors (#63): runs by outcome, the share
 // that failed, durations and the time saved over 7, 30 or 90 days. Counts
-// only; shares and durations appear from five runs on.
+// only; shares and durations appear from five runs on. Per step, version
+// and week the same rule holds in each row (#66).
 
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { getJson, type Fetch } from "./api";
 import { text } from "./i18n";
@@ -21,7 +22,75 @@ export interface Figures {
   readonly medianSeconds: number | null;
   readonly p90Seconds: number | null;
   readonly hoursSaved: number | null;
+  readonly minutesSaved: number | null;
   readonly enough: boolean;
+  /** Where the time goes and how a release changed it (#66); empty for the overview. */
+  readonly steps: readonly StepRow[];
+  readonly versions: readonly VersionRow[];
+  readonly weeks: readonly WeekRow[];
+  readonly usage: Usage | null;
+}
+
+export interface StepRow {
+  readonly step: string;
+  readonly runs: number;
+  readonly medianSeconds: number | null;
+  readonly p90Seconds: number | null;
+  readonly waits: boolean;
+}
+
+export interface VersionRow {
+  readonly version: string;
+  readonly runs: number;
+  readonly failed: number;
+  readonly failureRate: number | null;
+  readonly medianSeconds: number | null;
+}
+
+export interface WeekRow {
+  readonly week: string;
+  readonly runs: number;
+  readonly failed: number;
+  readonly failureRate: number | null;
+}
+
+export interface Usage {
+  readonly runsWithCalls: number;
+  readonly tokens: number;
+  readonly cost: number | null;
+  readonly tokensPerRun: number | null;
+  readonly costPerRun: number | null;
+}
+
+// Steps that wait for a person: their duration is the wait for the decision.
+const WAITING = /^(approval|form|task|wait)(@|\/|$)/;
+
+function rows<T>(value: unknown, read: (r: Readonly<Record<string, unknown>>) => T | null): readonly T[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((r: unknown) => {
+    const found = typeof r === "object" && r !== null ? read(r as Readonly<Record<string, unknown>>) : null;
+    return found === null ? [] : [found];
+  });
+}
+
+function str(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+function usageOf(value: unknown): Usage | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const u = value as Readonly<Record<string, unknown>>;
+  return {
+    runsWithCalls: num(u.runs_with_calls) ?? 0,
+    tokens: num(u.tokens) ?? 0,
+    cost: num(u.cost),
+    tokensPerRun: num(u.tokens_per_run),
+    costPerRun: num(u.cost_per_run),
+  };
 }
 
 function num(value: unknown): number | null {
@@ -57,8 +126,138 @@ export function figuresOf(b: Readonly<Record<string, unknown>>): Figures {
     medianSeconds: num(b.median_seconds),
     p90Seconds: num(b.p90_seconds),
     hoursSaved: num(b.hours_saved),
+    minutesSaved: num(b.minutes_saved),
     enough: b.enough === true,
+    steps: rows(b.steps, (r) => {
+      const step = str(r.step);
+      return step === null
+        ? null
+        : { step, runs: num(r.runs) ?? 0, medianSeconds: num(r.median_seconds), p90Seconds: num(r.p90_seconds), waits: WAITING.test(str(r.type) ?? "") };
+    }),
+    versions: rows(b.versions, (r) => {
+      const version = str(r.version);
+      return version === null
+        ? null
+        : { version, runs: num(r.runs) ?? 0, failed: num(r.failed) ?? 0, failureRate: num(r.failure_rate), medianSeconds: num(r.median_seconds) };
+    }),
+    weeks: rows(b.weeks, (r) => {
+      const week = str(r.week);
+      return week === null ? null : { week, runs: num(r.runs) ?? 0, failed: num(r.failed) ?? 0, failureRate: num(r.failure_rate) };
+    }),
+    usage: usageOf(b.usage),
   };
+}
+
+function share(lang: Language, rate: number | null): string {
+  return rate === null ? "–" : `${(rate * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`;
+}
+
+function money(lang: Language, amount: number | null): string {
+  return amount === null ? "–" : amount.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+/** A table of the figures by step, version or week, under its own heading. */
+function Breakdown({ id, title, head, body }: { readonly id: string; readonly title: string; readonly head: readonly string[]; readonly body: readonly (readonly ReactNode[])[] }): ReactElement {
+  return (
+    <div className="flow-figures-part">
+      <h3 id={id} className={classes.h3}>
+        {title}
+      </h3>
+      <div className={classes.tableScroll} tabIndex={0} role="region" aria-labelledby={id}>
+        <table className={classes.table}>
+          <thead>
+            <tr>
+              {head.map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {body.map((cells, i) => (
+              <tr key={i}>
+                {cells.map((c, j) => (j === 0 ? <th key={j} scope="row">{c}</th> : <td key={j}>{c}</td>))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Where the time goes, how each version did and the weeks of the period (#66). */
+function Details({ lang, figures }: { readonly lang: Language; readonly figures: Figures }): ReactElement {
+  const most = Math.max(1, ...figures.weeks.map((w) => w.runs));
+  const usage = figures.usage;
+  // A row under five runs shows "–"; the reason stands below the tables.
+  const hidden =
+    figures.steps.some((r) => r.medianSeconds === null) ||
+    figures.versions.some((r) => r.failureRate === null) ||
+    figures.weeks.some((r) => r.failureRate === null);
+  return (
+    <>
+      {figures.steps.length > 0 && (
+        <Breakdown
+          id="flow-figures-steps"
+          title={text(lang, "figures.steps")}
+          head={[text(lang, "figures.step"), text(lang, "figures.runs"), text(lang, "figures.median"), text(lang, "figures.p90")]}
+          body={figures.steps.map((s) => [
+            <>
+              <code>{s.step}</code>
+              {s.waits && <> {text(lang, "figures.waits")}</>}
+            </>,
+            String(s.runs),
+            duration(lang, s.medianSeconds),
+            duration(lang, s.p90Seconds),
+          ])}
+        />
+      )}
+      {figures.versions.length > 0 && (
+        <Breakdown
+          id="flow-figures-versions"
+          title={text(lang, "figures.versions")}
+          head={[text(lang, "figures.version"), text(lang, "figures.runs"), text(lang, "figures.failed"), text(lang, "figures.failureRate"), text(lang, "figures.median")]}
+          body={figures.versions.map((v) => [v.version, String(v.runs), String(v.failed), share(lang, v.failureRate), duration(lang, v.medianSeconds)])}
+        />
+      )}
+      {figures.weeks.length > 0 && (
+        <Breakdown
+          id="flow-figures-weeks"
+          title={text(lang, "figures.weeks")}
+          head={[text(lang, "figures.week"), text(lang, "figures.runs"), text(lang, "figures.failed"), text(lang, "figures.failureRate")]}
+          body={figures.weeks.map((w) => [
+            text(lang, "figures.weekOf", { day: new Date(`${w.week}T00:00:00Z`).toLocaleDateString(lang, { dateStyle: "medium", timeZone: "UTC" }) }),
+            <span className="flow-figures-bar">
+              {/* An SVG attribute, not a style: the policy of the console allows no inline style. */}
+              <svg aria-hidden="true" focusable="false" width="96" height="8">
+                <rect width={Math.max(1, Math.round((w.runs / most) * 96))} height="8" />
+              </svg>
+              {String(w.runs)}
+            </span>,
+            String(w.failed),
+            share(lang, w.failureRate),
+          ])}
+        />
+      )}
+      {hidden && <p className="flow-notes">{text(lang, "figures.dashFew")}</p>}
+      {usage !== null && usage.runsWithCalls > 0 && (
+        <div className="flow-figures-part">
+          <h3 className={classes.h3}>{text(lang, "figures.usage")}</h3>
+          <Dl
+            items={[
+              [text(lang, "figures.usageRuns"), String(usage.runsWithCalls)],
+              [text(lang, "figures.tokens"), usage.tokens.toLocaleString(lang)],
+              [text(lang, "figures.tokensPerRun"), usage.tokensPerRun === null ? "–" : usage.tokensPerRun.toLocaleString(lang, { maximumFractionDigits: 1 })],
+              [text(lang, "figures.cost"), usage.cost === null ? text(lang, "figures.costUnknown") : money(lang, usage.cost)],
+              [text(lang, "figures.costPerRun"), money(lang, usage.costPerRun)],
+            ]}
+          />
+        </div>
+      )}
+    </>
+  );
 }
 
 function duration(lang: Language, seconds: number | null): string {
@@ -89,12 +288,12 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
       live = false;
     };
   }, [read, workflow, days]);
-  const rate = typeof figures === "object" && figures !== null ? figures.failureRate : null;
   return (
     <section className="flow-figures" aria-labelledby="flow-figures-title">
       <h2 id="flow-figures-title" className={classes.h3}>
         {text(lang, "figures.title")}
       </h2>
+      <p className="flow-notes">{text(lang, "figures.privacy")}</p>
       {/* Without figures to show, a period to choose means nothing. */}
       {typeof figures === "object" && figures !== null && (
       <div className={classes.field}>
@@ -126,7 +325,7 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
               [text(lang, "figures.succeeded"), String(figures.succeeded)],
               [text(lang, "figures.failed"), String(figures.failed)],
               [text(lang, "figures.open"), String(figures.open)],
-              [text(lang, "figures.failureRate"), rate === null || rate === undefined ? "–" : `${(rate * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`],
+              [text(lang, "figures.failureRate"), share(lang, figures.failureRate)],
               [text(lang, "figures.median"), duration(lang, figures.medianSeconds)],
               [text(lang, "figures.p90"), duration(lang, figures.p90Seconds)],
               [
@@ -135,7 +334,11 @@ export function WorkflowFigures({ lang, workflow, read = readFigures }: { readon
               ],
             ]}
           />
+          {figures.hoursSaved !== null && figures.minutesSaved !== null && (
+            <p>{text(lang, "figures.savedHow", { runs: String(figures.succeeded), minutes: figures.minutesSaved.toLocaleString(lang) })}</p>
+          )}
           {!figures.enough && <p>{text(lang, "figures.few")}</p>}
+          <Details lang={lang} figures={figures} />
         </>
       )}
     </section>
@@ -174,13 +377,18 @@ export function OverallFigures({ lang, read = readOverallFigures }: { readonly l
   }
   const rate = figures.failureRate;
   const items: readonly (readonly [string, string, (string | undefined)?])[] = [
-    [text(lang, "overview.figures.runs"), figures.runs.toLocaleString(lang)],
-    [text(lang, "figures.succeeded"), figures.succeeded.toLocaleString(lang)],
-    [text(lang, "figures.failureRate"), rate === null ? "–" : `${(rate * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`, rate === null ? text(lang, "overview.figures.fewShort") : undefined],
+    // Each card says in a few words what it counts (#66 study: terms explained).
+    [text(lang, "overview.figures.runs"), figures.runs.toLocaleString(lang), text(lang, "overview.figures.runsMeans")],
+    [text(lang, "figures.succeeded"), figures.succeeded.toLocaleString(lang), text(lang, "overview.figures.succeededMeans")],
+    [
+      text(lang, "figures.failureRate"),
+      rate === null ? "–" : `${(rate * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`,
+      rate === null ? text(lang, "overview.figures.fewShort") : text(lang, "overview.figures.failedMeans"),
+    ],
     [
       text(lang, "figures.saved"),
       figures.hoursSaved === null ? "–" : text(lang, "figures.hours", { n: figures.hoursSaved.toLocaleString(lang, { maximumFractionDigits: 1 }) }),
-      figures.hoursSaved === null ? text(lang, "overview.figures.savedHow") : undefined,
+      figures.hoursSaved === null ? text(lang, "overview.figures.savedHow") : text(lang, "overview.figures.savedMeans"),
     ],
   ];
   return (

@@ -67,7 +67,7 @@ describe("Overview", () => {
 });
 
 describe("the figures on the overview", () => {
-  const FIGURES = { runs: 128, succeeded: 117, failed: 6, open: 5, failureRate: 0.047, medianSeconds: null, p90Seconds: null, hoursSaved: 31.5, enough: true };
+  const FIGURES = { runs: 128, succeeded: 117, failed: 6, open: 5, failureRate: 0.047, medianSeconds: null, p90Seconds: null, hoursSaved: 31.5, enough: true, minutesSaved: null, steps: [], versions: [], weeks: [], usage: null };
 
   it("shows an author what the workflows brought in 30 days", async () => {
     render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={null} figures={async () => FIGURES} />);

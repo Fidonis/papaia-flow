@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
 from papaia_flow_access.matrix import Action
-from papaia_flow_engine.ops import StateFigures
+from papaia_flow_engine.ops import DigestFigures, StateFigures, StepFigures, WeekFigures
 from papaia_flow_services import figures
 from papaia_flow_services.problems import ApiError
 
@@ -80,9 +81,24 @@ class _Guard:
 class _Api:
     def __init__(self, history: list[dict[str, str]]) -> None:
         self.read: list[str] = []
-        self.deployments = SimpleNamespace(history=self._history, active=self._active)
-        self.layer = SimpleNamespace(figures=self._figures)
+        self.deployments = SimpleNamespace(
+            history=self._history, active=self._active, pool=SimpleNamespace(fetch=self._none)
+        )
+        self.layer = SimpleNamespace(
+            figures=self._figures,
+            step_figures=self._none,
+            digest_figures=self._none,
+            week_figures=self._none,
+            check_runs_among=self._none,
+        )
+        self.versions = SimpleNamespace(of_runs=self._numbers)
         self._rows = history
+
+    async def _none(self, *_args: Any) -> list[Any]:
+        return []
+
+    async def _numbers(self, _runs: Any) -> dict[str, str]:
+        return {}
 
     async def _history(self, _name: str) -> list[dict[str, str]]:
         return self._rows
@@ -200,3 +216,54 @@ def test_the_overall_figures_read_only_workflows_editable_in_every_folder_they_l
     with pytest.raises(ApiError) as refused:
         asyncio.run(figures.get_figures(cast("Any", api), cast("Any", wrong)))
     assert refused.value.code == "FLOW-API-INVALID-REQUEST"
+
+
+def test_a_step_a_version_and_a_week_show_shares_and_durations_only_from_five_runs() -> None:
+    """The rule of the whole workflow holds in every bucket (P-34, #66)."""
+    shown = figures.steps(
+        [
+            StepFigures("freigabe", "approval@1", 5, 3600.04, 7200.0),
+            StepFigures("lesen", "http@1", 2, 1.0, 2.0),
+        ]
+    )
+    assert [(s["step"], s["runs"], s["median_seconds"], s["p90_seconds"]) for s in shown] == [
+        ("freigabe", 5, 3600.0, 7200.0),
+        ("lesen", 2, None, None),
+    ]
+    assert shown[0]["type"] == "approval@1"
+    rows = [
+        DigestFigures("sha256:a", "succeeded", 4, 10.0),
+        DigestFigures("sha256:a", "failed", 2, 5.0),
+        DigestFigures("sha256:b", "succeeded", 3, 8.0),
+        DigestFigures("sha256:c", "succeeded", 9, 1.0),
+    ]
+    # Two deployments of 1.10 add up; one without a number is left out.
+    numbers = {"sha256:a": "1.10", "sha256:b": "1.2"}
+    assert figures.versions(rows, numbers) == [
+        {"version": "1.10", "runs": 6, "failed": 2, "failure_rate": 0.333, "median_seconds": 10.0},
+        {"version": "1.2", "runs": 3, "failed": 0, "failure_rate": None, "median_seconds": None},
+    ]
+    monday, next_monday = dt.date(2026, 11, 16), dt.date(2026, 11, 23)
+    assert figures.weeks(
+        [
+            WeekFigures(next_monday, "succeeded", 2),
+            WeekFigures(monday, "succeeded", 4),
+            WeekFigures(monday, "failed", 1),
+        ]
+    ) == [
+        {"week": "2026-11-16", "runs": 5, "failed": 1, "failure_rate": 0.2},
+        {"week": "2026-11-23", "runs": 2, "failed": 0, "failure_rate": None},
+    ]
+
+
+def test_the_usage_adds_up_tokens_and_cost_and_gives_a_run_s_share_from_five_runs() -> None:
+    per_run = {1: (100, 0.01), 2: (300, None)}
+    assert figures.usage(per_run, runs=5) == {
+        "runs_with_calls": 2,
+        "tokens": 400,
+        "cost": 0.01,
+        "tokens_per_run": 80.0,
+        "cost_per_run": 0.002,
+    }
+    few = figures.usage({1: (100, None)}, runs=4)
+    assert (few["cost"], few["tokens_per_run"], few["cost_per_run"]) == (None, None, None)

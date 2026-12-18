@@ -300,3 +300,61 @@
   color: var(--pk-color-text-muted);
   font-size: var(--pk-text-sm);
 }
+
+/* The download of the shown runs or audit rows, at the end of the row above the table. */
+/* Passing a fault on to support: copy and mail wrap apart at narrow widths. */
+.flow-pass-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+}
+
+.flow-run-export {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--pk-space-2);
+}
+
+/* The parts of the figures of a workflow below its totals (#66). */
+.flow-figures-part {
+  margin-block-start: var(--pk-space-4);
+}
+
+/* The runs of a week as a bar beside its count; the count carries the value. */
+.flow-figures-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+  white-space: nowrap;
+}
+
+.flow-figures-bar rect {
+  fill: var(--pk-color-primary);
+}
+
+/* An approval decided in the task list: it opens in place (#66 study). */
+.flow-task-decisions {
+  margin-block-start: var(--pk-space-4);
+}
+
+.flow-task-decide {
+  border-block-end: 1px solid var(--pk-color-border);
+  padding-block: var(--pk-space-2);
+}
+
+.flow-task-decide > summary {
+  cursor: pointer;
+}
+
+/* Short explanations below a table or under a heading (#66 study). */
+.flow-notes {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+  margin-block: var(--pk-space-2);
+}
+
+.flow-notes > p {
+  margin-block: var(--pk-space-1);
+}
+

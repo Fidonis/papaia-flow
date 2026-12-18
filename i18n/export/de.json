@@ -640,6 +640,56 @@
     "kind": "text"
   },
   {
+    "key": "console.support.workflow",
+    "text": "Ablauf: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.run",
+    "text": "Lauf: Nr. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.step",
+    "text": "Schritt: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.what",
+    "text": "Was passiert ist: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.todo",
+    "text": "Was zu tun ist: {todo}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.reference",
+    "text": "Kennung: {reference}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.address",
+    "text": "Adresse: {address}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.subject",
+    "text": "Flow: Problem mit Lauf Nr. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.copyWhat",
+    "text": "Angaben für den Support",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.mail",
+    "text": "Per E-Mail weitergeben",
+    "kind": "text"
+  },
+  {
     "key": "console.action.resume",
     "text": "Fortsetzen",
     "kind": "button"
@@ -942,6 +992,96 @@
   {
     "key": "console.tasks.noDue",
     "text": "ohne Fälligkeit",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.overdue",
+    "text": "Überfällig",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideTitle",
+    "text": "Freigaben hier entscheiden",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideHere",
+    "text": "{title}: Angaben ansehen und entscheiden",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.title",
+    "text": "Was bedeuten die Begriffe?",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow.means",
+    "text": "Die Beschreibung eines Vorgangs, der sich wiederholt, etwa ein Urlaubsantrag: was nacheinander geschieht und wer entscheidet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run",
+    "text": "Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run.means",
+    "text": "Ein einzelner Vorgang nach diesem Ablauf, etwa der Urlaubsantrag von Anna für die Woche ab 3. August. Jeder Lauf hat eine Nummer.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger.means",
+    "text": "Was einen Lauf beginnt: ein ausgefülltes Formular, eine Uhrzeit, eine Nachricht aus einem anderen System oder ein Klick.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step.means",
+    "text": "Ein Arbeitsschritt im Ablauf, etwa „Personalabteilung informieren“. Ein Lauf geht die Schritte nacheinander durch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval",
+    "text": "Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval.means",
+    "text": "Ein Schritt, an dem eine Person entscheidet, etwa genehmigt oder ablehnt. Bis dahin wartet der Lauf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version.means",
+    "text": "Ein freigegebener Stand eines Ablaufs. Ein Lauf bleibt bei der Version, mit der er begonnen hat.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task",
+    "text": "Aufgabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task.means",
+    "text": "Etwas, das Sie tun müssen, damit ein Lauf weitergeht, etwa eine Freigabe oder ein Formular. Sie stehen unter „Meine Aufgaben“.",
     "kind": "text"
   },
   {
@@ -2865,6 +3005,71 @@
     "kind": "text"
   },
   {
+    "key": "console.column.atStep",
+    "text": "Steht bei",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.atStep",
+    "text": "steht bei {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.export",
+    "text": "Als CSV herunterladen",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.notePseudonym",
+    "text": "„Person“ mit einer Kennung: Für diese Person ist kein Anzeigename hinterlegt. Flow zeigt dann den Anfang ihrer Kennung, nie eine E-Mail-Adresse. Den Namen sehen Sie, sobald er im Personenverzeichnis steht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noteUnnamed",
+    "text": "„Nicht benannt“: Für den Lauf ist weder eine Person noch ein Dienstkonto gespeichert, etwa bei Läufen aus der Zeit, bevor Flow das festhielt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.run",
+    "text": "Nr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.state",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.started",
+    "text": "Gestartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.finished",
+    "text": "Beendet",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.durationSeconds",
+    "text": "Dauer in Sekunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.atStep",
+    "text": "Steht bei",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.startedBy",
+    "text": "Gestartet von",
+    "kind": "text"
+  },
+  {
     "key": "console.overview.figures.title",
     "text": "Ihre Abläufe in den letzten {n} Tagen",
     "kind": "text"
@@ -2882,6 +3087,26 @@
   {
     "key": "console.overview.figures.savedHow",
     "text": "je Ablauf unter Weitere Einstellungen eintragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runsMeans",
+    "text": "begonnene Vorgänge",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.succeededMeans",
+    "text": "ohne Fehler zu Ende gegangen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.failedMeans",
+    "text": "mit Fehler beendet oder abgebrochen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedMeans",
+    "text": "erfolgreiche Läufe × Minuten, die der Ablauf je Lauf spart",
     "kind": "text"
   },
   {
@@ -3547,6 +3772,26 @@
   {
     "key": "console.admin.audit.action",
     "text": "Aktion",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.anyAction",
+    "text": "Alle Aktionen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.from",
+    "text": "Von (Tag)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.to",
+    "text": "Bis (Tag)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.range",
+    "text": "Der Tag unter „Von“ liegt nach dem Tag unter „Bis“.",
     "kind": "text"
   },
   {
@@ -5127,6 +5372,96 @@
   {
     "key": "console.figures.few",
     "text": "Unter fünf Läufen zeigt Flow keinen Anteil und keine Dauer, damit sich kein einzelner Lauf ablesen lässt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.privacy",
+    "text": "Die Kennzahlen zählen Läufe und Dauern, nie einzelne Personen. Sehen dürfen sie nur Personen, die den Ablauf bearbeiten dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.dashFew",
+    "text": "„–“ heißt: weniger als fünf Läufe in dieser Zeile. Flow zeigt dann keinen Anteil und keine Dauer, damit sich kein einzelner Lauf ablesen lässt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.steps",
+    "text": "Wo die Zeit bleibt",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.step",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.waits",
+    "text": "(Warten auf die Entscheidung)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.versions",
+    "text": "Je Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weeks",
+    "text": "Je Woche",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.week",
+    "text": "Woche",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weekOf",
+    "text": "ab {day}",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usage",
+    "text": "Modellaufrufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usageRuns",
+    "text": "Läufe mit Modellaufrufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokens",
+    "text": "Verarbeitete Textmenge (Einheiten des Modells)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokensPerRun",
+    "text": "Textmenge je Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.cost",
+    "text": "Kosten",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costUnknown",
+    "text": "Keine Preise in den Modellrouten hinterlegt",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costPerRun",
+    "text": "Kosten je Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.savedHow",
+    "text": "Berechnet als {runs} erfolgreiche Läufe × {minutes} min, die der Ablauf je Lauf spart.",
     "kind": "text"
   },
   {

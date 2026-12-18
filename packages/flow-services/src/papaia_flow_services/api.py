@@ -2068,12 +2068,13 @@ OPERATIONS += (
         " version), the operator actions of the run audit (cancel, continue, erase, kill"
         " switch, restriction) and the outcomes of approval decisions (approval.decided:"
         " task, result, code). Filters: run, action, actor (subject id or exact display"
-        " name), limit (1 to 1000, default 200). A row carries at, action, actor,"
-        " actor_name, run, scope, object, result (done, denied, error), code, version and"
+        " name), since and until (ISO 8601 with time zone, both included), limit (1 to"
+        " 1000, default 200). A row carries at, action, actor, actor_name, run, scope,"
+        " object, result (done, denied, error), code, version, version_number and"
         " reason; no detail. Standalone only; in the stack the route does not exist and"
         " audit rows are read in the audit of the platform (ADR 0132)",
         action=Action.AUDIT,
-        query=("run", "action", "actor", "limit"),
+        query=("run", "action", "actor", "since", "until", "limit"),
         no_store=True,
     ),
     Op(
@@ -4604,13 +4605,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
         of approval decisions from the governance chain, newest first. The
         capability ``audit`` is checked before the handler runs; in the stack
         the route does not exist (ADR 0132)."""
-        unknown = sorted(set(call.query) - {"run", "action", "actor", "limit"})
+        unknown = sorted(set(call.query) - {"run", "action", "actor", "limit", "since", "until"})
         if unknown:
             raise ApiError("FLOW-API-INVALID-REQUEST", f"unknown query parameters {unknown}")
         run = call.query.get("run")
         if run is not None and not _RUN_ID.fullmatch(run):
             raise ApiError("FLOW-API-INVALID-REQUEST", "run must be a run id")
         limit, wanted = audit_view.query(call.query)
+        # The period of an auditor (#66): both sources filter it before the limit.
+        period = recovery.search({k: call.query[k] for k in ("since", "until") if k in call.query})
         run_id = None if run is None else int(run)
         action = wanted.get("action")
         actors = None
@@ -4624,16 +4627,26 @@ class FlowApi(NotificationApi, DeadLettersApi):
             rows = [
                 audit_view.run_row(r)
                 for r in reversed(
-                    await self.layer.audit(run_id, limit=limit, action=action, actors=actors)
+                    await self.layer.audit(
+                        run_id, limit=limit, action=action, actors=actors, **period
+                    )
                 )
             ]
         if action in (None, audit_view.DECIDED):
             rows += [
                 audit_view.decision_row(d)
-                for d in await self._audit_decisions(run_id, actors, limit)
+                for d in await self._audit_decisions(run_id, actors, limit, **period)
             ]
         page = audit_view.page(rows, action=action, actors=actors, limit=limit)
         page = audit_view.named(page, await self._display_names({str(r["actor"]) for r in page}))
+        # The version a start ran, as a number instead of only its digest (#66).
+        starts = {
+            (str(r["version"]), dt.datetime.fromisoformat(str(r["at"])) if r.get("at") else None)
+            for r in page
+            if r.get("version")
+        }
+        if starts:
+            page = audit_view.numbered(page, await self.versions.of_runs(starts))
         # Secret form values of a run never show in its rows (FLO-53-A6).
         secrets: dict[int, set[str]] = {}
         for row in page:
@@ -4650,11 +4663,19 @@ class FlowApi(NotificationApi, DeadLettersApi):
         }
 
     async def _audit_decisions(
-        self, run_id: int | None, actors: frozenset[str] | None, limit: int
+        self,
+        run_id: int | None,
+        actors: frozenset[str] | None,
+        limit: int,
+        *,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
     ) -> list[governance.Decision]:
-        """The outcomes of approval decisions, through the one read function
-        of the chain the API role may execute (ADR 0046)."""
-        return await governance.run_decisions(self.access.pool, run_id, actors, limit)
+        """The outcomes of approval decisions, through the read functions of
+        the chain the API role may execute (ADR 0046)."""
+        return await governance.run_decisions(
+            self.access.pool, run_id, actors, limit, since=since, until=until
+        )
 
     async def _persons_named(self, name: str) -> set[str]:
         """Persons of the directory with exactly this display name."""

@@ -15,6 +15,14 @@ has that right for, for the overview: runs by outcome, the share that
 failed and the time saved by the workflows that name their minutes. No
 duration, since medians of several workflows do not add up; the check folder
 stays out, as in the library.
+
+The figures of one workflow also say where the time goes and how a release
+changed it (#66): per step of the plan how often and how long it ran (a step
+that waits for a person counts its wait), per version and per week the runs
+and the failed share, and what its model calls used. Each of these buckets
+follows the same rule as the whole: a share or a duration only from
+``MIN_GROUP`` runs in the bucket, so a step, a version or a week with fewer
+runs cannot show a single run.
 """
 
 from __future__ import annotations
@@ -27,7 +35,7 @@ from papaia_flow_access.matrix import Action
 from papaia_flow_access.model import in_check_folder
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
-from papaia_flow_engine.ops import StateFigures
+from papaia_flow_engine.ops import DigestFigures, StateFigures, StepFigures, WeekFigures
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -112,6 +120,94 @@ def overall(
     return out
 
 
+def steps(rows: Iterable[StepFigures]) -> list[dict[str, Any]]:
+    """Per step of the plan its runs and, from ``MIN_GROUP`` on, its durations."""
+    out = []
+    for row in rows:
+        enough = row.runs >= MIN_GROUP
+        out.append(
+            {
+                "step": row.step,
+                "type": row.type,
+                "runs": row.runs,
+                "median_seconds": _round(row.median_s) if enough else None,
+                "p90_seconds": _round(row.p90_s) if enough else None,
+            }
+        )
+    return out
+
+
+def versions(rows: Iterable[DigestFigures], numbers: Mapping[str, str]) -> list[dict[str, Any]]:
+    """Per version (the deployments of one number together) its runs, the
+    failed share and the median duration, both from ``MIN_GROUP`` runs on;
+    a deployment without a number is left out. The newest number first."""
+    by_number: dict[str, list[DigestFigures]] = {}
+    for row in rows:
+        number = numbers.get(row.digest)
+        if number is not None:
+            by_number.setdefault(number, []).append(row)
+    out = []
+    for number, found in by_number.items():
+        total = sum(r.runs for r in found)
+        failed = sum(r.runs for r in found if r.state in FAILED)
+        enough = total >= MIN_GROUP
+        best = [r for r in found if r.state in SUCCEEDED and r.median_s is not None]
+        # The median of one deployment stands for its number; of several, the
+        # one with the most successful runs (medians do not add up).
+        typical = max(best, key=lambda r: r.runs, default=None)
+        out.append(
+            {
+                "version": number,
+                "runs": total,
+                "failed": failed,
+                "failure_rate": round(failed / total, 3) if enough else None,
+                "median_seconds": _round(typical.median_s) if enough and typical else None,
+            }
+        )
+    return sorted(out, key=lambda v: _number_key(str(v["version"])), reverse=True)
+
+
+def _number_key(number: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in number.split(".") if p.isdigit())
+
+
+def weeks(rows: Iterable[WeekFigures]) -> list[dict[str, Any]]:
+    """Per week (its Monday) the runs, the failed and, from ``MIN_GROUP`` runs
+    on, the failed share; the oldest week first."""
+    by_week: dict[dt.date, dict[str, int]] = {}
+    for row in rows:
+        counts = by_week.setdefault(row.week, {"runs": 0, "failed": 0})
+        counts["runs"] += row.runs
+        if row.state in FAILED:
+            counts["failed"] += row.runs
+    return [
+        {
+            "week": week.isoformat(),
+            "runs": c["runs"],
+            "failed": c["failed"],
+            "failure_rate": round(c["failed"] / c["runs"], 3) if c["runs"] >= MIN_GROUP else None,
+        }
+        for week, c in sorted(by_week.items())
+    ]
+
+
+def usage(per_run: Mapping[int, tuple[int, float | None]], *, runs: int) -> dict[str, Any]:
+    """What the model calls of the runs used: tokens and cost together, and
+    per run of the period from ``MIN_GROUP`` runs on. The cost is null when no
+    route names a price."""
+    tokens = sum(t for t, _ in per_run.values())
+    priced = [c for _, c in per_run.values() if c is not None]
+    cost = round(sum(priced), 4) if priced else None
+    enough = runs >= MIN_GROUP
+    return {
+        "runs_with_calls": len(per_run),
+        "tokens": tokens,
+        "cost": cost,
+        "tokens_per_run": round(tokens / runs, 1) if enough else None,
+        "cost_per_run": round(cost / runs, 4) if enough and cost is not None else None,
+    }
+
+
 def _round(value: float | None) -> float | None:
     return None if value is None else round(value, 1)
 
@@ -154,7 +250,34 @@ async def get_workflow_figures(api: FlowApi, call: Call) -> tuple[int, Any]:
         call.guard.require(Action.EDIT_DRAFT, api._wf(each))  # noqa: SLF001 - the target of the API
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=days)
     figures = await api.layer.figures(name, since)
-    return 200, {"workflow": name, **summary(figures, days=days, minutes=await _minutes(api, name))}
+    body = {"workflow": name, **summary(figures, days=days, minutes=await _minutes(api, name))}
+    # Where the time goes and how a release changed it (#66).
+    body["steps"] = steps(await api.layer.step_figures(name, since))
+    digests = await api.layer.digest_figures(name, since)
+    found = await api.versions.of_runs({(d.digest, None) for d in digests})
+    body["versions"] = versions(digests, found)
+    body["weeks"] = weeks(await api.layer.week_figures(name, since))
+    body["usage"] = usage(await _usage(api, name, since), runs=body["runs"])
+    return 200, body
+
+
+async def _usage(
+    api: FlowApi, name: str, since: dt.datetime
+) -> dict[int, tuple[int, float | None]]:
+    """Tokens and cost of the model calls of each run of ``name`` since
+    ``since``; the runs of the check folder stay out."""
+    rows = await api.deployments.pool.fetch(
+        "SELECT run_id, sum(tokens) AS tokens, sum(cost) AS cost FROM flow_api.llm_usage"
+        " WHERE workflow = $1 AND at >= $2 GROUP BY run_id",
+        name,
+        since,
+    )
+    per_run = {
+        int(r["run_id"]): (int(r["tokens"]), None if r["cost"] is None else float(r["cost"]))
+        for r in rows
+    }
+    check = await api.layer.check_runs_among(sorted(per_run)) if per_run else set()
+    return {run: used for run, used in per_run.items() if run not in check}
 
 
 async def _minutes(api: FlowApi, name: str) -> int | None:

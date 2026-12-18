@@ -2010,6 +2010,26 @@ class PgExecutionLayer:
         async with self._pool.acquire() as con:
             return await ops.workflow_figures(con, workflow, since)
 
+    async def step_figures(self, workflow: str, since: dt.datetime) -> list[ops.StepFigures]:
+        """Ended steps of a workflow since a point in time by step id (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.step_figures(con, workflow, since)
+
+    async def digest_figures(self, workflow: str, since: dt.datetime) -> list[ops.DigestFigures]:
+        """Runs of a workflow since a point in time by deployment and state (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.digest_figures(con, workflow, since)
+
+    async def week_figures(self, workflow: str, since: dt.datetime) -> list[ops.WeekFigures]:
+        """Runs of a workflow since a point in time by week and state (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.week_figures(con, workflow, since)
+
+    async def check_runs_among(self, run_ids: list[int]) -> set[int]:
+        """The runs of ``run_ids`` in the check folder (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.check_runs_among(con, run_ids)
+
     async def runs(  # noqa: PLR0913 - one argument per filter of the search
         self,
         *,
@@ -2082,7 +2102,11 @@ class PgExecutionLayer:
             "SELECT run_id, workflow, folder, deployment_digest, state, wait_reason,"  # noqa: S608 - fixed fragments, values as parameters
             " created_at, finished_at, started_by, run_mode, restricted, retry_of,"
             " failed_step, error_class, stuck_reason, trigger_kind, identity_kind, subject,"
-            " initiator_azp, initiator_sub FROM flow_exec.runs"
+            " initiator_azp, initiator_sub,"
+            # The step a run waits or holds at, for the run list (#66).
+            " CASE WHEN state IN ('waiting', 'paused', 'needs_review', 'needs_reauth')"
+            "  THEN steps -> position ->> 'id' END AS at_step"
+            " FROM flow_exec.runs"
             f" WHERE {where} ORDER BY run_id DESC LIMIT ${len(args)}"
         )
         rows = await self._pool.fetch(query, *args)
@@ -2358,11 +2382,14 @@ class PgExecutionLayer:
         limit: int | None = None,
         action: str | None = None,
         actors: Collection[str] | None = None,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
     ) -> list[AuditRow]:
         """The run audit, of one run with ``run_id``, oldest first. With
-        ``limit`` only the newest ``limit`` rows; ``action`` and ``actors``
-        filter in the database before the limit, so a page never reads the
-        whole audit, which grows by one row per start."""
+        ``limit`` only the newest ``limit`` rows; ``action``, ``actors`` and
+        the period ``since`` to ``until`` (both included) filter in the
+        database before the limit, so a page never reads the whole audit,
+        which grows by one row per start."""
         if limit is not None and limit < 1:
             raise ValueError("limit is at least 1")
         names = None if actors is None else sorted(set(actors))
@@ -2372,11 +2399,15 @@ class PgExecutionLayer:
                 " WHERE ($1::bigint IS NULL OR run_id = $1)"
                 " AND ($2::text IS NULL OR action = $2)"
                 " AND ($3::text[] IS NULL OR actor = ANY($3::text[]))"
+                " AND ($5::timestamptz IS NULL OR at >= $5)"
+                " AND ($6::timestamptz IS NULL OR at <= $6)"
                 " ORDER BY id DESC LIMIT $4",
                 run_id,
                 action,
                 names,
                 limit,
+                since,
+                until,
             )
         return [
             AuditRow(
@@ -2601,6 +2632,8 @@ def _summary(r: asyncpg.Record) -> RunSummary:
         r.get("error_class"),
         r.get("stuck_reason"),
         _identity_record(r),
+        r["finished_at"],
+        r.get("at_step"),
     )
 
 

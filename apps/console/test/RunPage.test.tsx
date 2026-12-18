@@ -117,6 +117,21 @@ describe("RunPage", () => {
     );
     expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-TARGET-UNREACHABLE 42");
     expect(document.body.textContent).not.toMatch(/Traceback|Exception|stack/i);
+    // The details to pass on (#66 study): words and the reference, to copy or to mail; no addressee set.
+    const mail = within(alert).getByRole("link", { name: "Per E-Mail weitergeben" });
+    const href = mail.getAttribute("href") ?? "";
+    expect(href.startsWith("mailto:?subject=")).toBe(true);
+    const body = decodeURIComponent(href.split("&body=")[1] ?? "");
+    expect(body.split("\n")).toEqual([
+      expect.stringMatching(/^Ablauf: /),
+      "Lauf: Nr. 42",
+      expect.stringMatching(/^Schritt: /),
+      "Was passiert ist: Zielsystem nicht erreichbar. Der Lauf wurde nach 3 Versuchen angehalten.",
+      "Was zu tun ist: Wählen Sie „Fortsetzen“, sobald das Zielsystem wieder erreichbar ist.",
+      "Kennung: FLOW-TARGET-UNREACHABLE 42",
+      expect.stringMatching(/^Adresse: .+\/runs\/42$/),
+    ]);
+    expect(within(alert).getByRole("button", { name: "Angaben für den Support kopieren" })).toBeTruthy();
   });
 
   it("asks the operators when the person may not resume", async () => {

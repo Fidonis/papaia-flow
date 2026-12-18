@@ -28,8 +28,10 @@ import {
 import type { Fetch } from "./api";
 import { Refused } from "./Admin";
 import { Confirm } from "./Confirm";
+import { downloadCsv, toCsv } from "./csv";
 import { text, type TextKey } from "./i18n";
-import { Alert, Badge, Empty, Grid, Message, Section, type Tone } from "./kit";
+import { Alert, Badge, Empty, Grid, Icon, Message, Section, type Tone } from "./kit";
+import { formatWhen } from "./labels";
 import type { Loaded } from "./startApi";
 
 export interface AdminPageProps {
@@ -558,7 +560,7 @@ export function EmergencyStopPage({ lang, csrf, fetcher }: AdminPageProps) {
 
 // -- Prüfspur --------------------------------------------------------------------------
 
-const EMPTY_FILTER: AuditFilter = { action: "", actor: "", run: "" };
+const EMPTY_FILTER: AuditFilter = { action: "", actor: "", run: "", from: "", to: "" };
 
 // German and English names of the actions the view shows; another action
 // shows as flow-api names it.
@@ -597,7 +599,8 @@ function labelled(lang: Language, labels: Readonly<Record<string, TextKey>>, val
 
 function auditWhen(lang: Language, row: AuditRow): ReactNode {
   const at = new Date(row.at);
-  return row.at === "" || Number.isNaN(at.getTime()) ? "–" : <time dateTime={row.at}>{at.toLocaleString(lang)}</time>;
+  // To the second: an audit orders what happened in the same minute.
+  return row.at === "" || Number.isNaN(at.getTime()) ? "–" : <time dateTime={row.at}>{formatWhen(lang, row.at, true)}</time>;
 }
 
 function auditActor(row: AuditRow): string {
@@ -611,6 +614,9 @@ function auditObject(lang: Language, row: AuditRow): string {
   const task = /^approval_task\/([0-9]{1,18})$/.exec(row.object);
   if (task !== null) {
     return text(lang, "admin.audit.task", { id: task[1]! });
+  }
+  if (row.versionNumber !== "") {
+    return text(lang, "admin.audit.version", { version: row.versionNumber });
   }
   if (row.version !== "") {
     return text(lang, "admin.audit.version", { version: row.version.slice(0, 19) });
@@ -633,9 +639,19 @@ function auditReason(lang: Language, row: AuditRow): string {
   return row.action === "run.started" ? labelled(lang, AUDIT_WAYS, row.reason) : row.reason;
 }
 
+/** The shown rows of the audit as CSV, in the words of the table; the time as ISO for sorting. */
+export function auditCsv(lang: Language, rows: readonly AuditRow[]): string {
+  const head = (["at", "action", "actor", "run", "object", "result", "reason", "scope"] as const).map((c) => text(lang, `admin.audit.${c}` as TextKey));
+  return toCsv(lang, [
+    head,
+    ...rows.map((r) => [r.at, labelled(lang, AUDIT_ACTIONS, r.action), auditActor(r), r.run, auditObject(lang, r), auditResult(lang, r), auditReason(lang, r), r.scope ? scopeText(lang, r.scope) : ""]),
+  ]);
+}
+
 export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
   const [filter, setFilter] = useState<AuditFilter>(EMPTY_FILTER);
   const [draft, setDraft] = useState<AuditFilter>(EMPTY_FILTER);
+  const [range, setRange] = useState(false);
   const load = useCallback(() => audit(filter, fetcher), [filter, fetcher]);
   const [state] = useReload<Audit>(load);
   if (state === null || state.kind !== "ok") {
@@ -654,6 +670,12 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
     if (draft.run.trim() !== "" && !/^[0-9]{1,18}$/.test(draft.run.trim())) {
       return;
     }
+    // A start after the end finds nothing: say so instead of an empty list.
+    const reversedPeriod = draft.from !== "" && draft.to !== "" && draft.from > draft.to;
+    setRange(reversedPeriod);
+    if (reversedPeriod) {
+      return;
+    }
     setFilter(draft);
   };
   return (
@@ -662,7 +684,14 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
         <form onSubmit={apply} noValidate>
           <Grid min="sm">
           <Field id="a-action" label={text(lang, "admin.audit.action")}>
-            <input id="a-action" maxLength={200} value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })} />
+            <select id="a-action" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })}>
+              <option value="">{text(lang, "admin.audit.anyAction")}</option>
+              {Object.entries(AUDIT_ACTIONS).map(([action, key]) => (
+                <option key={action} value={action}>
+                  {text(lang, key)}
+                </option>
+              ))}
+            </select>
           </Field>
           <Field id="a-actor" label={text(lang, "admin.audit.actor")}>
             <input id="a-actor" maxLength={200} value={draft.actor} onChange={(e) => setDraft({ ...draft, actor: e.target.value })} />
@@ -670,7 +699,18 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
           <Field id="a-run" label={text(lang, "admin.audit.run")}>
             <input id="a-run" inputMode="numeric" maxLength={18} value={draft.run} onChange={(e) => setDraft({ ...draft, run: e.target.value })} />
           </Field>
+          <Field id="a-from" label={text(lang, "admin.audit.from")}>
+            <input id="a-from" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+          </Field>
+          <Field id="a-to" label={text(lang, "admin.audit.to")}>
+            <input id="a-to" type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+          </Field>
           </Grid>
+          {range && (
+            <Alert tone="error">
+              <Message>{text(lang, "admin.audit.range")}</Message>
+            </Alert>
+          )}
           <div className={classes.formActions}>
             <button type="submit" className={classes.btn} data-pk-variant="secondary">
               {text(lang, "admin.audit.apply")}
@@ -682,6 +722,12 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
         {rows.length === 0 ? (
           <Empty text={text(lang, "admin.audit.empty")} symbol="inbox" />
         ) : (
+          <>
+          <div className="flow-run-export">
+            <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => downloadCsv("audit-log.csv", auditCsv(lang, rows))}>
+              <Icon name="download" /> {text(lang, "runs.export")}
+            </button>
+          </div>
           <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "admin.audit.title")}>
             <table className={classes.table}>
               <thead>
@@ -712,6 +758,7 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Section>
     </>

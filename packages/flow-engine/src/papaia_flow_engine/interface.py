@@ -390,6 +390,10 @@ class RunSummary:
     error_class: str | None = None
     stuck_reason: str | None = None
     identity: dict[str, Any] | None = None
+    # When the run ended; None while it goes on (the duration of the list).
+    finished_at: dt.datetime | None = None
+    # The id of the step a waiting or held run stands at; None otherwise.
+    at_step: str | None = None
 
 
 # Reasons of the watchdog flag (ADR 0116).
@@ -792,6 +796,8 @@ class ExecutionLayer(Protocol):
         limit: int | None = None,
         action: str | None = None,
         actors: Collection[str] | None = None,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
     ) -> list[AuditRow]: ...
 
     async def compensating(self, limit: int = 100) -> list[int]: ...

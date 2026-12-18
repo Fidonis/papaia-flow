@@ -99,6 +99,35 @@ export function stopMessage(run: Run): string | null {
   return typeof message === "string" && message.trim() !== "" ? message.slice(0, 1000) : null;
 }
 
+/**
+ * What a person passes on to whoever helps (#66 study): the workflow, the
+ * run, the step, what happened and what to do, the reference and the address
+ * of the run. Names and words only, never a value of the run.
+ */
+export function supportText(lang: Language, run: Run, parts: ErrorParts, named: Named, address: string): string {
+  return [
+    text(lang, "support.workflow", { name: run.workflowTitle ?? run.workflow }),
+    text(lang, "support.run", { id: String(run.runId) }),
+    ...(run.problem === null ? [] : [text(lang, "support.step", { step: named(run.problem.step) })]),
+    text(lang, "support.what", { what: [parts.what, parts.consequence].filter(Boolean).join(" ") }),
+    text(lang, "support.todo", { todo: parts.todo }),
+    text(lang, "support.reference", { reference: parts.reference }),
+    text(lang, "support.address", { address }),
+  ].join("\n");
+}
+
+/** Copy the report or hand it to the mail program, with no addressee set. */
+function PassOn({ lang, report, runId }: { readonly lang: Language; readonly report: string; readonly runId: number }) {
+  const subject = text(lang, "support.subject", { id: String(runId) });
+  return (
+    <p className="flow-pass-on">
+      {text(lang, "support.copyWhat")}:{" "}
+      <CopyButton lang={lang} value={report} what={text(lang, "support.copyWhat")} />{" "}
+      <a href={`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(report)}`}>{text(lang, "support.mail")}</a>
+    </p>
+  );
+}
+
 function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
   const found = run.problem;
   if (found === null) {
@@ -756,7 +785,11 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
           {text(lang, "run.refresh")}
         </button>
       </div>
-      {problem !== null && <ErrorBlock lang={lang} parts={problem} />}
+      {problem !== null && (
+        <ErrorBlock lang={lang} parts={problem}>
+          <PassOn lang={lang} runId={run.runId} report={supportText(lang, run, problem, named, `${window.location.origin}/runs/${run.runId}`)} />
+        </ErrorBlock>
+      )}
       {stopMessage(run) !== null && (
         <Alert tone="error">
           <Message>{text(lang, "run.stoppedWith", { message: stopMessage(run) ?? "" })}</Message>

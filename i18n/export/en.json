@@ -640,6 +640,56 @@
     "kind": "text"
   },
   {
+    "key": "console.support.workflow",
+    "text": "Workflow: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.run",
+    "text": "Run: no. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.step",
+    "text": "Step: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.what",
+    "text": "What happened: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.todo",
+    "text": "What to do: {todo}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.reference",
+    "text": "Reference: {reference}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.address",
+    "text": "Address: {address}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.subject",
+    "text": "Flow: problem with run no. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.copyWhat",
+    "text": "Details for support",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.mail",
+    "text": "Pass on by e-mail",
+    "kind": "text"
+  },
+  {
     "key": "console.action.resume",
     "text": "Resume",
     "kind": "button"
@@ -942,6 +992,96 @@
   {
     "key": "console.tasks.noDue",
     "text": "no due date",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.overdue",
+    "text": "Overdue",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideTitle",
+    "text": "Decide approvals here",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideHere",
+    "text": "{title}: see the request and decide",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.title",
+    "text": "What do the terms mean?",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow.means",
+    "text": "The description of a recurring process, such as a leave request: what happens in which order and who decides.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run",
+    "text": "Run",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run.means",
+    "text": "One single case of the workflow, such as Anna's leave request for the week from 3 August. Every run has a number.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger.means",
+    "text": "What starts a run: a filled-in form, a time of day, a message from another system or a click.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step",
+    "text": "Step",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step.means",
+    "text": "One piece of work in the workflow, such as “Inform HR”. A run goes through the steps in order.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval",
+    "text": "Approval",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval.means",
+    "text": "A step where a person decides, for instance approves or rejects. The run waits until then.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version.means",
+    "text": "A released state of a workflow. A run stays with the version it started on.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task",
+    "text": "Task",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task.means",
+    "text": "Something you need to do so a run can go on, such as an approval or a form. They are listed under “My tasks”.",
     "kind": "text"
   },
   {
@@ -2865,6 +3005,71 @@
     "kind": "text"
   },
   {
+    "key": "console.column.atStep",
+    "text": "Stands at",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.atStep",
+    "text": "stands at {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.export",
+    "text": "Download as CSV",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.notePseudonym",
+    "text": "“Person” with a code: no display name is set for this person. Flow then shows the start of their id, never an e-mail address. You see the name once it is in the person directory.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noteUnnamed",
+    "text": "“Not named”: no person and no service account is stored for the run, for instance for runs from before Flow recorded it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.workflow",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.run",
+    "text": "No.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.state",
+    "text": "State",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.started",
+    "text": "Started",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.finished",
+    "text": "Finished",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.durationSeconds",
+    "text": "Duration in seconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.atStep",
+    "text": "Stands at",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.startedBy",
+    "text": "Started by",
+    "kind": "text"
+  },
+  {
     "key": "console.overview.figures.title",
     "text": "Your workflows in the last {n} days",
     "kind": "text"
@@ -2882,6 +3087,26 @@
   {
     "key": "console.overview.figures.savedHow",
     "text": "enter it per workflow under More settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runsMeans",
+    "text": "cases started",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.succeededMeans",
+    "text": "ran to the end as planned",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.failedMeans",
+    "text": "stopped by a fault or cancelled",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedMeans",
+    "text": "successful runs × minutes the workflow saves per run",
     "kind": "text"
   },
   {
@@ -3547,6 +3772,26 @@
   {
     "key": "console.admin.audit.action",
     "text": "Action",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.anyAction",
+    "text": "All actions",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.from",
+    "text": "From (day)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.to",
+    "text": "To (day)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.range",
+    "text": "The day under “From” is after the day under “To”.",
     "kind": "text"
   },
   {
@@ -5127,6 +5372,96 @@
   {
     "key": "console.figures.few",
     "text": "Below five runs Flow shows no share and no duration, so no single run can be read from them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.privacy",
+    "text": "The figures count runs and durations, never single persons. Only persons who may edit the workflow see them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.dashFew",
+    "text": "“–” means fewer than five runs in this row. Flow then shows no share and no duration, so no single run can be read off.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.steps",
+    "text": "Where the time goes",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.step",
+    "text": "Step",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.waits",
+    "text": "(waiting for the decision)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.versions",
+    "text": "By version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weeks",
+    "text": "By week",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.week",
+    "text": "Week",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weekOf",
+    "text": "from {day}",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usage",
+    "text": "Model calls",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usageRuns",
+    "text": "Runs with model calls",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokens",
+    "text": "Text processed (units of the model)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokensPerRun",
+    "text": "Text per run",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.cost",
+    "text": "Cost",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costUnknown",
+    "text": "No prices set in the model routes",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costPerRun",
+    "text": "Cost per run",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.savedHow",
+    "text": "Computed as {runs} successful runs × {minutes} min the workflow saves per run.",
     "kind": "text"
   },
   {

@@ -125,6 +125,8 @@ describe("reading the run list", () => {
           state: "paused",
           startedAt: "2026-11-21T07:30:00+00:00",
           identity: { kind: "service", subject: "svc-flow-accounting", name: "svc-flow-accounting" },
+          finishedAt: null,
+          atStep: "ablegen",
         },
         {
           runId: 7,
@@ -133,6 +135,8 @@ describe("reading the run list", () => {
           state: "failed",
           startedAt: "2026-11-20T08:00:00+00:00",
           identity: { kind: "person", subject: "5f0c1e2a-1111-4222-8333-944455556666", name: "Anna Albrecht" },
+          finishedAt: "2026-11-20T08:00:14+00:00",
+          atStep: null,
         },
         {
           runId: 6,
@@ -141,6 +145,8 @@ describe("reading the run list", () => {
           state: "succeeded",
           startedAt: "2026-11-19T10:15:00+00:00",
           identity: { kind: "person", subject: "7d1e2f3a-2222-4333-8444-a55566667777", name: "Person 7d1e2f3a" },
+          finishedAt: "2026-11-19T10:19:30+00:00",
+          atStep: null,
         },
         {
           runId: 5,
@@ -149,6 +155,8 @@ describe("reading the run list", () => {
           state: "succeeded",
           startedAt: "2026-11-18T02:00:00+00:00",
           identity: null,
+          finishedAt: "2026-11-18T02:00:42+00:00",
+          atStep: null,
         },
       ],
     });
@@ -196,11 +204,12 @@ describe("the run list page", () => {
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual([
-      "AblaufNr.ZustandGestartetGestartet von",
-      expect.stringMatching(/^Rechnungsprüfung9Angehalten.+Dienstkonto svc-flow-accounting$/),
-      expect.stringMatching(/^Urlaubsantrag7Fehlgeschlagen.+Anna Albrecht$/),
-      expect.stringMatching(/^Urlaubsantrag6Erfolgreich.+Person 7d1e2f3a$/),
-      expect.stringMatching(/^nightly-export5Erfolgreich.+Nicht benannt$/),
+      "AblaufNr.ZustandGestartetDauerSteht beiGestartet von",
+      // A held run has no duration yet and names the step it stands at.
+      expect.stringMatching(/^Rechnungsprüfung9Angehalten.+–ablegenDienstkonto svc-flow-accounting$/),
+      expect.stringMatching(/^Urlaubsantrag7Fehlgeschlagen.+14 s–Anna Albrecht$/),
+      expect.stringMatching(/^Urlaubsantrag6Erfolgreich.+4 min 30 s–Person 7d1e2f3a$/),
+      expect.stringMatching(/^nightly-export5Erfolgreich.+42 s–Nicht benannt$/),
     ]);
     expect(within(table).getAllByRole("link", { name: "Urlaubsantrag" }).map((a) => a.getAttribute("href"))).toEqual([
       "/runs/7",
@@ -208,6 +217,9 @@ describe("the run list page", () => {
     ]);
     // The frame names the page: the content has no heading of its own.
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    // Why a starter shows as a code or without a name (#66 study, 15 of 100).
+    expect(screen.getByText(/^„Person“ mit einer Kennung: /)).toBeTruthy();
+    expect(screen.getByText(/^„Nicht benannt“: /)).toBeTruthy();
   });
 
   it("is a list of rows on a narrow screen", async () => {

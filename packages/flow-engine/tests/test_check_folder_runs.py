@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import datetime as dt
 
-from engine_support import dsn, engine, plan, run  # noqa: F401 - fixture
+from engine_support import DIGEST, dsn, engine, plan, run  # noqa: F401 - fixture
 
 from papaia_flow_engine import ops
+from papaia_flow_engine.interface import StepPlan
+from papaia_flow_engine.retry import Outcome
 
 LONG_AGO = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
 
@@ -67,5 +69,37 @@ def test_the_figures_of_a_workflow_count_its_runs_by_state(dsn: str) -> None:  #
             assert by_state["cancelled"].median_s is not None
             assert by_state["queued"].median_s is None
             assert later == []
+
+    run(body())
+
+
+def test_steps_versions_and_weeks_leave_out_the_check_folder(dsn: str) -> None:  # noqa: F811
+    """Where the time goes (#66): ended steps by their id, runs by deployment
+    and by week; other workflows and the check folder stay out."""
+
+    async def body() -> None:
+        async with engine(dsn) as env:
+            step = StepPlan("lesen", type="http@1")
+            for folder in ("sales", "sales", ops.CHECK_FOLDER):
+                await env.layer.enqueue(plan(step, folder=folder, workflow="leave"))
+            await env.layer.enqueue(plan(step, folder="sales", workflow="other"))
+            for claim in await env.layer.claim("w", 10):
+                await env.layer.mark(claim)
+                await env.layer.report(claim, Outcome.OK, {"n": 1})
+            async with env.pool.acquire() as con:
+                steps = await ops.step_figures(con, "leave", LONG_AGO)
+                digests = await ops.digest_figures(con, "leave", LONG_AGO)
+                weeks = await ops.week_figures(con, "leave", LONG_AGO)
+                check = await ops.check_runs_among(
+                    con, [r.run_id for r in await env.layer.runs(workflow="leave")]
+                )
+            assert [(s.step, s.type, s.runs) for s in steps] == [("lesen", "http@1", 2)]
+            assert steps[0].median_s is not None
+            assert steps[0].median_s >= 0
+            assert sum(d.runs for d in digests) == 2  # noqa: PLR2004
+            assert {d.digest for d in digests} == {DIGEST}
+            assert sum(w.runs for w in weeks) == 2  # noqa: PLR2004
+            assert all(w.week.weekday() == 0 for w in weeks)
+            assert len(check) == 1
 
     run(body())

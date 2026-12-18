@@ -5,6 +5,7 @@
 // one request and is never asked for again: no call here reads a value.
 import type { Language } from "@papaia/kit";
 import { getJson, postJson, type Answer, type Fetch } from "./api";
+import { day } from "./runs";
 import type { Loaded } from "./startApi";
 
 const MAX = 500;
@@ -76,6 +77,8 @@ export interface AuditRow {
   readonly code: string;
   /** The deployment digest a started run runs. */
   readonly version: string;
+  /** The number of that version ("1.2"); "" where flow-api names none. */
+  readonly versionNumber: string;
 }
 
 export type Audit = { readonly kind: "rows"; readonly rows: readonly AuditRow[] } | { readonly kind: "platform" };
@@ -241,6 +244,28 @@ export interface AuditFilter {
   readonly action: string;
   readonly actor: string;
   readonly run: string;
+  /** The first and the last day of the period ("2026-10-01"), whole days in the browser's time zone. */
+  readonly from: string;
+  readonly to: string;
+}
+
+/** The query of an audit filter: the days as the instants flow-api takes (#66). */
+export function auditQuery(filter: AuditFilter): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const key of ["action", "actor", "run"] as const) {
+    if (filter[key].trim() !== "") {
+      query.set(key, filter[key].trim());
+    }
+  }
+  const since = filter.from === "" ? null : day(filter.from, false);
+  const until = filter.to === "" ? null : day(filter.to, true);
+  if (since !== null) {
+    query.set("since", since.toISOString());
+  }
+  if (until !== null) {
+    query.set("until", until.toISOString());
+  }
+  return query;
 }
 
 export function readAudit(body: Record<string, unknown>): AuditRow[] {
@@ -264,6 +289,7 @@ export function readAudit(body: Record<string, unknown>): AuditRow[] {
         result: str(r.result) ?? "",
         code: str(r.code) ?? "",
         version: str(r.version) ?? "",
+        versionNumber: str(r.version_number) ?? "",
       },
     ];
   });
@@ -271,13 +297,7 @@ export function readAudit(body: Record<string, unknown>): AuditRow[] {
 
 /** The audit trail of the standalone edition; in the stack flow-api says 404 and it is the Manager's. */
 export async function audit(filter: AuditFilter, fetcher?: Fetch): Promise<Loaded<Audit>> {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(filter)) {
-    if (value.trim() !== "") {
-      query.set(key, value.trim());
-    }
-  }
-  const shown = query.toString();
+  const shown = auditQuery(filter).toString();
   const answer = await getJson(`/api/v1/audit${shown === "" ? "" : `?${shown}`}`, fetcher);
   if (answer.status === 404) {
     return { kind: "ok", value: { kind: "platform" } };

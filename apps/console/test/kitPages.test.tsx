@@ -102,8 +102,9 @@ describe("overview and guided start", () => {
     render(<Overview lang="de" name="Ben" roles={["flow-member"]} storage={storage()} fetcher={fetcher} />);
     await screen.findByRole("link", { name: "Urlaub" });
     const heads = [...document.querySelectorAll(".pk-section-head h2")].map((h) => h.textContent);
-    // FLOW-051: the tasks and the runs with a problem come before the workflows to start.
-    expect(heads).toEqual(["Meine Aufgaben", "Läufe mit Problem", "Startbare Abläufe"]);
+    // FLOW-051: the tasks and the runs with a problem come before the workflows to start;
+    // the terms close the page (#66 study).
+    expect(heads).toEqual(["Meine Aufgaben", "Läufe mit Problem", "Startbare Abläufe", "Was bedeuten die Begriffe?"]);
     const all = screen.getByRole("link", { name: "Alle Aufgaben" });
     expect(all.className).toBe("pk-btn");
     expect(all.closest(".pk-section-head")).not.toBeNull();
@@ -193,7 +194,8 @@ describe("tasks", () => {
     const meta = rows[0]?.querySelector(".pk-list-meta");
     expect(meta?.textContent).toContain("aus Flow");
     expect(meta?.querySelector("[data-pk-weekday]")?.textContent).toBe("Mi., ");
-    expect(symbols(rows[0]!)).toEqual(["check"]);
+    // #66 study: a task past its due date also carries the overdue clock.
+    expect(symbols(rows[0]!)).toEqual(["check", "clock"]);
     expect(screen.getByRole("status").className).toBe("pk-alert");
   });
 

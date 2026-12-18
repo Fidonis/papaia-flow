@@ -733,9 +733,65 @@ FIGURES = {
     "minutes_saved": 20,
     "hours_saved": 13.7,
     "enough": True,
+    "steps": [
+        {
+            "step": "antrag-pruefen",
+            "type": "llm/chat@1",
+            "runs": 46,
+            "median_seconds": 4.2,
+            "p90_seconds": 9.8,
+        },
+        {
+            "step": "freigabe",
+            "type": "approval@1",
+            "runs": 44,
+            "median_seconds": 5100.0,
+            "p90_seconds": 82000.0,
+        },
+        {
+            "step": "personal-informieren",
+            "type": "mail/send@1",
+            "runs": 41,
+            "median_seconds": 1.1,
+            "p90_seconds": 2.0,
+        },
+    ],
+    "versions": [
+        {
+            "version": "1.2",
+            "runs": 30,
+            "failed": 1,
+            "failure_rate": 0.033,
+            "median_seconds": 4800.0,
+        },
+        {
+            "version": "1.1",
+            "runs": 16,
+            "failed": 2,
+            "failure_rate": 0.125,
+            "median_seconds": 6900.0,
+        },
+    ],
+    "weeks": [
+        {"week": "2026-10-26", "runs": 9, "failed": 1, "failure_rate": 0.111},
+        {"week": "2026-11-02", "runs": 12, "failed": 1, "failure_rate": 0.083},
+        {"week": "2026-11-09", "runs": 14, "failed": 1, "failure_rate": 0.071},
+        {"week": "2026-11-16", "runs": 11, "failed": 0, "failure_rate": 0.0},
+    ],
+    "usage": {
+        "runs_with_calls": 46,
+        "tokens": 82800,
+        "cost": 1.38,
+        "tokens_per_run": 1800.0,
+        "cost_per_run": 0.03,
+    },
 }
 OVERALL = {
-    **{k: v for k, v in FIGURES.items() if k not in ("workflow", "minutes_saved")},
+    **{
+        k: v
+        for k, v in FIGURES.items()
+        if k not in ("workflow", "minutes_saved", "steps", "versions", "weeks", "usage")
+    },
     "runs": 128,
     "succeeded": 117,
     "failed": 6,
@@ -808,6 +864,7 @@ AUDIT = {
             "run": 7,
             "result": "done",
             "version": "sha256:" + "4" * 64,
+            "version_number": "1.2",
             "reason": "form",
         },
     ]

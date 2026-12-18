@@ -589,6 +589,19 @@ const NOTE_SEARCH = /^[a-z][a-z0-9_-]{0,62}:\s*\S.{0,199}$/;
 /** A run of the run list. */
 export interface ListedRun extends RunEntry {
   readonly identity: Identity | null;
+  /** When the run ended; null while it goes on. */
+  readonly finishedAt: string | null;
+  /** The id of the step a waiting or held run stands at. */
+  readonly atStep: string | null;
+}
+
+/** Seconds from the start to the end of a listed run; null while it goes on. */
+export function listedSeconds(run: ListedRun): number | null {
+  if (run.startedAt === null || run.finishedAt === null) {
+    return null;
+  }
+  const seconds = (Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 1000;
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 export type RunListAnswer =
@@ -605,7 +618,7 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const FILTER_NAMES = ["state", "workflow", "from", "to", "note"] as const;
 
 /** The date of a day field in the browser's time zone, or null for no real day. */
-function day(value: string, end: boolean): Date | null {
+export function day(value: string, end: boolean): Date | null {
   const parts = DAY.exec(value);
   if (parts === null) {
     return null;
@@ -690,7 +703,10 @@ export function runListAddress(filter: RunFilter, before: number | null): string
 
 function listed(value: unknown): ListedRun | null {
   const run = entry(value);
-  return run === null ? null : { ...run, identity: isFields(value) ? identity(value.identity) : null };
+  if (run === null || !isFields(value)) {
+    return null;
+  }
+  return { ...run, identity: identity(value.identity), finishedAt: text(value.finished_at), atStep: text(value.at_step) };
 }
 
 /**
