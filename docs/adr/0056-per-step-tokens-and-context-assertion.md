@@ -18,6 +18,12 @@ superseded_by: 0129
 > client that exchanges is `flow-engine` (not `flow`, which is bearer-only),
 > and `flow-doctor --realm` reports such a policy instead of requiring it.
 > Everything else stays.
+>
+> Amended by ADR 0196 on 2026-12-18: besides `FLOW_OIDC_RESOURCES` a link of
+> the platform catalog is an OIDC resource when its entry names
+> `flow-engine` among its approved callers (`azp`, rendered by the core from
+> the confirmed pairings). The setting wins for every provider it names; a
+> provider still cannot declare itself a resource.
 
 ## Context
 

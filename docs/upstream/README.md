@@ -16,6 +16,7 @@ target repository. All proposals in one file: [proposals.md](proposals.md).
 | [CORE-P05](core-p05-model-gateway-over-tls.md) | The model gateway over TLS (local CA, mutual TLS) under `kritis`, with the `https` address and CA handed to the add-ons | `papaia` @ `fbdb54e` | draft, not filed | no |
 | [CORE-P06](core-p06-flow-section-in-the-add-on-manifest.md) | A `flow:` section in the add-on manifest: events and actions an add-on offers to Flow | `papaia` @ `fbdb54e` | applied on a local branch, not pushed | yes |
 | [CORE-P07](core-p07-manifests-of-installed-add-ons.md) | A directory of the manifests of installed add-ons, and a way in for their events | `papaia` @ `ac0a76c` | applied on a local branch, not pushed | yes |
+| [CORE-P08](core-p08-approved-callers-in-the-catalog.md) | Approved callers of an entry (`azp`) in the platform catalog, and the pairing `flow-engine` → `mcp-qdrant` | `papaia` @ `830e6e5` | draft, not filed | no |
 | [ADDONS-P01](addons-p01-document-archive-events.md) | The document archive declares `document.added` and a read action | `papaia-addons` @ `d506a84` | applied on a local branch, not pushed | yes |
 | [SUITE-P01](suite-p01-security-policy.md) | One security policy and one reporting path | all suite repositories | draft, not filed | no |
 | [ASSIST-P01](assist-p01-gate-bindings.md) | Gate bindings persisted and tied to the Flow run | `papaia-assist` @ `33f2cd7` | draft, not filed | no |

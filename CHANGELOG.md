@@ -41,6 +41,13 @@ file mirrors the published releases.
   flow-ingress serves the listener for events of add-ons with it under
   `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
   `standard`, where the core writes `http`.
+- Blocks of the platform catalog that act as the person get a run token where
+  the core confirmed the pairing of `flow-engine` with the entry's audience
+  (#67, ADR 0196): flow-control reads the approved callers of an entry
+  (`azp`) from the catalog and follows them without a restart.
+  `FLOW_OIDC_RESOURCES` stays as explicit override; an entry without the
+  pairing still fails with `FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
+  Needs a core that renders `azp`.
 
 ### Fixed
 

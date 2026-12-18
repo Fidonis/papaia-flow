@@ -689,6 +689,17 @@ copied into the bundle and no setting names an add-on. The directory
 creates it when it renders the catalog. While `services.json` is not there
 yet, flow-control changes no link; approvals outlast a restart.
 
+A block that acts as the person (a search over the collections of the
+knowledge base, for example) needs a run token for the audience of its
+entry. flow-control asks for one only where the catalog names `flow-engine`
+among the approved callers of the entry (`azp`), which the core renders from
+the confirmed pairings (ADR 0196). With a core that renders `azp`, confirm the
+pairing with
+`papaia-ctl pairing approve --client=flow-engine --audience=<audience>
+--effects=r` and run `papaia-ctl start`; the next render of the catalog
+reaches Flow without a restart. Without the pairing the step fails with
+`FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
+
 ## Providers of other add-ons
 
 An add-on that brings a provider (OP-108; `flow provider init` writes one)

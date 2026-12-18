@@ -240,8 +240,10 @@ trigger a `signal` with a `correlation`, as for any provider trigger.
   the account the token names decide. In a section of a person that is the
   person; in a run of `mode: service` it is the service identity (see
   [Identity of runs started by events](#identity-of-runs-started-by-events)).
-  The token exists only for an add-on the installation lists in
-  `FLOW_OIDC_RESOURCES`; otherwise the step gets no call
+  The token exists only for a link whose catalog entry names `flow-engine`
+  among its approved callers (`azp`, the confirmed pairing `flow-engine` →
+  audience; ADR 0196) or for an add-on the installation lists in
+  `FLOW_OIDC_RESOURCES`, which wins; otherwise the step gets no call
   (`FLOW-LINK-NO-RUN-TOKEN`).
 - `identity: service` — the step acts with one key of the application. The
   key is a secret of the step's `connection` (name `api_key`, or what the
@@ -275,8 +277,9 @@ starts. Decision record: [ADR 0123](../adr/0123-identity-of-runs-started-by-even
 
   Neither action sees the other's credential. The refusal of ADR 0115 stays:
   a `service` action in a section of a person is refused.
-- **Setting up a read as the service identity:** the installation lists
-  the add-on in `FLOW_OIDC_RESOURCES` (`<add-on>=<audience>`), the identity
+- **Setting up a read as the service identity:** the link is a resource of
+  run tokens (a confirmed pairing `flow-engine` → audience the catalog
+  shows in `azp`, or `<add-on>=<audience>` in `FLOW_OIDC_RESOURCES`), the identity
   provider lets the client of the service identity obtain that audience, and
   the application gives the account of the service identity exactly the
   rights the workflow needs (for the archive: view, on the documents meant
