@@ -20,6 +20,16 @@ file mirrors the published releases.
 
 ### Changed
 
+- Templates S2, S4 and R2 read the archived document with
+  `get_document` as the run's service identity: the archive's event names
+  the document only (ADR 0123, amendment of 19.12.2026). S4 and R2 filter by
+  the numbers of the settings `wiki_tag` and `order_type` (0 until the
+  installation sets them: every run ends skipped), S2 and S4 build the link
+  from `archive_url`, R2 tags by number and notes the ERP order with
+  `add_note`. The fields of a document are read from the structured answer
+  of the tool, also in the guided-start template "Tag a new document", which
+  read the title from the wrong place. R2 adds a tag only when the document
+  does not carry it yet.
 - `describe_access` and `check_access` of the MCP surface `use` answer in the
   form of the kit's rule V-05: `{scopes, as_of}` with the rights `read` (see)
   and `write` (start), and `{results}` with one `{type, id, allowed}` per asked

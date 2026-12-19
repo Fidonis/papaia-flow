@@ -1,20 +1,21 @@
 # S2: a document added in the archive becomes a note in the CRM. Trigger and
 # steps are types of links of add-ons (ADR 0115): the archive declares the
-# event `document.added`, the CRM declares the actions `find_customer` and
-# `add_note`; both links are approved by a second person before this
-# definition plans. Event data is untrusted: the correspondent of the
-# document (its title when the archive names none) is used to look the
-# customer up and never becomes part of a message; the note carries the
-# document's number and the link the archive's event schema allows. A
+# event `document.added` and the action `get_document`, the CRM declares the
+# actions `find_customer` and `add_note`; both links are approved by a
+# second person before this definition plans. Archive data is untrusted: the
+# document's title is used to look the customer up and never becomes part of
+# a message (the archive gives the correspondent as a number only); the note
+# carries the document's number and a link built from `archive_url`. A
 # document that fits no single customer is handed to a role the installation
 # sets. A run that fails starts the handler of template S1.
 #
 # Identities (ADR 0123): an event starts the run, so it runs as a service
 # identity and never as a person, the owner of the document included. The
-# event carries the metadata, so nothing is read in the archive. The lookup
-# forwards the run's token to the CRM (an action as the person, here the
-# service identity, which the installation lists for the CRM's audience);
-# the note is written with the CRM's key from the connection `crm`.
+# event names the document only, so the run reads it in the archive with the
+# rights of that service identity. The lookup forwards the run's token to the
+# CRM (an action as the person, here the service identity, which the
+# installation lists for the CRM's audience); the note is written with the
+# CRM's key from the connection `crm`.
 apiVersion: flow.papaia/v1beta1
 kind: Workflow
 metadata:
@@ -41,15 +42,22 @@ spec:
       type: string
       title: {de: "Beginn der Notiz", en: "Start of the note"}
       default: "Archive"
+    archive_url:
+      type: string
+      title: {de: "Adresse des Archivs (für den Link)", en: "Address of the archive (for the link)"}
+      default: ""
   triggers:
     - id: added
       type: paperless_documents/document_added@1
   steps:
+    - id: read
+      type: paperless_documents/get_document@1
+      input: {id: "${trigger.data.document_id}"}
     - id: customer
       type: crm/find_customer@1
       connection: crm
       input:
-        q: "${trigger.data.correspondent != '' ? trigger.data.correspondent : trigger.data.title}"
+        q: "${has(steps.read.output.structured.title) ? string(steps.read.output.structured.title) : ''}"
         limit: 2
     - id: match
       type: switch@1
@@ -72,4 +80,6 @@ spec:
         customer: "${steps.customer.output.customer_id}"
         text: >-
           ${settings.note_prefix}: document ${string(trigger.data.document_id)} was added to the
-          archive.${trigger.data.link == '' ? '' : ' ' + trigger.data.link}
+          archive.${settings.archive_url == '' ||
+          !settings.archive_url.matches('^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*$') ? '' :
+          ' ' + settings.archive_url + '/documents/' + string(trigger.data.document_id) + '/'}

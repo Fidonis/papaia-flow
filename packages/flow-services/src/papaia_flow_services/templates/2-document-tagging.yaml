@@ -34,7 +34,7 @@ spec:
       title: Schlagworte vorschlagen
       model: "${env.default_model}"
       system: "Nenne bis zu fünf Schlagworte zum Titel, durch Komma getrennt."
-      input: {title: "${string(steps.read.output.title)}"}
+      input: {title: "${string(steps.read.output.structured.title)}"}
       max_tokens: 100
     - id: tell
       type: notify@1

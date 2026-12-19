@@ -1,21 +1,24 @@
 # S4: a document added in the archive becomes a page in the wiki. Trigger and
-# step are types of links of add-ons (ADR 0115): the archive declares the
-# event `document.added`, the wiki declares the action `create_page`.
+# steps are types of links of add-ons (ADR 0115): the archive declares the
+# event `document.added` and the action `get_document`, the wiki declares the
+# action `create_page`.
 #
 # Identities (ADR 0123): nobody starts this run, an event does, so it runs
 # as a service identity and acts as no person, the owner of the document
-# included. The event carries the metadata of the document, so nothing is
-# read in the archive. The page is written by the wiki's own account with the
-# key of the connection `wiki`; the wiki's history names that account.
+# included. The event names the document only, so the run reads it in the
+# archive with the rights of that service identity: a document the identity
+# may not read fails the run. The page is written by the wiki's own account
+# with the key of the connection `wiki`; the wiki's history names that
+# account.
 #
 # The page refers to the document and never holds its text: what the wiki
 # account writes is readable by every signed-in person, so the workflow is
-# `internal` and the owner, a person, is not written. Event data is
-# untrusted: the title is escaped inside a span the wiki does not parse, the
-# link has the shape the archive's event schema allows, and the step checks
-# that shape again before the link goes into the page (a link of any other
-# shape is left out). Only documents with
-# the tag `wiki` start a run; the archive sends it (see the add-on's README).
+# `internal` and the owner, a person, is not written. Archive data is
+# untrusted: the title is escaped inside a span the wiki does not parse. Only
+# documents with the tag the installation names in `wiki_tag` (the tag's id
+# in the archive) become a page; until it is set, every run ends skipped. The
+# link to the document is built from `archive_url` and left out when that
+# setting is empty or has another shape.
 apiVersion: flow.papaia/v1beta1
 kind: Workflow
 metadata:
@@ -33,11 +36,25 @@ spec:
       type: string
       title: {de: "Beginn des Seitentitels", en: "Start of the page title"}
       default: "Archive"
+    wiki_tag:
+      type: integer
+      title: {de: "Nummer des Schlagworts für das Wiki im Archiv", en: "Number of the wiki tag in the archive"}
+      default: 0
+    archive_url:
+      type: string
+      title: {de: "Adresse des Archivs (für den Link)", en: "Address of the archive (for the link)"}
+      default: ""
   triggers:
     - id: added
       type: paperless_documents/document_added@1
-      when: "${'wiki' in trigger.data.tags}"
   steps:
+    - id: read
+      type: paperless_documents/get_document@1
+      input: {id: "${trigger.data.document_id}"}
+    - id: untagged
+      type: end@1
+      outcome: skipped
+      when: "${!has(steps.read.output.structured.tags) || !(settings.wiki_tag in steps.read.output.structured.tags)}"
     - id: page
       type: mediawiki/create_page@1
       connection: wiki
@@ -45,12 +62,13 @@ spec:
       input:
         title: "${settings.page_prefix} ${string(trigger.data.document_id)}"
         source: >-
-          Document ${string(trigger.data.document_id)} in the archive${trigger.data.title == '' ? '' :
-          ': <nowiki>' + htmlEscape(trigger.data.title) + '</nowiki>'}${trigger.data.document_type == '' ? '' :
-          ', type <nowiki>' + htmlEscape(trigger.data.document_type) + '</nowiki>'}${trigger.data.added == '' ? '' :
-          ', added <nowiki>' + htmlEscape(trigger.data.added) + '</nowiki>'}.
-          ${trigger.data.link == '' ? 'The archive gave no link.' :
-          !trigger.data.link.matches('^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*/documents/[0-9]+/$') ?
-          'The archive gave no usable link.' :
-          '[' + trigger.data.link + ' Open in the archive]'}
+          Document ${string(trigger.data.document_id)} in the archive${!has(steps.read.output.structured.title)
+          || string(steps.read.output.structured.title) == '' ? '' :
+          ': <nowiki>' + htmlEscape(string(steps.read.output.structured.title)) + '</nowiki>'}${!has(steps.read.output.structured.added)
+          || string(steps.read.output.structured.added) == '' ? '' :
+          ', added <nowiki>' + htmlEscape(string(steps.read.output.structured.added)) + '</nowiki>'}.
+          ${settings.archive_url == '' ? 'No link: the archive address is not set.' :
+          !settings.archive_url.matches('^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*$') ?
+          'No link: the archive address has another shape.' :
+          '[' + settings.archive_url + '/documents/' + string(trigger.data.document_id) + '/ Open in the archive]'}
         comment: "Archive document ${string(trigger.data.document_id)}"

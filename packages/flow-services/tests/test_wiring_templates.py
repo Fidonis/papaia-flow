@@ -152,11 +152,12 @@ def test_the_archive_template_plans_once_both_links_are_approved(
             assert after["ok"], after["issues"]
             assert {
                 "tool:paperless_documents/document_added:read",
+                "tool:paperless_documents/get_document:read",
                 "tool:crm/find_customer:read",
                 "tool:crm/add_note:write",
                 "workflow:failure-notice:on_failure",
             } <= set(after["capabilities"])
-            assert sorted(after["settings"]) == ["clerk_role", "note_prefix"]
+            assert sorted(after["settings"]) == ["archive_url", "clerk_role", "note_prefix"]
 
     run(body())
 
@@ -191,8 +192,8 @@ def test_the_wiki_template_plans_once_both_links_are_approved(
                 "tool:mediawiki/create_page:write",
                 "workflow:failure-notice:on_failure",
             } <= set(after["capabilities"])
-            # No read in the archive: the run asks for no token of anybody.
-            assert "tool:paperless_documents/get_document:read" not in after["capabilities"]
+            # The event names the document only: the run reads it in the archive.
+            assert "tool:paperless_documents/get_document:read" in after["capabilities"]
             # Above the data class the wiki accepts, the release refuses.
             personal = text.replace("data_class: internal", "data_class: personal")
             answer = await r.http.post(
