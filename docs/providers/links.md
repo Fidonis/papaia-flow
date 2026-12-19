@@ -355,6 +355,7 @@ shipped provider:
 | `FLOW_LINK_ADDON` | name of the add-on |
 | `FLOW_LINK_DECLARATION` | file written by `flow link show <add-on> --declaration` |
 | `FLOW_LINK_SERVERS` | `name=url,...` for the tool servers the declaration names |
+| `FLOW_LINK_PLATFORM_CA` | CA bundle of the platform PKI: the only trust anchor of `https` addresses inside the installation (a single service name); without it they get no call (ADR 0198) |
 
 flow-control learns where each bridge listens from `FLOW_LINK_BRIDGES`
 (`<provider name>=https://host:port,...`), read when a link is approved.

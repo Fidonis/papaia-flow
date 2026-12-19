@@ -20,6 +20,11 @@ superseded_by: null
 > resource of run tokens). Takes up the first open point of ADR 0136
 > (token for the audience of the entry). Requirements SE-93, OP-108;
 > Fidonis/papaia-flow#67.
+>
+> Amended by ADR 0198 on 2026-12-19: the link bridge checks the target of a
+> run token inside the installation (the TLS bridge of the search server)
+> against the platform CA; without it the step fails with a TLS error before
+> the token is sent.
 
 ## Context
 

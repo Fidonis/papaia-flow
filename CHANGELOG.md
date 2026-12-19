@@ -48,6 +48,13 @@ file mirrors the published releases.
   `FLOW_OIDC_RESOURCES` stays as explicit override; an entry without the
   pairing still fails with `FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
   Needs a core that renders `azp`.
+- The link bridge checks an `https` address inside the installation (a single
+  service name, such as the TLS bridge of the search server
+  `qdrant-mcp-tls`) against the CA bundle of the suite PKI and nothing else
+  (#71, ADR 0198); the add-on mounts `$PAPAIA_PKI_DIR/ca-bundle.crt`
+  read-only for it. Without the bundle, or with a certificate of another CA,
+  the step fails with a message starting `tls:` before the token is sent,
+  instead of being retried.
 
 ### Fixed
 

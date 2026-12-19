@@ -700,6 +700,14 @@ pairing with
 reaches Flow without a restart. Without the pairing the step fails with
 `FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
 
+A tool server the core serves behind a TLS bridge of its own (an address
+with a single service name) carries a certificate of the suite PKI. The link
+bridge checks it against
+`$PAPAIA_PKI_DIR/ca-bundle.crt` (mounted read-only, `FLOW_LINK_PLATFORM_CA`)
+and nothing else (ADR 0198); without `PAPAIA_PKI_DIR` the step fails with a
+message starting `tls:` and sends nothing. Restart `provider-link` after a new
+CA.
+
 ## Providers of other add-ons
 
 An add-on that brings a provider (OP-108; `flow provider init` writes one)
