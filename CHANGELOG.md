@@ -20,6 +20,20 @@ file mirrors the published releases.
 
 ### Changed
 
+- `describe_access` and `check_access` of the MCP surface `use` answer in the
+  form of the kit's rule V-05: `{scopes, as_of}` with the rights `read` (see)
+  and `write` (start), and `{results}` with one `{type, id, allowed}` per asked
+  `{type, id}`. Mein Bereich can show Flow's rights again. A caller of the old
+  form (workflow names, the right `start`) is refused.
+- The palette lists an action of an add-on whose bridge is not deployed as
+  locked; a step of it failed with `no_endpoint` at run time. Its events stay
+  offered. The language-model block with functions is locked without a model
+  gateway, as the plain one is.
+- The gallery template "Neues Dokument verschlagworten" and the templates of
+  the archive use the type names the platform gives the document archive
+  (`paperless_documents/...`); the gallery template reads the title of the
+  document from the archive, since the event names its id only.
+
 - The run view names each step by its title and keeps the id in the details
   of the step; the workflow links to its versions and figures, the run tree is
   drawn at about the size of the editor, and the note on the data of a run
