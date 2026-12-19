@@ -29,6 +29,13 @@ NO_MCP_SERVER = {
     "de": "Es ist kein MCP-Server angemeldet.",
     "en": "No MCP server is registered.",
 }
+# An action of an add-on whose bridge is not deployed (no endpoint in
+# FLOW_LINK_BRIDGES): a step of it would fail with no_endpoint at run time.
+NO_BRIDGE_CODE = "FLOW-REL-UNKNOWN-CAPABILITY"
+NO_BRIDGE = {
+    "de": "Die Anbindung führt Aktionen dieser Anwendung in dieser Installation nicht aus.",
+    "en": "The integration does not carry out actions of this application in this installation.",
+}
 
 # Triggers whose name is also a step's: German and English title.
 TRIGGER_TITLES: dict[str, tuple[str, str]] = {
@@ -170,7 +177,9 @@ def entries(
 ) -> list[dict[str, Any]]:
     """``providers``: name, state and manifest of each registered provider.
     ``links``: provider, add-on, state and approved declaration of each link,
-    and under ``held`` the actions of it that are not offered at present.
+    and under ``held`` the actions of it that are not offered at present;
+    an action of a link whose provider has no ``endpoint`` (no bridge) is
+    listed locked.
     Without a ``model_gateway`` the language-model blocks are locked, without
     an accepted MCP server the tool block."""
     by_provider = {str(row["provider"]): row for row in links}
@@ -191,8 +200,15 @@ def entries(
         elif row["state"] == "active" and provider["state"] == "accepted":
             found = _manifest(provider["manifest"], "link", row["approved_declaration"])
             held = {f"{provider['name']}/{name}" for name in row.get("held", ())}
+            # Events reach Flow without a bridge; actions need one (ADR 0136).
+            bridged = bool(provider.get("endpoint"))
             out.extend(
                 {**entry, "addon": row["addon"]}
+                | (
+                    {}
+                    if bridged or entry["kind"] != "action"
+                    else {"locked": {"code": NO_BRIDGE_CODE, "reason": dict(NO_BRIDGE)}}
+                )
                 for entry in found
                 if entry["kind"] != "action" or entry["type"].rpartition("@")[0] not in held
             )
