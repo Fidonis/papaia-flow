@@ -69,6 +69,16 @@ file mirrors the published releases.
   the security officer on 2026-12-07: the workflow Upstream finds every tag at
   its pinned digest (run 47770237480), and the scan of both platforms excepts
   the same fixable findings (workflow Nightly run 47765351058).
+- Images: the deliveries pin the third-party images of 2026-12-19:
+  postgres:18.7 at its rebuild of that day (`sha256:d1c808ec...959d`, zstd and
+  OpenSSL fixed), alpine/socat:1.8.1.3 at its rebuild of that day
+  (`sha256:9377a8c0...2908`), prom/prometheus:v3.17.0 as the platform,
+  quay.io/keycloak/keycloak:26.8.3 and nginx:1.31.11-alpine-slim. Keycloak
+  26.8.3 has no fixable finding left. The exception entries of the earlier
+  digests are deleted; the gosu entries of postgres move with their terms, and
+  25 findings of postgres, Prometheus, the edge and the link containers that no
+  upstream build fixes yet are a new submission, added 2026-12-19, ending
+  2027-01-02, waiting for the countersignature.
 
 ## [0.1.0] - 2026-12-05
 

@@ -65,7 +65,7 @@ components:
     kind: upstream
     image_var: PAPAIA_FLOW_PROMETHEUS_IMAGE
     # Same pin as the platform's own Prometheus.
-    version: "v3.16.0"
+    version: "v3.17.0"
     source: https://github.com/prometheus/prometheus
 
 networks:

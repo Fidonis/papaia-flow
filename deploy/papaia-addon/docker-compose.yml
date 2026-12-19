@@ -73,7 +73,7 @@ x-db-limits: &db-limits
 services:
   flow-db:
     <<: *hardened
-    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328}
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d}
     # The entrypoint changes ownership of the data directory once and drops
     # to the postgres user.
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
@@ -208,7 +208,7 @@ services:
   # own internal network the link answers under the name litellm.
   flow-model-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
     command: ["TCP-LISTEN:4000,fork,reuseaddr", "TCP:litellm:4000"]
     user: "10001:10001"
     networks:
@@ -224,7 +224,7 @@ services:
   # certificate under the name keycloak.
   flow-idp-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
     command: ["TCP-LISTEN:8443,fork,reuseaddr", "TCP:keycloak:8443"]
     user: "10001:10001"
     networks:
@@ -240,7 +240,7 @@ services:
   # serves it; flow-control asks it under the name prefs.
   flow-prefs-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
     command: ["TCP-LISTEN:8080,fork,reuseaddr", "TCP:prefs:8080"]
     user: "10001:10001"
     networks:
@@ -258,7 +258,7 @@ services:
   # client certificate; the link sees neither.
   flow-audit-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
     command: ["TCP-LISTEN:8443,fork,reuseaddr", "TCP:papaia-audit:8443"]
     user: "10001:10001"
     networks:
@@ -932,7 +932,7 @@ services:
   flow-link-in:
     <<: *hardened
     profiles: [flow-links]
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
     command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
     user: "10001:10001"
     networks: [app, flow-link-in]
@@ -990,7 +990,7 @@ services:
   flow-notice-out:
     <<: *hardened
     profiles: [flow-notice]
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
     command:
       - "TCP-LISTEN:${PAPAIA_FLOW_NOTICE_PORT:-8080},fork,reuseaddr"
       - "TCP:${PAPAIA_FLOW_NOTICE_UPSTREAM:-assist-api:8080}"
@@ -1088,7 +1088,7 @@ services:
   # answers inside the container only.
   flow-prometheus:
     <<: *hardened
-    image: ${PAPAIA_FLOW_PROMETHEUS_IMAGE:-prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06}
+    image: ${PAPAIA_FLOW_PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c}
     user: "10001:10001"
     depends_on:
       flow-pki-init:

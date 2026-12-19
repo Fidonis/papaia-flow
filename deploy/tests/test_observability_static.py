@@ -26,7 +26,7 @@ RUNBOOK_URL = "https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/
 SCRAPED = {"flow-control", "flow-api", "flow-ingress", "flow-worker", "flow-poller"}
 # Shipped provider hosts of the bundle, scraped on their one network (ADR 0098).
 PROVIDERS = {"provider-files", "provider-schedule"}
-IMAGE = "prom/prometheus:v3.16.0"
+IMAGE = "prom/prometheus:v3.17.0"
 COMPOSES = {
     "addon": yaml.safe_load((ADDON / "docker-compose.yml").read_text()),
     "dev": yaml.safe_load((ROOT / "deploy" / "compose" / "dev" / "docker-compose.yml").read_text()),
