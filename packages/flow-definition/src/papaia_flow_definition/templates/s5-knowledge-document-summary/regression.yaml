@@ -1,0 +1,148 @@
+format: flow.regression/1
+cases:
+  - name: a document added to the watched collection is read and summarised for the team
+    trigger: added
+    event:
+      id: "added-3f0c9e5b1d0a4c7e8b6f2a9d1c3e5f70"
+      data:
+        job: handbook
+        collection: handbook
+        document_id: "5d0f6c2e-8a41-5b7e-9c3d-1f2a4b6c8e90"
+        content_sha256: "9b74c9897bac770ffc029102a200c5de"
+        run_id: "0b1e8f2c-5a7d-4d0e-9a51-6f3c2b8e7d14"
+    results:
+      locate:
+        output:
+          structured:
+            results:
+              - id: "5d0f6c2e-8a41-5b7e-9c3d-1f2a4b6c8e90"
+                payload: {source: "travel/expenses.md", chunk_index: 0, text: "Travel expenses"}
+            next_offset: null
+      read:
+        output:
+          structured:
+            results:
+              - {id: "5d0f6c2e-8a41-5b7e-9c3d-1f2a4b6c8e90", payload: {chunk_index: 0, text: "Travel expenses"}}
+              - {id: "7a1e0c55-2b3d-5f60-8e9a-0b1c2d3e4f50", payload: {chunk_index: 1, text: "are paid monthly."}}
+            count: 2
+            total_chunks: 2
+            next_offset: null
+      summary: {output: {text: "Travel expenses are paid once a month."}}
+      tell: {output: {notification: 1, recipients: 4, accepted: true, delivered: false}}
+    expect:
+      steps: [locate, read, summary, tell]
+      outcome: succeeded
+      config:
+        locate:
+          input:
+            collection: handbook
+            query_filter: {must: [{has_id: ["5d0f6c2e-8a41-5b7e-9c3d-1f2a4b6c8e90"]}]}
+            limit: 1
+            with_payload: true
+        read:
+          input: {collection: handbook, source: "travel/expenses.md", limit: 12}
+        tell:
+          to: {roles: [knowledge-editors]}
+          text: >-
+            New or changed document in the knowledge base (collection handbook).
+            Summary written by a language model from its first 2 of 2 parts:
+            Travel expenses are paid once a month.
+  - name: a changed document is read from the collection of the setting
+    trigger: updated
+    settings: {collection: contracts, team_role: legal-team}
+    event:
+      id: "updated-1c3e5f703f0c9e5b1d0a4c7e8b6f2a9d"
+      data:
+        job: contracts-share
+        collection: contracts
+        document_id: "0f9e8d7c-6b5a-5493-8271-6f5e4d3c2b1a"
+        content_sha256: "c5de9b74c9897bac770ffc029102a200"
+        run_id: "4d0e9a51-0b1e-8f2c-5a7d-6f3c2b8e7d14"
+    results:
+      locate:
+        output:
+          structured:
+            results:
+              - id: "0f9e8d7c-6b5a-5493-8271-6f5e4d3c2b1a"
+                payload: {source: "frame/supplier-2026.pdf", chunk_index: 0, text: "Frame contract"}
+            next_offset: null
+      read:
+        output:
+          structured:
+            results:
+              - {id: "0f9e8d7c-6b5a-5493-8271-6f5e4d3c2b1a", payload: {chunk_index: 0, text: "Frame contract"}}
+            count: 1
+            total_chunks: 30
+            next_offset: 12
+      summary: {output: {text: "A frame contract with a supplier for 2026."}}
+      tell: {output: {notification: 2, recipients: 2, accepted: true, delivered: false}}
+    expect:
+      steps: [locate, read, summary, tell]
+      outcome: succeeded
+      config:
+        locate:
+          input:
+            collection: contracts
+            query_filter: {must: [{has_id: ["0f9e8d7c-6b5a-5493-8271-6f5e4d3c2b1a"]}]}
+            limit: 1
+            with_payload: true
+        read:
+          input: {collection: contracts, source: "frame/supplier-2026.pdf", limit: 12}
+        tell:
+          to: {roles: [legal-team]}
+          text: >-
+            New or changed document in the knowledge base (collection contracts).
+            Summary written by a language model from its first 1 of 30 parts:
+            A frame contract with a supplier for 2026.
+  - name: a document of another collection reads nothing
+    trigger: added
+    event:
+      id: "added-8b6f2a9d1c3e5f703f0c9e5b1d0a4c7e"
+      data:
+        job: contracts-share
+        collection: contracts
+        document_id: "1f2a4b6c-8e90-5d0f-6c2e-8a415b7e9c3d"
+        content_sha256: "770ffc029102a200c5de9b74c9897bac"
+        run_id: "6f3c2b8e-7d14-0b1e-8f2c-5a7d4d0e9a51"
+    results: {}
+    expect:
+      steps: []
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: a document the service account cannot see fails without a summary
+    trigger: added
+    event:
+      id: "added-c7e8b6f2a9d1c3e5f703f0c9e5b1d0a4"
+      data:
+        job: handbook
+        collection: handbook
+        document_id: "2b6c8e90-5d0f-5c2e-8a41-5b7e9c3d1f2a"
+        content_sha256: "029102a200c5de9b74c9897bac770ffc"
+        run_id: null
+    results:
+      locate: {output: {structured: {results: [], next_offset: null}}}
+    expect:
+      steps: [locate]
+      outcome: failed
+  - name: a read the search server refuses fails the run before the model is asked
+    trigger: added
+    event:
+      id: "added-9d1c3e5f703f0c9e5b1d0a4c7e8b6f2a"
+      data:
+        job: handbook
+        collection: handbook
+        document_id: "5d0f6c2e-8a41-5b7e-9c3d-1f2a4b6c8e90"
+        content_sha256: "9b74c9897bac770ffc029102a200c5de"
+        run_id: "0b1e8f2c-5a7d-4d0e-9a51-6f3c2b8e7d14"
+    results:
+      locate:
+        output:
+          structured:
+            results:
+              - id: "5d0f6c2e-8a41-5b7e-9c3d-1f2a4b6c8e90"
+                payload: {source: "travel/expenses.md"}
+            next_offset: null
+      read: {status: failed, error: {class: permanent}}
+    expect:
+      steps: [locate, read]
+      outcome: failed

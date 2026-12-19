@@ -175,3 +175,13 @@ template's `regression.yaml`.
 - The other add-ons in the platform declare no events yet.
 - The CRM of the templates is a declaration in tests only; no add-on ships
   it.
+
+## Amendment of 2026-12-19: events that carry ids only (ADR 0197)
+
+The change events of the knowledge base carry ids only, so a workflow has to
+read the document (option b of decision 2). The new template S5 does it as
+the run's service identity on the search server, with a run token for the
+search server's audience that flow-control obtains through the pairing of
+ADR 0196 or the resource entry; without one it is refused before anything is
+sent (decision 3). The event chooses neither the collection nor anything
+else that is read: the collection is a setting of the workflow.
