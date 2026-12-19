@@ -310,3 +310,88 @@ def test_malformed_project_prefix_is_refused(prefix: str) -> None:
     meter = pn.AddonProvider.parse("meter=10.231.40.0/24")
     with pytest.raises(pn.NetworkError, match="prefix"):
         pn.override(COMPOSE, [meter], SOURCE, prefix=prefix)
+
+
+# --- the one core service on the network of the link bridge (ADR 0198, amendment) ----
+
+
+def _link() -> dict[str, Any]:
+    labels = {doctor.PROVIDER_LABEL: doctor.LINK_PROVIDER, doctor.TRUST_LABEL: "platform"}
+    return _container("provider-link", ["papaia-flow-p-meter"], labels)
+
+
+def _core(
+    name: str, service: str | None = doctor.LINK_CORE_PEER, project: str | None = "papaia"
+) -> dict[str, Any]:
+    labels: dict[str, str] = {}
+    if service is not None:
+        labels[doctor.SERVICE_LABEL] = service
+    if project is not None:
+        labels[doctor.PROJECT_LABEL] = project
+    return _container(name, ["papaia-flow-p-meter"], labels)
+
+
+TLS_BRIDGE = _core("papaia-qdrant-mcp-tls-1")
+
+
+def test_doctor_accepts_the_core_tls_bridge_on_the_link_network(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = _fake(
+        [EGRESS_C, WORKER, _link()],
+        [TLS_BRIDGE],
+        _net("provider-link", "egress", "w1", "papaia-qdrant-mcp-tls-1"),
+    )
+    assert doctor.main(["--project", "papaia-flow"], run) == 0
+    assert "OK    provider link (platform)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "intruder",
+    [
+        # Any other container of another project.
+        _core("papaia-other-1", service="other"),
+        # Only the name of the core service, without its compose label.
+        _core("x-qdrant-mcp-tls-1", service=None),
+        # The label without a compose project, or with Flow's own project.
+        _core("y-qdrant-mcp-tls-1", project=None),
+        _core("z-qdrant-mcp-tls-1", project="papaia-flow"),
+    ],
+)
+def test_doctor_still_refuses_every_other_member_of_the_link_network(
+    intruder: dict[str, Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = intruder["Name"].lstrip("/")
+    run = _fake(
+        [EGRESS_C, WORKER, _link()],
+        [TLS_BRIDGE, intruder],
+        _net("provider-link", "egress", "w1", "papaia-qdrant-mcp-tls-1", name),
+    )
+    assert doctor.main(["--project", "papaia-flow"], run) == 1
+    assert f"network papaia-flow-p-meter has other members ['{name}']" in capsys.readouterr().out
+
+
+def test_doctor_refuses_the_core_tls_bridge_on_any_other_provider_network(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = _fake(
+        [EGRESS_C, WORKER],
+        [_meter(), TLS_BRIDGE],
+        _net("meter", "egress", "w1", "papaia-qdrant-mcp-tls-1"),
+    )
+    assert doctor.main(["--project", "papaia-flow"], run) == 1
+    assert "other members ['papaia-qdrant-mcp-tls-1']" in capsys.readouterr().out
+
+
+def test_doctor_refuses_the_core_tls_bridge_next_to_an_addon_provider_named_link(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    labels = {doctor.PROVIDER_LABEL: doctor.LINK_PROVIDER, doctor.TRUST_LABEL: "operator"}
+    addon_link = _container("addon-link", ["papaia-flow-p-meter"], labels)
+    run = _fake(
+        [EGRESS_C, WORKER],
+        [addon_link, TLS_BRIDGE],
+        _net("addon-link", "egress", "w1", "papaia-qdrant-mcp-tls-1"),
+    )
+    assert doctor.main(["--project", "papaia-flow"], run) == 1
+    assert "other members ['papaia-qdrant-mcp-tls-1']" in capsys.readouterr().out

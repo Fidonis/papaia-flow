@@ -238,6 +238,55 @@ def test_without_the_setting_the_step_fails_with_a_tls_error_and_sends_nothing(
     assert heads == []
 
 
+# A port nothing listens on: a call through this proxy never arrives.
+DEAD_PROXY = "http://127.0.0.1:9"
+
+
+def test_no_proxy_sends_the_call_inside_past_the_proxy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0198, amendment: HTTPS_PROXY stays set for every other address;
+    NO_PROXY names the service inside, which the bridge calls directly."""
+    monkeypatch.setenv("HTTPS_PROXY", DEAD_PROXY)
+    monkeypatch.setenv("NO_PROXY", "localhost")
+    platform = Ca(tmp_path, "platform-ca")
+    answer, heads = _run(tmp_path, platform, str(platform.bundle))
+    assert answer["status"] == "succeeded", answer
+    assert len(heads) == 1
+
+
+def test_without_no_proxy_the_call_inside_goes_to_the_proxy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HTTPS_PROXY", DEAD_PROXY)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    platform = Ca(tmp_path, "platform-ca")
+    answer, heads = _run(tmp_path, platform, str(platform.bundle))
+    assert answer["status"] != "succeeded"
+    assert heads == []
+
+
+def test_the_platform_client_skips_the_proxy_for_the_service_of_the_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The value of the add-on (NO_PROXY: qdrant-mcp-tls) leaves every other
+    address with the proxy."""
+    monkeypatch.setenv("HTTPS_PROXY", DEAD_PROXY)
+    monkeypatch.setenv("NO_PROXY", "qdrant-mcp-tls")
+    platform = Ca(tmp_path, "platform-ca")
+    context = provider_host.platform_context(
+        {provider_host.LINK_PLATFORM_CA_ENV: str(platform.bundle)}
+    )
+    assert context is not None
+    client = httpx.AsyncClient(verify=context)
+    direct = client._transport_for_url(httpx.URL("https://qdrant-mcp-tls:8443/mcp"))  # noqa: SLF001
+    proxied = client._transport_for_url(httpx.URL("https://other-service:8443/mcp"))  # noqa: SLF001
+    assert direct is client._transport  # noqa: SLF001
+    assert proxied is not client._transport  # noqa: SLF001
+    asyncio.run(client.aclose())
+
+
 def test_the_client_inside_trusts_the_platform_ca_and_nothing_else(tmp_path: Path) -> None:
     platform = Ca(tmp_path, "platform-ca")
     env = {provider_host.LINK_PLATFORM_CA_ENV: str(platform.bundle)}

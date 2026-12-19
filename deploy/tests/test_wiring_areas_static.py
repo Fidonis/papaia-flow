@@ -250,6 +250,22 @@ def test_the_link_bridge_runs_like_a_shipped_provider(stack: str) -> None:
     assert env.get("FLOW_SECURITY_PROFILE") == sibling["environment"].get("FLOW_SECURITY_PROFILE")
 
 
+def test_the_core_finds_the_network_of_the_link_bridge_by_its_name() -> None:
+    """ADR 0198, amendment: the core attaches its TLS bridge of the search
+    server to this name, and the bridge calls it past flow-egress, nothing
+    else. The subnet is not the one of the unnamed network before (<base>.60):
+    Docker would refuse the new network while `addon upgrade` still has the old."""
+    compose = STACKS["addon"]["compose"]
+    net = compose["networks"]["flow-p-link"]
+    assert net["name"] == "${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link"
+    assert net["ipam"]["config"][0]["subnet"] == "10.231.61.0/24"
+    env = _services("addon")["provider-link"]["environment"]
+    assert env["NO_PROXY"] == "qdrant-mcp-tls"
+    assert "no_proxy" not in env
+    # Only the add-on: the development stack has no core.
+    assert "NO_PROXY" not in _services("dev")["provider-link"]["environment"]
+
+
 @pytest.mark.parametrize("stack", STACK_NAMES)
 def test_the_link_bridge_goes_out_only_through_flow_egress(stack: str) -> None:
     compose = STACKS[stack]["compose"]

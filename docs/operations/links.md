@@ -267,6 +267,19 @@ PKI and nothing else (ADR 0198); dotted names keep the public trust store.
 Without the bundle such an action gets no call and fails with a message
 starting `tls:`; so does a certificate the platform CA did not issue for that
 name, before the token is sent. The bridge reads the bundle when it starts:
-restart `provider-link` after a new CA (`papaia-ctl pki rotate-ca`). The compose file holds one bridge; a
+restart `provider-link` after a new CA (`papaia-ctl pki rotate-ca`).
+
+The bridge reaches that service on its own network, not through flow-egress
+(ADR 0198, decision 6): the add-on names the network
+`${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link` (`<base>.61.0/24`), the core
+attaches `qdrant-mcp-tls` to it while the pairing counts, and `provider-link`
+sets `NO_PROXY: qdrant-mcp-tls`; every other address still leaves through
+flow-egress. `flow-doctor` accepts that core service there and refuses any
+other foreign member. Before, the network was `<project>_flow-p-link` on
+`<base>.60.0/24`; `addon upgrade` creates the new one and removes the old one
+by itself, and a firewall or address plan naming the old range follows the
+move.
+
+The compose file holds one bridge; a
 second add-on with actions needs a copy of the service with its own
 network (open point of ADR 0118).

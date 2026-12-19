@@ -66,6 +66,33 @@ belongs to the core, and the bundle mounts nothing of it (ADR 0184).
 5. **The bridge reads the bundle at start.** After `papaia-ctl pki rotate-ca`
    or a renewal of the CA, restart `provider-link`, as for the other services
    that do not watch `generation`.
+6. **The network path: the core service joins the network of the bridge**
+   (amendment of 2026-12-20). The bridge keeps exactly one network
+   (`flow-p-link`, OP-86); the core attaches `qdrant-mcp-tls` to it, and the
+   bridge calls that service directly instead of through `flow-egress`:
+   - The add-on names the network `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link`,
+     so the core finds it without knowing the add-on's compose project. The
+     core attaches `qdrant-mcp-tls` and nothing else to it, while the pairing
+     counts.
+   - `provider-link` sets `NO_PROXY: qdrant-mcp-tls`. `HTTPS_PROXY` stays, so
+     every other address leaves through `flow-egress` as before (ADR 0118);
+     the call inside still needs the platform CA (decisions 2 to 4).
+   - `flow-doctor` allows, on the network of Flow's own provider `link` only,
+     members whose compose service label is `qdrant-mcp-tls` and whose compose
+     project is not Flow's. A container that only carries the name, the same
+     service on any other provider network, or any other member is still an
+     error.
+   - The subnet moves from `<base>.60.0/24` to `<base>.61.0/24` (flow-egress at
+     `<base>.61.10`, the bridge at `<base>.61.21`). `addon upgrade` runs
+     `docker compose up --remove-orphans`, which creates the named network
+     before it removes the unnamed one; on the old range Docker refuses it
+     ("Pool overlaps") and the bridge, flow-egress, the worker and the
+     ingress stay down. With a new range the upgrade creates the new network,
+     moves the containers and removes the old network; `addon rollback` does
+     the same the other way round.
+   - The name `qdrant-mcp-tls` is a fixed service name of the core, not an
+     entry of the catalog the bundle picks (FLO-26-A5): the static test spares
+     exactly this token and still refuses every other mention.
 
 ## Consequences
 
@@ -75,13 +102,15 @@ belongs to the core, and the bundle mounts nothing of it (ADR 0184).
 - An add-on whose action names an internal `https` address with a certificate
   of another CA no longer passes. Inside the installation the platform PKI is
   the only issuer (core ADR 0019).
-- **Not decided here: the network path.** The link bridge is a provider with
-  one network (`flow-p-link`) and leaves only through `flow-egress` to the exit
-  of the platform. The core puts `qdrant-mcp-tls` on Flow's app network while
-  the pairing counts; neither `flow-egress` nor the exit of the platform
-  reaches that network. A way from the bridge to a service on Flow's app
-  network needs its own decision, since `flow-doctor` allows a provider
-  exactly one network (OP-86).
+- The network path (decision 6) needs the core to attach `qdrant-mcp-tls` to
+  `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link`. Until it does, the call
+  inside finds no host and stays `retryable`.
+- `qdrant-mcp-tls` sees the bridge, flow-egress, the worker and the ingress on
+  that network. It only answers; the worker and the ingress speak mTLS with the
+  Flow CA (ADR 0036), and the bridge checks its certificate against the
+  platform CA.
+- An operator firewall or address plan that names `<base>.60.0/24` follows the
+  move to `<base>.61.0/24`.
 
 ## Alternatives considered
 
@@ -97,6 +126,15 @@ belongs to the core, and the bundle mounts nothing of it (ADR 0184).
 - **Request a certificate directory under `pki:` for the bridge.** Rejected
   for now: the core writes a directory only with a server or client
   certificate, and the bridge needs neither; the bundle is the same file.
+
+- **A second network for the bridge (Flow's app network).** Rejected:
+  `flow-doctor` allows a provider exactly one network (OP-86), and the app
+  network holds the core's services that the bridge must not reach.
+- **Route the call through `flow-egress` and the exit of the platform.**
+  Rejected: neither reaches Flow's app network, and the exit of the platform
+  is for addresses outside the installation.
+- **Keep the subnet `<base>.60.0/24` and name the network.** Rejected: plain
+  `addon upgrade` fails with an overlapping range (decision 6).
 
 ## References
 
