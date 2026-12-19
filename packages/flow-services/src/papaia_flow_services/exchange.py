@@ -678,7 +678,8 @@ def _subject_of(token: str) -> str:
 
 @dataclass
 class StepAuth:
-    resources: dict[str, str]
+    # provider -> audience; live in flow-control (ADR 0196).
+    resources: Mapping[str, str]
     exchange: StepTokenSource | None
     assertions: ContextAssertions | None
     vault: SubjectSource | None

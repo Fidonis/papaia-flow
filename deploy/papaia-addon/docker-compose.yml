@@ -1040,12 +1040,19 @@ services:
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_SIGNING_SECRET: /run/flow/signing.secret
       HTTPS_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.10:3128
+      # The only trust anchor of https addresses inside the installation, such
+      # as the TLS bridge of the search server (ADR 0198): the CA bundle of the
+      # suite PKI. Without PAPAIA_PKI_DIR it is empty, and such an address
+      # gets no call.
+      FLOW_LINK_PLATFORM_CA: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/ca-bundle.crt}
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-link}}
       - type: bind
         source: ${PAPAIA_FLOW_LINK_DIR:-./integration/papaia-flow/link}
         target: /etc/flow/link
         read_only: true
+      # The bundle of the suite PKI (certificates only), nothing else of it.
+      - ${PAPAIA_PKI_DIR:-./pki}/ca-bundle.crt:/etc/papaia-flow/ca-bundle.crt:ro
       - *local-ca
     networks:
       flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.21"}

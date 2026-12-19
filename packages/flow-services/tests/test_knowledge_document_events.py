@@ -133,7 +133,7 @@ COLLECTIONS = cs.entry(
     "qdrant.collections",
     provider="core:rag",
     version="0.7.0",
-    address="https://qdrant-mcp:8000/mcp",
+    address="https://qdrant-mcp-tls:8443/mcp",
     audience=AUDIENCE,
     identity=["person"],
     operations=[
@@ -418,8 +418,9 @@ async def world(
 
 
 def link_bridge_app(version: str, declared: dict[str, Any], http: httpx.AsyncClient) -> Any:
-    """The bridge of the search link; the server is reached over https, so
-    the run token never travels in clear text."""
+    """The bridge of the search link; the server is reached over https at the
+    core's TLS bridge, checked against the platform CA (ADR 0198), so the run
+    token never travels in clear text."""
     from papaia_flow_providers import link_bridge  # noqa: PLC0415 - provider package
 
     return link_bridge.create_app(
@@ -427,8 +428,9 @@ def link_bridge_app(version: str, declared: dict[str, Any], http: httpx.AsyncCli
         version,
         declared,
         http,
-        servers={"qdrant-collections": "https://qdrant-mcp:8000/mcp"},
+        servers={"qdrant-collections": "https://qdrant-mcp-tls:8443/mcp"},
         context_mode="off",
+        platform=http,
     )
 
 

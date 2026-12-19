@@ -439,6 +439,23 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     assert "PAPAIA_PKI_DIR" in ENV_KEYS
 
 
+def test_the_link_bridge_trusts_the_bundle_of_the_suite_pki_inside() -> None:
+    """ADR 0198: the link bridge checks https addresses inside the
+    installation (the TLS bridge of the search server) against the CA bundle
+    of the suite PKI, mounted read-only on its own; no other file of the PKI
+    and nothing of the core's folder personal-settings/ (ADR 0184)."""
+    bundle = "${PAPAIA_PKI_DIR:-./pki}/ca-bundle.crt:/etc/papaia-flow/ca-bundle.crt:ro"
+    bridge = SERVICES["provider-link"]
+    pki = [v for v in bridge["volumes"] if isinstance(v, str) and "PAPAIA_PKI_DIR" in v]
+    assert pki == [bundle]
+    env = bridge["environment"]
+    assert env["FLOW_LINK_PLATFORM_CA"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/ca-bundle.crt}"
+    # Only the bridge and the smoke test read the bundle.
+    readers = {n for n, s in SERVICES.items() if bundle in (s.get("volumes") or [])}
+    assert readers == {"provider-link", "flow-smoke"}
+    assert "SSL_CERT_FILE" not in env
+
+
 # -- the exit of the platform and its protected hosts (FLO-56-A2, ADR 0131) ----------
 
 EGRESS_NET = "${PAPAIA_PROJECT:-papaia}-papaia-flow-egress"

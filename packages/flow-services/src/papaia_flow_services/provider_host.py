@@ -21,6 +21,9 @@
   --declaration``), ``FLOW_LINK_SERVERS`` the addresses of its tool servers
   (``name=url,...``). The key of a ``service`` action comes by secret
   reference; the context assertion is enforced (``FLOW_CONTEXT_*``).
+  ``FLOW_LINK_PLATFORM_CA`` names the CA bundle of the platform PKI, the only
+  trust anchor of https addresses inside the installation (ADR 0198); without
+  it they get no call.
 * ``http``: calls of HTTP APIs through approved connections, same listener;
   out only through ``flow-egress`` (``HTTPS_PROXY``). ``FLOW_HTTP_INTERNAL_TARGETS``
   lists the whole addresses inside the installation a signed event of an
@@ -66,6 +69,7 @@ import logging
 import os
 import signal
 import socket
+import ssl
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -236,6 +240,38 @@ def app_for(name: str, env: dict[str, str]) -> Any:
     raise SystemExit(f"no shipped provider {name!r} to host")
 
 
+LINK_PLATFORM_CA_ENV = link_bridge.PLATFORM_CA_SETTING
+
+
+def platform_context(env: dict[str, str]) -> ssl.SSLContext | None:
+    """The TLS context of the link bridge for addresses inside the
+    installation (ADR 0198): the CA bundle of the platform PKI in
+    ``FLOW_LINK_PLATFORM_CA`` and no other trust anchor, the host name
+    checked. None when the setting is empty or the file holds no CA
+    certificate (missing, empty, broken, or a directory Docker made for a
+    file that was not there): such addresses then get no call."""
+    path = env.get(LINK_PLATFORM_CA_ENV, "").strip()
+    if not path:
+        log.warning(
+            "%s is not set: https addresses inside the installation get no call",
+            LINK_PLATFORM_CA_ENV,
+        )
+        return None
+    try:
+        # With a CA file the default context loads no other trust anchor.
+        context = ssl.create_default_context(cafile=path)
+    except (OSError, ssl.SSLError, ValueError) as exc:
+        log.warning(
+            "%s=%s holds no CA certificate (%s): https addresses inside the"
+            " installation get no call",
+            LINK_PLATFORM_CA_ENV,
+            path,
+            type(exc).__name__,
+        )
+        return None
+    return context
+
+
 def link_app(env: dict[str, str]) -> Any:
     """The link bridge of one add-on from its approved declaration."""
     addon = env["FLOW_LINK_ADDON"]
@@ -249,15 +285,20 @@ def link_app(env: dict[str, str]) -> Any:
     redeem = None
     if "FLOW_INGRESS_URL" in env:
         redeem = SecretRedeemer(stream_client(env), link.provider_id(addon), _certificate_key(env))
+    trust = platform_context(env)
+    timeout = httpx.Timeout(60.0, connect=10.0)
     return link_bridge.create_app(
         addon,
         str(approved.get("version", "0.0.0")),
         approved["declaration"],
-        httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0), follow_redirects=False),
+        httpx.AsyncClient(timeout=timeout, follow_redirects=False),
         servers=servers,
         redeem=redeem,
         context=verifier,
         context_mode=mode,
+        platform=None
+        if trust is None
+        else httpx.AsyncClient(verify=trust, timeout=timeout, follow_redirects=False),
     )
 
 
