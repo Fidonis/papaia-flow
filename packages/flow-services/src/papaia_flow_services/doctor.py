@@ -13,7 +13,12 @@ Runs on the Docker host against a Compose project. Errors:
   CA and refuse provider certificates where a provider must not call
   (ADR 0036); ``metrics`` is flow-prometheus, which only scrapes and
   listens on its own loopback (ADR 0098). ``flow-control`` holds the
-  database connection and is never a member (ADR 0038);
+  database connection and is never a member (ADR 0038). One exception, on
+  the network of Flow's own link bridge only: the core's TLS bridge of the
+  search server, the compose service ``qdrant-mcp-tls`` of another project,
+  which the bridge calls directly with the platform CA (ADR 0198, amendment);
+  a container that only carries that name, or that service on any other
+  provider network, still counts as another member;
 * the provider container has an IPv4 or IPv6 default route.
 
 Providers of add-ons (OP-108, ADR 0101) run in compose projects of their
@@ -93,6 +98,11 @@ PROVIDER_LABEL = "de.fidonis.flow.provider"
 TRUST_LABEL = "de.fidonis.flow.trust"
 SERVICE_LABEL = "com.docker.compose.service"
 ROLE_LABEL = "de.fidonis.flow.role"
+PROJECT_LABEL = "com.docker.compose.project"
+# Flow's own link bridge and the one core service on its network (ADR 0198,
+# amendment): the core's fixed service name, not an entry of the catalog.
+LINK_PROVIDER = "link"
+LINK_CORE_PEER = "qdrant-mcp-tls"
 PEER_ROLES = {"worker", "ingress", "poller", "metrics"}
 IPV6_ROUTE_FIELDS = 10
 
@@ -137,6 +147,19 @@ def _default_routes(run: Docker, container: str) -> list[str]:
             errors.append("IPv6 default route present")
             break
     return errors
+
+
+def _core_peers(run: Docker, project: str, net: dict[str, Any], names: set[str]) -> set[str]:
+    """Those of ``names`` (members of ``net``) that are the core service
+    :data:`LINK_CORE_PEER`: the compose service label says so and the
+    container belongs to a compose project other than Flow's own."""
+    ids = [cid for cid, m in (net.get("Containers") or {}).items() if m["Name"] in names]
+    return {
+        c["Name"].lstrip("/")
+        for c in _inspect(run, "container", ids)
+        if c["Config"]["Labels"].get(SERVICE_LABEL) == LINK_CORE_PEER
+        and c["Config"]["Labels"].get(PROJECT_LABEL) not in (None, "", project)
+    }
 
 
 def check(project: str, run: Docker = docker) -> Report:
@@ -191,6 +214,8 @@ def check(project: str, run: Docker = docker) -> Report:
                 )
             members = {m["Name"] for m in (net.get("Containers") or {}).values()}
             others = members - {cname} - egress_names - peers
+            if others and not addon and provider == LINK_PROVIDER:
+                others -= _core_peers(run, project, net, others)
             if others:
                 errors.append(f"network {name} has other members {sorted(others)}")
             if addon and not members & peers:

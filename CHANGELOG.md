@@ -63,6 +63,13 @@ file mirrors the published releases.
   read-only for it. Without the bundle, or with a certificate of another CA,
   the step fails with a message starting `tls:` before the token is sent,
   instead of being retried.
+- The link bridge reaches the core's TLS bridge of the search server on its
+  own network (ADR 0198, decision 6): the add-on names `flow-p-link`
+  `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link` for the core to attach
+  `qdrant-mcp-tls` to, `provider-link` sets `NO_PROXY: qdrant-mcp-tls`, and
+  `flow-doctor` accepts exactly that core service on the network of the link
+  bridge. The network moves from `<base>.60.0/24` to `<base>.61.0/24`, so that
+  `addon upgrade` can create it next to the old one.
 
 ### Fixed
 

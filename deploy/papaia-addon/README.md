@@ -28,6 +28,7 @@ PostgreSQL.
 | `flow-audit` (internal) | flow-control, flow-audit-link (alias `papaia-audit`) | flow-control delivers the audit rows to the core's `papaia-audit` only through the link; TLS runs end to end (ADR 0132) |
 | `flow-data`, `flow-commands`, `flow-workers`, `flow-redeem` (internal) | Flow roles | database, commands, worker protocol, secret redemption |
 | `flow-p-files`, `flow-p-schedule` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`) | one provider each, flow-egress (`<base>.21.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06); flow-prometheus scrapes them there (ADR 0098) |
+| `${PAPAIA_PROJECT}-papaia-flow-p-link` (`flow-p-link`, internal, isolated gateway, `<base>.61.0/24`; profile `flow-link`) | provider-link (`<base>.61.21`), flow-egress (`<base>.61.10`), flow-worker, flow-ingress; attached by the core: `qdrant-mcp-tls` while its pairing counts | the link bridge leaves through flow-egress only, except for that core service, which it calls directly with the platform CA (`NO_PROXY`, ADR 0198) |
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
 | `flow-siem-out` (internal, isolated gateway, `<base>.50.0/24`) | flow-control, flow-egress (`<base>.50.10`) | the SIEM export, through the channel `siem` of flow-egress only (ADR 0098) |
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
@@ -38,7 +39,7 @@ PostgreSQL.
 (default `10.231`, i.e. `10.231.0.0/16`). Every fixed subnet, fixed address
 and proxy address of the bundle derives from it: the provider networks of
 the profiles `flow-notice` (`<base>.24.0/24`) and `flow-link`
-(`<base>.60.0/24`, flow-egress at `<base>.60.10`) as well. The installer asks
+(`<base>.61.0/24`, flow-egress at `<base>.61.10`) as well. The installer asks
 for it and accepts only `10.0`-`10.255`, `172.16`-`172.31` and `192.168`;
 flow-egress gets the same base (`FLOW_EGRESS_SUBNET_BASE`) and does not start
 without a valid one. Pick a range no other network of the host uses: Docker
@@ -991,6 +992,13 @@ survives the loss of the host too.
 `papaia-ctl addon upgrade` keeps the volumes; flow-control migrates the
 database on start before any other service connects. From the release with
 ADR 0099 on, the start stops until `PAPAIA_FLOW_INSTALLATION_ID` is set.
+
+From the release with ADR 0198 decision 6 on, the network of the link bridge
+has a name (`${PAPAIA_PROJECT}-papaia-flow-p-link`) and the range
+`<base>.61.0/24` instead of `<project>_flow-p-link` on `<base>.60.0/24`. The
+upgrade creates the new network, moves provider-link, flow-egress, flow-worker
+and flow-ingress onto it and removes the old one; nothing to do by hand. A
+firewall or address plan that names the old range follows the move.
 
 The upgrade runs no realm sync. `papaia-ctl realm keys apply papaia-flow`
 afterwards registers the public keys of `flow-console` and `flow-engine` in

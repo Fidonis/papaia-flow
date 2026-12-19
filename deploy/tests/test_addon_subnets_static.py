@@ -32,16 +32,17 @@ MANIFEST = yaml.safe_load((ADDON / "papaia-app.yaml").read_text("utf-8"))
 ENV_EXAMPLE = (ADDON / ".env.example").read_text("utf-8")
 BASES = ["10.231", "10.242", "172.20", "192.168"]
 # The layout before the base became a variable (FLOW-055); it must not move.
+# Except flow-p-link, which moved from .60 with its name (ADR 0198, amendment).
 DEFAULT_LAYOUT = {
     "flow-p-files": "10.231.21.0/24",
     "flow-p-schedule": "10.231.22.0/24",
-    "flow-p-link": "10.231.60.0/24",
+    "flow-p-link": "10.231.61.0/24",
     "flow-p-http": "10.231.24.0/24",
     "flow-siem-out": "10.231.50.0/24",
 }
 DEFAULT_EGRESS = {
     "flow-p-files": "10.231.21.10",
-    "flow-p-link": "10.231.60.10",
+    "flow-p-link": "10.231.61.10",
     "flow-siem-out": "10.231.50.10",
 }
 
