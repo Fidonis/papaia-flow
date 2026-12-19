@@ -54,6 +54,7 @@ from papaia_flow_services import (
     declared_accounts,
     delegation_forward,
     edge,
+    evidence,
     platform_audit,
     responsibility,
     secret_files,
@@ -218,6 +219,7 @@ def build_api(  # noqa: PLR0913 - the parts the process hands over
         build_ceilings=responsibility.ceilings_from(env.get(responsibility.SETTING)),
         decision_clients=decision_clients.from_env(env),
         declared_accounts=declared_accounts.from_env(env),
+        evidence_retention=evidence.retention_from(env),
         # The approved connections join the environment of every request, as
         # at flow-control (ADR 0052). flow-api only reads them: the protected
         # hosts are checked by flow-control, which writes versions.

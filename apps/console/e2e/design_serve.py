@@ -801,6 +801,12 @@ OVERALL = {
     "p90_seconds": None,
     "hours_saved": 31.5,
     "workflows": 4,
+    # The columns of the library (#66 study); a share only from five runs.
+    "each": [
+        {"workflow": "invoice-check", "runs": 3, "failure_rate": None},
+        {"workflow": "leave-request", "runs": 118, "failure_rate": 0.042},
+        {"workflow": "weekly-overview", "runs": 7, "failure_rate": 0.143},
+    ],
 }
 VERSION_1_0 = {
     "workflow": "leave-request",
@@ -836,6 +842,7 @@ CONNECTIONS = {
 }
 HALT = {"stopped": False, "by": None, "notice": None, "switches": ["folder:sales"]}
 AUDIT = {
+    "retention": {"evidence_years": 10, "evidence_plain_years": 0},
     "audit": [
         {
             "at": "2026-11-20T08:05:00Z",
@@ -867,7 +874,7 @@ AUDIT = {
             "version_number": "1.2",
             "reason": "form",
         },
-    ]
+    ],
 }
 MY_SETTINGS = {
     "groups": {
@@ -943,6 +950,7 @@ EMPTY: dict[str, Any] = {
         "failure_rate": None,
         "hours_saved": None,
         "enough": False,
+        "each": [],
     },
     "/api/v1/releases/12": None,
     # The other listed runs are not there either.

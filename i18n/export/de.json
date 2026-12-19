@@ -1300,6 +1300,26 @@
     "kind": "text"
   },
   {
+    "key": "console.column.runs",
+    "text": "Läufe (30 Tage)",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.failureRate",
+    "text": "Fehlerquote",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.sortBy",
+    "text": "Nach {column} sortieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.runsShort",
+    "text": "{n} Läufe in 30 Tagen, Fehlerquote {rate}",
+    "kind": "text"
+  },
+  {
     "key": "console.status.draft",
     "text": "Entwurf",
     "kind": "text"
@@ -3787,6 +3807,26 @@
   {
     "key": "console.admin.audit.description",
     "text": "Was Personen und Dienste in Flow getan haben, das Neueste zuerst. Das Audit-Log lässt sich nur lesen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retention",
+    "text": "Nachweise von Freigaben (wer wann wie entschieden hat) bewahrt Flow {years} Jahre auf und löscht sie danach.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPseudonym",
+    "text": "Eine Pflicht, die Namen darin länger lesbar zu halten, ist nicht eingetragen: Flow ersetzt sie bei der regelmäßigen Bereinigung durch Pseudonyme.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPlain",
+    "text": "Die Namen der Entscheidenden bleiben darin {years} Jahre lesbar, danach ersetzt Flow sie durch Pseudonyme.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.checksum",
+    "text": "Prüfsumme der Datei:",
     "kind": "text"
   },
   {

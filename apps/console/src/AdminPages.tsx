@@ -28,7 +28,8 @@ import {
 import type { Fetch } from "./api";
 import { Refused } from "./Admin";
 import { Confirm } from "./Confirm";
-import { downloadCsv, toCsv } from "./csv";
+import { CopyButton } from "./Copy";
+import { csvChecksum, downloadCsv, toCsv } from "./csv";
 import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Empty, Grid, Icon, Message, Section, type Tone } from "./kit";
 import { formatWhen } from "./labels";
@@ -652,6 +653,7 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
   const [filter, setFilter] = useState<AuditFilter>(EMPTY_FILTER);
   const [draft, setDraft] = useState<AuditFilter>(EMPTY_FILTER);
   const [range, setRange] = useState(false);
+  const [checksum, setChecksum] = useState<string | null>(null);
   const load = useCallback(() => audit(filter, fetcher), [filter, fetcher]);
   const [state] = useReload<Audit>(load);
   if (state === null || state.kind !== "ok") {
@@ -665,6 +667,13 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
     );
   }
   const rows = state.value.rows;
+  const retention = state.value.retention ?? null;
+  const exportRows = () => {
+    const csv = auditCsv(lang, rows);
+    downloadCsv("audit-log.csv", csv);
+    setChecksum(null);
+    void csvChecksum(csv).then(setChecksum);
+  };
   const apply = (e: FormEvent) => {
     e.preventDefault();
     if (draft.run.trim() !== "" && !/^[0-9]{1,18}$/.test(draft.run.trim())) {
@@ -719,15 +728,28 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
         </form>
       </Section>
       <Section title={text(lang, "admin.audit.title")} id="audit-heading" description={text(lang, "admin.audit.description")}>
+        {retention !== null && (
+          <p className="flow-notes">
+            {text(lang, "admin.audit.retention", { years: String(retention.years) })}{" "}
+            {retention.plainYears === 0
+              ? text(lang, "admin.audit.retentionPseudonym")
+              : text(lang, "admin.audit.retentionPlain", { years: String(retention.plainYears) })}
+          </p>
+        )}
         {rows.length === 0 ? (
           <Empty text={text(lang, "admin.audit.empty")} symbol="inbox" />
         ) : (
           <>
           <div className="flow-run-export">
-            <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => downloadCsv("audit-log.csv", auditCsv(lang, rows))}>
+            <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={exportRows}>
               <Icon name="download" /> {text(lang, "runs.export")}
             </button>
           </div>
+          {checksum !== null && (
+            <p className="flow-checksum">
+              {text(lang, "admin.audit.checksum")} <code>{checksum}</code> <CopyButton lang={lang} value={checksum} what={text(lang, "admin.audit.checksum")} />
+            </p>
+          )}
           <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "admin.audit.title")}>
             <table className={classes.table}>
               <thead>

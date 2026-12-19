@@ -26,7 +26,7 @@ from starlette.applications import Starlette
 from papaia_flow_access.matrix import Action
 from papaia_flow_engine.interface import AuditRow
 from papaia_flow_services import api as flow_api
-from papaia_flow_services import platform_audit
+from papaia_flow_services import evidence, platform_audit
 from papaia_flow_services.api import OPS_BY_NAME, PREFIX, FlowApi, error_response, openapi
 from papaia_flow_services.oidc import Principal
 from papaia_flow_services.problems import ApiError
@@ -43,6 +43,7 @@ def _api(stack: bool) -> FlowApi:
     api.stack = stack
     api.limits = None
     api.connections = None
+    api.evidence_retention = evidence.Retention()
     return api
 
 

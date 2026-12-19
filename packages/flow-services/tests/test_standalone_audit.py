@@ -239,6 +239,8 @@ def test_the_audit_of_a_run_names_the_starter_and_the_decider(dsn: str) -> None:
             answer = await _audit(r, f"?run={anna}")
             assert answer.status_code == 200, answer.text  # noqa: PLR2004
             rows = answer.json()["audit"]
+            # How long the approval evidence is kept, by default (GW-33; #66 study).
+            assert answer.json()["retention"] == {"evidence_years": 10, "evidence_plain_years": 0}
             assert [(x["action"], x["actor"], x["actor_name"], x["result"]) for x in rows] == [
                 ("approval.decided", "P-ben", "Ben Berger", "done"),
                 ("approval.decided", "P-anna", "Anna Albrecht", "denied"),

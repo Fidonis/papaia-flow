@@ -15,6 +15,9 @@ has that right for, for the overview: runs by outcome, the share that
 failed and the time saved by the workflows that name their minutes. No
 duration, since medians of several workflows do not add up; the check folder
 stays out, as in the library.
+Under ``each`` it also names, per workflow, its runs and its failed share
+(again only from ``MIN_GROUP`` runs on), for the columns of the library
+(#66 study).
 
 The figures of one workflow also say where the time goes and how a release
 changed it (#66): per step of the plan how often and how long it ran (a step
@@ -93,6 +96,17 @@ def summary(figures: Iterable[StateFigures], *, days: int, minutes: int | None) 
         "hours_saved": round(succeeded * minutes / 60, 1) if minutes is not None else None,
         "enough": enough,
     }
+
+
+def each(
+    per_workflow: Iterable[tuple[str, list[StateFigures]]], *, days: int
+) -> list[dict[str, Any]]:
+    """Runs and failed share of each workflow, by name."""
+    out = []
+    for name, rows in sorted(per_workflow, key=lambda p: p[0]):
+        one = summary(rows, days=days, minutes=None)
+        out.append({"workflow": name, "runs": one["runs"], "failure_rate": one["failure_rate"]})
+    return out
 
 
 def overall(
@@ -298,6 +312,7 @@ async def get_figures(api: FlowApi, call: Call) -> tuple[int, Any]:
         raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
     since = dt.datetime.now(dt.UTC) - dt.timedelta(days=days)
     found: list[tuple[list[StateFigures], int | None]] = []
+    named: list[tuple[str, list[StateFigures]]] = []
     for newest in await api.deployments.workflows():
         name = str(newest["workflow"])
         if in_check_folder(str(newest["folder"])):
@@ -308,8 +323,10 @@ async def get_figures(api: FlowApi, call: Call) -> tuple[int, Any]:
         targets = [api._wf(f) for f in sorted(folders)]  # noqa: SLF001 - the target of the API
         if not all(call.guard.allows(Action.EDIT_DRAFT, t) for t in targets):
             continue
-        found.append((await api.layer.figures(name, since), await _minutes(api, name)))
-    return 200, overall(found, days=days)
+        rows = await api.layer.figures(name, since)
+        found.append((rows, await _minutes(api, name)))
+        named.append((name, rows))
+    return 200, overall(found, days=days) | {"each": each(named, days=days)}
 
 
 HANDLERS = {"get_workflow_figures": get_workflow_figures, "get_figures": get_figures}

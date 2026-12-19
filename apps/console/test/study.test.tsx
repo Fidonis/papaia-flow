@@ -1,7 +1,7 @@
 // The five most asked changes of the study with 100 persons (#66).
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { auditQuery } from "../src/adminApi";
+import { auditQuery, readRetention } from "../src/adminApi";
 import { approvalOf, byDue, isOverdue, TasksPage, type TaskRow } from "../src/Tasks";
 import { AskToUnlock, Terms } from "../src/Start";
 
@@ -96,5 +96,14 @@ describe("asking to unlock a template (study, 10 of 100)", () => {
     cleanup();
     render(<AskToUnlock lang="en" title="T" reason="R" contact={null} />);
     expect(screen.getByText("The administration of Flow can unlock it.")).toBeTruthy();
+  });
+});
+
+describe("the retention of the audit evidence (study, 10 of 100)", () => {
+  it("reads the years flow-api names and nothing else", () => {
+    expect(readRetention({ retention: { evidence_years: 10, evidence_plain_years: 0 } })).toEqual({ years: 10, plainYears: 0 });
+    expect(readRetention({ retention: { evidence_years: 0, evidence_plain_years: 0 } })).toBeNull();
+    expect(readRetention({ retention: { evidence_years: "10", evidence_plain_years: 0 } })).toBeNull();
+    expect(readRetention({})).toBeNull();
   });
 });

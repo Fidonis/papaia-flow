@@ -161,6 +161,15 @@ def test_the_overall_figures_add_the_runs_and_the_time_saved_of_each_workflow() 
     assert figures.overall([], days=7)["runs"] == 0
 
 
+def test_each_workflow_names_its_runs_and_its_share_only_from_five_runs() -> None:
+    leave = [StateFigures("succeeded", 4, 2.0, 3.0), StateFigures("failed", 1, 1.0, 1.0)]
+    small = [StateFigures("failed", 2, 1.0, 1.0)]
+    assert figures.each([("small", small), ("leave", leave)], days=30) == [
+        {"workflow": "leave", "runs": 5, "failure_rate": 0.2},
+        {"workflow": "small", "runs": 2, "failure_rate": None},
+    ]
+
+
 class _Allows:
     """Allows editing the draft only in the folders it names, without raising."""
 
@@ -212,6 +221,8 @@ def test_the_overall_figures_read_only_workflows_editable_in_every_folder_they_l
     assert (status, api.read, body["runs"], body["workflows"]) == (200, ["leave"], 3, 1)
     # Below five runs no share is given, as for one workflow.
     assert (body["failure_rate"], body["enough"]) == (None, False)
+    # The library names each workflow's runs; the share again only from five runs (#66 study).
+    assert body["each"] == [{"workflow": "leave", "runs": 3, "failure_rate": None}]
     wrong = SimpleNamespace(params={}, query={"days": "8"}, guard=_Allows({"a"}))
     with pytest.raises(ApiError) as refused:
         asyncio.run(figures.get_figures(cast("Any", api), cast("Any", wrong)))

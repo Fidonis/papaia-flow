@@ -14,6 +14,7 @@ import {
   endOfDay,
   LEVELS,
   readLibrary,
+  readLibraryFigures,
   share,
   STATUSES,
   withoutCheckFolder,
@@ -22,6 +23,7 @@ import {
   type Level,
   type Listing,
   type Outcome,
+  type RunFigures,
   type ShareRequest,
   type Status,
 } from "./libraryApi";
@@ -50,6 +52,8 @@ export interface LibraryProps {
   readonly bundles?: { readonly take: typeof exportBundle; readonly bring: typeof importBundle; readonly keep: typeof save };
   /** Keeping the active version as an own template (ADR 0189). */
   readonly keepTemplate?: typeof saveTemplate;
+  /** Runs and failed share per workflow for the columns (#66 study). */
+  readonly figuresOf?: () => Promise<ReadonlyMap<string, RunFigures>>;
 }
 
 const REVIEW = submitApi();
@@ -58,7 +62,7 @@ const BUNDLES = { take: exportBundle, bring: importBundle, keep: save };
 
 const EMPTY: Filter = { q: "", status: "", trigger: "", folder: "" };
 
-// Where the seven columns of the table fit beside the navigation; below, each
+// Where the nine columns of the table fit beside the navigation; below, each
 // workflow is a row of the kit's list with its columns as the meta line.
 export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 
@@ -67,7 +71,28 @@ export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 // further actions of each row in its menu; the title opens the editor and
 // "Neuer Ablauf" (the frame's primary action) the editor on a new draft.
 // Every right is checked by flow-api; the page only shows what the API answers.
-export function Library({ lang, csrf, read = readLibrary, send = share, review = REVIEW, bundles = BUNDLES, keepTemplate = saveTemplate }: LibraryProps) {
+export function Library({
+  lang,
+  csrf,
+  read = readLibrary,
+  send = share,
+  review = REVIEW,
+  bundles = BUNDLES,
+  keepTemplate = saveTemplate,
+  figuresOf = readLibraryFigures,
+}: LibraryProps) {
+  const [runFigures, setRunFigures] = useState<ReadonlyMap<string, RunFigures>>(() => new Map());
+  useEffect(() => {
+    let live = true;
+    void figuresOf().then((found) => {
+      if (live) {
+        setRunFigures(found);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [figuresOf]);
   const [filter, setFilter] = useState<Filter>(EMPTY);
   const [draft, setDraft] = useState<Filter>(EMPTY);
   const [listing, setListing] = useState<Listing | null | undefined>(undefined);
@@ -192,6 +217,7 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
         <Results
           lang={lang}
           listing={ordered(listing, favourites, onlyFavourites)}
+          figures={runFigures}
           favourites={favourites}
           star={(item) => setFavourites((old) => toggleFavourite(old, item.workflow))}
           tag={(tag) => choose({ ...draft, tag })}
@@ -265,6 +291,7 @@ function ordered(listing: Listing, favourites: ReadonlySet<string>, only: boolea
 interface ResultsProps {
   readonly lang: Language;
   readonly listing: Listing;
+  readonly figures: ReadonlyMap<string, RunFigures>;
   readonly favourites: ReadonlySet<string>;
   readonly star: (item: Item) => void;
   readonly tag: (tag: string) => void;
@@ -276,7 +303,66 @@ interface ResultsProps {
   readonly submit: (item: Item) => void;
 }
 
-function Results({ lang, listing, folder, pick, share: open, template, submit, favourites, star, tag, download }: ResultsProps) {
+// The columns of the table; each sorts the rows by its header (#66 study, 10 of 100).
+const COLUMNS = ["title", "status", "trigger", "lastRun", "owner", "folder", "runs", "failureRate"] as const;
+type Column = (typeof COLUMNS)[number];
+const NUMERIC: ReadonlySet<Column> = new Set(["runs", "failureRate"]);
+
+export interface Sort {
+  readonly column: Column;
+  readonly descending: boolean;
+}
+
+/** The rows in the order of `sort`; an empty value (no run, no share) last either way. */
+export function sorted(lang: Language, items: readonly Item[], sort: Sort | null, figures: ReadonlyMap<string, RunFigures>): readonly Item[] {
+  if (sort === null) {
+    return items;
+  }
+  const value = (item: Item): string | number | null => {
+    switch (sort.column) {
+      case "title":
+        return item.title;
+      case "status":
+        return STATUSES.indexOf(item.status);
+      case "trigger":
+        return triggerLabels(lang, item.triggers) || null;
+      case "lastRun":
+        return item.last_run === null ? null : Date.parse(item.last_run.started_at);
+      case "owner":
+        return item.owner || null;
+      case "folder":
+        return item.folder || null;
+      case "runs":
+        return figures.get(item.workflow)?.runs ?? null;
+      case "failureRate":
+        return figures.get(item.workflow)?.failureRate ?? null;
+    }
+  };
+  const compare = (a: string | number, b: string | number) =>
+    typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), lang, { sensitivity: "base" });
+  return [...items].sort((x, y) => {
+    const a = value(x);
+    const b = value(y);
+    if (a === null || b === null) {
+      return a === b ? 0 : a === null ? 1 : -1;
+    }
+    return sort.descending ? compare(b, a) : compare(a, b);
+  });
+}
+
+function Results({ lang, listing, figures, folder, pick, share: open, template, submit, favourites, star, tag, download }: ResultsProps) {
+  const [sort, setSort] = useState<Sort | null>(null);
+  const rows = sorted(lang, listing.workflows, sort, figures);
+  const by = (column: Column) =>
+    setSort((now) => (now?.column === column ? { column, descending: !now.descending } : { column, descending: NUMERIC.has(column) }));
+  const runs = (item: Item) => {
+    const found = figures.get(item.workflow);
+    return found === undefined ? "–" : found.runs.toLocaleString(lang);
+  };
+  const rate = (item: Item) => {
+    const found = figures.get(item.workflow)?.failureRate;
+    return found === null || found === undefined ? "–" : `${(found * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`;
+  };
   const starButton = (item: Item) => (
     <button
       type="button"
@@ -356,6 +442,12 @@ function Results({ lang, listing, folder, pick, share: open, template, submit, f
                   {item.owner}
                   {" · "}
                   {text(lang, "library.folder", { folder: folderText(item.folder) })}
+                  {figures.has(item.workflow) && (
+                    <>
+                      {" · "}
+                      {text(lang, "library.runsShort", { n: runs(item), rate: rate(item) })}
+                    </>
+                  )}
                 </>
               }
               trail={
@@ -372,9 +464,16 @@ function Results({ lang, listing, folder, pick, share: open, template, submit, f
           <table className={classes.table}>
             <thead>
               <tr>
-                {(["title", "status", "trigger", "lastRun", "owner", "folder"] as const).map((c) => (
-                  <th key={c} scope="col">
-                    {text(lang, `column.${c}` as TextKey)}
+                {COLUMNS.map((c) => (
+                  <th
+                    key={c}
+                    scope="col"
+                    className={NUMERIC.has(c) ? classes.num : undefined}
+                    aria-sort={sort?.column === c ? (sort.descending ? "descending" : "ascending") : undefined}
+                  >
+                    <button type="button" aria-label={text(lang, "library.sortBy", { column: text(lang, `column.${c}` as TextKey) })} onClick={() => by(c)}>
+                      {text(lang, `column.${c}` as TextKey)}
+                    </button>
                   </th>
                 ))}
                 <th scope="col">
@@ -383,7 +482,7 @@ function Results({ lang, listing, folder, pick, share: open, template, submit, f
               </tr>
             </thead>
             <tbody>
-              {listing.workflows.map((item) => (
+              {rows.map((item) => (
                 <tr key={item.workflow}>
                   <td>
                     {starButton(item)}
@@ -399,6 +498,8 @@ function Results({ lang, listing, folder, pick, share: open, template, submit, f
                   <td>{lastRun(item)}</td>
                   <td>{item.owner}</td>
                   <td>{folderText(item.folder)}</td>
+                  <td className={classes.num}>{runs(item)}</td>
+                  <td className={classes.num}>{rate(item)}</td>
                   <td>{menu(item)}</td>
                 </tr>
               ))}

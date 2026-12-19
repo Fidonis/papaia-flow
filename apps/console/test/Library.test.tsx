@@ -37,6 +37,39 @@ function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+describe("sorting and the run columns (study, 10 of 100)", () => {
+  const two: Listing = {
+    workflows: [
+      { ...LISTING.workflows[0]!, workflow: "a", title: "Beta", owner: "Zoe" },
+      { ...LISTING.workflows[0]!, workflow: "b", title: "alpha", owner: "Anna" },
+      { ...LISTING.workflows[0]!, workflow: "c", title: "Gamma", owner: "Mia" },
+    ],
+    folders: [],
+  };
+  const figures = new Map([
+    ["a", { runs: 12, failureRate: 0.25 }],
+    ["b", { runs: 40, failureRate: null }],
+  ]);
+
+  it("sorts by a header, again the other way, and keeps rows without a value last", async () => {
+    render(<Library lang="de" csrf="c" read={async () => two} figuresOf={async () => figures} />);
+    await screen.findByText("Beta");
+    const titles = () => screen.getAllByRole("link", { name: /bearbeiten$/ }).map((a) => a.textContent);
+    await waitFor(() => expect(screen.getAllByRole("cell", { name: "12" })).toHaveLength(1));
+    expect(screen.getByRole("cell", { name: "25 %" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Nach Titel sortieren" }));
+    expect(titles()).toEqual(["alpha", "Beta", "Gamma"]);
+    expect(screen.getByRole("button", { name: "Nach Titel sortieren" }).closest("th")?.getAttribute("aria-sort")).toBe("ascending");
+    fireEvent.click(screen.getByRole("button", { name: "Nach Titel sortieren" }));
+    expect(titles()).toEqual(["Gamma", "Beta", "alpha"]);
+    // A number sorts the largest first; a workflow without runs comes last.
+    fireEvent.click(screen.getByRole("button", { name: "Nach Läufe (30 Tage) sortieren" }));
+    expect(titles()).toEqual(["alpha", "Beta", "Gamma"]);
+    fireEvent.click(screen.getByRole("button", { name: "Nach Fehlerquote sortieren" }));
+    expect(titles()).toEqual(["Beta", "alpha", "Gamma"]);
+  });
+});
+
 describe("library client", () => {
   it("leaves empty filters out of the query", () => {
     expect(query({ q: "", status: "", trigger: "", folder: "" })).toBe("");
@@ -93,8 +126,9 @@ describe("Library", () => {
     const read = vi.fn(async () => LISTING);
     render(<Library lang="de" csrf="c" read={read} />);
     expect(await screen.findByText("Auftrag X")).toBeTruthy();
-    for (const column of ["Titel", "Status", "Auslöser", "Letzter Lauf", "Eigentümerin", "Ordner"]) {
-      expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
+    // Each header sorts by its column, as the kit's table pattern does (#66 study).
+    for (const column of ["Titel", "Status", "Auslöser", "Letzter Lauf", "Eigentümerin", "Ordner", "Läufe (30 Tage)", "Fehlerquote"]) {
+      expect(screen.getByRole("button", { name: `Nach ${column} sortieren` }).closest("th")?.textContent).toBe(column);
     }
     expect(screen.getByRole("cell", { name: "Aktiv" })).toBeTruthy();
     await act(async () => {

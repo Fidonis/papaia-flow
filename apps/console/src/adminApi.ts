@@ -81,7 +81,24 @@ export interface AuditRow {
   readonly versionNumber: string;
 }
 
-export type Audit = { readonly kind: "rows"; readonly rows: readonly AuditRow[] } | { readonly kind: "platform" };
+/** How long the approval evidence is kept and its persons named, in years (GW-33, P-21). */
+export interface EvidenceRetention {
+  readonly years: number;
+  readonly plainYears: number;
+}
+
+export type Audit =
+  | { readonly kind: "rows"; readonly rows: readonly AuditRow[]; readonly retention?: EvidenceRetention | null }
+  | { readonly kind: "platform" };
+
+/** The retention flow-api names beside the rows; null when it names none. */
+export function readRetention(body: Record<string, unknown>): EvidenceRetention | null {
+  const r = record(body.retention);
+  const years = r?.evidence_years;
+  const plain = r?.evidence_plain_years;
+  const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100;
+  return whole(years) && whole(plain) && years >= 1 ? { years, plainYears: plain } : null;
+}
 
 /** What a writing call ended with: done, refused for rights, or flow-api's sentence. */
 export type Outcome = { readonly ok: true } | { readonly ok: false; readonly forbidden: boolean; readonly problem: string };
@@ -302,7 +319,7 @@ export async function audit(filter: AuditFilter, fetcher?: Fetch): Promise<Loade
   if (answer.status === 404) {
     return { kind: "ok", value: { kind: "platform" } };
   }
-  return loaded(answer, (b) => ({ kind: "rows", rows: readAudit(b) }));
+  return loaded(answer, (b) => ({ kind: "rows", rows: readAudit(b), retention: readRetention(b) }));
 }
 
 /** Connections the editor offers for a step of a workflow in `folder`. */

@@ -358,3 +358,8 @@
   margin-block: var(--pk-space-1);
 }
 
+
+/* The checksum of an exported audit file: long, breaks anywhere (#66 study). */
+.flow-checksum code {
+  overflow-wrap: anywhere;
+}

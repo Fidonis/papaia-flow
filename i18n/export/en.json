@@ -1300,6 +1300,26 @@
     "kind": "text"
   },
   {
+    "key": "console.column.runs",
+    "text": "Runs (30 days)",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.failureRate",
+    "text": "Failed share",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.sortBy",
+    "text": "Sort by {column}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.runsShort",
+    "text": "{n} runs in 30 days, failed share {rate}",
+    "kind": "text"
+  },
+  {
     "key": "console.status.draft",
     "text": "Draft",
     "kind": "text"
@@ -3787,6 +3807,26 @@
   {
     "key": "console.admin.audit.description",
     "text": "What persons and services did in Flow, newest first. The audit log can only be read.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retention",
+    "text": "Flow keeps the evidence of approvals (who decided what and when) for {years} years and then deletes it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPseudonym",
+    "text": "No duty to keep the names in it readable is registered: Flow replaces them with pseudonyms at its regular clean-up.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPlain",
+    "text": "The names of those who decided stay readable in it for {years} years; then Flow replaces them with pseudonyms.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.checksum",
+    "text": "Checksum of the file:",
     "kind": "text"
   },
   {

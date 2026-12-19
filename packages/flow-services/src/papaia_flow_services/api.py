@@ -120,6 +120,7 @@ from papaia_flow_services import (
     workflow_settings,
     workflows,
 )
+from papaia_flow_services import evidence as evidence_lifecycle
 from papaia_flow_services import limits as api_limits
 from papaia_flow_services.access_store import AccessStore, AccessStoreError
 from papaia_flow_services.api_store import Deployments, Idempotency, Stored, load_deployment
@@ -2151,6 +2152,11 @@ class FlowApi(NotificationApi, DeadLettersApi):
     # FLOW_MANIFEST: the service accounts Flow declares (PLT-15, ADR 0169);
     # None outside the platform.
     declared_accounts: DeclaredAccounts | None = None
+    # FLOW_EVIDENCE_YEARS and FLOW_EVIDENCE_PLAIN_YEARS: how long the approval
+    # evidence of the audit log is kept and named (GW-33, P-21), shown above it.
+    evidence_retention: evidence_lifecycle.Retention = field(
+        default_factory=evidence_lifecycle.Retention
+    )
     base_environment: Environment = field(init=False)
     emergency: Emergency = field(init=False)
 
@@ -4659,7 +4665,13 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 if isinstance(row.get("run"), int)
                 else row
                 for row in page
-            ]
+            ],
+            # What the sweep of flow-control does with the approval evidence
+            # (#66 study): kept so many years, the person named so many.
+            "retention": {
+                "evidence_years": self.evidence_retention.years,
+                "evidence_plain_years": self.evidence_retention.plain_years,
+            },
         }
 
     async def _audit_decisions(
