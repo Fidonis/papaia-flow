@@ -211,7 +211,12 @@ def test_the_block_is_listed_locked_with_its_reason() -> None:
             "en": "No language model is set up in this installation.",
         },
     }
-    assert [t for t, e in locked.items() if "locked" in e] == ["mcp@1", "llm@1"]
+    assert locked["llm.tools@1"]["locked"] == locked["llm@1"]["locked"]
+    assert sorted(t for t, e in locked.items() if "locked" in e) == [
+        "llm.tools@1",
+        "llm@1",
+        "mcp@1",
+    ]
 
 
 def test_the_tool_block_is_locked_until_an_mcp_server_is_registered() -> None:

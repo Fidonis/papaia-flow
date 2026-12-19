@@ -151,8 +151,9 @@ def _manifest(
 
 
 def _without_gateway(entry: dict[str, Any]) -> dict[str, Any]:
-    """The language-model block stays listed, locked with its reason (FLO-24)."""
-    if entry["type"] != "llm@1":
+    """The language-model blocks stay listed, locked with their reason (FLO-24);
+    the release refuses both without a gateway."""
+    if entry["type"] not in ("llm@1", "llm.tools@1"):
         return entry
     reason = {lang: describe(NOT_CONFIGURED_CODE, lang)["title"] for lang in ("de", "en")}
     return {**entry, "locked": {"code": NOT_CONFIGURED_CODE, "reason": reason}}
@@ -170,7 +171,7 @@ def entries(
     """``providers``: name, state and manifest of each registered provider.
     ``links``: provider, add-on, state and approved declaration of each link,
     and under ``held`` the actions of it that are not offered at present.
-    Without a ``model_gateway`` the language-model block is locked, without
+    Without a ``model_gateway`` the language-model blocks are locked, without
     an accepted MCP server the tool block."""
     by_provider = {str(row["provider"]): row for row in links}
     out = _builtin() if model_gateway else [_without_gateway(e) for e in _builtin()]
