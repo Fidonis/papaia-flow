@@ -23,8 +23,9 @@ export type FieldKind =
   | "pairs"
   | "duration"
   | "studio_app"
-  | "reference";
-export type Value = string | number | boolean | readonly string[] | Readonly<Record<string, unknown>>;
+  | "reference"
+  | "json";
+export type Value = string | number | boolean | readonly string[] | readonly unknown[] | Readonly<Record<string, unknown>>;
 export type SettingsKey = "input" | "config" | "step";
 
 export interface Field {
@@ -65,7 +66,7 @@ const MAX_FIELDS = 100;
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
 const REFERENCE = /\$\{[^}]*?\bsteps\.([a-z][a-z0-9_-]{0,62})((?:\.[A-Za-z0-9_]+)*)/g;
 const TRIGGER_READ = /\$\{\s*trigger\.data\.([A-Za-z][A-Za-z0-9_]{0,62})\s*\}/g;
-const WIDGETS = new Set<FieldKind>(["principals", "pairs", "duration", "studio_app", "reference"]);
+const WIDGETS = new Set<FieldKind>(["principals", "pairs", "duration", "studio_app", "reference", "json"]);
 const SIMPLE: Readonly<Record<string, FieldKind>> = { string: "text", number: "number", integer: "integer", boolean: "boolean" };
 
 function isRecord(value: unknown): value is Schema {

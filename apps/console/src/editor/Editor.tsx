@@ -6,6 +6,9 @@
 
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
+import { takesTestData, testDataOf, withTestData } from "./testData";
+import { contextOf, type Evaluate } from "./livePreview";
+import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
@@ -22,6 +25,7 @@ import { Palette } from "./Palette";
 import { Problems, StepForm } from "./StepForm";
 import { formOf, FormPreview } from "./FormPreview";
 import { Outline } from "./Outline";
+import { SourceView } from "./SourceView";
 import {
   EditError,
   findStep,
@@ -74,6 +78,8 @@ export interface EditorProps {
   /** Workflows of the library a subflow step may run (ADR 0064), offered by name. */
   readonly workflows?: readonly Workflow[];
   readonly onCloseTrial?: () => void;
+  /** Evaluates a text over a sample context for the live preview (#63); without it the preview is local. */
+  readonly evaluate?: Evaluate;
 }
 
 export interface Workflow {
@@ -96,6 +102,7 @@ function callsOf(step: Readonly<Record<string, unknown>> | undefined, workflows:
 const NO_WORKFLOWS: readonly Workflow[] = [];
 
 const PALETTE_KEY = "flow.editor.palette";
+const LARGE_KEY = "flow.editor.settingsLarge";
 
 function remembered(key: string, fallback: boolean): boolean {
   try {
@@ -124,6 +131,13 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** The workflow's name in its definition, for the file of a download. */
+function nameOf(definition: Definition): string {
+  const meta = definition.metadata;
+  const name = meta !== null && typeof meta === "object" && !Array.isArray(meta) ? (meta as Record<string, unknown>).name : undefined;
+  return typeof name === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(name) ? name : "workflow";
+}
+
 function inside(point: InsertPoint, own: string): boolean {
   return point.list === own || point.list.startsWith(`${own}/`);
 }
@@ -144,6 +158,7 @@ export function Editor({
   trial = null,
   onCloseTrial,
   workflows = NO_WORKFLOWS,
+  evaluate,
 }: EditorProps): ReactElement {
   const [history, setHistory] = useState<History<Definition>>(() => begin(initial));
   const [status, setStatus] = useState("");
@@ -156,6 +171,10 @@ export function Editor({
   // The form trigger whose preview is open beside the canvas (FLO-10-A1).
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [outline, setOutline] = useState(false);
+  // The definition as text (JSON, which is YAML too), for those who write it.
+  const [source, setSource] = useState(false);
+  // The settings of a step in a column beside the canvas, or over it at full size.
+  const [large, setLarge] = useState(() => remembered(LARGE_KEY, false));
   const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
   // The step whose result of the test run is open, and the replay's position.
   const [inspected, setInspected] = useState<string | null>(null);
@@ -449,6 +468,7 @@ export function Editor({
     setPaletteOpen(open);
     remember(PALETTE_KEY, open);
   };
+  const spec = (definition.spec ?? {}) as Record<string, unknown>;
   const more = (
     <details className="flow-editor-more">
       <summary className={classes.btn} data-pk-variant="ghost">
@@ -462,6 +482,14 @@ export function Editor({
           accounts={accounts}
           readOnly={readOnly}
           onChoose={(next, who) => commit(next, text(lang, "editor.identityChanged", { who }), null)}
+        />
+        <WorkflowSettings
+          key={JSON.stringify([spec.on_failure, spec.timeout, spec.concurrency, spec.ui, (definition.metadata as Record<string, unknown> | undefined)?.labels])}
+          lang={lang}
+          definition={definition}
+          workflows={workflows}
+          readOnly={readOnly}
+          onApply={(next) => commit(next, text(lang, "settings.changed"), null)}
         />
       </div>
     </details>
@@ -509,9 +537,28 @@ export function Editor({
           </>
         )}
         {wide && (
-          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={outline} onClick={() => setOutline(!outline)}>
+          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={outline} onClick={() => {
+            setOutline(!outline);
+            setSource(false);
+          }}>
             <Icon name="menu" size="sm" />
             {text(lang, "editor.outline")}
+          </button>
+        )}
+        {wide && (
+          <button
+            type="button"
+            className={`${classes.btn} flow-editor-icon-btn`}
+            data-pk-variant="ghost"
+            aria-label={text(lang, "editor.source")}
+            title={text(lang, "editor.source")}
+            aria-pressed={source}
+            onClick={() => {
+              setSource(!source);
+              setOutline(false);
+            }}
+          >
+            <Icon name="code" />
           </button>
         )}
         {wide && more}
@@ -549,7 +596,16 @@ export function Editor({
   const side =
     configuring !== null && !readOnly ? (
       <div className="flow-editor-side">
-        <SideHead lang={lang} name={label(configuring.id)} look={actions.look?.(configuring.id)} />
+        <SideHead
+          lang={lang}
+          name={label(configuring.id)}
+          look={actions.look?.(configuring.id)}
+          large={large}
+          onLarge={(next) => {
+            setLarge(next);
+            remember(LARGE_KEY, next);
+          }}
+        />
         <Configure
           key={`${configuring.id}:${configuring.field ?? ""}:${history.past.length}`}
           lang={lang}
@@ -560,6 +616,8 @@ export function Editor({
           workflows={workflows.filter((w) => w.workflow !== meta.name)}
           target={configuring}
           label={label(configuring.id)}
+          evaluate={evaluate}
+          input={trial?.input ?? null}
           onApply={(next) => {
             const id = configuring.id;
             setConfiguring(null);
@@ -629,9 +687,20 @@ export function Editor({
               </button>
             </div>
           ))}
-        <div className="flow-editor-stage" data-side={side === null ? undefined : "open"}>
+        <div className="flow-editor-stage" data-side={side === null ? undefined : configuring !== null && large ? "large" : "open"}>
           <div className="flow-editor-view">
-          {outline ? <Outline definition={definition} actions={actions} /> : <Canvas definition={definition} actions={actions} />}
+          {source ? (
+            <SourceView
+              lang={lang}
+              definition={definition}
+              name={nameOf(definition)}
+              onApply={readOnly || trial !== null ? undefined : (next) => commit(next, text(lang, "source.applied"), null)}
+            />
+          ) : outline ? (
+            <Outline definition={definition} actions={actions} />
+          ) : (
+            <Canvas definition={definition} actions={actions} />
+          )}
           {chooser !== null && (
             <Chooser
               lang={lang}
@@ -674,6 +743,8 @@ export function Editor({
           onInspect={setInspected}
           replay={replay}
           onReplay={setReplay}
+          onKeep={readOnly ? undefined : (step, output) => commit(withTestData(definition, step, output), text(lang, "trial.kept"), null)}
+          keeps={(step) => takesTestData(findStep(definition, step)?.step)}
           onClose={() => {
             setInspected(null);
             setReplay(null);
@@ -686,7 +757,19 @@ export function Editor({
 }
 
 /** The head of the settings panel: the step's symbol, its name and its block. */
-function SideHead({ lang, name, look }: { readonly lang: Language; readonly name: string; readonly look: StepLook | undefined }): ReactElement {
+function SideHead({
+  lang,
+  name,
+  look,
+  large,
+  onLarge,
+}: {
+  readonly lang: Language;
+  readonly name: string;
+  readonly look: StepLook | undefined;
+  readonly large: boolean;
+  readonly onLarge: (large: boolean) => void;
+}): ReactElement {
   return (
     <div className="flow-editor-side-head" data-group={look?.group}>
       {look !== undefined && (
@@ -698,6 +781,9 @@ function SideHead({ lang, name, look }: { readonly lang: Language; readonly name
         <p className="flow-editor-side-kind">{look?.block !== undefined && look.block !== "" ? look.block : text(lang, "editor.configure")}</p>
         <p className="flow-editor-side-name">{name}</p>
       </div>
+      <button type="button" className={`${classes.btn} flow-editor-side-size`} data-pk-variant="ghost" onClick={() => onLarge(!large)}>
+        {text(lang, large ? "editor.settingsSmall" : "editor.settingsLarge")}
+      </button>
     </div>
   );
 }
@@ -797,10 +883,14 @@ function Configure(props: {
   readonly workflows: readonly Workflow[];
   readonly target: { readonly id: string; readonly field: string | null };
   readonly label: string;
+  readonly evaluate?: Evaluate | undefined;
+  /** The input of the last trial run, the trigger data of the preview. */
+  readonly input?: Readonly<Record<string, unknown>> | null;
   readonly onApply: (next: Definition) => void;
   readonly onCancel: () => void;
 }): ReactElement | null {
   const { id } = props.target;
+  const ask = props.evaluate;
   const step = findStep(props.definition, id)?.step ?? triggersOf(props.definition).find((t) => t.id === id);
   const block = props.blocks.find((b) => b.type === step?.type);
   if (step === undefined) {
@@ -842,10 +932,13 @@ function Configure(props: {
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       branch={isBranch ? branchDraft(step) : undefined}
       expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
+      testData={block?.kind === "trigger" || isTrigger || !takesTestData(step) ? undefined : { value: testDataOf(step) }}
+      evaluate={ask === undefined ? undefined : (template) => ask(template, contextOf(props.definition, sources, props.input ?? null))}
       onApply={(title, values, connection, extras) => {
         const cases = extras?.branch;
         const expert = extras?.expert;
-        const named = updateStep(props.definition, id, (s) => {
+        const base = extras?.testData === undefined ? props.definition : withTestData(props.definition, id, extras.testData.value);
+        const named = updateStep(base, id, (s) => {
           if (title === "") {
             delete s.title;
           } else {

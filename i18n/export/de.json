@@ -230,6 +230,61 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.source",
+    "text": "Quelltext",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.title",
+    "text": "Definition als Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.help",
+    "text": "JSON, das auch als YAML gilt. Ändern Sie den Text und wählen Sie „Übernehmen“ oder Strg+Eingabe. Rückgängig holt die vorige Fassung zurück; beim Speichern prüft Flow die Regeln wie bei jeder Änderung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.helpReadOnly",
+    "text": "JSON, das auch als YAML gilt. Der Entwurf lässt sich gerade nicht ändern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.apply",
+    "text": "Übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.reset",
+    "text": "Verwerfen",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.download",
+    "text": "Herunterladen",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.applied",
+    "text": "Text in den Entwurf übernommen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalid",
+    "text": "Der Text ist kein gültiges JSON.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalidAt",
+    "text": "Der Text ist kein gültiges JSON: Zeile {line}, Spalte {column}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.notObject",
+    "text": "Eine Definition ist ein Objekt in geschweiften Klammern.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.outlineView",
     "text": "Gliederung des Ablaufs",
     "kind": "text"
@@ -501,12 +556,12 @@
   },
   {
     "key": "console.payload.withheld",
-    "text": "Nutzdaten: zurückgehalten",
+    "text": "Die Daten dieses Laufs sind für Sie nicht sichtbar.",
     "kind": "text"
   },
   {
     "key": "console.payload.redacted",
-    "text": "Nutzdaten: gekürzt",
+    "text": "Sie sehen die Daten dieses Laufs nur im Aufbau: welche Felder es gibt und wie groß sie sind, nicht ihre Werte.",
     "kind": "text"
   },
   {
@@ -517,6 +572,11 @@
   {
     "key": "console.payload.output",
     "text": "Ergebnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.notes",
+    "text": "Notizen",
     "kind": "text"
   },
   {
@@ -577,6 +637,56 @@
   {
     "key": "console.next.askConnectionOwner",
     "text": "Bitten Sie die Eigentümerin der Verbindung, sie wieder zu teilen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.workflow",
+    "text": "Ablauf: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.run",
+    "text": "Lauf: Nr. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.step",
+    "text": "Schritt: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.what",
+    "text": "Was passiert ist: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.todo",
+    "text": "Was zu tun ist: {todo}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.reference",
+    "text": "Kennung: {reference}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.address",
+    "text": "Adresse: {address}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.subject",
+    "text": "Flow: Problem mit Lauf Nr. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.copyWhat",
+    "text": "Angaben für den Support",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.mail",
+    "text": "Per E-Mail weitergeben",
     "kind": "text"
   },
   {
@@ -785,6 +895,56 @@
     "kind": "text"
   },
   {
+    "key": "console.copy.button",
+    "text": "Kopieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.label",
+    "text": "{what} kopieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.done",
+    "text": "Kopiert",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.refused",
+    "text": "Der Browser lässt das Kopieren nicht zu.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.id",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.problem",
+    "text": "Fehler",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.noOutput",
+    "text": "Der Schritt hat kein Ergebnis.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.outputOf",
+    "text": "Ergebnis von {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.refresh",
+    "text": "Aktualisieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.live",
+    "text": "Der Lauf ist in Arbeit. Die Seite aktualisiert sich alle 5 Sekunden.",
+    "kind": "text"
+  },
+  {
     "key": "console.action.resumeTitle",
     "text": "Lauf fortsetzen?",
     "kind": "text"
@@ -832,6 +992,96 @@
   {
     "key": "console.tasks.noDue",
     "text": "ohne Fälligkeit",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.overdue",
+    "text": "Überfällig",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideTitle",
+    "text": "Freigaben hier entscheiden",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideHere",
+    "text": "{title}: Angaben ansehen und entscheiden",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.title",
+    "text": "Was bedeuten die Begriffe?",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow.means",
+    "text": "Die Beschreibung eines Vorgangs, der sich wiederholt, etwa ein Urlaubsantrag: was nacheinander geschieht und wer entscheidet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run",
+    "text": "Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run.means",
+    "text": "Ein einzelner Vorgang nach diesem Ablauf, etwa der Urlaubsantrag von Anna für die Woche ab 3. August. Jeder Lauf hat eine Nummer.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger.means",
+    "text": "Was einen Lauf beginnt: ein ausgefülltes Formular, eine Uhrzeit, eine Nachricht aus einem anderen System oder ein Klick.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step.means",
+    "text": "Ein Arbeitsschritt im Ablauf, etwa „Personalabteilung informieren“. Ein Lauf geht die Schritte nacheinander durch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval",
+    "text": "Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval.means",
+    "text": "Ein Schritt, an dem eine Person entscheidet, etwa genehmigt oder ablehnt. Bis dahin wartet der Lauf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version.means",
+    "text": "Ein freigegebener Stand eines Ablaufs. Ein Lauf bleibt bei der Version, mit der er begonnen hat.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task",
+    "text": "Aufgabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task.means",
+    "text": "Etwas, das Sie tun müssen, damit ein Lauf weitergeht, etwa eine Freigabe oder ein Formular. Sie stehen unter „Meine Aufgaben“.",
     "kind": "text"
   },
   {
@@ -1050,6 +1300,26 @@
     "kind": "text"
   },
   {
+    "key": "console.column.runs",
+    "text": "Läufe (30 Tage)",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.failureRate",
+    "text": "Fehlerquote",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.sortBy",
+    "text": "Nach {column} sortieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.runsShort",
+    "text": "{n} Läufe in 30 Tagen, Fehlerquote {rate}",
+    "kind": "text"
+  },
+  {
     "key": "console.status.draft",
     "text": "Entwurf",
     "kind": "text"
@@ -1200,6 +1470,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.group.knowledge",
+    "text": "Wissen ablegen",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.group.decisions",
     "text": "Entscheidungen",
     "kind": "text"
@@ -1217,6 +1492,16 @@
   {
     "key": "console.editor.configure",
     "text": "Einstellungen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.settingsLarge",
+    "text": "Vergrößern",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.settingsSmall",
+    "text": "Verkleinern",
     "kind": "text"
   },
   {
@@ -1372,6 +1657,36 @@
   {
     "key": "console.trial.placeholders",
     "text": "Platzhalter in: {fields}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.record",
+    "text": "Nächsten Aufruf abwarten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recording",
+    "text": "Warte bis zu zehn Minuten auf den nächsten Aufruf. Er läuft wie immer; seine Eingabe kommt in dieses Formular.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordStop",
+    "text": "Nicht mehr warten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordReal",
+    "text": "Die Eingabe stammt aus einem echten Lauf. Ergebnisse dieses Testlaufs lassen sich nicht als Testdaten festhalten.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordHidden",
+    "text": "Es kam ein Aufruf, aber Sie dürfen die Daten dieses Laufs nicht ganz sehen. Die Eingabe bleibt deshalb leer.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordNone",
+    "text": "In zehn Minuten kam kein Aufruf. Der Ablauf muss aktiv sein, damit seine Adresse Aufrufe annimmt.",
     "kind": "text"
   },
   {
@@ -1715,6 +2030,21 @@
     "kind": "text"
   },
   {
+    "key": "console.versions.context",
+    "text": "Zum Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toEditor",
+    "text": "Ablauf bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toRuns",
+    "text": "Läufe dieses Ablaufs",
+    "kind": "text"
+  },
+  {
     "key": "console.versions.version",
     "text": "Version",
     "kind": "text"
@@ -1791,17 +2121,137 @@
   },
   {
     "key": "console.versions.from",
-    "text": "Version links",
+    "text": "Ältere Version",
     "kind": "text"
   },
   {
     "key": "console.versions.to",
-    "text": "Version rechts",
+    "text": "Neuere Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.steps",
+    "text": "Geänderte Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepsSame",
+    "text": "Die Schritte sind in beiden Versionen gleich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.added",
+    "text": "neu",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.removed",
+    "text": "entfernt",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.moved",
+    "text": "verschoben",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.changed",
+    "text": "geändert",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepLayout",
+    "text": "nur Beschriftung oder Anordnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evaluations",
+    "text": "Bewertungsfälle",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalCase",
+    "text": "Fall",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalIn",
+    "text": "Version {version}",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalChange",
+    "text": "Veränderung",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalPassed",
+    "text": "bestanden",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalFailed",
+    "text": "nicht bestanden",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalNone",
+    "text": "–",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalOpen",
+    "text": "(Prüfung mit Modell offen)",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalOpenCount",
+    "text": "{count} Prüfungen mit Modell sind noch nicht bewertet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudge",
+    "text": "Mit Modell prüfen lassen",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeQueued",
+    "text": "Angefordert. Sobald die Prüfungen bewertet sind, zeigt ein neuer Vergleich das Ergebnis.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeNone",
+    "text": "Alle Prüfungen mit Modell sind bereits bewertet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeRefused",
+    "text": "Die Prüfung mit Modell wurde abgelehnt: Die Modellroute ist für diesen Ablauf nicht zugelassen oder sein Budget ist aufgebraucht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.better",
+    "text": "besser",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.worse",
+    "text": "schlechter",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.same",
+    "text": "gleich",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.new",
+    "text": "neuer Fall",
     "kind": "text"
   },
   {
     "key": "console.versions.compare",
-    "text": "Vergleichen",
+    "text": "Unterschiede zeigen",
     "kind": "text"
   },
   {
@@ -2085,6 +2535,86 @@
     "kind": "text"
   },
   {
+    "key": "console.templates.own",
+    "text": "Eigene Vorlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.ownNone",
+    "text": "Noch keine eigenen Vorlagen. Wer einen Ordner verwaltet, kann einen aktiven Ablauf in der Bibliothek als Vorlage speichern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.remove",
+    "text": "Vorlage entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeNamed",
+    "text": "Vorlage {name} entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeTitle",
+    "text": "Vorlage „{name}“ endgültig entfernen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeText",
+    "text": "Die Vorlage verschwindet für alle. Entwürfe, die daraus entstanden sind, bleiben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeFailed",
+    "text": "Die Vorlage wurde nicht entfernt. Entfernen dürfen nur die Person, die sie gespeichert hat, und wer den Ordner verwaltet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.save",
+    "text": "Als Vorlage speichern",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveHelp",
+    "text": "Die aktive Version wird für alle Autorinnen und Autoren dieser Installation als Vorlage angeboten. Personen, Verbindungswerte und Testdaten gehen nicht mit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveTitle",
+    "text": "Name der Vorlage",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveDescription",
+    "text": "Beschreibung (optional)",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saved",
+    "text": "Die Vorlage ist gespeichert und steht in der Vorlagengalerie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.invalid",
+    "text": "Der Name hat 1 bis 120 Zeichen und keinen Platzhalter, die Beschreibung ist höchstens fünfhundert Zeichen lang.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.persons",
+    "text": "Der Ablauf nennt Personen direkt. Ersetzen Sie sie durch Gruppen oder Rollen, dann kann er Vorlage werden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.taken",
+    "text": "Diese Version ist schon eine Vorlage.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.notAdmin",
+    "text": "Als Vorlage speichern darf nur, wer den Ordner des Ablaufs verwaltet.",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.take",
     "text": "Übernehmen",
     "kind": "text"
@@ -2097,6 +2627,36 @@
   {
     "key": "console.templates.locked",
     "text": "Gesperrt",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.toConnections",
+    "text": "Verbindungen einrichten",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askContact",
+    "text": "Freischalten kann Ihre Ansprechstelle: {contact}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askAdmin",
+    "text": "Freischalten kann die Verwaltung von Flow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askMail",
+    "text": "Per E-Mail anfragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askSubject",
+    "text": "Vorlage „{name}“ in Flow freischalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askBody",
+    "text": "Bitte schalten Sie in Flow die Vorlage „{name}“ frei. Flow nennt als Grund: {reason}",
     "kind": "text"
   },
   {
@@ -2340,6 +2900,36 @@
     "kind": "text"
   },
   {
+    "key": "console.runs.noteHelp",
+    "text": "Name der Notiz, Doppelpunkt, Anfang des Textes, etwa bestellung: 4711. Gefunden werden nur Läufe, deren Daten Sie ganz sehen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jump",
+    "text": "Lauf nach Nummer öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpLabel",
+    "text": "Laufnummer",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpOpen",
+    "text": "Öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpInvalid",
+    "text": "Geben Sie die Nummer eines Laufs ein, zum Beispiel 4711.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.note",
+    "text": "Notiz",
+    "kind": "text"
+  },
+  {
     "key": "console.runs.from",
     "text": "Gestartet ab",
     "kind": "text"
@@ -2457,6 +3047,111 @@
   {
     "key": "console.overview.allRuns",
     "text": "Alle Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.atStep",
+    "text": "Steht bei",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.atStep",
+    "text": "steht bei {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.export",
+    "text": "Als CSV herunterladen",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.notePseudonym",
+    "text": "„Person“ mit einer Kennung: Für diese Person ist kein Anzeigename hinterlegt. Flow zeigt dann den Anfang ihrer Kennung, nie eine E-Mail-Adresse. Den Namen sehen Sie, sobald er im Personenverzeichnis steht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noteUnnamed",
+    "text": "„Nicht benannt“: Für den Lauf ist weder eine Person noch ein Dienstkonto gespeichert, etwa bei Läufen aus der Zeit, bevor Flow das festhielt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.run",
+    "text": "Nr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.state",
+    "text": "Zustand",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.started",
+    "text": "Gestartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.finished",
+    "text": "Beendet",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.durationSeconds",
+    "text": "Dauer in Sekunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.atStep",
+    "text": "Steht bei",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.startedBy",
+    "text": "Gestartet von",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.title",
+    "text": "Ihre Abläufe in den letzten {n} Tagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runs",
+    "text": "Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.fewShort",
+    "text": "ab fünf Läufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedHow",
+    "text": "je Ablauf unter Weitere Einstellungen eintragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runsMeans",
+    "text": "begonnene Vorgänge",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.succeededMeans",
+    "text": "ohne Fehler zu Ende gegangen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.failedMeans",
+    "text": "mit Fehler beendet oder abgebrochen",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedMeans",
+    "text": "erfolgreiche Läufe × Minuten, die der Ablauf je Lauf spart",
     "kind": "text"
   },
   {
@@ -3115,6 +3810,26 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.audit.retention",
+    "text": "Nachweise von Freigaben (wer wann wie entschieden hat) bewahrt Flow {years} Jahre auf und löscht sie danach.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPseudonym",
+    "text": "Eine Pflicht, die Namen darin länger lesbar zu halten, ist nicht eingetragen: Flow ersetzt sie bei der regelmäßigen Bereinigung durch Pseudonyme.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPlain",
+    "text": "Die Namen der Entscheidenden bleiben darin {years} Jahre lesbar, danach ersetzt Flow sie durch Pseudonyme.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.checksum",
+    "text": "Prüfsumme der Datei:",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.audit.filter",
     "text": "Filter",
     "kind": "text"
@@ -3122,6 +3837,26 @@
   {
     "key": "console.admin.audit.action",
     "text": "Aktion",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.anyAction",
+    "text": "Alle Aktionen",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.from",
+    "text": "Von (Tag)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.to",
+    "text": "Bis (Tag)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.range",
+    "text": "Der Tag unter „Von“ liegt nach dem Tag unter „Bis“.",
     "kind": "text"
   },
   {
@@ -3377,6 +4112,46 @@
   {
     "key": "console.approval.commentLength",
     "text": "Der Kommentar darf höchstens {max} Zeichen haben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools",
+    "text": "Runden mit Funktionen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.round",
+    "text": "Runde {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.call",
+    "text": "{name}: {state}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.called",
+    "text": "aufgerufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.failed",
+    "text": "fehlgeschlagen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.notCalled",
+    "text": "nicht aufgerufen (abgelehnt oder nicht freigegeben)",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.waiting",
+    "text": "wartet",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.withheld",
+    "text": "Der Inhalt der Runde ist zurückgehalten.",
     "kind": "text"
   },
   {
@@ -4115,6 +4890,21 @@
     "kind": "text"
   },
   {
+    "key": "console.branch.decisionValue.approve",
+    "text": "genehmigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionValue.reject",
+    "text": "abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.quoted",
+    "text": "„{value}“",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.noStandard",
     "text": "Für diesen Baustein ist nichts weiter nötig. Feineinstellungen stehen unter „Experteneinstellungen“.",
     "kind": "text"
@@ -4315,6 +5105,521 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.jsonInvalid",
+    "text": "Der Text ist kein gültiges JSON. Prüfen Sie Klammern, Anführungszeichen und Kommas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.title",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handler",
+    "text": "Wenn ein Lauf scheitert, starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerNone",
+    "text": "Keinen Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerHelp",
+    "text": "Dieser Ablauf erfährt, welcher Lauf an welchem Schritt gescheitert ist, und kann zum Beispiel jemanden benachrichtigen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.channel",
+    "text": "Freigabekanal des Ablaufs bei Fehlern",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeout",
+    "text": "Zeitlimit eines Laufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeoutHelp",
+    "text": "Dauert ein Lauf länger, bricht er ab. Leer heißt: kein eigenes Limit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.max",
+    "text": "Gleichzeitig höchstens",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.maxHelp",
+    "text": "Wie viele Läufe zugleich laufen dürfen. Leer heißt: keine Grenze.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.key",
+    "text": "Gezählt je",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.keyHelp",
+    "text": "Leer: alle Läufe zusammen. Mit einem Wert, etwa der Kundennummer, gilt die Grenze je Wert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict",
+    "text": "Ein Lauf mehr",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.queue",
+    "text": "wartet, bis einer fertig ist",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.reject",
+    "text": "wird abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.cancel_oldest",
+    "text": "bricht den ältesten ab",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.apply",
+    "text": "Einstellungen übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.changed",
+    "text": "Einstellungen des Ablaufs geändert",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.wholeNumber",
+    "text": "Geben Sie eine ganze Zahl größer als 0 an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.title",
+    "text": "Außer Betrieb nehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.help",
+    "text": "Der freigegebene Ablauf startet danach nicht mehr. Läufe, die schon laufen, gehen zu Ende. Eine neue Freigabe nimmt ihn wieder in Betrieb.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.reason",
+    "text": "Grund",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.action",
+    "text": "Außer Betrieb nehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.confirmTitle",
+    "text": "„{name}“ außer Betrieb nehmen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.sentence",
+    "text": "Seine Auslöser starten keine Läufe mehr. Der Grund steht im Audit-Log.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.done",
+    "text": "Der Ablauf ist außer Betrieb.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.refused",
+    "text": "Das hat nicht geklappt. Ist der Ablauf freigegeben und dürfen Sie seine Auslöser ändern?",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.until",
+    "text": "Anhalten nach",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.untilEnd",
+    "text": "Bis zum Ende",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptOne",
+    "text": "Ein Schritt nimmt seine festgehaltenen Testdaten statt eines Aufrufs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptMany",
+    "text": "{n} Schritte nehmen ihre festgehaltenen Testdaten statt eines Aufrufs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keep",
+    "text": "Als Testdaten festhalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.kept",
+    "text": "Testdaten festgehalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.fixed",
+    "text": "Festgehaltene Testdaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.label",
+    "text": "Testdaten",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.help",
+    "text": "Feste Ausgabe dieses Schritts im Probelauf, als JSON. Der Schritt wird im Probelauf dann nicht aufgerufen. Sie steht im Entwurf und ist für Prüfende sichtbar; tragen Sie keine echten personenbezogenen Daten ein. Leer heißt: keine.",
+    "kind": "text"
+  },
+  {
+    "key": "console.stopped.until",
+    "text": "Angehalten nach „{step}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.tryInEditor",
+    "text": "Im Editor mit diesen Daten testen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.stoppedWith",
+    "text": "Der Ablauf hat den Lauf beendet: {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.onlyFavourites",
+    "text": "Nur gemerkte",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagFilter",
+    "text": "Schlagwort: {tag}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagClear",
+    "text": "Schlagwort-Filter aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagShow",
+    "text": "Abläufe mit Schlagwort {tag} zeigen",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favourite",
+    "text": "{title} merken",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notes",
+    "text": "Notizen zum Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesHelp",
+    "text": "Je Zeile ein Name und ein Text mit Werten, etwa bestellung = ${steps.lesen.output.nummer}. Höchstens zehn. Sie werden am Ende jedes Laufs geschrieben, sind wie die Daten des Laufs geschützt und in der Liste der Läufe suchbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesInvalid",
+    "text": "Jede Zeile braucht einen Namen aus Kleinbuchstaben, ein Gleichheitszeichen und einen Text; höchstens zehn verschiedene Namen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tags",
+    "text": "Schlagwörter",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tagsHelp",
+    "text": "Durch Komma getrennt, zum Beispiel Finanzen, Einkauf. Die Bibliothek filtert danach. Ein Eintrag mit Doppelpunkt hat einen Wert, etwa team: Einkauf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.title",
+    "text": "Kennzahlen",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.period",
+    "text": "Zeitraum",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.days",
+    "text": "Letzte {n} Tage",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.none",
+    "text": "Kennzahlen sehen nur Personen, die den Ablauf bearbeiten dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.unreadable",
+    "text": "Die Kennzahlen lassen sich gerade nicht lesen. Laden Sie die Seite später neu.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.runs",
+    "text": "Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.succeeded",
+    "text": "Erfolgreich",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.failed",
+    "text": "Gescheitert oder abgebrochen",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.open",
+    "text": "Laufen noch oder warten",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.failureRate",
+    "text": "Anteil gescheitert",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.median",
+    "text": "Dauer (Median)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.p90",
+    "text": "Dauer (9 von 10 Läufen höchstens)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.saved",
+    "text": "Gesparte Zeit",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.savedUnknown",
+    "text": "Nicht angegeben; unter Weitere Einstellungen eintragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.seconds",
+    "text": "{n} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.minutes",
+    "text": "{n} min",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.hours",
+    "text": "{n} h",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.few",
+    "text": "Unter fünf Läufen zeigt Flow keinen Anteil und keine Dauer, damit sich kein einzelner Lauf ablesen lässt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.privacy",
+    "text": "Die Kennzahlen zählen Läufe und Dauern, nie einzelne Personen. Sehen dürfen sie nur Personen, die den Ablauf bearbeiten dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.dashFew",
+    "text": "„–“ heißt: weniger als fünf Läufe in dieser Zeile. Flow zeigt dann keinen Anteil und keine Dauer, damit sich kein einzelner Lauf ablesen lässt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.steps",
+    "text": "Wo die Zeit bleibt",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.step",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.waits",
+    "text": "(Warten auf die Entscheidung)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.versions",
+    "text": "Je Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weeks",
+    "text": "Je Woche",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.week",
+    "text": "Woche",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weekOf",
+    "text": "ab {day}",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usage",
+    "text": "Modellaufrufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usageRuns",
+    "text": "Läufe mit Modellaufrufen",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokens",
+    "text": "Verarbeitete Textmenge (Einheiten des Modells)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokensPerRun",
+    "text": "Textmenge je Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.cost",
+    "text": "Kosten",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costUnknown",
+    "text": "Keine Preise in den Modellrouten hinterlegt",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costPerRun",
+    "text": "Kosten je Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.savedHow",
+    "text": "Berechnet als {runs} erfolgreiche Läufe × {minutes} min, die der Ablauf je Lauf spart.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.saved",
+    "text": "Gesparte Minuten je erfolgreichem Lauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.savedHelp",
+    "text": "Für die Kennzahlen: wie lange die Arbeit von Hand dauern würde. Leer heißt: nicht angegeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewLive",
+    "text": "Ergibt mit den Testdaten: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFails",
+    "text": "Lässt sich mit den Testdaten nicht auswerten: {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFailsAt",
+    "text": "Lässt sich mit den Testdaten nicht auswerten (Zeile {line}, Spalte {column}): {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.export",
+    "text": "Als Paket herunterladen",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.exportRefused",
+    "text": "Das Paket ließ sich nicht erstellen. Ein Ablauf, der selbst Personen nennt, verlässt Flow nur mit ausdrücklicher Bestätigung über die Programmierschnittstelle.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.import",
+    "text": "Paket importieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importHelp",
+    "text": "Ein Paket ist die signierte Datei eines Ablaufs aus einer papaia-Installation. Flow prüft Signatur und Inhalt und legt nur Entwürfe an; nichts startet von selbst.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.file",
+    "text": "Paketdatei",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importStart",
+    "text": "Importieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedReady",
+    "text": "Importiert als Entwurf, Version {version}. Alles, was er braucht, ist hier vorhanden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedMissing",
+    "text": "Importiert als Entwurf, Version {version}. Es fehlt noch etwas, etwa eine Verbindung; der Entwurf nennt es.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.untrusted",
+    "text": "Das Paket stammt nicht von einer vertrauten Stelle; der Entwurf bleibt markiert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.unknownSigner",
+    "text": "Das Paket ist nicht von einer vertrauten Stelle signiert. Eine Administratorin oder ein Administrator kann die Stelle unter Verwaltung freigeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.tooLarge",
+    "text": "Die Datei ist größer als 2 MB und kein Paket von Flow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.refused",
+    "text": "Das Paket wurde nicht angenommen. Prüfen Sie, ob es eine unveränderte Paketdatei ist und ob Sie im Zielordner Entwürfe anlegen dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.done",
+    "text": "Fertig",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
@@ -4352,6 +5657,11 @@
   {
     "key": "flow.editor_title",
     "text": "Ablauf bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "flow.versions_title",
+    "text": "Versionen und Kennzahlen",
     "kind": "text"
   },
   {

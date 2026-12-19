@@ -5,7 +5,7 @@
 // way the run took can be followed on the canvas. Nothing is run again by
 // replaying: it shows the stored answer. Values are shown as text only.
 
-import { useEffect, useId, useRef, type ReactElement } from "react";
+import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "../i18n";
 import { Badge, type Tone } from "../kit";
@@ -18,6 +18,8 @@ export interface TrialShown {
   readonly trial: Trial;
   readonly input: Readonly<Record<string, unknown>> | null;
   readonly approval: "approved" | "rejected" | null;
+  /** The trial run took the input of a real run (#63); nothing of it is kept as test data. */
+  readonly real?: boolean;
 }
 
 const STATE: Readonly<Record<TrialState, readonly [TextKey, Tone, string]>> = {
@@ -107,10 +109,13 @@ function Detail({
   step,
   name,
   endedAt,
+  onKeep,
 }: {
   readonly lang: Language;
   readonly step: TrialStep | null;
   readonly name: string;
+  /** Keep the step's output as its test data; absent when the draft cannot change. */
+  readonly onKeep?: ((output: unknown) => void) | undefined;
   /** The name of the last step the test run reached. */
   readonly endedAt: string | null;
 }): ReactElement {
@@ -130,6 +135,7 @@ function Detail({
         {name} <Badge text={label} tone={tone} symbol={symbol} />
         {step.read && step.state === "succeeded" && <span className="flow-trial-read"> {text(lang, "trial.readLive")}</span>}
         {step.approval !== null && <span className="flow-trial-read"> {text(lang, "trial.approvalGiven")}</span>}
+        {step.fixed === true && <span className="flow-trial-read"> {text(lang, "trial.fixed")}</span>}
       </h3>
       {step.state === "failed" && (
         <p className={classes.fieldError} role="alert">
@@ -149,9 +155,33 @@ function Detail({
           ) : (
             <Values lang={lang} value={step.output} label={text(lang, "trial.output")} />
           )}
+          {onKeep !== undefined && step.state === "succeeded" && step.approval === null && step.fixed !== true && !step.read && step.output !== null && (
+            <KeepButton lang={lang} onKeep={() => onKeep(step.output)} />
+          )}
         </section>
       </div>
     </div>
+  );
+}
+
+function KeepButton({ lang, onKeep }: { readonly lang: Language; readonly onKeep: () => void }): ReactElement {
+  const [kept, setKept] = useState(false);
+  return kept ? (
+    <p className="flow-trial-read" role="status">
+      {text(lang, "trial.kept")}
+    </p>
+  ) : (
+    <button
+      type="button"
+      className={classes.btn}
+      data-pk-variant="secondary"
+      onClick={() => {
+        onKeep();
+        setKept(true);
+      }}
+    >
+      {text(lang, "trial.keep")}
+    </button>
   );
 }
 
@@ -164,10 +194,17 @@ export interface TrialPanelProps {
   readonly replay: number | null;
   readonly onReplay: (at: number | null) => void;
   readonly onClose: () => void;
+  /** Keep a step's output as its test data in the draft (#63). */
+  readonly onKeep?: ((step: string, output: unknown) => void) | undefined;
+  /** Whether the step takes test data; without it every step does. */
+  readonly keeps?: ((step: string) => boolean) | undefined;
 }
 
-export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose }: TrialPanelProps): ReactElement {
+export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose, onKeep, keeps = () => true }: TrialPanelProps): ReactElement {
   const { trial } = result;
+  // Real data never becomes test data: not after a live read anywhere in the
+  // walk (later steps derive from it) and not from the input of a real run.
+  const keeping = onKeep !== undefined && result.real !== true && !trial.steps.some((s) => s.read === true);
   const id = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The replay moves on by itself until the last step, then hands back.
@@ -203,7 +240,11 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
       open: String(trial.notReached.length),
     }),
     // Why steps were not reached: the test run ended after the last one it reached.
-    trial.notReached.length > 0 && lastStep !== undefined ? text(lang, "trial.endedAfter", { step: label(idOf(lastStep.step)) }) : "",
+    trial.until !== undefined && trial.until !== null
+      ? text(lang, "stopped.until", { step: label(trial.until) })
+      : trial.notReached.length > 0 && lastStep !== undefined
+        ? text(lang, "trial.endedAfter", { step: label(idOf(lastStep.step)) })
+        : "",
   ]
     .filter((part) => part !== "")
     .join(" ");
@@ -286,7 +327,7 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
             )}
           </div>
         ) : (
-          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} />
+          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} onKeep={!keeping || !keeps(open.id) ? undefined : (output) => onKeep(open.id, output)} />
         )}
       </div>
     </section>

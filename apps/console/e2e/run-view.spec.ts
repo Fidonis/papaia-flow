@@ -24,6 +24,13 @@ test("the run tree shows each step of the version with its state in this run", a
   await signIn(page, "Anna Albrecht", "/runs/8");
   const tree = page.getByRole("region", { name: "Schrittbaum" });
   await expect(tree).toBeVisible();
+  // The drawing takes the width of the tree, not a zero-wide column of the
+  // editor's grid, and a step is drawn inside it.
+  const outer = await tree.boundingBox();
+  const drawing = await tree.locator(".react-flow").boundingBox();
+  expect(outer !== null && drawing !== null && drawing.width > outer.width * 0.9).toBe(true);
+  const first = await node(page, "Rechnung lesen").boundingBox();
+  expect(first !== null && outer !== null && first.x >= outer.x && first.x + first.width <= outer.x + outer.width).toBe(true);
   await expect(node(page, "Von Hand")).toBeVisible();
   await expect(node(page, "Rechnung lesen")).toContainText("Erfolgreich");
   await expect(node(page, "Im Archiv ablegen")).toContainText("Noch nicht gestartet");
@@ -45,6 +52,29 @@ test("the run tree shows each step of the version with its state in this run", a
   expect(await page.locator("#pk-main").evaluate((e) => getComputedStyle(e).maxWidth)).toBe("none");
   const stroke = await tree.locator(".react-flow").evaluate((e) => getComputedStyle(e).getPropertyValue("--xy-edge-stroke-width"));
   expect(stroke.trim()).toBe("1.5");
+});
+
+test("a step opens to its details, the held one from the start, and its result copies", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page, "Anna Albrecht", "/runs/8");
+  const steps = page.getByRole("table", { name: "Schritte" });
+  // The step that holds the run is open, with its error.
+  const held = steps.getByRole("button", { name: "Im Archiv ablegen", exact: true });
+  await expect(held).toHaveAttribute("aria-expanded", "true");
+  await expect(steps.locator(`#${await held.getAttribute("aria-controls")}`)).toContainText("FLOW-TARGET-UNREACHABLE");
+  // A step is named by its title; its id stays in the details to copy.
+  await expect(steps.locator(`#${await held.getAttribute("aria-controls")}`)).toContainText("ablegen");
+  // Another step opens on request and shows its result as JSON to copy.
+  const read = steps.getByRole("button", { name: "Rechnung lesen", exact: true });
+  await read.click();
+  await expect(read).toHaveAttribute("aria-expanded", "true");
+  const panel = steps.locator(`#${await read.getAttribute("aria-controls")}`);
+  await expect(panel.locator("pre")).toContainText('"betrag": 1234');
+  await panel.getByRole("button", { name: "Ergebnis von Rechnung lesen kopieren" }).click();
+  await expect(panel.getByText("Kopiert")).toBeVisible();
+  expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual({ betrag: 1234 });
+  // A held run waits for a person: the page does not read it again by itself.
+  await expect(page.getByText(/aktualisiert sich alle 5 Sekunden/)).toHaveCount(0);
 });
 
 test("only flow-admin reads the technical details, and they carry no payload", async ({ page, browser }) => {
@@ -86,7 +116,7 @@ test("Fortsetzen asks in the kit's dialog and ends the held run without a second
   await page.getByRole("button", { name: "Fortsetzen" }).click();
   const dialog = page.getByRole("dialog", { name: "Lauf fortsetzen?" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Der Schritt „ablegen“ schreibt in archiv. Fortsetzen?");
+  await expect(dialog).toContainText("Der Schritt „Im Archiv ablegen“ schreibt in archiv. Fortsetzen?");
   await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

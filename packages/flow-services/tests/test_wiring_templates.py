@@ -115,12 +115,19 @@ def test_the_failure_notice_tells_owners_and_starter_with_metadata_only(dsn: str
     run(body())
 
 
+# The link name the platform gives the archive's catalog entry
+# `paperless.documents` (papaia-addons paperless): types `paperless_documents/...`.
+ARCHIVE_LINK = "paperless-documents"
+# The archive's declaration names the add-on it comes from.
+ARCHIVE = {**PAPERLESS, "source": f"urn:papaia:addon:{ARCHIVE_LINK}"}
+
+
 def test_the_archive_template_plans_once_both_links_are_approved(
     dsn: str,  # noqa: F811
     tmp_path: Path,
 ) -> None:
     async def body() -> None:
-        archive = PAPERLESS
+        archive = ARCHIVE
         crm = {**CRM, "source": "urn:papaia:addon:crm"}
         text = _template("S2").workflow
         author = auth("flow-author")
@@ -134,17 +141,17 @@ def test_the_archive_template_plans_once_both_links_are_approved(
                 planned: dict[str, Any] = answer.json()
                 return planned
 
-            write_addon(tmp_path, "paperless", archive)
+            write_addon(tmp_path, ARCHIVE_LINK, archive)
             write_addon(tmp_path, "crm", crm)
             await _links(r).scan(tmp_path)
             before = await plan()
             assert {i["code"] for i in before["issues"]} == {"FLOW-REL-UNKNOWN-CAPABILITY"}
-            for addon in ("paperless", "crm"):
+            for addon in (ARCHIVE_LINK, "crm"):
                 assert (await _decide(r, addon)).status_code == 200
             after = await plan()
             assert after["ok"], after["issues"]
             assert {
-                "tool:paperless/document_added:read",
+                "tool:paperless_documents/document_added:read",
                 "tool:crm/find_customer:read",
                 "tool:crm/add_note:write",
                 "workflow:failure-notice:on_failure",
@@ -171,21 +178,21 @@ def test_the_wiki_template_plans_once_both_links_are_approved(
                 planned: dict[str, Any] = answer.json()
                 return planned
 
-            write_addon(tmp_path, "paperless", PAPERLESS)
+            write_addon(tmp_path, ARCHIVE_LINK, ARCHIVE)
             write_addon(tmp_path, "mediawiki", MEDIAWIKI)
             await _links(r).scan(tmp_path)
             assert {i["code"] for i in (await plan())["issues"]} == {"FLOW-REL-UNKNOWN-CAPABILITY"}
-            for addon in ("paperless", "mediawiki"):
+            for addon in (ARCHIVE_LINK, "mediawiki"):
                 assert (await _decide(r, addon)).status_code == 200  # noqa: PLR2004
             after = await plan()
             assert after["ok"], after["issues"]
             assert {
-                "tool:paperless/document_added:read",
+                "tool:paperless_documents/document_added:read",
                 "tool:mediawiki/create_page:write",
                 "workflow:failure-notice:on_failure",
             } <= set(after["capabilities"])
             # No read in the archive: the run asks for no token of anybody.
-            assert "tool:paperless/get_document:read" not in after["capabilities"]
+            assert "tool:paperless_documents/get_document:read" not in after["capabilities"]
             # Above the data class the wiki accepts, the release refuses.
             personal = text.replace("data_class: internal", "data_class: personal")
             answer = await r.http.post(

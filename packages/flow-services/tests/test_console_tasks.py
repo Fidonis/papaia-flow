@@ -172,7 +172,10 @@ def _catalog(*, studio_state: State | None = None) -> Catalog:
             "address": address,
             "ui": [{"id": entry_id, "public_url": address.replace("internal", "public")}],
         }
-        return Entry(entry_id, "rest", entry_id, "1.0.0", state, "sha256:" + "0" * 64, data)
+        # The provider is the module that owns the audience, as in the platform's
+        # catalog: kit 0.4 gives a person's token to no other entry of it.
+        provider = "papaia-" + entry_id
+        return Entry(entry_id, "rest", provider, "1.0.0", state, "sha256:" + "0" * 64, data)
 
     entries = {
         "data": entry("data", "papaia-data", DATA, State.RUNNING),

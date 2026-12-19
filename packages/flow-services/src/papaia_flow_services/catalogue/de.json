@@ -114,6 +114,11 @@
   "cause": "Die Ressource existiert nicht oder ist für Sie nicht sichtbar.",
   "next": "Name oder Kennung prüfen."
  },
+ "FLOW-API-JUDGE-REFUSED": {
+  "text": "Die Prüfungen mit Modell werden nicht angefordert.",
+  "cause": "Die genannte Modellroute ist für die Datenklasse des Ablaufs nicht zugelassen, oder sein Budget für diesen Zeitraum ist aufgebraucht.",
+  "next": "Eine zugelassene Route in der Prüfung nennen oder auf den nächsten Budgetzeitraum warten."
+ },
  "FLOW-API-NOT-RUNNABLE": {
   "text": "Der Workflow ist in dieser Version nicht ausführbar.",
   "cause": "Er nutzt einen Schritttyp, den M1 nicht ausführt.",
@@ -751,11 +756,11 @@
  },
  "FLOW-REL-MODEL-NOT-CONFIGURED": {
   "text": "Sprachmodell ist in dieser Installation nicht eingerichtet.",
-  "cause": "Der Ablauf enthält einen Baustein „Sprachmodell“, für diese Installation ist aber kein Modell-Gateway eingetragen.",
+  "cause": "Der Ablauf enthält einen Baustein „Modell befragen“, für diese Installation ist aber kein Modell-Gateway eingetragen.",
   "next": "Entfernen Sie den Baustein oder bitten Sie den Betrieb, ein Modell-Gateway einzutragen."
  },
  "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
-  "text": "Das Sprachmodell ist für die Datenklasse des Workflows nicht zugelassen.",
+  "text": "Das Sprachmodell ist für die Datenklasse des Ablaufs nicht zugelassen.",
   "cause": "Die Modellroute der Suite erlaubt für diese Klasse nur andere Standorte (lokal, EU, Drittland) oder eine niedrigere Höchstklasse.",
   "next": "Wählen Sie ein Modell, dessen Route für die Datenklasse zugelassen ist."
  },
@@ -869,6 +874,21 @@
   "cause": "Eine Verbindung und ihr Geheimnis sind an genau einen Anbieter gebunden.",
   "next": "Nutzen Sie eine Verbindung des Anbieters dieses Schritts."
  },
+ "FLOW-REL-EVALUATION-WORSE": {
+  "text": "Ein Bewertungsfall ist schlechter geworden.",
+  "cause": "Diese Installation gibt eine Version nur frei, wenn kein Bewertungsfall scheitert, der bei der aktiven Version bestanden hat.",
+  "next": "Vergleichen Sie beide Versionen auf der Versionsseite und korrigieren Sie die Version oder den Fall, wenn er nicht mehr passt."
+ },
+ "FLOW-REL-MODEL-TOOL-EFFECT": {
+  "text": "Die Funktion ist als lesend angegeben, ändert aber etwas.",
+  "cause": "Ihr Anbieter führt die Aktion als schreibend oder sendend; ein Aufruf liefe ohne Freigabe durch eine Person.",
+  "next": "Geben Sie die Wirkung an, die der Anbieter führt; Aufrufe warten dann auf eine Freigabe."
+ },
+ "FLOW-REL-MODEL-TOOL-WRITES": {
+  "text": "Ein Modell darf hier nur lesende Funktionen nutzen.",
+  "cause": "Diese Installation erlaubt einem Modell mit Funktionen nur lesende Funktionen; diese Funktion schreibt, sendet oder löscht.",
+  "next": "Nehmen Sie die Funktion aus der Liste und nutzen Sie dafür einen eigenen Schritt."
+ },
  "FLOW-REL-CONNECTION-EFFECT": {
   "text": "Die Verbindung erlaubt diese Art des Zugriffs nicht.",
   "cause": "Der Schritt schreibt oder sendet über eine Verbindung zum Lesen oder umgekehrt.",
@@ -966,7 +986,7 @@
  },
  "FLOW-MCP-UNPINNED": {
   "text": "Feste Quellen fehlen.",
-  "cause": "Ein Schritt, dessen Ziel erst im Lauf feststeht, darf nur Quellen erreichen, die bei der Freigabe feststehen, jeweils als 'Server/Werkzeug'.",
+  "cause": "Ein Schritt, dessen Ziel erst im Lauf feststeht, darf nur Quellen erreichen, die bei der Freigabe feststehen, jeweils als 'Server/Funktion'.",
   "next": "Unter 'allow' die erlaubten Quellen eintragen."
  },
  "FLOW-COMPLIANCE-AUTOMATED-DECISION": {
@@ -1494,6 +1514,11 @@
   "cause": "Die Vorlage der Antwort nutzt einen anderen Wert, etwa item, input oder settings.",
   "next": "In der Vorlage nur steps.<id>.output.<feld> oder trigger verwenden."
  },
+ "FLOW-NOTES-SCOPE": {
+  "text": "Eine Notiz des Laufs liest nur Ausgaben von Schritten und den Auslöser.",
+  "cause": "Die Vorlage der Notiz nutzt einen anderen Wert, etwa item, input oder settings.",
+  "next": "In der Notiz nur steps.<id>.output.<feld> oder trigger verwenden."
+ },
  "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
   "text": "Eine Antwort ins Gespräch braucht den Start aus dem Gespräch.",
   "cause": "spec.conversation erklärt reply, aber startable ist nicht true.",
@@ -1541,7 +1566,7 @@
  },
  "FLOW-MODEL-SELECTS-TARGET": {
   "text": "Das Ziel darf nicht aus der Antwort eines Sprachmodells kommen.",
-  "cause": "Server, Werkzeug, Empfänger, Entscheidende oder Schlüssel eines Schritts werden aus der Antwort eines Modellschritts gelesen. Eine eingeschleuste Anweisung im gelesenen Inhalt könnte so ein anderes Ziel wählen.",
+  "cause": "Server, Funktion, Empfänger, Entscheidende oder Schlüssel eines Schritts werden aus der Antwort eines Modellschritts gelesen. Eine eingeschleuste Anweisung im gelesenen Inhalt könnte so ein anderes Ziel wählen.",
   "next": "Das Ziel fest in die Definition schreiben; die Antwort des Modells nur als Wert verwenden."
  },
  "FLOW-ACCESS-SHARE-BEYOND-OWN": {

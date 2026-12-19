@@ -10,6 +10,50 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Added
+
+- The overview shows an author what their workflows brought in the last 30
+  days: runs, how many succeeded, the share that failed and the time saved.
+  `GET /figures` adds up the figures of every workflow the caller may edit in
+  every folder it lived in, without durations and without the check folder;
+  below five runs it gives no share.
+
+### Changed
+
+- `describe_access` and `check_access` of the MCP surface `use` answer in the
+  form of the kit's rule V-05: `{scopes, as_of}` with the rights `read` (see)
+  and `write` (start), and `{results}` with one `{type, id, allowed}` per asked
+  `{type, id}`. Mein Bereich can show Flow's rights again. A caller of the old
+  form (workflow names, the right `start`) is refused.
+- The palette lists an action of an add-on whose bridge is not deployed as
+  locked; a step of it failed with `no_endpoint` at run time. Its events stay
+  offered. The language-model block with functions is locked without a model
+  gateway, as the plain one is.
+- The gallery template "Neues Dokument verschlagworten" and the templates of
+  the archive use the type names the platform gives the document archive
+  (`paperless_documents/...`); the gallery template reads the title of the
+  document from the archive, since the event names its id only.
+
+- The run view names each step by its title and keeps the id in the details
+  of the step; the workflow links to its versions and figures, the run tree is
+  drawn at about the size of the editor, and the note on the data of a run
+  says in a sentence what the person sees. The versions page is titled
+  "Versionen und Kennzahlen", names the workflow on top, compares an older
+  with a newer version and keeps "Außer Betrieb nehmen" closed at its end.
+  Every page gives a point in time as day, month, year and minute. The library
+  pins a workflow with the kit's pin instead of the word "Merken", and a
+  template locked for want of a connection leads an administrator to
+  "Verbindungen". A refused figure says so, an unreadable one says that it
+  could not be read.
+
+- papaia-kit 0.4.1 (kit tag `v0.4.1`, commit `b1e050e`) replaces 0.1.0 for the
+  services, the console and the check tool, the kit's release build files
+  copied unchanged. The frame of the console takes the kit's shell in the look
+  of the manager: every row of the navigation has its symbol, and the footer
+  names Flow's release. The sidebar state goes to the domain of `pk_ui`, so it
+  is the same in every module of the platform. The audit writer runs without
+  the kit's new quarantine option, as before, so no migration is needed.
+
 ### Security
 
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
@@ -25,6 +69,16 @@ file mirrors the published releases.
   the security officer on 2026-12-07: the workflow Upstream finds every tag at
   its pinned digest (run 47770237480), and the scan of both platforms excepts
   the same fixable findings (workflow Nightly run 47765351058).
+- Images: the deliveries pin the third-party images of 2026-12-19:
+  postgres:18.7 at its rebuild of that day (`sha256:d1c808ec...959d`, zstd and
+  OpenSSL fixed), alpine/socat:1.8.1.3 at its rebuild of that day
+  (`sha256:9377a8c0...2908`), prom/prometheus:v3.17.0 as the platform,
+  quay.io/keycloak/keycloak:26.8.3 and nginx:1.31.11-alpine-slim. Keycloak
+  26.8.3 has no fixable finding left. The exception entries of the earlier
+  digests are deleted; the gosu entries of postgres move with their terms, and
+  25 findings of postgres, Prometheus, the edge and the link containers that no
+  upstream build fixes yet are a new submission, added 2026-12-19, ending
+  2027-01-02, waiting for the countersignature.
 
 ## [0.1.0] - 2026-12-05
 

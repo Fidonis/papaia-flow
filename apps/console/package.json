@@ -17,7 +17,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@papaia/kit": "file:../../vendor/papaia-kit/js/papaia-kit-0.1.0.tgz",
+    "@papaia/kit": "file:../../vendor/papaia-kit/js/papaia-kit-0.4.1.tgz",
     "@xyflow/react": "12.12.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"

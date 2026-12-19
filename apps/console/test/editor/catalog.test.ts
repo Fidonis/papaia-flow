@@ -59,6 +59,18 @@ describe("palette", () => {
     expect(groupBlocks(found).map((g) => g.group)).toEqual(["connections"]);
   });
 
+  it("groups the writing link actions that store knowledge under their own heading (ADR 0194)", () => {
+    const store = { type: "nextcloud/store_note@1", kind: "action", origin: "link", addon: "nextcloud", effect: "write", tags: ["knowledge.store"], title: { en: "Store note", de: "Notiz ablegen" } };
+    const reading = { ...store, type: "nextcloud/read_note@1", effect: "read", title: { en: "Read note" } };
+    const plain = { ...store, type: "nextcloud/share@1", tags: [], title: { en: "Share" } };
+    const { blocks } = choicesOf(readCatalogue({ entries: [store, reading, plain] }), "de");
+    const groups = groupBlocks(blocks).map((g) => [g.group, g.blocks.map((b) => b.type)]);
+    expect(groups).toEqual([
+      ["connections", ["nextcloud/read_note@1", "nextcloud/share@1"]],
+      ["knowledge", ["nextcloud/store_note@1"]],
+    ]);
+  });
+
   it("finds blocks by name, description and link, and nothing else", () => {
     expect(searchBlocks(blocks, "mail").map((b) => b.type)).toEqual(["mail/send@1"]);
     expect(searchBlocks(blocks, "NACHRICHT adresse").map((b) => b.type)).toEqual(["mail/send@1"]);

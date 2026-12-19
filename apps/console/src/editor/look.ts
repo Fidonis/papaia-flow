@@ -9,6 +9,7 @@ import type { BlockChoice } from "./structure";
 export const GROUP_SYMBOL: Readonly<Record<Group, string>> = {
   triggers: "flow",
   connections: "external-link",
+  knowledge: "download",
   decisions: "check",
   control: "refresh-cw",
   data: "data",
@@ -38,7 +39,7 @@ const OWN_SYMBOL: Readonly<Record<string, string>> = {
   emit: "bell",
 };
 
-const GROUPS: readonly Group[] = ["triggers", "connections", "decisions", "control", "data"];
+const GROUPS: readonly Group[] = ["triggers", "connections", "knowledge", "decisions", "control", "data"];
 
 export function groupOf(block: BlockChoice | undefined): Group {
   const group = block?.group;

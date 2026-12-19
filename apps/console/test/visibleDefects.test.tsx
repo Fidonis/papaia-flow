@@ -119,7 +119,8 @@ describe("Library", () => {
     render(<Library lang="de" csrf="c" read={async () => LISTING} />);
     const row = (await screen.findByText("Wochenübersicht")).closest("tr") as HTMLElement;
     expect(within(row).getByRole("cell", { name: "Zeitplan" })).toBeTruthy();
-    expect(within(row).getAllByRole("cell", { name: "–" }).length).toBe(2);
+    // Last run and folder, and without figures the runs and the failed share (#66 study).
+    expect(within(row).getAllByRole("cell", { name: "–" }).length).toBe(4);
     const first = screen.getByText("Urlaubsantrag").closest("tr") as HTMLElement;
     expect(within(first).getByRole("cell", { name: "Formular" })).toBeTruthy();
     expect(screen.queryByText(/schedule|form@1/)).toBeNull();

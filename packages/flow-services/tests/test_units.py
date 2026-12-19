@@ -330,6 +330,8 @@ def test_worker_stand_ins() -> None:
 
     assert standin_executors("") == {}
     both = standin_executors("llm, notify")
+    # A round of a model with tools is answered by the same stand-in.
+    assert set(both) == {"llm", "llm.tools", "notify"}
     llm = asyncio.run(call(both["llm"], {"model": "m"}))
     assert (llm.outcome, llm.output["text"], llm.output["model"]) == (
         Outcome.OK,

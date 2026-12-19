@@ -26,6 +26,7 @@ from typing import Any, ClassVar
 
 import asyncpg
 
+from papaia_flow_engine import ops
 from papaia_flow_engine.interface import (
     CONCURRENCY_LIMITS,
     DEFAULT_POOL,
@@ -416,7 +417,10 @@ class PgExecutionLayer:
             return
         assert isinstance(decision, Complete)  # noqa: S101
         await con.execute(
-            "UPDATE flow_exec.runs SET output = $2 WHERE run_id = $1", run.run_id, decision.output
+            "UPDATE flow_exec.runs SET output = $2, notes = $3 WHERE run_id = $1",
+            run.run_id,
+            decision.output,
+            dict(decision.notes) if decision.notes else None,
         )
         if decision.outcome == "succeeded":
             if run.state not in ("running", "needs_review"):
@@ -1983,6 +1987,7 @@ class PgExecutionLayer:
             input=row["input"],
             started_at=row["created_at"],
             output=row["output"],
+            notes=row["notes"],
             started_by=row["started_by"],
             run_mode=row["run_mode"],
             erased_at=row["erased_at"],
@@ -2000,6 +2005,31 @@ class PgExecutionLayer:
             held=row["held_reason"] is not None,
         )
 
+    async def figures(self, workflow: str, since: dt.datetime) -> list[ops.StateFigures]:
+        """Runs of a workflow since a point in time by state (#63)."""
+        async with self._pool.acquire() as con:
+            return await ops.workflow_figures(con, workflow, since)
+
+    async def step_figures(self, workflow: str, since: dt.datetime) -> list[ops.StepFigures]:
+        """Ended steps of a workflow since a point in time by step id (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.step_figures(con, workflow, since)
+
+    async def digest_figures(self, workflow: str, since: dt.datetime) -> list[ops.DigestFigures]:
+        """Runs of a workflow since a point in time by deployment and state (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.digest_figures(con, workflow, since)
+
+    async def week_figures(self, workflow: str, since: dt.datetime) -> list[ops.WeekFigures]:
+        """Runs of a workflow since a point in time by week and state (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.week_figures(con, workflow, since)
+
+    async def check_runs_among(self, run_ids: list[int]) -> set[int]:
+        """The runs of ``run_ids`` in the check folder (#66)."""
+        async with self._pool.acquire() as con:
+            return await ops.check_runs_among(con, run_ids)
+
     async def runs(  # noqa: PLR0913 - one argument per filter of the search
         self,
         *,
@@ -2015,6 +2045,7 @@ class PgExecutionLayer:
         until: dt.datetime | None = None,
         stuck: bool | None = None,
         retry_of: int | None = None,
+        note: tuple[str, str] | None = None,
     ) -> list[RunSummary]:
         """Newest runs first; ``before`` pages by run id (FA-19).
 
@@ -2022,7 +2053,9 @@ class PgExecutionLayer:
         signal-or-start run, the concurrency key (with or without the
         workflow name in front) or the correlation an unfinished run waits
         for; ``folder`` includes the folders below; ``since`` and ``until``
-        bound the start time; ``stuck`` reads the watchdog flag.
+        bound the start time; ``stuck`` reads the watchdog flag; ``note``
+        is a name and the start of the text of a note (ADR 0187), case
+        ignored. Who may see a found run is the caller's to check.
         """
         conds: list[str] = []
         args: list[Any] = []
@@ -2051,6 +2084,9 @@ class PgExecutionLayer:
             add("retry_of = ?::bigint", retry_of)
         if stuck is not None:
             conds.append(f"stuck_reason IS {'NOT ' if stuck else ''}NULL")
+        if note is not None:
+            args.append(note[0])
+            add(f"starts_with(lower(notes ->> ${len(args)}::text), lower(?::text))", note[1])
         if key is not None:
             add(
                 "(start_key = ?::text OR live_key = ?::text"
@@ -2066,7 +2102,11 @@ class PgExecutionLayer:
             "SELECT run_id, workflow, folder, deployment_digest, state, wait_reason,"  # noqa: S608 - fixed fragments, values as parameters
             " created_at, finished_at, started_by, run_mode, restricted, retry_of,"
             " failed_step, error_class, stuck_reason, trigger_kind, identity_kind, subject,"
-            " initiator_azp, initiator_sub FROM flow_exec.runs"
+            " initiator_azp, initiator_sub,"
+            # The step a run waits or holds at, for the run list (#66).
+            " CASE WHEN state IN ('waiting', 'paused', 'needs_review', 'needs_reauth')"
+            "  THEN steps -> position ->> 'id' END AS at_step"
+            " FROM flow_exec.runs"
             f" WHERE {where} ORDER BY run_id DESC LIMIT ${len(args)}"
         )
         rows = await self._pool.fetch(query, *args)
@@ -2342,11 +2382,14 @@ class PgExecutionLayer:
         limit: int | None = None,
         action: str | None = None,
         actors: Collection[str] | None = None,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
     ) -> list[AuditRow]:
         """The run audit, of one run with ``run_id``, oldest first. With
-        ``limit`` only the newest ``limit`` rows; ``action`` and ``actors``
-        filter in the database before the limit, so a page never reads the
-        whole audit, which grows by one row per start."""
+        ``limit`` only the newest ``limit`` rows; ``action``, ``actors`` and
+        the period ``since`` to ``until`` (both included) filter in the
+        database before the limit, so a page never reads the whole audit,
+        which grows by one row per start."""
         if limit is not None and limit < 1:
             raise ValueError("limit is at least 1")
         names = None if actors is None else sorted(set(actors))
@@ -2356,11 +2399,15 @@ class PgExecutionLayer:
                 " WHERE ($1::bigint IS NULL OR run_id = $1)"
                 " AND ($2::text IS NULL OR action = $2)"
                 " AND ($3::text[] IS NULL OR actor = ANY($3::text[]))"
+                " AND ($5::timestamptz IS NULL OR at >= $5)"
+                " AND ($6::timestamptz IS NULL OR at <= $6)"
                 " ORDER BY id DESC LIMIT $4",
                 run_id,
                 action,
                 names,
                 limit,
+                since,
+                until,
             )
         return [
             AuditRow(
@@ -2386,7 +2433,9 @@ class PgExecutionLayer:
     ) -> list[RunSummary]:
         """Runs started by ``started_by`` or whose payload (input, output, step
         outputs and errors) holds one of ``values`` as a whole string at any
-        depth; newest first. Erased runs hold no payload and no starter."""
+        depth, or whose notes (ADR 0187) contain one, since a note is text
+        built around values; newest first. Erased runs hold no payload and no
+        starter."""
         wanted = [v for v in values if v]
         if not started_by and not wanted:
             return []
@@ -2400,6 +2449,8 @@ class PgExecutionLayer:
             "  LATERAL (SELECT jsonb_build_object('v', v.value) AS vars) AS x"
             "  WHERE jsonb_path_exists(r.input, '$.** ? (@ == $v)', x.vars)"
             "  OR jsonb_path_exists(r.output, '$.** ? (@ == $v)', x.vars)"
+            "  OR EXISTS (SELECT 1 FROM jsonb_each_text(coalesce(r.notes, '{}'::jsonb)) n"
+            "   WHERE strpos(n.value, v.value) > 0)"
             "  OR EXISTS (SELECT 1 FROM flow_exec.step_states s WHERE s.run_id = r.run_id"
             "   AND (jsonb_path_exists(s.output, '$.** ? (@ == $v)', x.vars)"
             "   OR jsonb_path_exists(s.error, '$.** ? (@ == $v)', x.vars)))))"
@@ -2434,7 +2485,8 @@ class PgExecutionLayer:
             )
             await con.execute("SELECT set_config('flow_exec.erase', $1, true)", str(run_id))
             await con.execute(
-                "UPDATE flow_exec.runs SET input = NULL, output = NULL, started_by = '',"
+                "UPDATE flow_exec.runs SET input = NULL, output = NULL, notes = NULL,"
+                " started_by = '',"
                 " erased_at = clock_timestamp(), steps = (SELECT coalesce(jsonb_agg("
                 "  e || jsonb_build_object('config', NULL, 'idempotency_key', NULL)"
                 "  ORDER BY i), '[]'::jsonb)"
@@ -2580,6 +2632,8 @@ def _summary(r: asyncpg.Record) -> RunSummary:
         r.get("error_class"),
         r.get("stuck_reason"),
         _identity_record(r),
+        r["finished_at"],
+        r.get("at_step"),
     )
 
 

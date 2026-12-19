@@ -97,8 +97,8 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Kind of the event as the receiver expects it.",
         ),
         ("event", "source"): (
-            "Quelle",
-            "Source",
+            "Absender",
+            "Sender",
             "Woher das Ereignis stammt.",
             "Where the event comes from.",
         ),

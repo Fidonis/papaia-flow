@@ -40,8 +40,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Aufruf als Werkzeug",
-    "en": "Call as a tool"
+    "de": "Aufruf als Funktion",
+    "en": "Call as a function"
    },
    "type": "mcp@1"
   },
@@ -279,6 +279,18 @@
        "de": "Handelt als",
        "en": "Acts as"
       }
+     },
+     "of": {
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Bei „Person, die freigegeben hat“: die Freigabe, deren Person gemeint ist.",
+       "en": "With “approver”: the approval whose person is meant."
+      },
+      "x-title": {
+       "de": "Im Namen des Schritts",
+       "en": "On behalf of the step"
+      }
      }
     },
     "type": "object"
@@ -375,11 +387,20 @@
        "en": "Duration"
       },
       "x-widget": "duration"
+     },
+     "until": {
+      "type": "string",
+      "x-description": {
+       "de": "Statt einer Dauer: der Zeitpunkt, bis zu dem der Ablauf wartet.",
+       "en": "Instead of a duration: the time the workflow waits for."
+      },
+      "x-title": {
+       "de": "Bis zum Zeitpunkt",
+       "en": "Until the time"
+      },
+      "x-widget": "reference"
      }
     },
-    "required": [
-     "duration"
-    ],
     "type": "object"
    },
    "kind": "action",
@@ -417,6 +438,21 @@
        "de": "Signal",
        "en": "Signal"
       }
+     },
+     "signals": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Statt eines Signals: 2 bis 16 Namen mit Komma; das erste gewinnt.",
+       "en": "Instead of one signal: two to 16 names, separated by commas; the first wins."
+      },
+      "x-title": {
+       "de": "Eines von mehreren Signalen",
+       "en": "One of several signals"
+      }
      }
     },
     "required": [
@@ -449,6 +485,30 @@
        "de": "Freigabekanal",
        "en": "Release channel"
       }
+     },
+     "digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string",
+      "x-description": {
+       "de": "Prüfsumme einer freigegebenen Fassung; leer heißt: die aktuelle des Kanals.",
+       "en": "Checksum of a released version; empty means the channel's current one."
+      },
+      "x-title": {
+       "de": "Feste Fassung",
+       "en": "Fixed version"
+      }
+     },
+     "input": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile ein Name und sein Wert, die der Unterablauf als Daten erhält.",
+       "en": "One name and its value per row that the subflow gets as its data."
+      },
+      "x-title": {
+       "de": "Eingaben",
+       "en": "Inputs"
+      },
+      "x-widget": "pairs"
      },
      "workflow": {
       "pattern": "^[a-z][a-z0-9-]{0,62}$",
@@ -517,6 +577,32 @@
        "en": "When it does not match"
       }
      },
+     "review": {
+      "type": "object",
+      "x-description": {
+       "de": "Wer bei einer Abweichung entscheidet, bis wann und mit welcher Eskalation.",
+       "en": "Who decides on a mismatch, by when and with which escalation."
+      },
+      "x-title": {
+       "de": "Prüfung durch Personen",
+       "en": "Review by persons"
+      },
+      "x-widget": "json"
+     },
+     "rules": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Ausdrücke, die alle zutreffen müssen, durch Komma getrennt.",
+       "en": "Expressions that must all hold, separated by commas."
+      },
+      "x-title": {
+       "de": "Zusätzliche Bedingungen",
+       "en": "Further conditions"
+      }
+     },
      "schema": {
       "x-description": {
        "de": "Die Beschreibung, der der Wert entsprechen muss.",
@@ -549,6 +635,18 @@
    "group": "control",
    "input_schema": {
     "properties": {
+     "message": {
+      "maxLength": 1000,
+      "type": "string",
+      "x-description": {
+       "de": "Warum der Lauf hier scheitert; steht beim Lauf. Werte einfügen geht.",
+       "en": "Why the run fails here; shown with the run. Values can be inserted."
+      },
+      "x-title": {
+       "de": "Meldung",
+       "en": "Message"
+      }
+     },
      "outcome": {
       "enum": [
        "succeeded",
@@ -626,6 +724,17 @@
    "group": "control",
    "input_schema": {
     "properties": {
+     "input": {
+      "x-description": {
+       "de": "Der Wert, den das Ergebnis umformt; im Ergebnis heißt er input.",
+       "en": "The value the result reshapes; in the result it is called input."
+      },
+      "x-title": {
+       "de": "Ausgangswert",
+       "en": "Starting value"
+      },
+      "x-widget": "reference"
+     },
      "output": {
       "x-description": {
        "de": "Der Wert, den dieser Schritt weitergibt.",
@@ -653,31 +762,220 @@
    "type": "transform@1"
   },
   {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "input": {
+      "x-description": {
+       "de": "Die Liste, auf die die Schritte unten angewendet werden.",
+       "en": "The list the operations below work on."
+      },
+      "x-title": {
+       "de": "Liste",
+       "en": "List"
+      },
+      "x-widget": "reference"
+     },
+     "ops": {
+      "type": "array",
+      "x-description": {
+       "de": "Der Reihe nach: filter, sort, limit, dedupe, group, split, pick, join, compare. In einem Ausdruck ist item das Element, um das es gerade geht.",
+       "en": "In order: filter, sort, limit, dedupe, group, split, pick, join, compare. In an expression, item is the element at hand."
+      },
+      "x-title": {
+       "de": "Arbeitsschritte",
+       "en": "Operations"
+      },
+      "x-widget": "json"
+     }
+    },
+    "required": [
+     "input",
+     "ops"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Listen bearbeiten",
+    "en": "Work on lists"
+   },
+   "type": "data@1"
+  },
+  {
+   "group": "control",
+   "input_schema": {
+    "properties": {
+     "assignees": {
+      "type": "object",
+      "x-description": {
+       "de": "Eine Funktion, die schreibt oder sendet, wird erst nach dieser Freigabe aufgerufen.",
+       "en": "A function that writes or sends is called only after this approval."
+      },
+      "x-title": {
+       "de": "Wer Schreibendes freigibt",
+       "en": "Who approves writing calls"
+      },
+      "x-widget": "principals"
+     },
+     "max_rounds": {
+      "maximum": 20,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Runden; danach scheitert der Schritt mit dem Verlauf.",
+       "en": "Largest number of rounds; after it the step fails with the transcript."
+      },
+      "x-title": {
+       "de": "Runden",
+       "en": "Rounds"
+      }
+     },
+     "max_tokens": {
+      "maximum": 32768,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Wortteile je Runde.",
+       "en": "Largest number of tokens per round."
+      },
+      "x-title": {
+       "de": "Länge einer Antwort",
+       "en": "Length of an answer"
+      }
+     },
+     "max_total_tokens": {
+      "maximum": 655360,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Höchstzahl der Wortteile aller Runden zusammen, Auftrag und Antworten; danach scheitert der Schritt mit dem Verlauf.",
+       "en": "Largest number of tokens of all rounds together, prompts and answers; after it the step fails with the transcript."
+      },
+      "x-title": {
+       "de": "Budget aller Runden",
+       "en": "Budget of all rounds"
+      }
+     },
+     "model": {
+      "maxLength": 200,
+      "type": "string",
+      "x-description": {
+       "de": "Name des Modells aus der Liste der Installation.",
+       "en": "Name of the language model from the list of the installation."
+      },
+      "x-title": {
+       "de": "Modell",
+       "en": "Model"
+      }
+     },
+     "prompt": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Was das Modell mit den Funktionen erledigen soll.",
+       "en": "What the model is to do with the functions."
+      },
+      "x-title": {
+       "de": "Auftrag",
+       "en": "Instruction"
+      }
+     },
+     "system": {
+      "maxLength": 20000,
+      "type": "string",
+      "x-description": {
+       "de": "Feste Vorgaben für jede Runde des Modells.",
+       "en": "Fixed rules for every round of the model."
+      },
+      "x-title": {
+       "de": "Rahmen",
+       "en": "Frame"
+      }
+     },
+     "tools": {
+      "type": "array",
+      "x-description": {
+       "de": "Die feste Liste: je Funktion Name, Typ, Wirkung, feste Felder und die Form der Argumente. Das Modell wählt nur daraus.",
+       "en": "The fixed list: per function name, type, effect, fixed fields and the shape of the arguments. The model chooses only from it."
+      },
+      "x-title": {
+       "de": "Funktionen",
+       "en": "Functions"
+      },
+      "x-widget": "json"
+     }
+    },
+    "required": [
+     "model",
+     "prompt",
+     "tools"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "builtin",
+   "settings": "step",
+   "title": {
+    "de": "Modell mit Funktionen",
+    "en": "Model with functions"
+   },
+   "type": "llm.tools@1"
+  },
+  {
    "group": "action",
    "input_schema": {
     "properties": {
+     "allow": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Nur diese Funktionen darf der Schritt aufrufen, durch Komma getrennt.",
+       "en": "The step may call only these functions, separated by commas."
+      },
+      "x-title": {
+       "de": "Erlaubte Funktionen",
+       "en": "Allowed functions"
+      }
+     },
+     "input": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile ein Name und sein Wert für die Funktion.",
+       "en": "One name and its value per row for the function."
+      },
+      "x-title": {
+       "de": "Argumente",
+       "en": "Arguments"
+      },
+      "x-widget": "pairs"
+     },
      "server": {
       "maxLength": 200,
       "type": "string",
       "x-description": {
-       "de": "Name des angebundenen Werkzeugdienstes.",
-       "en": "Name of the connected tool service."
+       "de": "Name des angebundenen Funktionsdienstes.",
+       "en": "Name of the connected function service."
       },
       "x-title": {
-       "de": "Werkzeugdienst",
-       "en": "Tool service"
+       "de": "Funktionsdienst",
+       "en": "Function service"
       }
      },
      "tool": {
       "maxLength": 200,
       "type": "string",
       "x-description": {
-       "de": "Name des Werkzeugs, das aufgerufen wird.",
-       "en": "Name of the tool that is called."
+       "de": "Name der Funktion, die aufgerufen wird.",
+       "en": "Name of the function that is called."
       },
       "x-title": {
-       "de": "Werkzeug",
-       "en": "Tool"
+       "de": "Funktion",
+       "en": "Function"
       }
      }
     },
@@ -698,8 +996,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Werkzeug",
-    "en": "Tool"
+    "de": "Funktion aufrufen",
+    "en": "Call a function"
    },
    "type": "mcp@1"
   },
@@ -707,6 +1005,18 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "input": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile ein Name und sein Wert; die Anweisung liest sie als input.<Name>.",
+       "en": "One name and its value per row; the prompt reads them as input.<name>."
+      },
+      "x-title": {
+       "de": "Daten für die Anweisung",
+       "en": "Data for the prompt"
+      },
+      "x-widget": "pairs"
+     },
      "max_tokens": {
       "maximum": 32768,
       "minimum": 1,
@@ -724,13 +1034,25 @@
       "maxLength": 200,
       "type": "string",
       "x-description": {
-       "de": "Name des Sprachmodells aus der Liste der Installation.",
+       "de": "Name des Modells aus der Liste der Installation.",
        "en": "Name of the language model from the list of the installation."
       },
       "x-title": {
        "de": "Modell",
        "en": "Model"
       }
+     },
+     "output_schema": {
+      "type": "object",
+      "x-description": {
+       "de": "JSON-Schema, dem die Antwort entsprechen muss; sonst scheitert der Schritt.",
+       "en": "JSON schema the answer has to meet; otherwise the step fails."
+      },
+      "x-title": {
+       "de": "Form der Antwort",
+       "en": "Shape of the answer"
+      },
+      "x-widget": "json"
      },
      "prompt": {
       "maxLength": 20000,
@@ -755,6 +1077,18 @@
        "de": "Rahmen",
        "en": "Frame"
       }
+     },
+     "tests": {
+      "type": "object",
+      "x-description": {
+       "de": "Fälle mit Eingabe und Erwartung vor der Freigabe; Anteil, der bestehen muss.",
+       "en": "Cases with input and expectation before release; share that must pass."
+      },
+      "x-title": {
+       "de": "Testfälle",
+       "en": "Test cases"
+      },
+      "x-widget": "json"
      }
     },
     "required": [
@@ -766,8 +1100,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Sprachmodell",
-    "en": "Language model"
+    "de": "Modell befragen",
+    "en": "Ask a model"
    },
    "type": "llm@1"
   },
@@ -798,6 +1132,30 @@
        "en": "Due in"
       },
       "x-widget": "duration"
+     },
+     "escalation": {
+      "type": "array",
+      "x-description": {
+       "de": "Stufen nach einer Zeit: erinnern, Personen hinzunehmen oder neu zuweisen.",
+       "en": "Stages after a time: remind, add persons or reassign."
+      },
+      "x-title": {
+       "de": "Eskalation",
+       "en": "Escalation"
+      },
+      "x-widget": "json"
+     },
+     "form": {
+      "type": "object",
+      "x-description": {
+       "de": "Felder, die die Person beim Entscheiden ausfüllt (JSON-Schema, Startwerte).",
+       "en": "Fields the person fills in when deciding, as a JSON schema with initial values."
+      },
+      "x-title": {
+       "de": "Eigenes Formular",
+       "en": "Own form"
+      },
+      "x-widget": "json"
      },
      "outcomes": {
       "default": [
@@ -863,6 +1221,18 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "channel": {
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "type": "string",
+      "x-description": {
+       "de": "Ein eingerichteter Zustellweg; leer heißt: der übliche.",
+       "en": "A configured way of delivery; empty means the usual one."
+      },
+      "x-title": {
+       "de": "Kanal",
+       "en": "Channel"
+      }
+     },
      "on_undeliverable": {
       "enum": [
        "continue",
@@ -1124,6 +1494,17 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "expected": {
+      "x-description": {
+       "de": "Der Wert wird nur geschrieben, wenn der gespeicherte noch diesem entspricht.",
+       "en": "The value is written only while the kept one still equals this."
+      },
+      "x-title": {
+       "de": "Nur wenn bisher",
+       "en": "Only if so far"
+      },
+      "x-widget": "reference"
+     },
      "key": {
       "maxLength": 200,
       "type": "string",
@@ -1260,6 +1641,18 @@
       },
       "x-widget": "reference"
      },
+     "headers": {
+      "type": "object",
+      "x-description": {
+       "de": "content-language, etag, last-modified oder retry-after, je Zeile Name=Wert.",
+       "en": "content-language, etag, last-modified or retry-after, name=value per row."
+      },
+      "x-title": {
+       "de": "Kopfzeilen",
+       "en": "Headers"
+      },
+      "x-widget": "pairs"
+     },
      "media_type": {
       "enum": [
        "application/json",
@@ -1282,6 +1675,19 @@
       "x-title": {
        "de": "Art der Antwort",
        "en": "Kind of answer"
+      }
+     },
+     "status": {
+      "maximum": 422,
+      "minimum": 200,
+      "type": "integer",
+      "x-description": {
+       "de": "200, 201, 202, 204, 400, 404, 409 oder 422; leer heißt 200.",
+       "en": "200, 201, 202, 204, 400, 404, 409 or 422; empty means 200."
+      },
+      "x-title": {
+       "de": "Statuscode",
+       "en": "Status code"
       }
      }
     },
@@ -1385,6 +1791,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "CSV lesen",
     "en": "Read CSV"
@@ -1439,6 +1846,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "CSV schreiben",
     "en": "Write CSV"
@@ -1485,6 +1893,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "XML lesen",
     "en": "Read XML"
@@ -1551,6 +1960,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Excel-Tabelle lesen",
     "en": "Read Excel sheet"
@@ -1615,6 +2025,7 @@
    },
    "provider": "docs",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "PDF-Text lesen",
     "en": "Read PDF text"
@@ -1719,6 +2130,7 @@
    },
    "provider": "files",
    "repeatability": "idempotent",
+   "tags": [],
    "title": {
     "de": "Datei schreiben",
     "en": "Write file"
@@ -1784,6 +2196,7 @@
    },
    "provider": "files",
    "repeatability": "idempotent",
+   "tags": [],
    "title": {
     "de": "Datei verschieben",
     "en": "Move file"
@@ -1836,6 +2249,7 @@
    },
    "provider": "http",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Aus einer API lesen",
     "en": "Read from an API"
@@ -1911,6 +2325,7 @@
    },
    "provider": "http",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "An eine API senden",
     "en": "Send to an API"
@@ -1959,8 +2374,8 @@
        "en": "Where the event comes from."
       },
       "x-title": {
-       "de": "Quelle",
-       "en": "Source"
+       "de": "Absender",
+       "en": "Sender"
       }
      },
      "subject": {
@@ -2014,6 +2429,7 @@
    },
    "provider": "http",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Ein signiertes Ereignis senden",
     "en": "Send a signed event"
@@ -2209,6 +2625,7 @@
    },
    "provider": "mail",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Mail senden",
     "en": "Send mail"
@@ -2265,6 +2682,7 @@
    },
    "provider": "mail",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Mail verschieben",
     "en": "Move mail"
@@ -2346,6 +2764,7 @@
    },
    "provider": "mail",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Mail-Anhang abrufen",
     "en": "Fetch mail attachment"
@@ -2562,6 +2981,7 @@
    },
    "provider": "modbus",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Register lesen",
     "en": "Read registers"
@@ -2648,6 +3068,7 @@
    },
    "provider": "modbus",
    "repeatability": "idempotent",
+   "tags": [],
    "title": {
     "de": "Register schreiben",
     "en": "Write registers"
@@ -2814,6 +3235,7 @@
    },
    "provider": "mqtt",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "MQTT-Nachricht senden",
     "en": "Publish MQTT message"
@@ -2934,6 +3356,7 @@
    },
    "provider": "paperless",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Schlagworte setzen",
     "en": "Set tags"
@@ -2972,6 +3395,7 @@
    },
    "provider": "paperless",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Dokument lesen",
     "en": "Read document"
@@ -3024,6 +3448,7 @@
    },
    "provider": "paperless",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Dokument ablegen",
     "en": "File document"
@@ -3089,6 +3514,7 @@
    },
    "provider": "qdrant",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Ähnliche Einträge suchen",
     "en": "Search similar entries"
@@ -3141,6 +3567,7 @@
    },
    "provider": "qdrant",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Eintrag speichern",
     "en": "Store entry"
@@ -3295,6 +3722,7 @@
    },
    "provider": "soap",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "SOAP-Operation aufrufen",
     "en": "Call a SOAP operation"
@@ -3378,6 +3806,7 @@
    },
    "provider": "sql",
    "repeatability": "safe",
+   "tags": [],
    "title": {
     "de": "Abfrage (nur lesen)",
     "en": "Query (read only)"
@@ -3425,6 +3854,7 @@
    },
    "provider": "sql",
    "repeatability": "at_most_once",
+   "tags": [],
    "title": {
     "de": "Zeilen ändern",
     "en": "Change rows"

@@ -35,7 +35,7 @@ spec:
       default: "Archive"
   triggers:
     - id: added
-      type: paperless/document_added@1
+      type: paperless_documents/document_added@1
       when: "${'wiki' in trigger.data.tags}"
   steps:
     - id: page

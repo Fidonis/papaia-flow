@@ -320,3 +320,11 @@ describe("readDetails", () => {
     expect((await readDetails("42", offline)).kind).toBe("unreachable");
   });
 });
+
+describe("notes of a run (ADR 0187)", () => {
+  it("keeps notes that are text and drops a redacted shape", () => {
+    const run = parseRun({ ...API, payload_view: "full", notes: { bestellung: "4711", kunde: { type: "string" }, Bad: "x" } });
+    expect(run?.notes).toEqual({ bestellung: "4711" });
+    expect(parseRun(API)?.notes).toEqual({});
+  });
+});

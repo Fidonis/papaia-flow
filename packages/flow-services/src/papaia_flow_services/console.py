@@ -114,7 +114,12 @@ from papaia_kit.catalog import Catalog, ServicesReader
 from papaia_kit.correlation import CORRELATION_HEADER
 from papaia_kit.ui.edge import csp_style_source, fill_edge_page
 from papaia_kit.ui.messages import no_access_texts
-from papaia_kit.ui.prefs import appearance_change, language_change, language_from_accept
+from papaia_kit.ui.prefs import (
+    appearance_change,
+    language_change,
+    language_from_accept,
+    sidebar_set_cookie,
+)
 from starlette.applications import Starlette
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection, Request
@@ -229,7 +234,6 @@ _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _DOMAIN = re.compile(rf"(?=.{{1,253}}$){_LABEL}(?:\.{_LABEL})*")
 INSTALLATION_MAX = 60
 DEFAULT_INSTALLATION = "papaia"
-SIDEBAR_MAX_AGE_S = 365 * 24 * 3600
 NAME_MAX = 200
 FORM_MAX_BYTES = 16 * 1024
 HTTP_TIMEOUT_S = 10.0
@@ -960,6 +964,9 @@ class Console:
                 "user": session.user,
                 "roles": list(session.roles),
                 "csrf": session.csrf,
+                # Whom to ask for what only the administration sets up, as a
+                # locked template (#66 study); null when none is configured.
+                "contact": self.config.contact or None,
             },
             headers={"cache-control": "no-store"},
         )
@@ -1325,15 +1332,14 @@ class Console:
         if set_cookie:
             answer.headers.append("set-cookie", set_cookie)
         if name == "sidebar":
-            answer.set_cookie(
-                console_shell.SIDEBAR_COOKIE,
-                value,
-                max_age=SIDEBAR_MAX_AGE_S,
-                path="/",
-                secure=True,
-                httponly=True,
-                samesite="lax",
-            )
+            # The sidebar keeps its state across the modules of the platform: the
+            # cookie goes to the domain of pk_ui, and a host-only one of an
+            # earlier release goes first, so it cannot shadow it (kit 0.4).
+            domain = None if self.prefs is None else self.prefs.domain
+            if domain is not None:
+                gone = f"{console_shell.SIDEBAR_COOKIE}=; Path=/; Max-Age=0"
+                answer.headers.append("set-cookie", gone)
+            answer.headers.append("set-cookie", sidebar_set_cookie(value, domain=domain))
         # The line names no value; prefs records the field name (ADR 0148, ADR 0178).
         log.info("console frame setting changed: %s", name)
         return answer

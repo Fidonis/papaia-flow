@@ -52,7 +52,7 @@ services:
   # or without TLS for test_sql.py; flow_tls (database flow_tls) only over TLS
   # for test_sql_tls.py (pg_hba.conf).
   provider-db:
-    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    image: postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-

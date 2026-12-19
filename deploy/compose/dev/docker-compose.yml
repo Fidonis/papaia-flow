@@ -171,6 +171,8 @@ services:
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_MODEL_TOOLS_WRITE: ${FLOW_DEV_MODEL_TOOLS_WRITE:-on}
+      FLOW_EVALUATION_GATE: ${FLOW_DEV_EVALUATION_GATE:-off}
       # Dev only: test-set runs answered by the llm stand-in count for the
       # release gate (ADR 0083). Never set in an installation.
       FLOW_LLM_ACCEPT_STANDIN: "1"
@@ -238,6 +240,8 @@ services:
       FLOW_NOTIFY_WEBHOOK_MAX_CLASS: internal
       # The channel of the assistant for the reply into the conversation (ADR 0150).
       FLOW_NOTIFY_CONVERSATION_CHANNEL: ${FLOW_DEV_NOTIFY_CONVERSATION_CHANNEL:-}
+      # The channel of papaia-work for replies into its conversations (ADR 0193).
+      FLOW_NOTIFY_WORK_CHANNEL: ${FLOW_DEV_NOTIFY_WORK_CHANNEL:-}
       # The worker pools that may claim deliveries (ADR 0113); a delivery
       # carries an address and a reference to the secret of the channel.
       FLOW_NOTIFY_WORKER_POOLS: default
@@ -334,6 +338,8 @@ services:
       # of keycloak/idp-setup.toml, FL-16).
       FLOW_DECISION_CLIENTS: flow-dev-cli
       FLOW_ENVIRONMENT: /etc/flow/environment.json
+      FLOW_MODEL_TOOLS_WRITE: ${FLOW_DEV_MODEL_TOOLS_WRITE:-on}
+      FLOW_EVALUATION_GATE: ${FLOW_DEV_EVALUATION_GATE:-off}
       # Dev only: the llm stand-in of the worker counts as a model gateway, so
       # the check lets a language-model step pass (FLO-24). Never set in an
       # installation.
@@ -897,7 +903,7 @@ services:
   # `docker compose exec flow-prometheus promtool query instant http://127.0.0.1:9090 up`.
   flow-prometheus:
     profiles: [flow]
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     restart: unless-stopped
     user: "10001:10001"
     read_only: true

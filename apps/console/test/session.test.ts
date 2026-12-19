@@ -7,8 +7,9 @@ function answer(status: number, body: unknown): Response {
 
 describe("readSession", () => {
   it("names the signed-in person", async () => {
-    const fetcher = vi.fn(async () => answer(200, { name: "Anna Albrecht", roles: ["flow-member", 7], csrf: "c-1" }));
-    expect(await readSession(fetcher)).toEqual({ kind: "signed-in", name: "Anna Albrecht", roles: ["flow-member"], csrf: "c-1" });
+    const fetcher = vi.fn(async () => answer(200, { name: "Anna Albrecht", roles: ["flow-member", 7], csrf: "c-1", contact: "IT-Service" }));
+    // The contact says whom to ask to unlock a template (#66 study).
+    expect(await readSession(fetcher)).toEqual({ kind: "signed-in", name: "Anna Albrecht", roles: ["flow-member"], csrf: "c-1", contact: "IT-Service" });
     expect(fetcher).toHaveBeenCalledWith("/auth/session", expect.objectContaining({ credentials: "same-origin" }));
   });
 

@@ -23,6 +23,8 @@ export interface Item {
   readonly last_run: LastRun | null;
   readonly owner: string;
   readonly folder: string;
+  /** The tags of the workflow: the labels of its definition (#63). */
+  readonly tags?: readonly string[];
   /** flow-api: whether the caller may submit the draft for review now (FLOW-092). */
   readonly may_submit?: boolean;
   /** flow-api: why not, one code of the closed list of submitApi.REASONS. */
@@ -39,6 +41,7 @@ export interface Filter {
   readonly status: Status | "";
   readonly trigger: string;
   readonly folder: string;
+  readonly tag?: string;
 }
 
 export interface ShareRequest {
@@ -76,7 +79,7 @@ export function withoutCheckFolder(listing: Listing): Listing {
 export function query(filter: Filter): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(filter)) {
-    if (value !== "") {
+    if (typeof value === "string" && value !== "") {
       params.set(name, value);
     }
   }
@@ -102,6 +105,41 @@ export async function readLibrary(filter: Filter, fetcher: Fetch = fetch): Promi
   } catch {
     return null;
   }
+}
+
+/** Runs of one workflow in the last 30 days and the share that failed (null below five runs). */
+export interface RunFigures {
+  readonly runs: number;
+  readonly failureRate: number | null;
+}
+
+/** The days the columns of the library count. */
+export const LIBRARY_DAYS = 30;
+
+/** Runs and failed share per workflow from `GET /figures` (#66 study);
+ * empty when flow-api gives none, as for a person without the right. */
+export async function readLibraryFigures(fetcher: Fetch = fetch): Promise<ReadonlyMap<string, RunFigures>> {
+  const found = new Map<string, RunFigures>();
+  try {
+    const answer = await fetcher(`${API}/figures?days=${LIBRARY_DAYS}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (answer.status !== 200) {
+      return found;
+    }
+    const body = (await answer.json()) as { each?: unknown };
+    for (const raw of Array.isArray(body.each) ? body.each : []) {
+      const row = raw as { workflow?: unknown; runs?: unknown; failure_rate?: unknown };
+      if (typeof row.workflow === "string" && typeof row.runs === "number" && Number.isInteger(row.runs) && row.runs >= 0) {
+        const rate = typeof row.failure_rate === "number" && row.failure_rate >= 0 && row.failure_rate <= 1 ? row.failure_rate : null;
+        found.set(row.workflow, { runs: row.runs, failureRate: rate });
+      }
+    }
+  } catch {
+    return new Map();
+  }
+  return found;
 }
 
 function key(): string {

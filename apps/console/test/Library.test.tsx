@@ -1,4 +1,4 @@
-import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, waitFor, within, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { Library } from "../src/Library";
@@ -36,6 +36,39 @@ const WITH_CHECK: Listing = {
 function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
+
+describe("sorting and the run columns (study, 10 of 100)", () => {
+  const two: Listing = {
+    workflows: [
+      { ...LISTING.workflows[0]!, workflow: "a", title: "Beta", owner: "Zoe" },
+      { ...LISTING.workflows[0]!, workflow: "b", title: "alpha", owner: "Anna" },
+      { ...LISTING.workflows[0]!, workflow: "c", title: "Gamma", owner: "Mia" },
+    ],
+    folders: [],
+  };
+  const figures = new Map([
+    ["a", { runs: 12, failureRate: 0.25 }],
+    ["b", { runs: 40, failureRate: null }],
+  ]);
+
+  it("sorts by a header, again the other way, and keeps rows without a value last", async () => {
+    render(<Library lang="de" csrf="c" read={async () => two} figuresOf={async () => figures} />);
+    await screen.findByText("Beta");
+    const titles = () => screen.getAllByRole("link", { name: /bearbeiten$/ }).map((a) => a.textContent);
+    await waitFor(() => expect(screen.getAllByRole("cell", { name: "12" })).toHaveLength(1));
+    expect(screen.getByRole("cell", { name: "25 %" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Nach Titel sortieren" }));
+    expect(titles()).toEqual(["alpha", "Beta", "Gamma"]);
+    expect(screen.getByRole("button", { name: "Nach Titel sortieren" }).closest("th")?.getAttribute("aria-sort")).toBe("ascending");
+    fireEvent.click(screen.getByRole("button", { name: "Nach Titel sortieren" }));
+    expect(titles()).toEqual(["Gamma", "Beta", "alpha"]);
+    // A number sorts the largest first; a workflow without runs comes last.
+    fireEvent.click(screen.getByRole("button", { name: "Nach Läufe (30 Tage) sortieren" }));
+    expect(titles()).toEqual(["alpha", "Beta", "Gamma"]);
+    fireEvent.click(screen.getByRole("button", { name: "Nach Fehlerquote sortieren" }));
+    expect(titles()).toEqual(["Beta", "alpha", "Gamma"]);
+  });
+});
 
 describe("library client", () => {
   it("leaves empty filters out of the query", () => {
@@ -93,8 +126,9 @@ describe("Library", () => {
     const read = vi.fn(async () => LISTING);
     render(<Library lang="de" csrf="c" read={read} />);
     expect(await screen.findByText("Auftrag X")).toBeTruthy();
-    for (const column of ["Titel", "Status", "Auslöser", "Letzter Lauf", "Eigentümerin", "Ordner"]) {
-      expect(screen.getByRole("columnheader", { name: column })).toBeTruthy();
+    // Each header sorts by its column, as the kit's table pattern does (#66 study).
+    for (const column of ["Titel", "Status", "Auslöser", "Letzter Lauf", "Eigentümerin", "Ordner", "Läufe (30 Tage)", "Fehlerquote"]) {
+      expect(screen.getByRole("button", { name: `Nach ${column} sortieren` }).closest("th")?.textContent).toBe(column);
     }
     expect(screen.getByRole("cell", { name: "Aktiv" })).toBeTruthy();
     await act(async () => {
@@ -198,5 +232,82 @@ describe("App", () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+describe("tags and kept workflows (#63)", () => {
+  const TAGGED: Listing = {
+    workflows: [
+      { ...LISTING.workflows[0]!, workflow: "a", title: "Auftrag A", tags: ["Finanzen"] },
+      { ...LISTING.workflows[0]!, workflow: "b", title: "Auftrag B", tags: [] },
+    ],
+    folders: ["/a"],
+  };
+  afterEach(() => window.localStorage.clear());
+
+  it("filters by a tag of a workflow and clears the filter again", async () => {
+    const read = vi.fn(async () => TAGGED);
+    render(<Library lang="de" csrf="c" read={read} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Abläufe mit Schlagwort Finanzen zeigen" }))[0]!);
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ tag: "Finanzen" })));
+    expect(query({ q: "", status: "", trigger: "", folder: "", tag: "Finanzen" })).toBe("?tag=Finanzen");
+    fireEvent.click(screen.getByRole("button", { name: "Schlagwort-Filter aufheben" }));
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ tag: "" })));
+  });
+
+  it("keeps a workflow in this browser, lists it first and shows only kept ones on request", async () => {
+    render(<Library lang="de" csrf="c" read={async () => TAGGED} />);
+    const keep = (await screen.findAllByRole("button", { name: "Auftrag B merken" }))[0]!;
+    fireEvent.click(keep);
+    expect(keep.getAttribute("aria-pressed")).toBe("true");
+    expect(JSON.parse(window.localStorage.getItem("flow-favourites") ?? "[]")).toEqual(["b"]);
+    const titles = () => screen.getAllByRole("link").map((l) => l.textContent);
+    expect(titles()[0]).toBe("Auftrag B");
+    fireEvent.click(screen.getByLabelText("Nur gemerkte"));
+    expect(titles()).toEqual(["Auftrag B"]);
+  });
+});
+
+describe("bundles in the library (#63)", () => {
+  it("downloads the signed bundle of a workflow from its menu", async () => {
+    const take = vi.fn(async () => new Blob(["{}"]));
+    const keep = vi.fn();
+    render(<Library lang="de" csrf="c" read={async () => LISTING} bundles={{ take, bring: vi.fn(), keep }} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Als Paket herunterladen" }))[0]!);
+    await waitFor(() => expect(keep).toHaveBeenCalledWith("x", expect.any(Blob)));
+    expect(take).toHaveBeenCalledWith("x");
+  });
+
+  it("keeps an active workflow as a template and says why it was refused (ADR 0189)", async () => {
+    const keepTemplate = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, code: "FLOW-BUNDLE-PERSONS", problem: "" })
+      .mockResolvedValueOnce({ ok: true, code: "", problem: "" });
+    render(<Library lang="de" csrf="c" read={async () => LISTING} keepTemplate={keepTemplate} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Als Vorlage speichern" }))[0]!);
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Beschreibung (optional)"), { target: { value: "Für alle" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Als Vorlage speichern" }));
+    expect(await dialog.findByText(/nennt Personen direkt/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Als Vorlage speichern" }));
+    expect(await screen.findByText(/Die Vorlage ist gespeichert/)).toBeTruthy();
+    expect(keepTemplate).toHaveBeenLastCalledWith("x", { title: LISTING.workflows[0]!.title, description: "Für alle" }, "c", "de");
+  });
+
+  it("imports a bundle file as drafts and names an unknown signer in plain words", async () => {
+    const bring = vi
+      .fn()
+      .mockResolvedValueOnce({ kind: "refused", code: "FLOW-BUNDLE-UNKNOWN-SIGNER" })
+      .mockResolvedValueOnce({ kind: "ok", workflow: "x", version: "1.0", ready: false, drafts: ["x-copy"], untrusted: false });
+    render(<Library lang="de" csrf="c" read={async () => LISTING} bundles={{ take: vi.fn(), bring, keep: vi.fn() }} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Paket importieren" }));
+    const file = new File(['{"format": 2}'], "x.bundle.json", { type: "application/json" });
+    fireEvent.change(screen.getByLabelText("Paketdatei"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Importieren" }));
+    expect(await screen.findByText(/nicht von einer vertrauten Stelle signiert/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Importieren" }));
+    expect(await screen.findByText(/Es fehlt noch etwas/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "x-copy" }).getAttribute("href")).toBe("/workflows/x-copy/edit");
+    expect(bring).toHaveBeenLastCalledWith('{"format": 2}', "c");
   });
 });

@@ -18,14 +18,14 @@ spec:
   concurrency: {key: "${string(trigger.data.document_id)}", max: 1, on_conflict: queue}
   triggers:
     - id: archived
-      type: paperless/document_added@1
+      type: paperless_documents/document_added@1
       connection: document-archive
       when: "${trigger.data.document_type == 'purchase-order'}"
   steps:
     - id: text
-      type: paperless/get_content@1
+      type: paperless_documents/get_document_content@1
       connection: document-archive
-      input: {document_id: "${trigger.data.document_id}"}
+      input: {id: "${trigger.data.document_id}"}
     - id: extract
       type: llm@1
       model: "${env.default_model}"

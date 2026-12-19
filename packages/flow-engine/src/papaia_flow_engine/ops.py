@@ -86,6 +86,169 @@ async def run_facts(con: asyncpg.Connection) -> RunFacts:
     )
 
 
+@dataclass(frozen=True)
+class StateFigures:
+    """The runs of one workflow in one final or open state since a point in time."""
+
+    state: str
+    runs: int
+    # Seconds from creation to end of the ended runs; None while none ended.
+    median_s: float | None
+    p90_s: float | None
+
+
+async def workflow_figures(
+    con: asyncpg.Connection, workflow: str, since: dt.datetime
+) -> list[StateFigures]:
+    """Runs of ``workflow`` created since ``since`` by state, with the median
+    and the 90th percentile of the duration of the ended ones (#63). Counts
+    and durations only, never a person; the check folder stays out."""
+    rows = await con.fetch(
+        "SELECT state, count(*) AS n,"
+        " percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM finished_at"
+        "  - created_at)) FILTER (WHERE finished_at IS NOT NULL) AS p50,"
+        " percentile_cont(0.9) WITHIN GROUP (ORDER BY extract(epoch FROM finished_at"
+        "  - created_at)) FILTER (WHERE finished_at IS NOT NULL) AS p90"
+        " FROM flow_exec.runs WHERE workflow = $1 AND created_at >= $2"
+        " AND NOT (folder = 'pruefordner' OR folder LIKE 'pruefordner/%')"
+        " GROUP BY state ORDER BY state",
+        workflow,
+        since,
+    )
+    return [
+        StateFigures(
+            str(r["state"]),
+            int(r["n"]),
+            None if r["p50"] is None else max(0.0, float(r["p50"])),
+            None if r["p90"] is None else max(0.0, float(r["p90"])),
+        )
+        for r in rows
+    ]
+
+
+@dataclass(frozen=True)
+class StepFigures:
+    """The ended steps of one id of a workflow since a point in time (#66)."""
+
+    step: str
+    type: str | None
+    runs: int
+    # Seconds from the first claim of the step to its end.
+    median_s: float | None
+    p90_s: float | None
+
+
+@dataclass(frozen=True)
+class DigestFigures:
+    """The runs of one deployment of a workflow in one state (#66)."""
+
+    digest: str
+    state: str
+    runs: int
+    median_s: float | None
+
+
+@dataclass(frozen=True)
+class WeekFigures:
+    """The runs of a workflow created in one week, by state (#66)."""
+
+    week: dt.date
+    state: str
+    runs: int
+
+
+# The figures below leave out the check folder ("pruefordner") and what lies
+# under it, as the totals do; the condition is written into each query.
+
+
+async def step_figures(
+    con: asyncpg.Connection, workflow: str, since: dt.datetime
+) -> list[StepFigures]:
+    """The ended steps of the runs of ``workflow`` created since ``since``,
+    by the step's id in the plan (not its index, which moves between
+    versions): how often and how long, from its first claim to its end. A
+    step that waits for a person, as an approval, counts its wait (#66)."""
+    rows = await con.fetch(
+        "SELECT r.steps -> s.idx ->> 'id' AS step, min(r.steps -> s.idx ->> 'type') AS type,"
+        " count(*) AS n,"
+        " percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM s.finished_at"
+        "  - s.started_at)) AS p50,"
+        " percentile_cont(0.9) WITHIN GROUP (ORDER BY extract(epoch FROM s.finished_at"
+        "  - s.started_at)) AS p90"
+        " FROM flow_exec.step_states s JOIN flow_exec.runs r USING (run_id)"
+        " WHERE r.workflow = $1 AND r.created_at >= $2"
+        " AND s.started_at IS NOT NULL AND s.finished_at IS NOT NULL"
+        " AND NOT (r.folder = 'pruefordner' OR r.folder LIKE 'pruefordner/%')"
+        " GROUP BY 1 ORDER BY 1",
+        workflow,
+        since,
+    )
+    return [
+        StepFigures(
+            str(r["step"]),
+            None if r["type"] is None else str(r["type"]),
+            int(r["n"]),
+            None if r["p50"] is None else max(0.0, float(r["p50"])),
+            None if r["p90"] is None else max(0.0, float(r["p90"])),
+        )
+        for r in rows
+        if r["step"] is not None
+    ]
+
+
+async def digest_figures(
+    con: asyncpg.Connection, workflow: str, since: dt.datetime
+) -> list[DigestFigures]:
+    """The runs of ``workflow`` created since ``since`` by the deployment
+    they ran and their state, with the median duration of the ended (#66)."""
+    rows = await con.fetch(
+        "SELECT r.deployment_digest AS digest, r.state, count(*) AS n,"
+        " percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.finished_at"
+        "  - r.created_at)) FILTER (WHERE r.finished_at IS NOT NULL) AS p50"
+        " FROM flow_exec.runs r WHERE r.workflow = $1 AND r.created_at >= $2"
+        " AND NOT (r.folder = 'pruefordner' OR r.folder LIKE 'pruefordner/%')"
+        " GROUP BY 1, 2 ORDER BY 1, 2",
+        workflow,
+        since,
+    )
+    return [
+        DigestFigures(
+            str(r["digest"]),
+            str(r["state"]),
+            int(r["n"]),
+            None if r["p50"] is None else max(0.0, float(r["p50"])),
+        )
+        for r in rows
+    ]
+
+
+async def week_figures(
+    con: asyncpg.Connection, workflow: str, since: dt.datetime
+) -> list[WeekFigures]:
+    """The runs of ``workflow`` created since ``since`` by the week (Monday,
+    in UTC) they were created in and their state (#66)."""
+    rows = await con.fetch(
+        "SELECT (date_trunc('week', r.created_at AT TIME ZONE 'UTC'))::date AS week,"
+        " r.state, count(*) AS n FROM flow_exec.runs r"
+        " WHERE r.workflow = $1 AND r.created_at >= $2"
+        " AND NOT (r.folder = 'pruefordner' OR r.folder LIKE 'pruefordner/%')"
+        " GROUP BY 1, 2 ORDER BY 1, 2",
+        workflow,
+        since,
+    )
+    return [WeekFigures(r["week"], str(r["state"]), int(r["n"])) for r in rows]
+
+
+async def check_runs_among(con: asyncpg.Connection, run_ids: list[int]) -> set[int]:
+    """The runs of ``run_ids`` in the check folder, which no figure counts."""
+    rows = await con.fetch(
+        "SELECT run_id FROM flow_exec.runs r WHERE r.run_id = ANY($1::bigint[])"
+        " AND (r.folder = 'pruefordner' OR r.folder LIKE 'pruefordner/%')",
+        run_ids,
+    )
+    return {int(r["run_id"]) for r in rows}
+
+
 async def latest_finished(con: asyncpg.Connection) -> dt.datetime:
     found: dt.datetime = await con.fetchval(
         "SELECT coalesce(max(finished_at), clock_timestamp()) FROM flow_exec.runs"

@@ -157,3 +157,11 @@ spec:
 def test_the_forms_module_serves_every_builtin_name() -> None:
     assert set(builtin_forms.TRIGGER_FORMS) == set(BUILTIN_TRIGGER_TYPES)
     assert set(builtin_forms.STEP_FORMS) == set(BUILTIN_STEP_TYPES)
+
+
+@pytest.mark.parametrize("name", BUILTIN_STEP_TYPES)
+def test_every_field_of_a_builtin_step_can_be_set_in_its_form(name: str) -> None:
+    """Expert settings: nothing the engine reads on a step stays out of reach."""
+    step = SCHEMA["$defs"][f"step.{name}"]
+    fields = set(builtin_forms.form_of("action", name)["properties"])
+    assert set(step["properties"]) - STRUCTURE - fields == set(), name

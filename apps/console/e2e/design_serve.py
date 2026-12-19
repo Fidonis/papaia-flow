@@ -221,7 +221,8 @@ RUN = {
     "workflow": "leave-request",
     "workflow_title": "Urlaubsantrag",
     "state": "failed",
-    "version": "3",
+    # The active version of the versions page below.
+    "version": "1.2",
     "started_at": "2026-11-20T08:00:00Z",
     "origin": {"trigger": "form", "module": None},
     "identity": {"kind": "service", "subject": "svc-flow-hr", "name": "svc-flow-hr"},
@@ -277,7 +278,13 @@ RUN = {
                         "title": "Kalender",
                     }
                 ],
-                "catch": [{"id": "personal-informieren", "type": "notify@1"}],
+                "catch": [
+                    {
+                        "id": "personal-informieren",
+                        "type": "notify@1",
+                        "title": "Personalabteilung informieren",
+                    }
+                ],
             },
         ],
     },
@@ -628,6 +635,39 @@ LOCK = {
 LIST_FIXTURE = Path(__file__).resolve().parents[1] / "test/fixtures/run-list.json"
 LISTED = json.loads(LIST_FIXTURE.read_text("utf-8"))
 RUNS: list[dict[str, Any]] = LISTED["runs"]
+
+
+def _listed_view(entry: dict[str, Any]) -> dict[str, Any]:
+    """The run view of a listed run other than 7, so every link of the list
+    opens a run: its header from the list entry, no steps of its own."""
+    held = entry["state"] == "paused"
+    return {
+        "run_id": entry["run_id"],
+        "workflow": entry["workflow"],
+        "workflow_title": entry.get("workflow_title"),
+        "state": entry["state"],
+        "held": held,
+        "wait_reason": entry.get("wait_reason"),
+        "version": entry.get("version"),
+        "started_at": entry["started_at"],
+        "origin": {"trigger": "manual", "module": "flow-console"},
+        "identity": entry.get("identity"),
+        "payload_view": "redacted",
+        "input": {},
+        "output": None,
+        "steps": [],
+        "problem": None,
+        "actions": ["cancel"] if not entry.get("finished") else [],
+        "tree": None,
+        "technical": False,
+    }
+
+
+LISTED_VIEWS: dict[str, Any] = {
+    f"/api/v1/runs/{entry['run_id']}": _listed_view(entry)
+    for entry in RUNS
+    if entry["run_id"] != RUN["run_id"]
+}
 # Versions of the leave request with a restored number waiting for its review,
 # one whose review rejected it (FLO-07-A3, ADR 0170) and the prefilled input
 # of its test run (FL-05).
@@ -678,6 +718,96 @@ VERSIONS = {
         },
     ],
 }
+# Figures of the leave request (#63) and of every workflow Dana may edit,
+# for the versions page and the overview: 30 days, one of them failed.
+FIGURES = {
+    "workflow": "leave-request",
+    "days": 30,
+    "runs": 46,
+    "succeeded": 41,
+    "failed": 3,
+    "open": 2,
+    "failure_rate": 0.065,
+    "median_seconds": 5400.0,
+    "p90_seconds": 86400.0,
+    "minutes_saved": 20,
+    "hours_saved": 13.7,
+    "enough": True,
+    "steps": [
+        {
+            "step": "antrag-pruefen",
+            "type": "llm/chat@1",
+            "runs": 46,
+            "median_seconds": 4.2,
+            "p90_seconds": 9.8,
+        },
+        {
+            "step": "freigabe",
+            "type": "approval@1",
+            "runs": 44,
+            "median_seconds": 5100.0,
+            "p90_seconds": 82000.0,
+        },
+        {
+            "step": "personal-informieren",
+            "type": "mail/send@1",
+            "runs": 41,
+            "median_seconds": 1.1,
+            "p90_seconds": 2.0,
+        },
+    ],
+    "versions": [
+        {
+            "version": "1.2",
+            "runs": 30,
+            "failed": 1,
+            "failure_rate": 0.033,
+            "median_seconds": 4800.0,
+        },
+        {
+            "version": "1.1",
+            "runs": 16,
+            "failed": 2,
+            "failure_rate": 0.125,
+            "median_seconds": 6900.0,
+        },
+    ],
+    "weeks": [
+        {"week": "2026-10-26", "runs": 9, "failed": 1, "failure_rate": 0.111},
+        {"week": "2026-11-02", "runs": 12, "failed": 1, "failure_rate": 0.083},
+        {"week": "2026-11-09", "runs": 14, "failed": 1, "failure_rate": 0.071},
+        {"week": "2026-11-16", "runs": 11, "failed": 0, "failure_rate": 0.0},
+    ],
+    "usage": {
+        "runs_with_calls": 46,
+        "tokens": 82800,
+        "cost": 1.38,
+        "tokens_per_run": 1800.0,
+        "cost_per_run": 0.03,
+    },
+}
+OVERALL = {
+    **{
+        k: v
+        for k, v in FIGURES.items()
+        if k not in ("workflow", "minutes_saved", "steps", "versions", "weeks", "usage")
+    },
+    "runs": 128,
+    "succeeded": 117,
+    "failed": 6,
+    "open": 5,
+    "failure_rate": 0.047,
+    "median_seconds": None,
+    "p90_seconds": None,
+    "hours_saved": 31.5,
+    "workflows": 4,
+    # The columns of the library (#66 study); a share only from five runs.
+    "each": [
+        {"workflow": "invoice-check", "runs": 3, "failure_rate": None},
+        {"workflow": "leave-request", "runs": 118, "failure_rate": 0.042},
+        {"workflow": "weekly-overview", "runs": 7, "failure_rate": 0.143},
+    ],
+}
 VERSION_1_0 = {
     "workflow": "leave-request",
     "version": "1.0",
@@ -712,6 +842,7 @@ CONNECTIONS = {
 }
 HALT = {"stopped": False, "by": None, "notice": None, "switches": ["folder:sales"]}
 AUDIT = {
+    "retention": {"evidence_years": 10, "evidence_plain_years": 0},
     "audit": [
         {
             "at": "2026-11-20T08:05:00Z",
@@ -740,9 +871,10 @@ AUDIT = {
             "run": 7,
             "result": "done",
             "version": "sha256:" + "4" * 64,
+            "version_number": "1.2",
             "reason": "form",
         },
-    ]
+    ],
 }
 MY_SETTINGS = {
     "groups": {
@@ -779,10 +911,13 @@ ROUTES: dict[str, Any] = {
     "/api/v1/runs": {"runs": RUNS, "next_before": None},
     "/api/v1/runs/7": RUN,
     "/api/v1/runs/7/details": RUN_DETAILS,
+    **LISTED_VIEWS,
     "/api/v1/approvals/1": APPROVAL,
     "/api/v1/workflows/leave-request/versions": VERSIONS,
     "/api/v1/workflows/leave-request/versions/1.0": VERSION_1_0,
     "/api/v1/workflows/leave-request/test-run/sample": SAMPLE,
+    "/api/v1/workflows/leave-request/figures": FIGURES,
+    "/api/v1/figures": OVERALL,
     "/api/v1/releases/12": RELEASE,
 }
 # The same routes with nothing in them; None answers 404 (no such run or approval).
@@ -808,7 +943,18 @@ EMPTY: dict[str, Any] = {
     "/api/v1/workflows/leave-request/versions": {"workflow": "leave-request", "versions": []},
     "/api/v1/workflows/leave-request/versions/1.0": None,
     "/api/v1/workflows/leave-request/test-run/sample": None,
+    "/api/v1/workflows/leave-request/figures": None,
+    "/api/v1/figures": {
+        **OVERALL,
+        **dict.fromkeys(("runs", "succeeded", "failed", "open", "workflows"), 0),
+        "failure_rate": None,
+        "hours_saved": None,
+        "enough": False,
+        "each": [],
+    },
     "/api/v1/releases/12": None,
+    # The other listed runs are not there either.
+    **dict.fromkeys(LISTED_VIEWS),
 }
 
 

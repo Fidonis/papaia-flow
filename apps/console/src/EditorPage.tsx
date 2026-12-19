@@ -7,7 +7,7 @@
 // palette offers what the catalogue lists for this person and counts the
 // rest; flow-api refuses a draft with a block the person may not use.
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { Alert, ErrorBlock, Loading, Message } from "./kit";
@@ -20,6 +20,8 @@ import { AccountChoice, slug } from "./Start";
 import { usableAccounts } from "./startApi";
 import { EditorSubmit } from "./EditorSubmit";
 import { submitApi, type SubmitApi } from "./submitApi";
+import { evaluateWith } from "./editor/livePreview";
+import { isReal } from "./trialHandoff";
 import { TestLauncher } from "./editor/TestLauncher";
 import type { TrialShown } from "./editor/TrialPanel";
 import { testRunResult, type TrialOutcome } from "./releaseApi";
@@ -309,7 +311,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         return;
       }
       if (outcome.result.kind === "ok") {
-        setShown({ trial: outcome.result.value, input: outcome.input, approval: outcome.approval });
+        setShown({ trial: outcome.result.value, input: outcome.input, approval: outcome.approval, real: isReal(workflow) });
       } else {
         setTrialRefused(true);
       }
@@ -322,6 +324,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   // The definition as the editor holds it, and the saves so far (a stored
   // version counts as one): the submission works on the stored draft.
   const current = useRef<Definition>(initial);
+  const evaluate = useMemo(() => evaluateWith(csrf), [csrf]);
   const [saves, setSaves] = useState(revision === "" ? 0 : 1);
   const stored = useRef(revision !== "");
   const [lockedBy, setLockedBy] = useState<string | null>(holder);
@@ -522,9 +525,10 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         saveState={<StatusLine lang={lang} status={status} active={workflows.some((w) => w.workflow === workflow && w.status === "active")} />}
         trial={shown}
         onCloseTrial={() => setShown(null)}
+        evaluate={evaluate}
         draftActions={
           <div className="flow-editor-actions">
-          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} />
+          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} definition={() => current.current} />
           <EditorSubmit
             lang={lang}
             csrf={csrf}

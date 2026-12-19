@@ -132,6 +132,23 @@ def _parsed(at: object) -> dt.datetime:
     return _EPOCH
 
 
+def numbered(rows: Sequence[dict[str, Any]], numbers: Mapping[str, str]) -> list[dict[str, Any]]:
+    """Each start with the number of the version it ran (``version_number``,
+    #66) where the digest and the start name one; the digest stays."""
+    out = []
+    for row in rows:
+        number = numbers.get(version_key(row)) if row.get("version") else None
+        out.append(row | {"version_number": number} if number else row)
+    return out
+
+
+def version_key(row: Mapping[str, Any]) -> str:
+    """The key of the version of a start in :meth:`Versions.of_runs`."""
+    at = row.get("at")
+    when = dt.datetime.fromisoformat(at) if isinstance(at, str) else None
+    return f"{row['version']}@{when.isoformat()}" if when is not None else str(row["version"])
+
+
 def named(rows: Sequence[dict[str, Any]], names: Mapping[str, str]) -> list[dict[str, Any]]:
     """Each row with the display name of its actor where the directory has
     one; a service or an unknown subject keeps the id only."""

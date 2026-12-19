@@ -13,21 +13,28 @@ gallery:
       When a document is added in the archive, a language model proposes tags
       and the office is notified.
   blocks:
-    paperless/document_added@1: {de: "Archiv: Dokument hinzugefügt", en: "Archive: document added"}
+    paperless_documents/document_added@1: {de: "Archiv: Dokument hinzugefügt", en: "Archive: document added"}
+    paperless_documents/get_document@1: {de: "Archiv: Dokument lesen", en: "Archive: read document"}
 spec:
   data_class: internal
   compliance: {ai_act: minimal}
   llm_budget: {run_tokens: 2000, period_tokens: 100000, period: day}
   triggers:
     - id: added
-      type: paperless/document_added@1
+      type: paperless_documents/document_added@1
   steps:
+    # The event names the document only (papaia-addons paperless, events):
+    # its title is read from the archive with the rights of the run.
+    - id: read
+      type: paperless_documents/get_document@1
+      title: Dokument lesen
+      input: {id: "${trigger.data.document_id}"}
     - id: tags
       type: llm@1
       title: Schlagworte vorschlagen
       model: "${env.default_model}"
       system: "Nenne bis zu fünf Schlagworte zum Titel, durch Komma getrennt."
-      input: {title: "${trigger.data.title}"}
+      input: {title: "${string(steps.read.output.title)}"}
       max_tokens: 100
     - id: tell
       type: notify@1

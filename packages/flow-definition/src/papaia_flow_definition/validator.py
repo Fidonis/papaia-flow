@@ -33,6 +33,7 @@ from papaia_flow_definition.schema import (
     BUILTIN_STEP_TYPES,
     BUILTIN_TRIGGER_TYPES,
     DATA_CLASSES,
+    MODEL_TYPES,
     PROVIDER_TYPE_PATTERN,
     SERVICE_ACCOUNT_PATTERN,
     WAITING_TYPES,
@@ -54,16 +55,16 @@ _NO_APPROVER = (
 SCHEDULE_NO_SA_TEXT = "Zeitgesteuerte Abläufe brauchen ein Dienstkonto"
 EVENT_NO_SA_TEXT = "Abläufe, die von selbst starten, laufen unter einem Dienstkonto"
 _SYNC_TYPES = frozenset(
-    {"mcp", "llm", "notify", "set", "transform", "validate"}
+    {"mcp", "llm", "notify", "set", "transform", "data", "validate"}
     | {"artifact.put", "artifact.get", "state.get", "state.set", "emit", "answer"}
 )
 _LOOP_TYPES = frozenset({"for", "batch"})
 # Steps whose output is computed from what they read: an answer of a model
 # stays one through them (PLT-60, ADR 0159).
-_DERIVING_TYPES = frozenset({"set", "transform", "validate", "artifact.get"})
+_DERIVING_TYPES = frozenset({"set", "transform", "data", "validate", "artifact.get"})
 # Steps whose output may be the answer of a model: a model step, and a
 # subflow, whose child definition the check does not read (ADR 0159).
-_ANSWER_TYPES = frozenset({"llm", "subflow"})
+_ANSWER_TYPES = MODEL_TYPES | {"subflow"}
 # Fields that name where a step acts or who acts on it. Their value never
 # comes from the answer of a model (PLT-60 (1)(2), LLM06). ``connection``,
 # ``channel``, ``event_type``, subflows and identities are literals by the
@@ -102,6 +103,7 @@ PERSON_WEBHOOK = "webhook@1"
 STARTED_BY = "trigger.started_by"
 # Expressions of the reply into the conversation (ADR 0150).
 REPLY_POINTER = "/spec/conversation/reply/"
+NOTES_POINTER = "/spec/notes/"
 # A pinned source of a dynamic MCP step: literal ``<server>/<tool>`` (C7).
 _PINNED = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+$")
 # Tools of the map a run must not call: feedback reaches the map offline (C4).
@@ -377,7 +379,10 @@ class _Checker:
     def _scope(self, pointer: str, reads: frozenset[str], by_id: dict[str, StepRef]) -> None:
         owner = self._owner(pointer)
         if pointer.startswith(REPLY_POINTER):
-            self._reply_scope(pointer, reads, by_id)
+            self._reply_scope(pointer, reads, by_id, "FLOW-CONVERSATION-REPLY-SCOPE", "the reply")
+            return
+        if pointer.startswith(NOTES_POINTER):
+            self._reply_scope(pointer, reads, by_id, "FLOW-NOTES-SCOPE", "a note")
             return
         for path in sorted(reads):
             root = path.split(".")[0].split("[")[0]
@@ -395,10 +400,16 @@ class _Checker:
             elif root == "settings":
                 self._setting(pointer, path, owner)
             elif root == "item" and not (
-                owner and any(_base(a.type) in _LOOP_TYPES for a in owner.ancestors)
+                owner
+                and (
+                    any(_base(a.type) in _LOOP_TYPES for a in owner.ancestors)
+                    or _per_element(owner, pointer)
+                )
             ):
                 self.add(
-                    "FLOW-EXPR-ITEM-OUTSIDE", pointer, "'item' is only defined inside for and batch"
+                    "FLOW-EXPR-ITEM-OUTSIDE",
+                    pointer,
+                    "'item' is only defined inside for and batch and in the operations of data",
                 )
             elif root == "input" and not (
                 owner
@@ -409,21 +420,24 @@ class _Checker:
                     "FLOW-EXPR-INPUT-OUTSIDE", pointer, "'input' is only defined in validate rules"
                 )
 
-    def _reply_scope(self, pointer: str, reads: frozenset[str], by_id: dict[str, StepRef]) -> None:
-        """The reply into the conversation (ADR 0150) is planned after the
-        last step: it reads outputs of steps of the definition and the start
-        event, nothing else."""
+    def _reply_scope(
+        self,
+        pointer: str,
+        reads: frozenset[str],
+        by_id: dict[str, StepRef],
+        code: str,
+        what: str,
+    ) -> None:
+        """The reply into the conversation (ADR 0150) and the notes of a run
+        (ADR 0187) are rendered after the last step: they read outputs of
+        steps of the definition and the start event, nothing else."""
         for path in sorted(reads):
             root = path.split(".")[0].split("[")[0]
             if root == "trigger":
                 continue
             target = path.split(".")[1].split("[")[0] if "." in path else ""
             if root != "steps" or not target:
-                self.add(
-                    "FLOW-CONVERSATION-REPLY-SCOPE",
-                    pointer,
-                    "the reply reads steps.<id>.output and the trigger only",
-                )
+                self.add(code, pointer, f"{what} reads steps.<id>.output and the trigger only")
             elif target not in by_id:
                 self.add("FLOW-EXPR-UNKNOWN-STEP", pointer, f"no step with id {target!r}")
 
@@ -943,7 +957,7 @@ class _Checker:
         do make their step model-dependent (ADR 0159, FLO-45-A9).
 
         A value derives from a model answer when its expression reads the
-        output of an ``llm`` step, of a ``set``, ``transform`` or ``validate``
+        output of an ``llm`` step, of a ``set``, ``transform``, ``data`` or ``validate``
         step that read one, ``item`` of a loop over such a value, or a
         ``state.get`` or ``artifact.get`` of what such a value wrote.
 
@@ -1123,3 +1137,12 @@ def validate_text(text: str, settings: ValidatorSettings | None = None) -> Valid
         sections=sections(doc.data) if not checker.issues else [],
         model_dependent=model_dependent,
     )
+
+
+def _per_element(owner: StepRef, pointer: str) -> bool:
+    """Whether ``pointer`` is an expression a ``data`` step evaluates per
+    element (ADR 0186): any field of an operation but ``with``."""
+    if _base(owner.type) != "data" or not pointer.startswith(f"{owner.pointer}/ops/"):
+        return False
+    parts = pointer[len(owner.pointer) + len("/ops/") :].split("/")
+    return len(parts) >= 2 and (len(parts) < 3 or parts[2] != "with")  # noqa: PLR2004
