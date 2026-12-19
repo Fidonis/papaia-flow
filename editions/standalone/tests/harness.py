@@ -404,6 +404,7 @@ HEALTHY = {
         ("flow-poller", ""),
         ("provider-files", ""),
         ("provider-schedule", ""),
+        ("provider-mail", ""),
         ("flow-egress", ""),
         ("flow-edge", "healthy"),
     )

@@ -25,7 +25,9 @@ RUNBOOKS = (ROOT / "docs" / "operations" / "runbooks.md").read_text()
 RUNBOOK_URL = "https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#"
 SCRAPED = {"flow-control", "flow-api", "flow-ingress", "flow-worker", "flow-poller"}
 # Shipped provider hosts of the bundle, scraped on their one network (ADR 0098).
-PROVIDERS = {"provider-files", "provider-schedule"}
+PROVIDERS = {"provider-files", "provider-schedule", "provider-mail"}
+# The dev stack's mail provider runs in its own profile and is not scraped.
+STACK_PROVIDERS = {"addon": PROVIDERS, "dev": PROVIDERS - {"provider-mail"}}
 IMAGE = "prom/prometheus:v3.17.0"
 COMPOSES = {
     "addon": yaml.safe_load((ADDON / "docker-compose.yml").read_text()),
@@ -141,15 +143,18 @@ def test_scrape_jobs_cover_every_process_with_a_token_of_its_own() -> None:
         tokens.add(token)
     assert len(tokens) == len(jobs)
     assert CONFIG["rule_files"] == ["/etc/flow-prometheus/flow-slo.rules.yml"]
-    for script in (
-        ADDON / "integration" / "papaia-flow" / "pki-init.sh",
-        ROOT / "deploy" / "compose" / "dev" / "flow" / "pki-init.sh",
+    for script, providers in (
+        (
+            ADDON / "integration" / "papaia-flow" / "pki-init.sh",
+            "provider-files provider-schedule provider-mail",
+        ),
+        (
+            ROOT / "deploy" / "compose" / "dev" / "flow" / "pki-init.sh",
+            "provider-files provider-schedule",
+        ),
     ):
         text = script.read_text()
-        assert (
-            "for dir in control api ingress worker poller provider-files provider-schedule; do"
-            in text
-        )
+        assert f"for dir in control api ingress worker poller {providers}; do" in text
         assert 'cp "$PKI/$dir/metrics.token" "$PKI/prometheus/metrics-$dir.token"' in text
 
 
@@ -179,7 +184,7 @@ def test_each_metrics_network_joins_one_process_and_prometheus(stack: str) -> No
     assert "--storage.tsdb.retention.time=15d" in prom["command"]
     assert "ports" not in prom
     metric_nets = {n for n in compose["networks"] if n.startswith("flow-m-")}
-    provider_nets = {f"flow-p-{p.removeprefix('provider-')}" for p in PROVIDERS}
+    provider_nets = {f"flow-p-{p.removeprefix('provider-')}" for p in STACK_PROVIDERS[stack]}
     assert _networks(prom) == metric_nets | provider_nets
     assert prom["labels"]["de.fidonis.flow.role"] == "metrics"
     for net in metric_nets:
@@ -187,7 +192,7 @@ def test_each_metrics_network_joins_one_process_and_prometheus(stack: str) -> No
         members = {name for name, svc in services.items() if net in _networks(svc)}
         (owner,) = members - {"flow-prometheus"}
         assert net == "flow-m-" + owner.removeprefix("flow-"), net
-    for name in SCRAPED | PROVIDERS:
+    for name in SCRAPED | STACK_PROVIDERS[stack]:
         env = services[name]["environment"]
         assert env["FLOW_METRICS_PORT"] == "9464", name
         assert env["FLOW_METRICS_TOKEN_FILE"] == "/run/flow/metrics.token", name
@@ -203,7 +208,7 @@ def test_providers_are_scraped_on_their_one_network(stack: str) -> None:
     for name, svc in services.items():
         if name.startswith("provider-"):
             assert not {n for n in _networks(svc) if n.startswith("flow-m-")}, name
-    for name in PROVIDERS:
+    for name in STACK_PROVIDERS[stack]:
         (net,) = _networks(services[name])
         assert net in _networks(services["flow-prometheus"]), name
 

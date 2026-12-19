@@ -319,7 +319,7 @@ services:
       FLOW_INGRESS_DB_PASSWORD: /run/flow/ingress-db.password
       FLOW_API_DB_PASSWORD: /run/flow/api-db.password
       FLOW_CALLBACK_BASE: https://flow-ingress:8443
-      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule
+      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule,mail=https://provider-mail:8443
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
@@ -731,7 +731,7 @@ services:
       - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-ingress:/etc/papaia-flow/tls:ro
       - *local-ca
     networks:
-      [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-http, flow-m-ingress, flow-link-in, flow-p-link]
+      [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-http, flow-p-mail, flow-m-ingress, flow-link-in, flow-p-link]
     healthcheck:
       test:
         - CMD
@@ -787,7 +787,7 @@ services:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: worker}}
       - *local-ca
       - *halt-dir
-    networks: [flow-workers, flow-p-files, flow-p-http, flow-m-worker, flow-p-link, flow-model]
+    networks: [flow-workers, flow-p-files, flow-p-http, flow-p-mail, flow-m-worker, flow-p-link, flow-model]
     deploy:
       resources: {limits: {memory: 1g}}
     labels:
@@ -816,7 +816,7 @@ services:
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: poller}}
       - *local-ca
-    networks: [flow-workers, flow-p-files, flow-m-poller]
+    networks: [flow-workers, flow-p-files, flow-p-mail, flow-m-poller]
     deploy:
       resources: {limits: {memory: 256m}}
     labels:
@@ -946,6 +946,47 @@ services:
   # whose internal target a second person approved, for example to the
   # assistant module. It has no leg of flow-egress and no proxy: outside the
   # installation it reaches nothing, and inside only the relay flow-notice-out.
+  # Mail (AR-51): the inbox trigger "received" (polled by flow-poller), send,
+  # move, attachment. SMTP and IMAP servers are reached through the CONNECT
+  # listener of flow-egress, which opens the hosts of the approved mail
+  # connections and asks the exit of the platform for each tunnel (ADR 0131);
+  # the password is redeemed at flow-ingress.
+  provider-mail:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      # /metrics for flow-prometheus on the provider's one network (ADR 0098).
+      FLOW_METRICS_PORT: "9464"
+      FLOW_METRICS_TOKEN_FILE: /run/flow/metrics.token
+      FLOW_PROVIDER: mail
+      FLOW_INSTANCE: mail-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-mail.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-mail.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.30.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-mail}}
+      - *local-ca
+    networks:
+      flow-p-mail: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.30.21"}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.provider: mail
+      de.fidonis.flow.trust: platform
+
   provider-http:
     <<: *hardened
     profiles: [flow-notice]
@@ -1074,6 +1115,7 @@ services:
     networks:
       flow-outside: {}
       flow-p-files: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.10"}
+      flow-p-mail: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.30.10"}
       flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.10"}
       flow-siem-out: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.50.10"}
     deploy:
@@ -1106,7 +1148,7 @@ services:
         target: /etc/flow-prometheus
         read_only: true
     networks:
-      [flow-m-control, flow-m-api, flow-m-ingress, flow-m-worker, flow-m-poller, flow-p-files, flow-p-schedule]
+      [flow-m-control, flow-m-api, flow-m-ingress, flow-m-worker, flow-m-poller, flow-p-files, flow-p-schedule, flow-p-mail]
     deploy:
       resources: {limits: {memory: 512m}}
     labels:
@@ -1330,6 +1372,14 @@ networks:
     ipam:
       config:
         - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.22.0/24
+  flow-p-mail:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.30.0/24
   flow-p-link:
     internal: true
     driver_opts:

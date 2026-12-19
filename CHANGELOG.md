@@ -12,6 +12,13 @@ file mirrors the published releases.
 
 ### Added
 
+- The standalone and add-on deliveries ship the mail provider
+  (`provider-mail`, network `flow-p-mail`, `<base>.30.0/24`): the inbox
+  trigger "received" (polled by flow-poller), send, move and attachment.
+  Without a forward (`via`, `imap_via`) the provider reaches the SMTP and
+  IMAP servers through the CONNECT listener of flow-egress, which opens
+  the hosts of the approved mail connections only (in the add-on through
+  the exit of the platform); the password is redeemed at flow-ingress.
 - The overview shows an author what their workflows brought in the last 30
   days: runs, how many succeeded, the share that failed and the time saved.
   `GET /figures` adds up the figures of every workflow the caller may edit in

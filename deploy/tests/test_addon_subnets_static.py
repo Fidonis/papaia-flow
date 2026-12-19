@@ -37,10 +37,12 @@ DEFAULT_LAYOUT = {
     "flow-p-schedule": "10.231.22.0/24",
     "flow-p-link": "10.231.60.0/24",
     "flow-p-http": "10.231.24.0/24",
+    "flow-p-mail": "10.231.30.0/24",
     "flow-siem-out": "10.231.50.0/24",
 }
 DEFAULT_EGRESS = {
     "flow-p-files": "10.231.21.10",
+    "flow-p-mail": "10.231.30.10",
     "flow-p-link": "10.231.60.10",
     "flow-siem-out": "10.231.50.10",
 }
@@ -130,7 +132,7 @@ def test_every_proxy_is_flow_egress_in_the_network_of_its_process(base: str) -> 
             nets = set(service.get("networks") or {})
             assert host in {egress_at[n] for n in nets if n in egress_at}, (name, key)
             assert host in listening, (name, key)
-    assert seen == 3  # provider-files, provider-link, flow-control
+    assert seen == 4  # provider-files, provider-mail, provider-link, flow-control
 
 
 @pytest.mark.parametrize("base", BASES)

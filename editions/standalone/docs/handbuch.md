@@ -965,6 +965,33 @@ Lehnt ein Anbieter einen Aufruf ab, zeigt die Seite des Laufs unter
 `secret_unredeemable`), und der Anbieter schreibt eine Warnzeile
 `call refused: action=… class=… reason=…` in sein Protokoll.
 
+### E-Mail-Postfach anbinden
+
+Der Auslöser „Mail eingegangen“ und die Bausteine „Mail senden“,
+„Mail verschieben“ und „Anhang holen“ laufen über den Dienst
+`provider-mail`. Er erreicht Mail- und IMAP-Server nur über `flow-egress`,
+und `flow-egress` öffnet nur die Server, die in einer genehmigten
+Verbindung stehen. Eine Verbindung für ein Postfach:
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `mail` |
+| Ziele (`hosts`) | SMTP- und IMAP-Server **mit Port**, etwa `mail.example.org:587` und `mail.example.org:993`; ohne Port gilt 443 |
+| `host`, `port`, `security` | SMTP-Server; `starttls` (Standard) oder `tls` |
+| `from` | Absenderadresse; ein Ablauf kann keine andere wählen |
+| `imap_host`, `imap_port`, `imap_security` | IMAP-Server; `tls` (Standard) oder `starttls` |
+| `username` | Anmeldename am Postfach |
+| Geheimnis `password` | Kennwort des Postfachs, nur über „Geheimnis setzen“ |
+
+Das Zertifikat des Servers muss von einer öffentlich anerkannten Stelle
+stammen; Verbindungen ohne TLS lehnt der Dienst ab.
+
+Der Auslöser fragt das Postfach regelmäßig ab. Mit `start: new` (Standard)
+zählen nur Mails, die nach der ersten erfolgreichen Abfrage eingehen; mit
+`unseen` oder `all` auch ungelesene oder alle vorhandenen. Unmittelbar nach
+der Genehmigung kann die erste Abfrage noch abgelehnt werden, bis
+`flow-egress` die neue Verbindung kennt; sie wird wiederholt.
+
 ### Modell-Gateway eintragen
 
 Ein Modell-Gateway ist eine Adresse mit der Schnittstelle „Chat
@@ -1227,6 +1254,6 @@ Meldungen erscheinen auf Deutsch; mit `FLOWCTL_LANG=en` auf Englisch.
 | `flow-db` | PostgreSQL für Flow und den Anmeldedienst | – |
 | `flow-control`, `flow-api`, `flow-ingress` | Steuerung, API, Ereigniseingang | – |
 | `flow-worker`, `flow-poller` | Ausführung der Schritte | – |
-| `provider-files`, `provider-schedule` | Dateien und Zeitpläne | – |
+| `provider-files`, `provider-schedule`, `provider-mail` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP) | – |
 | `flow-egress` | Ausgang mit Erlaubnisliste; bei Weg b der Weg zum Anbieter | – |
 | `flow-lifecycle` | nur bei `flowctl restore`: beendet die Vollmachten der Sicherung | – |

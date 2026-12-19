@@ -172,8 +172,12 @@ def test_role_networks_match_the_dev_stack() -> None:
         }
         # The dev stack answers llm steps with the stand-in; only the add-on
         # reaches the model gateway (FL-32), the core's prefs (FL-25) and its
-        # audit store (ADR 0132).
-        assert _networks(name) - {"flow-model", "flow-prefs", "flow-audit"} == want, name
+        # audit store (ADR 0132). Only the add-on's mail provider redeems the
+        # passwords of its connections at flow-ingress.
+        extra = {"flow-model", "flow-prefs", "flow-audit"}
+        if name == "flow-ingress":
+            extra.add("flow-p-mail")
+        assert _networks(name) - extra == want, name
 
 
 def test_compose_variables_are_documented() -> None:

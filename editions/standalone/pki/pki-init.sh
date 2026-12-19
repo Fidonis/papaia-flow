@@ -66,6 +66,7 @@ fi
 [ -f "$PKI/poller/worker-poller-p1.pem" ] || issue poller worker poller p1
 [ -f "$PKI/provider-files/provider-files.pem" ] || issue provider-files provider files
 [ -f "$PKI/provider-schedule/provider-schedule.pem" ] || issue provider-schedule provider schedule
+[ -f "$PKI/provider-mail/provider-mail.pem" ] || issue provider-mail provider mail
 [ -f "$PKI/api/server-flow-api.pem" ] || issue api server flow-api
 [ -f "$PKI/api/client-api.pem" ] || issue api client api
 # Client key of the console (ADR 0147): flow-api signs persons in as
@@ -111,11 +112,14 @@ cp "$CA/root-ca.pem" "$PKI/edge/root-ca.pem"
 mkdir -p "$PKI/ingress/secrets"
 random_secret "$PKI/ingress/secrets/schedule.secret"
 cp "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret"
+# The mail provider redeems the passwords of its connections at flow-ingress.
+random_secret "$PKI/ingress/secrets/mail.secret"
+cp "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
 
 flow-pki keys "$PKI/keys" >/dev/null
 
 # Each service sees only its own directory; CA certificates are public.
-for dir in control api ingress worker poller provider-files provider-schedule; do
+for dir in control api ingress worker poller provider-files provider-schedule provider-mail; do
     for role in provider worker service; do
         cp "$CA/$role-ca.pem" "$PKI/$dir/$role-ca.pem"
     done
@@ -210,13 +214,14 @@ elif [ -s /model-gateway/key ]; then
 fi
 
 chown -R 10001:10001 "$PKI/control" "$PKI/api" "$PKI/ingress" "$PKI/worker" "$PKI/poller" \
-    "$PKI/provider-files" "$PKI/provider-schedule"
+    "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-mail"
 find "$PKI/control/idp-identities" -name '*.pem' -exec chmod 0600 {} \;
 chmod 0600 "$PKI/api/flow-console.pem"
 chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context.pem" \
     "$PKI/control/idp-client.pem" "$PKI/control/governance.pem" "$PKI/control/export.pem" \
     "$PKI/control/ingress-db.password" "$PKI/control/api-db.password" \
-    "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret"
+    "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret" \
+    "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
 # The identity provider runs as uid 1000, the edge as uid 101.
 chown -R 1000:0 "$PKI/idp"
 chown -R 101:101 "$PKI/edge"
