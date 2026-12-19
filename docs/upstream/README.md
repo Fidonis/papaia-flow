@@ -28,6 +28,7 @@ target repository. All proposals in one file: [proposals.md](proposals.md).
 | [STUDIO-P04](studio-p04-one-deputy-record.md) | One deputy record for the suite, 90 days | `papaia-studio` @ `47ccf85` | draft, not filed | step 1 yes |
 | [SUITE-P03](suite-p03-data-subject-requests.md) | Data-subject requests across the suite: one intake, one module contract, one export envelope | `papaia-studio`, `papaia-manager` and modules | draft, not filed | no |
 | [SUITE-P04](suite-p04-model-catalogue-and-service-keys.md) | Model catalogue for modules and a gateway key per module | `papaia` @ `717dc5b`, `papaia-studio` @ `6156ed9` | draft, not filed | no |
+| [CORE-P09](core-p09-source-of-core-events.md) | The CloudEvents source of events a core profile sends to Flow | `papaia` @ `1ccc59a` | draft, not filed | no |
 
 ## Knowledge map
 
