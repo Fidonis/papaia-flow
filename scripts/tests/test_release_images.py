@@ -1379,11 +1379,11 @@ POSTGRES_NEW = frozenset(
     )
 )
 POSTGRES_FIXABLE = POSTGRES_MOVED | POSTGRES_NEW
-# The moved entries keep the term of the renewal of 2026-12-07 (a re-pin never
-# extends a term), countersigned on 2026-12-07.
-POSTGRES_ADDED = datetime.date(2026, 12, 7)
-POSTGRES_EXPIRES = datetime.date(2026, 12, 21)
-POSTGRES_COUNTERSIGNATURE = "signed 2026-12-07"
+# The moved entries run the term of their renewal of 2026-12-20 (a re-pin
+# never extends a term), countersigned on 2026-12-20.
+POSTGRES_ADDED = datetime.date(2026, 12, 20)
+POSTGRES_EXPIRES = datetime.date(2027, 1, 3)
+POSTGRES_COUNTERSIGNATURE = "signed 2026-12-20"
 POSTGRES_NEW_ADDED = datetime.date(2026, 12, 19)
 POSTGRES_NEW_EXPIRES = datetime.date(2027, 1, 2)
 # Packages of the earlier digest that the rebuild of 2026-12-19 fixed.

@@ -102,6 +102,11 @@ file mirrors the published releases.
   linux/amd64 and linux/arm64 images stay those of the earlier pin, and their
   scan of 2026-12-20 reports the same fixable findings of gosu. The 31 gosu
   entries move to the new digest with their terms.
+- Exceptions: the 26 gosu entries of postgres:18.7 of 2026-12-07 are renewed
+  as a new submission, added 2026-12-20 and ending 2027-01-03, countersigned
+  by the security officer on 2026-12-20: the upstream check of that day finds
+  every excepted tag at its pinned digest, and the scan of both platforms
+  reports the same findings with a fix and no rebuilt image.
 
 ## [0.1.0] - 2026-12-05
 
