@@ -96,6 +96,12 @@ file mirrors the published releases.
   25 findings of postgres, Prometheus, the edge and the link containers that no
   upstream build fixes yet are a new submission, added 2026-12-19, ending
   2027-01-02, waiting for the countersignature.
+- Images: the deliveries pin postgres:18.7 at the digest its tag names since
+  2026-12-19 (`sha256:5bf055c7...e579`): upstream rebuilt only the
+  linux/arm/v5, linux/arm/v7, linux/ppc64le and linux/s390x images, so the
+  linux/amd64 and linux/arm64 images stay those of the earlier pin, and their
+  scan of 2026-12-20 reports the same fixable findings of gosu. The 31 gosu
+  entries move to the new digest with their terms.
 
 ## [0.1.0] - 2026-12-05
 

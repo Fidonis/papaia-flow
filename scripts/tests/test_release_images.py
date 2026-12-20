@@ -1318,12 +1318,14 @@ def test_the_package_check_covers_both_platforms_and_runs_in_ci() -> None:
 
 # --- postgres re-pin, countersignature at the release, upstream check (FLOW-121)
 
-# postgres:18.7 as its tag names it now (resolved 2026-12-19): upstream
-# rebuilt the tag on 2026-12-19 with the zstd and OpenSSL fixes of Debian;
-# only the Go standard library of gosu still waits for a fix.
-POSTGRES = "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+# postgres:18.7 as its tag names it now (resolved 2026-12-20): upstream
+# rebuilt the tag on 2026-12-19 with the zstd and OpenSSL fixes of Debian and
+# rebuilt its linux/arm/v5, linux/arm/v7, linux/ppc64le and linux/s390x
+# images again later that day; linux/amd64 and linux/arm64 are unchanged.
+# Only the Go standard library of gosu still waits for a fix.
+POSTGRES = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
 # The earlier digest, split so that this file does not name it either.
-STALE_POSTGRES = "64c8b0" + "d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+STALE_POSTGRES = "d1c808" + "ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
 POSTGRES_FILES = (
     "deploy/papaia-addon/docker-compose.yml",
     "deploy/papaia-addon/.env.example",

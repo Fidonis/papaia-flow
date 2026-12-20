@@ -93,228 +93,238 @@
 # postgres, Prometheus, the edge and the link containers are a new submission,
 # added 2026-12-19, ending 2027-01-02, waiting for the countersignature.
 #
+# 2026-12-20: the workflow Upstream finds postgres:18.7 at
+# sha256:5bf055c7...: upstream rebuilt the linux/arm/v5, linux/arm/v7,
+# linux/ppc64le and linux/s390x images of the tag, while the linux/amd64 and
+# linux/arm64 images stay those of the earlier pin (the scan of that day
+# reports the same 31 fixable findings of gosu on both platforms). The
+# deliveries are re-pinned to the new digest; the gosu entries moved with
+# their terms and the entries of the earlier digest are deleted.
+#
 vulnerabilities:
   - id: CVE-2025-61726
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: &pg-gosu >-
       Go standard library inside the helper gosu 1.20.0 (Go 1.24.6) of
       postgres:18.7: Go ships the fixed releases; the tag is not rebuilt with a
-      new gosu: sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d is the current digest of the tag (checked 2026-12-19
-      by the scan of both platforms, linux/amd64 and linux/arm64, and the
-      registry's tag list). The entrypoint uses gosu once to change from root to
-      the postgres user; it opens no connection and parses no input from outside.
-      Entries of the earlier digest moved here with their terms on 2026-12-19;
-      the five findings new on that day wait for the countersignature. Re-pin and
-      delete the entry when upstream rebuilds gosu.
+      new gosu: sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+      is the current digest of the tag (checked 2026-12-20 by the scan of both
+      platforms, linux/amd64 and linux/arm64, and the registry's tag list). The
+      entrypoint uses gosu once to change from root to the postgres user; it
+      opens no connection and parses no input from outside. The rebuild of
+      2026-12-19 left the linux/amd64 and linux/arm64 images unchanged; the
+      entries moved here with their terms on 2026-12-20, and the five findings
+      new on 2026-12-19 wait for the countersignature. Re-pin and delete the
+      entry when upstream rebuilds gosu.
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2025-61729
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2025-68121
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-111943
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-25679
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-27145
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-32280
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-32281
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-32283
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-33811
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-33814
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-33818
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-39820
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-39821
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-39822
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-39836
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-42499
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-42504
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-56853
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-56858
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-56859
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-56860
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-56862
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-78667
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-78669
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-97031
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-07
     expires: 2026-12-21
     countersignature: signed 2026-12-07
   - id: CVE-2026-97044
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-19
     expires: 2027-01-02
     countersignature: pending
   - id: CVE-2026-97047
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-19
     expires: 2027-01-02
     countersignature: pending
   - id: CVE-2026-97048
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-19
     expires: 2027-01-02
     countersignature: pending
   - id: CVE-2026-97049
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-19
     expires: 2027-01-02
     countersignature: pending
   - id: CVE-2026-97053
-    image: "postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
     statement: *pg-gosu
     added: 2026-12-19
