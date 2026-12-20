@@ -111,6 +111,12 @@ file mirrors the published releases.
   by the security officer on 2026-12-20: the upstream check of that day finds
   every excepted tag at its pinned digest, and the scan of both platforms
   reports the same findings with a fix and no rebuilt image.
+- Exceptions: the 25 entries of 2026-12-19 (gosu of postgres, Prometheus,
+  busybox of the edge and of the link containers) are countersigned by the
+  security officer on 2026-12-20 with their statement and term (ending
+  2027-01-02): the upstream check of that day finds every excepted tag at its
+  pinned digest, and the scan of both platforms reports the same findings with
+  a fix and no other fixable finding. No entry is pending any more.
 
 ## [0.1.0] - 2026-12-05
 

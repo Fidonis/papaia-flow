@@ -1384,8 +1384,10 @@ POSTGRES_FIXABLE = POSTGRES_MOVED | POSTGRES_NEW
 POSTGRES_ADDED = datetime.date(2026, 12, 20)
 POSTGRES_EXPIRES = datetime.date(2027, 1, 3)
 POSTGRES_COUNTERSIGNATURE = "signed 2026-12-20"
+# The new submission of 2026-12-19 keeps its term, countersigned on 2026-12-20.
 POSTGRES_NEW_ADDED = datetime.date(2026, 12, 19)
 POSTGRES_NEW_EXPIRES = datetime.date(2027, 1, 2)
+POSTGRES_NEW_COUNTERSIGNATURE = "signed 2026-12-20"
 # Packages of the earlier digest that the rebuild of 2026-12-19 fixed.
 FIXED_PACKAGES = frozenset({"libssl3t64", "openssl", "openssl-provider-legacy", "libzstd1", "zstd"})
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
@@ -1434,7 +1436,7 @@ def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
         else:
             assert ri._as_date(entry["added"]) == POSTGRES_NEW_ADDED, where  # noqa: SLF001
             assert ri._as_date(entry["expires"]) == POSTGRES_NEW_EXPIRES, where  # noqa: SLF001
-            assert entry["countersignature"] == "pending", where
+            assert entry["countersignature"] == POSTGRES_NEW_COUNTERSIGNATURE, where
 
 
 def test_the_rebuilt_postgres_needs_no_entry_for_zstd_or_openssl() -> None:
