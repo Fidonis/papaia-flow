@@ -1254,6 +1254,6 @@ Meldungen erscheinen auf Deutsch; mit `FLOWCTL_LANG=en` auf Englisch.
 | `flow-db` | PostgreSQL für Flow und den Anmeldedienst | – |
 | `flow-control`, `flow-api`, `flow-ingress` | Steuerung, API, Ereigniseingang | – |
 | `flow-worker`, `flow-poller` | Ausführung der Schritte | – |
-| `provider-files`, `provider-schedule`, `provider-mail` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP) | – |
+| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen) | – |
 | `flow-egress` | Ausgang mit Erlaubnisliste; bei Weg b der Weg zum Anbieter | – |
 | `flow-lifecycle` | nur bei `flowctl restore`: beendet die Vollmachten der Sicherung | – |

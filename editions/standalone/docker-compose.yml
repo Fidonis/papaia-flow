@@ -59,7 +59,7 @@ x-idp: &idp
   # The way to an external issuer: the channel of flow-egress, which opens
   # the address of the issuer and nothing else. Empty with the bundled provider.
   HTTPS_PROXY: ${FLOW_ISSUER_PROXY-}
-  NO_PROXY: flow-control,flow-api,flow-ingress,flow-idp,flow-edge,provider-files,provider-mail,localhost,127.0.0.1
+  NO_PROXY: flow-control,flow-api,flow-ingress,flow-idp,flow-edge,provider-files,provider-mail,provider-docs,localhost,127.0.0.1
   # The check accounts of an external issuer (flowctl check-accounts): they
   # get the check grant only. Empty with the bundled provider, whose check
   # persons are the members of the realm group flow-check.
@@ -310,7 +310,7 @@ services:
       FLOW_INGRESS_DB_PASSWORD: /run/flow/ingress-db.password
       FLOW_API_DB_PASSWORD: /run/flow/api-db.password
       FLOW_CALLBACK_BASE: https://flow-ingress:8443
-      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule,mail=https://provider-mail:8443
+      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule,mail=https://provider-mail:8443,docs=https://provider-docs:8443
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
@@ -489,7 +489,7 @@ services:
       FLOW_LINK_PORT: "8446"
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
-    networks: [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-mail]
+    networks: [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-mail, flow-p-docs]
     healthcheck:
       test:
         - CMD
@@ -536,7 +536,7 @@ services:
       FLOW_LLM_GATEWAY_PROXY: ${FLOW_LLM_GATEWAY_PROXY-}
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: worker}}
-    networks: [flow-workers, flow-p-files, flow-p-mail, flow-model]
+    networks: [flow-workers, flow-p-files, flow-p-mail, flow-p-docs, flow-model]
     deploy:
       resources: {limits: {memory: 1g}}
     labels:
@@ -593,6 +593,37 @@ services:
     labels:
       <<: *labels
       de.fidonis.flow.provider: files
+      de.fidonis.flow.trust: platform
+
+  # Documents (AR-51): CSV read and write, XML, Excel and PDF text. Pure
+  # transformations without a connection and without a way out; input
+  # artifacts (a mail attachment) are fetched from flow-ingress (ADR 0096).
+  provider-docs:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: docs
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-docs.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-docs.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-docs}}
+    networks:
+      flow-p-docs: {ipv4_address: 10.231.26.21}
+    deploy:
+      resources: {limits: {memory: 512m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: docs
       de.fidonis.flow.trust: platform
 
   # Mail (AR-51): the inbox trigger "received" (polled by flow-poller), send,
@@ -921,6 +952,14 @@ networks:
         - subnet: 10.231.21.0/24
   flow-p-schedule:
     internal: true
+  flow-p-docs:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.26.0/24
   flow-p-mail:
     internal: true
     driver_opts:

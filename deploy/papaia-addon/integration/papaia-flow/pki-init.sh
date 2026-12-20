@@ -170,6 +170,15 @@ if [ ! -f "$PKI/ingress/secrets/mail.secret" ]; then
     od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/mail.secret"
 fi
 cp "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
+# The docs provider: its certificate and a signing secret of its own towards
+# flow-ingress, where it fetches input artifacts (ADR 0096).
+if [ ! -f "$PKI/provider-docs/provider-docs.pem" ]; then
+    issue provider-docs provider docs
+fi
+if [ ! -f "$PKI/ingress/secrets/docs.secret" ]; then
+    od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/docs.secret"
+fi
+cp "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret"
 # Pull poller (ADR 0038): worker certificate of pool "poller".
 if [ ! -f "$PKI/poller/worker-poller-p1.pem" ]; then
     issue poller worker poller p1
@@ -210,7 +219,7 @@ cp "$CA/revoked.txt" "$PKI/provider-link/revoked.txt"
 chown -R 10001:10001 "$PKI/provider-link"
 
 # Each service sees only its own directory; CA certificates are public.
-for dir in control api ingress worker poller provider-files provider-schedule provider-http provider-mail; do
+for dir in control api ingress worker poller provider-files provider-schedule provider-http provider-mail provider-docs; do
     for role in provider worker service; do
         cp "$CA/$role-ca.pem" "$PKI/$dir/$role-ca.pem"
     done
@@ -316,7 +325,7 @@ put_secret PAPAIA_FLOW_DB_PASSWORD "$PKI/db/password" 999:999
 chown 999:999 "$PKI/db"
 chmod 0500 "$PKI/db"
 chown -R 10001:10001 "$PKI/control" "$PKI/api" "$PKI/ingress" "$PKI/worker" "$PKI/poller" \
-    "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-http" "$PKI/provider-mail"
+    "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-http" "$PKI/provider-mail" "$PKI/provider-docs"
 find "$PKI/control/idp-identities" -name '*.pem' -exec chmod 0600 {} \;
 chmod 0600 "$PKI/api/flow-console.pem"
 find "$PKI/control/idp-notify" -name '*.pem' -exec chmod 0600 {} \;
@@ -324,12 +333,13 @@ chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context
     "$PKI/control/api-db.password" \
     "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret" \
     "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret" \
-    "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
+    "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret" \
+    "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret"
 # Scrape tokens of /metrics (ADR 0081, ADR 0098): one per process and
 # shipped provider host, created once; each holds its own, flow-prometheus
 # all of them.
 mkdir -p "$PKI/prometheus"
-for dir in control api ingress worker poller provider-files provider-schedule provider-mail; do
+for dir in control api ingress worker poller provider-files provider-schedule provider-mail provider-docs; do
     if [ ! -s "$PKI/$dir/metrics.token" ]; then
         od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/$dir/metrics.token"
     fi
