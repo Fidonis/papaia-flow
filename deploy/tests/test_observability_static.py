@@ -25,9 +25,10 @@ RUNBOOKS = (ROOT / "docs" / "operations" / "runbooks.md").read_text()
 RUNBOOK_URL = "https://github.com/Fidonis/papaia-flow/blob/main/docs/operations/runbooks.md#"
 SCRAPED = {"flow-control", "flow-api", "flow-ingress", "flow-worker", "flow-poller"}
 # Shipped provider hosts of the bundle, scraped on their one network (ADR 0098).
-PROVIDERS = {"provider-files", "provider-schedule", "provider-mail"}
-# The dev stack's mail provider runs in its own profile and is not scraped.
-STACK_PROVIDERS = {"addon": PROVIDERS, "dev": PROVIDERS - {"provider-mail"}}
+PROVIDERS = {"provider-files", "provider-schedule", "provider-mail", "provider-docs"}
+# The dev stack's mail and docs providers run in profiles of their own and
+# are not scraped.
+STACK_PROVIDERS = {"addon": PROVIDERS, "dev": PROVIDERS - {"provider-mail", "provider-docs"}}
 IMAGE = "prom/prometheus:v3.17.0"
 COMPOSES = {
     "addon": yaml.safe_load((ADDON / "docker-compose.yml").read_text()),
@@ -146,7 +147,7 @@ def test_scrape_jobs_cover_every_process_with_a_token_of_its_own() -> None:
     for script, providers in (
         (
             ADDON / "integration" / "papaia-flow" / "pki-init.sh",
-            "provider-files provider-schedule provider-mail",
+            "provider-files provider-schedule provider-mail provider-docs",
         ),
         (
             ROOT / "deploy" / "compose" / "dev" / "flow" / "pki-init.sh",

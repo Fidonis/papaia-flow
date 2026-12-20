@@ -38,6 +38,7 @@ DEFAULT_LAYOUT = {
     "flow-p-link": "10.231.60.0/24",
     "flow-p-http": "10.231.24.0/24",
     "flow-p-mail": "10.231.30.0/24",
+    "flow-p-docs": "10.231.26.0/24",
     "flow-siem-out": "10.231.50.0/24",
 }
 DEFAULT_EGRESS = {
