@@ -239,7 +239,9 @@ env_prompts:
   # each account. The names stay those of the first account.
   PAPAIA_FLOW_NOTIFY_OWNER:
     label: "Owner of Flow's service accounts (Keycloak user id)"
-    hint: "Person responsible for svc-flow-notify, which reads notification preferences, and svc-flow-events, the identity of runs started by webhooks, schedules and events"
+    hint: >-
+      Person responsible for svc-flow-notify, which reads notification preferences,
+      and svc-flow-events, the identity of runs started by webhooks, schedules and events
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
