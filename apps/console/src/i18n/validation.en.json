@@ -215,6 +215,11 @@
       "consequence": "submit_blocked",
       "todo": "Move the expression into the loop."
     },
+    "FLOW-EXPR-NOT-EXPRESSION": {
+      "what": "when, until or items is not one expression ${…}: the condition would never be true, the loop would have nothing to run over.",
+      "consequence": "submit_blocked",
+      "todo": "Write the whole value as ${…}, such as ${trigger.amount > 1000}."
+    },
     "FLOW-EXPR-OUTSIDE-SUBSET": {
       "what": "An expression uses a function outside the allowed subset.",
       "consequence": "submit_blocked",
@@ -549,6 +554,11 @@
       "what": "A checked pass hands rejected values to a person, but names nobody.",
       "consequence": "submit_blocked",
       "todo": "Add review.assignees (roles or persons), or use on_reject: fail."
+    },
+    "FLOW-WAIT-UNTIL-TIME": {
+      "what": "The fixed time to wait until is not an ISO 8601 time with its zone.",
+      "consequence": "submit_blocked",
+      "todo": "Give a time with its zone, such as 2027-01-04T08:00:00+01:00, or an expression ${…}."
     },
     "FLOW-YAML-ANCHOR": {
       "what": "Anchors and aliases are not allowed.",

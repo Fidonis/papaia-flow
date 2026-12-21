@@ -344,14 +344,19 @@ _LLM_BUDGET = _obj(
 # ADR 0077): persons by id, groups of the directory (full path or last
 # segment), roles of the installation (exact name). Three kinds: a role is
 # never a group of the same name and the reverse.
-_PRINCIPALS = _obj(
-    {
-        "persons": {"type": "array", "items": _str(), "minItems": 1},
-        "groups": {"type": "array", "items": _str(), "minItems": 1},
-        "roles": {"type": "array", "items": _str(), "minItems": 1},
-        "expression": _str(),
-    }
-)
+# At least one of them: an empty set would leave a task nobody may decide or
+# a message nobody receives.
+_PRINCIPALS = {
+    **_obj(
+        {
+            "persons": {"type": "array", "items": _str(), "minItems": 1},
+            "groups": {"type": "array", "items": _str(), "minItems": 1},
+            "roles": {"type": "array", "items": _str(), "minItems": 1},
+            "expression": _str(),
+        }
+    ),
+    "minProperties": 1,
+}
 # Escalation stages of an approval or a review (ADR 0077).
 _ESCALATION = {
     "type": "array",

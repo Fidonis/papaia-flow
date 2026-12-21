@@ -9,6 +9,7 @@ fallback of ADR 0011) → synchronous time limit (AR-49).
 
 from __future__ import annotations
 
+import datetime as dt
 import functools
 import json
 import re
@@ -159,6 +160,7 @@ _SCHEMA_CODES = {
     "maximum": "FLOW-SCHEMA-RANGE",
     "minItems": "FLOW-SCHEMA-RANGE",
     "maxItems": "FLOW-SCHEMA-RANGE",
+    "minProperties": "FLOW-SCHEMA-RANGE",
     "oneOf": "FLOW-SCHEMA-ONE-OF",
 }
 _QUOTED = re.compile(r"'([^']*)'")
@@ -888,6 +890,65 @@ class _Checker:
                     "end inside a batch would end a whole chunk; let the row fail instead",
                 )
 
+    # -- conditions and lists ----------------------------------------------------------
+    def whole_expressions(self) -> None:
+        """A condition (``when``, ``until`` of ``repeat@1``) holds only when its
+        expression gives ``true``, and a loop runs over the list its expression
+        gives (``items``). Text around or instead of ``${…}`` makes a string:
+        the condition is never true, the loop has nothing to run over. A fixed
+        ``until`` of ``wait@1`` is a point in time with its zone."""
+        fields: list[tuple[dict[str, Any], str, tuple[str, ...]]] = [
+            (t, p, ("when",)) for t, p in self.triggers
+        ]
+        for ref in self.steps:
+            kind = _base(ref.type)
+            names = ["when"]
+            if kind == "repeat":
+                names.append("until")
+            elif kind in _LOOP_TYPES:
+                names.append("items")
+            elif kind == "wait":
+                self._wait_until(ref)
+            fields.append((ref.step, ref.pointer, tuple(names)))
+            if kind == "switch" and isinstance(ref.step.get("cases"), list):
+                fields += [
+                    (case, f"{ref.pointer}/cases/{i}", ("when",))
+                    for i, case in enumerate(ref.step["cases"])
+                    if isinstance(case, dict)
+                ]
+        for node, pointer, keys in fields:
+            for name in keys:
+                text = node.get(name)
+                if isinstance(text, str) and not self._whole(text):
+                    self.add(
+                        "FLOW-EXPR-NOT-EXPRESSION",
+                        f"{pointer}/{name}",
+                        f"{name} is one expression ${{…}} and nothing else",
+                    )
+
+    def _wait_until(self, ref: StepRef) -> None:
+        text = ref.step.get("until")
+        if not isinstance(text, str) or self._interpolated(text):
+            return
+        try:
+            at = dt.datetime.fromisoformat(text)
+        except ValueError:
+            at = None
+        if at is None or at.tzinfo is None:
+            self.add(
+                "FLOW-WAIT-UNTIL-TIME",
+                f"{ref.pointer}/until",
+                "until is a point in time with its zone, such as 2027-01-04T08:00:00+01:00",
+            )
+
+    @staticmethod
+    def _whole(text: str) -> bool:
+        try:
+            segments = parse(text)
+        except InterpolationError:
+            return True  # reported by expressions_and_references
+        return len(segments) == 1 and segments[0].expr is not None
+
     # -- FA-07, AR-67 ------------------------------------------------------------------
     def decisions(self) -> None:
         """Somebody can decide every review, and an escalation that rejects
@@ -1169,6 +1230,7 @@ def validate_text(text: str, settings: ValidatorSettings | None = None) -> Valid
     checker.knowledge()
     checker.synchronous_timeouts()
     checker.batches()
+    checker.whole_expressions()
     checker.decisions()
     checker.signals()
     checker.answers()

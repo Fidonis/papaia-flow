@@ -169,6 +169,11 @@
   "cause": "'item' exists only inside for and batch.",
   "next": "Move the expression into the loop."
  },
+ "FLOW-EXPR-NOT-EXPRESSION": {
+  "text": "A condition or list is not an expression.",
+  "cause": "when, until and items count only as one expression ${…}; text before, after or instead of it makes a string: the condition is never true, the loop has nothing to run over.",
+  "next": "Write the whole value as ${…}, such as ${trigger.amount > 1000}."
+ },
  "FLOW-EXPR-OUTSIDE-SUBSET": {
   "text": "An expression uses a function outside the allowed subset.",
   "cause": "Flow allows a fixed CEL subset (AR-08).",
@@ -838,6 +843,11 @@
   "text": "A checked pass hands rejected values to a person, but names nobody.",
   "cause": "on_reject: approval opens a review task; without review.assignees nobody could decide it.",
   "next": "Add review.assignees (roles or persons), or use on_reject: fail."
+ },
+ "FLOW-WAIT-UNTIL-TIME": {
+  "text": "The time to wait until has no zone.",
+  "cause": "A fixed value of until is a point in time in ISO 8601 with its zone; without a zone or in another form the run cannot wait.",
+  "next": "Give a time with its zone, such as 2027-01-04T08:00:00+01:00, or an expression ${…}."
  },
  "FLOW-APPROVAL-REJECT-OUTCOME": {
   "text": "An escalation rejects, but the approval has no reject outcome.",
