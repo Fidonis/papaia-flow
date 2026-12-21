@@ -873,7 +873,10 @@ class Interpreter:
         record = scope.records.get(base)
         if record is None:
             fixed = dict(tool.get("with") or {})
-            plan = self.plan_step({"id": tool["name"], "type": tool["type"], **fixed}, scope, base)
+            # The declared type and name win over the fixed fields: the
+            # release checks the declared type (ADR 0192), so a ``type`` in
+            # ``with`` must not run another action than the one it approved.
+            plan = self.plan_step({**fixed, "id": tool["name"], "type": tool["type"]}, scope, base)
             # The arguments go in as the model gave them, never rendered.
             config = {**plan.config, "input": call.arguments}
             raise _Next(dataclasses.replace(plan, config=config, on_failure="continue"))
