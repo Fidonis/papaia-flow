@@ -737,7 +737,7 @@ services:
   # mail-demo, via 10.231.30.10:2525, security none, from flow@example.com.
   mail-demo:
     profiles: [flow-mail]
-    image: axllent/mailpit:v1.27.10
+    image: axllent/mailpit:v1.35.0
     restart: unless-stopped
     networks:
       flow-mail-demo: {ipv4_address: 10.231.31.20}
@@ -800,14 +800,14 @@ services:
       de.fidonis.flow.provider: mqtt
       de.fidonis.flow.trust: platform
 
-  # Demonstration broker for profile flow-mqtt (eclipse-mosquitto 2.0.22,
+  # Demonstration broker for profile flow-mqtt (eclipse-mosquitto 2.0.23,
   # EPL-2.0 OR EDL-1.0; anonymous, no TLS, development only). The provider
   # reaches it only through the forward 10.231.42.10:11883 of flow-egress. A
   # connection for it: host mqtt-demo, port 1883, via 10.231.42.10:11883,
   # security none, publish_topics [demo/#].
   mqtt-demo:
     profiles: [flow-mqtt]
-    image: eclipse-mosquitto:2.0.22
+    image: eclipse-mosquitto:2.0.23
     restart: unless-stopped
     volumes:
       - type: bind
@@ -842,14 +842,14 @@ services:
       de.fidonis.module: papaia-flow-dev
 
   # Demonstration mailbox for the inbox trigger of profile flow-mail
-  # (GreenMail 2.1.14, Apache-2.0; test server, keeps mail in memory). The
+  # (GreenMail 2.1.17, Apache-2.0; test server, keeps mail in memory). The
   # provider reaches it only through the forward 10.231.30.10:1143 of
   # flow-egress. A connection for it: imap_host imap-demo, imap_via
   # 10.231.30.10:1143, imap_security none, username sales@example.com,
   # password FLOW_DEV_IMAP_DEMO_PASSWORD.
   imap-demo:
     profiles: [flow-mail]
-    image: greenmail/standalone:2.1.14
+    image: greenmail/standalone:2.1.17
     restart: unless-stopped
     environment:
       GREENMAIL_OPTS: >-

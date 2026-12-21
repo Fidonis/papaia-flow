@@ -223,7 +223,7 @@ def test_uvicorn_protocol_api_that_mtls_relies_on() -> None:
 
     from uvicorn.protocols.http.h11_impl import H11Protocol  # noqa: PLC0415
 
-    assert version("uvicorn") == "0.54.0"
+    assert version("uvicorn") == "0.56.0"
     assert list(inspect.signature(H11Protocol.connection_made).parameters) == [
         "self",
         "transport",
