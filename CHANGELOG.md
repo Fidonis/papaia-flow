@@ -17,8 +17,8 @@ file mirrors the published releases.
   under a host name of its own, with that name in the edge certificate.
   Under the name only `/hooks/` is forwarded (rate limit per sender, body
   limit 1 MiB); the console host answers 404 there. `flowctl hooks --off`
-  removes it. `standard` hooks with the sender's public keys and `oidc`
-  hooks work; `mtls` does not pass the edge. flow-doctor accepts the edge
+  removes it. `standard`, `hmac` (secret from the trigger's connection)
+  and `oidc` hooks work; `mtls` does not pass the edge. flow-doctor accepts the edge
   as the only member of the receiver's second network.
 - The add-on ships the providers `http`, `soap` and `sql` (ADR 0199). They
   are always on and reach the hosts of approved connections only through
@@ -120,6 +120,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The standalone network `flow-p-schedule` was internal but gave the Docker
+  host an address on it; it now has the isolated gateway of every other
+  provider network, and a static test covers all `flow-p-*` networks.
 - flow-doctor refused `provider-http` whenever the profile `flow-notice` was
   on: two networks, and the network `flow-notice-out` gave the Docker host
   an address. That network is now isolated in both stacks and labelled, the

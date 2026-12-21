@@ -1099,10 +1099,18 @@ dem Prüfprofil. Ohne gültige Signatur wird nichts angenommen:
 | Profil | Prüfung |
 |---|---|
 | `standard` | Standard Webhooks; mit den öffentlichen Schlüsseln des Absenders (`public_keys`, ed25519) |
+| `hmac` | HMAC über den Body mit gemeinsamem Geheimnis, wie Shops und Repositories es senden: Kopfzeile (`header`), `algorithm` (`sha256`, `sha512`), `encoding` (`hex`, `base64`), optional `prefix` (etwa `sha256=`) und `id_header` |
 | `oidc` | Token eines Ausstellers mit Zielgruppe und Subjekt je Webhook, etwa von papaia Studio |
 
-Profile mit gemeinsamem Geheimnis (`hmac`, `standard` mit Geheimnis) und
-`mtls` nimmt die Standalone-Lieferung noch nicht an (ADR 0200).
+Ein gemeinsames Geheimnis (`hmac`, `standard` mit Geheimnis) steht nie im
+Ablauf. Der Auslöser nennt eine genehmigte Verbindung des Providers
+`webhook` (`connection:`), und das Geheimnis wird an ihr hinterlegt
+(`POST /connections/<name>/secrets`, mindestens 32 Bytes). Der Empfänger
+holt es über seine Lease und spätestens nach 60 s neu. Als Host der
+Verbindung trägt man den Absender ein, etwa `shop.example.de:443`.
+
+`mtls` nimmt die Standalone-Lieferung nicht an, weil TLS an der Edge endet
+(ADR 0200).
 
 ### Modell-Gateway eintragen
 

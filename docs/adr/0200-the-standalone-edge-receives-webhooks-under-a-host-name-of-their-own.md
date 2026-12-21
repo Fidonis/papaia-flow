@@ -66,10 +66,10 @@ was considered and rejected for this record:
    carries that role.
 5. `mtls` hooks are not served by the standalone delivery: the edge ends
    TLS, so the receiver never sees a client certificate, and such a hook
-   answers `401` on the plain listener. `standard` and `oidc` hooks work;
-   `hmac` hooks and `standard` hooks with a shared secret wait for the hand
-   over of hook secrets (traceability, provider `webhook`), so `standard`
-   with the sender's public keys is the way for now.
+   answers `401` on the plain listener. `standard`, `hmac` and `oidc` hooks
+   work; a shared secret comes from the approved connection the trigger
+   names, by lease (ADR 0089). Such a connection still has to name hosts;
+   the sender's host is used.
 6. flowctl creates no DNS record. It names the record the operator needs.
    A sender that checks certificates against public roots (most shops and
    repositories) needs a certificate of the operator (`config/tls`,
