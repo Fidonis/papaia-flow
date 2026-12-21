@@ -192,6 +192,18 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Namensraum der Operation, wie ihn der Dienst beschreibt.",
             "Namespace of the operation as the service describes it.",
         ),
+        ("lookup", "operation"): (
+            "Operation",
+            "Operation",
+            "Eine Operation, die die Verbindung als nur lesend führt.",
+            "An operation the connection lists as only reading.",
+        ),
+        ("lookup", "namespace"): (
+            "Namensraum",
+            "Namespace",
+            "Namensraum der Operation, wie ihn der Dienst beschreibt.",
+            "Namespace of the operation as the service describes it.",
+        ),
     },
     "webhook": {
         ("receive", "path"): (

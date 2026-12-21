@@ -354,6 +354,11 @@
   "cause": "Only listed values are allowed here.",
   "next": "Use one of the allowed values."
  },
+ "FLOW-SOAP-OPERATION-DYNAMIC": {
+  "text": "The operation or namespace of a SOAP lookup contains an expression.",
+  "cause": "A soap/lookup step calls only an operation the connection lists as reading; reviewers see it only when it is fixed text of the definition.",
+  "next": "Write operation and namespace as fixed text; values belong under params."
+ },
  "FLOW-SQL-STATEMENT-DYNAMIC": {
   "text": "The SQL statement contains an expression.",
   "cause": "The statement of a sql step is fixed text of the released definition; an event, a form or a model never chooses the SQL text (PLT-63).",

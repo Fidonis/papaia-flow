@@ -12,6 +12,14 @@ file mirrors the published releases.
 
 ### Added
 
+- The SOAP provider has a second action, `lookup` (`read`, `safe`), for
+  pure lookups such as a VAT check. It calls only an operation that the
+  connection lists in `read_operations`; the approval of the connection by
+  a second person confirms that these operations only read, since SOAP
+  cannot enforce it. Another operation is `forbidden` and nothing is sent.
+  Operation and namespace of a lookup are fixed text of the definition
+  (FLOW-SOAP-OPERATION-DYNAMIC). A workflow that only looks up no longer
+  needs a send connection and the approval of the data protection officer.
 - The standalone delivery ships the SQL provider for PostgreSQL
   (`provider-sql`, network `flow-p-sql`, `10.231.27.0/24`): query and
   execute inside the table range of an approved connection. A connection

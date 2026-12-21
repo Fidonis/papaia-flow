@@ -520,6 +520,11 @@
       "consequence": "submit_blocked",
       "todo": "Use the signal name of a wait_signal step of this workflow."
     },
+    "FLOW-SOAP-OPERATION-DYNAMIC": {
+      "what": "The operation or namespace of a SOAP lookup contains an expression.",
+      "consequence": "submit_blocked",
+      "todo": "Write operation and namespace as fixed text; values belong under params."
+    },
     "FLOW-SQL-STATEMENT-DYNAMIC": {
       "what": "The SQL statement contains an expression.",
       "consequence": "submit_blocked",

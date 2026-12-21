@@ -520,6 +520,11 @@
       "consequence": "submit_blocked",
       "todo": "Verwenden Sie den Signalnamen eines wait_signal-Schritts dieses Workflows."
     },
+    "FLOW-SOAP-OPERATION-DYNAMIC": {
+      "what": "Operation oder Namensraum eines SOAP-Nachschlagens enthält einen Ausdruck.",
+      "consequence": "submit_blocked",
+      "todo": "Operation und Namensraum als festen Text eintragen; Werte gehören unter params."
+    },
     "FLOW-SQL-STATEMENT-DYNAMIC": {
       "what": "Die SQL-Anweisung enthält einen Ausdruck.",
       "consequence": "submit_blocked",

@@ -354,6 +354,11 @@
   "cause": "Hier sind nur die aufgeführten Werte zulässig.",
   "next": "Einen der zulässigen Werte verwenden."
  },
+ "FLOW-SOAP-OPERATION-DYNAMIC": {
+  "text": "Operation oder Namensraum eines SOAP-Nachschlagens enthält einen Ausdruck.",
+  "cause": "Ein soap/lookup-Schritt ruft nur eine Operation auf, die die Verbindung als lesend führt; Prüfende sehen sie nur, wenn sie fester Text der Definition ist.",
+  "next": "Operation und Namensraum als festen Text eintragen; Werte gehören unter params."
+ },
  "FLOW-SQL-STATEMENT-DYNAMIC": {
   "text": "Die SQL-Anweisung enthält einen Ausdruck.",
   "cause": "Die Anweisung eines sql-Schritts ist fester Text der freigegebenen Definition; Ereignis, Formular oder Modell bestimmen nie den SQL-Text (PLT-63).",

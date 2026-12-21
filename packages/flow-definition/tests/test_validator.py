@@ -220,6 +220,27 @@ def test_a_secret_in_the_namespace_of_a_soap_step_is_still_rejected() -> None:
     assert "FLOW-DEF-SECRET" in _codes(text)
 
 
+def test_the_operation_of_a_soap_lookup_is_fixed_text() -> None:
+    step = (
+        "    - {id: a, type: soap/lookup@1, connection: erp,"
+        " input: {operation: '${trigger.data.op}', namespace: 'urn:x'}}\n"
+    )
+    assert "FLOW-SOAP-OPERATION-DYNAMIC" in _codes(with_steps(step))
+    fixed = (
+        "    - {id: a, type: soap/lookup@1, connection: erp,"
+        " input: {operation: Get, namespace: 'urn:x'}}\n"
+    )
+    assert "FLOW-SOAP-OPERATION-DYNAMIC" not in _codes(with_steps(fixed))
+
+
+def test_the_operation_of_a_soap_call_may_be_an_expression() -> None:
+    step = (
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        " input: {operation: '${trigger.data.op}', namespace: 'urn:x'}}\n"
+    )
+    assert "FLOW-SOAP-OPERATION-DYNAMIC" not in _codes(with_steps(step))
+
+
 @pytest.mark.parametrize("key", ["password", "api_key", "client_secret", "token"])
 def test_secret_keys_with_literal_values_are_rejected(key: str) -> None:
     text = with_steps(f"    - {{id: a, type: x/y@1, input: {{{key}: abcdef}}}}\n")

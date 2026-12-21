@@ -100,6 +100,7 @@ _SQL_PROVIDER = "sql/"
 # connects only to the endpoint of the connection (AR-12, SE-33).
 _SOAP_PROVIDER = "soap/"
 _SOAP_NAME_INPUTS = ("namespace", "soap_action")
+_SOAP_LOOKUP = "soap/lookup@"
 # Triggers whose runs a person starts through the API: their start event
 # names the person as ``trigger.started_by`` (ADR 0104).
 PERSON_TRIGGERS = frozenset({"manual@1", "api@1", "mcp@1", "form@1", "webhook@1"})
@@ -575,6 +576,26 @@ class _Checker:
                     pointer,
                     "the statement of a sql step is fixed text; pass values as named params",
                 )
+
+    def soap_lookups(self) -> None:
+        """Operation and namespace of a ``soap/lookup`` step are fixed text: the
+        reviewers see which operation runs, and the provider checks it against
+        the reading operations of the connection."""
+        for ref in self.steps:
+            if not ref.type.startswith(_SOAP_LOOKUP):
+                continue
+            node = ref.step.get("input")
+            if not isinstance(node, dict):
+                continue
+            for key in ("operation", "namespace"):
+                pointer = f"{ref.pointer}/input/{key}"
+                value = node.get(key)
+                if isinstance(value, str) and self._interpolated(value):
+                    self.add(
+                        "FLOW-SOAP-OPERATION-DYNAMIC",
+                        pointer,
+                        "operation and namespace of a soap lookup are fixed text",
+                    )
 
     @staticmethod
     def _interpolated(text: str) -> bool:
@@ -1128,6 +1149,7 @@ def validate_text(text: str, settings: ValidatorSettings | None = None) -> Valid
     checker.expressions_and_references()
     model_dependent = checker.model_output()
     checker.sql_statements()
+    checker.soap_lookups()
     checker.hosts_and_secrets()
     checker.identity()
     checker.knowledge()

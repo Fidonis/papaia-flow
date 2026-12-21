@@ -3735,6 +3735,67 @@
    "identity": null,
    "input_schema": {
     "properties": {
+     "namespace": {
+      "type": "string",
+      "x-description": {
+       "de": "Namensraum der Operation, wie ihn der Dienst beschreibt.",
+       "en": "Namespace of the operation as the service describes it."
+      },
+      "x-title": {
+       "de": "Namensraum",
+       "en": "Namespace"
+      }
+     },
+     "operation": {
+      "type": "string",
+      "x-description": {
+       "de": "Eine Operation, die die Verbindung als nur lesend führt.",
+       "en": "An operation the connection lists as only reading."
+      },
+      "x-title": {
+       "de": "Operation",
+       "en": "Operation"
+      }
+     },
+     "params": {
+      "type": "object"
+     },
+     "soap_action": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "operation",
+     "namespace"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "operation": {
+      "type": "string"
+     },
+     "result": {}
+    },
+    "type": "object"
+   },
+   "provider": "soap",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Mit SOAP-Operation nachschlagen",
+    "en": "Look up with a SOAP operation"
+   },
+   "type": "soap/lookup@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
      "export": {
       "type": "boolean"
      },

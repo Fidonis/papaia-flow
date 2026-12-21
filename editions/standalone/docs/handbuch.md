@@ -1027,9 +1027,19 @@ der Dienst selbst, rohes XML aus einem Schritt gibt es nicht.
 | `endpoint` | Adresse des Dienstes, nur `https` |
 | `version` | `1.1` (Standard) oder `1.2` |
 | `auth` | wie bei HTTP: `none`, `bearer`, `basic` oder `header` |
+| `read_operations` | Operationen, die nur lesen, etwa `checkVat`; nur sie ruft `soap/lookup` auf |
+
+Für eine reine Abfrage gibt es den Baustein `soap/lookup` („Mit
+SOAP-Operation nachschlagen“). Er gilt als lesend: Der Ablauf braucht keine
+Freigabe durch den Datenschutz, und ein Aufruf darf wiederholt werden. Er
+ruft nur Operationen auf, die die Verbindung unter `read_operations` führt;
+SOAP selbst kann nicht erzwingen, dass eine Operation nur liest. Diese Liste
+bestätigt deshalb die zweite Person, die die Verbindung genehmigt. Eine
+solche Verbindung hat die Wirkung `read`; Operation und Namensraum stehen im
+Ablauf als fester Text.
 
 Ein SOAP-Fehler (Fault) wird zur Fehlerklasse des Laufs: `Client` bzw.
-`Sender` ist `invalid_input`, alles andere `permanent`. Ein Aufruf wird
+`Sender` ist `invalid_input`, alles andere `permanent`. Ein Aufruf mit `soap/call` wird
 höchstens einmal gesendet, weil SOAP keinen Idempotenzschlüssel kennt.
 
 ### PostgreSQL-Datenbank anbinden
