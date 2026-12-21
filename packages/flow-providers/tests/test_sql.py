@@ -12,6 +12,8 @@ import datetime as dt
 import decimal
 import json
 import os
+import socket
+import threading
 from typing import Any
 
 import asyncpg
@@ -395,3 +397,61 @@ def test_against_postgresql() -> None:
             await admin.close()
 
     asyncio.run(go())
+
+
+# -- way out (ADR 0090) -------------------------------------------------------------
+
+
+def _fake_proxy(answer: bytes, seen: list[bytes]) -> Any:
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(1)
+
+    def serve() -> None:
+        con, _ = server.accept()
+        with con:
+            data = b""
+            while not data.endswith(b"\r\n\r\n"):
+                data += con.recv(1)
+            seen.append(data)
+            con.sendall(answer)
+
+    threading.Thread(target=serve, daemon=True).start()
+    return server
+
+
+def test_without_via_the_database_is_reached_through_flow_egress(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[bytes] = []
+    server = _fake_proxy(b"HTTP/1.1 200 Connection established\r\n\r\n", seen)
+    monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{server.getsockname()[1]}")
+    dialled: list[dict[str, Any]] = []
+    provider = sql.SqlProvider(_connect(FakeConn(["public.orders"]), dialled))
+    _run(provider, "query", {"statement": "SELECT * FROM orders"})
+    server.close()
+    assert seen[0].startswith(b"CONNECT db.example.com:5432 HTTP/1.1\r\n")
+    assert dialled[0]["host"] == "127.0.0.1"
+    assert dialled[0]["port"] != 5432  # noqa: PLR2004
+    # verify-full still checks the server's own name, not the relay.
+    assert dialled[0]["ssl"].server_name == "db.example.com"
+
+
+def test_a_refused_way_out_is_forbidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[bytes] = []
+    server = _fake_proxy(b"HTTP/1.1 403 Forbidden\r\nX-Papaia-Error: not_approved\r\n\r\n", seen)
+    monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{server.getsockname()[1]}")
+    provider = sql.SqlProvider(_connect(FakeConn(["public.orders"])))
+    with pytest.raises(ActionFailure) as refused:
+        _run(provider, "query", {"statement": "SELECT * FROM orders"})
+    server.close()
+    assert refused.value.error_class == "forbidden"
+
+
+def test_a_forward_via_wins_over_the_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    dialled: list[dict[str, Any]] = []
+    provider = sql.SqlProvider(_connect(FakeConn(["public.orders"]), dialled))
+    forward = {**CONFIG, "via": "10.231.27.10:15432"}
+    _run(provider, "query", {"statement": "SELECT * FROM orders"}, forward)
+    assert (dialled[0]["host"], dialled[0]["port"]) == ("10.231.27.10", 15432)

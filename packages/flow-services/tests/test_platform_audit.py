@@ -26,7 +26,7 @@ from starlette.applications import Starlette
 from papaia_flow_access.matrix import Action
 from papaia_flow_engine.interface import AuditRow
 from papaia_flow_services import api as flow_api
-from papaia_flow_services import platform_audit
+from papaia_flow_services import evidence, platform_audit
 from papaia_flow_services.api import OPS_BY_NAME, PREFIX, FlowApi, error_response, openapi
 from papaia_flow_services.oidc import Principal
 from papaia_flow_services.problems import ApiError
@@ -43,6 +43,7 @@ def _api(stack: bool) -> FlowApi:
     api.stack = stack
     api.limits = None
     api.connections = None
+    api.evidence_retention = evidence.Retention()
     return api
 
 
@@ -480,9 +481,18 @@ def test_the_migration_creates_the_outbox_of_the_kit() -> None:
         line for line in (raw.strip() for raw in text.splitlines()) if not line.startswith("--")
     )
     statements = [s.strip() for s in plain.split(";") if s.strip()]
-    expected = [
+    kit = [
         " ".join(s.replace("audit_outbox", "public.audit_outbox").split())
         for s in outbox_ddl("postgres")
+    ]
+    # Kit 0.4 adds the tables of its quarantine, which only a writer with the
+    # option `source` uses; Flow's writer runs without it, so they are not
+    # migrated (no new grants either). Any other change of the kit shows here.
+    quarantine = ("public.audit_outbox_quarantine", "public.audit_outbox_breaker")
+    expected = [s for s in kit if not any(t in s for t in quarantine)]
+    added = [s for s in kit if s not in expected]
+    assert [s.split(" (")[0] for s in added] == [
+        f"CREATE TABLE IF NOT EXISTS {t}" for t in quarantine
     ]
     assert [" ".join(s.split()) for s in statements] == expected
 

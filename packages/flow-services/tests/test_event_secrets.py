@@ -1,4 +1,4 @@
-"""Signing secrets of add-on events that the platform core provisions (ADR 0185)."""
+"""Signing secrets of add-on events that the platform core provisions (ADR 0204)."""
 
 from __future__ import annotations
 

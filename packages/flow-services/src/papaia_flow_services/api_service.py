@@ -56,6 +56,7 @@ from papaia_flow_services import (
     declared_accounts,
     delegation_forward,
     edge,
+    evidence,
     platform_audit,
     responsibility,
     secret_files,
@@ -160,14 +161,20 @@ def installation_environment(env: dict[str, str]) -> Environment:
     # gateway is entered (FLO-24-A2); without token exchange it refuses a
     # step as the person against an OIDC resource (FLO-18-A3). With the
     # delegation key at flow-control a person run may wait (FLO-20).
-    return wiring.with_delegation(
+    return wiring.with_evaluation_gate(
         env,
-        wiring.with_identity_limits(
+        wiring.with_model_tools(
             env,
-            connected_services.environment_for(
-                load_environment(env.get("FLOW_ENVIRONMENT")),
+            wiring.with_delegation(
                 env,
-                stack=platform_audit.stack_mode(env),
+                wiring.with_identity_limits(
+                    env,
+                    connected_services.environment_for(
+                        load_environment(env.get("FLOW_ENVIRONMENT")),
+                        env,
+                        stack=platform_audit.stack_mode(env),
+                    ),
+                ),
             ),
         ),
     )
@@ -215,6 +222,7 @@ def build_api(  # noqa: PLR0913 - the parts the process hands over
         build_ceilings=responsibility.ceilings_from(env.get(responsibility.SETTING)),
         decision_clients=decision_clients.from_env(env),
         declared_accounts=declared_accounts.from_env(env),
+        evidence_retention=evidence.retention_from(env),
         # The approved connections join the environment of every request, as
         # at flow-control (ADR 0052). flow-api only reads them: the protected
         # hosts are checked by flow-control, which writes versions.

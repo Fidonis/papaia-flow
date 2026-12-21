@@ -13,7 +13,7 @@ supersedes: []
 superseded_by: null
 ---
 
-# ADR 0185: Signing secrets of add-on events come from the platform core
+# ADR 0204: Signing secrets of add-on events come from the platform core
 
 > Amends ADR 0118 (events of add-ons) and ADR 0173 (the module relay runs
 > whenever Flow runs). Requirements FLO-44 (installation without manual

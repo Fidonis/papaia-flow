@@ -240,8 +240,9 @@ class Egress:
 
     async def resolve_checked(self, host: str, port: int) -> str:
         """Resolve once; refuse a protected host and any blocked address;
-        return the pinned address. With an upstream exit a name that does not
-        resolve here gives ``""``: that exit resolves and judges it."""
+        return the pinned address, an IPv4 one when there is one. With an
+        upstream exit a name that does not resolve here gives ``""``: that
+        exit resolves and judges it."""
         self._protected(host)
         try:
             addrs = [str(ipaddress.ip_address(host))]  # a literal needs no lookup
@@ -253,7 +254,12 @@ class Egress:
                 if self.upstream is None:
                     raise
                 return ""
-            addrs = sorted({str(info[4][0]) for info in infos})
+            # IPv4 first: the networks of a delivery may carry no IPv6, and
+            # a host with both kinds of address must still be reachable.
+            addrs = sorted(
+                {str(info[4][0]) for info in infos},
+                key=lambda a: (ipaddress.ip_address(a).version, a),
+            )
         if not addrs:
             raise PermissionError(f"{host} does not resolve")
         for addr in addrs:

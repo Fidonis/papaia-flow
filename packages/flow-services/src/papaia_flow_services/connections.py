@@ -65,6 +65,10 @@ SCOPE = re.compile(r"^[A-Za-z0-9_./*-]{1,200}$")
 CONFIG_MAX_BYTES = 8 * 1024
 SUBJECT_MAX = 255
 DEFAULT_PORT = 443
+# Providers whose connection verifies calls that come in (ADR 0201): it needs
+# no target host. A host it names is only the key set of an oidc hook, the
+# one way out of the receiver (ADR 0090).
+RECEIVING_ONLY = frozenset({"webhook"})
 # From this data class on the data owner approves too (SE-23).
 DATA_OWNER_FROM = DATA_CLASSES.index("personal")
 
@@ -117,7 +121,7 @@ class ConnectionSpec:
         if data_class not in DATA_CLASSES:
             raise _fail("FLOW-API-INVALID-REQUEST", "unknown data class")
         hosts = texts("hosts", HOST)
-        if not hosts:
+        if not hosts and body.get("provider") not in RECEIVING_ONLY:
             raise _fail("FLOW-API-INVALID-REQUEST", "a connection names its target hosts")
         folder = body.get("folder", "/")
         if not isinstance(folder, str):

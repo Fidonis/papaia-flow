@@ -9,7 +9,7 @@ path end there with ``404``, as the proxy fragment of earlier bundles ended
 them.
 
 The same listener is the address of flow-api in the platform catalog
-(``flow.use``, ``flow.me``, ADR 0184): the personal area calls the routes of
+(``flow.use``, ``flow.me``, ADR 0203): the personal area calls the routes of
 its contract under ``/api/``, and the core's ``doctor`` asks ``/healthz`` of
 every catalog address. ``/healthz`` answers the platform kit's form
 ``healthz.v1`` (``{"status": "ok"}``), checks nothing and names nothing, so
@@ -59,7 +59,7 @@ PORT_ENV = "FLOW_API_EDGE_PORT"
 CERT_ENV = "FLOW_API_EDGE_CERT"
 KEY_ENV = "FLOW_API_EDGE_KEY"
 PREFIXES = ("/api/", "/mcp/")
-# /healthz: liveness in the kit form healthz.v1, for the core's doctor (ADR 0184).
+# /healthz: liveness in the kit form healthz.v1, for the core's doctor (ADR 0203).
 EXACT = frozenset({"/.well-known/security.txt", "/healthz"})
 # Never passed, also with the console: readiness with its checks and the metrics.
 NOT_PUBLIC = frozenset({"/readyz", "/metrics"})

@@ -177,7 +177,7 @@ def test_selection_of_the_model_call(tmp_path: Path) -> None:
     key.write_text("k", encoding="utf-8")
     env = {"FLOW_LLM_GATEWAY_URL": "http://gw:4000/v1", "FLOW_LLM_GATEWAY_KEY_FILE": str(key)}
     local, evaluate = language_model(env, http)
-    assert set(local) == {"llm"}
+    assert set(local) == {"llm", "llm.tools"}
     assert evaluate is not None
 
 

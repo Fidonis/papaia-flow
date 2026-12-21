@@ -281,7 +281,7 @@ def test_session_names_the_person_and_holds_no_token(tmp_path: Path) -> None:
         # The account name beside the display name: the smoke test of the
         # stack tells its check accounts by it, whatever their names are.
         assert body["user"] == "u-anna"
-        assert set(body) == {"name", "user", "roles", "csrf"}
+        assert set(body) == {"name", "user", "roles", "csrf", "contact"}
         assert body["roles"] == ["flow-author", "flow-member"]
         assert answer.headers["cache-control"] == "no-store"
         # No token reaches the browser: no value has the form of a JWT.
@@ -388,6 +388,16 @@ def test_a_check_account_with_admin_at_the_issuer_gets_the_check_roles_only(
         assert (await r.browser.get("/auth/session")).json()["roles"] == ["flow-member"]
 
     run(tmp_path, scenario, checks=_carla_and_dana_are_check_persons)
+
+
+def test_the_session_names_whom_to_ask_also_with_a_role(tmp_path: Path) -> None:
+    """#66 study: a locked template says whom to ask to unlock it."""
+
+    async def scenario(r: Rig) -> None:
+        await r.sign_in("ben", return_to="/")
+        assert (await r.browser.get("/auth/session")).json()["contact"] == CONTACT
+
+    run(tmp_path, scenario)
 
 
 def test_page_without_a_session_leads_to_the_sign_in(tmp_path: Path) -> None:

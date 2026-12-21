@@ -12,10 +12,10 @@
 name = "papaia-flow-kit-tools"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = ["papaia-kit==0.1.0"]
+dependencies = ["papaia-kit==0.4.1"]
 
 [tool.uv]
 package = false
 
 [tool.uv.sources]
-papaia-kit = { path = "papaia_kit-0.1.0-py3-none-any.whl" }
+papaia-kit = { path = "papaia_kit-0.4.1-py3-none-any.whl" }

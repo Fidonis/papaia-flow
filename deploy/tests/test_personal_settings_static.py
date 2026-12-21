@@ -95,7 +95,7 @@ def test_the_declaration_is_the_one_the_core_renders() -> None:
     persons only and the audience of Flow (D-08: no audience of the area)."""
     assert SECTION["module"] == MANIFEST["name"] == "papaia-flow"
     assert "endpoint" not in SECTION
-    # No scheme (ADR 0184): http in standard, https under kritis, where the
+    # No scheme (ADR 0203): http in standard, https under kritis, where the
     # core writes the address itself and checks the certificate of the suite
     # PKI that the way in then presents.
     assert ENTRY["address"] == {"service": "flow-api", "port": 8080, "path": "/api/v1/me/settings"}
@@ -125,7 +125,7 @@ def test_the_routes_of_the_area_pass_the_way_in() -> None:
 def test_the_settings_area_can_reach_flow_api() -> None:
     """me-web of the core is attachable from add-on API generation 8: Flow's
     app network joins it, so the area calls flow-api's way in (ADR 0124,
-    ADR 0184)."""
+    ADR 0203)."""
     assert min(MANIFEST["requires"]["addon_api"]) >= 8  # noqa: PLR2004
     assert "me-web" in MANIFEST["networks"]["attach"]
     compose = yaml.safe_load((ADDON / "docker-compose.yml").read_text())
@@ -134,7 +134,7 @@ def test_the_settings_area_can_reach_flow_api() -> None:
 
 def test_the_bundle_writes_nothing_into_the_folder_of_the_area() -> None:
     """personal-settings/ belongs to the core, which writes module-ca/ from
-    the suite PKI and removes every other file there (ADR 0184): no service
+    the suite PKI and removes every other file there (ADR 0203): no service
     of the bundle mounts it, and pki-init writes no trust bundle for it."""
     text = (ADDON / "docker-compose.yml").read_text()
     assert "personal-settings" not in text

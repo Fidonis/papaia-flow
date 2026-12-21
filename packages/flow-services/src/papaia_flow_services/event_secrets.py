@@ -1,4 +1,4 @@
-"""Signing secrets of add-on events that the platform core provisions (ADR 0185).
+"""Signing secrets of add-on events that the platform core provisions (ADR 0204).
 
 Core 1.13.0 (contract generation 23) keeps one secret per event entry of a
 provider and receiver and renders every secret of Flow into one variable of

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { Confirm } from "./Confirm";
 import { text, type TextKey } from "./i18n";
+import { formatWhen } from "./labels";
 import { Alert, Badge, Card, ErrorBlock, Icon, List, ListRow, Loading, Message, Reference, StatePage } from "./kit";
 import {
   activate,
@@ -52,7 +53,7 @@ const CHANGE_KEYS: Readonly<Record<string, TextKey>> = {
 };
 
 function when(lang: Language, iso: string | null): string {
-  return iso === null || iso === "" ? "–" : new Date(iso).toLocaleString(lang);
+  return iso === null || iso === "" ? "–" : formatWhen(lang, iso);
 }
 
 export function statusLine(lang: Language, release: Release, version: string | null = null): string {

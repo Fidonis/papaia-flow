@@ -30,6 +30,7 @@ import asyncpg
 
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_release import versioning
+from papaia_flow_release.lock import pinned_env
 from papaia_flow_services.problems import ApiError
 
 # The version row of a deployment ``d`` as ``v``: the number stored with the
@@ -403,6 +404,24 @@ class Versions:
             "definition": row["definition"],
             "capabilities": _list(row["capabilities"]),
         }
+
+
+async def pinned_values(pool: Any, workflow: str, version: str) -> dict[str, Any]:
+    """The ``env.*`` values pinned in the lock file of ``version``: what its
+    runs read, for a replay that is to read the same (ADR 0191). Empty for
+    a version without pinned values."""
+    major, minor = versioning.parse(version)
+    lock = await pool.fetchval(
+        "SELECT d.lock FROM flow_api.workflow_versions v"
+        " JOIN flow_api.deployments d ON d.workflow = v.workflow"
+        " AND d.definition_digest = v.definition_digest"
+        " WHERE v.workflow = $1 AND v.major = $2 AND v.minor = $3"
+        " ORDER BY d.id DESC LIMIT 1",
+        workflow,
+        major,
+        minor,
+    )
+    return pinned_env(lock if isinstance(lock, dict) else None) or {}
 
 
 def run_key(digest: str, at: dt.datetime | None) -> str:

@@ -50,7 +50,7 @@ components:
     role: sidecar
     kind: upstream
     image_var: PAPAIA_FLOW_POSTGRES_IMAGE
-    version: "18.7-trixie"
+    version: "18.7"
     # PostgreSQL names no patch level beyond the minor; the catalog rule reads
     # two parts as floating.
     pinned: false
@@ -68,7 +68,7 @@ components:
     kind: upstream
     image_var: PAPAIA_FLOW_PROMETHEUS_IMAGE
     # Same pin as the platform's own Prometheus.
-    version: "v3.16.0"
+    version: "v3.17.0"
     source: https://github.com/prometheus/prometheus
 
 networks:
@@ -79,7 +79,7 @@ networks:
   # papaia-flow-use); me-web, the personal settings area, calls the settings
   # routes of flow-api on its way in with a token for the audience
   # papaia-flow-me only (ADR 0124, ADR 0183) and the task list of the person
-  # at the relay flow-module-relay, which joins this network (ADR 0184).
+  # at the relay flow-module-relay, which joins this network (ADR 0203).
   # litellm is the model gateway; only the link flow-model-link reaches it
   # from Flow's network, for flow-worker (FL-32).
   # prefs is the preference store of the core (generation 8, W-16): the link
@@ -130,11 +130,11 @@ pki:
       uid: 10001
       client: true
     # The relay presents its certificate under kritis, under the alias it has
-    # on the module network and the app network (ADR 0184).
+    # on the module network and the app network (ADR 0203).
     - name: flow-module-relay
       uid: 10001
       server: {dns: [papaia-flow-api]}
-    # The address of events.receive (ADR 0185): under kritis the core names
+    # The address of events.receive (ADR 0204): under kritis the core names
     # flow-link-in with https under this name. The relay forwards bytes and
     # holds no key; flow-ingress serves the listener behind it with this
     # certificate (FLOW_LINK_CERT), so TLS ends at the receiver itself.
@@ -353,7 +353,7 @@ env_prompts:
 # the relay shares with other modules; a module joins it with
 # networks.join_addons[].network. The core's own services (the personal area,
 # me-web, and doctor's probe) reach the relay on the app network, which it
-# joins under the same alias (ADR 0184). Method, path and body of each
+# joins under the same alias (ADR 0203). Method, path and body of each
 # operation are those of flow-api; flow-api checks the rights of the person
 # on every call. Every address of an entry answers /healthz in the kit form.
 exposes:
@@ -452,6 +452,8 @@ exposes:
             input: {type: object}
             # Start from a conversation with the assistant (ADR 0150).
             channel: {type: string, pattern: "^conversation$"}
+            # Where the conversation took place; the reply goes back there (ADR 0193).
+            origin: {type: string, pattern: "^(platform-chat|work)$"}
         output_schema: {type: object}
         data_class_max: confidential
         resource: {type: workflow, id_field: workflow}
@@ -649,31 +651,29 @@ exposes:
         version: 1
         title: {de: "Eigene Rechte anzeigen", en: "Describe own access"}
         description:
-          de: "Welche Abläufe die Person sehen (read) und welche sie starten darf (write): nur Namen und Rechte."
-          en: "Which workflows the person may see (read) and which they may start (write): names and rights only."
+          de: "Welche Abläufe die Person sehen (read) und starten (write) darf: nur Namen und Rechte."
+          en: "Which workflows the person may see (read) and start (write): names and rights only."
         via: tools
         effect: read
         retry: safe
         input_schema: {type: object, required: [], properties: {}, additionalProperties: false}
+        # The kit's rule V-05: scopes and their time, nothing else.
         output_schema:
           type: object
           required: [scopes, as_of]
+          additionalProperties: false
           properties:
             scopes:
               type: array
               items:
                 type: object
                 required: [resource_type, ids_or_pattern, rights]
+                additionalProperties: false
                 properties:
                   resource_type: {const: workflow}
-                  ids_or_pattern: {type: array, maxItems: 500, items: {type: string}}
-                  rights:
-                    type: array
-                    uniqueItems: true
-                    items: {enum: [read, write, delete]}
-                additionalProperties: false
-            as_of: {type: string, format: date-time}
-          additionalProperties: false
+                  ids_or_pattern: {type: array, items: {type: string}}
+                  rights: {type: array, items: {enum: [read, write]}}
+            as_of: {type: string}
         data_class_max: internal
         rights_check: server
         timeout: 30s
@@ -681,8 +681,8 @@ exposes:
         version: 1
         title: {de: "Rechte prüfen", en: "Check access"}
         description:
-          de: "Für bis zu 100 Abläufe, ob die Person read (sehen) oder write (starten) darf; delete darf niemand. Ohne Titel und Inhalt."
-          en: "For up to 100 workflows, whether the person may read (see) or write (start); no one may delete. No titles, no content."
+          de: "Für bis zu 100 Abläufe, ob die Person das Recht read (sehen) oder write (starten) hat; ohne Titel und Inhalt."
+          en: "For up to 100 workflows, whether the person has the right read (see) or write (start); no titles, no content."
         via: tools
         effect: check
         retry: safe
@@ -706,6 +706,7 @@ exposes:
         output_schema:
           type: object
           required: [results]
+          additionalProperties: false
           properties:
             results:
               type: array
@@ -713,12 +714,11 @@ exposes:
               items:
                 type: object
                 required: [type, id, allowed]
+                additionalProperties: false
                 properties:
                   type: {type: string}
                   id: {type: string}
                   allowed: {type: boolean}
-                additionalProperties: false
-          additionalProperties: false
         data_class_max: internal
         resource: {type: workflow, id_field: resources}
         rights_check: server
@@ -728,7 +728,7 @@ exposes:
   # only (pairing papaia-me -> papaia-flow-me). flow-api accepts it on the
   # routes of the personal area only (ADR 0183); Flow's console calls the same
   # routes with its own token for flow. The address is flow-api's way in on
-  # the app network (FLOW_API_EDGE_PORT, ADR 0184), as for flow.use: no
+  # the app network (FLOW_API_EDGE_PORT, ADR 0203), as for flow.use: no
   # scheme, so the catalog names it with http in standard and the core writes
   # https under kritis, where the way in presents the certificate of the
   # suite PKI that me-web checks against the platform CA. The main listener
@@ -740,7 +740,7 @@ exposes:
     audience: papaia-flow-me
     identity: [person]
 
-# Signed events of add-ons (generation 23, ADR 0185). An add-on that declares
+# Signed events of add-ons (generation 23, ADR 0204). An add-on that declares
 # events.send for an entry with events gets the receiver's address,
 # http://flow-link-in:8446/links/<entry slug>/events, and one signing secret;
 # the core writes every secret of Flow into FLOW_EVENT_SECRETS, which

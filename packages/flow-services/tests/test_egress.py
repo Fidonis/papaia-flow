@@ -178,6 +178,41 @@ def test_provider_subnets_are_blocked() -> None:
     run(body())
 
 
+def test_a_host_with_both_kinds_of_address_is_pinned_to_ipv4(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    egress = Egress({"providers": {}})
+
+    async def answers(host: str, port: int, **_: Any) -> list[Any]:
+        six = (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001:db8::5", port, 0, 0))
+        four = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.5", port))
+        return [six, four]
+
+    async def body() -> None:
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", answers)
+        assert await egress.resolve_checked("api.example.org", 443) == "192.0.2.5"
+
+    run(body())
+
+
+def test_every_address_of_a_host_is_checked_not_only_the_pinned_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    egress = Egress({"providers": {}, "provider_subnets": ["2001:db8::/32"]})
+
+    async def answers(host: str, port: int, **_: Any) -> list[Any]:
+        six = (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001:db8::5", port, 0, 0))
+        four = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.5", port))
+        return [six, four]
+
+    async def body() -> None:
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", answers)
+        with pytest.raises(PermissionError):
+            await egress.resolve_checked("api.example.org", 443)
+
+    run(body())
+
+
 def test_unreachable_upstream_answers_502() -> None:
     async def body() -> None:
         dead, cport, fport = _free_port(), _free_port(), _free_port()
@@ -355,6 +390,81 @@ def test_doctor_refuses_external_provider_on_any_error(
     out = capsys.readouterr().out
     assert expected in out
     assert "REFUSED" in out
+
+
+def _http(nets: tuple[str, ...] = ("p-http", "notice")) -> dict[str, Any]:
+    labels = {"de.fidonis.flow.provider": "http", "de.fidonis.flow.trust": "platform"}
+    return _container("http", list(nets), labels)
+
+
+def _notice(members: tuple[str, ...] = ("http", "relay"), **kw: Any) -> dict[str, Any]:
+    net = {**_net(members=members, **kw), "Name": "notice"}
+    return {**net, "Labels": {"de.fidonis.flow.network": "notice"}}
+
+
+RELAY = _container("relay", ["notice"], {"de.fidonis.flow.role": "notice-relay"})
+P_HTTP = {**_net(members=("http", "egress")), "Name": "p-http"}
+
+
+def _http_report(networks: dict[str, Any], containers: list[dict[str, Any]]) -> list[str]:
+    return doctor.check("p", _fake(networks, containers, "")).providers["http"]
+
+
+def test_doctor_accepts_the_notice_network_of_the_http_provider() -> None:
+    """ADR 0199: the one exception, the relay network of ADR 0120."""
+    report = _http_report({"p-http": P_HTTP, "notice": _notice()}, [EGRESS, _http(), RELAY])
+    assert report == []
+    # The profile off: the network holds the provider alone.
+    empty = _notice(members=("http",))
+    assert _http_report({"p-http": P_HTTP, "notice": empty}, [EGRESS, _http()]) == []
+
+
+@pytest.mark.parametrize(
+    ("notice", "containers", "expected"),
+    [
+        (_notice(members=("http", "relay", "egress")), [EGRESS, RELAY], "other members"),
+        (_notice(mode=None), [EGRESS, RELAY], "gateway_mode_ipv4=nat"),
+        (_notice(internal=False), [EGRESS, RELAY], "is not internal"),
+        ({**_notice(), "Labels": {}}, [EGRESS, RELAY], "exactly one"),
+    ],
+)
+def test_doctor_holds_the_notice_network_to_the_rules(
+    notice: dict[str, Any], containers: list[dict[str, Any]], expected: str
+) -> None:
+    report = _http_report({"p-http": P_HTTP, "notice": notice}, [*containers, _http()])
+    assert any(expected in e for e in report), report
+
+
+def test_doctor_accepts_the_edge_on_the_second_network_of_the_receiver() -> None:
+    """ADR 0200: the edge forwards webhooks; no other member, no other provider."""
+    labels = {"de.fidonis.flow.provider": "webhook", "de.fidonis.flow.trust": "platform"}
+    receiver = _container("hook", ["p-hook", "hooks"], labels)
+    edge = _container("edge", ["hooks"], {"de.fidonis.flow.role": "hook-edge"})
+    p_hook = {**_net(members=("hook", "egress")), "Name": "p-hook"}
+    hooks = {
+        **_net(members=("hook", "edge")),
+        "Name": "hooks",
+        "Labels": {"de.fidonis.flow.network": "hooks"},
+    }
+    networks = {"p-hook": p_hook, "hooks": hooks}
+    report = doctor.check("p", _fake(networks, [EGRESS, receiver, edge], "")).providers
+    assert report["webhook"] == []
+    # The relay of notifications is no member of the receiver's network.
+    crowded = {**hooks, "Containers": {m: {"Name": m} for m in ("hook", "edge", "relay")}}
+    networks["hooks"] = crowded
+    report = doctor.check("p", _fake(networks, [EGRESS, receiver, edge, RELAY], "")).providers
+    assert any("other members" in e for e in report["webhook"])
+    # The http provider gets no second network labelled for the receiver.
+    networks = {"p-http": P_HTTP, "hooks": {**hooks, "Containers": {"http": {"Name": "http"}}}}
+    report_http = _http_report(networks, [EGRESS, _http(("p-http", "hooks"))])
+    assert any("exactly one" in e for e in report_http)
+
+
+def test_doctor_allows_the_notice_network_to_no_other_provider() -> None:
+    erp = _erp(trust="platform", nets=("p-erp", "notice"))
+    networks = {"p-erp": _net(), "notice": _notice(members=("erp", "relay"))}
+    report = doctor.check("p", _fake(networks, [EGRESS, erp, RELAY], "")).providers["erp"]
+    assert any("exactly one" in e for e in report), report
 
 
 def test_doctor_accepts_workers_and_ingress_as_peers() -> None:

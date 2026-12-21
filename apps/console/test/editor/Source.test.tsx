@@ -1,0 +1,102 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Editor } from "../../src/editor/Editor";
+import { parseSource, sourceOf } from "../../src/editor/SourceView";
+import type { Definition } from "../../src/editor/structure";
+import { BLOCKS, fiveSteps } from "./fixtures";
+
+afterEach(cleanup);
+
+function open(initial: Definition, lockedBy: string | null = null) {
+  const onChange = vi.fn<(definition: Definition) => void>();
+  render(<Editor lang="de" initial={initial} blocks={BLOCKS} onChange={onChange} lockedBy={lockedBy} />);
+  return { onChange };
+}
+
+function area(): HTMLTextAreaElement {
+  return screen.getByRole("textbox", { name: "Definition als Text" }) as HTMLTextAreaElement;
+}
+
+describe("reading the text of the source view", () => {
+  it("reads an object and refuses anything else", () => {
+    expect(parseSource('{"a": 1}')).toEqual({ kind: "ok", definition: { a: 1 } });
+    expect(parseSource("[1]")).toEqual({ kind: "not-object" });
+    expect(parseSource("null")).toEqual({ kind: "not-object" });
+  });
+
+  it("names the line and column of a syntax error", () => {
+    const found = parseSource('{\n  "a": 1,\n  "b": \n}');
+    expect(found.kind).toBe("invalid");
+    if (found.kind === "invalid") {
+      expect(found.line).toBe(4);
+      expect(found.column).toBeGreaterThan(0);
+    }
+  });
+
+  it("writes JSON with two spaces and a final line break", () => {
+    expect(sourceOf({ a: [1] })).toBe('{\n  "a": [\n    1\n  ]\n}\n');
+  });
+});
+
+describe("the source view of the editor", () => {
+  it("shows the draft as text and puts a changed text into it, which undo takes back", () => {
+    const initial = fiveSteps();
+    const { onChange } = open(initial);
+    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    expect(screen.getByRole("button", { name: "Quelltext" }).getAttribute("aria-pressed")).toBe("true");
+    expect(JSON.parse(area().value)).toEqual(initial);
+    const apply = screen.getByRole("button", { name: "Übernehmen" });
+    expect(apply).toHaveProperty("disabled", true);
+
+    const changed = { ...initial, metadata: { ...(initial.metadata as object), title: "Neu" } };
+    fireEvent.change(area(), { target: { value: JSON.stringify(changed) } });
+    fireEvent.click(apply);
+    expect(onChange).toHaveBeenLastCalledWith(changed);
+    expect(screen.getByText("Text in den Entwurf übernommen.")).toBeTruthy();
+    // The text shows the draft as it is now.
+    expect(JSON.parse(area().value)).toEqual(changed);
+
+    fireEvent.click(screen.getByRole("button", { name: "Rückgängig" }));
+    expect(onChange).toHaveBeenLastCalledWith(initial);
+    expect(JSON.parse(area().value)).toEqual(initial);
+  });
+
+  it("keeps the draft and names the place of an error in the text", () => {
+    const { onChange } = open(fiveSteps());
+    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    fireEvent.change(area(), { target: { value: '{\n  "spec": \n}' } });
+    fireEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText(/kein gültiges JSON: Zeile 3/)).toBeTruthy();
+    expect(area().getAttribute("aria-invalid")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+    expect(area().getAttribute("aria-invalid")).toBe("false");
+  });
+
+  it("applies with Ctrl+Enter", () => {
+    const initial = fiveSteps();
+    const { onChange } = open(initial);
+    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    const changed = { ...initial, metadata: { ...(initial.metadata as object), title: "Taste" } };
+    fireEvent.change(area(), { target: { value: JSON.stringify(changed) } });
+    fireEvent.keyDown(area(), { key: "Enter", ctrlKey: true });
+    expect(onChange).toHaveBeenLastCalledWith(changed);
+  });
+
+  it("only reads while another person edits the draft", () => {
+    open(fiveSteps(), "Ben");
+    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    expect(area().readOnly).toBe(true);
+    expect(screen.queryByRole("button", { name: "Übernehmen" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Herunterladen" })).toBeTruthy();
+  });
+
+  it("leaves the outline when the source opens, and back", () => {
+    open(fiveSteps());
+    fireEvent.click(screen.getByRole("button", { name: "Gliederung" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    expect(screen.getByRole("button", { name: "Gliederung" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Gliederung" }));
+    expect(screen.queryByRole("textbox", { name: "Definition als Text" })).toBeNull();
+  });
+});

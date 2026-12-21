@@ -51,9 +51,18 @@ function media(wide: boolean) {
 }
 
 describe("filters of the run list", () => {
+  it("searches by a note and drops a search that names no note (ADR 0187)", () => {
+    const { filter } = parseRunFilter("?note=bestellung%3A%204711");
+    expect(filter.note).toBe("bestellung: 4711");
+    expect(runListAddress(filter, null)).toContain("note=bestellung%3A+4711");
+    for (const search of ["?note=4711", "?note=Bestellung%3A4711", "?note=bestellung%3A"]) {
+      expect(parseRunFilter(search)).toEqual({ filter: NO_FILTER, invalid: true });
+    }
+  });
+
   it("reads state, workflow and the days of the start from the address", () => {
     expect(parseRunFilter("?state=failed&workflow=leave-request&from=2026-11-01&to=2026-11-20")).toEqual({
-      filter: { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20" },
+      filter: { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20", note: "" },
       invalid: false,
     });
     expect(parseRunFilter("")).toEqual({ filter: NO_FILTER, invalid: false });
@@ -80,7 +89,7 @@ describe("filters of the run list", () => {
   });
 
   it("asks flow-api with its own names, the whole days in the browser's time zone and a page size", () => {
-    const filter: RunFilter = { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20" };
+    const filter: RunFilter = { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20", note: "" };
     const address = new URL(runListAddress(filter, null), "https://flow.test");
     expect(address.pathname).toBe("/api/v1/runs");
     expect(Object.fromEntries(address.searchParams)).toEqual({
@@ -116,6 +125,8 @@ describe("reading the run list", () => {
           state: "paused",
           startedAt: "2026-11-21T07:30:00+00:00",
           identity: { kind: "service", subject: "svc-flow-accounting", name: "svc-flow-accounting" },
+          finishedAt: null,
+          atStep: "ablegen",
         },
         {
           runId: 7,
@@ -124,6 +135,8 @@ describe("reading the run list", () => {
           state: "failed",
           startedAt: "2026-11-20T08:00:00+00:00",
           identity: { kind: "person", subject: "5f0c1e2a-1111-4222-8333-944455556666", name: "Anna Albrecht" },
+          finishedAt: "2026-11-20T08:00:14+00:00",
+          atStep: null,
         },
         {
           runId: 6,
@@ -132,6 +145,8 @@ describe("reading the run list", () => {
           state: "succeeded",
           startedAt: "2026-11-19T10:15:00+00:00",
           identity: { kind: "person", subject: "7d1e2f3a-2222-4333-8444-a55566667777", name: "Person 7d1e2f3a" },
+          finishedAt: "2026-11-19T10:19:30+00:00",
+          atStep: null,
         },
         {
           runId: 5,
@@ -140,6 +155,8 @@ describe("reading the run list", () => {
           state: "succeeded",
           startedAt: "2026-11-18T02:00:00+00:00",
           identity: null,
+          finishedAt: "2026-11-18T02:00:42+00:00",
+          atStep: null,
         },
       ],
     });
@@ -187,11 +204,12 @@ describe("the run list page", () => {
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual([
-      "AblaufNr.ZustandGestartetGestartet von",
-      expect.stringMatching(/^Rechnungsprüfung9Angehalten.+Dienstkonto svc-flow-accounting$/),
-      expect.stringMatching(/^Urlaubsantrag7Fehlgeschlagen.+Anna Albrecht$/),
-      expect.stringMatching(/^Urlaubsantrag6Erfolgreich.+Person 7d1e2f3a$/),
-      expect.stringMatching(/^nightly-export5Erfolgreich.+Nicht benannt$/),
+      "AblaufNr.ZustandGestartetDauerSteht beiGestartet von",
+      // A held run has no duration yet and names the step it stands at.
+      expect.stringMatching(/^Rechnungsprüfung9Angehalten.+–ablegenDienstkonto svc-flow-accounting$/),
+      expect.stringMatching(/^Urlaubsantrag7Fehlgeschlagen.+14 s–Anna Albrecht$/),
+      expect.stringMatching(/^Urlaubsantrag6Erfolgreich.+4 min 30 s–Person 7d1e2f3a$/),
+      expect.stringMatching(/^nightly-export5Erfolgreich.+42 s–Nicht benannt$/),
     ]);
     expect(within(table).getAllByRole("link", { name: "Urlaubsantrag" }).map((a) => a.getAttribute("href"))).toEqual([
       "/runs/7",
@@ -199,6 +217,9 @@ describe("the run list page", () => {
     ]);
     // The frame names the page: the content has no heading of its own.
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    // Why a starter shows as a code or without a name (#66 study, 15 of 100).
+    expect(screen.getByText(/^„Person“ mit einer Kennung: /)).toBeTruthy();
+    expect(screen.getByText(/^„Nicht benannt“: /)).toBeTruthy();
   });
 
   it("is a list of rows on a narrow screen", async () => {
@@ -217,7 +238,7 @@ describe("the run list page", () => {
     const { read } = page("?state=failed&workflow=leave-request&from=2026-11-01&to=2026-11-20", ok([FAILED]));
     await screen.findByRole("table");
     expect(read).toHaveBeenCalledWith(
-      { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20" },
+      { state: "failed", workflow: "leave-request", from: "2026-11-01", to: "2026-11-20", note: "" },
       null,
     );
     expect((screen.getByLabelText("Zustand") as HTMLSelectElement).value).toBe("failed");
@@ -421,5 +442,27 @@ describe("links to the run list", () => {
     await act(async () => {});
     const all = await screen.findByRole("link", { name: "Alle Läufe" });
     expect(all.getAttribute("href")).toBe("/runs");
+  });
+});
+
+describe("opening a run by its number", () => {
+  it("goes to the run view of a number, also with a leading #", async () => {
+    const { go } = page("", ok());
+    await screen.findByRole("table");
+    const field = screen.getByRole("textbox", { name: "Laufnummer" });
+    fireEvent.change(field, { target: { value: " #42 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Öffnen" }));
+    expect(go).toHaveBeenCalledWith("/runs/42");
+  });
+
+  it("says what a number is and goes nowhere for anything else", async () => {
+    const { go } = page("", ok());
+    await screen.findByRole("table");
+    const field = screen.getByRole("textbox", { name: "Laufnummer" });
+    fireEvent.change(field, { target: { value: "../admin" } });
+    fireEvent.click(screen.getByRole("button", { name: "Öffnen" }));
+    expect(go).not.toHaveBeenCalled();
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(/zum Beispiel 4711/)).toBeTruthy();
   });
 });

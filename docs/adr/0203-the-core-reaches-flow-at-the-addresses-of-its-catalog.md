@@ -13,7 +13,7 @@ supersedes: []
 superseded_by: null
 ---
 
-# ADR 0184: The core reaches Flow at the addresses of its catalog
+# ADR 0203: The core reaches Flow at the addresses of its catalog
 
 > Amends ADR 0124 and ADR 0142 (address of the personal area), ADR 0127 and
 > ADR 0173 (networks and transport of the relay), ADR 0128 (TLS of the

@@ -308,6 +308,24 @@ def test_the_frame_switch_writes_to_prefs_with_if_match_and_one_audit_row(
     go(tmp_path, w, scenario)
 
 
+def test_the_sidebar_state_goes_to_the_domain_of_pk_ui(tmp_path: Path) -> None:
+    """Kit 0.4: one sidebar state for the modules; a host-only cookie goes first."""
+    w = wiring()
+
+    async def scenario(r: Rig) -> None:
+        await r.sign_in(return_to="/")
+        done = await _form(r, "/_kit/sidebar", sidebar="collapsed")
+        assert done.status_code == 303  # noqa: PLR2004
+        cookies = [c for c in done.headers.get_list("set-cookie") if c.startswith("pk_sidebar=")]
+        assert cookies == [
+            "pk_sidebar=; Path=/; Max-Age=0",
+            "pk_sidebar=collapsed; Domain=example.test; Path=/; Max-Age=31536000; HttpOnly;"
+            " Secure; SameSite=Lax",
+        ]
+
+    go(tmp_path, w, scenario)
+
+
 def test_a_stale_etag_is_read_again_and_the_change_sent_once_more(tmp_path: Path) -> None:
     w = wiring()
 

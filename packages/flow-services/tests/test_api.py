@@ -129,6 +129,7 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "submit_release",
         "decide_release",
         "evaluate_release",
+        "judge_version",
         "activate_release",
         "create_designation",
         "revoke_designation",
@@ -138,6 +139,8 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "retire_workflow",
         "restore_version",
         "create_start_draft",
+        "save_template",
+        "remove_template",
         "test_run_definition",
         "test_run_workflow",
         "create_connection",
@@ -476,6 +479,7 @@ async def _submit_task_form(r: ApiRig) -> Any:
 
 
 async def _grant(r: ApiRig) -> Any:
+    await _conn(r)
     rights = UseRights(r.env.pool)
 
     async def effect() -> Any:
@@ -718,6 +722,57 @@ async def _retire(r: ApiRig) -> Any:
         return sum('"workflow.retired"' in row["body"] for row in rows)
 
     return "/workflows/hello/retire", {"reason": "replaced"}, effect
+
+
+async def _templates(r: ApiRig) -> Any:
+    return await r.env.val("SELECT count(*) FROM flow_api.templates")
+
+
+def _signing(r: ApiRig) -> None:
+    """Own templates are signed bundles: the installation needs its key."""
+    control = r.api.control
+    assert isinstance(control, LocalControl)
+    control.export_key = Ed25519PrivateKey.generate()
+
+
+async def _save_template(r: ApiRig) -> Any:
+    _signing(r)
+    await r.apply()
+    return "/workflows/hello/template", {"title": "Hallo"}, lambda: _templates(r)
+
+
+async def _remove_template(r: ApiRig) -> Any:
+    _signing(r)
+    await r.apply()
+    saved = await r.http.post(
+        PREFIX + "/workflows/hello/template",
+        json={"title": "Hallo"},
+        headers=auth("flow-admin", key="template-1"),
+    )
+    assert saved.status_code == 201, saved.text  # noqa: PLR2004
+    return f"/start/templates/{saved.json()['own_template']}", {}, lambda: _templates(r)
+
+
+async def _judge(r: ApiRig) -> Any:
+    # ADR 0191: a judged check without a verdict is queued once.
+    control = r.api.control
+    assert isinstance(control, LocalControl)
+    control.llm.routes = policy_from(
+        {"models": [{"alias": "m", "location": "local", "max_class": "professional_secret"}]}
+    )
+    await r.apply(
+        HELLO.replace(
+            "  steps:\n",
+            "  ui:\n    evaluations:\n      - name: c\n        checks:\n"
+            "          - {kind: judged, target: steps.note, criterion: ok, model: m}\n"
+            "  steps:\n    - {id: note, type: set@1, values: {n: 1}}\n",
+        )
+    )
+
+    async def effect() -> Any:
+        return await r.env.val("SELECT count(*) FROM flow_api.llm_evaluations")
+
+    return "/workflows/hello/versions/1.0/judgements", {}, effect
 
 
 async def _restore(r: ApiRig) -> Any:
@@ -1327,6 +1382,8 @@ async def _disable_channel(r: ApiRig) -> Any:
 
 
 SETUPS: dict[str, Setup] = {
+    "save_template": _save_template,
+    "remove_template": _remove_template,
     "discard_link_event": _discard_link_event,
     "configure_notification_channel": _configure_channel,
     "decide_notification_channel": _decide_channel,
@@ -1380,6 +1437,7 @@ SETUPS: dict[str, Setup] = {
     "activate_release": _activate_release,
     "decide_release": _decide,
     "evaluate_release": _evaluate,
+    "judge_version": _judge,
     "create_designation": _designate,
     "revoke_designation": _undesignate,
     "create_folder": _folder,
@@ -1940,6 +1998,46 @@ spec:
       correlation: "${trigger.data.key}"
     - {id: done, type: end@1, outcome: succeeded}
 """
+
+
+def test_a_person_starts_only_a_workflow_with_a_start_by_a_person(dsn: str) -> None:  # noqa: F811
+    """ADR 0202: POST /runs starts only a workflow that declares a start by
+    a person, and a start by hand is checked against its manual trigger."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.apply(HELLO.replace("type: manual@1", "type: workflow@1"))
+            refused = await r.http.post(
+                PREFIX + "/runs",
+                json={"workflow": "hello"},
+                headers=auth("flow-user", key=str(uuid.uuid4())),
+            )
+            assert (refused.status_code, refused.json()["code"]) == (
+                409,
+                "FLOW-RUN-NO-START-TRIGGER",
+            )
+            assert await _runs(r) == 0
+            schema = (
+                "type: manual@1\n"
+                "      input_schema: {type: object, required: [order],"
+                " properties: {order: {type: integer}}}"
+            )
+            await r.apply(HELLO.replace("type: manual@1", schema))
+            wrong = await r.http.post(
+                PREFIX + "/runs",
+                json={"workflow": "hello", "input": {"order": "x"}},
+                headers=auth("flow-user", key=str(uuid.uuid4())),
+            )
+            assert (wrong.status_code, wrong.json()["code"]) == (422, "FLOW-RUN-INPUT-INVALID")
+            assert await _runs(r) == 0
+            fits = await r.http.post(
+                PREFIX + "/runs",
+                json={"workflow": "hello", "input": {"order": 7}},
+                headers=auth("flow-user", key=str(uuid.uuid4())),
+            )
+            assert fits.status_code == 201, fits.text  # noqa: PLR2004
+
+    run(body())
 
 
 def test_a_signal_wakes_only_the_correlated_run_of_its_workflow(dsn: str) -> None:  # noqa: F811

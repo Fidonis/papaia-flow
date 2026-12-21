@@ -21,7 +21,8 @@ describe("palette", () => {
     const palette = screen.getByRole("complementary", { name: "Bausteine" });
     expect(within(palette).getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Auslöser",
-      "Anbindungen",
+      "Aus crm",
+      "Aus mail",
       "Entscheidungen",
       "Ablaufsteuerung",
       "Daten und Werte",
@@ -29,7 +30,7 @@ describe("palette", () => {
     // The six block symbols; the symbol of the notice about hidden blocks is the alert's.
     expect(palette.querySelectorAll("li svg.pk-icon use")).toHaveLength(6);
     expect(palette.querySelectorAll(".pk-alert svg.pk-icon")).toHaveLength(1);
-    expect(palette.textContent).not.toMatch(/@1|mail\/send|crm/);
+    expect(palette.textContent).not.toMatch(/@1|mail\/send|crm\//);
   });
 
   it("narrows the list to the hits of a search word", async () => {
@@ -37,7 +38,10 @@ describe("palette", () => {
     show([...ENTRIES, NEW_ENTRY]);
     await user.type(screen.getByRole("searchbox", { name: "Bausteine suchen" }), "ticket");
     const palette = screen.getByRole("complementary", { name: "Bausteine" });
-    expect(within(palette).getAllByRole("button").map((b) => b.textContent)).toEqual(["Ticket schließen"]);
+    // The name is the button's name; its description describes it and is not part of the name.
+    const found = within(palette).getAllByRole("button");
+    expect(found.map((b) => b.querySelector(".flow-editor-block-name")?.textContent)).toEqual(["Ticket schließen"]);
+    expect(found[0]?.getAttribute("aria-describedby")).toBeTruthy();
     await user.clear(screen.getByRole("searchbox", { name: "Bausteine suchen" }));
     await user.type(screen.getByRole("searchbox", { name: "Bausteine suchen" }), "xyz");
     expect(screen.getByText("Kein Baustein passt zu Ihrer Suche.")).toBeTruthy();

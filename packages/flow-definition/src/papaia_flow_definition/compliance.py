@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from papaia_flow_definition.schema import DATA_CLASSES, PURPOSE_CATEGORY_PATTERN
+from papaia_flow_definition.schema import DATA_CLASSES, MODEL_TYPES, PURPOSE_CATEGORY_PATTERN
 
 # Studio's floor (papaia_studio_core.presets.MANDATORY_FORBIDDEN_PURPOSES):
 # forbidden in every installation, with or without a works council.
@@ -169,7 +169,7 @@ class _Rules:
 
     @property
     def llm(self) -> bool:
-        return any(t.split("@", 1)[0] == "llm" for t in self.step_types)
+        return any(t.split("@", 1)[0] in MODEL_TYPES for t in self.step_types)
 
     @property
     def approval(self) -> bool:

@@ -40,7 +40,7 @@ All notable changes to the papaia Flow add-on bundle.
   2026-12-16 with fixes for zstd, OpenSSL and glibc. The PostgreSQL version
   and the sort order (glibc 2.41) are the same: an existing database volume
   starts as it is, without a REINDEX or any other step.
-- **Signing secrets of add-on events come from the core** (ADR 0185, core
+- **Signing secrets of add-on events come from the core** (ADR 0204, core
   1.13.0, contract generation 23). The manifest declares `events.receive`
   with the relay `flow-link-in`; papaia-ctl renders every secret into
   `FLOW_EVENT_SECRETS` of the `.env`, flow-pki-init writes it into a file of
@@ -49,7 +49,7 @@ All notable changes to the papaia Flow add-on bundle.
   longer counts; during a rotation the old secret counts until the window
   ends. `flow-link-in` joins the network `flow-modules`, which senders dock
   onto. The bundle needs core 1.13.0 or later (`requires.addon_api: [23]`).
-- **Events of add-ons reach Flow under `kritis`** (ADR 0185). The manifest
+- **Events of add-ons reach Flow under `kritis`** (ADR 0204). The manifest
   requests a server certificate of the suite PKI for `flow-link-in`, so the
   core writes the receiver's address with `https` there; flow-ingress serves
   the listener behind the relay with it (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`)
@@ -90,14 +90,14 @@ All notable changes to the papaia Flow add-on bundle.
 - `flow.me` names flow-api's way in (`flow-api:8080`, no scheme) instead of
   the main listener 8444 with Flow's own CA, so the personal area can call
   it: plain HTTP in `standard`, TLS of the suite PKI under `kritis` (#25,
-  ADR 0184). `flow-pki-init` no longer mounts
+  ADR 0203). `flow-pki-init` no longer mounts
   `$PAPAIA_CONFIG_DIR/personal-settings/module-ca` and writes no trust
   bundle there.
 - `flow-module-relay` joins the app network as well (alias
   `papaia-flow-api`), so `me-web` and the probe of `papaia-ctl doctor`
   resolve the address of `flow.runs`; it listens with TLS under `kritis`
   only and answers `/healthz` in the kit form. The way in of flow-api passes
-  `/healthz` (#24, ADR 0184).
+  `/healthz` (#24, ADR 0203).
 - The README and the install notes name the pairing `papaia-me` -> `flow` (r)
   and the command that confirms it. Without it the task list "Meine Aufgaben"
   of the personal area shows no tasks from Flow.

@@ -173,15 +173,15 @@ USE_TOOLS = (
     ),
     Tool(
         "describe_access",
-        "Which workflows you may see (right read) and start (right write): names and rights only.",
+        "Which workflows you may see (read) and start (write): names and rights only.",
         _schema([]),
         mcp_tools.describe_access,
     ),
     Tool(
         "check_access",
-        "For up to 100 resources of type workflow, whether you have the right read (see)"
-        " or write (start) on each; a workflow you may not see is not allowed, and no one"
-        " has delete. No titles, no content.",
+        "For up to 100 workflows ({type: workflow, id: name}), whether you have the right"
+        " read (see) or write (start) on each; a workflow you may not see is not"
+        " allowed. No titles, no content.",
         _schema(
             ["resources", "right"],
             resources={

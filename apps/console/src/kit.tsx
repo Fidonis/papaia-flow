@@ -301,11 +301,13 @@ export interface MenuItem {
  * back on the summary, the arrow keys, Home and End move between the items,
  * and the menu closes when the focus leaves it. The frame's script gives this
  * to the menus that are in the page when it loads; the console's menus come
- * later and bring it themselves (PLT-75-A2).
+ * later and bring it themselves (PLT-75-A2). Since kit 0.4 the frame's
+ * script also takes the menus a page renders later; a key it has handled
+ * (it prevents the default) is not moved a second time here.
  */
 function menuKeys(event: KeyboardEvent<HTMLDetailsElement>): void {
   const details = event.currentTarget;
-  if (!details.open) {
+  if (!details.open || event.defaultPrevented) {
     return;
   }
   const items = [...details.querySelectorAll<HTMLElement>(":scope > ul button, :scope > ul a")];

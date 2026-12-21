@@ -65,6 +65,7 @@ from papaia_flow_contract.ingress import ContractError, PgIngress
 from papaia_flow_contract.registry import PollJob, Registry, Target
 from papaia_flow_contract.tls import Peer, RequirePeer, Revocations
 from papaia_flow_definition.mcp import effective_type, mcp_refused
+from papaia_flow_definition.schema import MODEL_TYPES
 from papaia_flow_definition.sections import step_mode
 from papaia_flow_engine.interface import (
     WORKER_CONCURRENCY,
@@ -326,7 +327,12 @@ class WorkerProtocol:
     ) -> tuple[str, dict[str, Any] | None]:
         """FA-06, ADR 0084: an ``llm`` step only on a route allowed for the
         class of the run and within its budget; the answer cap goes along."""
-        if refused or self.llm is None or base_type(call.type) != "llm" or claim.plan is None:
+        if (
+            refused
+            or self.llm is None
+            or base_type(call.type) not in MODEL_TYPES
+            or claim.plan is None
+        ):
             return refused, None
         config = call.config if isinstance(call.config, dict) else {}
         reason, cap = await self.llm.admit(
@@ -763,7 +769,7 @@ class WorkerProtocol:
         if (
             self.llm is not None
             and claim.plan is not None
-            and base_type(claim.plan.type or "") == "llm"
+            and base_type(claim.plan.type or "") in MODEL_TYPES
         ):
             view = await self.layer.run(claim.run_id)
             await self.llm.record(

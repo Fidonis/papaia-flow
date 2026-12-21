@@ -43,7 +43,7 @@ file mirrors the published releases.
   (`FLOW-LINK-NO-RUN-TOKEN`). Needs the ingester's catalog entry, the
   pairing `flow-engine` → `mcp-qdrant` and a core that sends the source Flow
   expects (CORE-P09).
-- Events of add-ons reach Flow under `kritis` too (#39, ADR 0185): the
+- Events of add-ons reach Flow under `kritis` too (#39, ADR 0204): the
   manifest requests a certificate of the suite PKI for the relay
   `flow-link-in`, whose address the core writes with `https` there, and
   flow-ingress serves the listener for events of add-ons with it under
@@ -70,6 +70,115 @@ file mirrors the published releases.
   `flow-doctor` accepts exactly that core service on the network of the link
   bridge. The network moves from `<base>.60.0/24` to `<base>.61.0/24`, so that
   `addon upgrade` can create it next to the old one.
+- The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
+  runs always, and `flowctl hooks --host NAME` puts it behind the edge
+  under a host name of its own, with that name in the edge certificate.
+  Under the name only `/hooks/` is forwarded (rate limit per sender, body
+  limit 1 MiB); the console host answers 404 there. `flowctl hooks --off`
+  removes it. `standard`, `hmac` (secret from the trigger's connection)
+  and `oidc` hooks work; `mtls` does not pass the edge. flow-doctor accepts the edge
+  as the only member of the receiver's second network.
+- The add-on ships the providers `http`, `soap` and `sql` (ADR 0199). They
+  are always on and reach the hosts of approved connections only through
+  flow-egress and the exit of the platform, as `mail` does; a target in the
+  LAN (a database, an ERP) must be allowed at that exit. `provider-http` is
+  no longer in the profile `flow-notice`; the notification channel keeps its
+  own way through the relay `flow-notice-out`. The image pinned in the
+  compose file (`0.1.0`) lacks the IPv4 pinning of flow-egress and the
+  tunnel of `sql`; until the next image, `sql` reaches only servers named
+  with `via`.
+- The SOAP provider has a second action, `lookup` (`read`, `safe`), for
+  pure lookups such as a VAT check. It calls only an operation that the
+  connection lists in `read_operations`; the approval of the connection by
+  a second person confirms that these operations only read, since SOAP
+  cannot enforce it. Another operation is `forbidden` and nothing is sent.
+  Operation and namespace of a lookup are fixed text of the definition
+  (FLOW-SOAP-OPERATION-DYNAMIC). A workflow that only looks up no longer
+  needs a send connection and the approval of the data protection officer.
+- The standalone delivery ships the SQL provider for PostgreSQL
+  (`provider-sql`, network `flow-p-sql`, `10.231.27.0/24`): query and
+  execute inside the table range of an approved connection. A connection
+  without `via` now reaches its server through the CONNECT listener of
+  flow-egress, over a loopback relay inside the provider (asyncpg takes no
+  socket); a refusal of the way out is `forbidden`, `verify-full` still
+  checks the server's own name, and `via` wins when it is set (ADR 0090,
+  addendum).
+- The standalone delivery ships the SOAP provider (`provider-soap`,
+  network `flow-p-soap`, `10.231.25.0/24`): the action call, to the https
+  endpoint of an approved connection through flow-egress, like the HTTP
+  provider; the secret of the connection is redeemed at flow-ingress.
+- The standalone delivery ships the HTTP provider (`provider-http`,
+  network `flow-p-http`, `10.231.24.0/24`): get, request and the signed
+  event, to the https base URL of an approved connection only. The
+  provider reaches it through the CONNECT listener of flow-egress, which
+  opens the hosts of the approved connections only; the secret of the
+  connection is redeemed at flow-ingress.
+- The standalone and add-on deliveries ship the docs provider
+  (`provider-docs`, network `flow-p-docs`, `<base>.26.0/24`): CSV read and
+  write, XML, Excel and PDF text. It has no connection and no way out; an
+  input artifact such as a mail attachment is fetched from flow-ingress.
+- The standalone and add-on deliveries ship the mail provider
+  (`provider-mail`, network `flow-p-mail`, `<base>.30.0/24`): the inbox
+  trigger "received" (polled by flow-poller), send, move and attachment.
+  Without a forward (`via`, `imap_via`) the provider reaches the SMTP and
+  IMAP servers through the CONNECT listener of flow-egress, which opens
+  the hosts of the approved mail connections only (in the add-on through
+  the exit of the platform); the password is redeemed at flow-ingress.
+- The overview shows an author what their workflows brought in the last 30
+  days: runs, how many succeeded, the share that failed and the time saved.
+  `GET /figures` adds up the figures of every workflow the caller may edit in
+  every folder it lived in, without durations and without the check folder;
+  below five runs it gives no share.
+
+### Changed
+
+- A connection of the provider `webhook` needs no hosts (ADR 0201): its
+  secret checks calls that come in. A host belongs there only for the key
+  set of an `oidc` hook, never the sender. `hosts` is optional in
+  `POST /connections`; the console marks it optional for `webhook`.
+- Templates S2, S4 and R2 read the archived document with
+  `get_document` as the run's service identity: the archive's event names
+  the document only (ADR 0123, amendment of 19.12.2026). S4 and R2 filter by
+  the numbers of the settings `wiki_tag` and `order_type` (0 until the
+  installation sets them: every run ends skipped), S2 and S4 build the link
+  from `archive_url`, R2 tags by number and notes the ERP order with
+  `add_note`. The fields of a document are read from the structured answer
+  of the tool, also in the guided-start template "Tag a new document", which
+  read the title from the wrong place. R2 adds a tag only when the document
+  does not carry it yet.
+- `describe_access` and `check_access` of the MCP surface `use` answer in the
+  form of the kit's rule V-05: `{scopes, as_of}` with the rights `read` (see)
+  and `write` (start), and `{results}` with one `{type, id, allowed}` per asked
+  `{type, id}`. Mein Bereich can show Flow's rights again. A caller of the old
+  form (workflow names, the right `start`) is refused.
+- The palette lists an action of an add-on whose bridge is not deployed as
+  locked; a step of it failed with `no_endpoint` at run time. Its events stay
+  offered. The language-model block with functions is locked without a model
+  gateway, as the plain one is.
+- The gallery template "Neues Dokument verschlagworten" and the templates of
+  the archive use the type names the platform gives the document archive
+  (`paperless_documents/...`); the gallery template reads the title of the
+  document from the archive, since the event names its id only.
+
+- The run view names each step by its title and keeps the id in the details
+  of the step; the workflow links to its versions and figures, the run tree is
+  drawn at about the size of the editor, and the note on the data of a run
+  says in a sentence what the person sees. The versions page is titled
+  "Versionen und Kennzahlen", names the workflow on top, compares an older
+  with a newer version and keeps "Außer Betrieb nehmen" closed at its end.
+  Every page gives a point in time as day, month, year and minute. The library
+  pins a workflow with the kit's pin instead of the word "Merken", and a
+  template locked for want of a connection leads an administrator to
+  "Verbindungen". A refused figure says so, an unreadable one says that it
+  could not be read.
+
+- papaia-kit 0.4.1 (kit tag `v0.4.1`, commit `b1e050e`) replaces 0.1.0 for the
+  services, the console and the check tool, the kit's release build files
+  copied unchanged. The frame of the console takes the kit's shell in the look
+  of the manager: every row of the navigation has its symbol, and the footer
+  names Flow's release. The sidebar state goes to the domain of `pk_ui`, so it
+  is the same in every module of the platform. The audit writer runs without
+  the kit's new quarantine option, as before, so no migration is needed.
 
 ### Fixed
 
@@ -110,7 +219,7 @@ file mirrors the published releases.
   (`FLOW_OIDC_PERSON_CLAIM`) an id as that claim carries it. Empty still skips
   the bootstrap. Before an upgrade check the setting; the runbook for an
   installation that holds such a binding is in docs/operations/recovery.md.
-- The personal area of the platform reaches Flow (#25, ADR 0184): the
+- The personal area of the platform reaches Flow (#25, ADR 0203): the
   catalog entry `flow.me` names flow-api's way in on port 8080 without a
   scheme, so the core gives `http` in `standard` and `https` under `kritis`,
   where the way in presents the certificate of the suite PKI that `me-web`
@@ -118,7 +227,7 @@ file mirrors the published releases.
   is no catalog address any more, and `flow-pki-init` no longer writes a
   trust bundle into the core's folder `personal-settings/module-ca`.
 - `papaia-ctl doctor` and the task list of the personal area reach Flow's
-  catalog entries (#24, ADR 0184): `flow-module-relay` also joins Flow's app
+  catalog entries (#24, ADR 0203): `flow-module-relay` also joins Flow's app
   network under its alias `papaia-flow-api`, speaks plain HTTP in
   `standard` (TLS under `kritis` only, as the catalog names it) and answers
   `GET /healthz` in the kit form `healthz.v1`; the way in of flow-api passes
@@ -135,33 +244,92 @@ file mirrors the published releases.
   one has `delete`, and a resource that is not a visible workflow is not
   allowed. The manifest declares the new input and output schemas (ADR 0070,
   amended).
+- The standalone network `flow-p-schedule` was internal but gave the Docker
+  host an address on it; it now has the isolated gateway of every other
+  provider network, and a static test covers all `flow-p-*` networks.
+- flow-doctor refused `provider-http` whenever the profile `flow-notice` was
+  on: two networks, and the network `flow-notice-out` gave the Docker host
+  an address. That network is now isolated in both stacks and labelled, the
+  relay carries the role `notice-relay`, and the doctor accepts exactly this
+  second network for the provider `http` (ADR 0199).
+- The listener of `mqtt/publish@1` redeems the secrets of its connection; it
+  refused every publish over a connection with credentials.
+- `POST /connections/{name}/use-rights` answers `404` for a connection that
+  does not exist. It granted the right, which then waited unseen for any
+  later connection of that name.
+- The validator no longer takes a dotted name in the statement of a `sql/`
+  step for a host (FLOW-DEF-HOST): `billing.info` or `orders.de` is a schema
+  and a table, and the provider dials only the connection. A URL or an IP
+  address in the statement and a host anywhere else in the step are still
+  refused.
+- The validator no longer takes the namespace and the SOAP action of a
+  `soap/` step for a host (FLOW-DEF-HOST): both are XML names, by
+  convention URIs such as `urn:…` or `http://tempuri.org/`, and the
+  provider connects only to the endpoint of the connection. A host
+  anywhere else in the step and a secret in these inputs are still refused.
+- flow-egress pins an IPv4 address when a host has one. It took the first
+  address in text order, so a host with an IPv4 and an IPv6 address was
+  dialled over IPv6, which the networks of the deliveries do not carry:
+  HTTP APIs and mail servers with both kinds of address were unreachable.
+  Every address of the host is still checked against the blocked ranges.
 
 ### Security
 
-- Images: both deliveries pin `postgres:18.7-trixie` at the rebuild of
-  2026-12-16, which fixes zstd (CVE-2026-124851), OpenSSL (CVE-2026-107494,
-  CVE-2026-124709) and glibc (CVE-2026-136270). The standalone edition pins
-  `nginx:1.31.11-alpine-slim`, which fixes the same OpenSSL findings, and
-  `quay.io/keycloak/keycloak:26.8.3`, which fixes glibc, SQLite and
-  Guava (CVE-2026-136270, CVE-2026-119373, CVE-2026-119379, CVE-2026-119586,
-  CVE-2026-102554).
-- Exceptions: 44 entries for findings no upstream image fixes yet, until
-  2026-12-30: the Go standard library in `gosu` and passwd in
-  `postgres:18.7-trixie` (33), `prom/prometheus:v3.16.0` (8; 3.17.0 fixes one
-  of them) and BusyBox in `nginx:1.31.11-alpine-slim` (3). Each names whether
-  the finding can be reached. Countersigned by the security officer on
-  2026-12-16.
 - Images: the runtime stage of the flow image upgrades passwd and login.defs to
   1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
   2.41-12+deb13u6, which fixes CVE-2026-136270 (glibc); the base digest
   carries 2.41-12+deb13u4 (Fidonis/papaia-flow#40).
+- `POST /runs` starts only a workflow that declares a start by a person
+  (`manual@1`, `api@1`, `mcp@1`, `form@1`); a workflow that starts by a
+  schedule, a webhook or another workflow answers `409
+  FLOW-RUN-NO-START-TRIGGER`. A start by hand is checked against the input
+  schema of its manual trigger (`422 FLOW-RUN-INPUT-INVALID`) (ADR 0202).
+- A tool of an `llm.tools@1` step runs the type it declares. A `type` (or
+  `id`) in its `with` replaced it at run time, while the release checked
+  the declared type and its effect: a tool declared as reading could run
+  another action without the approval of a writing one.
+
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
   its rebuilt digest (`sha256:0e7fa202...6771`, was `sha256:c95c67c1...d5fe`).
   The rebuilt image carries busybox 1.38.0-r9 and libcrypto3 and libssl3
   3.5.10-r0, which fix CVE-2026-140044, CVE-2026-107494 and CVE-2026-124709
   on linux/amd64 and linux/arm64, so the seven exception entries of the old
   digest are deleted.
+- Exceptions: the 46 entries of the pinned third-party images (postgres:18.7,
+  prom/prometheus:v3.16.0 and, for the standalone edition,
+  quay.io/keycloak/keycloak:26.8.2 and nginx:1.31.10-alpine-slim) are renewed as
+  one new submission, added 2026-12-07 and ending 2026-12-21, countersigned by
+  the security officer on 2026-12-07: the workflow Upstream finds every tag at
+  its pinned digest (run 47770237480), and the scan of both platforms excepts
+  the same fixable findings (workflow Nightly run 47765351058).
+- Images: the deliveries pin the third-party images of 2026-12-19:
+  postgres:18.7 at its rebuild of that day (`sha256:d1c808ec...959d`, zstd and
+  OpenSSL fixed), alpine/socat:1.8.1.3 at its rebuild of that day
+  (`sha256:9377a8c0...2908`), prom/prometheus:v3.17.0 as the platform,
+  quay.io/keycloak/keycloak:26.8.3 and nginx:1.31.11-alpine-slim. Keycloak
+  26.8.3 has no fixable finding left. The exception entries of the earlier
+  digests are deleted; the gosu entries of postgres move with their terms, and
+  25 findings of postgres, Prometheus, the edge and the link containers that no
+  upstream build fixes yet are a new submission, added 2026-12-19, ending
+  2027-01-02, waiting for the countersignature.
+- Images: the deliveries pin postgres:18.7 at the digest its tag names since
+  2026-12-19 (`sha256:5bf055c7...e579`): upstream rebuilt only the
+  linux/arm/v5, linux/arm/v7, linux/ppc64le and linux/s390x images, so the
+  linux/amd64 and linux/arm64 images stay those of the earlier pin, and their
+  scan of 2026-12-20 reports the same fixable findings of gosu. The 31 gosu
+  entries move to the new digest with their terms.
+- Exceptions: the 26 gosu entries of postgres:18.7 of 2026-12-07 are renewed
+  as a new submission, added 2026-12-20 and ending 2027-01-03, countersigned
+  by the security officer on 2026-12-20: the upstream check of that day finds
+  every excepted tag at its pinned digest, and the scan of both platforms
+  reports the same findings with a fix and no rebuilt image.
+- Exceptions: the 25 entries of 2026-12-19 (gosu of postgres, Prometheus,
+  busybox of the edge and of the link containers) are countersigned by the
+  security officer on 2026-12-20 with their statement and term (ending
+  2027-01-02): the upstream check of that day finds every excepted tag at its
+  pinned digest, and the scan of both platforms reports the same findings with
+  a fix and no other fixable finding. No entry is pending any more.
 
 ## [0.1.0] - 2026-12-05
 
