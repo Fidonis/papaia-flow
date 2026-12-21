@@ -4,7 +4,13 @@
 // the kit frame's account menu (ADR 0148).
 
 export type SessionState =
-  | { readonly kind: "signed-in"; readonly name: string; readonly roles: readonly string[]; readonly csrf: string }
+  | {
+      readonly kind: "signed-in";
+      readonly name: string;
+      readonly roles: readonly string[];
+      readonly csrf: string;
+      readonly contact?: string | null;
+    }
   | {
       readonly kind: "no-access";
       readonly name: string;
@@ -52,7 +58,7 @@ export async function readSession(fetcher: Fetch = fetch): Promise<SessionState>
     return { kind: "no-access", name, contact: plain(body.contact), reference: plain(body.correlation_id) ?? "", csrf };
   }
   const roles = Array.isArray(body.roles) ? body.roles.filter((r): r is string => typeof r === "string") : [];
-  return { kind: "signed-in", name, roles, csrf };
+  return { kind: "signed-in", name, roles, csrf, contact: plain(body.contact) };
 }
 
 /** Where the browser goes to sign in, coming back to `here` afterwards. */

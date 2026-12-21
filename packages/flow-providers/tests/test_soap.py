@@ -38,13 +38,15 @@ def _service(seen: list[httpx.Request], answer: bytes | None = None, status: int
     return httpx.MockTransport(handler)
 
 
-def _call(app: Any, data: Any, connection: dict[str, Any] | None = None) -> dict[str, Any]:
+def _call(
+    app: Any, data: Any, connection: dict[str, Any] | None = None, action: str = "call"
+) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://p") as http:
             key = "k-" + json.dumps(data, sort_keys=True)
             r = await http.post(
-                "/v1/actions/call",
+                f"/v1/actions/{action}",
                 json={
                     "execution_id": "e",
                     "idempotency_key": key,
@@ -185,3 +187,45 @@ def test_soap_passes_core() -> None:
 
     report = asyncio.run(go())
     assert report.passed, [r for r in report.results if not r.passed]
+
+
+# -- lookup: reading operations confirmed by the connection -----------------------
+
+READING = {"config": {**CONNECTION["config"], "read_operations": ["GetStock"]}}
+
+
+def test_lookup_calls_an_operation_the_connection_lists_as_reading() -> None:
+    seen: list[httpx.Request] = []
+    app = soap.create_app(_service(seen))
+    answer = _call(app, {"operation": "GetStock", "namespace": NS}, READING, "lookup")
+    assert answer["status"] == "succeeded", answer
+    assert answer["output"]["result"]["Quantity"] == "7"
+    assert len(seen) == 1
+
+
+@pytest.mark.parametrize("connection", [CONNECTION, READING])
+def test_lookup_refuses_an_operation_not_listed_and_sends_nothing(
+    connection: dict[str, Any],
+) -> None:
+    seen: list[httpx.Request] = []
+    app = soap.create_app(_service(seen))
+    answer = _call(app, {"operation": "SetStock", "namespace": NS}, connection, "lookup")
+    assert answer["status"] == "failed", answer
+    assert answer["error"]["class"] == "forbidden"
+    assert seen == []
+
+
+def test_lookup_reads_and_may_be_repeated_call_sends() -> None:
+    actions = {a["name"]: a for a in soap.MANIFEST["spec"]["actions"]}
+    assert (actions["lookup"]["effect"], actions["lookup"]["retry"]) == ("read", "safe")
+    assert (actions["call"]["effect"], actions["call"]["retry"]) == ("send", "at_most_once")
+    assert "unknown_outcome" not in actions["lookup"]["errors"]
+
+
+def test_a_broken_transport_of_a_lookup_is_retryable() -> None:
+    def broken(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    app = soap.create_app(httpx.MockTransport(broken))
+    answer = _call(app, {"operation": "GetStock", "namespace": NS}, READING, "lookup")
+    assert answer["error"]["class"] == "retryable", answer

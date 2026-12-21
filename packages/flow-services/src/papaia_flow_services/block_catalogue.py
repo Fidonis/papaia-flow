@@ -29,10 +29,17 @@ NO_MCP_SERVER = {
     "de": "Es ist kein MCP-Server angemeldet.",
     "en": "No MCP server is registered.",
 }
+# An action of an add-on whose bridge is not deployed (no endpoint in
+# FLOW_LINK_BRIDGES): a step of it would fail with no_endpoint at run time.
+NO_BRIDGE_CODE = "FLOW-REL-UNKNOWN-CAPABILITY"
+NO_BRIDGE = {
+    "de": "Die Anbindung führt Aktionen dieser Anwendung in dieser Installation nicht aus.",
+    "en": "The integration does not carry out actions of this application in this installation.",
+}
 
 # Triggers whose name is also a step's: German and English title.
 TRIGGER_TITLES: dict[str, tuple[str, str]] = {
-    "mcp": ("Aufruf als Werkzeug", "Call as a tool"),
+    "mcp": ("Aufruf als Funktion", "Call as a function"),
     "webhook": ("Webhook", "Webhook"),
     "workflow": ("Fehler eines anderen Ablaufs", "Failure of another workflow"),
 }
@@ -41,7 +48,7 @@ TRIGGER_TITLES: dict[str, tuple[str, str]] = {
 TITLES: dict[str, tuple[str, str]] = {
     "manual": ("Von Hand starten", "Start by hand"),
     "api": ("Start über die Schnittstelle", "Start over the interface"),
-    "mcp": ("Werkzeug", "Tool"),
+    "mcp": ("Funktion aufrufen", "Call a function"),
     "form": ("Formular", "Form"),
     "workflow": ("Start durch einen Ablauf", "Start by a workflow"),
     "switch": ("Verzweigung", "Branch"),
@@ -58,7 +65,9 @@ TITLES: dict[str, tuple[str, str]] = {
     "end": ("Ende", "End"),
     "set": ("Werte setzen", "Set values"),
     "transform": ("Umformen", "Transform"),
-    "llm": ("Sprachmodell", "Language model"),
+    "data": ("Listen bearbeiten", "Work on lists"),
+    "llm.tools": ("Modell mit Funktionen", "Model with functions"),
+    "llm": ("Modell befragen", "Ask a model"),
     "approval": ("Freigabe", "Approval"),
     "notify": ("Benachrichtigen", "Notify"),
     "artifact.put": ("Datei ablegen", "Store a file"),
@@ -139,6 +148,8 @@ def _manifest(
                 # data class it may be used; providers act with the run's.
                 "identity": own.get("identity"),
                 "data_class_max": own.get("data_class_max"),
+                # What a link says the action is for (ADR 0194).
+                "tags": sorted(own.get("tags") or []),
                 "input_schema": action.get("input_schema", {}),
                 "output_schema": action.get("output_schema", {}),
             }
@@ -147,8 +158,9 @@ def _manifest(
 
 
 def _without_gateway(entry: dict[str, Any]) -> dict[str, Any]:
-    """The language-model block stays listed, locked with its reason (FLO-24)."""
-    if entry["type"] != "llm@1":
+    """The language-model blocks stay listed, locked with their reason (FLO-24);
+    the release refuses both without a gateway."""
+    if entry["type"] not in ("llm@1", "llm.tools@1"):
         return entry
     reason = {lang: describe(NOT_CONFIGURED_CODE, lang)["title"] for lang in ("de", "en")}
     return {**entry, "locked": {"code": NOT_CONFIGURED_CODE, "reason": reason}}
@@ -165,8 +177,10 @@ def entries(
 ) -> list[dict[str, Any]]:
     """``providers``: name, state and manifest of each registered provider.
     ``links``: provider, add-on, state and approved declaration of each link,
-    and under ``held`` the actions of it that are not offered at present.
-    Without a ``model_gateway`` the language-model block is locked, without
+    and under ``held`` the actions of it that are not offered at present;
+    an action of a link whose provider has no ``endpoint`` (no bridge) is
+    listed locked.
+    Without a ``model_gateway`` the language-model blocks are locked, without
     an accepted MCP server the tool block."""
     by_provider = {str(row["provider"]): row for row in links}
     out = _builtin() if model_gateway else [_without_gateway(e) for e in _builtin()]
@@ -186,8 +200,15 @@ def entries(
         elif row["state"] == "active" and provider["state"] == "accepted":
             found = _manifest(provider["manifest"], "link", row["approved_declaration"])
             held = {f"{provider['name']}/{name}" for name in row.get("held", ())}
+            # Events reach Flow without a bridge; actions need one (ADR 0136).
+            bridged = bool(provider.get("endpoint"))
             out.extend(
                 {**entry, "addon": row["addon"]}
+                | (
+                    {}
+                    if bridged or entry["kind"] != "action"
+                    else {"locked": {"code": NO_BRIDGE_CODE, "reason": dict(NO_BRIDGE)}}
+                )
                 for entry in found
                 if entry["kind"] != "action" or entry["type"].rpartition("@")[0] not in held
             )

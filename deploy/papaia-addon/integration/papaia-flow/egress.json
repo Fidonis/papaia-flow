@@ -1,8 +1,12 @@
 {
   "subnet_base_env": "FLOW_EGRESS_SUBNET_BASE",
-  "provider_subnets": ["{subnet_base}.21.0/24", "{subnet_base}.24.0/24", "{subnet_base}.60.0/24"],
+  "provider_subnets": ["{subnet_base}.21.0/24", "{subnet_base}.24.0/24", "{subnet_base}.25.0/24", "{subnet_base}.27.0/24", "{subnet_base}.30.0/24", "{subnet_base}.60.0/24"],
   "providers": {
     "files": {"listen": "{subnet_base}.21.10", "connect": [], "forwards": []},
+    "mail": {"listen": "{subnet_base}.30.10", "connect": [], "forwards": []},
+    "http": {"listen": "{subnet_base}.24.10", "connect": [], "forwards": []},
+    "soap": {"listen": "{subnet_base}.25.10", "connect": [], "forwards": []},
+    "sql": {"listen": "{subnet_base}.27.10", "connect": [], "forwards": []},
     "link": {"listen": "{subnet_base}.60.10", "connect": [], "forwards": [], "name_env": "FLOW_EGRESS_LINK_PROVIDER"}
   },
   "channels": {

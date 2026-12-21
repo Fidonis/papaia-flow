@@ -13,15 +13,18 @@ as the person, with a bounded answer.
   notifications. Subject lines can carry values of events, so the answer is
   marked untrusted and never holds the text of a message.
 * ``describe_access`` and ``check_access`` (use): the standard operations of a
-  tool server that persons use (the kit's ``exposes`` contract): which
-  workflows the caller may see and start, and, for up to
-  :data:`CHECK_MAX` named workflows, whether the caller has one right on
-  each. Names and rights only, never titles or content; a workflow the
-  caller may not see is not allowed, whether it exists or not.
+  tool server that persons use, in the form of the kit's rule V-05
+  (``{scopes, as_of}`` and ``{results}``): which workflows the caller may see
+  (``read``) and start (``write``: a start writes a run), and, for up to
+  :data:`CHECK_MAX` workflows, whether the caller has one right on each.
+  Flow deletes no workflow over this surface, so ``delete`` is never held.
+  Names and rights only, never titles or content; a workflow the caller may
+  not see is not allowed, whether it exists or not.
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from papaia_flow_services.problems import ApiError
@@ -51,8 +54,11 @@ NOTIFICATION_FIELDS = (
     "read",
 )
 REPORT_LIST_MAX = 50
-# The standard operations of the surface use (ADR 0070).
-RIGHTS = ("read", "start")
+# The standard operations of the surface use (ADR 0070), in the rights of
+# the kit (V-05); Flow's own right ``start`` is ``write`` there.
+RIGHTS = ("read", "write", "delete")
+_KIT_RIGHT = {"read": "read", "start": "write"}
+RESOURCE_TYPE = "workflow"
 ACCESS_MAX = 500
 CHECK_MAX = 100
 
@@ -150,28 +156,54 @@ async def _workflow_access(api: FlowApi, who: Principal) -> list[dict[str, Any]]
 
 
 async def describe_access(api: FlowApi, who: Principal, args: dict[str, Any]) -> Any:
-    rows = await _workflow_access(api, who)
+    """One scope per set of rights, each naming its workflows (V-05)."""
+    rows = (await _workflow_access(api, who))[:ACCESS_MAX]
+    by_rights: dict[tuple[str, ...], list[str]] = {}
+    for row in rows:
+        rights = tuple(_KIT_RIGHT[r] for r in row["rights"])
+        by_rights.setdefault(rights, []).append(row["id"])
     return {
-        "resource": "workflow",
-        "rights": list(RIGHTS),
-        "resources": rows[:ACCESS_MAX],
-        "complete": len(rows) <= ACCESS_MAX,
+        "scopes": [
+            {"resource_type": RESOURCE_TYPE, "ids_or_pattern": ids, "rights": list(rights)}
+            for rights, ids in sorted(by_rights.items())
+        ],
+        "as_of": datetime.now(UTC).isoformat(timespec="seconds"),
     }
 
 
 async def check_access(api: FlowApi, who: Principal, args: dict[str, Any]) -> Any:
+    """For each asked ``{type, id}``, in the asked order, whether the caller
+    holds ``right`` on it (V-05); a resource of another type is not allowed."""
     resources, right = args.get("resources"), args.get("right")
     if (
         not isinstance(resources, list)
         or not 1 <= len(resources) <= CHECK_MAX
-        or not all(isinstance(r, str) and 0 < len(r) <= TEXT_MAX for r in resources)
+        or not all(
+            isinstance(r, dict)
+            and set(r) == {"type", "id"}
+            and isinstance(r["type"], str)
+            and isinstance(r["id"], str)
+            and 0 < len(r["id"]) <= TEXT_MAX
+            and 0 < len(r["type"]) <= TEXT_MAX
+            for r in resources
+        )
     ):
-        raise ApiError("FLOW-API-INVALID-REQUEST", f"resources: 1 to {CHECK_MAX} workflow names")
+        raise ApiError(
+            "FLOW-API-INVALID-REQUEST", f"resources: 1 to {CHECK_MAX} objects {{type, id}}"
+        )
     if right not in RIGHTS:
         raise ApiError("FLOW-API-INVALID-REQUEST", f"right is one of {', '.join(RIGHTS)}")
-    held = {row["id"]: set(row["rights"]) for row in await _workflow_access(api, who)}
+    held = {
+        row["id"]: {_KIT_RIGHT[r] for r in row["rights"]}
+        for row in await _workflow_access(api, who)
+    }
     return {
-        "resource": "workflow",
-        "right": right,
-        "results": [{"id": r, "allowed": right in held.get(r, set())} for r in resources],
+        "results": [
+            {
+                "type": r["type"],
+                "id": r["id"],
+                "allowed": r["type"] == RESOURCE_TYPE and right in held.get(r["id"], set()),
+            }
+            for r in resources
+        ]
     }

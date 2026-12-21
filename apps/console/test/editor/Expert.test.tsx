@@ -68,3 +68,48 @@ describe("expert settings of a step", () => {
     });
   });
 });
+
+describe("a nested setting written as JSON", () => {
+  const LLM: BlockChoice = {
+    type: "llm@1",
+    kind: "step",
+    name: "Sprachmodell",
+    group: "data",
+    settings: "step",
+    schema: {
+      type: "object",
+      properties: {
+        model: { type: "string", "x-title": { de: "Modell", en: "Model" } },
+        output_schema: { type: "object", "x-widget": "json", "x-title": { de: "Form der Antwort", en: "Shape of the answer" } },
+      },
+      required: ["model"],
+    },
+  };
+
+  it("refuses text that is not JSON and writes the parsed value", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const initial: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "x", title: "X" },
+      spec: { triggers: [{ id: "form", type: "form@1", title: "Antrag" }], steps: [{ id: "ask", type: "llm@1", title: "Fragen", model: "m" }] },
+    };
+    render(<Editor lang="de" initial={initial} blocks={[LLM]} onChange={onChange} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Fragen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const form = screen.getByRole("form", { name: "Einstellungen für Fragen" });
+    await user.click(within(form).getByText("Experteneinstellungen"));
+    const field = within(form).getByLabelText("Form der Antwort");
+    await user.click(field);
+    await user.paste('{"type": "object"');
+    await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
+    expect(within(form).getByText(/kein gültiges JSON/)).toBeTruthy();
+    await user.click(field);
+    await user.keyboard("{End}");
+    await user.paste("}");
+    await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
+    const last = onChange.mock.calls.at(-1)?.[0] as Definition;
+    expect((last.spec as { steps: Record<string, unknown>[] }).steps[0]?.output_schema).toEqual({ type: "object" });
+  });
+});

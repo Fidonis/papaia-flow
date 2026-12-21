@@ -3,7 +3,7 @@
 A run is planned step by step. Each time the planned steps are done, the
 definition is walked again from the start over the recorded steps (replay):
 control steps (``switch``, ``for``, ``repeat``, ``parallel``, ``try``,
-``block``, ``set``, ``transform``, ``validate``, ``end``) are evaluated inline,
+``block``, ``set``, ``transform``, ``data``, ``validate``, ``end``) are evaluated inline,
 recorded effect and wait steps contribute their output, and the first effect
 or wait step that has no record yet is returned as the next step. The walk is
 deterministic: ``now`` is the start time of the run, and every expression sees
@@ -31,6 +31,7 @@ from papaia_flow_definition import closed_schema, conversation
 from papaia_flow_definition import settings as setting_rules
 from papaia_flow_definition.interpolation import InterpolationError, interpolate
 from papaia_flow_definition.mcp import provider_name
+from papaia_flow_definition.schema import NOTE_MAX_LENGTH
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import ValidatorSettings, validate_text
 from papaia_flow_definition.walk import iter_steps, nested_ids
@@ -44,7 +45,10 @@ from papaia_flow_engine.interface import (
 )
 from papaia_flow_engine.retry import DEFAULT_ATTEMPTS
 from papaia_flow_engine.run_identity import EVENT_NO_SA, RunIdentity, RunIdentityError, for_run
+from papaia_flow_interpreter import tool_rounds
 from papaia_flow_interpreter.calendar import is_business
+from papaia_flow_interpreter.dataops import DataError
+from papaia_flow_interpreter.dataops import apply as apply_data
 from papaia_flow_interpreter.evaluator import Evaluator, ExpressionFailedError
 
 
@@ -79,7 +83,20 @@ BATCH_FRAME_MAX = 64 * 1024
 # Detail of a row error kept in the error list.
 ROW_ERROR_DETAIL_MAX = 500
 CONTROL = frozenset(
-    {"switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "validate", "end"}
+    {
+        "switch",
+        "for",
+        "repeat",
+        "parallel",
+        "try",
+        "block",
+        "set",
+        "transform",
+        "data",
+        "validate",
+        "end",
+        "llm.tools",
+    }
 )
 WAITS = frozenset({"wait", "wait_signal", "approval"})
 # Outcomes of the review task of a rejected checked pass (ADR 0094).
@@ -104,7 +121,7 @@ COMMON = frozenset(
     }
 )
 # AR-13: without a declared idempotency key only reads are repeatable.
-SAFE = frozenset({"llm", "artifact.get", "state.get"})
+SAFE = frozenset({"llm", "llm.tools", "artifact.get", "state.get"})
 DEFAULT_STEP_TIMEOUT_S = 300.0  # GW-21
 
 _DURATION = re.compile(r"^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$")
@@ -548,11 +565,33 @@ class Interpreter:
             return Extend((nxt.step,))
         except _End as end:
             if end.outcome == "succeeded":
-                return self._reply(workflow, event, scope) or Complete(end.outcome, end.output)
-            return Complete(end.outcome, end.output)
+                return self._reply(workflow, event, scope) or self._complete(
+                    workflow, scope, end.outcome, end.output
+                )
+            return self._complete(workflow, scope, end.outcome, end.output)
         except PlanFailure as failure:
-            return Complete("failed", {"step": failure.path, "error": failure.error})
-        return self._reply(workflow, event, scope) or Complete("succeeded", None)
+            return self._complete(
+                workflow, scope, "failed", {"step": failure.path, "error": failure.error}
+            )
+        return self._reply(workflow, event, scope) or self._complete(
+            workflow, scope, "succeeded", None
+        )
+
+    def _complete(self, workflow: Workflow, scope: _Scope, outcome: str, output: Any) -> Complete:
+        """The end of the run with its notes (ADR 0187): each rendered once
+        over the steps that ran; a note that cannot be rendered is left out,
+        a long one is cut."""
+        notes: dict[str, str] = {}
+        for name, template in (workflow.spec.get("notes") or {}).items():
+            try:
+                value = self._render(template, scope)
+            except PlanFailure:
+                continue
+            if value is None or value == "":
+                continue
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            notes[name] = text[:NOTE_MAX_LENGTH]
+        return Complete(outcome, output, notes or None)
 
     def _reply(self, workflow: Workflow, event: Any, scope: _Scope) -> Extend | None:
         """The reply into the conversation (FL-26, ADR 0150): after the last
@@ -561,7 +600,11 @@ class Interpreter:
         that cannot be rendered sends no reply and never changes the outcome."""
         if not isinstance(event, Mapping) or event.get("source") != conversation.SOURCE:
             return None
-        step = conversation.reply_step(workflow.data, str(event.get("started_by") or ""))
+        step = conversation.reply_step(
+            workflow.data,
+            str(event.get("started_by") or ""),
+            str(event.get("conversation_origin") or "platform-chat"),
+        )
         if step is None:
             return None
         try:
@@ -653,6 +696,11 @@ class Interpreter:
             output = self._kept(scope, path, "output", lambda: self._render(step["output"], scope))
             scope.steps[sid] = {"output": output}
             scope.local = local
+        elif kind == "data":
+            output = self._kept(scope, path, "output", lambda: self._data(step, scope, path))
+            scope.steps[sid] = {"output": output}
+        elif kind == "llm.tools":
+            self._llm_tools(step, scope, path, stop_at)
         elif kind == "validate":
             self._validate(step, scope, path)
         elif kind == "subflow":
@@ -662,10 +710,178 @@ class Interpreter:
         elif kind == "end":
             outcome = step["outcome"]
             if outcome == "failed":
-                raise _End("failed", {"step": path, "outcome": "failed"})
+                ended: dict[str, Any] = {"step": path, "outcome": "failed"}
+                if "message" in step:
+                    ended["message"] = str(self._render(step["message"], scope))
+                raise _End("failed", ended)
             raise _End("succeeded", {"outcome": outcome})
         else:
             self._effect(step, scope, path, stop_at)
+
+    def _data(self, step: dict[str, Any], scope: _Scope, path: str) -> Any:
+        """The operations of a ``data`` step (ADR 0186) on its input. An
+        expression of an operation sees the element at hand as ``item``; the
+        ``item`` of an enclosing loop comes back afterwards."""
+        outer = scope.item
+
+        def key(expr: str, element: Any) -> Any:
+            scope.item = element
+            try:
+                return self._value(expr, scope)
+            finally:
+                scope.item = outer
+
+        try:
+            return apply_data(
+                self._value(step["input"], scope),
+                step["ops"],
+                key,
+                lambda value: self._value(value, scope),
+            )
+        except DataError as failure:
+            raise PlanFailure(
+                path,
+                {
+                    "class": "invalid_input",
+                    "detail": f"operation {failure.index}: {failure.detail}",
+                },
+            ) from failure
+
+    def _llm_tools(
+        self, step: dict[str, Any], scope: _Scope, path: str, stop_at: str | None
+    ) -> None:
+        """Rounds of a model with a fixed list of tools (ADR 0192). A round
+        is the model call ``<path>[r]/model``; each call it asks for is
+        checked against the list (:mod:`tool_rounds`) and made as a step of
+        its own, ``<path>[r]/call[i]``, with an approval before it,
+        ``<path>[r]/call[i]/approve``, when the tool writes or sends. What
+        the model asked for is data: it is never rendered as an expression.
+        The step ends when a round asks for no tool; past ``max_rounds``,
+        or once its rounds used ``max_total_tokens``, it fails with
+        ``tools_limit`` and the transcript. Each round may answer with no
+        more tokens than are left of that budget."""
+        sid = step["id"]
+        if stop_at == path:
+            # A trial run up to this step stops before its first round (ADR 0185).
+            raise _Found(step, scope)
+        rounds = int(step.get("max_rounds", 5))
+        budget = step.get("max_total_tokens")
+        transcript: list[dict[str, Any]] = []
+        used = 0
+        for r in range(rounds):
+            model_path = f"{path}[{r}]/model"
+            record = scope.records.get(model_path)
+            if record is None:
+                left = None if budget is None else int(budget) - used
+                if left is not None and left <= 0:
+                    raise PlanFailure(
+                        path,
+                        {
+                            "class": "tools_limit",
+                            "detail": {
+                                "max_total_tokens": budget,
+                                "used": used,
+                                "transcript": transcript,
+                            },
+                        },
+                    )
+                raise _Next(self._tools_round(step, scope, model_path, transcript, left))
+            if record.status != "succeeded":
+                scope.steps[sid] = {"output": None, "error": record.error}
+                if step.get("on_error") == "continue":
+                    return
+                raise PlanFailure(path, record.error)
+            answer = record.output if isinstance(record.output, dict) else {}
+            used += tool_rounds.tokens_of(answer)
+            calls = tool_rounds.calls_of(answer)
+            if not calls:
+                scope.steps[sid] = {
+                    "output": {
+                        "text": answer.get("text"),
+                        "data": answer.get("data"),
+                        "rounds": r + 1,
+                        "tokens": used,
+                        "transcript": transcript,
+                    }
+                }
+                return
+            made = [self._tool_call(step, scope, f"{path}[{r}]", i, c) for i, c in enumerate(calls)]
+            transcript.append({"text": answer.get("text"), "calls": made})
+        raise PlanFailure(
+            path,
+            {"class": "tools_limit", "detail": {"max_rounds": rounds, "transcript": transcript}},
+        )
+
+    def _tools_round(
+        self,
+        step: dict[str, Any],
+        scope: _Scope,
+        path: str,
+        transcript: list[dict[str, Any]],
+        left: int | None,
+    ) -> StepPlan:
+        own: dict[str, Any] = {
+            k: step[k] for k in ("model", "system", "prompt", "max_tokens") if k in step
+        }
+        if left is not None:
+            # No round answers with more than is left of the budget of the step.
+            own["max_tokens"] = min(int(own.get("max_tokens", left)), left)
+        plan = self.plan_step({"id": "model", "type": step["type"], **own}, scope, path)
+        config = {
+            **plan.config,
+            "tools": tool_rounds.offered(step["tools"]),
+            "transcript": transcript,
+        }
+        return dataclasses.replace(plan, config=config)
+
+    def _tool_call(
+        self, step: dict[str, Any], scope: _Scope, prefix: str, index: int, call: Any
+    ) -> dict[str, Any]:
+        """One call a round asked for: refused, approved and made, or made."""
+        entry: dict[str, Any] = {"id": call.ident, "name": call.name, "arguments": call.arguments}
+        tool, refusal = tool_rounds.check(step["tools"], call, index)
+        if tool is None:
+            entry["refused"] = refusal
+            return entry
+        base = f"{prefix}/call[{index}]"
+        if tool_rounds.writes(tool):
+            if "assignees" not in step:
+                raise PlanFailure(
+                    base, {"class": "invalid_input", "detail": "a tool that writes needs assignees"}
+                )
+            decided = scope.records.get(base + "/approve")
+            if decided is None:
+                ask = {
+                    "id": "approve",
+                    "type": "approval@1",
+                    "assignees": step["assignees"],
+                    "outcomes": ["approve", "reject"],
+                }
+                plan = self.plan_step(ask, scope, base + "/approve")
+                shown = {"tool": tool["name"], "arguments": call.arguments}
+                form = {"schema": {"type": "object"}, "initial": shown}
+                # A rejection or a lapsed approval only means: not called.
+                raise _Next(
+                    dataclasses.replace(
+                        plan, config={**plan.config, "form": form}, on_failure="continue"
+                    )
+                )
+            output = decided.output if isinstance(decided.output, dict) else {}
+            if decided.status != "succeeded" or output.get("decision") != "approve":
+                entry["refused"] = "not approved"
+                return entry
+        record = scope.records.get(base)
+        if record is None:
+            fixed = dict(tool.get("with") or {})
+            plan = self.plan_step({"id": tool["name"], "type": tool["type"], **fixed}, scope, base)
+            # The arguments go in as the model gave them, never rendered.
+            config = {**plan.config, "input": call.arguments}
+            raise _Next(dataclasses.replace(plan, config=config, on_failure="continue"))
+        if record.status == "succeeded":
+            entry["result"] = record.output
+        else:
+            entry["error"] = record.error
+        return entry
 
     def _repeat(self, step: dict[str, Any], scope: _Scope, path: str, stop_at: str | None) -> None:
         """Rounds of ``repeat`` (FA-32). A round reads the steps of the body
@@ -1075,7 +1291,9 @@ class Interpreter:
             else "end",
             idempotency_key=key,
             connection=str(step["connection"]) if "connection" in step else None,
-            model=self._text(step["model"], scope) if kind == "llm" and "model" in step else None,
+            model=self._text(step["model"], scope)
+            if kind in ("llm", "llm.tools") and "model" in step
+            else None,
             **backoff,
         )
 

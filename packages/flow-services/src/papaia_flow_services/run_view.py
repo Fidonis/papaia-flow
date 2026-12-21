@@ -95,7 +95,7 @@ _UNREACHABLE = frozenset({"not_sent", "unknown_outcome", "retryable", "rate_limi
 _FORBIDDEN = frozenset({"forbidden"})
 WRITING_EFFECTS = frozenset({"write", "send"})
 # Built-in effect steps that only read; every other built-in one writes.
-READING_BUILTINS = frozenset({"llm", "state.get", "artifact.get"})
+READING_BUILTINS = frozenset({"llm", "llm.tools", "state.get", "artifact.get"})
 # Actions of the run view, in the order the console offers them.
 ACTIONS = ("resume", "cancel")
 

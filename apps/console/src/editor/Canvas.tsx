@@ -357,16 +357,20 @@ export function EditorActions({ value, children }: { readonly value: CanvasActio
 function laneText(lang: Language, name: LaneName): string {
   switch (name.kind) {
     case "case": {
-      // A condition the form can read is named by it: "Entscheidung ist gleich approve".
+      // A condition the form can read is named by it: "Entscheidung ist gleich genehmigt",
+      // any other value in quotes, so a raw value never reads as a word.
       const condition = readCondition(name.when);
       if (condition === null) {
         return text(lang, "editor.lane.case", { n: String(name.n) });
       }
-      const subject = /^steps\.[^.]+\.output\.decision$/.test(condition.subject) ? text(lang, "branch.decisionShort") : subjectName(condition.subject);
+      const decision = /^steps\.[^.]+\.output\.decision$/.test(condition.subject);
+      const subject = decision ? text(lang, "branch.decisionShort") : subjectName(condition.subject);
+      const known = decision && (condition.value === "approve" || condition.value === "reject");
+      const value = condition.value === "" ? "" : known ? text(lang, `branch.decisionValue.${condition.value as "approve" | "reject"}`) : text(lang, "branch.quoted", { value: condition.value });
       return text(lang, "editor.lane.when", {
         subject,
         comparison: text(lang, `branch.op.${condition.comparison}`),
-        value: condition.value,
+        value,
       }).trim();
     }
     case "branch":

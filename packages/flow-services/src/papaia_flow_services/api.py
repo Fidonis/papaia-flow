@@ -59,9 +59,10 @@ from papaia_flow_contract.admin import Catalog, NotFoundError
 from papaia_flow_contract.answer import SafeApp
 from papaia_flow_definition import conversation, templates
 from papaia_flow_definition import settings as setting_rules
+from papaia_flow_definition.compare import step_changes
 from papaia_flow_definition.compliance import Codetermination
 from papaia_flow_definition.errors import DefinitionError
-from papaia_flow_definition.schema import DATA_CLASSES
+from papaia_flow_definition.schema import DATA_CLASSES, ID_PATTERN, NOTE_MAX_LENGTH
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import PERSON_WEBHOOK, ValidatorSettings, validate_text
 from papaia_flow_engine import switches
@@ -88,6 +89,7 @@ from papaia_flow_services import (
     channels,
     connected_services,
     drafts,
+    figures,
     find,
     forms,
     four_eyes,
@@ -118,6 +120,7 @@ from papaia_flow_services import (
     workflow_settings,
     workflows,
 )
+from papaia_flow_services import evidence as evidence_lifecycle
 from papaia_flow_services import limits as api_limits
 from papaia_flow_services.access_store import AccessStore, AccessStoreError
 from papaia_flow_services.api_store import Deployments, Idempotency, Stored, load_deployment
@@ -667,6 +670,11 @@ OPERATIONS: tuple[Op, ...] = (
                 workflow=_TEXT,
                 input={"type": "object"},
                 channel={"enum": [conversation.CHANNEL]},
+                origin={
+                    "enum": list(conversation.ORIGINS),
+                    "description": "with channel conversation: where the conversation took"
+                    " place; the reply goes back there (ADR 0193)",
+                },
             ),
             "additionalProperties": False,
         },
@@ -1397,6 +1405,18 @@ OPERATIONS += (
         status=201,
     ),
     Op(
+        "POST",
+        "/workflows/{name}/versions/{version}/judgements",
+        "judge_version",
+        "workflows",
+        "Queue the judged checks of the evaluation cases without a verdict for a model"
+        " judge in the worker; with 'against' those of both versions (ADR 0191)",
+        action=Action.EDIT_DRAFT,
+        writes=True,
+        status=201,
+        query=("against",),
+    ),
+    Op(
         "GET",
         "/releases/{release_id}/evaluation",
         "release_evaluation",
@@ -1743,6 +1763,16 @@ OPERATIONS += (
         action=Action.VIEW_WORKFLOW,
     ),
     Op(
+        "GET",
+        "/workflows/{name}/versions/{version}/changes",
+        "get_version_changes",
+        "workflows",
+        "What changed by step from the version named in 'from' to this one: added, removed,"
+        " moved and changed steps with the changed fields (ADR 0190)",
+        action=Action.VIEW_WORKFLOW,
+        query=("from",),
+    ),
+    Op(
         "POST",
         "/workflows/{name}/versions/{version}/restore",
         "restore_version",
@@ -1857,12 +1887,14 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **inventory_api.HANDLERS,
     **responsibility_api.HANDLERS,
     **trial.HANDLERS,
+    **figures.HANDLERS,
     **start_api.HANDLERS,
     **drafts.HANDLERS,
     **admin_api.HANDLERS,
 }
 OPERATIONS += tuple(Op(**spec) for spec in authoring.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in trial.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in figures.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in workflow_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in api_limits.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in channels.OPERATIONS)
@@ -2037,12 +2069,13 @@ OPERATIONS += (
         " version), the operator actions of the run audit (cancel, continue, erase, kill"
         " switch, restriction) and the outcomes of approval decisions (approval.decided:"
         " task, result, code). Filters: run, action, actor (subject id or exact display"
-        " name), limit (1 to 1000, default 200). A row carries at, action, actor,"
-        " actor_name, run, scope, object, result (done, denied, error), code, version and"
+        " name), since and until (ISO 8601 with time zone, both included), limit (1 to"
+        " 1000, default 200). A row carries at, action, actor, actor_name, run, scope,"
+        " object, result (done, denied, error), code, version, version_number and"
         " reason; no detail. Standalone only; in the stack the route does not exist and"
         " audit rows are read in the audit of the platform (ADR 0132)",
         action=Action.AUDIT,
-        query=("run", "action", "actor", "limit"),
+        query=("run", "action", "actor", "since", "until", "limit"),
         no_store=True,
     ),
     Op(
@@ -2119,6 +2152,11 @@ class FlowApi(NotificationApi, DeadLettersApi):
     # FLOW_MANIFEST: the service accounts Flow declares (PLT-15, ADR 0169);
     # None outside the platform.
     declared_accounts: DeclaredAccounts | None = None
+    # FLOW_EVIDENCE_YEARS and FLOW_EVIDENCE_PLAIN_YEARS: how long the approval
+    # evidence of the audit log is kept and named (GW-33, P-21), shown above it.
+    evidence_retention: evidence_lifecycle.Retention = field(
+        default_factory=evidence_lifecycle.Retention
+    )
     base_environment: Environment = field(init=False)
     emergency: Emergency = field(init=False)
 
@@ -2428,6 +2466,24 @@ class FlowApi(NotificationApi, DeadLettersApi):
         )
         return 200, found
 
+    async def get_version_changes(self, call: Call) -> tuple[int, Any]:
+        """The comparison of two versions by step (ADR 0190); both versions
+        are read with the same rights as one."""
+        other = call.query.get("from")
+        if not isinstance(other, str) or not other:
+            raise ApiError("FLOW-API-INVALID-REQUEST", "from names a version")
+        new = await self._version(call)
+        old = await self._version(
+            dataclasses.replace(call, params={**call.params, "version": other})
+        )
+        try:
+            changes = step_changes(
+                load(str(old["definition"])).data, load(str(new["definition"])).data
+            )
+        except DefinitionError as exc:
+            raise ApiError("FLOW-API-INVALID-REQUEST", "a version does not load") from exc
+        return 200, {"from": old["version"], "to": new["version"], "steps": changes}
+
     async def restore_version(self, call: Call) -> tuple[int, Any]:
         """FLO-07-A3: the content of an earlier version becomes a submission
         under a new number (ADR 0170); it needs a review like every change,
@@ -2637,6 +2693,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             submitter=call.principal.person_id,
             use_rights=call.guard.principal.use_rights,
             codetermination=self.codetermination,
+            planner=self.interpreter,
         )
 
     async def _prepare(self, call: Call, text: str) -> Prepared:
@@ -3064,6 +3121,18 @@ class FlowApi(NotificationApi, DeadLettersApi):
         args = {"release": release["id"], "actor": self._actor(call)}
         return 201, await self.control.send("evaluate_release", args, call.command)
 
+    async def judge_version(self, call: Call) -> tuple[int, Any]:
+        _body, version, items = await authoring.evaluated(self, call)
+        for folder in {h["folder"] for h in await self.deployments.history(version["workflow"])}:
+            call.guard.visible(Action.EDIT_DRAFT, self._wf(folder, version["workflow"]))
+        args = {
+            "workflow": version["workflow"],
+            "definition_digest": version["definition_digest"],
+            "items": items,
+            "actor": self._actor(call),
+        }
+        return 201, await self.control.send("judge_version", args, call.command)
+
     async def release_evaluation(self, call: Call) -> tuple[int, Any]:
         release = await self._visible_release(call, Action.VIEW_WORKFLOW)
         pool = self.deployments.pool
@@ -3438,6 +3507,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if channel is not None and channel != conversation.CHANNEL:
             raise ApiError("FLOW-API-INVALID-REQUEST", "channel is conversation or absent")
         from_conversation = channel == conversation.CHANNEL
+        origin = _conversation_origin(call.body.get("origin"), from_conversation=from_conversation)
         if from_conversation and (call.principal.service or not call.principal.person_id):
             raise ApiError("FLOW-CONVERSATION-PERSON-ONLY")
         dep = await self.deployments.active(name)
@@ -3465,6 +3535,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             # value the run keeps as started_by; no name, no mail address.
             "started_by": call.principal.person_id or None,
         }
+        if origin is not None:
+            event["conversation_origin"] = origin
         # The run acts as its declared account or as the person who started
         # it (FL-14, D-06); a module that started it for the person is the
         # initiator, never the identity.
@@ -4127,15 +4199,27 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def list_runs(self, call: Call) -> tuple[int, Any]:
         """Runs the caller may see; ``next_before`` continues the scan even
-        when a page holds fewer visible runs than ``limit``."""
+        when a page holds fewer visible runs than ``limit``.
+
+        ``note=<name>:<text>`` finds runs by a note (ADR 0187), only among
+        runs whose payload the caller sees in full: the search tells nothing
+        about runs whose notes the caller may not read."""
+        note = _note_filter(call.query.get("note"))
         runs = await self.layer.runs(
             workflow=call.query.get("workflow"),
             state=call.query.get("state"),
             before=_int(call.query.get("before"), "before"),
             limit=_int(call.query.get("limit"), "limit") or LIST_DEFAULT,
+            note=note,
             **recovery.search(call.query),
         )
         seen = [r for r in runs if call.guard.allows(Action.VIEW_RUN_METADATA, self._run(r))]
+        if note:
+            seen = [
+                r
+                for r in seen
+                if not r.restricted and payload_view(call.guard, self._run(r)) == "full"
+            ]
         return 200, run_list_body(
             seen,
             next_before=runs[-1].run_id if runs else None,
@@ -4192,6 +4276,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
         secrets = self._form_secrets(definition, view.input)
         out["input"] = shape(redaction.redact(out["input"], secrets), mode)
         out["output"] = shape(redaction.redact(out["output"], secrets), mode)
+        # Notes are payload (ADR 0187).
+        out["notes"] = shape(redaction.redact(out["notes"], secrets), mode)
         for step in out["steps"]:
             step["output"] = shape(redaction.redact(step["output"], secrets), mode)
             step["error"] = error_shape(redaction.redact(step["error"], secrets), mode)
@@ -4525,13 +4611,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
         of approval decisions from the governance chain, newest first. The
         capability ``audit`` is checked before the handler runs; in the stack
         the route does not exist (ADR 0132)."""
-        unknown = sorted(set(call.query) - {"run", "action", "actor", "limit"})
+        unknown = sorted(set(call.query) - {"run", "action", "actor", "limit", "since", "until"})
         if unknown:
             raise ApiError("FLOW-API-INVALID-REQUEST", f"unknown query parameters {unknown}")
         run = call.query.get("run")
         if run is not None and not _RUN_ID.fullmatch(run):
             raise ApiError("FLOW-API-INVALID-REQUEST", "run must be a run id")
         limit, wanted = audit_view.query(call.query)
+        # The period of an auditor (#66): both sources filter it before the limit.
+        period = recovery.search({k: call.query[k] for k in ("since", "until") if k in call.query})
         run_id = None if run is None else int(run)
         action = wanted.get("action")
         actors = None
@@ -4545,16 +4633,26 @@ class FlowApi(NotificationApi, DeadLettersApi):
             rows = [
                 audit_view.run_row(r)
                 for r in reversed(
-                    await self.layer.audit(run_id, limit=limit, action=action, actors=actors)
+                    await self.layer.audit(
+                        run_id, limit=limit, action=action, actors=actors, **period
+                    )
                 )
             ]
         if action in (None, audit_view.DECIDED):
             rows += [
                 audit_view.decision_row(d)
-                for d in await self._audit_decisions(run_id, actors, limit)
+                for d in await self._audit_decisions(run_id, actors, limit, **period)
             ]
         page = audit_view.page(rows, action=action, actors=actors, limit=limit)
         page = audit_view.named(page, await self._display_names({str(r["actor"]) for r in page}))
+        # The version a start ran, as a number instead of only its digest (#66).
+        starts = {
+            (str(r["version"]), dt.datetime.fromisoformat(str(r["at"])) if r.get("at") else None)
+            for r in page
+            if r.get("version")
+        }
+        if starts:
+            page = audit_view.numbered(page, await self.versions.of_runs(starts))
         # Secret form values of a run never show in its rows (FLO-53-A6).
         secrets: dict[int, set[str]] = {}
         for row in page:
@@ -4567,15 +4665,29 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 if isinstance(row.get("run"), int)
                 else row
                 for row in page
-            ]
+            ],
+            # What the sweep of flow-control does with the approval evidence
+            # (#66 study): kept so many years, the person named so many.
+            "retention": {
+                "evidence_years": self.evidence_retention.years,
+                "evidence_plain_years": self.evidence_retention.plain_years,
+            },
         }
 
     async def _audit_decisions(
-        self, run_id: int | None, actors: frozenset[str] | None, limit: int
+        self,
+        run_id: int | None,
+        actors: frozenset[str] | None,
+        limit: int,
+        *,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
     ) -> list[governance.Decision]:
-        """The outcomes of approval decisions, through the one read function
-        of the chain the API role may execute (ADR 0046)."""
-        return await governance.run_decisions(self.access.pool, run_id, actors, limit)
+        """The outcomes of approval decisions, through the read functions of
+        the chain the API role may execute (ADR 0046)."""
+        return await governance.run_decisions(
+            self.access.pool, run_id, actors, limit, since=since, until=until
+        )
 
     async def _persons_named(self, name: str) -> set[str]:
         """Persons of the directory with exactly this display name."""
@@ -5574,7 +5686,21 @@ def _answer_headers(op: Op, request: Request, status: int, answer: Any) -> dict[
     return headers
 
 
-START_FIELDS = frozenset({"workflow", "input", "channel"})
+START_FIELDS = frozenset({"workflow", "input", "channel", "origin"})
+
+
+def _conversation_origin(value: Any, *, from_conversation: bool) -> str | None:
+    """Where a conversation took place (ADR 0193): platform-chat by default,
+    only with a start from a conversation; None for any other start."""
+    if value is not None and (not from_conversation or value not in conversation.ORIGINS):
+        raise ApiError(
+            "FLOW-API-INVALID-REQUEST", "origin is platform-chat or work, with a conversation"
+        )
+    if not from_conversation:
+        return None
+    return str(value) if value is not None else conversation.ORIGINS[0]
+
+
 # Refusals for the rights of the caller (PLT-19-A2); a 404 of a route that
 # hides whether an object exists counts as one.
 _REFUSED_STATUS = frozenset({403, 404})
@@ -5636,3 +5762,18 @@ def error_response(error: ApiError, lang: str = "en") -> JSONResponse:
 
 
 OPS_BY_NAME = {op.name: op for op in OPERATIONS}
+
+
+def _note_filter(value: Any) -> tuple[str, str] | None:
+    """``<name>:<text>`` of the note search (ADR 0187)."""
+    if value is None or value == "":
+        return None
+    name, sep, text = str(value).partition(":")
+    if (
+        not sep
+        or not re.fullmatch(ID_PATTERN, name)
+        or not text.strip()
+        or len(text) > NOTE_MAX_LENGTH
+    ):
+        raise ApiError("FLOW-API-INVALID-REQUEST", "note is <name>:<text>")
+    return name, text.strip()

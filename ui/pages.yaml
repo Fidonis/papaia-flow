@@ -63,6 +63,12 @@ pages:
     needs_neighbours: false
     person: anna
   - module: flow
+    path: /workflows/{id}/versions
+    title_key: flow.versions_title
+    kinds: [tabelle, formular]
+    needs_neighbours: false
+    person: anna
+  - module: flow
     path: /templates
     title_key: flow.templates_title
     kinds: [liste]

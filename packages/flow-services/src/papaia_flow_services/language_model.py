@@ -228,11 +228,17 @@ class Gateway:
             raise ValueError("FLOW_LLM_COST_HEADER is not an HTTP header name")
         return cls(http, key, header.lower(), gateway_timeout(env))
 
-    async def complete(  # noqa: PLR0911 - one return per kind of answer
-        self, config: Mapping[str, Any], max_tokens: int | None, data_class: object
+    async def complete(  # noqa: PLR0911, PLR0912 - one return per kind of answer
+        self,
+        config: Mapping[str, Any],
+        max_tokens: int | None,
+        data_class: object,
+        *,
+        tools: bool = False,
     ) -> Answer:
         """One call for the run of class ``data_class`` (the run's, never
-        the step's input)."""
+        the step's input). ``tools``: a round of ``llm.tools@1`` (ADR 0192),
+        the only call that sends tools; ``llm@1`` never does (ADR 0159)."""
         model = str(config.get("model") or "")
         run_class = valid_class(data_class)
         if run_class is None:
@@ -241,6 +247,12 @@ class Gateway:
         if mode not in STRUCTURED_MODES:
             return Answer(Outcome.PERMANENT, {"class": "invalid_input", "model": model})
         body: dict[str, Any] = {"model": model, "messages": messages(config)}
+        if tools:
+            # Imported here: the module builds on this one.
+            from papaia_flow_services import tool_model  # noqa: PLC0415
+
+            body["messages"] = tool_model.round_messages(config)
+            body["tools"] = tool_model.specs(config)
         if max_tokens is not None:
             if max_tokens <= 0:
                 return Answer(Outcome.PERMANENT, {"class": "llm_budget", "model": model})
@@ -301,14 +313,17 @@ class Gateway:
                 Outcome.PERMANENT,
                 {"class": "gateway_refused", "http": r.status_code, "model": model},
             )
-        return self._result(r, model, schema)
+        return self._result(r, model, schema, tools=tools)
 
-    def _result(self, r: httpx.Response, model: str, schema: object) -> Answer:
+    def _result(
+        self, r: httpx.Response, model: str, schema: object, *, tools: bool = False
+    ) -> Answer:
         """The step output of a 200 answer: the text as a value, and with an
         output schema the data checked against it (SE-45, FLO-45-A4)."""
         try:
             payload = r.json()
-            text = str(payload["choices"][0]["message"]["content"] or "")
+            message = payload["choices"][0]["message"]
+            text = str(message["content"] or "")
         except (ValueError, KeyError, IndexError, TypeError):
             return _invalid(model)
         output: dict[str, Any] = {
@@ -317,6 +332,12 @@ class Gateway:
             "model": model,
             "usage": _usage(payload.get("usage"), r.headers.get(self.cost_header)),
         }
+        if tools:
+            from papaia_flow_services import tool_model  # noqa: PLC0415
+
+            output["tool_calls"] = tool_model.calls(message)
+            if output["tool_calls"]:
+                return Answer(Outcome.OK, output)
         if isinstance(schema, dict):
             try:
                 data = json.loads(text)

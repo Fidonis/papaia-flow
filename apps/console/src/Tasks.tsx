@@ -124,10 +124,54 @@ export function Due({ lang, value }: { readonly lang: Language; readonly value: 
 
 export interface TasksPageProps {
   readonly lang: Language;
+  /** For deciding an approval in the list; without it the list only links to it. */
+  readonly csrf?: string;
   readonly fetcher?: Fetch;
+  readonly now?: () => Date;
 }
 
-export function TasksPage({ lang, fetcher }: TasksPageProps) {
+const APPROVAL_LINK = /^\/tasks\/approvals\/([0-9]{1,18})$/;
+
+function dueTime(task: TaskRow): number | null {
+  const at = task.dueAt === null ? Number.NaN : Date.parse(task.dueAt);
+  return Number.isNaN(at) ? null : at;
+}
+
+/** A task past its due date (#66 study: overdue tasks stand out). */
+export function isOverdue(task: TaskRow, now: Date): boolean {
+  const at = dueTime(task);
+  return at !== null && at < now.getTime();
+}
+
+/** The tasks by their due date, the earliest (and so the overdue) first; tasks without one last, in their order. */
+export function byDue(tasks: readonly TaskRow[]): TaskRow[] {
+  return tasks
+    .map((task, index) => ({ task, index, at: dueTime(task) }))
+    .sort((a, b) => (a.at ?? Number.POSITIVE_INFINITY) - (b.at ?? Number.POSITIVE_INFINITY) || a.index - b.index)
+    .map((x) => x.task);
+}
+
+/** The approval task of Flow a row links to; null for any other task. */
+export function approvalOf(task: TaskRow): string | null {
+  return task.kind === "run_approval" && task.link !== null ? (APPROVAL_LINK.exec(task.link)?.[1] ?? null) : null;
+}
+
+/**
+ * An approval to decide in the list: it opens in place and loads the
+ * approval only then; deciding takes the same way as on its own page
+ * (form, comment, the sign-in for the decision scope).
+ */
+function DecideHere({ lang, task, taskId, csrf, fetcher }: { readonly lang: Language; readonly task: TaskRow; readonly taskId: string; readonly csrf: string; readonly fetcher?: Fetch | undefined }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="flow-task-decide" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>{text(lang, "tasks.decideHere", { title: task.title })}</summary>
+      {open && <ApprovalPage lang={lang} taskId={taskId} csrf={csrf} {...(fetcher === undefined ? {} : { fetcher })} />}
+    </details>
+  );
+}
+
+export function TasksPage({ lang, csrf, fetcher, now = () => new Date() }: TasksPageProps) {
   const [list, setList] = useState<TaskList | null | "failed">(null);
   useEffect(() => {
     void readTasks(fetcher).then(setList);
@@ -154,14 +198,39 @@ export function TasksPage({ lang, fetcher }: TasksPageProps) {
       {list.tasks.length === 0 ? (
         <Empty text={text(lang, "tasks.empty")} symbol="check" />
       ) : (
-        <TaskRows lang={lang} tasks={list.tasks} />
+        <>
+          <TaskRows lang={lang} tasks={byDue(list.tasks)} now={now()} />
+          {csrf !== undefined && (
+            <DecideList lang={lang} tasks={byDue(list.tasks)} csrf={csrf} fetcher={fetcher} />
+          )}
+        </>
       )}
     </div>
   );
 }
 
+function DecideList({ lang, tasks, csrf, fetcher }: { readonly lang: Language; readonly tasks: readonly TaskRow[]; readonly csrf: string; readonly fetcher?: Fetch | undefined }) {
+  const approvals = tasks.flatMap((task) => {
+    const id = approvalOf(task);
+    return id === null ? [] : [{ task, id }];
+  });
+  if (approvals.length === 0) {
+    return null;
+  }
+  return (
+    <section className="flow-task-decisions" aria-labelledby="tasks-decide">
+      <h2 id="tasks-decide" className={classes.h3}>
+        {text(lang, "tasks.decideTitle")}
+      </h2>
+      {approvals.map(({ task, id }) => (
+        <DecideHere key={task.id} lang={lang} task={task} taskId={id} csrf={csrf} fetcher={fetcher} />
+      ))}
+    </section>
+  );
+}
+
 /** The tasks as rows of the kit's list, on the tasks page and the overview. */
-export function TaskRows({ lang, tasks }: { readonly lang: Language; readonly tasks: readonly TaskRow[] }) {
+export function TaskRows({ lang, tasks, now = new Date() }: { readonly lang: Language; readonly tasks: readonly TaskRow[]; readonly now?: Date }) {
   return (
     <List label={text(lang, "tasks.title")}>
       {tasks.map((t) => (
@@ -179,6 +248,12 @@ export function TaskRows({ lang, tasks }: { readonly lang: Language; readonly ta
               <span>
                 {text(lang, "tasks.due")} <Due lang={lang} value={t.dueAt} />
               </span>
+              {isOverdue(t, now) && (
+                <>
+                  {" "}
+                  <Badge text={text(lang, "tasks.overdue")} tone="warning" symbol="clock" />
+                </>
+              )}
             </>
           }
         />

@@ -965,6 +965,153 @@ Lehnt ein Anbieter einen Aufruf ab, zeigt die Seite des Laufs unter
 `secret_unredeemable`), und der Anbieter schreibt eine Warnzeile
 `call refused: action=… class=… reason=…` in sein Protokoll.
 
+### E-Mail-Postfach anbinden
+
+Der Auslöser „Mail eingegangen“ und die Bausteine „Mail senden“,
+„Mail verschieben“ und „Anhang holen“ laufen über den Dienst
+`provider-mail`. Er erreicht Mail- und IMAP-Server nur über `flow-egress`,
+und `flow-egress` öffnet nur die Server, die in einer genehmigten
+Verbindung stehen. Eine Verbindung für ein Postfach:
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `mail` |
+| Ziele (`hosts`) | SMTP- und IMAP-Server **mit Port**, etwa `mail.example.org:587` und `mail.example.org:993`; ohne Port gilt 443 |
+| `host`, `port`, `security` | SMTP-Server; `starttls` (Standard) oder `tls` |
+| `from` | Absenderadresse; ein Ablauf kann keine andere wählen |
+| `imap_host`, `imap_port`, `imap_security` | IMAP-Server; `tls` (Standard) oder `starttls` |
+| `username` | Anmeldename am Postfach |
+| Geheimnis `password` | Kennwort des Postfachs, nur über „Geheimnis setzen“ |
+
+Das Zertifikat des Servers muss von einer öffentlich anerkannten Stelle
+stammen; Verbindungen ohne TLS lehnt der Dienst ab.
+
+Der Auslöser fragt das Postfach regelmäßig ab. Mit `start: new` (Standard)
+zählen nur Mails, die nach der ersten erfolgreichen Abfrage eingehen; mit
+`unseen` oder `all` auch ungelesene oder alle vorhandenen. Unmittelbar nach
+der Genehmigung kann die erste Abfrage noch abgelehnt werden, bis
+`flow-egress` die neue Verbindung kennt; sie wird wiederholt.
+
+### HTTP-Schnittstelle anbinden
+
+Die Bausteine `http/get` (Abruf), `http/request` (`POST`, `PUT`, `PATCH`
+oder `DELETE`) und `http/event` (ein signiertes Ereignis) laufen über den Dienst `provider-http`. Er erreicht die
+Schnittstelle nur über `flow-egress`, und `flow-egress` öffnet nur die
+Ziele, die in einer genehmigten Verbindung stehen. Eine Verbindung:
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `http` |
+| Ziele (`hosts`) | Host der Schnittstelle, etwa `api.example.org` (Port 443) |
+| `base_url` | Basisadresse, nur `https`, etwa `https://api.example.org/v1`; ein Schritt nennt nur den Pfad darunter |
+| `auth` | `none` (Standard), `bearer` (Geheimnis `token`), `basic` (Geheimnisse `username`, `password`) oder `header` (Geheimnis `api_key` im Kopf `header_name`) |
+| Geheimnis `signing_secret` | nur für „Ereignis senden“: gemeinsamer Schlüssel des Empfängers |
+
+Das Zertifikat der Schnittstelle muss von einer öffentlich anerkannten
+Stelle stammen. Weiterleitungen folgt der Dienst nicht; eine Antwort über
+der Größengrenze gilt als Fehler. Ein sendender Schritt schickt seinen
+Idempotenzschlüssel als Kopf `Idempotency-Key` mit.
+
+### SOAP-Dienst anbinden
+
+Der Baustein `soap/call` („SOAP-Operation aufrufen“) läuft über den Dienst
+`provider-soap`, auf demselben Weg wie eine HTTP-Schnittstelle: nur über
+`flow-egress` und nur zu Zielen einer genehmigten Verbindung. Der Schritt
+nennt Operation, Namensraum und die Parameter als Objekt; den Umschlag baut
+der Dienst selbst, rohes XML aus einem Schritt gibt es nicht.
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `soap` |
+| Ziele (`hosts`) | Host des Dienstes, etwa `erp.example.org` (Port 443) |
+| `endpoint` | Adresse des Dienstes, nur `https` |
+| `version` | `1.1` (Standard) oder `1.2` |
+| `auth` | wie bei HTTP: `none`, `bearer`, `basic` oder `header` |
+| `read_operations` | Operationen, die nur lesen, etwa `checkVat`; nur sie ruft `soap/lookup` auf |
+
+Für eine reine Abfrage gibt es den Baustein `soap/lookup` („Mit
+SOAP-Operation nachschlagen“). Er gilt als lesend: Der Ablauf braucht keine
+Freigabe durch den Datenschutz, und ein Aufruf darf wiederholt werden. Er
+ruft nur Operationen auf, die die Verbindung unter `read_operations` führt;
+SOAP selbst kann nicht erzwingen, dass eine Operation nur liest. Diese Liste
+bestätigt deshalb die zweite Person, die die Verbindung genehmigt. Eine
+solche Verbindung hat die Wirkung `read`; Operation und Namensraum stehen im
+Ablauf als fester Text.
+
+Ein SOAP-Fehler (Fault) wird zur Fehlerklasse des Laufs: `Client` bzw.
+`Sender` ist `invalid_input`, alles andere `permanent`. Ein Aufruf mit `soap/call` wird
+höchstens einmal gesendet, weil SOAP keinen Idempotenzschlüssel kennt.
+
+### PostgreSQL-Datenbank anbinden
+
+Die Bausteine `sql/query` (lesen) und `sql/execute` (`INSERT`, `UPDATE`,
+`DELETE`) laufen über den Dienst `provider-sql`. Er erreicht den
+Datenbankserver nur über `flow-egress` und nur, wenn er in einer genehmigten
+Verbindung steht. Die Anweisung steht fest im Ablauf; Werte kommen nur als
+benannte Parameter (`:name`) hinzu, nie in den Text der Anweisung.
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `sql` |
+| Ziele (`hosts`) | Server **mit Port**, etwa `db.example.org:5432` |
+| `host`, `port` | Name des Servers (gegen ihn wird das Zertifikat geprüft), Port (Standard 5432) |
+| `database`, `user` | Datenbank und Anmeldename |
+| `tables` | Tabellen, die eine Anweisung berühren darf, etwa `public.bestellungen`; alles andere wird vor der Ausführung abgelehnt |
+| `tls` | `verify-full` (Standard, prüft Zertifikat und Namen), `require` (verschlüsselt ohne Prüfung) oder `disable` (nur Entwicklung); im Profil `kritis` nur `verify-full` |
+| `tls_ca` | PEM einer eigenen Zertifizierungsstelle, falls der Server kein öffentlich anerkanntes Zertifikat hat |
+| Geheimnis `password` | Kennwort des Anmeldenamens, nur über „Geheimnis setzen“ |
+
+Geben Sie dem Anmeldenamen in der Datenbank nur Rechte auf die Tabellen der
+Verbindung: Die Prüfung von Flow ist die zweite Linie, nicht der Ersatz.
+
+### Webhooks empfangen
+
+Andere Systeme (ein Shop, ein Formular, ein Repository) starten einen Ablauf
+mit einem signierten Webhook. Der Dienst `provider-webhook` nimmt sie an,
+erreichbar nur über den TLS-Rand und nur unter einem eigenen Namen, nicht
+unter dem Namen der Konsole:
+
+```bash
+./flowctl hooks --host hooks.flow.example.org   # Namen setzen
+./flowctl hooks --off                           # Empfang abschalten
+```
+
+Der Befehl stellt das Zertifikat des Randes mit beiden Namen neu aus, legt
+unter `config/edge/hooks.conf` den Server für diesen Namen an und startet
+Rand und Dienste neu. Unter dem Namen gibt es nur `/hooks/<Adresse>`; alles
+andere beantwortet der Rand mit `404`, unter dem Namen der Konsole ebenso
+`/hooks/`. Je Absenderadresse sind 20 Anfragen pro Sekunde erlaubt, ein
+Webhook ist höchstens 1 MiB groß.
+
+Was der Betrieb selbst erledigt:
+
+- **DNS:** ein Eintrag für den Namen auf diese Maschine; `flowctl` legt
+  keinen an.
+- **Zertifikat:** Absender wie Shops oder GitHub prüfen gegen öffentlich
+  anerkannte Zertifizierungsstellen. Dann braucht es ein Zertifikat des
+  Betreibers mit **beiden** Namen (Abschnitt [Zertifikat des
+  Betreibers](#zertifikat-des-betreibers)). Absender, die der eigenen
+  Zertifizierungsstelle vertrauen, kommen ohne aus.
+
+Im Ablauf steht der Auslöser `webhook/receive` mit der Adresse (`path`) und
+dem Prüfprofil. Ohne gültige Signatur wird nichts angenommen:
+
+| Profil | Prüfung |
+|---|---|
+| `standard` | Standard Webhooks; mit den öffentlichen Schlüsseln des Absenders (`public_keys`, ed25519) |
+| `hmac` | HMAC über den Body mit gemeinsamem Geheimnis, wie Shops und Repositories es senden: Kopfzeile (`header`), `algorithm` (`sha256`, `sha512`), `encoding` (`hex`, `base64`), optional `prefix` (etwa `sha256=`) und `id_header` |
+| `oidc` | Token eines Ausstellers mit Zielgruppe und Subjekt je Webhook, etwa von papaia Studio |
+
+Ein gemeinsames Geheimnis (`hmac`, `standard` mit Geheimnis) steht nie im
+Ablauf. Der Auslöser nennt eine genehmigte Verbindung des Providers
+`webhook` (`connection:`), und das Geheimnis wird an ihr hinterlegt
+(`POST /connections/<name>/secrets`, mindestens 32 Bytes). Der Empfänger
+holt es über seine Lease und spätestens nach 60 s neu. Als Host der
+Verbindung trägt man den Absender ein, etwa `shop.example.de:443`.
+
+`mtls` nimmt die Standalone-Lieferung nicht an, weil TLS an der Edge endet
+(ADR 0200).
+
 ### Modell-Gateway eintragen
 
 Ein Modell-Gateway ist eine Adresse mit der Schnittstelle „Chat
@@ -1227,6 +1374,7 @@ Meldungen erscheinen auf Deutsch; mit `FLOWCTL_LANG=en` auf Englisch.
 | `flow-db` | PostgreSQL für Flow und den Anmeldedienst | – |
 | `flow-control`, `flow-api`, `flow-ingress` | Steuerung, API, Ereigniseingang | – |
 | `flow-worker`, `flow-poller` | Ausführung der Schritte | – |
-| `provider-files`, `provider-schedule` | Dateien und Zeitpläne | – |
+| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs`, `provider-http`, `provider-soap`, `provider-sql` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen), HTTP-Schnittstellen und SOAP-Dienste (nur https über `flow-egress`), PostgreSQL (über `flow-egress`) | – |
+| `provider-webhook` | Empfang signierter Webhooks, nur über den TLS-Rand unter dem Namen aus `flowctl hooks` | – |
 | `flow-egress` | Ausgang mit Erlaubnisliste; bei Weg b der Weg zum Anbieter | – |
 | `flow-lifecycle` | nur bei `flowctl restore`: beendet die Vollmachten der Sicherung | – |

@@ -114,6 +114,11 @@
   "cause": "The resource does not exist or is not visible to you.",
   "next": "Check the name or id."
  },
+ "FLOW-API-JUDGE-REFUSED": {
+  "text": "The checks with a model are not requested.",
+  "cause": "The route named is not allowed for the data class of the workflow, or its budget for this period is used up.",
+  "next": "Name an allowed route in the check or wait for the next budget period."
+ },
  "FLOW-API-NOT-RUNNABLE": {
   "text": "The workflow cannot run in this release.",
   "cause": "It uses a step type that M1 does not run.",
@@ -348,6 +353,11 @@
   "text": "A value is not allowed.",
   "cause": "Only listed values are allowed here.",
   "next": "Use one of the allowed values."
+ },
+ "FLOW-SOAP-OPERATION-DYNAMIC": {
+  "text": "The operation or namespace of a SOAP lookup contains an expression.",
+  "cause": "A soap/lookup step calls only an operation the connection lists as reading; reviewers see it only when it is fixed text of the definition.",
+  "next": "Write operation and namespace as fixed text; values belong under params."
  },
  "FLOW-SQL-STATEMENT-DYNAMIC": {
   "text": "The SQL statement contains an expression.",
@@ -868,6 +878,21 @@
   "text": "The connection belongs to another provider.",
   "cause": "A connection and its secret are bound to one provider.",
   "next": "Use a connection of the provider of this step."
+ },
+ "FLOW-REL-EVALUATION-WORSE": {
+  "text": "An evaluation case got worse.",
+  "cause": "This installation releases a version only when no evaluation case fails that passed on the active version.",
+  "next": "Compare the two versions on the versions page and correct the version, or the case if it no longer fits."
+ },
+ "FLOW-REL-MODEL-TOOL-EFFECT": {
+  "text": "The function is declared as reading, but it changes something.",
+  "cause": "Its provider registered the action as writing or sending; a call of it would run without the approval of a person.",
+  "next": "Declare the effect the provider registered; calls then wait for an approval."
+ },
+ "FLOW-REL-MODEL-TOOL-WRITES": {
+  "text": "A model may only use functions that read here.",
+  "cause": "This installation lets a model with functions call reading functions only; this function writes, sends or deletes.",
+  "next": "Take the function out of the list and use a step of its own for it."
  },
  "FLOW-REL-CONNECTION-EFFECT": {
   "text": "The connection does not allow this kind of access.",
@@ -1493,6 +1518,11 @@
   "text": "The reply into the conversation reads step outputs and the trigger only.",
   "cause": "The template of the reply uses another value, such as item, input or settings.",
   "next": "Use only steps.<id>.output.<field> or trigger in the template."
+ },
+ "FLOW-NOTES-SCOPE": {
+  "text": "A note of the run reads step outputs and the trigger only.",
+  "cause": "The template of the note uses another value, such as item, input or settings.",
+  "next": "Use only steps.<id>.output.<field> or trigger in the note."
  },
  "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
   "text": "A reply into the conversation needs the start from a conversation.",

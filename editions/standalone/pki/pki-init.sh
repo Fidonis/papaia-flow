@@ -66,6 +66,12 @@ fi
 [ -f "$PKI/poller/worker-poller-p1.pem" ] || issue poller worker poller p1
 [ -f "$PKI/provider-files/provider-files.pem" ] || issue provider-files provider files
 [ -f "$PKI/provider-schedule/provider-schedule.pem" ] || issue provider-schedule provider schedule
+[ -f "$PKI/provider-mail/provider-mail.pem" ] || issue provider-mail provider mail
+[ -f "$PKI/provider-docs/provider-docs.pem" ] || issue provider-docs provider docs
+[ -f "$PKI/provider-webhook/provider-webhook.pem" ] || issue provider-webhook provider webhook
+[ -f "$PKI/provider-http/provider-http.pem" ] || issue provider-http provider http
+[ -f "$PKI/provider-soap/provider-soap.pem" ] || issue provider-soap provider soap
+[ -f "$PKI/provider-sql/provider-sql.pem" ] || issue provider-sql provider sql
 [ -f "$PKI/api/server-flow-api.pem" ] || issue api server flow-api
 [ -f "$PKI/api/client-api.pem" ] || issue api client api
 # Client key of the console (ADR 0147): flow-api signs persons in as
@@ -80,15 +86,19 @@ if [ ! -f "$PKI/idp/tls.crt" ]; then
     mv "$PKI/idp/server-flow-idp.pem" "$PKI/idp/tls.crt"
     mv "$PKI/idp/server-flow-idp.key" "$PKI/idp/tls.key"
 fi
-if [ ! -f "$PKI/edge/tls.crt" ] || [ "$(cat "$PKI/edge/host" 2>/dev/null)" != "${FLOW_PUBLIC_HOST:?}" ]; then
+# The names of the edge: the public host and, when set, the host name of the
+# webhook receiver (ADR 0200); a change of either issues it anew.
+EDGE_NAMES="${FLOW_PUBLIC_HOST:?}${FLOW_HOOK_HOST:+ $FLOW_HOOK_HOST}"
+if [ ! -f "$PKI/edge/tls.crt" ] || [ "$(cat "$PKI/edge/host" 2>/dev/null)" != "$EDGE_NAMES" ]; then
     rm -rf "$PKI/edge.new"
-    issue edge.new server "$FLOW_PUBLIC_HOST" flow-edge
+    # shellcheck disable=SC2086 # one or two names, none with a space
+    issue edge.new server $EDGE_NAMES flow-edge
     mkdir -p "$PKI/edge"
     # The leaf with the service CA, so a client that trusts the root alone
     # can build the chain.
     cat "$PKI/edge.new/server-$FLOW_PUBLIC_HOST.pem" "$CA/service-ca.pem" > "$PKI/edge/tls.crt"
     mv "$PKI/edge.new/server-$FLOW_PUBLIC_HOST.key" "$PKI/edge/tls.key"
-    printf '%s' "$FLOW_PUBLIC_HOST" > "$PKI/edge/host"
+    printf '%s' "$EDGE_NAMES" > "$PKI/edge/host"
     rm -rf "$PKI/edge.new"
 fi
 # The pair the edge serves. A pair of the operator (flowctl edge-reload)
@@ -111,11 +121,31 @@ cp "$CA/root-ca.pem" "$PKI/edge/root-ca.pem"
 mkdir -p "$PKI/ingress/secrets"
 random_secret "$PKI/ingress/secrets/schedule.secret"
 cp "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret"
+# The mail provider redeems the passwords of its connections at flow-ingress.
+random_secret "$PKI/ingress/secrets/mail.secret"
+cp "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
+# The docs provider fetches input artifacts at flow-ingress.
+random_secret "$PKI/ingress/secrets/docs.secret"
+cp "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret"
+# The http provider redeems the secrets of its connections at flow-ingress.
+random_secret "$PKI/ingress/secrets/http.secret"
+cp "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret"
+# The soap provider redeems the secrets of its connections at flow-ingress.
+random_secret "$PKI/ingress/secrets/soap.secret"
+cp "$PKI/ingress/secrets/soap.secret" "$PKI/provider-soap/signing.secret"
+# The sql provider redeems the passwords of its connections and uploads
+# exports of rows at flow-ingress.
+random_secret "$PKI/ingress/secrets/sql.secret"
+cp "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret"
+# The webhook receiver delivers events to flow-ingress and redeems the
+# secrets of its hooks there.
+random_secret "$PKI/ingress/secrets/webhook.secret"
+cp "$PKI/ingress/secrets/webhook.secret" "$PKI/provider-webhook/signing.secret"
 
 flow-pki keys "$PKI/keys" >/dev/null
 
 # Each service sees only its own directory; CA certificates are public.
-for dir in control api ingress worker poller provider-files provider-schedule; do
+for dir in control api ingress worker poller provider-files provider-schedule provider-mail provider-docs provider-http provider-soap provider-sql provider-webhook; do
     for role in provider worker service; do
         cp "$CA/$role-ca.pem" "$PKI/$dir/$role-ca.pem"
     done
@@ -210,13 +240,20 @@ elif [ -s /model-gateway/key ]; then
 fi
 
 chown -R 10001:10001 "$PKI/control" "$PKI/api" "$PKI/ingress" "$PKI/worker" "$PKI/poller" \
-    "$PKI/provider-files" "$PKI/provider-schedule"
+    "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-mail" "$PKI/provider-docs" "$PKI/provider-http" "$PKI/provider-soap" "$PKI/provider-sql" \
+    "$PKI/provider-webhook"
 find "$PKI/control/idp-identities" -name '*.pem' -exec chmod 0600 {} \;
 chmod 0600 "$PKI/api/flow-console.pem"
 chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context.pem" \
     "$PKI/control/idp-client.pem" "$PKI/control/governance.pem" "$PKI/control/export.pem" \
     "$PKI/control/ingress-db.password" "$PKI/control/api-db.password" \
-    "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret"
+    "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret" \
+    "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret" \
+    "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret" \
+    "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret" \
+    "$PKI/ingress/secrets/soap.secret" "$PKI/provider-soap/signing.secret" \
+    "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret" \
+    "$PKI/ingress/secrets/webhook.secret" "$PKI/provider-webhook/signing.secret"
 # The identity provider runs as uid 1000, the edge as uid 101.
 chown -R 1000:0 "$PKI/idp"
 chown -R 101:101 "$PKI/edge"

@@ -139,9 +139,9 @@ def test_every_provider_of_the_delivery_can_redeem_what_its_contract_declares() 
 def test_a_provider_with_declared_secrets_and_no_channel_is_found() -> None:
     compose = _compose()
     services = compose["services"]
-    services["provider-http"] = {
-        "environment": {"FLOW_PROVIDER": "http"},
-        "networks": ["flow-p-http"],
+    services["provider-mqtt"] = {
+        "environment": {"FLOW_PROVIDER": "mqtt"},
+        "networks": ["flow-p-mqtt"],
     }
     services["provider-files"]["environment"] = {
         **services["provider-files"]["environment"],
@@ -149,6 +149,6 @@ def test_a_provider_with_declared_secrets_and_no_channel_is_found() -> None:
     }
     assert missing_channels(compose) == [
         "provider-files: nothing-shipped is no shipped provider",
-        "provider-http: declares secrets, without " + ", ".join(CHANNEL),
-        "provider-http: shares no network with flow-ingress",
+        "provider-mqtt: declares secrets, without " + ", ".join(CHANNEL),
+        "provider-mqtt: shares no network with flow-ingress",
     ]

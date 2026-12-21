@@ -99,7 +99,8 @@ chmod 0755 "$WORK" "$WORK/cfg" "$WORK/cfg/addons" "$WORK/cfg/addons/papaia-flow"
 # The networks without a fixed subnet in the bundle get one in the base too,
 # so neither project takes a range from Docker's default pool.
 other_networks() {
-    local base="$1" i=30 net
+    # Start at .70, above every fixed subnet of the stack (.21 to .61).
+    local base="$1" i=70 net
     for net in app flow-data flow-workers flow-commands flow-idp flow-redeem flow-outside \
         flow-prefs; do
         printf '  %s:\n    ipam: {config: [{subnet: %s.%s.0/24}]}\n' "$net" "$base" "$i"
