@@ -16,6 +16,12 @@ superseded_by: null
 
 # ADR 0115: Links of add-ons - declared events and actions as trigger and step types
 
+> Amended by ADR 0198 on 2026-12-19: an `https` address inside the
+> installation (a single service name) is checked against the CA bundle of the
+> platform PKI (`FLOW_LINK_PLATFORM_CA`) and nothing else; without it such an
+> address gets no call, and a refused certificate fails the step with a TLS
+> error instead of a retry.
+
 ## Context
 
 An add-on brings an application into the platform. To use it in a workflow

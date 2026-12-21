@@ -249,6 +249,7 @@ to the hosts of the approved connections of that add-on.
 | `FLOW_EGRESS_LINK_PROVIDER` | `PAPAIA_FLOW_LINK_PROVIDER` | name of the add-on as a provider (`flow link list`); flow-egress opens the way out under it |
 | `FLOW_LINK_DECLARATION` | `PAPAIA_FLOW_LINK_DIR` | `declaration.json` in that directory, written by `flow link show <add-on> --declaration` |
 | `FLOW_LINK_SERVERS` | `PAPAIA_FLOW_LINK_SERVERS` | `name=https://...,...` for the tool servers the declaration names |
+| `FLOW_LINK_PLATFORM_CA` | fixed (`$PAPAIA_PKI_DIR/ca-bundle.crt`, empty without `PAPAIA_PKI_DIR`) | the only trust anchor of `https` addresses inside the installation (a single service name, ADR 0198) |
 | `FLOW_LINK_BRIDGES` | `PAPAIA_FLOW_LINK_BRIDGES` | read by flow-control: `<provider>=https://provider-link:8443` |
 | `FLOW_PLATFORM_CATALOG` | fixed (`$PAPAIA_CONFIG_DIR/platform/services.json`) | read by flow-control: the platform catalog, the source of links in the stack; unset stand-alone |
 | `FLOW_ADDON_DIR` | none (stand-alone only) | read by flow-control: directory of a delivery with workflow files, provider manifests and `flow:` sections |
@@ -262,6 +263,28 @@ docker compose up -d flow-control flow-egress
 
 After a changed declaration was approved, write the file again and restart
 the bridge. Under `kritis` every address in `FLOW_LINK_BRIDGES` and
-`FLOW_LINK_SERVERS` must be `https`. The compose file holds one bridge; a
+`FLOW_LINK_SERVERS` must be `https`.
+
+An `https` address whose host is one service name, such as the TLS bridge of
+the search server `https://qdrant-mcp-tls:8443/mcp`, carries a certificate of
+the platform PKI. The bridge checks it against `ca-bundle.crt` of the suite
+PKI and nothing else (ADR 0198); dotted names keep the public trust store.
+Without the bundle such an action gets no call and fails with a message
+starting `tls:`; so does a certificate the platform CA did not issue for that
+name, before the token is sent. The bridge reads the bundle when it starts:
+restart `provider-link` after a new CA (`papaia-ctl pki rotate-ca`).
+
+The bridge reaches that service on its own network, not through flow-egress
+(ADR 0198, decision 6): the add-on names the network
+`${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link` (`<base>.61.0/24`), the core
+attaches `qdrant-mcp-tls` to it while the pairing counts, and `provider-link`
+sets `NO_PROXY: qdrant-mcp-tls`; every other address still leaves through
+flow-egress. `flow-doctor` accepts that core service there and refuses any
+other foreign member. Before, the network was `<project>_flow-p-link` on
+`<base>.60.0/24`; `addon upgrade` creates the new one and removes the old one
+by itself, and a firewall or address plan naming the old range follows the
+move.
+
+The compose file holds one bridge; a
 second add-on with actions needs a copy of the service with its own
 network (open point of ADR 0118).

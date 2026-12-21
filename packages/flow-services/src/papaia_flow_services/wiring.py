@@ -263,14 +263,31 @@ def trial_custody(source: StepTokenSource | None) -> TrialCustody | None:
     return None
 
 
+def run_token_targets(env: Mapping[str, str]) -> Mapping[str, str]:
+    """The providers that get run tokens, with their audience (ADR 0056,
+    ADR 0196): the links whose catalog entry names the exchanging client
+    (``FLOW_IDP_CLIENT_ID``, ``flow-engine`` by default) among its approved
+    callers, and over them ``FLOW_OIDC_RESOURCES`` as explicit override.
+    Without a catalog, or with ``FLOW_OIDC_TOKEN_EXCHANGE=off`` (ADR 0140),
+    only the setting counts."""
+    configured = parse_resources(env.get("FLOW_OIDC_RESOURCES", ""))
+    if (env.get(TOKEN_EXCHANGE_ENV, "").strip() or "on") != "on":
+        return configured
+    source = platform_catalog.from_env(env)
+    if source is None:
+        return configured
+    # The same client the IdP adapter exchanges with (keycloak_step_tokens).
+    client = env.get("FLOW_IDP_CLIENT_ID", names.ENGINE)
+    return platform_catalog.RunTokenTargets(configured, source, client)
+
+
 def step_auth(env: dict[str, str], vault: SubjectVault | None) -> StepAuth:
     """Per-step tokens and context assertions (ADR 0056).
 
-    ``FLOW_OIDC_RESOURCES`` lists the providers that are OIDC resources
-    (``provider=audience``); the assertion needs its P-256 key and issuer.
-    A part that is not configured leaves those providers without calls
-    (fail closed)."""
-    resources = parse_resources(env.get("FLOW_OIDC_RESOURCES", ""))
+    :func:`run_token_targets` names the providers that are OIDC resources;
+    the assertion needs its P-256 key and issuer. A part that is not
+    configured leaves those providers without calls (fail closed)."""
+    resources = run_token_targets(env)
     assertions = None
     if "FLOW_CONTEXT_KEY" in env and "FLOW_CONTEXT_ISSUER" in env:
         assertions = ContextAssertions(

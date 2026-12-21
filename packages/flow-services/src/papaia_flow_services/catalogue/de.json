@@ -1292,7 +1292,7 @@
  "FLOW-LINK-NO-RUN-TOKEN": {
   "text": "Kein Lauf-Token für eine Aktion als Person.",
   "cause": "Die Aktion reicht das Token der Identität des Laufs an die Anwendung weiter: das der Person in einem Abschnitt einer Person, das der Dienst-Identität in einem Lauf, den ein Ereignis gestartet hat. Die Installation führt das Add-on nicht als Ressource von Lauf-Tokens; es gibt also kein Token für den Aufruf. Es wurde nichts gesendet.",
-  "next": "Den Betrieb bitten, das Add-on mit der Audience, die es angibt, in FLOW_OIDC_RESOURCES aufzunehmen und der Dienst-Identität diese Audience im Identitätsanbieter zu geben; oder das Nötige aus dem Ereignis nehmen."
+  "next": "Den Betrieb bitten, das Add-on mit der Audience, die es angibt, in FLOW_OIDC_RESOURCES aufzunehmen oder, mit einem Core, der die freigegebenen Aufrufer eines Eintrags im Plattformkatalog zeigt, die Kopplung von flow-engine mit dieser Audience zu bestätigen (papaia-ctl pairing approve); in einem Lauf, den ein Ereignis gestartet hat, braucht die Dienst-Identität die Audience zusätzlich im Identitätsanbieter. Oder das Nötige aus dem Ereignis nehmen."
  },
  "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
   "text": "Die Entscheidung nennt nicht das interne Ziel des Vorschlags.",

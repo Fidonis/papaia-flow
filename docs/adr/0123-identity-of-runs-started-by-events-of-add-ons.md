@@ -16,6 +16,12 @@ superseded_by: null
 
 # ADR 0123: Identity of runs started by events of add-ons
 
+> Amended by ADR 0196 on 2026-12-18: the resource of run tokens of points 2
+> and 3 is no longer only an entry of `FLOW_OIDC_RESOURCES`. A link of the
+> platform catalog whose entry names `flow-engine` among its approved
+> callers (`azp`) is one as well; `FLOW-LINK-NO-RUN-TOKEN` stays for every
+> other provider.
+
 ## Context
 
 "A document is added in the archive, then a page in the wiki or a note in

@@ -41,6 +41,27 @@ file mirrors the published releases.
   flow-ingress serves the listener for events of add-ons with it under
   `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
   `standard`, where the core writes `http`.
+- Blocks of the platform catalog that act as the person get a run token where
+  the core confirmed the pairing of `flow-engine` with the entry's audience
+  (#67, ADR 0196): flow-control reads the approved callers of an entry
+  (`azp`) from the catalog and follows them without a restart.
+  `FLOW_OIDC_RESOURCES` stays as explicit override; an entry without the
+  pairing still fails with `FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
+  Needs a core that renders `azp`.
+- The link bridge checks an `https` address inside the installation (a single
+  service name, such as the TLS bridge of the search server
+  `qdrant-mcp-tls`) against the CA bundle of the suite PKI and nothing else
+  (#71, ADR 0198); the add-on mounts `$PAPAIA_PKI_DIR/ca-bundle.crt`
+  read-only for it. Without the bundle, or with a certificate of another CA,
+  the step fails with a message starting `tls:` before the token is sent,
+  instead of being retried.
+- The link bridge reaches the core's TLS bridge of the search server on its
+  own network (ADR 0198, decision 6): the add-on names `flow-p-link`
+  `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link` for the core to attach
+  `qdrant-mcp-tls` to, `provider-link` sets `NO_PROXY: qdrant-mcp-tls`, and
+  `flow-doctor` accepts exactly that core service on the network of the link
+  bridge. The network moves from `<base>.60.0/24` to `<base>.61.0/24`, so that
+  `addon upgrade` can create it next to the old one.
 - The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
   runs always, and `flowctl hooks --host NAME` puts it behind the edge
   under a host name of its own, with that name in the edge certificate.

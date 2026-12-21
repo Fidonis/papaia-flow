@@ -29,6 +29,13 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Changed
 
+- **The network of the link bridge has a name and a new range** (ADR 0198,
+  decision 6): `${PAPAIA_PROJECT}-papaia-flow-p-link` on `<base>.61.0/24`
+  (before `<project>_flow-p-link` on `<base>.60.0/24`; flow-egress now at
+  `<base>.61.10`). The core attaches its TLS bridge `qdrant-mcp-tls` to it;
+  provider-link calls that service directly (`NO_PROXY`) with the platform
+  CA, everything else still through flow-egress. `addon upgrade` replaces the
+  network by itself.
 - `PAPAIA_FLOW_POSTGRES_IMAGE` names `postgres:18.7-trixie` at its rebuild of
   2026-12-16 with fixes for zstd, OpenSSL and glibc. The PostgreSQL version
   and the sort order (glibc 2.41) are the same: an existing database volume

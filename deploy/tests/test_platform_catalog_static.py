@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +22,11 @@ CONTROL = COMPOSE["services"]["flow-control"]
 ENTRY_WORDS = re.compile(r"paperless|qdrant", re.IGNORECASE)
 # Tests and templates may name them (FLO-26-A5).
 ALLOWED = ("/tests/", "/templates/", "/demo/", "/reference/")
+# The one fixed service name of the core the bundle names (ADR 0198,
+# amendment): its TLS bridge of the search server, on the network of the link
+# bridge and in its NO_PROXY. A name of the core, not an entry the bundle picks
+# from the catalog; every other mention still counts.
+CORE_SERVICE = re.compile(r"(?<![\w-])qdrant-mcp-tls(?![\w-])")
 
 
 def _tracked(*roots: str) -> list[Path]:
@@ -128,6 +134,22 @@ def test_no_code_or_configuration_names_an_entry_of_the_catalog() -> None:
         relative = "/" + str(path.relative_to(ROOT))
         if any(part in relative for part in ALLOWED):
             continue
-        if ENTRY_WORDS.search(path.read_text(encoding="utf-8", errors="replace")):
+        text = CORE_SERVICE.sub("", path.read_text(encoding="utf-8", errors="replace"))
+        if ENTRY_WORDS.search(text):
             found.append(relative)
     assert found == []
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("NO_PROXY: qdrant-mcp-tls", False),
+        ('LINK_CORE_PEER = "qdrant-mcp-tls"', False),
+        ("NO_PROXY: qdrant", True),
+        ("qdrant-mcp-tls-extra", True),
+        ("my-qdrant-mcp-tls", True),
+        ("qdrant-mcp-tls, qdrant-mcp", True),
+    ],
+)
+def test_only_the_service_name_of_the_core_is_spared(text: str, names: bool) -> None:
+    assert bool(ENTRY_WORDS.search(CORE_SERVICE.sub("", text))) is names
