@@ -18,7 +18,7 @@ Type names are spelled as the templates write them.
 | files | action | `files/read_file@1` | yes | yes | – | test_files | no | – | fixed G4: hands the file to the run as an artifact |
 | docs | action | `docs/pdf_text@1` | yes | yes | yes | test_docs, test_exports | generic | a1 | page range, OCR |
 | docs | action | `docs/csv_read@1` | yes | yes | – | test_docs, test_exports | generic | – | – |
-| docs | action | `docs/csv_write@1` | yes | yes | – | test_docs | generic | a10, a3 | no BOM/encoding: umlauts break in German Excel |
+| docs | action | `docs/csv_write@1` | yes | yes | – | test_docs | generic | a10, a3 | `encoding`: `utf-8-sig` for Excel, `cp1252`/`latin-1` as bytes |
 | docs | action | `docs/xml_read@1`, `docs/xlsx_read@1` | yes | yes | – | test_docs | generic | – | – |
 | http | action | `http/get@1` | yes | yes | yes | test_http_provider | :995 | – | fixed G5: `as_artifact` keeps the answer as an artifact; answer headers not returned |
 | http | action | `http/request@1` | yes | yes | – | test_http_provider | :995 | – | no form-urlencoded/multipart; no "do not fail on 4xx"; timeout fixed 30 s |
