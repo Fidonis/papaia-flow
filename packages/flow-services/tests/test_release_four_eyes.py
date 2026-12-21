@@ -1,14 +1,13 @@
 """Review of the own version under the four-eyes setting of the platform
-(FLO-07-A1/A3 after Ä-54, OPS-18 after Ä-52, E-18; ADR 0151).
+(FLO-07-A1/A3 after Ä-54, OPS-18 after Ä-52, E-18; ADR 0151, ADR 0205).
 
 With the setting on (always under ``kritis``) the author never reviews the
 own version: the task is missing and the API answers 403
 ``FLOW-REVIEW-SELF``, also for ``flow-admin``. With it off the author with
 ``flow-reviewer`` or ``flow-admin`` reviews it and the chain flags
-``selbstfreigabe: true``. A version that writes data from the class
-``confidential`` up keeps the second person in both cases (refused as own
-work while the setting is off). Needs
-``FLOW_TEST_DSN``."""
+``selbstfreigabe: true``; so are the designated slots, one person in several
+slots, and a version that writes data from the class ``confidential`` up or
+comes from an unsigned bundle (ADR 0205). Needs ``FLOW_TEST_DSN``."""
 
 from __future__ import annotations
 
@@ -145,7 +144,7 @@ def test_four_eyes_off_lets_the_author_review_the_own_version(
     run(body())
 
 
-def test_four_eyes_off_keeps_the_role_and_the_other_slots(dsn: str) -> None:  # noqa: F811
+def test_four_eyes_off_keeps_the_role_and_the_designation(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
             await _set(r, on=False)
@@ -153,44 +152,108 @@ def test_four_eyes_off_keeps_the_role_and_the_other_slots(dsn: str) -> None:  # 
             plain = await _submit(r, "flow-author", sub="arne")
             answer = await _review(r, plain["id"], "flow-author", sub="arne")
             assert (answer.status_code, answer.json()["code"]) == (403, "FLOW-ACCESS-NO-ROLE")
-            # A designated slot is never filled by an author (SE-12). HELLO acts
-            # as a service account, so its use takes a slot too (ADR 0152).
+            # A designated slot needs the designation, also for the author.
             both = await _post(r, "/releases", {"definition": HELLO}, *AUTHOR, sub="anna")
-            assert both.json()["slots"] == ["reviewer", "data_owner", "service_account"], both.text
-            await r.api.access.designate("data_owner", "P-anna", "/", actor="t")
             body = {"slot": "data_owner", "decision": "approve"}
             owner = await _post(
                 r, f"/releases/{both.json()['id']}/decision", body, *AUTHOR, sub="anna"
             )
-            assert (owner.status_code, owner.json()["code"]) == (403, "FLOW-ACCESS-OWN-WORK")
+            assert (owner.status_code, owner.json()["code"]) == (
+                403,
+                "FLOW-RELEASE-NOT-DESIGNATED",
+            ), owner.text
+
+    run(body())
+
+
+@pytest.mark.parametrize(("on", "kritis"), [(False, False), (True, False), (True, True)])
+def test_the_designated_slots_of_the_own_version_follow_the_setting(
+    dsn: str,  # noqa: F811
+    on: bool,
+    kritis: bool,
+) -> None:
+    """ADR 0205: an author who holds the designation decides the data owner
+    slot of the own version, and one person fills several slots, only while
+    four eyes are off; on (and always under kritis) it is the own work."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await _set(r, on=on, kritis=kritis)
+            # HELLO acts as a service account, so its use takes a slot too (ADR 0152).
+            both = await _post(r, "/releases", {"definition": HELLO}, *AUTHOR, sub="anna")
+            assert both.json()["slots"] == ["reviewer", "data_owner", "service_account"], both.text
+            rid = both.json()["id"]
+            await r.api.access.designate("data_owner", "P-anna", "/", actor="t")
+            await r.api.access.designate("data_owner", "P-rita", "/", actor="t")
+            decision = {"slot": "data_owner", "decision": "approve"}
+            owner = await _post(r, f"/releases/{rid}/decision", decision, *AUTHOR, sub="anna")
+            if on:
+                assert (owner.status_code, owner.json()["code"]) == (
+                    403,
+                    "FLOW-ACCESS-OWN-WORK",
+                ), owner.text
+                # One person fills one slot: the reviewer is not the data owner.
+                ben = await _review(r, rid, "flow-reviewer", sub="rita")
+                assert ben.status_code == 200, ben.text  # noqa: PLR2004
+                twice = await _post(
+                    r, f"/releases/{rid}/decision", decision, "flow-reviewer", sub="rita"
+                )
+                assert (twice.status_code, twice.json()["code"]) == (
+                    403,
+                    "FLOW-RELEASE-SAME-PERSON",
+                ), twice.text
+                assert [d["selbstfreigabe"] for d in await _decided(r)] == [False]
+                return
+            assert owner.status_code == 200, owner.text  # noqa: PLR2004
+            # The same person also reviews: two slots, each a self-approval.
+            reviewed = await _review(r, rid, *AUTHOR, sub="anna")
+            assert reviewed.status_code == 200, reviewed.text  # noqa: PLR2004
+            decisions = {d["slot"]: d for d in reviewed.json()["decisions"]}
+            assert {s: d["selbstfreigabe"] for s, d in decisions.items()} == {
+                "data_owner": True,
+                "reviewer": True,
+            }
+            assert [(d["slot"], d["selbstfreigabe"]) for d in await _decided(r)] == [
+                ("data_owner", True),
+                ("reviewer", True),
+            ]
 
     run(body())
 
 
 @pytest.mark.parametrize("effect", ["write", "send"])
-def test_a_confidential_write_keeps_the_second_person_with_four_eyes_off(
+@pytest.mark.parametrize(("on", "kritis"), [(False, False), (True, False), (True, True)])
+def test_a_confidential_write_follows_the_setting(
     dsn: str,  # noqa: F811
     effect: str,
+    on: bool,
+    kritis: bool,
 ) -> None:
-    """sicherheit §1.4 (Ä-54): writes from the class confidential up."""
+    """ADR 0205: a version that writes or sends data from the class
+    confidential up needs a second person only while four eyes are on."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:
-            await _set(r, on=False)
+            await _set(r, on=on, kritis=kritis)
             release = await _submit(r, *AUTHOR, sub="anna")
             # What flow-control derived for a version that writes confidential data.
             await r.env.pool.execute(
-                "UPDATE flow_api.releases SET risk_reasons = $2, capabilities = $3 WHERE id = $1",
+                "UPDATE flow_api.releases SET risk_reasons = $2, capabilities = $3,"
+                " untrusted_origin = true WHERE id = $1",
                 release["id"],
                 ["data_class:confidential", f"effect:{effect}"],
                 [f"tool:demo/add:{effect}"],
             )
-            assert await _tasks(r, *AUTHOR, sub="anna") == []
             own = await _review(r, release["id"], *AUTHOR, sub="anna")
-            # Off, the refusal is the separation of duties, not the self review.
-            assert (own.status_code, own.json()["code"]) == (403, "FLOW-ACCESS-OWN-WORK")
-            done = await _review(r, release["id"], "flow-reviewer", sub="ben")
-            assert done.json()["state"] == "approved", done.text
+            if on:
+                assert await _tasks(r, *AUTHOR, sub="anna") == []
+                _refused(own)
+                done = await _review(r, release["id"], "flow-reviewer", sub="ben")
+                assert done.json()["state"] == "approved", done.text
+                return
+            assert own.json()["state"] == "approved", own.text
+            [detail] = await _decided(r)
+            assert (detail["selbstfreigabe"], detail["four_eyes"]) == (True, False)
 
     run(body())
 

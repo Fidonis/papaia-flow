@@ -13,6 +13,10 @@ supersedes: null
 superseded_by: null
 ---
 
+> Amended by ADR 0205 on 2026-12-16: the registering person approves the
+> registration while `approvals.four_eyes` is off (flagged
+> `selbstfreigabe`); a second person approves it while the setting is on.
+
 ## Context
 
 Part 3.3 has two rows for providers: `flow-admin` registers a provider,

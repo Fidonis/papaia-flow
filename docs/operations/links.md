@@ -2,7 +2,8 @@
 
 What another add-on offers to flows (events that start or signal a flow,
 actions a flow can call) is a link. Nothing of a link is usable before a
-second person approved it.
+person approved it (a second person while four eyes are on, see
+[Four eyes](#four-eyes)).
 
 ## Declarations
 
@@ -143,7 +144,7 @@ declaration does not have or a function already released is refused.
 ## Four eyes
 
 Who releases follows the four-eyes setting of the platform (ADR 0141,
-E-18): `approvals.four_eyes` in `platform/services.json`, always on under
+ADR 0205, E-18): `approvals.four_eyes` in `platform/services.json`, always on under
 `kritis`, off by default elsewhere; Flow keeps no setting of its own. A
 catalog that is configured but not valid yet counts as on.
 
@@ -152,15 +153,19 @@ catalog that is configured but not valid yet counts as on.
   `awaiting: second_person`, and a second, other person releases with
   `flow link decide`. The person who asked gets `FLOW-LINK-SAME-PERSON`
   (403), in every role.
-- **Off**: one person releases alone; the chain entry (`link.released` or
-  `link.approved_at_install`) carries `selbstfreigabe: true`.
-- **Always**: a function that writes or sends data from `confidential` up
-  (or names no limit) is released by two persons
-  (`confidential_write:<name>`), whatever the setting says.
+- **Off**: one person releases alone, whatever the data class of a
+  function; the chain entry (`link.released` or `link.approved_at_install`)
+  carries `selbstfreigabe: true`. The person who suspended a link may
+  resume it.
+
+The ceiling of the release at install (`FLOW_LINK_INSTALL_MAX_CLASS`) is no
+person rule and stays: a function above it is not released at install, a
+person releases it with `flow link decide`.
 
 A request belongs to the declaration and the functions it was made for: a
-new proposal or a rejection drops it, and a second person releases exactly
-the functions the first one asked for. A second person who names other
+new proposal or a rejection drops it, and while four eyes are on a second
+person releases exactly the functions the first one asked for. A second
+person who names other
 functions asks anew and becomes the first person of those. `flow link show`
 names the person who asked (`release_requested_by`) and the functions
 (`release_requested_functions`).

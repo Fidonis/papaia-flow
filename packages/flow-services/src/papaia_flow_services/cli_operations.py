@@ -179,7 +179,7 @@ def _notifications(top: Any) -> None:
         ch,
         "set",
         api("POST", lambda a: f"/notification-channels/{a.name}", _channel_body, writes=True),
-        "set a channel; one that leaves the installation waits for a second person",
+        "set a channel; one that leaves the installation waits for a decision",
     )
     put.add_argument("name")
     put.add_argument("--kind", required=True, choices=["mail", "webhook"])
@@ -194,7 +194,7 @@ def _notifications(top: Any) -> None:
         "--internal-target",
         dest="internal_target",
         help="webhook only: the one address inside the installation the events go to"
-        " (scheme, host, port, path); always waits for a second person",
+        " (scheme, host, port, path); always waits for a decision",
     )
     writes(put)
     for verb in ("approve", "reject"):
@@ -207,7 +207,7 @@ def _notifications(top: Any) -> None:
                 _decision_body,
                 writes=True,
             ),
-            f"{verb} a proposed channel (a second person)",
+            f"{verb} a proposed channel (four eyes: a second person)",
         )
         decide.add_argument("name")
         decide.add_argument("--reason", required=True)
@@ -246,7 +246,10 @@ def _settings_and_quotas(top: Any) -> None:
     )
     get.add_argument("name")
     put = sub(
-        st, "set", cmd_setting_set, "propose values (name=value ...); a second person approves"
+        st,
+        "set",
+        cmd_setting_set,
+        "propose values (name=value ...); they take effect once approved",
     )
     put.add_argument("name")
     put.add_argument("values", nargs="+", metavar="name=value")

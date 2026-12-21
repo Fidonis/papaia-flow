@@ -27,7 +27,7 @@ from papaia_flow_engine import pool as engine_pool
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.environment import Environment
-from papaia_flow_services import inventory, names, workflows
+from papaia_flow_services import four_eyes, inventory, names, workflows
 from papaia_flow_services.access_store import AccessStore, migrate_access
 from papaia_flow_services.api import FlowApi
 from papaia_flow_services.api_store import Deployments, Idempotency, migrate_api
@@ -250,6 +250,21 @@ def approvals_of(r: ApiRig) -> Approvals:
     control = r.api.control
     assert isinstance(control, LocalControl)  # noqa: S101 - the rig builds it
     return control.approvals
+
+
+# The three cases of the four-eyes setting every approval follows (ADR 0205).
+FOUR_EYES_MODES = ("off", "on", "kritis")
+
+
+async def follow_four_eyes(r: ApiRig, mode: str) -> None:
+    """flow-control follows ``mode`` and records it for flow-api, as its
+    loop does: ``off`` and ``on`` from the platform catalog in the profile
+    ``standard``, ``kritis`` with the catalog off."""
+    control = r.api.control
+    assert isinstance(control, LocalControl)  # noqa: S101 - the rig builds it
+    setting = Setting(kritis=mode == "kritis", catalog=lambda: mode == "on")
+    control.releases.four_eyes = setting
+    await four_eyes.record(r.env.pool, on=setting.on())
 
 
 @dataclass

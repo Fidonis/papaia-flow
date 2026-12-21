@@ -136,7 +136,8 @@ class Binding:
 @dataclass(frozen=True)
 class BreakGlass:
     """An activation of break-glass in Flow (SE-27); the realm role alone
-    grants nothing. Payloads need the confirmation of a second person."""
+    grants nothing. Payloads need a confirmation; who may confirm (a second
+    person while four eyes are on) was decided when it was given (ADR 0205)."""
 
     until: dt.datetime
     payload_confirmed_by: str | None = None

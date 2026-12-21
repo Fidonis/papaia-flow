@@ -667,10 +667,12 @@ class Notifications:
         persons: Iterable[str] | None = None,
         groups: Iterable[str] | None = None,
         roles: Iterable[str] | None = None,
+        ask_starter: bool = False,
     ) -> Recorded:
         """An event of an approval task: ``new`` and ``reminder`` go to the
         assignees who have not voted, ``added`` to the persons a stage added.
-        The starter never decides the own run and is not asked to."""
+        The starter is asked only with ``ask_starter``: while four eyes are
+        on the starter never decides the own run (ADR 0205)."""
         voted = await con.fetch(
             "SELECT person FROM flow_api.approval_votes WHERE task_id = $1", task["id"]
         )
@@ -690,7 +692,10 @@ class Notifications:
             groups=sorted(task["groups"] if groups is None else groups),
             roles=sorted(_task_roles(task) if roles is None else roles),
             approval_task=task["id"],
-            exclude=frozenset({v["person"] for v in voted} | {task["started_by"]}) - {""},
+            exclude=frozenset(
+                {v["person"] for v in voted} | ({""} if ask_starter else {task["started_by"]})
+            )
+            - {""},
         )
         return await self._record(con, message)
 
