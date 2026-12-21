@@ -16,7 +16,7 @@ import httpx
 import pytest
 
 from papaia_flow_contract import limits
-from papaia_flow_providers import files
+from papaia_flow_providers import docs, files
 from papaia_flow_providers.files import KEYS_DIR, FilesProvider
 from papaia_flow_sdk import ActionFailure
 
@@ -301,6 +301,14 @@ def test_write_file_is_idempotent_across_restarts(tmp_path: Path) -> None:
     again = FilesProvider(tmp_path).write_file({"path": "out/a.txt", "text": "hello"}, "k1")
     assert again == out
     assert (tmp_path / "out" / "a.txt").read_text() == "changed by someone"
+
+
+def test_a_csv_for_excel_lands_with_its_byte_order_mark(tmp_path: Path) -> None:
+    """docs/csv_write with utf-8-sig hands text that begins with U+FEFF; the
+    file starts with the bytes EF BB BF, not with an escaped character."""
+    csv = docs.csv_write({"rows": [{"Name": "Müller"}], "encoding": "utf-8-sig"})
+    FilesProvider(tmp_path).write_file({"path": "liste.csv", "text": csv["text"]}, "k1")
+    assert (tmp_path / "liste.csv").read_bytes() == b"\xef\xbb\xbfName\r\nM\xc3\xbcller\r\n"
 
 
 def test_crash_between_rename_and_key_record(tmp_path: Path) -> None:
