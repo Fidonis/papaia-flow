@@ -46,6 +46,14 @@ A body up to :data:`BODY_MAX_BYTES` travels inside the event envelope
 only lowers it, FLO-56), goes by claim-check (AR-62, ADR 0090): it is uploaded
 as an artifact of the subscription after the signature check, and the event
 carries ``data.body_artifact`` and names it in ``flowartifacts``.
+
+Query parameters reach the event only by name: ``query`` of a hook lists the
+names kept in ``data.query``, like ``headers``. The signature of a hook covers
+the body, not the address, and some senders put a token into the query; a
+parameter nobody named never reaches a run. A form post
+(``application/x-www-form-urlencoded``) carries its fields in ``data.form``
+next to the raw ``body``. A name given once is a text, a name given more
+often a list of texts.
 """
 
 from __future__ import annotations
@@ -60,6 +68,7 @@ import json
 import re
 import ssl
 import time
+import urllib.parse
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -83,9 +92,12 @@ BODY_LIMIT_BYTES = 1024 * 1024  # GW-04 default
 BODY_LIMIT_MAX_BYTES = BODY_LIMIT_BYTES
 SECRETS_KEEP_S = 50.0  # P-09: a hook's secret is at most 60 s old
 HEADERS_MAX = 20
+QUERY_MAX = 20
+FORM_FIELDS_MAX = 200
 ID_MAX_CHARS = 200
 _PATH = re.compile(r"^[a-z0-9][a-z0-9-]{7,62}$")
 _HEADER = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+_PARAM = re.compile(r"^[A-Za-z0-9_.\[\]-]{1,64}$")
 DIGESTS = {"sha256": hashlib.sha256, "sha512": hashlib.sha512}
 SecretSource = Callable[[dict[str, Any]], Awaitable[list[bytes]]]
 
@@ -129,6 +141,11 @@ MANIFEST: dict[str, Any] = {
                             "items": {"type": "string"},
                             "maxItems": HEADERS_MAX,
                         },
+                        "query": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "maxItems": QUERY_MAX,
+                        },
                         "issuer": {"type": "string"},
                         "audience": {"type": "string"},
                         "jwks_url": {"type": "string"},
@@ -160,6 +177,8 @@ MANIFEST: dict[str, Any] = {
                                 },
                                 "content_type": {"type": "string"},
                                 "headers": {"type": "object"},
+                                "query": {"type": "object"},
+                                "form": {"type": "object"},
                                 "caller": {
                                     "description": "Verified facts of profile oidc.",
                                     "type": "object",
@@ -203,6 +222,7 @@ class Hook:
     id_header: str = ""
     timestamp_header: str = ""
     headers: tuple[str, ...] = field(default_factory=tuple)
+    query: tuple[str, ...] = field(default_factory=tuple)
     oidc: oidc.OidcPolicy | None = None
     client_names: tuple[str, ...] = ()
     client_fingerprints: tuple[str, ...] = ()
@@ -232,6 +252,7 @@ class Hook:
             "source": str(sub["source"]),
             "path": path,
             "headers": kept,
+            "query": _query_names(config),
             "max_body": limit,
             "answer": answer_policy,
         }
@@ -371,6 +392,55 @@ def _body(content_type: str, body: bytes) -> Any:
         except UnicodeDecodeError as exc:
             raise Refused(415, "body is no UTF-8 text") from exc
     raise Refused(415, "content type not accepted")
+
+
+def _query_names(config: dict[str, Any]) -> tuple[str, ...]:
+    names = config.get("query", [])
+    if (
+        not isinstance(names, list)
+        or len(names) > QUERY_MAX
+        or not all(isinstance(n, str) and _PARAM.match(n) for n in names)
+    ):
+        raise HookError(f"query: parameter names, at most {QUERY_MAX}")
+    return tuple(names)
+
+
+def _fields(text: str, most: int) -> dict[str, str | list[str]]:
+    """Name/value pairs of a query or form body; a repeated name is a list."""
+    try:
+        pairs = urllib.parse.parse_qsl(
+            text, keep_blank_values=True, errors="strict", max_num_fields=most
+        )
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise Refused(400, "fields not readable") from exc
+    out: dict[str, str | list[str]] = {}
+    for name, value in pairs:
+        had = out.get(name)
+        if had is None:
+            out[name] = value
+        elif isinstance(had, list):
+            had.append(value)
+        else:
+            out[name] = [had, value]
+    return out
+
+
+def _kept(hook: Hook, headers: dict[str, str], query: str) -> dict[str, Any]:
+    """The headers and query parameters the hook names, nothing else."""
+    out: dict[str, Any] = {}
+    if hook.headers:
+        out["headers"] = {h: headers[h] for h in hook.headers if h in headers}
+    if hook.query:
+        given = _fields(query, FORM_FIELDS_MAX)
+        out["query"] = {n: given[n] for n in hook.query if n in given}
+    return out
+
+
+def _form(content_type: str, parsed: Any) -> dict[str, Any]:
+    """The fields of a form post; nothing for other media types."""
+    if content_type.split(";", 1)[0].strip().lower() != "application/x-www-form-urlencoded":
+        return {}
+    return {"form": _fields(str(parsed), FORM_FIELDS_MAX)}
 
 
 def event_id(hook: Hook, msg_id: str) -> str:
@@ -520,6 +590,7 @@ class WebhookReceiver:
         headers: dict[str, str],
         body: bytes,
         peer: dict[str, Any] | None = None,
+        query: str = "",
     ) -> answers.Answer | None:
         """Verify and deliver; returns when Flow accepted, else raises
         Refused. The result is the answer for the caller, None for 202."""
@@ -537,8 +608,7 @@ class WebhookReceiver:
                 data["caller"] = oidc.caller(claims, parsed)
             except oidc.TokenRefusedError as exc:
                 raise Refused(401, exc.reason) from exc
-        if hook.headers:
-            data["headers"] = {h: headers[h] for h in hook.headers if h in headers}
+        data |= _kept(hook, headers, query)
         stamp = dt.datetime.fromtimestamp(self.clock(), dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         event: dict[str, Any] = {
             "specversion": "1.0",
@@ -558,6 +628,7 @@ class WebhookReceiver:
                 event["flowartifacts"] = art["ref"]
             else:
                 data["body"] = parsed
+                data |= _form(content_type, parsed)
             results = await self.client.deliver_all(hook.subscription, hook.epoch, [event], None)
         except StaleLeaseError as exc:
             self.hooks.pop(path, None)
@@ -586,7 +657,9 @@ class WebhookReceiver:
                     return _answer(413)
             headers = {k.lower(): v for k, v in request.headers.items()}
             try:
-                given = await self.receive(path, headers, body, _peer(request))
+                given = await self.receive(
+                    path, headers, body, _peer(request), query=request.url.query
+                )
             except Refused as refused:
                 return _answer(refused.status)
             if given is None:

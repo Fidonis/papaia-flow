@@ -12,6 +12,8 @@ file mirrors the published releases.
 
 ### Added
 
+- `webhook/receive@1` keeps the query parameters a hook names in `query`
+  (`data.query`), and a form post carries its fields in `data.form`.
 - `files/new_file@1` takes `subfolders` (up to ten levels and 50 000
   entries, links not followed, unreadable subfolders passed over) and
   `exclude` (patterns of file names).
