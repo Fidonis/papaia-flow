@@ -78,13 +78,13 @@ def test_csv_write_marks_utf8_for_excel_and_keeps_plain_utf8_by_default() -> Non
 
 @pytest.mark.parametrize("encoding", ["cp1252", "latin-1"])
 def test_csv_write_gives_bytes_for_single_byte_encodings(encoding: str) -> None:
-    out = docs.csv_write({"rows": [["Müller", "5 €" if encoding == "cp1252" else "5"]],
-                          "encoding": encoding})
+    out = docs.csv_write(
+        {"rows": [["Müller", "5 €" if encoding == "cp1252" else "5"]], "encoding": encoding}
+    )
     assert "text" not in out
     raw = base64.b64decode(out["content_base64"])
     assert raw.decode(encoding).startswith("Müller,")
-    back = docs.csv_read({"content": out["content_base64"], "header": False,
-                          "encoding": encoding})
+    back = docs.csv_read({"content": out["content_base64"], "header": False, "encoding": encoding})
     assert back["rows"][0][0] == "Müller"
 
 
