@@ -12,8 +12,9 @@ file mirrors the published releases.
 
 ### Added
 
-- `files/new_file@1` takes `subfolders` (up to ten levels, links not
-  followed) and `exclude` (patterns of file names).
+- `files/new_file@1` takes `subfolders` (up to ten levels and 50 000
+  entries, links not followed, unreadable subfolders passed over) and
+  `exclude` (patterns of file names).
 - `http/get@1` and `http/request@1` take `as_artifact`: the answer's body
   goes to the run as an artifact (up to 25 MiB) instead of being decoded, so
   a PDF or an image from an API reaches `docs/pdf_text@1` and the other

@@ -973,7 +973,10 @@ Dateien eines Ordners im freigegebenen Verzeichnis des Dienstes
 Dateinamen (etwa `*.pdf`), `settle_s` die Sekunden, die eine Datei
 unverändert bleiben muss, bevor sie gemeldet wird. Mit `subfolders: true`
 zählen auch Dateien in Unterordnern (bis zehn Ebenen tief), `exclude` nennt
-Muster für Dateinamen, die nicht zählen (etwa `*.tmp`). Versteckte Dateien
+Muster für Dateinamen, die nicht zählen (etwa `*.tmp`). Mit Unterordnern
+liest der Auslöser höchstens 50 000 Einträge; ein größerer Baum gilt als
+Fehler, dann einen engeren Ordner wählen. Unterordner, die der Dienst nicht
+lesen darf, überspringt er mit einer Warnung im Protokoll. Versteckte Dateien
 und Ordner (`.name`) und die Sperrdateien von Office-Programmen (`~$name`,
 `.~lock.name#`) meldet der Auslöser nie. Den Inhalt einer gemeldeten Datei
 holt der Baustein „Datei lesen“ (`files/read_file@1`) mit

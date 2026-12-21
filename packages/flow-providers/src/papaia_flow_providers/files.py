@@ -16,7 +16,11 @@ continues at Flow's marker.
 
 With ``subfolders`` the trigger also sees files in folders below the
 directory (at most :data:`DEPTH_MAX` levels, symbolic links not followed).
-``pattern`` and ``exclude`` match the file name. Hidden files and folders
+A walk through subfolders visits at most :data:`SCAN_MAX` entries; a larger tree fails the
+poll (``invalid_input``) instead of skipping files for good. A subfolder the
+provider may not read is passed over with a warning; an unreadable
+directory itself fails the poll. ``pattern`` and ``exclude`` match the file
+name. Hidden files and folders
 (``.name``) and the lock files of office programs (``~$name``,
 ``.~lock.name#``) are never delivered: they appear while a document is open
 and are no document of their own.
@@ -49,6 +53,7 @@ import binascii
 import fnmatch
 import hashlib
 import json
+import logging
 import mimetypes
 import os
 import time
@@ -65,11 +70,14 @@ from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import Uploader
 
+log = logging.getLogger(__name__)
+
 EVENT_TYPE = "papaia.flow.files.created.v1"
 KEYS_DIR = ".flow-keys"
 DEFAULT_SETTLE_S = 2.0
 WRITE_MAX_BYTES = 10 * 1024 * 1024
 DEPTH_MAX = 10
+SCAN_MAX = 50_000
 EXCLUDE_MAX = 20
 # Lock files of office programs: Microsoft Office and LibreOffice.
 _LOCK_PATTERNS = ("~$*", ".~lock.*#")
@@ -259,16 +267,46 @@ def _exclude(config: dict[str, Any]) -> tuple[str, ...]:
     return (*_LOCK_PATTERNS, *value)
 
 
-def _files(base: Path, depth: int) -> Iterator[os.DirEntry[str]]:
-    """Regular files below ``base`` to ``depth`` folders down; hidden entries
-    and symbolic links are passed over."""
-    for entry in os.scandir(base):
-        if entry.name.startswith("."):
-            continue
-        if entry.is_file(follow_symlinks=False):
-            yield entry
-        elif depth > 0 and entry.is_dir(follow_symlinks=False):
-            yield from _files(Path(entry.path), depth - 1)
+class _Walk:
+    """Regular files below a directory to ``depth`` folders down; hidden
+    entries and symbolic links are passed over, at most ``SCAN_MAX`` entries
+    are visited."""
+
+    def __init__(self, root: Path, depth: int) -> None:
+        self.root = root
+        self.depth = depth
+        self.visited = 0
+
+    def files(self) -> Iterator[os.DirEntry[str]]:
+        yield from self._below(self.root, self.depth)
+
+    def _below(self, folder: Path, depth: int) -> Iterator[os.DirEntry[str]]:
+        try:
+            entries = os.scandir(folder)
+        except PermissionError:
+            if folder == self.root:
+                raise ActionFailure("forbidden", "the directory is not readable") from None
+            # One locked subfolder does not stop the deliveries of the others.
+            log.warning(
+                "files: subfolder not readable, passed over: %s",
+                folder.relative_to(self.root).as_posix(),
+            )
+            return
+        with entries as it:
+            for entry in it:
+                self.visited += 1
+                if self.depth and self.visited > SCAN_MAX:
+                    raise ActionFailure(
+                        "invalid_input",
+                        f"folder too large for subfolders (more than {SCAN_MAX} entries);"
+                        " narrow the directory or the pattern",
+                    )
+                if entry.name.startswith("."):
+                    continue
+                if entry.is_file(follow_symlinks=False):
+                    yield entry
+                elif depth > 0 and entry.is_dir(follow_symlinks=False):
+                    yield from self._below(Path(entry.path), depth - 1)
 
 
 def _position(text: str | None) -> tuple[int, str] | None:
@@ -311,7 +349,7 @@ class FilesProvider:
         horizon = int(self.clock() * 1e9) - settle_ns
         after = _position(position)
         found: list[tuple[int, str, os.stat_result]] = []
-        for entry in _files(base, DEPTH_MAX if subfolders else 0):
+        for entry in _Walk(base, DEPTH_MAX if subfolders else 0).files():
             if not fnmatch.fnmatch(entry.name, pattern) or any(
                 fnmatch.fnmatch(entry.name, x) for x in exclude
             ):
