@@ -20,6 +20,10 @@ Semantics (ADR 0032):
 * ``business_days_only``: only on the work days of the operating calendar and
   not on its holidays (local date). The calendar is part of the subscription
   configuration; Flow fills it from the operating calendar.
+* Day of month ``L``: the last day of the month; ``LW``: the last work day
+  of the month by the operating calendar (its work days, not a holiday),
+  Monday to Friday without a calendar (ADR 0205). Either stands alone in
+  the field.
 """
 
 from __future__ import annotations
@@ -101,6 +105,7 @@ class Cron:
     weekdays: frozenset[int]  # 0 = Sunday
     days_restricted: bool
     weekdays_restricted: bool
+    last: str | None = None  # "L" or "LW" in the day field (ADR 0205)
 
     @classmethod
     def parse(cls, expr: str) -> Cron:
@@ -108,20 +113,23 @@ class Cron:
         if len(parts) != 5:  # noqa: PLR2004 - five cron fields
             raise CronError("cron needs five fields: minute hour day month weekday")
         weekdays = _field(parts[4], 0, 7, _NAMES["dow"])
+        last = parts[2].upper() if parts[2].upper() in ("L", "LW") else None
         return cls(
             minutes=_field(parts[0], 0, 59),
             hours=_field(parts[1], 0, 23),
-            days=_field(parts[2], 1, 31),
+            days=frozenset() if last else _field(parts[2], 1, 31),
             months=_field(parts[3], 1, 12, _NAMES["month"]),
             weekdays=frozenset(d % 7 for d in weekdays),
             days_restricted=parts[2] != "*",
             weekdays_restricted=parts[4] != "*",
+            last=last,
         )
 
-    def matches_day(self, day: dt.date) -> bool:
+    def matches_day(self, day: dt.date, last_day: dt.date | None = None) -> bool:
+        """``last_day``: the day ``L`` or ``LW`` stands for in this month."""
         if day.month not in self.months:
             return False
-        dom = day.day in self.days
+        dom = day == last_day if self.last else day.day in self.days
         dow = (day.isoweekday() % 7) in self.weekdays
         if self.days_restricted and self.weekdays_restricted:
             return dom or dow
@@ -205,11 +213,27 @@ class Schedule:
 
     # -- due times --------------------------------------------------------------
 
+    def _workday(self, day: dt.date) -> bool:
+        return day.isoweekday() in self.workdays and day not in self.holidays
+
+    def _last_day(self, day: dt.date) -> dt.date | None:
+        """The day ``L`` or ``LW`` stands for in the month of ``day``."""
+        if self.cron.last is None:
+            return None
+        nxt = (day.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+        last = nxt - dt.timedelta(days=1)
+        if self.cron.last == "LW":
+            while last.month == day.month and not self._workday(last):
+                last -= dt.timedelta(days=1)
+            if last.month != day.month:
+                return None  # a month without a work day
+        return last
+
     def _day_ok(self, day: dt.date) -> bool:
-        if not self.cron.matches_day(day):
+        if not self.cron.matches_day(day, self._last_day(day)):
             return False
         if self.business_days_only:
-            return day.isoweekday() in self.workdays and day not in self.holidays
+            return self._workday(day)
         return True
 
     def _resolve(self, naive: dt.datetime) -> dt.datetime:
