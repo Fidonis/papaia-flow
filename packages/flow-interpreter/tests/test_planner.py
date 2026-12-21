@@ -546,6 +546,19 @@ def test_expression_failure_fails_the_run(interp: Interpreter) -> None:
     assert end.output["step"] == "a"
 
 
+def test_a_wait_until_without_a_zone_fails_the_run(interp: Interpreter) -> None:
+    # A Python error once (naive minus aware); now a failed run that says why.
+    for value in ("${trigger.data.at}", "${'tomorrow'}"):
+        r = Replay(
+            interp,
+            definition(f'- {{id: w, type: wait@1, until: "{value}"}}'),
+            {"data": {"at": "2027-01-04T08:00:00"}},
+        )
+        end = r.end()
+        assert (end.outcome, end.output["error"]["class"]) == ("failed", "expression"), value
+        assert end.output["step"] == "w"
+
+
 def test_env_values_reach_expressions(interp: Interpreter) -> None:
     with_env = Interpreter(interp.evaluator, env={"region": "eu"})
     r = Replay(with_env, definition(f"- {{id: a, {NOTIFY}, text: '${{env.region}}'}}"))

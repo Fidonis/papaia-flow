@@ -54,6 +54,12 @@ if [ ! -f "$PKI/ingress/secrets/webhook.secret" ]; then
     od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/webhook.secret"
 fi
 cp "$PKI/ingress/secrets/webhook.secret" "$PKI/provider-webhook/signing.secret"
+# Own v1 signing secret of the files provider: it hands read files to
+# flow-ingress as artifacts (ADR 0096).
+if [ ! -f "$PKI/ingress/secrets/files.secret" ]; then
+    od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/files.secret"
+fi
+cp "$PKI/ingress/secrets/files.secret" "$PKI/provider-files/signing.secret"
 # Own v1 signing secret of the http provider: it redeems the secret
 # reference of a signed event at flow-ingress (ADR 0119).
 if [ ! -f "$PKI/ingress/secrets/http.secret" ]; then
@@ -141,7 +147,8 @@ chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/idp-ide
     "$PKI/control/api-db.password" \
     "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret" \
     "$PKI/ingress/secrets/webhook.secret" "$PKI/provider-webhook/signing.secret" \
-    "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret"
+    "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret" \
+    "$PKI/ingress/secrets/files.secret" "$PKI/provider-files/signing.secret"
 # Scrape tokens of /metrics (ADR 0081, ADR 0098): one per process and
 # shipped provider host, created once; each holds its own, flow-prometheus
 # all of them.

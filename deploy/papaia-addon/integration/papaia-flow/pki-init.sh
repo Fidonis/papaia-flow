@@ -170,6 +170,12 @@ if [ ! -f "$PKI/ingress/secrets/mail.secret" ]; then
     od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/mail.secret"
 fi
 cp "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
+# The files provider: a signing secret of its own towards flow-ingress, where
+# it hands read files over as artifacts (ADR 0096).
+if [ ! -f "$PKI/ingress/secrets/files.secret" ]; then
+    od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/files.secret"
+fi
+cp "$PKI/ingress/secrets/files.secret" "$PKI/provider-files/signing.secret"
 # The docs provider: its certificate and a signing secret of its own towards
 # flow-ingress, where it fetches input artifacts (ADR 0096).
 if [ ! -f "$PKI/provider-docs/provider-docs.pem" ]; then

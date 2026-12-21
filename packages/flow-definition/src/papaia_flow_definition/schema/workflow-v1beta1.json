@@ -1491,7 +1491,8 @@
                   "type": "string"
                 }
               },
-              "additionalProperties": false
+              "additionalProperties": false,
+              "minProperties": 1
             },
             "due": {
               "type": "string",
@@ -1539,7 +1540,8 @@
                         "type": "string"
                       }
                     },
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "minProperties": 1
                   },
                   "then": {
                     "enum": [
@@ -1887,7 +1889,8 @@
               "type": "string"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1
         },
         "tools": {
           "type": "array",
@@ -2103,7 +2106,8 @@
               "type": "string"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1
         },
         "form": {
           "type": "object",
@@ -2181,7 +2185,8 @@
                     "type": "string"
                   }
                 },
-                "additionalProperties": false
+                "additionalProperties": false,
+                "minProperties": 1
               },
               "then": {
                 "enum": [
@@ -2246,7 +2251,8 @@
               "type": "string"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1
         },
         "text": {
           "type": "string"

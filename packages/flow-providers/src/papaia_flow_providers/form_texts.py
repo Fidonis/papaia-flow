@@ -76,6 +76,12 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Neuer Pfad der Datei.",
             "New path of the file.",
         ),
+        ("read_file", "path"): (
+            "Datei",
+            "File",
+            "Pfad der Datei im freigegebenen Verzeichnis, etwa der Pfad aus dem Auslöser.",
+            "Path of the file in the shared directory, such as the path from the trigger.",
+        ),
     },
     "http": {
         ("request", "method"): (

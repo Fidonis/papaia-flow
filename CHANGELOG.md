@@ -16,6 +16,9 @@ file mirrors the published releases.
   goes to the run as an artifact (up to 25 MiB) instead of being decoded, so
   a PDF or an image from an API reaches `docs/pdf_text@1` and the other
   readers.
+- `files/read_file@1` hands a file below the share to the run as an
+  artifact, so `docs/pdf_text@1` and the other readers take the file the
+  folder trigger names; `as_text` gives a small UTF-8 file inline too.
 - The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
   runs always, and `flowctl hooks --host NAME` puts it behind the edge
   under a host name of its own, with that name in the edge certificate.
@@ -78,6 +81,12 @@ file mirrors the published releases.
 
 ### Changed
 
+- The check of a definition refuses a `when`, `until` or `items` that is not
+  one whole expression `${…}` (`FLOW-EXPR-NOT-EXPRESSION`; such a condition
+  was never true), a fixed `wait@1` `until` without a time zone
+  (`FLOW-WAIT-UNTIL-TIME`) and an empty set of assignees or recipients
+  (`FLOW-SCHEMA-RANGE`). An `until` from an expression that is no time fails
+  the step as an expression error instead of with an internal error.
 - A connection of the provider `webhook` needs no hosts (ADR 0201): its
   secret checks calls that come in. A host belongs there only for the key
   set of an `oidc` hook, never the sender. `hosts` is optional in

@@ -15,7 +15,7 @@ Type names are spelled as the templates write them.
 | files | trigger | `files/new_file@1` | yes | yes | yes | test_files, test_files_flow | no name | a5, r8 | G1 no subfolders; G2 fires on change too; G3 no exclude pattern (`~$x.docx`, `.tmp`); connection `root` ignored, `FLOW_FILES_ROOT` decides |
 | files | action | `files/write_file@1` | yes | yes | yes | test_files | :1319 | a10 | no append; conflict only overwrite yes/no |
 | files | action | `files/move_file@1` | yes | yes | – | test_files | no | a5, r8 | – |
-| files | action | (missing) read a file | – | – | – | – | – | – | **G4** the folder trigger names a path, no action reads the file; "PDF lands in folder → text" needs it |
+| files | action | `files/read_file@1` | yes | yes | – | test_files | no | – | fixed G4: hands the file to the run as an artifact |
 | docs | action | `docs/pdf_text@1` | yes | yes | yes | test_docs, test_exports | generic | a1 | page range, OCR |
 | docs | action | `docs/csv_read@1` | yes | yes | – | test_docs, test_exports | generic | – | – |
 | docs | action | `docs/csv_write@1` | yes | yes | – | test_docs | generic | a10, a3 | no BOM/encoding: umlauts break in German Excel |
@@ -47,12 +47,12 @@ Type names are spelled as the templates write them.
 | trigger | `form@1` | – | test_my_tasks_forms | named `config.form` locked at release; the console page reads `input_schema` (?) |
 | trigger | `webhook@1` (person's token) | – | test_person_webhooks | no template |
 | trigger | `workflow@1`, `workflow/event@1` | – | test_recovery_api, test_workflow_events | no template uses `workflow/event@1` |
-| control | `switch@1`, `repeat@1`, `try@1`, `end@1` | via templates | test_planner | a literal `when`/`until` passes the validator and is never true |
+| control | `switch@1`, `repeat@1`, `try@1`, `end@1` | via templates | test_planner | fixed: `when`/`until` must be one whole expression (FLOW-EXPR-NOT-EXPRESSION) |
 | control | `for@1` | – | test_planner | `max_parallel` in schema and form, never read |
 | control | `parallel@1` | – | test_planner | runs branches one after another (ADR 0030); the palette says "Gleichzeitig" |
 | control | `block@1` | – | test_validator, test_sections | form offers four identity modes, only `service` passes; `of` read nowhere |
 | control | `batch@1` | – | test_planner, test_batches | – |
-| wait | `wait@1` | – | test_planner (happy path) | `until` unchecked: a non-ISO or zone-less value fails the planner with a Python error |
+| wait | `wait@1` | – | test_planner | fixed: a fixed `until` needs ISO with zone (FLOW-WAIT-UNTIL-TIME); an expression that is no time fails the step cleanly |
 | wait | `wait_signal@1` | – | test_planner | – |
 | step | `subflow@1` | – | test_subflows | the form cannot produce a digest-pinned subflow |
 | step | `validate@1` | yes | test_planner, test_approvals | `review` silently ignored with `on_reject: fail` |
@@ -60,8 +60,8 @@ Type names are spelled as the templates write them.
 | model | `llm@1` | yes (LiteLLM) | test_llm_* | `prompt` not required |
 | model | `llm.tools@1` | – | test_llm_tools | writing tools without `assignees` refused only at run time; duplicate tool names not refused |
 | step | `mcp@1` | – | test_mcp_runtime | – |
-| wait | `approval@1` | yes | test_approvals and more | `assignees: {}` passes; escalation help mentions "reassign", which does not exist |
-| step | `notify@1` | – | test_notifications | `to: {}` passes |
+| wait | `approval@1` | yes | test_approvals and more | escalation help mentions "reassign", which does not exist (`assignees: {}` refused now) |
+| step | `notify@1` | – | test_notifications | – (`to: {}` refused now) |
 | step | `answer@1` | – | test_answer, test_webhook_answers | FLOW-ANSWER-OFF untested; form allows status codes the schema refuses |
 | step | `artifact.put@1`, `artifact.get@1`, `state.get@1`, `state.set@1`, `emit@1` | – | unit only | `media_type` free in the schema, refused at run time |
 
@@ -74,13 +74,13 @@ Type names are spelled as the templates write them.
 
 ## Proposals, by benefit for small and medium companies
 
-1. G4 `files/read_file@1` (text or artifact) — completes the folder scenario. S/M.
+1. ~~G4 `files/read_file@1`~~ done.
 2. ~~G5 http answers as artifacts~~ done.
 3. G6 OAuth2 for IMAP and SMTP (Microsoft 365, Google). L.
 4. Folder trigger: subfolders, exclude pattern, "new only". S.
 5. Mail trigger: server-side filters (from, subject, has attachment). S.
 6. Schedule: interval and last-workday expressions. S/M.
-7. Validator: require `${…}` for `when`/`until`/`items`; non-empty principals; ISO check for `wait.until`. S.
+7. ~~Validator: whole expressions, non-empty principals, `wait.until`~~ done.
 8. Webhook in the add-on edition, query parameters and form fields in the event. S/M.
 
 Need proof on the test installation: `mail/send@1`, oidc and mtls hooks,

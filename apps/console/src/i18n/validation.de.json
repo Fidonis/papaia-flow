@@ -215,6 +215,11 @@
       "consequence": "submit_blocked",
       "todo": "Ausdruck in die Schleife verschieben."
     },
+    "FLOW-EXPR-NOT-EXPRESSION": {
+      "what": "when, until oder items ist kein einzelner Ausdruck ${…}: Die Bedingung wäre nie wahr, die Schleife hätte nichts zu durchlaufen.",
+      "consequence": "submit_blocked",
+      "todo": "Den ganzen Wert als ${…} schreiben, etwa ${trigger.amount > 1000}."
+    },
     "FLOW-EXPR-OUTSIDE-SUBSET": {
       "what": "Ein Ausdruck nutzt eine Funktion außerhalb der erlaubten Teilmenge.",
       "consequence": "submit_blocked",
@@ -549,6 +554,11 @@
       "what": "Ein geprüfter Durchlass gibt abgewiesene Werte an einen Menschen, nennt aber niemanden.",
       "consequence": "submit_blocked",
       "todo": "Tragen Sie review.assignees ein (Rollen oder Personen) oder verwenden Sie on_reject: fail."
+    },
+    "FLOW-WAIT-UNTIL-TIME": {
+      "what": "Der feste Wartezeitpunkt (until) ist keine Zeit nach ISO 8601 mit Zeitzone.",
+      "consequence": "submit_blocked",
+      "todo": "Zeitpunkt mit Zone angeben, etwa 2027-01-04T08:00:00+01:00, oder einen Ausdruck ${…}."
     },
     "FLOW-YAML-ANCHOR": {
       "what": "Anker und Aliase sind nicht erlaubt.",

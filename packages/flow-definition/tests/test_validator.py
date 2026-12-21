@@ -829,3 +829,68 @@ def test_parameters_of_a_sql_step_and_other_providers_stay_expressions() -> None
     )
     assert _codes(with_steps(sql)) == []
     assert _codes(with_steps(other)) == []
+
+
+@pytest.mark.parametrize(
+    ("steps", "pointer"),
+    [
+        (
+            '    - {id: a, type: set@1, values: {}, when: "trigger.amount > 10"}\n',
+            "/spec/steps/0/when",
+        ),
+        (
+            "    - id: s\n      type: switch@1\n      cases:\n"
+            '        - when: "amount ${trigger.amount}"\n'
+            "          steps: [{id: a, type: set@1, values: {}}]\n",
+            "/spec/steps/0/cases/0/when",
+        ),
+        (
+            '    - id: r\n      type: repeat@1\n      max: 3\n      until: "true"\n'
+            "      steps: [{id: a, type: set@1, values: {}}]\n",
+            "/spec/steps/0/until",
+        ),
+        (
+            '    - id: f\n      type: for@1\n      items: "a, b, c"\n'
+            "      steps: [{id: a, type: set@1, values: {}}]\n",
+            "/spec/steps/0/items",
+        ),
+    ],
+)
+def test_a_condition_or_list_is_one_whole_expression(steps: str, pointer: str) -> None:
+    # Text instead of or around ${…} renders to a string: never true, no list.
+    issues = validate_text(with_steps(steps)).issues
+    assert [(i.code, i.path) for i in issues] == [("FLOW-EXPR-NOT-EXPRESSION", pointer)]
+
+
+def test_a_condition_of_a_trigger_is_one_whole_expression() -> None:
+    text = with_steps(
+        "    - {id: a, type: set@1, values: {}}\n",
+        triggers='    - {id: start, type: manual@1, when: "yes"}\n',
+    )
+    assert _codes(text) == ["FLOW-EXPR-NOT-EXPRESSION"]
+
+
+@pytest.mark.parametrize(
+    ("until", "ok"),
+    [
+        ("2027-01-04T08:00:00+01:00", True),
+        ("2027-01-04T07:00:00Z", True),
+        ("${now + duration('1h')}", True),
+        ("2027-01-04T08:00:00", False),
+        ("next monday", False),
+    ],
+)
+def test_a_fixed_wait_until_is_a_time_with_its_zone(until: str, ok: bool) -> None:
+    codes = _codes(with_steps(f'    - {{id: w, type: wait@1, until: "{until}"}}\n'))
+    assert codes == ([] if ok else ["FLOW-WAIT-UNTIL-TIME"])
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "{id: ok, type: approval@1, assignees: {}, outcomes: [approve, reject]}",
+        "{id: tell, type: notify@1, to: {}, text: Hello.}",
+    ],
+)
+def test_an_empty_set_of_assignees_or_recipients_is_refused(step: str) -> None:
+    assert "FLOW-SCHEMA-RANGE" in _codes(with_steps(f"    - {step}\n"))

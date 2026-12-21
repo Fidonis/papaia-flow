@@ -169,6 +169,11 @@
   "cause": "'item' gibt es nur in for und batch.",
   "next": "Ausdruck in die Schleife verschieben."
  },
+ "FLOW-EXPR-NOT-EXPRESSION": {
+  "text": "Bedingung oder Liste ist kein Ausdruck.",
+  "cause": "when, until und items gelten nur als ein einziger Ausdruck ${…}; Text davor, danach oder stattdessen ergibt eine Zeichenkette: die Bedingung ist nie wahr, die Schleife hat nichts zu durchlaufen.",
+  "next": "Den ganzen Wert als ${…} schreiben, etwa ${trigger.amount > 1000}."
+ },
  "FLOW-EXPR-OUTSIDE-SUBSET": {
   "text": "Ein Ausdruck nutzt eine Funktion außerhalb der erlaubten Teilmenge.",
   "cause": "Flow erlaubt eine feste CEL-Teilmenge (AR-08).",
@@ -838,6 +843,11 @@
   "text": "Ein geprüfter Durchlass gibt abgewiesene Werte an einen Menschen, nennt aber niemanden.",
   "cause": "on_reject: approval legt eine Prüfaufgabe an; ohne review.assignees könnte niemand sie entscheiden.",
   "next": "Tragen Sie review.assignees ein (Rollen oder Personen) oder verwenden Sie on_reject: fail."
+ },
+ "FLOW-WAIT-UNTIL-TIME": {
+  "text": "Der Wartezeitpunkt ist keine Zeit mit Zone.",
+  "cause": "Ein fester Wert von until ist ein Zeitpunkt nach ISO 8601 mit Zeitzone; ohne Zone oder in anderem Format kann der Ablauf nicht warten.",
+  "next": "Zeitpunkt mit Zone angeben, etwa 2027-01-04T08:00:00+01:00, oder einen Ausdruck ${…}."
  },
  "FLOW-APPROVAL-REJECT-OUTCOME": {
   "text": "Eine Eskalation lehnt ab, die Freigabe hat aber kein Ablehnungs-Ergebnis.",

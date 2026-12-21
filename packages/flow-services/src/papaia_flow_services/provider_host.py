@@ -128,7 +128,8 @@ LISTENERS: dict[str, Callable[..., Any]] = {
     "mqtt": mqtt.create_app,
 }
 # Providers with an artifact channel to Flow: exports of rows (ADR 0080),
-# input artifacts and mail attachments (ADR 0096).
+# input artifacts and mail attachments (ADR 0096). ``files`` has one too, for
+# read files, but its app also takes the root (see app_for).
 EXPORTS: dict[str, Callable[..., Any]] = {
     "sql": sql.create_app,
     "docs": docs.create_app,
@@ -163,8 +164,19 @@ def context_verifier(env: dict[str, str]) -> tuple[ContextVerifier | None, str]:
 
 
 def artifact_client(name: str, env: dict[str, str]) -> FlowClient | None:
-    """The provider's client of flow-ingress for artifacts (AR-62, ADR 0080, ADR 0096)."""
-    if not env.get("FLOW_INGRESS_URL"):
+    """The provider's client of flow-ingress for artifacts (AR-62, ADR 0080, ADR 0096).
+    None when the delivery gives the provider no way there: the provider still
+    starts, and a call that needs the channel is refused (``permanent``)."""
+    missing = [
+        k for k in ("FLOW_INGRESS_URL", "FLOW_SIGNING_SECRET", "FLOW_SERVICE_CA") if not env.get(k)
+    ]
+    if missing:
+        if env.get("FLOW_INGRESS_URL"):
+            log.warning(
+                "provider %s has FLOW_INGRESS_URL but no %s: no artifact channel",
+                name,
+                ", ".join(missing),
+            )
         return None
     return FlowClient(
         stream_client(env),
@@ -203,7 +215,7 @@ def redeemer(name: str, env: dict[str, str]) -> SecretRedeemer | None:
 
 def app_for(name: str, env: dict[str, str]) -> Any:
     if name == "files":
-        return files.create_app(Path(env["FLOW_FILES_ROOT"]))
+        return files.create_app(Path(env["FLOW_FILES_ROOT"]), artifacts=artifact_client(name, env))
     # The secrets of a call come by its reference (ADR 0053, ADR 0119); only
     # a provider whose contract declares secrets takes a redeemer.
     redeem = redeemer(name, env)

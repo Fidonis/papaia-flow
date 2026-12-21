@@ -1235,8 +1235,7 @@ class Interpreter:
             if "duration" in step:
                 delay = seconds(step["duration"])
             else:
-                until = dt.datetime.fromisoformat(str(self._value(step["until"], scope)))
-                delay = (until - scope.now).total_seconds()
+                delay = self._until(step["until"], scope)
             return StepPlan(
                 id=path,
                 type=step["type"],
@@ -1323,6 +1322,18 @@ class Interpreter:
 
     def _value(self, text: Any, scope: _Scope) -> Any:
         return self._render(text, scope)
+
+    def _until(self, text: Any, scope: _Scope) -> float:
+        """Seconds to a ``wait@1`` until. Not a time, or one without its zone,
+        fails the step (FLOW-WAIT-UNTIL-TIME catches a fixed value; the value
+        of an expression is only known now)."""
+        try:
+            until = dt.datetime.fromisoformat(str(self._value(text, scope)))
+            return (until - scope.now).total_seconds()
+        except (ValueError, TypeError) as exc:
+            raise PlanFailure(
+                "", {"class": "expression", "detail": "until is no time with its zone"}
+            ) from exc
 
     def _truth(self, text: str, scope: _Scope) -> bool:
         return self._value(text, scope) is True
