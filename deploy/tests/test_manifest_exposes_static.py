@@ -118,7 +118,7 @@ def test_the_mcp_entry_is_the_surface_use_as_the_chat_reaches_it() -> None:
     entry = _use()
     # The way in of flow-api that the core's proxy uses and that passes the
     # MCP surfaces (integration.nginx); TLS there under kritis.
-    (ingress,) = MANIFEST["integration"]["nginx"]
+    ingress = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert entry["address"] == {
         "service": ingress["service"],
         "port": ingress["port"],

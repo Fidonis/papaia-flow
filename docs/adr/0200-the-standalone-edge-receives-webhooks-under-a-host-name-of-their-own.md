@@ -100,8 +100,8 @@ was considered and rejected for this record:
 
 - `mtls` hooks need TLS passthrough by name at the edge (`ssl_preread`) and
   the TLS listener of the receiver; not built.
-- The add-on has no receiver yet; there the reverse proxy of the platform
-  would carry the name.
+- ~~The add-on has no receiver yet~~: ADR 0207, through flow-hook-relay
+  behind the core's proxy.
 
 ## References
 

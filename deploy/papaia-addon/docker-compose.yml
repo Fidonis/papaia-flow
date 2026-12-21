@@ -322,7 +322,7 @@ services:
       FLOW_SHIPPED_PROVIDERS: "files=https://provider-files:8443,schedule,\
         mail=https://provider-mail:8443,docs=https://provider-docs:8443,\
         http=https://provider-http:8443,soap=https://provider-soap:8443,\
-        sql=https://provider-sql:8443"
+        sql=https://provider-sql:8443,webhook"
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
@@ -743,6 +743,7 @@ services:
       - flow-p-sql
       - flow-p-mail
       - flow-p-docs
+      - flow-p-webhook
       - flow-m-ingress
       - flow-link-in
       - flow-p-link
@@ -1123,6 +1124,76 @@ services:
       de.fidonis.flow.provider: soap
       de.fidonis.flow.trust: platform
 
+  # Webhooks of senders outside (ADR 0090, ADR 0207): the receiver behind
+  # flow-hook-relay, which alone reaches it, over flow-webhook-in. It
+  # delivers to flow-ingress over the stream bridge and reaches outside only
+  # the JWKS of oidc hooks, through flow-egress. mtls hooks are not served:
+  # the core's proxy ends TLS (ADR 0200).
+  provider-webhook:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*otlp, *mode]
+      # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: webhook
+      FLOW_INSTANCE: webhook-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-webhook.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-webhook.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      # Plain HTTP on flow-webhook-in only, behind the relay (ADR 0110).
+      FLOW_WEBHOOK_PORT: "8080"
+      HTTPS_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.32.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-webhook}}
+      - *local-ca
+    networks:
+      flow-p-webhook: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.32.21"}
+      flow-webhook-in: {}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      de.fidonis.flow.provider: webhook
+      de.fidonis.flow.trust: platform
+
+  # The way in for senders' webhooks (ADR 0207): the core's proxy forwards
+  # the host of the host key hooks here. It forwards only POST /hooks/{path}
+  # to the receiver, with the body limit of GW-04 and a rate limit per
+  # sender, and answers 404 to everything else; TLS of the suite PKI under
+  # kritis, refused without it there. It holds no secret.
+  flow-hook-relay:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    command: ["flow-hook-relay"]
+    depends_on:
+      provider-webhook:
+        condition: service_started
+    environment:
+      FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
+      FLOW_HOOK_EDGE_PORT: "8080"
+      FLOW_HOOK_RELAY_UPSTREAM: http://provider-webhook:8080
+      # Suite PKI (ADR 0128): TLS on the listener for the core's proxy; empty without it.
+      FLOW_HOOK_RELAY_CERT: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.crt}
+      FLOW_HOOK_RELAY_KEY: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.key}
+      FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
+    volumes:
+      - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-hook-relay:/etc/papaia-flow/tls:ro
+    networks: [app, flow-webhook-in]
+    deploy:
+      resources: {limits: {memory: 128m}}
+    labels:
+      de.fidonis.module: papaia-flow
+      # The one member flow-doctor allows on the receiver's second network.
+      de.fidonis.flow.role: hook-edge
+
   # SQL (AR-51, ADR 0090): PostgreSQL servers of the approved connections,
   # with TLS end to end, through the CONNECT listener of
   # flow-egress and the exit of the platform (ADR 0131, ADR 0199).
@@ -1257,6 +1328,7 @@ services:
       flow-p-http: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.24.10"}
       flow-p-soap: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.25.10"}
       flow-p-sql: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.27.10"}
+      flow-p-webhook: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.32.10"}
       flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.10"}
       flow-siem-out: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.50.10"}
     deploy:
@@ -1538,6 +1610,23 @@ networks:
     ipam:
       config:
         - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.60.0/24
+  # The webhook receiver with flow-ingress and its leg of flow-egress (ADR 0207).
+  flow-p-webhook:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.32.0/24
+  # flow-hook-relay and the webhook receiver only (ADR 0207): the one second
+  # network flow-doctor allows the receiver.
+  flow-webhook-in:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    labels: {de.fidonis.flow.network: hooks}
   # The relay flow-link-in to the listener of flow-ingress for events of add-ons.
   flow-link-in:
     internal: true

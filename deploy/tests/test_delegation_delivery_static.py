@@ -82,7 +82,7 @@ def test_flow_api_passes_the_grant_page_to_the_holder() -> None:
     assert "flow-commands" in _networks("flow-api") & _networks("flow-control")
     assert "app" not in _networks("flow-control")
     # flow-api is the one way in of the core's proxy.
-    (way_in,) = MANIFEST["integration"]["nginx"]
+    way_in = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert way_in["service"] == "flow-api"
     assert str(way_in["port"]) == _env("flow-api")["FLOW_API_EDGE_PORT"]
 
