@@ -310,7 +310,8 @@ def test_a_service_actor_has_no_display_name(dsn: str) -> None:  # noqa: F811
         async with api_rig(dsn) as r:
             await _persons(r)
             await r.apply(OFFER.replace("type: form@1", "type: manual@1"))
-            run_id = await r.start("offer-check")
+            # A start by hand fills the manual trigger's input (ADR 0202).
+            run_id = await r.start("offer-check", {"subject": "Angebot 7"})
             await r.env.layer.cancel(run_id, actor="svc-flow-demo", reason="Wartung")
             rows = (await _audit(r, f"?run={run_id}")).json()["audit"]
             assert [x["action"] for x in rows] == ["cancel", "run.started"]

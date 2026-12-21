@@ -1629,6 +1629,11 @@
   "cause": "Ein Pflichtfeld fehlt oder ein Feld verletzt seine Regel im Eingabeschema des Ablaufs; die Liste errors nennt Feld und Regel.",
   "next": "Die genannten Felder korrigieren und erneut senden; es wurde kein Lauf gestartet."
  },
+ "FLOW-RUN-NO-START-TRIGGER": {
+  "text": "Dieser Ablauf wird nicht von einer Person gestartet.",
+  "cause": "Er hat keinen Auslöser, mit dem eine Person ihn startet (manual@1, api@1, mcp@1 oder form@1); er startet über seinen eigenen Auslöser, etwa einen Zeitplan oder einen empfangenen Webhook.",
+  "next": "Auf den Auslöser warten oder in einer neuen Version einen Start von Hand ergänzen und freigeben; es wurde kein Lauf gestartet."
+ },
  "FLOW-TASK-NOT-A-FORM": {
   "text": "Diese Aufgabe ist kein Formular.",
   "cause": "Nur ein Schritt mit Formular nimmt Formulardaten an; eine Freigabe wird entschieden.",
