@@ -128,10 +128,6 @@ file mirrors the published releases.
   an address. That network is now isolated in both stacks and labelled, the
   relay carries the role `notice-relay`, and the doctor accepts exactly this
   second network for the provider `http` (ADR 0199).
-- A tool of an `llm.tools@1` step runs the type it declares. A `type` (or
-  `id`) in its `with` replaced it at run time, while the release checked
-  the declared type and its effect: a tool declared as reading could run
-  another action without the approval of a writing one.
 - The listener of `mqtt/publish@1` redeems the secrets of its connection; it
   refused every publish over a connection with credentials.
 - `POST /connections/{name}/use-rights` answers `404` for a connection that
@@ -155,6 +151,10 @@ file mirrors the published releases.
 
 ### Security
 
+- A tool of an `llm.tools@1` step runs the type it declares. A `type` (or
+  `id`) in its `with` replaced it at run time, while the release checked
+  the declared type and its effect: a tool declared as reading could run
+  another action without the approval of a writing one.
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
   its rebuilt digest (`sha256:0e7fa202...6771`, was `sha256:c95c67c1...d5fe`).
   The rebuilt image carries busybox 1.38.0-r9 and libcrypto3 and libssl3
