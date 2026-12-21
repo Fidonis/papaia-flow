@@ -20,7 +20,7 @@ Type names are spelled as the templates write them.
 | docs | action | `docs/csv_read@1` | yes | yes | – | test_docs, test_exports | generic | – | – |
 | docs | action | `docs/csv_write@1` | yes | yes | – | test_docs | generic | a10, a3 | no BOM/encoding: umlauts break in German Excel |
 | docs | action | `docs/xml_read@1`, `docs/xlsx_read@1` | yes | yes | – | test_docs | generic | – | – |
-| http | action | `http/get@1` | yes | yes | yes | test_http_provider | :995 | – | **G5** a non-JSON answer is decoded as text: PDF/image downloads break; answer headers not returned |
+| http | action | `http/get@1` | yes | yes | yes | test_http_provider | :995 | – | fixed G5: `as_artifact` keeps the answer as an artifact; answer headers not returned |
 | http | action | `http/request@1` | yes | yes | – | test_http_provider | :995 | – | no form-urlencoded/multipart; no "do not fail on 4xx"; timeout fixed 30 s |
 | http | action | `http/event@1` | yes | yes | – | test_http_provider, test_http_internal_target | :997 | – (notification channels) | – |
 | mail | trigger | `mail/received@1` | yes | yes | yes | test_mail_inbox (live parts gated) | :968 | a1, a12, r1 | **G6** password login only (no OAuth2 for M365/Google); no sender/subject/attachment filter at the server (CEL `when` filters after fetching) |
@@ -75,7 +75,7 @@ Type names are spelled as the templates write them.
 ## Proposals, by benefit for small and medium companies
 
 1. G4 `files/read_file@1` (text or artifact) — completes the folder scenario. S/M.
-2. G5 http answers as artifacts when not JSON/text. S/M.
+2. ~~G5 http answers as artifacts~~ done.
 3. G6 OAuth2 for IMAP and SMTP (Microsoft 365, Google). L.
 4. Folder trigger: subfolders, exclude pattern, "new only". S.
 5. Mail trigger: server-side filters (from, subject, has attachment). S.

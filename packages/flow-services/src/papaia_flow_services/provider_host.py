@@ -212,8 +212,10 @@ def app_for(name: str, env: dict[str, str]) -> Any:
         return EXPORTS[name](artifacts=artifact_client(name, env), **extra)
     if name in LISTENERS:
         if name == "http":
-            # Internal targets of approved notification channels (ADR 0120).
+            # Internal targets of approved notification channels (ADR 0120),
+            # and answers kept as artifacts (ADR 0096).
             extra["internal"] = InternalTargets.from_env(env)
+            extra["artifacts"] = artifact_client(name, env)
         return LISTENERS[name](**extra)
     if name == "sql-standin":
         rows = env.get("FLOW_STANDIN_ROWS")

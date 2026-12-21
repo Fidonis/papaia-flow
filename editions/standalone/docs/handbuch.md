@@ -1009,8 +1009,13 @@ Ziele, die in einer genehmigten Verbindung stehen. Eine Verbindung:
 
 Das Zertifikat der Schnittstelle muss von einer öffentlich anerkannten
 Stelle stammen. Weiterleitungen folgt der Dienst nicht; eine Antwort über
-der Größengrenze gilt als Fehler. Ein sendender Schritt schickt seinen
+der Größengrenze (1 MiB) gilt als Fehler. Ein sendender Schritt schickt seinen
 Idempotenzschlüssel als Kopf `Idempotency-Key` mit.
+
+Eine Datei als Antwort, etwa ein PDF oder ein Bild, holt ein Schritt mit
+`as_artifact: true`: Die Antwort wird nicht als Text gelesen, sondern als
+Artefakt des Laufs abgelegt (bis 25 MiB), und `docs/pdf_text@1` und die
+anderen Leser nehmen sie mit `artifact: ${steps.<id>.output.artifact}`.
 
 ### SOAP-Dienst anbinden
 
