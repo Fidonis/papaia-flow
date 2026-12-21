@@ -2209,6 +2209,83 @@
    "identity": null,
    "input_schema": {
     "properties": {
+     "as_text": {
+      "type": "boolean"
+     },
+     "path": {
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der Datei im freigegebenen Verzeichnis, etwa der Pfad aus dem Auslöser.",
+       "en": "Path of the file in the shared directory, such as the path from the trigger."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
+     "media_type": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "provider": "files",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Datei lesen",
+    "en": "Read file"
+   },
+   "type": "files/read_file@1"
+  },
+  {
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
      "as_artifact": {
       "type": "boolean"
      },
