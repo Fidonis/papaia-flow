@@ -20,7 +20,9 @@ A walk through subfolders visits at most :data:`SCAN_MAX` entries; a larger tree
 poll (``invalid_input``) instead of skipping files for good. A subfolder the
 provider may not read is passed over with a warning; an unreadable
 directory itself fails the poll. ``pattern`` and ``exclude`` match the file
-name. Hidden files and folders
+name; an ``exclude`` entry ending in ``/`` matches a subfolder instead (its
+name, or its path below the directory when the entry holds a ``/`` before
+the end), and the walk does not enter it. Hidden files and folders
 (``.name``) and the lock files of office programs (``~$name``,
 ``.~lock.name#``) are never delivered: they appear while a document is open
 and are no document of their own.
@@ -256,7 +258,8 @@ def _confine(root: Path, relative: str) -> Path:
     return target
 
 
-def _exclude(config: dict[str, Any]) -> tuple[str, ...]:
+def _exclude(config: dict[str, Any]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """File name patterns and folder patterns (entries ending in ``/``)."""
     value = config.get("exclude", [])
     if (
         not isinstance(value, list)
@@ -264,7 +267,14 @@ def _exclude(config: dict[str, Any]) -> tuple[str, ...]:
         or not all(isinstance(x, str) and 0 < len(x) <= 200 for x in value)  # noqa: PLR2004
     ):
         raise ActionFailure("invalid_input", f"exclude is a list of at most {EXCLUDE_MAX} patterns")
-    return (*_LOCK_PATTERNS, *value)
+    folders = tuple(x.rstrip("/") for x in value if x.endswith("/"))
+    names = tuple(x for x in value if not x.endswith("/"))
+    if any("/" in x for x in names) or not all(folders) or any(x.startswith("/") for x in folders):
+        raise ActionFailure(
+            "invalid_input",
+            "exclude: no '/' in a file name pattern; a folder ends in '/', not starts",
+        )
+    return (*_LOCK_PATTERNS, *names), folders
 
 
 class _Walk:
@@ -272,10 +282,15 @@ class _Walk:
     entries and symbolic links are passed over, at most ``SCAN_MAX`` entries
     are visited."""
 
-    def __init__(self, root: Path, depth: int) -> None:
+    def __init__(self, root: Path, depth: int, skip: tuple[str, ...] = ()) -> None:
         self.root = root
         self.depth = depth
+        self.skip = skip
         self.visited = 0
+
+    def _skipped(self, folder: os.DirEntry[str]) -> bool:
+        rel = Path(folder.path).relative_to(self.root).as_posix()
+        return any(fnmatch.fnmatch(rel if "/" in x else folder.name, x) for x in self.skip)
 
     def files(self) -> Iterator[os.DirEntry[str]]:
         yield from self._below(self.root, self.depth)
@@ -305,7 +320,7 @@ class _Walk:
                     continue
                 if entry.is_file(follow_symlinks=False):
                     yield entry
-                elif depth > 0 and entry.is_dir(follow_symlinks=False):
+                elif depth > 0 and entry.is_dir(follow_symlinks=False) and not self._skipped(entry):
                     yield from self._below(Path(entry.path), depth - 1)
 
 
@@ -341,7 +356,7 @@ class FilesProvider:
         if not base.is_relative_to(self.root) or not base.is_dir():
             raise ActionFailure("invalid_input", "directory missing or outside the root")
         pattern = str(config.get("pattern", "*"))
-        exclude = _exclude(config)
+        exclude, folders = _exclude(config)
         subfolders = config.get("subfolders", False)
         if not isinstance(subfolders, bool):
             raise ActionFailure("invalid_input", "subfolders is true or false")
@@ -349,7 +364,7 @@ class FilesProvider:
         horizon = int(self.clock() * 1e9) - settle_ns
         after = _position(position)
         found: list[tuple[int, str, os.stat_result]] = []
-        for entry in _Walk(base, DEPTH_MAX if subfolders else 0).files():
+        for entry in _Walk(base, DEPTH_MAX if subfolders else 0, folders).files():
             if not fnmatch.fnmatch(entry.name, pattern) or any(
                 fnmatch.fnmatch(entry.name, x) for x in exclude
             ):
