@@ -81,6 +81,14 @@ file mirrors the published releases.
   is the same in every module of the platform. The audit writer runs without
   the kit's new quarantine option, as before, so no migration is needed.
 
+### Fixed
+
+- flow-egress pins an IPv4 address when a host has one. It took the first
+  address in text order, so a host with an IPv4 and an IPv6 address was
+  dialled over IPv6, which the networks of the deliveries do not carry:
+  HTTP APIs and mail servers with both kinds of address were unreachable.
+  Every address of the host is still checked against the blocked ranges.
+
 ### Security
 
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at

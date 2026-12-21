@@ -178,6 +178,41 @@ def test_provider_subnets_are_blocked() -> None:
     run(body())
 
 
+def test_a_host_with_both_kinds_of_address_is_pinned_to_ipv4(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    egress = Egress({"providers": {}})
+
+    async def answers(host: str, port: int, **_: Any) -> list[Any]:
+        six = (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001:db8::5", port, 0, 0))
+        four = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.5", port))
+        return [six, four]
+
+    async def body() -> None:
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", answers)
+        assert await egress.resolve_checked("api.example.org", 443) == "192.0.2.5"
+
+    run(body())
+
+
+def test_every_address_of_a_host_is_checked_not_only_the_pinned_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    egress = Egress({"providers": {}, "provider_subnets": ["2001:db8::/32"]})
+
+    async def answers(host: str, port: int, **_: Any) -> list[Any]:
+        six = (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001:db8::5", port, 0, 0))
+        four = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.5", port))
+        return [six, four]
+
+    async def body() -> None:
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", answers)
+        with pytest.raises(PermissionError):
+            await egress.resolve_checked("api.example.org", 443)
+
+    run(body())
+
+
 def test_unreachable_upstream_answers_502() -> None:
     async def body() -> None:
         dead, cport, fport = _free_port(), _free_port(), _free_port()
