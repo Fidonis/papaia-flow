@@ -27,7 +27,7 @@ Type names are spelled as the templates write them.
 | mail | action | `mail/send@1` | yes | yes | – | test_mail | :968 | a12, a7, r1 | attachments inline base64 only, no `artifact` input; `body` is an undeclared alias of `text` |
 | mail | action | `mail/move@1` | yes | yes | – | test_mail_inbox (live gated) | :971 | r1 | no mark-as-read action |
 | mail | action | `mail/attachment@1` | yes | yes | yes | test_mail_inbox | :971 | a1 | – |
-| schedule | trigger | `schedule/cron@1` | yes | yes | yes | test_schedule* | "Zeitplan" | a10, a3, a9, a7, r3 | no interval ("every 90 min"), no start/end date, no `L`/`#`/`W` (last workday of the month) |
+| schedule | trigger | `schedule/cron@1` | yes | yes | yes | test_schedule* | "Zeitplan" | a10, a3, a9, a7, r3 | fixed (ADR 0205): `L`, `LW`; no interval ("every 90 min"), no start/end date, no `#`/`W` |
 | soap | action | `soap/call@1` | yes | yes | yes | test_soap | :1015 | a10 | no WS-Security UsernameToken |
 | soap | action | `soap/lookup@1` | yes | yes | yes | test_soap | :1035 | – | – |
 | sql | action | `sql/query@1` | yes | yes | yes (PostgreSQL, TLS) | test_sql, test_sql_tls (live gated) | :1045 | many | PostgreSQL only (ADR 0090) |
@@ -79,7 +79,7 @@ Type names are spelled as the templates write them.
 3. G6 OAuth2 for IMAP and SMTP (Microsoft 365, Google). L.
 4. ~~Folder trigger: subfolders, exclude pattern~~ done; "new only" (G2) open.
 5. ~~Mail trigger: filters (from, subject, attachment, automatic)~~ done.
-6. Schedule: interval and last-workday expressions. S/M.
+6. Schedule: ~~last (work) day of the month~~ done (ADR 0205); interval open. S/M.
 7. ~~Validator: whole expressions, non-empty principals, `wait.until`~~ done.
 8. Webhook in the add-on edition, query parameters and form fields in the event. S/M.
 

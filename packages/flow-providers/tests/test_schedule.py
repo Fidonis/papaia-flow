@@ -37,6 +37,9 @@ def local(s: Schedule, t: dt.datetime) -> str:
         "5-1 * * * *",
         "a * * * *",
         "1,,2 * * * *",
+        "0 9 L,15 * *",
+        "0 9 LW/2 * *",
+        "0 9 1-L * *",
     ],
 )
 def test_invalid_cron_is_rejected(expr: str) -> None:
@@ -195,3 +198,58 @@ def test_config_errors() -> None:
 def test_impossible_schedule_has_no_next_due() -> None:
     s = Schedule.from_config({"cron": "0 0 31 2 *", "timezone": "UTC"})
     assert s.plan(None, utc(2026, 1, 1)).next_due is None
+
+
+def test_last_day_of_the_month() -> None:
+    s = Schedule.from_config({"cron": "0 18 L * *", "timezone": "Europe/Berlin"})
+    got = s.between(utc(2027, 1, 1), utc(2028, 3, 1))
+    assert [t.astimezone(BERLIN).strftime("%m-%d") for t in got][:3] == ["01-31", "02-28", "03-31"]
+    assert local(s, got[-1]) == "2028-02-29 18:00 CET"  # leap year
+
+
+def test_last_work_day_of_the_month_reads_the_calendar() -> None:
+    plain = Schedule.from_config({"cron": "0 9 lw * *", "timezone": "Europe/Berlin"})
+    # Without a calendar: Monday to Friday. 31 Jan 2027 is a Sunday.
+    assert [local(plain, t) for t in plain.between(utc(2027, 1, 1), utc(2027, 3, 1))] == [
+        "2027-01-29 09:00 CET",
+        "2027-02-26 09:00 CET",
+    ]
+    with_holidays = Schedule.from_config(
+        {
+            "cron": "0 9 LW * *",
+            "timezone": "Europe/Berlin",
+            "business_days_only": True,
+            "calendar": {"workdays": [1, 2, 3, 4, 5], "holidays": ["2026-12-31"]},
+        }
+    )
+    got = with_holidays.between(utc(2026, 12, 1), utc(2027, 1, 1))
+    assert [local(with_holidays, t) for t in got] == ["2026-12-30 09:00 CET"]
+    # Flow writes the calendar for every schedule: LW reads it also without
+    # business_days_only.
+    flow_calendar = Schedule.from_config(
+        {
+            "cron": "0 9 LW * *",
+            "timezone": "Europe/Berlin",
+            "calendar": {"workdays": [1, 2, 3, 4, 5], "holidays": ["2026-12-31"]},
+        }
+    )
+    got = flow_calendar.between(utc(2026, 12, 1), utc(2027, 1, 1))
+    assert [local(flow_calendar, t) for t in got] == ["2026-12-30 09:00 CET"]
+
+
+def test_last_work_day_and_weekday_either_matches() -> None:
+    # As with numbers: a restricted day field and weekday field match either.
+    s = Schedule.from_config({"cron": "0 9 LW * mon", "timezone": "UTC"})
+    got = s.between(utc(2027, 1, 1), utc(2027, 2, 1))
+    assert [t.day for t in got] == [4, 11, 18, 25, 29]
+
+
+def test_a_month_without_a_work_day_has_no_last_work_day() -> None:
+    s = Schedule(
+        cron=Cron.parse("0 9 LW * *"),
+        tz=ZoneInfo("UTC"),
+        workdays=frozenset({1, 2, 3, 4, 5}),
+        holidays=frozenset(dt.date(2027, 2, d) for d in range(1, 29)),
+    )
+    got = s.between(utc(2027, 1, 15), utc(2027, 4, 1))
+    assert [t.strftime("%m-%d") for t in got] == ["01-29", "03-31"]

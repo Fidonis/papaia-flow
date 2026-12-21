@@ -15,6 +15,8 @@ file mirrors the published releases.
 - `files/new_file@1` takes `subfolders` (up to ten levels and 50 000
   entries, links not followed, unreadable subfolders passed over) and
   `exclude` (patterns of file names).
+- `schedule/cron@1` takes `L` (last day of the month) and `LW` (last work
+  day of the month by the operating calendar) in the day field (ADR 0205).
 - `http/get@1` and `http/request@1` take `as_artifact`: the answer's body
   goes to the run as an artifact (up to 25 MiB) instead of being decoded, so
   a PDF or an image from an API reaches `docs/pdf_text@1` and the other
