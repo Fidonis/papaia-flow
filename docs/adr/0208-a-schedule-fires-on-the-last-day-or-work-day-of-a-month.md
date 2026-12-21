@@ -1,5 +1,5 @@
 ---
-adr: 0205
+adr: 0208
 title: A schedule fires on the last day or the last work day of a month
 status: Proposed
 date: 2026-12-21
@@ -12,7 +12,7 @@ supersedes: null
 superseded_by: null
 ---
 
-# ADR 0205: A schedule fires on the last day or the last work day of a month
+# ADR 0208: A schedule fires on the last day or the last work day of a month
 
 > Extends the cron of `schedule/cron@1` (ADR 0032) by two values of the day
 > field.

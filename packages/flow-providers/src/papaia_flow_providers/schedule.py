@@ -22,7 +22,7 @@ Semantics (ADR 0032):
   configuration; Flow fills it from the operating calendar.
 * Day of month ``L``: the last day of the month; ``LW``: the last work day
   of the month by the operating calendar (its work days, not a holiday),
-  Monday to Friday without a calendar (ADR 0205). Either stands alone in
+  Monday to Friday without a calendar (ADR 0208). Either stands alone in
   the field.
 * ``every_min``: an interval (ADR 0206). The cron then gives the window: on
   each matching day the schedule starts at the first matching hour, at the
@@ -110,7 +110,7 @@ class Cron:
     weekdays: frozenset[int]  # 0 = Sunday
     days_restricted: bool
     weekdays_restricted: bool
-    last: str | None = None  # "L" or "LW" in the day field (ADR 0205)
+    last: str | None = None  # "L" or "LW" in the day field (ADR 0208)
 
     @classmethod
     def parse(cls, expr: str) -> Cron:
