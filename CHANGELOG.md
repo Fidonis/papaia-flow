@@ -19,6 +19,9 @@ file mirrors the published releases.
 - `files/read_file@1` hands a file below the share to the run as an
   artifact, so `docs/pdf_text@1` and the other readers take the file the
   folder trigger names; `as_text` gives a small UTF-8 file inline too.
+- `mail/received@1` takes filters: `from` (addresses or `@domain`),
+  `subject_contains`, `with_attachment` and `skip_automatic`. A mail that
+  does not fit becomes no event and no run; nothing of it reaches Flow.
 - The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
   runs always, and `flowctl hooks --host NAME` puts it behind the edge
   under a host name of its own, with that name in the edge certificate.

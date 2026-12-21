@@ -23,7 +23,7 @@ Type names are spelled as the templates write them.
 | http | action | `http/get@1` | yes | yes | yes | test_http_provider | :995 | – | fixed G5: `as_artifact` keeps the answer as an artifact; answer headers not returned |
 | http | action | `http/request@1` | yes | yes | – | test_http_provider | :995 | – | no form-urlencoded/multipart; no "do not fail on 4xx"; timeout fixed 30 s |
 | http | action | `http/event@1` | yes | yes | – | test_http_provider, test_http_internal_target | :997 | – (notification channels) | – |
-| mail | trigger | `mail/received@1` | yes | yes | yes | test_mail_inbox (live parts gated) | :968 | a1, a12, r1 | **G6** password login only (no OAuth2 for M365/Google); no sender/subject/attachment filter at the server (CEL `when` filters after fetching) |
+| mail | trigger | `mail/received@1` | yes | yes | yes | test_mail_inbox (live parts gated) | :968 | a1, a12, r1 | **G6** password login only (no OAuth2 for M365/Google); filters `from`, `subject_contains`, `with_attachment`, `skip_automatic` in the provider |
 | mail | action | `mail/send@1` | yes | yes | – | test_mail | :968 | a12, a7, r1 | attachments inline base64 only, no `artifact` input; `body` is an undeclared alias of `text` |
 | mail | action | `mail/move@1` | yes | yes | – | test_mail_inbox (live gated) | :971 | r1 | no mark-as-read action |
 | mail | action | `mail/attachment@1` | yes | yes | yes | test_mail_inbox | :971 | a1 | – |
@@ -78,7 +78,7 @@ Type names are spelled as the templates write them.
 2. ~~G5 http answers as artifacts~~ done.
 3. G6 OAuth2 for IMAP and SMTP (Microsoft 365, Google). L.
 4. Folder trigger: subfolders, exclude pattern, "new only". S.
-5. Mail trigger: server-side filters (from, subject, has attachment). S.
+5. ~~Mail trigger: filters (from, subject, attachment, automatic)~~ done.
 6. Schedule: interval and last-workday expressions. S/M.
 7. ~~Validator: whole expressions, non-empty principals, `wait.until`~~ done.
 8. Webhook in the add-on edition, query parameters and form fields in the event. S/M.

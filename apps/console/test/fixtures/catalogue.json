@@ -2594,12 +2594,36 @@
      "folder": {
       "type": "string"
      },
+     "from": {
+      "items": {
+       "maxLength": 200,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array"
+     },
+     "skip_automatic": {
+      "type": "boolean"
+     },
      "start": {
       "enum": [
        "new",
        "unseen",
        "all"
       ]
+     },
+     "subject_contains": {
+      "items": {
+       "maxLength": 200,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array"
+     },
+     "with_attachment": {
+      "type": "boolean"
      }
     },
     "type": "object"
