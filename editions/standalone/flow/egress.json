@@ -1,8 +1,9 @@
 {
-  "provider_subnets": ["10.231.21.0/24", "10.231.30.0/24"],
+  "provider_subnets": ["10.231.21.0/24", "10.231.24.0/24", "10.231.30.0/24"],
   "providers": {
     "files": {"listen": "10.231.21.10", "connect": [], "forwards": []},
-    "mail": {"listen": "10.231.30.10", "connect": [], "forwards": []}
+    "mail": {"listen": "10.231.30.10", "connect": [], "forwards": []},
+    "http": {"listen": "10.231.24.10", "connect": [], "forwards": []}
   },
   "channels": {
     "issuer": {"listen": "10.231.22.10", "subnet": "10.231.22.0/24", "targets_env": "FLOW_ISSUER_TARGET"},

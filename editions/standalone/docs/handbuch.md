@@ -992,6 +992,26 @@ zählen nur Mails, die nach der ersten erfolgreichen Abfrage eingehen; mit
 der Genehmigung kann die erste Abfrage noch abgelehnt werden, bis
 `flow-egress` die neue Verbindung kennt; sie wird wiederholt.
 
+### HTTP-Schnittstelle anbinden
+
+Die Bausteine `http/get` (Abruf), `http/request` (`POST`, `PUT`, `PATCH`
+oder `DELETE`) und `http/event` (ein signiertes Ereignis) laufen über den Dienst `provider-http`. Er erreicht die
+Schnittstelle nur über `flow-egress`, und `flow-egress` öffnet nur die
+Ziele, die in einer genehmigten Verbindung stehen. Eine Verbindung:
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `http` |
+| Ziele (`hosts`) | Host der Schnittstelle, etwa `api.example.org` (Port 443) |
+| `base_url` | Basisadresse, nur `https`, etwa `https://api.example.org/v1`; ein Schritt nennt nur den Pfad darunter |
+| `auth` | `none` (Standard), `bearer` (Geheimnis `token`), `basic` (Geheimnisse `username`, `password`) oder `header` (Geheimnis `api_key` im Kopf `header_name`) |
+| Geheimnis `signing_secret` | nur für „Ereignis senden“: gemeinsamer Schlüssel des Empfängers |
+
+Das Zertifikat der Schnittstelle muss von einer öffentlich anerkannten
+Stelle stammen. Weiterleitungen folgt der Dienst nicht; eine Antwort über
+der Größengrenze gilt als Fehler. Ein sendender Schritt schickt seinen
+Idempotenzschlüssel als Kopf `Idempotency-Key` mit.
+
 ### Modell-Gateway eintragen
 
 Ein Modell-Gateway ist eine Adresse mit der Schnittstelle „Chat
@@ -1254,6 +1274,6 @@ Meldungen erscheinen auf Deutsch; mit `FLOWCTL_LANG=en` auf Englisch.
 | `flow-db` | PostgreSQL für Flow und den Anmeldedienst | – |
 | `flow-control`, `flow-api`, `flow-ingress` | Steuerung, API, Ereigniseingang | – |
 | `flow-worker`, `flow-poller` | Ausführung der Schritte | – |
-| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen) | – |
+| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs`, `provider-http` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen), HTTP-Schnittstellen (nur https über `flow-egress`) | – |
 | `flow-egress` | Ausgang mit Erlaubnisliste; bei Weg b der Weg zum Anbieter | – |
 | `flow-lifecycle` | nur bei `flowctl restore`: beendet die Vollmachten der Sicherung | – |

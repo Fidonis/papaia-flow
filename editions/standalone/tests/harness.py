@@ -406,6 +406,7 @@ HEALTHY = {
         ("provider-schedule", ""),
         ("provider-mail", ""),
         ("provider-docs", ""),
+        ("provider-http", ""),
         ("flow-egress", ""),
         ("flow-edge", "healthy"),
     )
