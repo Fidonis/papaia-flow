@@ -95,6 +95,11 @@ PROVIDER_TARGETS: dict[str, tuple[str, ...]] = {
 # Steps of the shipped provider ``sql``: their statement is text of the
 # released definition, never assembled from run data (PLT-63-A1).
 _SQL_PROVIDER = "sql/"
+# Inputs of a soap step that name XML, not a target: a namespace or a SOAP
+# action is a URI by convention (urn:…, http://tempuri.org/), and the provider
+# connects only to the endpoint of the connection (AR-12, SE-33).
+_SOAP_PROVIDER = "soap/"
+_SOAP_NAME_INPUTS = ("namespace", "soap_action")
 # Triggers whose runs a person starts through the API: their start event
 # names the person as ``trigger.started_by`` (ADR 0104).
 PERSON_TRIGGERS = frozenset({"manual@1", "api@1", "mcp@1", "form@1", "webhook@1"})
@@ -580,6 +585,12 @@ class _Checker:
 
     # -- AR-12 -------------------------------------------------------------------------
     def hosts_and_secrets(self) -> None:
+        names = {
+            f"{ref.pointer}/input/{key}"
+            for ref in self.steps
+            if ref.type.startswith(_SOAP_PROVIDER)
+            for key in _SOAP_NAME_INPUTS
+        }
         for pointer, text in self._strings(self.data, ""):
             try:
                 literal = "".join(s.text or "" for s in parse(text))
@@ -590,7 +601,7 @@ class _Checker:
                 self.add("FLOW-DEF-SECRET", pointer, "a secret value must come from a connection")
             elif any(p.search(literal) for p in _SECRET_PATTERNS):
                 self.add("FLOW-DEF-SECRET", pointer, "the text looks like a secret")
-            elif any(p.search(literal) for p in _HOST_PATTERNS):
+            elif pointer not in names and any(p.search(literal) for p in _HOST_PATTERNS):
                 self.add("FLOW-DEF-HOST", pointer, "host names and addresses belong to connections")
 
     # -- AR-06 with ADR 0011 -----------------------------------------------------------

@@ -193,6 +193,33 @@ def test_hosts_and_secrets_are_rejected(value: str) -> None:
     assert any(c in ("FLOW-DEF-HOST", "FLOW-DEF-SECRET") for c in _codes(text))
 
 
+@pytest.mark.parametrize(
+    "value", ["urn:ec.europa.eu:taxud:vies:services:checkVat:types", "http://tempuri.org/"]
+)
+def test_the_namespace_and_action_of_a_soap_step_are_xml_names_not_hosts(value: str) -> None:
+    text = with_steps(
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        f" input: {{operation: Get, namespace: '{value}', soap_action: '{value}'}}}}\n"
+    )
+    assert "FLOW-DEF-HOST" not in _codes(text)
+
+
+def test_a_host_elsewhere_in_a_soap_step_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        " input: {operation: Get, namespace: 'urn:x', params: {url: 'https://erp.example.com'}}}\n"
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
+def test_a_secret_in_the_namespace_of_a_soap_step_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        " input: {operation: Get, namespace: 'password=hunter22'}}\n"
+    )
+    assert "FLOW-DEF-SECRET" in _codes(text)
+
+
 @pytest.mark.parametrize("key", ["password", "api_key", "client_secret", "token"])
 def test_secret_keys_with_literal_values_are_rejected(key: str) -> None:
     text = with_steps(f"    - {{id: a, type: x/y@1, input: {{{key}: abcdef}}}}\n")

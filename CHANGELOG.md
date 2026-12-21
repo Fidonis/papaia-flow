@@ -87,6 +87,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The validator no longer takes the namespace and the SOAP action of a
+  `soap/` step for a host (FLOW-DEF-HOST): both are XML names, by
+  convention URIs such as `urn:…` or `http://tempuri.org/`, and the
+  provider connects only to the endpoint of the connection. A host
+  anywhere else in the step and a secret in these inputs are still refused.
 - flow-egress pins an IPv4 address when a host has one. It took the first
   address in text order, so a host with an IPv4 and an IPv6 address was
   dialled over IPv6, which the networks of the deliveries do not carry:
