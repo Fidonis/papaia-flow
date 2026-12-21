@@ -216,7 +216,7 @@
   },
   {
     "key": "console.editor.identityHint",
-    "text": "Ein Dienstkonto gibt eine zweite Person frei, die es vergeben darf. Zeitpläne und Ereignisse brauchen ein Dienstkonto.",
+    "text": "Ein Dienstkonto gibt eine Person frei, die es vergeben darf. Zeitpläne und Ereignisse brauchen ein Dienstkonto.",
     "kind": "text"
   },
   {
@@ -2261,7 +2261,7 @@
   },
   {
     "key": "console.welcome.text",
-    "text": "Mit Flow lassen Sie wiederkehrende Arbeit nach festen Regeln ablaufen: Ein Auslöser startet den Ablauf, Schritte erledigen die Arbeit, und wo nötig entscheidet eine zweite Person.",
+    "text": "Mit Flow lassen Sie wiederkehrende Arbeit nach festen Regeln ablaufen: Ein Auslöser startet den Ablauf, Schritte erledigen die Arbeit, und wo nötig gibt eine Person frei.",
     "kind": "text"
   },
   {

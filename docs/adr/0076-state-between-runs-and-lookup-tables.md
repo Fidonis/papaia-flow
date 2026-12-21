@@ -15,6 +15,10 @@ superseded_by: null
 
 # ADR 0076: State between runs and lookup tables run in flow-control
 
+> Amended by ADR 0205 on 2026-12-16: the proposer of a lookup table approves
+> it while `approvals.four_eyes` is off (flagged `selbstfreigabe`); a second
+> person approves it while the setting is on.
+
 ## Context
 
 FA-34 asks for state between runs and for read-only lookup tables per

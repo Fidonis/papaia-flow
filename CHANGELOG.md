@@ -172,6 +172,27 @@ file mirrors the published releases.
   is the same in every module of the platform. The audit writer runs without
   the kit's new quarantine option, as before, so no migration is needed.
 
+### Changed
+
+- Every approval of Flow follows the platform setting `approvals.four_eyes`
+  (Fidonis/papaia#808, ADR 0205). With `off` (the default outside
+  `kritis`) the person who asked approves alone: an author the own version
+  in every slot the designation allows, the registering person a provider,
+  the proposer a publisher key, lookup table, setting or channel, the
+  creator a connection version, the person who suspended a link its
+  resumption, the activating person the break-glass access to payloads, and
+  the person who started a run, its initiator or the person it acts as the
+  run's approval step (`approval@1`), also through a deputy; one person may
+  fill several slots of a release or a connection version. Such a run
+  approval is listed to the starter and the starter is told about it. Each
+  such approval carries `selbstfreigabe: true` in the chain and the platform
+  row. Neither the data class `confidential` and above nor an unsigned
+  bundle keeps a second person any more. With `on`, and always under
+  `kritis`, the second person stays as before (`FLOW-APPROVAL-SELF` for run
+  approvals); a setting that cannot be read counts as `on`. Delegations
+  keep their rule. Migrations `0051_approvals_follow_four_eyes.sql` and access
+  `0019_breakglass_confirmation_follows_four_eyes.sql`.
+
 ### Fixed
 
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
