@@ -27,7 +27,8 @@ PostgreSQL.
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
 | `flow-audit` (internal) | flow-control, flow-audit-link (alias `papaia-audit`) | flow-control delivers the audit rows to the core's `papaia-audit` only through the link; TLS runs end to end (ADR 0132) |
 | `flow-data`, `flow-commands`, `flow-workers`, `flow-redeem` (internal) | Flow roles | database, commands, worker protocol, secret redemption |
-| `flow-p-files`, `flow-p-schedule`, `flow-p-mail`, `flow-p-docs` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`, `<base>.30.0/24`, `<base>.26.0/24`) | one provider each, flow-egress (`<base>.21.10`, `<base>.30.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06); flow-prometheus scrapes them there (ADR 0098) |
+| `flow-p-files`, `flow-p-schedule`, `flow-p-http`, `flow-p-soap`, `flow-p-docs`, `flow-p-sql`, `flow-p-mail` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`, `<base>.24.0/24`, `<base>.25.0/24`, `<base>.26.0/24`, `<base>.27.0/24`, `<base>.30.0/24`) | one provider each, flow-egress (`<base>.21.10`, `<base>.24.10`, `<base>.25.10`, `<base>.27.10`, `<base>.30.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06), which asks the exit of the platform for every tunnel: a target in the LAN (a database, an ERP) must be allowed there as well (ADR 0199); flow-prometheus scrapes them there (ADR 0098) |
+| `flow-notice-out` (internal) | provider-http, flow-notice-out (profile `flow-notice`) | signed events to one approved receiver inside the installation, directly and never through the proxy (ADR 0120) |
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
 | `flow-siem-out` (internal, isolated gateway, `<base>.50.0/24`) | flow-control, flow-egress (`<base>.50.10`) | the SIEM export, through the channel `siem` of flow-egress only (ADR 0098) |
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
@@ -37,7 +38,7 @@ PostgreSQL.
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16
 (default `10.231`, i.e. `10.231.0.0/16`). Every fixed subnet, fixed address
 and proxy address of the bundle derives from it: the provider networks of
-the profiles `flow-notice` (`<base>.24.0/24`) and `flow-link`
+the profile `flow-link`
 (`<base>.60.0/24`, flow-egress at `<base>.60.10`) as well. The installer asks
 for it and accepts only `10.0`-`10.255`, `172.16`-`172.31` and `192.168`;
 flow-egress gets the same base (`FLOW_EGRESS_SUBNET_BASE`) and does not start

@@ -54,6 +54,30 @@ scrape_configs:
     label_limit: 10
     label_value_length_limit: 200
     body_size_limit: 1MB
+  - job_name: provider-http
+    static_configs: [{targets: ["provider-http:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-provider-http.token}
+    follow_redirects: false
+    sample_limit: 2000
+    label_limit: 10
+    label_value_length_limit: 200
+    body_size_limit: 1MB
+  - job_name: provider-soap
+    static_configs: [{targets: ["provider-soap:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-provider-soap.token}
+    follow_redirects: false
+    sample_limit: 2000
+    label_limit: 10
+    label_value_length_limit: 200
+    body_size_limit: 1MB
+  - job_name: provider-sql
+    static_configs: [{targets: ["provider-sql:9464"]}]
+    authorization: {credentials_file: /run/flow/metrics-provider-sql.token}
+    follow_redirects: false
+    sample_limit: 2000
+    label_limit: 10
+    label_value_length_limit: 200
+    body_size_limit: 1MB
   - job_name: provider-schedule
     static_configs: [{targets: ["provider-schedule:9464"]}]
     authorization: {credentials_file: /run/flow/metrics-provider-schedule.token}

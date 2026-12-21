@@ -962,6 +962,7 @@ services:
       flow-notice-out: {aliases: ["${FLOW_DEV_NOTICE_NAME:-flow-notice-out}"]}
     labels:
       de.fidonis.module: papaia-flow-dev
+      de.fidonis.flow.role: notice-relay
 
   # Link bridge of one add-on (ADR 0115, profile flow-link): executes the
   # actions of its approved declaration; out only through flow-egress.
@@ -1200,6 +1201,11 @@ networks:
   # The provider http and the relay flow-notice-out only (ADR 0120).
   flow-notice-out:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    # The one second network a provider may have (ADR 0120, ADR 0199).
+    labels: {de.fidonis.flow.network: notice}
   # Demonstration broker of profile flow-mqtt and flow-egress only.
   flow-mqtt-demo:
     internal: true

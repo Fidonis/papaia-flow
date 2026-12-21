@@ -74,16 +74,17 @@ internal names.
 
 ### Flow's side
 
-1. Start the provider and the relay (add-on):
-   `docker compose --profile flow-notice up -d flow-pki-init provider-http flow-notice-out`
-   and register the provider `http` with the endpoint
-   `https://provider-http:8443`. The relay `flow-notice-out` is the only
+1. Start the relay (add-on):
+   `docker compose --profile flow-notice up -d flow-notice-out`.
+   `provider-http` runs always and is registered as a shipped provider
+   (ADR 0199). The relay `flow-notice-out` is the only
    member of the shared network on that way; it sends bytes to
    `PAPAIA_FLOW_NOTICE_UPSTREAM` (`host:port` of `assist-api` on the shared
    network), listens on `PAPAIA_FLOW_NOTICE_PORT` and is known to the
-   provider as `PAPAIA_FLOW_NOTICE_NAME` (default `flow-notice-out`). In the
-   add-on the provider `http` of this profile has no leg of flow-egress:
-   outside the installation it reaches nothing.
+   provider as `PAPAIA_FLOW_NOTICE_NAME` (default `flow-notice-out`). An
+   event to the internal target goes directly through the relay, never
+   through the proxy; the other calls of the provider go out through
+   flow-egress to the hosts of approved connections only.
 2. A connection of the provider `http`, approved as every connection: its
    `base_url` is the public address of the receiver (it is used only when
    the channel has no internal target), `auth` stays `none`, and the secret

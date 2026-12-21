@@ -12,6 +12,15 @@ file mirrors the published releases.
 
 ### Added
 
+- The add-on ships the providers `http`, `soap` and `sql` (ADR 0199). They
+  are always on and reach the hosts of approved connections only through
+  flow-egress and the exit of the platform, as `mail` does; a target in the
+  LAN (a database, an ERP) must be allowed at that exit. `provider-http` is
+  no longer in the profile `flow-notice`; the notification channel keeps its
+  own way through the relay `flow-notice-out`. The image pinned in the
+  compose file (`0.1.0`) lacks the IPv4 pinning of flow-egress and the
+  tunnel of `sql`; until the next image, `sql` reaches only servers named
+  with `via`.
 - The SOAP provider has a second action, `lookup` (`read`, `safe`), for
   pure lookups such as a VAT check. It calls only an operation that the
   connection lists in `read_operations`; the approval of the connection by
@@ -103,6 +112,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- flow-doctor refused `provider-http` whenever the profile `flow-notice` was
+  on: two networks, and the network `flow-notice-out` gave the Docker host
+  an address. That network is now isolated in both stacks and labelled, the
+  relay carries the role `notice-relay`, and the doctor accepts exactly this
+  second network for the provider `http` (ADR 0199).
 - The validator no longer takes the namespace and the SOAP action of a
   `soap/` step for a host (FLOW-DEF-HOST): both are XML names, by
   convention URIs such as `urn:…` or `http://tempuri.org/`, and the

@@ -392,6 +392,56 @@ def test_doctor_refuses_external_provider_on_any_error(
     assert "REFUSED" in out
 
 
+def _http(nets: tuple[str, ...] = ("p-http", "notice")) -> dict[str, Any]:
+    labels = {"de.fidonis.flow.provider": "http", "de.fidonis.flow.trust": "platform"}
+    return _container("http", list(nets), labels)
+
+
+def _notice(members: tuple[str, ...] = ("http", "relay"), **kw: Any) -> dict[str, Any]:
+    net = {**_net(members=members, **kw), "Name": "notice"}
+    return {**net, "Labels": {"de.fidonis.flow.network": "notice"}}
+
+
+RELAY = _container("relay", ["notice"], {"de.fidonis.flow.role": "notice-relay"})
+P_HTTP = {**_net(members=("http", "egress")), "Name": "p-http"}
+
+
+def _http_report(networks: dict[str, Any], containers: list[dict[str, Any]]) -> list[str]:
+    return doctor.check("p", _fake(networks, containers, "")).providers["http"]
+
+
+def test_doctor_accepts_the_notice_network_of_the_http_provider() -> None:
+    """ADR 0199: the one exception, the relay network of ADR 0120."""
+    report = _http_report({"p-http": P_HTTP, "notice": _notice()}, [EGRESS, _http(), RELAY])
+    assert report == []
+    # The profile off: the network holds the provider alone.
+    empty = _notice(members=("http",))
+    assert _http_report({"p-http": P_HTTP, "notice": empty}, [EGRESS, _http()]) == []
+
+
+@pytest.mark.parametrize(
+    ("notice", "containers", "expected"),
+    [
+        (_notice(members=("http", "relay", "egress")), [EGRESS, RELAY], "other members"),
+        (_notice(mode=None), [EGRESS, RELAY], "gateway_mode_ipv4=nat"),
+        (_notice(internal=False), [EGRESS, RELAY], "is not internal"),
+        ({**_notice(), "Labels": {}}, [EGRESS, RELAY], "exactly one"),
+    ],
+)
+def test_doctor_holds_the_notice_network_to_the_rules(
+    notice: dict[str, Any], containers: list[dict[str, Any]], expected: str
+) -> None:
+    report = _http_report({"p-http": P_HTTP, "notice": notice}, [*containers, _http()])
+    assert any(expected in e for e in report), report
+
+
+def test_doctor_allows_the_notice_network_to_no_other_provider() -> None:
+    erp = _erp(trust="platform", nets=("p-erp", "notice"))
+    networks = {"p-erp": _net(), "notice": _notice(members=("erp", "relay"))}
+    report = doctor.check("p", _fake(networks, [EGRESS, erp, RELAY], "")).providers["erp"]
+    assert any("exactly one" in e for e in report), report
+
+
 def test_doctor_accepts_workers_and_ingress_as_peers() -> None:
     worker = _container("w1", ["p-erp"], {"de.fidonis.flow.role": "worker"})
     net = _net(members=("erp", "egress", "w1"))
