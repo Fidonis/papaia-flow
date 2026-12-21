@@ -27,6 +27,12 @@ recorded under the idempotency key. A repeat without a key record (crash
 after the rename) finds the source gone and the target present and answers
 with the target. A target with different content is a ``conflict`` unless
 ``overwrite`` is set; a target with the same content completes the move.
+
+Action ``read_file`` (``safe``): hands a regular file below the root to Flow
+as an artifact of the call's execution (ADR 0096), so a reader such as
+``docs/pdf_text@1`` takes it by ``artifact``. The media type follows the
+file ending. With ``as_text`` a small UTF-8 file comes inline as ``text``
+too. Paths are confined to the root as above.
 """
 
 from __future__ import annotations
@@ -36,21 +42,27 @@ import binascii
 import fnmatch
 import hashlib
 import json
+import mimetypes
 import os
 import time
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import httpx
 import uvicorn
 from starlette.applications import Starlette
 
+from papaia_flow_contract import limits
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
+from papaia_flow_sdk.artifacts import Uploader
 
 EVENT_TYPE = "papaia.flow.files.created.v1"
 KEYS_DIR = ".flow-keys"
 DEFAULT_SETTLE_S = 2.0
 WRITE_MAX_BYTES = 10 * 1024 * 1024
+# Inline text of read_file stays well inside an answer envelope (GW-01).
+TEXT_MAX_BYTES = 32 * 1024
 
 MANIFEST: dict[str, Any] = {
     "apiVersion": "provider.flow.papaia/v1alpha",
@@ -161,6 +173,42 @@ MANIFEST: dict[str, Any] = {
                     },
                 },
                 "errors": ["invalid_input", "not_found", "conflict", "forbidden", "retryable"],
+            },
+            {
+                "name": "read_file",
+                "version": 1,
+                "title": {"en": "Read file", "de": "Datei lesen"},
+                "effect": "read",
+                "retry": "safe",
+                "timeout": "60s",
+                "input_schema": {
+                    "type": "object",
+                    "required": ["path"],
+                    "properties": {
+                        "path": {"type": "string"},
+                        "as_text": {"type": "boolean"},
+                    },
+                },
+                "output_schema": {
+                    "type": "object",
+                    "properties": {
+                        "artifact": {
+                            "type": "object",
+                            "required": ["ref", "sha256", "size", "media_type"],
+                            "properties": {
+                                "ref": {"type": "string"},
+                                "sha256": {"type": "string"},
+                                "size": {"type": "integer"},
+                                "media_type": {"type": "string"},
+                            },
+                        },
+                        "path": {"type": "string"},
+                        "size": {"type": "integer"},
+                        "media_type": {"type": "string"},
+                        "text": {"type": "string"},
+                    },
+                },
+                "errors": ["invalid_input", "not_found", "forbidden", "permanent", "retryable"],
             },
         ],
     },
@@ -326,12 +374,45 @@ class FilesProvider:
         os.replace(tmp_record, record)
         return answer
 
+    def read_file(self, data: Any) -> tuple[bytes, dict[str, Any]]:
+        """The content and the answer without the artifact."""
+        if not isinstance(data, dict) or not isinstance(data.get("path"), str):
+            raise ActionFailure("invalid_input", "path is required")
+        as_text = data.get("as_text", False)
+        if not isinstance(as_text, bool):
+            raise ActionFailure("invalid_input", "as_text is true or false")
+        target = _confine(self.root, data["path"])
+        if not target.is_file():
+            raise ActionFailure("not_found", "no such file")
+        if target.stat().st_size > limits.ARTIFACT_MAX_BYTES:
+            raise ActionFailure("permanent", "the file is larger than an artifact (GW-04)")
+        content = target.read_bytes()
+        if len(content) > limits.ARTIFACT_MAX_BYTES:
+            raise ActionFailure("permanent", "the file is larger than an artifact (GW-04)")
+        media = mimetypes.guess_type(target.name, strict=True)[0] or "application/octet-stream"
+        answer: dict[str, Any] = {
+            "path": target.relative_to(self.root).as_posix(),
+            "size": len(content),
+            "media_type": media,
+        }
+        if as_text:
+            if len(content) > TEXT_MAX_BYTES:
+                raise ActionFailure(
+                    "invalid_input", f"as_text takes a file of at most {TEXT_MAX_BYTES} bytes"
+                )
+            try:
+                answer["text"] = content.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ActionFailure("invalid_input", "the file is not UTF-8 text") from exc
+        return content, answer
+
 
 def _sha(path: Path) -> bytes:
     return hashlib.sha256(path.read_bytes()).digest()
 
 
-def create_app(root: Path) -> Starlette:
+def create_app(root: Path, artifacts: Uploader | None = None) -> Starlette:
+    """``artifacts``: the Flow client that takes read files (ADR 0096)."""
     provider = FilesProvider(root)
 
     async def write(data: Any, call: dict[str, Any]) -> Any:
@@ -339,6 +420,23 @@ def create_app(root: Path) -> Starlette:
 
     async def move(data: Any, call: dict[str, Any]) -> Any:
         return provider.move_file(data, str(call["idempotency_key"]))
+
+    async def read(data: Any, call: dict[str, Any]) -> Any:
+        if artifacts is None:
+            raise ActionFailure("permanent", "no artifact channel to Flow is configured")
+        execution = str(call.get("execution_id") or "")
+        if not execution:
+            raise ActionFailure("invalid_input", "reading a file needs the call's execution id")
+        content, answer = provider.read_file(data)
+        try:
+            ref = await artifacts.upload_artifact(
+                content, answer["media_type"], execution=execution
+            )
+        except httpx.HTTPError as exc:
+            raise ActionFailure(
+                "retryable", f"artifact upload failed: {type(exc).__name__}"
+            ) from exc
+        return {"artifact": {k: ref[k] for k in ("ref", "sha256", "size", "media_type")}, **answer}
 
     async def poll(body: dict[str, Any]) -> dict[str, Any]:
         sub = str(body.get("subscription", ""))
@@ -358,7 +456,7 @@ def create_app(root: Path) -> Starlette:
 
     return provider_app(
         MANIFEST,
-        actions={"write_file": write, "move_file": move},
+        actions={"write_file": write, "move_file": move, "read_file": read},
         polls={"new_file": poll},
         check=check,
     )

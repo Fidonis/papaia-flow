@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
 import os
 import time
+import uuid
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 
+from papaia_flow_contract import limits
 from papaia_flow_providers import files
 from papaia_flow_providers.files import KEYS_DIR, FilesProvider
 from papaia_flow_sdk import ActionFailure
@@ -271,4 +276,109 @@ def test_move_file_same_content_at_target_completes_the_move(tmp_path: Path) -> 
 
 def test_manifest_lists_move_file() -> None:
     names = {a["name"] for a in files.MANIFEST["spec"]["actions"]}
-    assert names == {"write_file", "move_file"}
+    assert names == {"write_file", "move_file", "read_file"}
+
+
+class _Flow:
+    """Flow's artifact channel: records what the provider hands over."""
+
+    def __init__(self) -> None:
+        self.uploads: list[tuple[bytes, str, str | None]] = []
+
+    async def upload_artifact(
+        self,
+        data: bytes,
+        media_type: str,
+        *,
+        subscription: str | None = None,
+        execution: str | None = None,
+    ) -> dict[str, Any]:
+        self.uploads.append((data, media_type, execution))
+        return {
+            "ref": "art_" + "b" * 32,
+            "sha256": "sha256:" + hashlib.sha256(data).hexdigest(),
+            "size": len(data),
+            "media_type": media_type,
+            "expires_at": "later",
+        }
+
+
+def _read(app: Any, data: dict[str, Any], execution: str = "7:read:1") -> dict[str, Any]:
+    # Every call its own key: the toolkit answers a repeated key from its record.
+    key = f"k-{uuid.uuid4().hex}"
+    body = {
+        "idempotency_key": key,
+        "execution_id": execution,
+        "deadline": "2099-01-01T00:00:00+00:00",
+        "input": data,
+    }
+
+    async def call() -> dict[str, Any]:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://f") as http:
+            r = await http.post(
+                "/v1/actions/read_file", json=body, headers={"Idempotency-Key": key}
+            )
+        answer: dict[str, Any] = r.json()
+        return answer
+
+    return asyncio.run(call())
+
+
+def test_read_file_hands_the_file_to_flow_as_an_artifact(tmp_path: Path) -> None:
+    # The folder trigger names a path; read_file turns it into an artifact of
+    # the execution that docs/pdf_text@1 takes by artifact (ADR 0096).
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "offer.pdf").write_bytes(b"%PDF-1.4 x")
+    flow = _Flow()
+    answer = _read(files.create_app(tmp_path, artifacts=flow), {"path": "in/offer.pdf"})
+    assert answer["status"] == "succeeded", answer
+    assert answer["output"] == {
+        "artifact": {
+            "ref": "art_" + "b" * 32,
+            "sha256": "sha256:" + hashlib.sha256(b"%PDF-1.4 x").hexdigest(),
+            "size": 10,
+            "media_type": "application/pdf",
+        },
+        "path": "in/offer.pdf",
+        "size": 10,
+        "media_type": "application/pdf",
+    }
+    assert flow.uploads == [(b"%PDF-1.4 x", "application/pdf", "7:read:1")]
+
+
+def test_read_file_gives_small_text_inline_on_request(tmp_path: Path) -> None:
+    (tmp_path / "note.txt").write_text("Grüße", "utf-8")
+    (tmp_path / "data.bin").write_bytes(b"\xff\xfe\x00")
+    app = files.create_app(tmp_path, artifacts=_Flow())
+    answer = _read(app, {"path": "note.txt", "as_text": True})
+    assert answer["output"]["text"] == "Grüße"
+    assert answer["output"]["media_type"] == "text/plain"
+    assert "text" not in _read(app, {"path": "note.txt"})["output"]
+    binary = _read(app, {"path": "data.bin", "as_text": True})
+    assert binary["error"]["class"] == "invalid_input", binary
+
+
+def test_read_file_refusals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    outside = tmp_path.parent / f"{tmp_path.name}-outside.txt"
+    outside.write_text("secret")
+    (tmp_path / "link.txt").symlink_to(outside)
+    (tmp_path / "big.txt").write_text("x" * 64)
+    (tmp_path / "dir").mkdir()
+    app = files.create_app(tmp_path, artifacts=_Flow())
+    cases = {
+        "../x.txt": "forbidden",
+        "/etc/passwd": "forbidden",
+        "link.txt": "forbidden",
+        f"{KEYS_DIR}/k": "forbidden",
+        "missing.txt": "not_found",
+        "dir": "not_found",
+    }
+    for path, kind in cases.items():
+        assert _read(app, {"path": path})["error"]["class"] == kind, path
+    assert _read(app, {"path": "big.txt", "as_text": "yes"})["error"]["class"] == "invalid_input"
+    monkeypatch.setattr(limits, "ARTIFACT_MAX_BYTES", 10)
+    assert _read(app, {"path": "big.txt"})["error"]["class"] == "permanent"
+    # Without Flow's artifact channel or execution nothing is read.
+    no_channel = _read(files.create_app(tmp_path), {"path": "big.txt"})
+    assert no_channel["error"]["class"] == "permanent"
