@@ -12,7 +12,7 @@ Type names are spelled as the templates write them.
 
 | provider | kind | type | SA | AO | proven | unit tests | HB | templates | gaps (one line each) |
 |---|---|---|---|---|---|---|---|---|---|
-| files | trigger | `files/new_file@1` | yes | yes | yes | test_files, test_files_flow | no name | a5, r8 | G1 no subfolders; G2 fires on change too; G3 no exclude pattern (`~$x.docx`, `.tmp`); connection `root` ignored, `FLOW_FILES_ROOT` decides |
+| files | trigger | `files/new_file@1` | yes | yes | yes | test_files, test_files_flow | no name | a5, r8 | fixed G1/G3: `subfolders`, `exclude`, lock and hidden files skipped; G2 fires on change too; connection `root` ignored, `FLOW_FILES_ROOT` decides |
 | files | action | `files/write_file@1` | yes | yes | yes | test_files | :1319 | a10 | no append; conflict only overwrite yes/no |
 | files | action | `files/move_file@1` | yes | yes | – | test_files | no | a5, r8 | – |
 | files | action | `files/read_file@1` | yes | yes | – | test_files | no | – | fixed G4: hands the file to the run as an artifact |
@@ -77,7 +77,7 @@ Type names are spelled as the templates write them.
 1. ~~G4 `files/read_file@1`~~ done.
 2. ~~G5 http answers as artifacts~~ done.
 3. G6 OAuth2 for IMAP and SMTP (Microsoft 365, Google). L.
-4. Folder trigger: subfolders, exclude pattern, "new only". S.
+4. ~~Folder trigger: subfolders, exclude pattern~~ done; "new only" (G2) open.
 5. ~~Mail trigger: filters (from, subject, attachment, automatic)~~ done.
 6. Schedule: interval and last-workday expressions. S/M.
 7. ~~Validator: whole expressions, non-empty principals, `wait.until`~~ done.
