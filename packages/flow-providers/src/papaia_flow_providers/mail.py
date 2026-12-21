@@ -53,7 +53,7 @@ import uvicorn
 from starlette.applications import Starlette
 
 from papaia_flow_contract import limits
-from papaia_flow_providers import imap
+from papaia_flow_providers import egress_tunnel, imap
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import Uploader
@@ -295,6 +295,7 @@ def _target(config: dict[str, Any]) -> tuple[str, int, str, int]:
 
 def _client(config: dict[str, Any], timeout_s: float) -> smtplib.SMTP:
     host, _port, address, port = _target(config)
+    direct = config.get("via") is None
     security = config.get("security", "starttls")
     if security == "none" and os.environ.get("FLOW_MAIL_ALLOW_PLAINTEXT") != "1":
         raise ActionFailure("forbidden", "mail without TLS is not allowed")
@@ -306,7 +307,12 @@ def _client(config: dict[str, Any], timeout_s: float) -> smtplib.SMTP:
         """Connects to the forward, verifies the certificate against ``host``."""
 
         def _get_socket(self, _host: str, _port: int, timeout: float) -> socket.socket:
-            sock = socket.create_connection((address, port), timeout)
+            # Without ``via`` the server is reached through the CONNECT
+            # listener of flow-egress (the hosts of the approved connection).
+            if direct:
+                sock = egress_tunnel.dial(address, port, timeout)
+            else:
+                sock = socket.create_connection((address, port), timeout)
             if security == "tls":
                 return context.wrap_socket(sock, server_hostname=host)
             return sock

@@ -6,6 +6,8 @@ from pathlib import Path
 
 import catalogue_fixture as cf
 
+from papaia_flow_definition.schema import BUILTIN_STEP_TYPES, BUILTIN_TRIGGER_TYPES
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -24,4 +26,5 @@ def test_a_stale_fixture_is_reported_and_rewritten(tmp_path: Path) -> None:
 def test_it_holds_every_builtin_block_and_both_links() -> None:
     kinds = {(e["origin"], e["type"].split("/")[0]) for e in cf.entries()}
     assert ("link", "paperless") in kinds and ("link", "qdrant") in kinds
-    assert sum(1 for e in cf.entries() if e["origin"] == "builtin") == 30
+    builtin = len(BUILTIN_STEP_TYPES) + len(BUILTIN_TRIGGER_TYPES)
+    assert sum(1 for e in cf.entries() if e["origin"] == "builtin") == builtin

@@ -49,6 +49,7 @@ flow:
       tool: add_note
       identity: service            # person | service
       effect: write                # read | write | send
+      # tags: [knowledge.store]    # optional: the action stores knowledge (ADR 0194)
       input_schema: {type: object, required: [customer, text]}
       output_schema: {type: object}
       data_class_max: personal
@@ -72,6 +73,10 @@ Rules a declaration must meet, or it has no effect and Flow records
   reason `clear_text`). Under the security profile `kritis` this holds for
   every action, and for the addresses in `FLOW_LINK_SERVERS`; the bridge
   refuses to start otherwise.
+- `tags` is a closed list. `knowledge.store` says that an action with
+  `effect: write` stores a document or text in a knowledge base of the
+  system; the editor offers such actions under "Wissen ablegen". Flow keeps
+  no knowledge store of its own (ADR 0194).
 - `retry` defaults to `at_most_once`. Say `safe` only for an action that
   changes nothing, `idempotent_with_key` only when the application honours
   the header `Idempotency-Key`.

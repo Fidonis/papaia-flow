@@ -169,24 +169,39 @@ def test_the_standard_operations_name_rights_and_nothing_else(dsn: str) -> None:
             user = ("flow-user",)
             described = await _tool(r.http, "use", "describe_access", user)
             assert described["isError"] is False
-            assert described["structuredContent"] == {
-                "resource": "workflow",
-                "rights": ["read", "start"],
-                "resources": [{"id": "hello", "rights": ["read", "start"]}],
-                "complete": True,
-            }
+            shown = described["structuredContent"]
+            # The kit's rule V-05: exactly scopes and their time.
+            assert set(shown) == {"scopes", "as_of"}
+            assert shown["scopes"] == [
+                {
+                    "resource_type": "workflow",
+                    "ids_or_pattern": ["hello"],
+                    "rights": ["read", "write"],
+                }
+            ]
             auditor = await _tool(r.http, "use", "describe_access", ("flow-auditor",))
-            assert auditor["structuredContent"]["resources"] == [
-                {"id": "hello", "rights": ["read"]}
+            assert auditor["structuredContent"]["scopes"] == [
+                {"resource_type": "workflow", "ids_or_pattern": ["hello"], "rights": ["read"]}
+            ]
+            asked = [
+                {"type": "workflow", "id": "hello"},
+                {"type": "workflow", "id": "nope"},
+                {"type": "note", "id": "hello"},
             ]
             checked = await _tool(
-                r.http, "use", "check_access", user, resources=["hello", "nope"], right="start"
+                r.http, "use", "check_access", user, resources=asked, right="write"
             )
             assert checked["structuredContent"] == {
-                "resource": "workflow",
-                "right": "start",
-                "results": [{"id": "hello", "allowed": True}, {"id": "nope", "allowed": False}],
+                "results": [
+                    {"type": "workflow", "id": "hello", "allowed": True},
+                    {"type": "workflow", "id": "nope", "allowed": False},
+                    {"type": "note", "id": "hello", "allowed": False},
+                ]
             }
+            deleting = await _tool(
+                r.http, "use", "check_access", user, resources=asked[:1], right="delete"
+            )
+            assert deleting["structuredContent"]["results"][0]["allowed"] is False
             # No title, no description, no content in either answer.
             for answer in (described, checked):
                 assert "title" not in str(answer["structuredContent"])
@@ -195,12 +210,12 @@ def test_the_standard_operations_name_rights_and_nothing_else(dsn: str) -> None:
                 "use",
                 "check_access",
                 user,
-                resources=[f"w{i}" for i in range(101)],
+                resources=[{"type": "workflow", "id": f"w{i}"} for i in range(101)],
                 right="read",
             )
             assert too_many["isError"] is True
             wrong = await _tool(
-                r.http, "use", "check_access", user, resources=["hello"], right="delete"
+                r.http, "use", "check_access", user, resources=["hello"], right="read"
             )
             assert wrong["isError"] is True
 

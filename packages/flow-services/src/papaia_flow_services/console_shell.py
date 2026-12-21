@@ -36,6 +36,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -89,6 +90,17 @@ __all__ = [
 ]
 
 KIT_VERSION = papaia_kit.__version__
+
+
+def _release() -> str:
+    try:
+        version = metadata.version("papaia-flow-services")
+    except metadata.PackageNotFoundError:
+        return ""
+    return version if re.fullmatch(r"[0-9][0-9A-Za-z.+-]{0,39}", version) else ""
+
+
+RELEASE = _release()
 SURFACE_ID = "flow"
 ICON = "flow"
 LANGUAGES = ("de", "en")
@@ -134,24 +146,43 @@ PAGE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
     # both belong to the library in the navigation.
     (re.compile(r"/workflows/new"), "new_workflow_title", "/workflows/new"),
     (re.compile(r"/workflows/[a-z][a-z0-9-]{0,62}/edit"), "editor_title", "/workflows/{id}/edit"),
+    # The versions and figures of one workflow (FL-06, #63) say what they are,
+    # not only the library they belong to.
+    (
+        re.compile(r"/workflows/[a-z][a-z0-9-]{0,62}/versions"),
+        "versions_title",
+        "/workflows/{id}/versions",
+    ),
 )
 # Navigation after the fixed first entry "Übersicht": (group key, ((path,
-# title key), ...)). It equals the rows of ui/pages.yaml with a nav_group.
-NAV: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
-    ("nav_build", (("/workflows", "workflows_title"), ("/templates", "templates_title"))),
+# title key, symbol of the kit's sprite), ...)). It equals the rows of
+# ui/pages.yaml with a nav_group. Every row has a symbol, so the open sidebar
+# shows them and the rail tells the rows apart (kit shell, section 15).
+NAV: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
+    (
+        "nav_build",
+        (
+            ("/workflows", "workflows_title", "folder"),
+            ("/templates", "templates_title", "layout-grid"),
+        ),
+    ),
     (
         "nav_work",
-        (("/tasks", "tasks_title"), ("/forms", "forms_title"), ("/runs", "runs_title")),
+        (
+            ("/tasks", "tasks_title", "inbox"),
+            ("/forms", "forms_title", "square-pen"),
+            ("/runs", "runs_title", "history"),
+        ),
     ),
     (
         "nav_admin",
         (
             # "Not-Aus" is the first entry of the group (PLT-63-A5).
-            ("/admin/emergency-stop", "emergency_stop_title"),
-            ("/admin/settings", "settings_title"),
-            ("/admin/connections", "connections_title"),
-            ("/admin/service-accounts", "service_accounts_title"),
-            ("/admin/audit", "audit_title"),
+            ("/admin/emergency-stop", "emergency_stop_title", "octagon-alert"),
+            ("/admin/settings", "settings_title", "settings"),
+            ("/admin/connections", "connections_title", "plug"),
+            ("/admin/service-accounts", "service_accounts_title", "key"),
+            ("/admin/audit", "audit_title", "shield-check"),
         ),
     ),
 )
@@ -235,7 +266,9 @@ def texts(lang: str) -> Mapping[str, str]:
 def own_module() -> dict[str, Any]:
     """Flow as the frame names it; the display name is the glossary's (E-14)."""
     titles = load_glossary().fixed.modules[SURFACE_ID]
-    return {"id": SURFACE_ID, "title": {"de": titles["de"], "en": titles["en"]}, "icon": ICON}
+    module = {"id": SURFACE_ID, "title": {"de": titles["de"], "en": titles["en"]}, "icon": ICON}
+    # Flow's own release for the version line of the footer (kit shell, section 13).
+    return module | ({"version": RELEASE} if RELEASE else {})
 
 
 def label(value: object, fallback: str) -> str:
@@ -296,7 +329,10 @@ def shell_input(  # noqa: PLR0913 - the facts of one page
     groups = [
         {
             "label": texts(lang)[group],
-            "items": [{"label": texts(lang)[key], "href": href} for href, key in rows],
+            "items": [
+                {"label": texts(lang)[key], "href": href, "symbol": symbol}
+                for href, key, symbol in rows
+            ],
         }
         for group, rows in NAV
         if group not in NAV_ROLES or NAV_ROLES[group] in roles

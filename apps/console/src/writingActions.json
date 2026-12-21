@@ -6,5 +6,7 @@
   "version.restore": "others",
   "run.resume": "others",
   "halt.set": "others",
-  "halt.clear": "others"
+  "halt.clear": "others",
+  "workflow.retire": "others",
+  "template.remove": "final"
 }

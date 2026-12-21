@@ -165,6 +165,11 @@
       "consequence": "submit_blocked",
       "todo": "In der Vorlage nur steps.<id>.output.<feld> oder trigger verwenden."
     },
+    "FLOW-NOTES-SCOPE": {
+      "what": "Eine Notiz des Laufs liest nur Ausgaben von Schritten und den Auslöser.",
+      "consequence": "submit_blocked",
+      "todo": "In der Notiz nur steps.<id>.output.<feld> oder trigger verwenden."
+    },
     "FLOW-DEF-DUPLICATE-ID": {
       "what": "Eine Kennung kommt doppelt vor.",
       "consequence": "submit_blocked",
@@ -365,6 +370,21 @@
       "consequence": "submit_blocked",
       "todo": "Ergänzen Sie die fehlenden Angaben in den Einstellungen des Ablaufs und reichen Sie erneut ein."
     },
+    "FLOW-REL-EVALUATION-WORSE": {
+      "what": "Ein Bewertungsfall scheitert, der bei der aktiven Version bestanden hat.",
+      "consequence": "submit_blocked",
+      "todo": "Vergleichen Sie beide Versionen auf der Versionsseite und korrigieren Sie die Version oder den Fall."
+    },
+    "FLOW-REL-MODEL-TOOL-EFFECT": {
+      "what": "Eine Funktion im Schritt „{step}“ ist als lesend angegeben, ihr System ändert damit aber Daten.",
+      "consequence": "submit_blocked",
+      "todo": "Geben Sie die Funktion als schreibend oder sendend an; jeder Aufruf wartet dann auf eine Freigabe."
+    },
+    "FLOW-REL-MODEL-TOOL-WRITES": {
+      "what": "Im Schritt „{step}“ darf das Modell eine Funktion nutzen, die schreibt, sendet oder löscht; diese Installation erlaubt nur lesende Funktionen.",
+      "consequence": "submit_blocked",
+      "todo": "Nehmen Sie die Funktion aus der Liste und nutzen Sie dafür einen eigenen Schritt."
+    },
     "FLOW-REL-CONNECTION-EFFECT": {
       "what": "Die Verbindung im Schritt „{step}“ erlaubt diese Art des Zugriffs nicht.",
       "consequence": "submit_blocked",
@@ -398,7 +418,7 @@
     "FLOW-REL-MODEL-NOT-CONFIGURED": {
       "what": "In dieser Installation ist kein Sprachmodell eingerichtet.",
       "consequence": "submit_blocked",
-      "todo": "Entfernen Sie den Baustein „Sprachmodell“ oder bitten Sie den Betrieb, ein Sprachmodell einzurichten."
+      "todo": "Entfernen Sie den Baustein „Modell befragen“ oder bitten Sie den Betrieb, ein Sprachmodell einzurichten."
     },
     "FLOW-REL-MODEL-ROUTE-FORBIDDEN": {
       "what": "Das Sprachmodell im Schritt „{step}“ ist für die Datenklasse des Ablaufs nicht zugelassen.",
@@ -499,6 +519,11 @@
       "what": "Ein Auslöser sendet ein Signal, auf das kein Schritt wartet.",
       "consequence": "submit_blocked",
       "todo": "Verwenden Sie den Signalnamen eines wait_signal-Schritts dieses Workflows."
+    },
+    "FLOW-SOAP-OPERATION-DYNAMIC": {
+      "what": "Operation oder Namensraum eines SOAP-Nachschlagens enthält einen Ausdruck.",
+      "consequence": "submit_blocked",
+      "todo": "Operation und Namensraum als festen Text eintragen; Werte gehören unter params."
     },
     "FLOW-SQL-STATEMENT-DYNAMIC": {
       "what": "Die SQL-Anweisung enthält einen Ausdruck.",

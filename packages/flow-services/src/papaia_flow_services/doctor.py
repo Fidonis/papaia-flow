@@ -94,6 +94,17 @@ TRUST_LABEL = "de.fidonis.flow.trust"
 SERVICE_LABEL = "com.docker.compose.service"
 ROLE_LABEL = "de.fidonis.flow.role"
 PEER_ROLES = {"worker", "ingress", "poller", "metrics"}
+# The exceptions to "one network per provider" (ADR 0199, ADR 0200): a
+# shipped provider may have one second, labelled network whose only other
+# members carry one role; internal and isolated as any other. Label value:
+# (provider, role of the other members).
+NETWORK_LABEL = "de.fidonis.flow.network"
+SECOND_NETWORKS = {
+    # The relay of notifications inside the installation (ADR 0120).
+    "notice": ("http", "notice-relay"),
+    # The edge that forwards senders' webhooks to the receiver (ADR 0200).
+    "hooks": ("webhook", "hook-edge"),
+}
 IPV6_ROUTE_FIELDS = 10
 
 
@@ -139,6 +150,18 @@ def _default_routes(run: Docker, container: str) -> list[str]:
     return errors
 
 
+def _second_networks(provider: str, networks: list[dict[str, Any]]) -> dict[str, str]:
+    """Networks of ``networks`` labelled as the second one of ``provider``,
+    with the role their other members must carry (SECOND_NETWORKS)."""
+    out: dict[str, str] = {}
+    for net in networks:
+        label = (net.get("Labels") or {}).get(NETWORK_LABEL)
+        owner, role = SECOND_NETWORKS.get(str(label), ("", ""))
+        if owner == provider:
+            out[net["Name"]] = role
+    return out
+
+
 def check(project: str, run: Docker = docker) -> Report:
     ids = run("ps", "-q", "--filter", f"label=com.docker.compose.project={project}").split()
     containers = _inspect(run, "container", ids)
@@ -162,6 +185,14 @@ def check(project: str, run: Docker = docker) -> Report:
         for c in containers
         if c["Config"]["Labels"].get(ROLE_LABEL) in PEER_ROLES
     }
+    by_role = {
+        role: {
+            c["Name"].lstrip("/")
+            for c in containers
+            if c["Config"]["Labels"].get(ROLE_LABEL) == role
+        }
+        for _, role in SECOND_NETWORKS.values()
+    }
     for c in [*containers, *foreign]:
         labels = c["Config"]["Labels"]
         provider = labels.get(PROVIDER_LABEL)
@@ -177,9 +208,11 @@ def check(project: str, run: Docker = docker) -> Report:
                 " a provider an add-on brings is 'operator'"
             )
         nets = list(c["NetworkSettings"]["Networks"])
-        if len(nets) != 1:
+        inspected = _inspect(run, "network", nets)
+        second = {} if addon else _second_networks(provider, inspected)
+        if len(nets) - len(second) != 1 or len(second) > 1:
             errors.append(f"attached to {len(nets)} networks {sorted(nets)}; exactly one allowed")
-        for net in _inspect(run, "network", nets):
+        for net in inspected:
             name = net["Name"]
             if not net["Internal"]:
                 errors.append(f"network {name} is not internal")
@@ -190,7 +223,8 @@ def check(project: str, run: Docker = docker) -> Report:
                     f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable"
                 )
             members = {m["Name"] for m in (net.get("Containers") or {}).values()}
-            others = members - {cname} - egress_names - peers
+            allowed = by_role.get(second[name], set()) if name in second else egress_names | peers
+            others = members - {cname} - allowed
             if others:
                 errors.append(f"network {name} has other members {sorted(others)}")
             if addon and not members & peers:

@@ -64,6 +64,29 @@ describe("configuration by form", () => {
     expect(screen.getByRole("region", { name: "Probleme (2)" })).toBeTruthy();
   });
 
+  it("enlarges the settings over the canvas and remembers it for the next step", async () => {
+    window.localStorage.removeItem("flow.editor.settingsLarge");
+    const user = userEvent.setup();
+    open();
+    await user.click(within(screen.getByRole("region", { name: "Probleme (2)" })).getAllByRole("button", { name: "Zum Feld" })[0]!);
+    const stage = () => document.querySelector(".flow-editor-stage");
+    expect(stage()?.getAttribute("data-side")).toBe("open");
+    await user.click(screen.getByRole("button", { name: "Vergrößern" }));
+    expect(stage()?.getAttribute("data-side")).toBe("large");
+    // The button keeps the focus and now makes the settings small again.
+    expect(screen.getByRole("button", { name: "Verkleinern" })).toBe(document.activeElement);
+    expect(window.localStorage.getItem("flow.editor.settingsLarge")).toBe("1");
+    await user.keyboard("{Escape}");
+    expect(stage()?.getAttribute("data-side")).toBeNull();
+    cleanup();
+    open();
+    await user.click(within(screen.getByRole("region", { name: "Probleme (2)" })).getAllByRole("button", { name: "Zum Feld" })[0]!);
+    expect(stage()?.getAttribute("data-side")).toBe("large");
+    await user.click(screen.getByRole("button", { name: "Verkleinern" }));
+    expect(stage()?.getAttribute("data-side")).toBe("open");
+    window.localStorage.removeItem("flow.editor.settingsLarge");
+  });
+
   it("opens the form from the menu of a step", async () => {
     const user = userEvent.setup();
     open();

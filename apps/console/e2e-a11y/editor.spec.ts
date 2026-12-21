@@ -23,6 +23,10 @@ function hiddenControls(area: Element): string[] {
     const frame = el.closest(".react-flow")?.getBoundingClientRect() ?? null;
     const inFrame = frame === null || (x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom);
     if (!inFrame) continue;
+    // A control of a list that scrolls on its own is reached by scrolling it;
+    // the list itself is checked as an area.
+    const list = el.closest(".flow-editor-palette")?.getBoundingClientRect() ?? null;
+    if (list !== null && (y < list.top || y > list.bottom)) continue;
     if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) {
       found.push(`${name}: outside the window`);
       continue;

@@ -49,6 +49,7 @@ from email.message import EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
 from typing import Any
 
+from papaia_flow_providers import egress_tunnel
 from papaia_flow_sdk import ActionFailure
 
 EVENT_TYPE = "papaia.flow.mail.received.v1"
@@ -185,6 +186,9 @@ class Server:
     address: str
     address_port: int
     security: str
+    # No ``imap_via``: the server is reached through the CONNECT listener
+    # of flow-egress (the hosts of the approved connection).
+    tunnel: bool = False
 
 
 def server(config: dict[str, Any]) -> Server:
@@ -199,7 +203,7 @@ def server(config: dict[str, Any]) -> Server:
     port = int(config.get("imap_port", 993 if security == "tls" else 143))
     via = config.get("imap_via")
     if via is None:
-        return Server(host, port, host, port, security)
+        return Server(host, port, host, port, security, tunnel=True)
     address, _, via_port = str(via).rpartition(":")
     if not address or not via_port.isdigit():
         raise ActionFailure("invalid_input", "imap_via is address:port")
@@ -212,7 +216,10 @@ def _client_class(where: Server, context: ssl.SSLContext) -> type[imaplib.IMAP4]
 
     class Client(base):  # type: ignore[valid-type, misc]
         def _create_socket(self, timeout: float | None) -> socket.socket:
-            sock = socket.create_connection((where.address, where.address_port), timeout)
+            if where.tunnel:
+                sock = egress_tunnel.dial(where.host, where.port, timeout)
+            else:
+                sock = socket.create_connection((where.address, where.address_port), timeout)
             if where.security == "tls":
                 return context.wrap_socket(sock, server_hostname=where.host)
             return sock

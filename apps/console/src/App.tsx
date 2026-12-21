@@ -48,6 +48,7 @@ function Page({
   csrf,
   name,
   roles,
+  contact = null,
 }: {
   lang: Language;
   path: string;
@@ -55,6 +56,7 @@ function Page({
   csrf: string;
   name: string;
   roles: readonly string[];
+  contact?: string | null;
 }) {
   if (path === "/") {
     return <Overview lang={lang} name={name} roles={roles} search={search} />;
@@ -63,7 +65,7 @@ function Page({
     return <GuidedStartPage lang={lang} csrf={csrf} />;
   }
   if (path === "/templates") {
-    return <TemplatesPage lang={lang} csrf={csrf} />;
+    return <TemplatesPage lang={lang} csrf={csrf} roles={roles} contact={contact} />;
   }
   if (path === "/admin/service-accounts") {
     return <ServiceAccountsPage lang={lang} />;
@@ -87,7 +89,7 @@ function Page({
     return <MePage lang={lang} csrf={csrf} />;
   }
   if (path === "/tasks") {
-    return <TasksPage lang={lang} />;
+    return <TasksPage lang={lang} csrf={csrf} />;
   }
   if (path === "/forms") {
     return <FormsPage lang={lang} />;
@@ -185,7 +187,7 @@ export function App({
   }
   return (
     <Suspense fallback={<Loading lang={lang} />}>
-      <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} roles={state.roles} />
+      <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} roles={state.roles} contact={state.contact ?? null} />
     </Suspense>
   );
 }

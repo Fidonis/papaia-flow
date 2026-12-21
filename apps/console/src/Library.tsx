@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
-import { Alert, Badge, Cluster, Dialog, Empty, Grid, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
-import { folderText, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
+import { Alert, Badge, Cluster, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
+import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
+import { readFavourites, toggleFavourite } from "./favourites";
+import { saveTemplate } from "./startApi";
 import { useMedia } from "./media";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, waitingLine } from "./submitText";
@@ -11,6 +14,7 @@ import {
   endOfDay,
   LEVELS,
   readLibrary,
+  readLibraryFigures,
   share,
   STATUSES,
   withoutCheckFolder,
@@ -19,9 +23,13 @@ import {
   type Level,
   type Listing,
   type Outcome,
+  type RunFigures,
   type ShareRequest,
   type Status,
 } from "./libraryApi";
+
+/** How long the search waits after the last key before it asks again. */
+const SEARCH_PAUSE = 350;
 
 // The tone of a workflow's state badge: active is good, a rejected draft needs
 // attention, a submission waits; the rest is neutral.
@@ -41,13 +49,20 @@ export interface LibraryProps {
   readonly send?: (request: ShareRequest, csrf: string) => Promise<Outcome>;
   /** Submission for review (FL-06); flow-api decides. */
   readonly review?: SubmitApi;
+  readonly bundles?: { readonly take: typeof exportBundle; readonly bring: typeof importBundle; readonly keep: typeof save };
+  /** Keeping the active version as an own template (ADR 0189). */
+  readonly keepTemplate?: typeof saveTemplate;
+  /** Runs and failed share per workflow for the columns (#66 study). */
+  readonly figuresOf?: () => Promise<ReadonlyMap<string, RunFigures>>;
 }
 
 const REVIEW = submitApi();
 
+const BUNDLES = { take: exportBundle, bring: importBundle, keep: save };
+
 const EMPTY: Filter = { q: "", status: "", trigger: "", folder: "" };
 
-// Where the seven columns of the table fit beside the navigation; below, each
+// Where the nine columns of the table fit beside the navigation; below, each
 // workflow is a row of the kit's list with its columns as the meta line.
 export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 
@@ -56,11 +71,36 @@ export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 // further actions of each row in its menu; the title opens the editor and
 // "Neuer Ablauf" (the frame's primary action) the editor on a new draft.
 // Every right is checked by flow-api; the page only shows what the API answers.
-export function Library({ lang, csrf, read = readLibrary, send = share, review = REVIEW }: LibraryProps) {
+export function Library({
+  lang,
+  csrf,
+  read = readLibrary,
+  send = share,
+  review = REVIEW,
+  bundles = BUNDLES,
+  keepTemplate = saveTemplate,
+  figuresOf = readLibraryFigures,
+}: LibraryProps) {
+  const [runFigures, setRunFigures] = useState<ReadonlyMap<string, RunFigures>>(() => new Map());
+  useEffect(() => {
+    let live = true;
+    void figuresOf().then((found) => {
+      if (live) {
+        setRunFigures(found);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [figuresOf]);
   const [filter, setFilter] = useState<Filter>(EMPTY);
   const [draft, setDraft] = useState<Filter>(EMPTY);
   const [listing, setListing] = useState<Listing | null | undefined>(undefined);
+  const [favourites, setFavourites] = useState<ReadonlySet<string>>(() => readFavourites());
+  const [onlyFavourites, setOnlyFavourites] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [sharing, setSharing] = useState<Item | null>(null);
+  const [templating, setTemplating] = useState<Item | null>(null);
   const [submitting, setSubmitting] = useState<{ readonly item: Item; readonly definition: string; readonly preview: Preview } | null>(null);
   const [notice, setNotice] = useState<{ readonly tone: "success" | "warning" | "error"; readonly text: string } | null>(null);
 
@@ -74,6 +114,18 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
     event.preventDefault();
     setFilter(draft);
   };
+  // A choice applies at once; the search applies on Enter or after a short pause.
+  const choose = (next: Filter) => {
+    setDraft(next);
+    setFilter(next);
+  };
+  useEffect(() => {
+    if (draft.q === filter.q) {
+      return undefined;
+    }
+    const pause = setTimeout(() => setFilter((current) => ({ ...current, q: draft.q })), SEARCH_PAUSE);
+    return () => clearTimeout(pause);
+  }, [draft.q, filter.q]);
 
   // The row action "Zur Prüfung einreichen": the stored draft, flow-api's
   // preview of its submission, then the dialog of the editor.
@@ -100,7 +152,7 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
           </div>
           <div className={classes.field}>
             <label htmlFor="library-status">{text(lang, "library.status")}</label>
-            <select id="library-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as Filter["status"] })}>
+            <select id="library-status" value={draft.status} onChange={(e) => choose({ ...draft, status: e.target.value as Filter["status"] })}>
               <option value="">{text(lang, "library.all")}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -111,7 +163,7 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
           </div>
           <div className={classes.field}>
             <label htmlFor="library-trigger">{text(lang, "library.trigger")}</label>
-            <select id="library-trigger" value={draft.trigger} onChange={(e) => setDraft({ ...draft, trigger: e.target.value })}>
+            <select id="library-trigger" value={draft.trigger} onChange={(e) => choose({ ...draft, trigger: e.target.value })}>
               <option value="">{text(lang, "library.all")}</option>
               {TRIGGER_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -120,13 +172,38 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
               ))}
             </select>
           </div>
+          <div className={classes.field}>
+            <label className="flow-test-check" htmlFor="library-favourites">
+              <input id="library-favourites" type="checkbox" checked={onlyFavourites} onChange={(e) => setOnlyFavourites(e.target.checked)} /> {text(lang, "library.onlyFavourites")}
+            </label>
+          </div>
         </Grid>
-        <div className={classes.formActions}>
-          <button type="submit" className={classes.btn} data-pk-variant="secondary">
-            {text(lang, "library.apply")}
-          </button>
-        </div>
+        {(filter.tag ?? "") !== "" && (
+          <p>
+            {text(lang, "library.tagFilter", { tag: filter.tag ?? "" })}{" "}
+            <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => choose({ ...draft, tag: "" })}>
+              {text(lang, "library.tagClear")}
+            </button>
+          </p>
+        )}
       </form>
+      <p>
+        <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setImporting(true)}>
+          {text(lang, "bundle.import")}
+        </button>
+      </p>
+      {importing && (
+        <ImportDialog
+          lang={lang}
+          bring={(file) => bundles.bring(file, csrf)}
+          close={(changed) => {
+            setImporting(false);
+            if (changed) {
+              load();
+            }
+          }}
+        />
+      )}
       {listing === undefined && <Loading lang={lang} />}
       {listing === null && (
         <Alert tone="error">
@@ -139,13 +216,27 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
       {listing && (
         <Results
           lang={lang}
-          listing={listing}
+          listing={ordered(listing, favourites, onlyFavourites)}
+          figures={runFigures}
+          favourites={favourites}
+          star={(item) => setFavourites((old) => toggleFavourite(old, item.workflow))}
+          tag={(tag) => choose({ ...draft, tag })}
+          download={(item) =>
+            void bundles.take(item.workflow).then((file) => {
+              if (file === null) {
+                setNotice({ tone: "error", text: text(lang, "bundle.exportRefused") });
+              } else {
+                bundles.keep(item.workflow, file);
+              }
+            })
+          }
           folder={filter.folder}
           pick={(folder) => {
             setDraft({ ...draft, folder });
             setFilter({ ...filter, folder });
           }}
           share={setSharing}
+          template={setTemplating}
           submit={(item) => void startSubmit(item)}
         />
       )}
@@ -170,6 +261,19 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
           }}
         />
       )}
+      {templating !== null && (
+        <TemplateDialog
+          lang={lang}
+          item={templating}
+          close={(saved) => {
+            setTemplating(null);
+            if (saved) {
+              setNotice({ tone: "success", text: text(lang, "templates.saved") });
+            }
+          }}
+          keep={(request) => keepTemplate(templating.workflow, request, csrf, lang)}
+        />
+      )}
       {sharing !== null && (
         <ShareDialog lang={lang} item={sharing} close={() => setSharing(null)} send={(request) => send(request, csrf)} />
       )}
@@ -177,19 +281,114 @@ export function Library({ lang, csrf, read = readLibrary, send = share, review =
   );
 }
 
+/** Favourites first, in the order flow-api gave; only them when asked. */
+function ordered(listing: Listing, favourites: ReadonlySet<string>, only: boolean): Listing {
+  const first = listing.workflows.filter((w) => favourites.has(w.workflow));
+  const rest = only ? [] : listing.workflows.filter((w) => !favourites.has(w.workflow));
+  return { ...listing, workflows: [...first, ...rest] };
+}
+
 interface ResultsProps {
   readonly lang: Language;
   readonly listing: Listing;
+  readonly figures: ReadonlyMap<string, RunFigures>;
+  readonly favourites: ReadonlySet<string>;
+  readonly star: (item: Item) => void;
+  readonly tag: (tag: string) => void;
+  readonly download: (item: Item) => void;
   readonly folder: string;
   readonly pick: (folder: string) => void;
   readonly share: (item: Item) => void;
+  readonly template?: (item: Item) => void;
   readonly submit: (item: Item) => void;
 }
 
-function Results({ lang, listing, folder, pick, share: open, submit }: ResultsProps) {
+// The columns of the table; each sorts the rows by its header (#66 study, 10 of 100).
+const COLUMNS = ["title", "status", "trigger", "lastRun", "owner", "folder", "runs", "failureRate"] as const;
+type Column = (typeof COLUMNS)[number];
+const NUMERIC: ReadonlySet<Column> = new Set(["runs", "failureRate"]);
+
+export interface Sort {
+  readonly column: Column;
+  readonly descending: boolean;
+}
+
+/** The rows in the order of `sort`; an empty value (no run, no share) last either way. */
+export function sorted(lang: Language, items: readonly Item[], sort: Sort | null, figures: ReadonlyMap<string, RunFigures>): readonly Item[] {
+  if (sort === null) {
+    return items;
+  }
+  const value = (item: Item): string | number | null => {
+    switch (sort.column) {
+      case "title":
+        return item.title;
+      case "status":
+        return STATUSES.indexOf(item.status);
+      case "trigger":
+        return triggerLabels(lang, item.triggers) || null;
+      case "lastRun":
+        return item.last_run === null ? null : Date.parse(item.last_run.started_at);
+      case "owner":
+        return item.owner || null;
+      case "folder":
+        return item.folder || null;
+      case "runs":
+        return figures.get(item.workflow)?.runs ?? null;
+      case "failureRate":
+        return figures.get(item.workflow)?.failureRate ?? null;
+    }
+  };
+  const compare = (a: string | number, b: string | number) =>
+    typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), lang, { sensitivity: "base" });
+  return [...items].sort((x, y) => {
+    const a = value(x);
+    const b = value(y);
+    if (a === null || b === null) {
+      return a === b ? 0 : a === null ? 1 : -1;
+    }
+    return sort.descending ? compare(b, a) : compare(a, b);
+  });
+}
+
+function Results({ lang, listing, figures, folder, pick, share: open, template, submit, favourites, star, tag, download }: ResultsProps) {
+  const [sort, setSort] = useState<Sort | null>(null);
+  const rows = sorted(lang, listing.workflows, sort, figures);
+  const by = (column: Column) =>
+    setSort((now) => (now?.column === column ? { column, descending: !now.descending } : { column, descending: NUMERIC.has(column) }));
+  const runs = (item: Item) => {
+    const found = figures.get(item.workflow);
+    return found === undefined ? "–" : found.runs.toLocaleString(lang);
+  };
+  const rate = (item: Item) => {
+    const found = figures.get(item.workflow)?.failureRate;
+    return found === null || found === undefined ? "–" : `${(found * 100).toLocaleString(lang, { maximumFractionDigits: 1 })} %`;
+  };
+  const starButton = (item: Item) => (
+    <button
+      type="button"
+      className={`${classes.btn} flow-favourite`}
+      data-pk-variant="ghost"
+      aria-pressed={favourites.has(item.workflow)}
+      aria-label={text(lang, "library.favourite", { title: item.title })}
+      onClick={() => star(item)}
+    >
+      {/* The pin says it, the name says which: "Urlaubsantrag merken", pressed or not. */}
+      <Icon name="pin" />
+    </button>
+  );
+  const tags = (item: Item) =>
+    (item.tags ?? []).length === 0 ? null : (
+      <span className="flow-tags">
+        {(item.tags ?? []).map((t) => (
+          <button key={t} type="button" className="flow-tag" aria-label={text(lang, "library.tagShow", { tag: t })} onClick={() => tag(t)}>
+            {t}
+          </button>
+        ))}
+      </span>
+    );
   const wide = useMedia(LIBRARY_TABLE_QUERY, true);
   const lastRun = (item: Item) =>
-    item.last_run === null ? "–" : new Date(item.last_run.started_at).toLocaleString(lang);
+    item.last_run === null ? "–" : formatWhen(lang, item.last_run.started_at);
   const menu = (item: Item) => {
     const items: MenuItem[] = [{ label: text(lang, "share.action"), onSelect: () => open(item) }];
     const label = text(lang, item.status === "rejected" ? "submit.again" : "submit.action");
@@ -199,11 +398,17 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
       // Disabled with the reason flow-api gave; a row without a new draft has no such action.
       items.push({ label, onSelect: () => undefined, disabledReason: reasonText(lang, item.reason) });
     }
+    // Last: submitting keeps its place right after sharing.
+    if (item.status === "active" && template !== undefined) {
+      // flow-api decides: only an admin of the folder keeps a template (ADR 0189).
+      items.push({ label: text(lang, "templates.save"), onSelect: () => template(item) });
+    }
+    items.push({ label: text(lang, "bundle.export"), onSelect: () => download(item) });
     return <Menu label={text(lang, "library.more", { title: item.title })} items={items} />;
   };
   return (
     <div>
-      <nav aria-label={text(lang, "library.folders")}>
+      <nav className="flow-folders" aria-label={text(lang, "library.folders")}>
         <Cluster>
           <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === ""} onClick={() => pick("")}>
             {text(lang, "library.all")}
@@ -227,6 +432,7 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
               symbol="flow"
               meta={
                 <>
+                  {tags(item)}
                   <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />
                   {" · "}
                   {triggerLabels(lang, item.triggers) || "–"}
@@ -236,9 +442,20 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
                   {item.owner}
                   {" · "}
                   {text(lang, "library.folder", { folder: folderText(item.folder) })}
+                  {figures.has(item.workflow) && (
+                    <>
+                      {" · "}
+                      {text(lang, "library.runsShort", { n: runs(item), rate: rate(item) })}
+                    </>
+                  )}
                 </>
               }
-              trail={menu(item)}
+              trail={
+                <span className="flow-trail">
+                  {starButton(item)}
+                  {menu(item)}
+                </span>
+              }
             />
           ))}
         </List>
@@ -247,9 +464,16 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
           <table className={classes.table}>
             <thead>
               <tr>
-                {(["title", "status", "trigger", "lastRun", "owner", "folder"] as const).map((c) => (
-                  <th key={c} scope="col">
-                    {text(lang, `column.${c}` as TextKey)}
+                {COLUMNS.map((c) => (
+                  <th
+                    key={c}
+                    scope="col"
+                    className={NUMERIC.has(c) ? classes.num : undefined}
+                    aria-sort={sort?.column === c ? (sort.descending ? "descending" : "ascending") : undefined}
+                  >
+                    <button type="button" aria-label={text(lang, "library.sortBy", { column: text(lang, `column.${c}` as TextKey) })} onClick={() => by(c)}>
+                      {text(lang, `column.${c}` as TextKey)}
+                    </button>
                   </th>
                 ))}
                 <th scope="col">
@@ -258,12 +482,14 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
               </tr>
             </thead>
             <tbody>
-              {listing.workflows.map((item) => (
+              {rows.map((item) => (
                 <tr key={item.workflow}>
                   <td>
+                    {starButton(item)}
                     <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })}>
                       {item.title}
                     </a>
+                    {tags(item)}
                   </td>
                   <td>
                     <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />
@@ -272,6 +498,8 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
                   <td>{lastRun(item)}</td>
                   <td>{item.owner}</td>
                   <td>{folderText(item.folder)}</td>
+                  <td className={classes.num}>{runs(item)}</td>
+                  <td className={classes.num}>{rate(item)}</td>
                   <td>{menu(item)}</td>
                 </tr>
               ))}
@@ -280,6 +508,146 @@ function Results({ lang, listing, folder, pick, share: open, submit }: ResultsPr
         </div>
       )}
     </div>
+  );
+}
+
+type Kept = Awaited<ReturnType<typeof saveTemplate>>;
+
+/** Why a template was not kept, in the person's words. */
+function keptProblem(lang: Language, kept: Kept): string {
+  if (kept.code === "FLOW-BUNDLE-PERSONS") {
+    return text(lang, "templates.persons");
+  }
+  if (kept.code === "FLOW-API-CONFLICT") {
+    return text(lang, "templates.taken");
+  }
+  if (kept.code.startsWith("FLOW-ACCESS-")) {
+    return text(lang, "templates.notAdmin");
+  }
+  return kept.problem === "" ? text(lang, "unreachable.text") : kept.problem;
+}
+
+function TemplateDialog({
+  lang,
+  item,
+  keep,
+  close,
+}: {
+  readonly lang: Language;
+  readonly item: Item;
+  readonly keep: (request: { readonly title: string; readonly description: string }) => Promise<Kept>;
+  readonly close: (saved: boolean) => void;
+}) {
+  const [title, setTitle] = useState(item.title === "" ? item.workflow : item.title);
+  const [description, setDescription] = useState(item.description);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const start = async (event: FormEvent) => {
+    event.preventDefault();
+    if (title.trim() === "" || title.length > 120 || title.includes("${") || description.length > 500) {
+      setProblem(text(lang, "templates.invalid"));
+      return;
+    }
+    setBusy(true);
+    const kept = await keep({ title: title.trim(), description: description.trim() });
+    setBusy(false);
+    if (kept.ok) {
+      close(true);
+    } else {
+      setProblem(keptProblem(lang, kept));
+    }
+  };
+  return (
+    <Dialog labelledBy="template-save-title" onCancel={() => close(false)}>
+      <h2 id="template-save-title">{text(lang, "templates.save")}</h2>
+      <form onSubmit={(e) => void start(e)} noValidate>
+        <p>{text(lang, "templates.saveHelp")}</p>
+        <div className={classes.field}>
+          <label htmlFor="template-title">{text(lang, "templates.saveTitle")}</label>
+          <input id="template-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div className={classes.field}>
+          <label htmlFor="template-description">{text(lang, "templates.saveDescription")}</label>
+          <textarea id="template-description" value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        {problem !== "" && (
+          <Alert tone="error">
+            <Message>{problem}</Message>
+          </Alert>
+        )}
+        <div className={classes.formActions}>
+          <button type="submit" className={classes.btn} data-pk-variant="primary" disabled={busy}>
+            {text(lang, "templates.save")}
+          </button>
+          <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => close(false)}>
+            {text(lang, "editor.cancel")}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function ImportDialog({ lang, bring, close }: { readonly lang: Language; readonly bring: (file: string) => Promise<Imported>; readonly close: (changed: boolean) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<Imported | null>(null);
+  const start = async (event: FormEvent) => {
+    event.preventDefault();
+    if (file === null) {
+      return;
+    }
+    if (file.size > BUNDLE_MAX_BYTES) {
+      setOutcome({ kind: "refused", code: "too_large" });
+      return;
+    }
+    setBusy(true);
+    setOutcome(await bring(await file.text()));
+    setBusy(false);
+  };
+  return (
+    <Dialog labelledBy="bundle-import-title" onCancel={() => close(outcome?.kind === "ok")}>
+      <h2 id="bundle-import-title">{text(lang, "bundle.import")}</h2>
+      {outcome?.kind === "ok" ? (
+        <>
+          <Alert tone={outcome.ready ? "success" : "warning"}>
+            <Message>{text(lang, outcome.ready ? "bundle.importedReady" : "bundle.importedMissing", { version: outcome.version })}</Message>
+          </Alert>
+          {outcome.untrusted && <p>{text(lang, "bundle.untrusted")}</p>}
+          <ul>
+            {outcome.drafts.map((d) => (
+              <li key={d}>
+                <a href={`/workflows/${encodeURIComponent(d)}/edit`}>{d}</a>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className={classes.btn} data-pk-variant="primary" onClick={() => close(true)}>
+            {text(lang, "bundle.done")}
+          </button>
+        </>
+      ) : (
+        <form onSubmit={(e) => void start(e)} noValidate>
+          <p>{text(lang, "bundle.importHelp")}</p>
+          <div className={classes.field}>
+            <label htmlFor="bundle-file">{text(lang, "bundle.file")}</label>
+            <input id="bundle-file" type="file" accept=".json,application/json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </div>
+          {outcome?.kind === "refused" && (
+            <Alert tone="error">
+              <Message>{text(lang, outcome.code === "FLOW-BUNDLE-UNKNOWN-SIGNER" ? "bundle.unknownSigner" : outcome.code === "too_large" ? "bundle.tooLarge" : "bundle.refused")}</Message>
+            </Alert>
+          )}
+          <div className={classes.formActions}>
+            <button type="submit" className={classes.btn} data-pk-variant="primary" disabled={file === null || busy}>
+              {text(lang, "bundle.importStart")}
+            </button>
+            <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => close(false)}>
+              {text(lang, "editor.cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialog>
   );
 }
 

@@ -5,7 +5,7 @@ and the outputs of the steps before it, in the format of a regression case
 without ``expect`` (:mod:`papaia_flow_interpreter.regression`), optionally
 with the loop ``item``, the ``input`` of a transform and ``settings`` values.
 
-* A step without effect (``set``, ``transform``, ``switch``, ``validate``)
+* A step without effect (``set``, ``transform``, ``data``, ``switch``, ``validate``)
   is computed: the answer holds its output.
 * A step with an effect or a wait is only rendered: the answer holds the
   call as the execution layer would get it and the sample output of the step.
@@ -34,7 +34,7 @@ from papaia_flow_interpreter.planner import (
 )
 from papaia_flow_interpreter.regression import RegressionFormatError, _record, _start
 
-COMPUTED = frozenset({"set", "transform", "validate"})
+COMPUTED = frozenset({"set", "transform", "data", "validate"})
 UNTESTABLE = frozenset({"for", "repeat", "parallel", "try", "block", "batch", "subflow", "end"})
 
 

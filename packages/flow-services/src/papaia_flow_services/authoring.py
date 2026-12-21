@@ -32,6 +32,7 @@ pinned in its lock file, which whoever may see the workflow may read.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -39,11 +40,12 @@ from typing import TYPE_CHECKING, Any
 
 from papaia_flow_access.matrix import Action
 from papaia_flow_definition.schema import DATA_CLASSES
-from papaia_flow_interpreter import preview, regression, steptest
+from papaia_flow_definition.strict_yaml import load
+from papaia_flow_interpreter import evaluation, preview, regression, steptest
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import DefinitionNotRunnableError, Interpreter
 from papaia_flow_release.lock import pinned_env
-from papaia_flow_services import webhook_answers, workflows
+from papaia_flow_services import llm_control, versions, webhook_answers, workflows
 from papaia_flow_services.guard import payload_view
 from papaia_flow_services.problems import ApiError
 
@@ -122,6 +124,17 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
         "summary": "Samples from the step outputs of a finished run (payload readers only)",
         "action": Action.VIEW_RUN_METADATA,
         "no_store": True,
+    },
+    {
+        "method": "GET",
+        "path": "/workflows/{name}/versions/{version}/evaluation",
+        "name": "evaluate_version",
+        "resource": "workflows",
+        "summary": "Run the evaluation cases of this version on it and, with 'against', on"
+        " another version: per case both results and whether it got better or worse"
+        " (ADR 0191)",
+        "action": Action.VIEW_WORKFLOW,
+        "query": ("against",),
     },
 )
 
@@ -376,7 +389,81 @@ async def capture_samples(api: FlowApi, call: Call) -> tuple[int, Any]:
 
 
 Handler = Callable[["FlowApi", "Call"], Awaitable[tuple[int, Any]]]
+
+
+async def evaluate_version(api: FlowApi, call: Call) -> tuple[int, Any]:
+    """ADR 0191: the cases of this version, replayed on it and on ``against``.
+    No system is called and nothing is stored; a judged check takes the
+    verdict the worker gave before, or counts as not run."""
+    body, _new, _pending = await evaluated(api, call)
+    return 200, body
+
+
+async def evaluated(
+    api: FlowApi, call: Call
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """The comparison of :func:`evaluate_version`, the version in the path
+    and the judged checks of both versions without a verdict."""
+    new = await api._version(call)  # noqa: SLF001 - the same reading as a version
+    against = call.query.get("against")
+    old = None
+    if against:
+        params = {**call.params, "version": str(against)}
+        old = await api._version(dataclasses.replace(call, params=params))  # noqa: SLF001
+    try:
+        cases = evaluation.cases_of(load(str(new["definition"])).data)
+    except evaluation.EvaluationFormatError as exc:
+        raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+    # Each version reads the env.* values pinned in its own lock file, as
+    # its runs do.
+    pool = api.versions.pool
+    new_env = await versions.pinned_values(pool, new["workflow"], str(new["version"]))
+    old_env = (
+        {}
+        if old is None
+        else await versions.pinned_values(pool, old["workflow"], str(old["version"]))
+    )
+    known = await llm_control.verdicts(pool, str(new["workflow"]))
+    waiting: list[dict[str, Any]] = []
+
+    def work(evaluator: Evaluator) -> dict[str, Any]:
+        after = evaluation.run(
+            _interpreter(api, evaluator, new_env), str(new["definition"]), cases, known
+        )
+        before = (
+            []
+            if old is None
+            else evaluation.run(
+                _interpreter(api, evaluator, old_env), str(old["definition"]), cases, known
+            )
+        )
+        waiting.extend(evaluation.pending(after, before))
+        todo = len(waiting)
+        return {
+            "version": new["version"],
+            "against": None if old is None else old["version"],
+            "passed": sum(1 for c in after if c.passed),
+            # Judged checks without a verdict: a request queues them.
+            "pending": todo,
+            "cases": evaluation.compare(before, after)
+            if old is not None
+            else [
+                {"name": c.name, "change": "new", "before": None, "after": c.report()}
+                for c in after
+            ],
+        }
+
+    try:
+        body = await bounded(api, work)
+    except DefinitionNotRunnableError as exc:
+        raise ApiError("FLOW-API-NOT-RUNNABLE", str(exc)) from exc
+    except (evaluation.EvaluationFormatError, regression.RegressionFormatError) as exc:
+        raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+    return body, new, waiting
+
+
 HANDLERS: dict[str, Handler] = {
+    "evaluate_version": evaluate_version,
     "evaluate_expression": evaluate_expression,
     "test_definition": test_definition,
     "test_workflow": test_workflow,

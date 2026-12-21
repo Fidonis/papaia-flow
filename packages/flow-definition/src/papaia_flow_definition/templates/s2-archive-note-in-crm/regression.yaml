@@ -2,50 +2,39 @@ format: flow.regression/1
 cases:
   - name: a document of one customer becomes a note with its link
     trigger: added
+    settings: {archive_url: "https://docs.example.com"}
     event:
       id: "88:added"
-      data:
-        document_id: 88
-        title: "Offer 2026-114"
-        added: "2026-11-16"
-        owner: anna
-        correspondent: "Example GmbH"
-        document_type: Offer
-        tags: []
-        link: "https://docs.example.com/documents/88/"
+      data: {document_id: 88}
     results:
+      read: {output: {structured: {id: 88, title: "Example GmbH Offer 2026-114", correspondent: 3, tags: []}}}
       customer: {output: {count: 1, customer_id: c-2041}}
       note: {output: {note_id: n-9}}
     expect:
-      steps: [customer, note]
+      steps: [read, customer, note]
       outcome: succeeded
       config:
+        read:
+          input: {id: 88}
         customer:
-          input: {q: "Example GmbH", limit: 2}
+          input: {q: "Example GmbH Offer 2026-114", limit: 2}
         note:
           input:
             customer: c-2041
             text: >-
               Archive: document 88 was added to the archive.
               https://docs.example.com/documents/88/
-  - name: without a correspondent the title looks the customer up
+  - name: without an archive address the note carries no link
     trigger: added
     event:
       id: "87:added"
-      data:
-        document_id: 87
-        title: "Offer 2026-114 Example GmbH"
-        added: "2026-11-16"
-        owner: ""
-        correspondent: ""
-        document_type: ""
-        tags: []
-        link: ""
+      data: {document_id: 87}
     results:
+      read: {output: {structured: {id: 87, title: "Offer 2026-114 Example GmbH", tags: []}}}
       customer: {output: {count: 1, customer_id: c-2041}}
       note: {output: {note_id: n-8}}
     expect:
-      steps: [customer, note]
+      steps: [read, customer, note]
       outcome: succeeded
       config:
         customer:
@@ -59,42 +48,46 @@ cases:
     settings: {clerk_role: branch-south-clerks}
     event:
       id: "89:added"
-      data:
-        document_id: 89
-        title: "Letter"
-        added: "2026-11-16"
-        owner: ""
-        correspondent: ""
-        document_type: ""
-        tags: []
-        link: ""
+      data: {document_id: 89}
     results:
+      read: {output: {structured: {id: 89, title: "Letter", tags: []}}}
       customer: {output: {count: 2}}
       ask: {output: {notification: 1, recipients: 3, accepted: true, delivered: false}}
     expect:
-      steps: [customer, "match[0]/ask"]
+      steps: [read, customer, "match[0]/ask"]
       outcome: succeeded
       output: {outcome: skipped}
       config:
         "match[0]/ask":
           to: {roles: [branch-south-clerks]}
           text: "Document 89 in the archive fits 2 customers. Please add the note by hand."
+  - name: an archive address of another shape is left out of the note
+    trigger: added
+    settings: {archive_url: "javascript:alert(1)"}
+    event:
+      id: "86:added"
+      data: {document_id: 86}
+    results:
+      read: {output: {structured: {id: 86, title: "Example GmbH", tags: []}}}
+      customer: {output: {count: 1, customer_id: c-2041}}
+      note: {output: {note_id: n-7}}
+    expect:
+      steps: [read, customer, note]
+      outcome: succeeded
+      config:
+        note:
+          input:
+            customer: c-2041
+            text: "Archive: document 86 was added to the archive."
   - name: a CRM that refuses the note fails the run
     trigger: added
     event:
       id: "90:added"
-      data:
-        document_id: 90
-        title: "Contract"
-        added: "2026-11-17"
-        owner: ""
-        correspondent: "Example GmbH"
-        document_type: ""
-        tags: []
-        link: ""
+      data: {document_id: 90}
     results:
+      read: {output: {structured: {id: 90, title: "Contract", tags: []}}}
       customer: {output: {count: 1, customer_id: c-2041}}
       note: {status: failed, error: {class: forbidden}}
     expect:
-      steps: [customer, note]
+      steps: [read, customer, note]
       outcome: failed

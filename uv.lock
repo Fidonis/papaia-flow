@@ -1162,15 +1162,15 @@ requires-dist = [
     { name = "papaia-flow-interpreter", editable = "packages/flow-interpreter" },
     { name = "papaia-flow-providers", editable = "packages/flow-providers" },
     { name = "papaia-flow-release", editable = "packages/flow-release" },
-    { name = "papaia-kit", path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl" },
+    { name = "papaia-kit", path = "vendor/papaia-kit/0.4.1/papaia_kit-0.4.1-py3-none-any.whl" },
     { name = "starlette", specifier = ">=0.47" },
     { name = "uvicorn", specifier = "==0.56.0" },
 ]
 
 [[package]]
 name = "papaia-kit"
-version = "0.1.0"
-source = { path = "vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl" }
+version = "0.4.1"
+source = { path = "vendor/papaia-kit/0.4.1/papaia_kit-0.4.1-py3-none-any.whl" }
 dependencies = [
     { name = "cryptography" },
     { name = "jinja2" },
@@ -1180,7 +1180,7 @@ dependencies = [
     { name = "referencing" },
 ]
 wheels = [
-    { filename = "papaia_kit-0.1.0-py3-none-any.whl", hash = "sha256:e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2" },
+    { filename = "papaia_kit-0.4.1-py3-none-any.whl", hash = "sha256:53ae8de6f4a4b18e4a8cddf8e2ddbaa010357c13df9d8f1b5ee4d7cb34ca8ec2" },
 ]
 
 [package.metadata]

@@ -4,6 +4,7 @@
 // every save again. A writing call carries the session's synchronizer token
 // and a fresh idempotency key, like every other writing call of the console.
 
+import { readLibrary } from "./libraryApi";
 import { getJson, type Answer, type Fetch } from "./api";
 import { usableConnections } from "./adminApi";
 import { readCatalogue, type CatalogEntry } from "./editor/catalog";
@@ -48,6 +49,8 @@ export interface DraftApi {
   readonly connections?: (folder: string) => Promise<string[]>;
   /** flow-api's findings about who decides the approvals of the draft (FLO-30), at their fields. */
   readonly assignees?: (definition: Definition, csrf: string, lang: string) => Promise<Problem[]>;
+  /** Workflows of the library the person sees, offered to a subflow step (ADR 0064). */
+  readonly workflows?: () => Promise<readonly { readonly workflow: string; readonly title: string; readonly status: string }[]>;
 }
 
 // The kind of an assignee in the words of the finding's sentence.
@@ -153,6 +156,8 @@ export function savedOf(answer: Answer): Saved {
 export function draftApi(fetcher: Fetch = (input, init) => fetch(input, init)): DraftApi {
   return {
     accounts: () => usableAccounts(fetcher),
+    workflows: async () =>
+      ((await readLibrary({ q: "", status: "", trigger: "", folder: "" }, fetcher))?.workflows ?? []).map((w) => ({ workflow: w.workflow, title: w.title, status: w.status })),
     connections: (folder) => usableConnections(folder, fetcher),
     assignees: async (definition, csrf, lang) => {
       const answer = await send(

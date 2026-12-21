@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RunPage } from "../src/RunPage";
+import { RunPage, stopMessage } from "../src/RunPage";
 import type { DetailsAnswer, RunAnswer, Run, RunDetails, RunStep } from "../src/runs";
 
 afterEach(cleanup);
@@ -37,6 +37,7 @@ function run(extra: Partial<Run> = {}): Run {
     payloadView: "full",
     input: { data: { betrag: 12 } },
     output: null,
+    notes: {},
     traceId: null,
     steps: [step("lesen"), step("ablegen", { writes: true, provider: "archiv" })],
     problem: null,
@@ -116,6 +117,21 @@ describe("RunPage", () => {
     );
     expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-TARGET-UNREACHABLE 42");
     expect(document.body.textContent).not.toMatch(/Traceback|Exception|stack/i);
+    // The details to pass on (#66 study): words and the reference, to copy or to mail; no addressee set.
+    const mail = within(alert).getByRole("link", { name: "Per E-Mail weitergeben" });
+    const href = mail.getAttribute("href") ?? "";
+    expect(href.startsWith("mailto:?subject=")).toBe(true);
+    const body = decodeURIComponent(href.split("&body=")[1] ?? "");
+    expect(body.split("\n")).toEqual([
+      expect.stringMatching(/^Ablauf: /),
+      "Lauf: Nr. 42",
+      expect.stringMatching(/^Schritt: /),
+      "Was passiert ist: Zielsystem nicht erreichbar. Der Lauf wurde nach 3 Versuchen angehalten.",
+      "Was zu tun ist: Wählen Sie „Fortsetzen“, sobald das Zielsystem wieder erreichbar ist.",
+      "Kennung: FLOW-TARGET-UNREACHABLE 42",
+      expect.stringMatching(/^Adresse: .+\/runs\/42$/),
+    ]);
+    expect(within(alert).getByRole("button", { name: "Angaben für den Support kopieren" })).toBeTruthy();
   });
 
   it("asks the operators when the person may not resume", async () => {
@@ -163,7 +179,7 @@ describe("RunPage", () => {
 
   it("marks withheld payloads and shows no payload", async () => {
     shown({ kind: "found", run: run({ payloadView: "withheld", input: null }) });
-    expect(await screen.findByText("Nutzdaten: zurückgehalten")).toBeTruthy();
+    expect(await screen.findByText("Die Daten dieses Laufs sind für Sie nicht sichtbar.")).toBeTruthy();
     expect(document.body.textContent).not.toContain("betrag");
   });
 
@@ -332,6 +348,25 @@ describe("RunPage", () => {
     expect(melden?.textContent).toContain("Nicht durchlaufen");
   });
 
+  it("names the steps by their titles in the table and keeps the id to copy", async () => {
+    const steps = [step("lesen"), step("ablegen", { status: "failed", writes: true, problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "ask_operator" } })];
+    shown({ kind: "found", run: run({ state: "failed", steps, tree: TREE, problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "ask_operator", step: "ablegen" } }) });
+    const table = await screen.findByRole("table", { name: "Schritte" });
+    // A step with a title shows it; one without keeps its id.
+    expect(within(table).getByRole("button", { name: "Rechnung lesen" })).toBeTruthy();
+    const held = within(table).getByRole("button", { name: "ablegen" });
+    expect(held.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(within(table).getByRole("button", { name: "Rechnung lesen" }));
+    // The id of the step stays in its details, to copy.
+    expect(within(table).getByText("lesen")).toBeTruthy();
+  });
+
+  it("links the workflow of the run to its versions and figures", async () => {
+    shown({ kind: "found", run: run() });
+    const link = await screen.findByRole("link", { name: "Rechnungseingang" });
+    expect(link.getAttribute("href")).toBe("/workflows/Rechnungseingang/versions");
+  });
+
   it("draws no tree when flow-api gives none", async () => {
     shown({ kind: "found", run: run() });
     expect(await screen.findByRole("table")).toBeTruthy();
@@ -445,5 +480,163 @@ describe("RunPage", () => {
     await act(async () => undefined);
     expect(details).toHaveBeenCalled();
     expect(screen.queryByText("Technische Angaben")).toBeNull();
+  });
+});
+
+describe("a run the workflow stopped with a message (#63)", () => {
+  it("shows the message of the end step", async () => {
+    shown({ kind: "found", run: run({ state: "failed", output: { step: "stop", outcome: "failed", message: "Kunde K-7 ist gesperrt" } }) });
+    expect(await screen.findByText("Der Ablauf hat den Lauf beendet: Kunde K-7 ist gesperrt")).toBeTruthy();
+  });
+
+  it("shows none for a run that succeeded or whose output is withheld", () => {
+    expect(stopMessage(run({ state: "succeeded", output: { message: "x" } }))).toBeNull();
+    expect(stopMessage(run({ state: "failed", output: null }))).toBeNull();
+  });
+});
+
+describe("the step inspector of the run view", () => {
+  const FAILED_PROBLEM = { code: "FLOW-TARGET-UNREACHABLE", attempts: 3, next: "resume" } as const;
+  const failing = (): Run =>
+    run({
+      state: "failed",
+      steps: [step("lesen", { output: { betrag: 12 } }), step("ablegen", { status: "failed", writes: true, provider: "archive", attempts: 3, problem: FAILED_PROBLEM })],
+      problem: { ...FAILED_PROBLEM, step: "ablegen" },
+    });
+
+  it("opens the failed step from the start and every other step on request", async () => {
+    shown({ kind: "found", run: failing() });
+    const open = await screen.findByRole("button", { name: /ablegen/, expanded: true });
+    expect(document.getElementById(open.getAttribute("aria-controls") ?? "")?.textContent).toContain("FLOW-TARGET-UNREACHABLE");
+    const closed = screen.getByRole("button", { name: /lesen/, expanded: false });
+    fireEvent.click(closed);
+    expect(closed.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(closed.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(within(panel).getByText(/"betrag": 12/)).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Ergebnis von lesen kopieren" })).toBeTruthy();
+    fireEvent.click(closed);
+    expect(closed.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("copies the result of a step and says so", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    shown({ kind: "found", run: failing() });
+    fireEvent.click(await screen.findByRole("button", { name: /lesen/, expanded: false }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ergebnis von lesen kopieren" }));
+    });
+    expect(writeText).toHaveBeenCalledWith(JSON.stringify({ betrag: 12 }, null, 2));
+    expect(screen.getByText("Kopiert")).toBeTruthy();
+  });
+
+  it("shows no result of a step whose payload is withheld", async () => {
+    shown({ kind: "found", run: { ...failing(), payloadView: "withheld" } });
+    fireEvent.click(await screen.findByRole("button", { name: /lesen/, expanded: false }));
+    expect(screen.queryByText(/"betrag"/)).toBeNull();
+  });
+
+  it("adds kind, integration, times and the error to flow-admin's inspector", async () => {
+    const details = vi.fn(
+      async (): Promise<DetailsAnswer> => ({
+        kind: "found",
+        details: {
+          runId: 42,
+          workflow: "Rechnungseingang",
+          deploymentDigest: null,
+          state: "failed",
+          position: 1,
+          held: false,
+          holdCause: null,
+          stuckReason: null,
+          retryOf: null,
+          originRun: null,
+          failedStep: "ablegen",
+          errorClass: "retryable",
+          errorCode: "HTTP-503",
+          errorReason: null,
+          correlationId: null,
+          traceId: null,
+          startedAt: null,
+          steps: [
+            {
+              id: "ablegen",
+              status: "failed",
+              type: "archive/put@1",
+              provider: "archive",
+              capability: "put",
+              attempts: 3,
+              notSent: 0,
+              startedAt: "2026-11-22T09:14:00+00:00",
+              finishedAt: "2026-11-22T09:14:02+00:00",
+              durationS: 2.2,
+              errorClass: "retryable",
+              errorCode: "HTTP-503",
+              errorReason: null,
+            },
+          ],
+        },
+      }),
+    );
+    shown({ kind: "found", run: { ...failing(), technical: true } }, { details });
+    const open = await screen.findByRole("button", { name: /ablegen/, expanded: true });
+    const panel = document.getElementById(open.getAttribute("aria-controls") ?? "") as HTMLElement;
+    await within(panel).findByText("archive/put@1");
+    for (const value of ["archive/put", "retryable", "HTTP-503"]) {
+      expect(panel.textContent).toContain(value);
+    }
+  });
+
+  it("reads a run that has not ended again every 5 seconds, in place", async () => {
+    vi.useFakeTimers();
+    try {
+      const { read } = shown({ kind: "found", run: run({ state: "running" }) });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText(/aktualisiert sich alle 5 Sekunden/)).toBeTruthy();
+      const before = read.mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(read.mock.calls.length).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not read a run again by itself that waits for a person or holds", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const waiting of [run({ state: "waiting" }), run({ state: "running", held: true }), run({ state: "paused" })]) {
+        const { read } = shown({ kind: "found", run: waiting });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(12000);
+        });
+        expect(read).toHaveBeenCalledTimes(1);
+        cleanup();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads an ended run only when asked", async () => {
+    vi.useFakeTimers();
+    try {
+      const { read } = shown({ kind: "found", run: run() });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(12000);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/aktualisiert sich/)).toBeNull();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Aktualisieren" }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

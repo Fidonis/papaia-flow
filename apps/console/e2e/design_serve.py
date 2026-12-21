@@ -42,6 +42,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from papaia_flow_contract_core.context import ContextAssertions
+from papaia_flow_services import block_catalogue
 from papaia_flow_services.console import SESSION_COOKIE, Console, ConsoleConfig
 from papaia_flow_services.oidc import Jwks, OidcVerifier, TokenError
 
@@ -93,7 +94,7 @@ LIBRARY = {
             "workflow": "weekly-overview",
             "title": "Wochenübersicht",
             "description": "Jeden Montag eine Übersicht der offenen Aufgaben senden.",
-            "status": "draft",
+            "status": "active",
             "triggers": ["schedule/cron@1"],
             "last_run": None,
             "owner": "Anna Albrecht",
@@ -220,7 +221,8 @@ RUN = {
     "workflow": "leave-request",
     "workflow_title": "Urlaubsantrag",
     "state": "failed",
-    "version": "3",
+    # The active version of the versions page below.
+    "version": "1.2",
     "started_at": "2026-11-20T08:00:00Z",
     "origin": {"trigger": "form", "module": None},
     "identity": {"kind": "service", "subject": "svc-flow-hr", "name": "svc-flow-hr"},
@@ -276,7 +278,13 @@ RUN = {
                         "title": "Kalender",
                     }
                 ],
-                "catch": [{"id": "personal-informieren", "type": "notify@1"}],
+                "catch": [
+                    {
+                        "id": "personal-informieren",
+                        "type": "notify@1",
+                        "title": "Personalabteilung informieren",
+                    }
+                ],
             },
         ],
     },
@@ -389,53 +397,135 @@ APPROVAL = {
         },
     },
 }
-# The palette of the editor: built-in blocks, one of a connection and one
-# locked for the person (FLO-04-A4), in the shape of GET /catalogue.
-CATALOGUE = {
-    "entries": [
-        {
-            "type": "form@1",
-            "kind": "trigger",
-            "origin": "builtin",
-            "group": "trigger",
-            "title": _both("Formular", "Form"),
-        },
-        {
-            "type": "approval@1",
-            "kind": "action",
-            "origin": "builtin",
-            "group": "action",
-            "title": _both("Freigabe", "Approval"),
-        },
-        {
-            "type": "set@1",
-            "kind": "action",
-            "origin": "builtin",
-            "group": "action",
-            "title": _both("Werte setzen", "Set values"),
-        },
-        {
-            "type": "calendar/add_event@1",
-            "kind": "action",
-            "origin": "provider",
-            "provider": "calendar",
-            "title": _both("Termin eintragen", "Add an event"),
-            "description": _both("Trägt einen Termin in den Kalender ein.", "Adds an event."),
-        },
-        {
-            "type": "crm/add_note@1",
-            "kind": "action",
-            "origin": "link",
-            "provider": "crm",
-            "addon": "CRM",
-            "title": _both("Notiz anlegen", "Add a note"),
-            "locked": {
-                "code": "FLOW-ACCESS-NO-USE-RIGHT",
-                "reason": _both("Sie dürfen „CRM“ nicht nutzen.", "You may not use “CRM”."),
+
+
+def _field(de: str, en: str, kind: str = "string", **more: Any) -> dict[str, Any]:
+    return {"type": kind, "x-title": _both(de, en), **more}
+
+
+def _source(
+    name: str, triggers: list[dict[str, Any]], actions: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """A provider manifest as an add-on declares it through the kit contract."""
+    return {
+        "name": name,
+        "state": "accepted",
+        "manifest": {
+            "metadata": {"name": name},
+            "spec": {
+                "triggers": [{"version": 1, "config_schema": {}, **t} for t in triggers],
+                "actions": [
+                    {"version": 1, "effect": "write", "retry": "at_most_once", **a} for a in actions
+                ],
             },
         },
-    ]
-}
+    }
+
+
+# The catalogue as this installation's flow-control answers it: every built-in
+# block, a calendar provider and two add-ons connected through their links.
+# Blocks that would not run here (no MCP server registered) come locked.
+SOURCES = [
+    _source(
+        "calendar",
+        [],
+        [
+            {
+                "name": "add_event",
+                "title": _both("Termin eintragen", "Add an event"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "calendar": _field("Kalender", "Calendar"),
+                        "title": _field("Betreff", "Subject"),
+                        "start": _field("Beginn", "Start", format="date"),
+                        "end": _field("Ende", "End", format="date"),
+                        "busy": _field("Als abwesend zeigen", "Show as away", "boolean"),
+                    },
+                    "required": ["calendar", "title", "start"],
+                },
+            }
+        ],
+    ),
+    _source(
+        "paperless",
+        [
+            {
+                "name": "document_added",
+                "title": _both("Dokument eingegangen", "Document received"),
+                "events": [{"data_schema": {"type": "object"}}],
+            }
+        ],
+        [
+            {
+                "name": "file_document",
+                "title": _both("Dokument ablegen", "File a document"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "document": _field("Dokument", "Document"),
+                        "correspondent": _field("Korrespondent", "Correspondent"),
+                        "tags": _field("Schlagworte", "Tags"),
+                    },
+                    "required": ["document"],
+                },
+            },
+            {
+                "name": "find_documents",
+                "title": _both("Dokumente suchen", "Find documents"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {"query": _field("Suchbegriff", "Search term")},
+                    "required": ["query"],
+                },
+            },
+        ],
+    ),
+    _source(
+        "crm",
+        [
+            {
+                "name": "contact_created",
+                "title": _both("Kontakt angelegt", "Contact created"),
+                "events": [{"data_schema": {"type": "object"}}],
+            },
+            {
+                "name": "deal_won",
+                "title": _both("Auftrag gewonnen", "Deal won"),
+                "events": [{"data_schema": {"type": "object"}}],
+            },
+        ],
+        [
+            {
+                "name": "add_note",
+                "title": _both("Notiz anlegen", "Add a note"),
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "record": _field("Datensatz", "Record"),
+                        "text": _field("Text", "Text", **{"x-multiline": True}),
+                    },
+                    "required": ["record", "text"],
+                },
+            },
+            {
+                "name": "find_contact",
+                "title": _both("Kontakt suchen", "Find a contact"),
+                "effect": "read",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {"email": _field("E-Mail-Adresse", "Email address")},
+                    "required": ["email"],
+                },
+            },
+        ],
+    ),
+]
+LINKS = [
+    {"provider": name, "addon": addon, "state": "active", "approved_declaration": None, "held": []}
+    for name, addon in (("paperless", "Paperless"), ("crm", "CRM"))
+]
+CATALOGUE = {"entries": block_catalogue.entries(SOURCES, LINKS)}
 # The draft of the sample workflow in the editor, its lock held by Dana.
 DRAFT = {
     "workflow": "leave-request",
@@ -452,9 +542,84 @@ DRAFT = {
             "run_as": {"mode": "caller"},
             "triggers": [{"id": "antrag", "type": "form@1", "title": "Antrag"}],
             "steps": [
-                {"id": "freigabe", "type": "approval@1", "title": "Freigabe der Leitung"},
-                {"id": "kalender", "type": "calendar/add_event@1", "title": "Kalender"},
-                {"id": "fertig", "type": "set@1", "title": "Ergebnis festhalten"},
+                {
+                    "id": "freigabe",
+                    "type": "approval@1",
+                    "title": "Freigabe der Leitung",
+                    "assignees": {"roles": ["team-lead"]},
+                    "outcomes": ["approve", "reject"],
+                    "due": "3bd",
+                },
+                {
+                    "id": "entscheidung",
+                    "type": "switch@1",
+                    "title": "Genehmigt?",
+                    "cases": [
+                        {
+                            "when": "${steps.freigabe.output.decision == 'approve'}",
+                            "steps": [
+                                {
+                                    "id": "kalender",
+                                    "type": "calendar/add_event@1",
+                                    "title": "Kalender",
+                                    "input": {
+                                        "calendar": "Team",
+                                        "title": "Urlaub ${trigger.data.name}",
+                                        "start": "${trigger.data.from}",
+                                        "end": "${trigger.data.to}",
+                                        "busy": True,
+                                    },
+                                    "timeout": "30s",
+                                    "retry": {"max_attempts": 3, "backoff": "exponential"},
+                                    "idempotency_key": "${run.id}",
+                                },
+                                {
+                                    "id": "bescheid",
+                                    "type": "llm@1",
+                                    "title": "Bescheid formulieren",
+                                    "model": "papaia-chat",
+                                    "prompt": "Schreibe einen kurzen Bescheid.",
+                                },
+                                {
+                                    "id": "ablage",
+                                    "type": "paperless/file_document@1",
+                                    "title": "Bescheid ablegen",
+                                    "input": {"document": "${steps.bescheid.output.text}"},
+                                },
+                            ],
+                        }
+                    ],
+                    "default": [
+                        {
+                            "id": "absage",
+                            "type": "llm@1",
+                            "title": "Absage formulieren",
+                            "model": "papaia-chat",
+                            "prompt": "Schreibe eine freundliche Absage.",
+                        },
+                    ],
+                },
+                {
+                    "id": "tage",
+                    "type": "for@1",
+                    "title": "Für jeden Urlaubstag",
+                    "items": "${trigger.data.days}",
+                    "steps": [
+                        {
+                            "id": "uebersicht",
+                            "type": "subflow@1",
+                            "title": "Wochenübersicht aktualisieren",
+                            "workflow": "weekly-overview",
+                            "channel": "stable",
+                        },
+                    ],
+                },
+                {
+                    "id": "fertig",
+                    "type": "set@1",
+                    "title": "Ergebnis festhalten",
+                    "values": {"entscheidung": "${steps.freigabe.output.decision}"},
+                },
             ],
         },
     },
@@ -470,6 +635,39 @@ LOCK = {
 LIST_FIXTURE = Path(__file__).resolve().parents[1] / "test/fixtures/run-list.json"
 LISTED = json.loads(LIST_FIXTURE.read_text("utf-8"))
 RUNS: list[dict[str, Any]] = LISTED["runs"]
+
+
+def _listed_view(entry: dict[str, Any]) -> dict[str, Any]:
+    """The run view of a listed run other than 7, so every link of the list
+    opens a run: its header from the list entry, no steps of its own."""
+    held = entry["state"] == "paused"
+    return {
+        "run_id": entry["run_id"],
+        "workflow": entry["workflow"],
+        "workflow_title": entry.get("workflow_title"),
+        "state": entry["state"],
+        "held": held,
+        "wait_reason": entry.get("wait_reason"),
+        "version": entry.get("version"),
+        "started_at": entry["started_at"],
+        "origin": {"trigger": "manual", "module": "flow-console"},
+        "identity": entry.get("identity"),
+        "payload_view": "redacted",
+        "input": {},
+        "output": None,
+        "steps": [],
+        "problem": None,
+        "actions": ["cancel"] if not entry.get("finished") else [],
+        "tree": None,
+        "technical": False,
+    }
+
+
+LISTED_VIEWS: dict[str, Any] = {
+    f"/api/v1/runs/{entry['run_id']}": _listed_view(entry)
+    for entry in RUNS
+    if entry["run_id"] != RUN["run_id"]
+}
 # Versions of the leave request with a restored number waiting for its review,
 # one whose review rejected it (FLO-07-A3, ADR 0170) and the prefilled input
 # of its test run (FL-05).
@@ -520,6 +718,96 @@ VERSIONS = {
         },
     ],
 }
+# Figures of the leave request (#63) and of every workflow Dana may edit,
+# for the versions page and the overview: 30 days, one of them failed.
+FIGURES = {
+    "workflow": "leave-request",
+    "days": 30,
+    "runs": 46,
+    "succeeded": 41,
+    "failed": 3,
+    "open": 2,
+    "failure_rate": 0.065,
+    "median_seconds": 5400.0,
+    "p90_seconds": 86400.0,
+    "minutes_saved": 20,
+    "hours_saved": 13.7,
+    "enough": True,
+    "steps": [
+        {
+            "step": "antrag-pruefen",
+            "type": "llm/chat@1",
+            "runs": 46,
+            "median_seconds": 4.2,
+            "p90_seconds": 9.8,
+        },
+        {
+            "step": "freigabe",
+            "type": "approval@1",
+            "runs": 44,
+            "median_seconds": 5100.0,
+            "p90_seconds": 82000.0,
+        },
+        {
+            "step": "personal-informieren",
+            "type": "mail/send@1",
+            "runs": 41,
+            "median_seconds": 1.1,
+            "p90_seconds": 2.0,
+        },
+    ],
+    "versions": [
+        {
+            "version": "1.2",
+            "runs": 30,
+            "failed": 1,
+            "failure_rate": 0.033,
+            "median_seconds": 4800.0,
+        },
+        {
+            "version": "1.1",
+            "runs": 16,
+            "failed": 2,
+            "failure_rate": 0.125,
+            "median_seconds": 6900.0,
+        },
+    ],
+    "weeks": [
+        {"week": "2026-10-26", "runs": 9, "failed": 1, "failure_rate": 0.111},
+        {"week": "2026-11-02", "runs": 12, "failed": 1, "failure_rate": 0.083},
+        {"week": "2026-11-09", "runs": 14, "failed": 1, "failure_rate": 0.071},
+        {"week": "2026-11-16", "runs": 11, "failed": 0, "failure_rate": 0.0},
+    ],
+    "usage": {
+        "runs_with_calls": 46,
+        "tokens": 82800,
+        "cost": 1.38,
+        "tokens_per_run": 1800.0,
+        "cost_per_run": 0.03,
+    },
+}
+OVERALL = {
+    **{
+        k: v
+        for k, v in FIGURES.items()
+        if k not in ("workflow", "minutes_saved", "steps", "versions", "weeks", "usage")
+    },
+    "runs": 128,
+    "succeeded": 117,
+    "failed": 6,
+    "open": 5,
+    "failure_rate": 0.047,
+    "median_seconds": None,
+    "p90_seconds": None,
+    "hours_saved": 31.5,
+    "workflows": 4,
+    # The columns of the library (#66 study); a share only from five runs.
+    "each": [
+        {"workflow": "invoice-check", "runs": 3, "failure_rate": None},
+        {"workflow": "leave-request", "runs": 118, "failure_rate": 0.042},
+        {"workflow": "weekly-overview", "runs": 7, "failure_rate": 0.143},
+    ],
+}
 VERSION_1_0 = {
     "workflow": "leave-request",
     "version": "1.0",
@@ -554,6 +842,7 @@ CONNECTIONS = {
 }
 HALT = {"stopped": False, "by": None, "notice": None, "switches": ["folder:sales"]}
 AUDIT = {
+    "retention": {"evidence_years": 10, "evidence_plain_years": 0},
     "audit": [
         {
             "at": "2026-11-20T08:05:00Z",
@@ -582,9 +871,10 @@ AUDIT = {
             "run": 7,
             "result": "done",
             "version": "sha256:" + "4" * 64,
+            "version_number": "1.2",
             "reason": "form",
         },
-    ]
+    ],
 }
 MY_SETTINGS = {
     "groups": {
@@ -621,10 +911,13 @@ ROUTES: dict[str, Any] = {
     "/api/v1/runs": {"runs": RUNS, "next_before": None},
     "/api/v1/runs/7": RUN,
     "/api/v1/runs/7/details": RUN_DETAILS,
+    **LISTED_VIEWS,
     "/api/v1/approvals/1": APPROVAL,
     "/api/v1/workflows/leave-request/versions": VERSIONS,
     "/api/v1/workflows/leave-request/versions/1.0": VERSION_1_0,
     "/api/v1/workflows/leave-request/test-run/sample": SAMPLE,
+    "/api/v1/workflows/leave-request/figures": FIGURES,
+    "/api/v1/figures": OVERALL,
     "/api/v1/releases/12": RELEASE,
 }
 # The same routes with nothing in them; None answers 404 (no such run or approval).
@@ -650,7 +943,18 @@ EMPTY: dict[str, Any] = {
     "/api/v1/workflows/leave-request/versions": {"workflow": "leave-request", "versions": []},
     "/api/v1/workflows/leave-request/versions/1.0": None,
     "/api/v1/workflows/leave-request/test-run/sample": None,
+    "/api/v1/workflows/leave-request/figures": None,
+    "/api/v1/figures": {
+        **OVERALL,
+        **dict.fromkeys(("runs", "succeeded", "failed", "open", "workflows"), 0),
+        "failure_rate": None,
+        "hours_saved": None,
+        "enough": False,
+        "each": [],
+    },
     "/api/v1/releases/12": None,
+    # The other listed runs are not there either.
+    **dict.fromkeys(LISTED_VIEWS),
 }
 
 

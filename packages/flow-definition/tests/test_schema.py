@@ -19,8 +19,6 @@ from papaia_flow_definition.schema import (
 )
 from papaia_flow_definition.validator import validate_text
 
-MAX_BUILTIN_TYPES = 30
-
 
 def _walk(node: Any) -> list[Any]:
     out = [node]
@@ -43,14 +41,14 @@ def test_schema_main_writes_the_file(tmp_path: Path) -> None:
     assert json.loads(out.read_text(encoding="utf-8")) == build_schema()
 
 
-def test_builtin_catalogue_has_at_most_30_types() -> None:
-    """FA-05: counted from the JSON Schema."""
+def test_builtin_types_of_the_schema_are_the_listed_ones() -> None:
+    """The schema offers exactly the listed built-in types (FA-05 has no
+    upper bound since ADR 0186)."""
     s = build_schema()
     step_types = s["$defs"]["step"]["properties"]["type"]["anyOf"][0]["enum"]
     trigger_types = s["$defs"]["trigger"]["properties"]["type"]["anyOf"][0]["enum"]
     assert set(step_types) == {f"{t}@1" for t in BUILTIN_STEP_TYPES}
     assert set(trigger_types) == {f"{t}@1" for t in BUILTIN_TRIGGER_TYPES}
-    assert len(step_types) + len(trigger_types) <= MAX_BUILTIN_TYPES
 
 
 def test_schema_has_no_jump_target() -> None:

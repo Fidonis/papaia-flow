@@ -2,7 +2,10 @@
 # extracted, the customer is looked up in the CRM and the order is booked in
 # the ERP. The archive, the CRM and the ERP are not shipped with Flow: their
 # steps are provider types with placeholder connections that an installation
-# binds to its own providers.
+# binds to its own providers. The archive's event names the document only:
+# the run reads it, and goes on only for the document type whose number the
+# installation sets in `order_type`. Tags are numbers in the archive too
+# (`review_tag`, `booked_tag`); a tag left at 0 is not set.
 apiVersion: flow.papaia/v1beta1
 kind: Workflow
 metadata:
@@ -16,21 +19,45 @@ spec:
   run_as: {mode: service, identity: svc-flow-order-intake}
   timeout: 1h
   concurrency: {key: "${string(trigger.data.document_id)}", max: 1, on_conflict: queue}
+  settings:
+    order_type:
+      type: integer
+      title:
+        de: "Nummer des Dokumenttyps Bestellung im Archiv"
+        en: "Number of the document type purchase order in the archive"
+      default: 0
+    review_tag:
+      type: integer
+      title: {de: "Nummer des Schlagworts „prüfen“ im Archiv", en: "Number of the tag for review in the archive"}
+      default: 0
+    booked_tag:
+      type: integer
+      title: {de: "Nummer des Schlagworts „gebucht“ im Archiv", en: "Number of the tag booked in the archive"}
+      default: 0
   triggers:
     - id: archived
-      type: paperless/document_added@1
+      type: paperless_documents/document_added@1
       connection: document-archive
-      when: "${trigger.data.document_type == 'purchase-order'}"
   steps:
-    - id: text
-      type: paperless/get_content@1
+    - id: read
+      type: paperless_documents/get_document@1
       connection: document-archive
-      input: {document_id: "${trigger.data.document_id}"}
+      input: {id: "${trigger.data.document_id}"}
+    - id: other
+      type: end@1
+      outcome: skipped
+      when: >-
+        ${settings.order_type == 0 || !has(steps.read.output.structured.document_type)
+        || steps.read.output.structured.document_type != settings.order_type}
+    - id: text
+      type: paperless_documents/get_document_content@1
+      connection: document-archive
+      input: {id: "${trigger.data.document_id}"}
     - id: extract
       type: llm@1
       model: "${env.default_model}"
       system: "Extract the purchase order. Answer only in the schema; leave unknown fields empty."
-      input: {text: "${steps.text.output.content}"}
+      input: {text: "${steps.text.output.structured.content}"}
       output_schema:
         type: object
         required: [customer_number, order_number, lines]
@@ -73,10 +100,15 @@ spec:
           on_reject: fail
       catch:
         - id: flag
-          type: paperless/add_tag@1
+          type: paperless_documents/update_document@1
           connection: document-archive
           idempotency_key: "${trigger.id}"
-          input: {document_id: "${trigger.data.document_id}", tag: needs-review}
+          input:
+            id: "${trigger.data.document_id}"
+            tags: >-
+              ${settings.review_tag == 0 || settings.review_tag in steps.read.output.structured.tags
+              ? steps.read.output.structured.tags
+              : steps.read.output.structured.tags + [settings.review_tag]}
         - {id: tell, type: notify@1, to: {groups: [sales-backoffice]},
            text: "Purchase order document ${trigger.data.document_id} could not be read; tagged for review."}
         - {id: stop, type: end@1, outcome: skipped}
@@ -106,10 +138,19 @@ spec:
         account: "${steps.customer.output.account_id}"
         text: "Order ${steps.order.output.order_id} booked from document ${trigger.data.document_id}"
     - id: mark
-      type: paperless/update_document@1
+      type: paperless_documents/update_document@1
       connection: document-archive
       idempotency_key: "${trigger.id}"
       input:
-        document_id: "${trigger.data.document_id}"
-        tags: [booked]
+        id: "${trigger.data.document_id}"
+        tags: >-
+          ${settings.booked_tag == 0 || settings.booked_tag in steps.read.output.structured.tags
+          ? steps.read.output.structured.tags
+          : steps.read.output.structured.tags + [settings.booked_tag]}
+    - id: note
+      type: paperless_documents/add_note@1
+      connection: document-archive
+      idempotency_key: "${trigger.id}"
+      input:
+        id: "${trigger.data.document_id}"
         note: "ERP order ${steps.order.output.order_id}"

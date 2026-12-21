@@ -60,11 +60,12 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
         "path": "/library",
         "name": "list_library",
         "resource": "workflows",
-        "summary": "Workflows the caller may see with status, triggers, last run, owner and"
-        " folder; search q over title and description, filters status, trigger, folder;"
+        "summary": "Workflows the caller may see with status, triggers, last run, owner,"
+        " folder and tags; search q over title and description, filters status, trigger,"
+        " folder, tag;"
         " the check folder only for flow-admin with include_check=true",
         "action": Action.VIEW_WORKFLOW,
-        "query": ("q", "status", "trigger", "folder", "limit", "include_check"),
+        "query": ("q", "status", "trigger", "folder", "tag", "limit", "include_check"),
     },
     {
         "method": "GET",
