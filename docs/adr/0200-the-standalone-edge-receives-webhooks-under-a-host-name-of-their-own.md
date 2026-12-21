@@ -68,8 +68,8 @@ was considered and rejected for this record:
    TLS, so the receiver never sees a client certificate, and such a hook
    answers `401` on the plain listener. `standard`, `hmac` and `oidc` hooks
    work; a shared secret comes from the approved connection the trigger
-   names, by lease (ADR 0089). Such a connection still has to name hosts;
-   the sender's host is used.
+   names, by lease (ADR 0089). Such a connection names no host (ADR 0201);
+   only an `oidc` hook with `jwks_url` needs the host of its key set.
 6. flowctl creates no DNS record. It names the record the operator needs.
    A sender that checks certificates against public roots (most shops and
    repositories) needs a certificate of the operator (`config/tls`,

@@ -691,6 +691,7 @@
   "admin.connections.effect": "Effect",
   "admin.connections.hosts": "Targets",
   "admin.connections.hostsHint": "One or more hosts, each with its port, separated by commas.",
+  "admin.connections.hostsReceiving": "Optional: a webhook connection checks calls that come in. Name a host only for the address of the keys of an oidc hook, never the sender.",
   "admin.connections.dataClass": "Highest data class",
   "admin.connections.state": "State",
   "admin.connections.shared": "Shared with",

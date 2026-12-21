@@ -1106,8 +1106,11 @@ Ein gemeinsames Geheimnis (`hmac`, `standard` mit Geheimnis) steht nie im
 Ablauf. Der Auslöser nennt eine genehmigte Verbindung des Providers
 `webhook` (`connection:`), und das Geheimnis wird an ihr hinterlegt
 (`POST /connections/<name>/secrets`, mindestens 32 Bytes). Der Empfänger
-holt es über seine Lease und spätestens nach 60 s neu. Als Host der
-Verbindung trägt man den Absender ein, etwa `shop.example.de:443`.
+holt es über seine Lease und spätestens nach 60 s neu. Eine solche
+Verbindung nennt keinen Host (ADR 0201): Der Absender gehört nicht hinein,
+sonst bekäme der Empfänger einen Weg nach außen, den er nicht braucht. Nur
+für einen `oidc`-Webhook mit `jwks_url` trägt man den Host des
+Schlüsselsatzes ein, weil der Empfänger ihn über flow-egress abholt.
 
 `mtls` nimmt die Standalone-Lieferung nicht an, weil TLS an der Edge endet
 (ADR 0200).

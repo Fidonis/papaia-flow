@@ -74,6 +74,10 @@ file mirrors the published releases.
 
 ### Changed
 
+- A connection of the provider `webhook` needs no hosts (ADR 0201): its
+  secret checks calls that come in. A host belongs there only for the key
+  set of an `oidc` hook, never the sender. `hosts` is optional in
+  `POST /connections`; the console marks it optional for `webhook`.
 - Templates S2, S4 and R2 read the archived document with
   `get_document` as the run's service identity: the archive's event names
   the document only (ADR 0123, amendment of 19.12.2026). S4 and R2 filter by
@@ -151,6 +155,11 @@ file mirrors the published releases.
 
 ### Security
 
+- `POST /runs` starts only a workflow that declares a start by a person
+  (`manual@1`, `api@1`, `mcp@1`, `form@1`); a workflow that starts by a
+  schedule, a webhook or another workflow answers `409
+  FLOW-RUN-NO-START-TRIGGER`. A start by hand is checked against the input
+  schema of its manual trigger (`422 FLOW-RUN-INPUT-INVALID`) (ADR 0202).
 - A tool of an `llm.tools@1` step runs the type it declares. A `type` (or
   `id`) in its `with` replaced it at run time, while the release checked
   the declared type and its effect: a tool declared as reading could run

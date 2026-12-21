@@ -3460,6 +3460,11 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.connections.hostsReceiving",
+    "text": "Optional: Eine Webhook-Verbindung prüft eingehende Aufrufe. Nur für die Adresse der Schlüssel eines oidc-Hooks einen Host nennen, nie den Absender.",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.connections.dataClass",
     "text": "Höchste Datenklasse",
     "kind": "text"

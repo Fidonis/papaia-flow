@@ -32,7 +32,7 @@ Type names are spelled as the templates write them.
 | soap | action | `soap/lookup@1` | yes | yes | yes | test_soap | :1035 | – | – |
 | sql | action | `sql/query@1` | yes | yes | yes (PostgreSQL, TLS) | test_sql, test_sql_tls (live gated) | :1045 | many | PostgreSQL only (ADR 0090) |
 | sql | action | `sql/execute@1` | yes | yes | – | test_sql | :1045 | many | RETURNING rows capped at 10 000 while `row_count` is the full count; no bulk insert |
-| webhook | trigger | `webhook/receive@1` | yes | **no** | standard v1a, hmac | test_webhook* | :1067 | a8, s3 | oidc/mtls not proven; query parameters dropped; form posts not parsed; injected `answer` not in the schema; connection needs `hosts` (see C1) |
+| webhook | trigger | `webhook/receive@1` | yes | **no** | standard v1a, hmac | test_webhook* | :1067 | a8, s3 | oidc/mtls not proven; query parameters dropped; form posts not parsed; injected `answer` not in the schema |
 | modbus | trigger + 2 actions | `modbus/registers@1`, `modbus/read@1`, `modbus/write@1` | no | no | – | test_modbus | no | – | dev stack only; `readable` accepts `type`/`min`/`max` that have no effect |
 | mqtt | trigger + action | `mqtt/message@1`, `mqtt/publish@1` | no | no | – | test_mqtt (broker gated) | no | – | dev stack only; publish without `timeout` |
 | mcp bridge | actions (derived) | from the approved manifest | no | no | – | test_mcp_bridge | no | – | no compose sets `FLOW_PROVIDER=mcp` |
@@ -42,7 +42,7 @@ Type names are spelled as the templates write them.
 
 | kind | type | proven | tests | gaps / oddities (by reading) |
 |---|---|---|---|---|
-| trigger | `manual@1` | yes | many | B1 `POST /runs` does not read `spec.triggers` (any workflow can be started by hand) and a by-hand start skips the input schema — question open |
+| trigger | `manual@1` | yes | many | fixed (ADR 0202): `POST /runs` starts only workflows with a start by a person and checks a start by hand against the manual trigger |
 | trigger | `api@1`, `mcp@1` | – | test_mcp*, test_llm_gate | the start check takes `triggers[0].input_schema`, the MCP listing the `mcp@1` one |
 | trigger | `form@1` | – | test_my_tasks_forms | named `config.form` locked at release; the console page reads `input_schema` (?) |
 | trigger | `webhook@1` (person's token) | – | test_person_webhooks | no template |
@@ -69,7 +69,7 @@ Type names are spelled as the templates write them.
 
 | # | finding | proposal |
 |---|---|---|
-| C1 | `POST /connections` requires `hosts`; a webhook connection only verifies inbound calls and has no target. Today the sender is entered as host. The DB check (`cardinality(hosts) >= 1`), the binding endpoint and the console form require it too. | allow no hosts for receive-only providers (migration, API, console) or document "hosts = the senders"; decision pending |
+| C1 | `POST /connections` required `hosts`; a webhook connection verifies inbound calls and has no target, so the sender was entered and became a needless way out. | fixed (ADR 0201): no hosts needed; a host only for the key set of an oidc hook |
 | C2 | Connection fields have no form texts (`form_texts.py` covers step inputs only). | add labels and hints for the connection form |
 
 ## Proposals, by benefit for small and medium companies
@@ -93,3 +93,5 @@ Need proof on the test installation: `mail/send@1`, oidc and mtls hooks,
 - `llm.tools@1`: a `type` in a tool's `with` replaced the declared type at run time, past the release check of its effect.
 - `mqtt/publish@1` could not redeem the secrets of its connection when hosted.
 - Tests for refusals without one (http, docs, soap); stale handbook line on `http/get@1`.
+- ADR 0201: a webhook connection needs no hosts (C1).
+- ADR 0202: `POST /runs` starts only a workflow with a start by a person, and checks the input of a start by hand.
