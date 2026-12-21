@@ -12,6 +12,10 @@ file mirrors the published releases.
 
 ### Added
 
+- `http/get@1` and `http/request@1` take `as_artifact`: the answer's body
+  goes to the run as an artifact (up to 25 MiB) instead of being decoded, so
+  a PDF or an image from an API reaches `docs/pdf_text@1` and the other
+  readers.
 - The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
   runs always, and `flowctl hooks --host NAME` puts it behind the edge
   under a host name of its own, with that name in the edge certificate.

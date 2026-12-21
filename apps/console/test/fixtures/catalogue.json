@@ -2209,6 +2209,9 @@
    "identity": null,
    "input_schema": {
     "properties": {
+     "as_artifact": {
+      "type": "boolean"
+     },
      "headers": {
       "additionalProperties": {
        "type": "string"
@@ -2231,6 +2234,29 @@
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
      "content_type": {
       "type": "string"
      },
@@ -2262,6 +2288,9 @@
    "identity": null,
    "input_schema": {
     "properties": {
+     "as_artifact": {
+      "type": "boolean"
+     },
      "headers": {
       "additionalProperties": {
        "type": "string"
@@ -2307,6 +2336,29 @@
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
      "content_type": {
       "type": "string"
      },
@@ -2411,6 +2463,29 @@
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
      "content_type": {
       "type": "string"
      },
