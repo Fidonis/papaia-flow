@@ -12,6 +12,8 @@ file mirrors the published releases.
 
 ### Added
 
+- `files/new_file@1` takes `subfolders` (up to ten levels, links not
+  followed) and `exclude` (patterns of file names).
 - `http/get@1` and `http/request@1` take `as_artifact`: the answer's body
   goes to the run as an artifact (up to 25 MiB) instead of being decoded, so
   a PDF or an image from an API reaches `docs/pdf_text@1` and the other
@@ -84,6 +86,8 @@ file mirrors the published releases.
 
 ### Changed
 
+- `files/new_file@1` no longer delivers hidden files (`.name`) and the lock
+  files of office programs (`~$name`, `.~lock.name#`).
 - The check of a definition refuses a `when`, `until` or `items` that is not
   one whole expression `${…}` (`FLOW-EXPR-NOT-EXPRESSION`; such a condition
   was never true), a fixed `wait@1` `until` without a time zone

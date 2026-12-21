@@ -2038,12 +2038,24 @@
      "directory": {
       "type": "string"
      },
+     "exclude": {
+      "items": {
+       "maxLength": 200,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "type": "array"
+     },
      "pattern": {
       "type": "string"
      },
      "settle_s": {
       "minimum": 0,
       "type": "number"
+     },
+     "subfolders": {
+      "type": "boolean"
      }
     },
     "type": "object"

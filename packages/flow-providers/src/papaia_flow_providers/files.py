@@ -14,6 +14,13 @@ Flow drops as a duplicate (GW-26). The marker is the last (ctime_ns, path)
 delivered. The provider keeps no state: after a hard kill the next poll
 continues at Flow's marker.
 
+With ``subfolders`` the trigger also sees files in folders below the
+directory (at most :data:`DEPTH_MAX` levels, symbolic links not followed).
+``pattern`` and ``exclude`` match the file name. Hidden files and folders
+(``.name``) and the lock files of office programs (``~$name``,
+``.~lock.name#``) are never delivered: they appear while a document is open
+and are no document of their own.
+
 Action ``write_file`` (``idempotent``): writes a text or base64 file below the
 configured root. The file is written to a temporary name and renamed; the
 answer is recorded under the idempotency key before the call returns, so a
@@ -45,6 +52,7 @@ import json
 import mimetypes
 import os
 import time
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -61,6 +69,10 @@ EVENT_TYPE = "papaia.flow.files.created.v1"
 KEYS_DIR = ".flow-keys"
 DEFAULT_SETTLE_S = 2.0
 WRITE_MAX_BYTES = 10 * 1024 * 1024
+DEPTH_MAX = 10
+EXCLUDE_MAX = 20
+# Lock files of office programs: Microsoft Office and LibreOffice.
+_LOCK_PATTERNS = ("~$*", ".~lock.*#")
 # Inline text of read_file stays well inside an answer envelope (GW-01).
 TEXT_MAX_BYTES = 32 * 1024
 
@@ -99,6 +111,12 @@ MANIFEST: dict[str, Any] = {
                         "directory": {"type": "string"},
                         "pattern": {"type": "string"},
                         "settle_s": {"type": "number", "minimum": 0},
+                        "subfolders": {"type": "boolean"},
+                        "exclude": {
+                            "type": "array",
+                            "maxItems": EXCLUDE_MAX,
+                            "items": {"type": "string", "minLength": 1, "maxLength": 200},
+                        },
                     },
                 },
                 "events": [
@@ -230,6 +248,29 @@ def _confine(root: Path, relative: str) -> Path:
     return target
 
 
+def _exclude(config: dict[str, Any]) -> tuple[str, ...]:
+    value = config.get("exclude", [])
+    if (
+        not isinstance(value, list)
+        or len(value) > EXCLUDE_MAX
+        or not all(isinstance(x, str) and 0 < len(x) <= 200 for x in value)  # noqa: PLR2004
+    ):
+        raise ActionFailure("invalid_input", f"exclude is a list of at most {EXCLUDE_MAX} patterns")
+    return (*_LOCK_PATTERNS, *value)
+
+
+def _files(base: Path, depth: int) -> Iterator[os.DirEntry[str]]:
+    """Regular files below ``base`` to ``depth`` folders down; hidden entries
+    and symbolic links are passed over."""
+    for entry in os.scandir(base):
+        if entry.name.startswith("."):
+            continue
+        if entry.is_file(follow_symlinks=False):
+            yield entry
+        elif depth > 0 and entry.is_dir(follow_symlinks=False):
+            yield from _files(Path(entry.path), depth - 1)
+
+
 def _position(text: str | None) -> tuple[int, str] | None:
     if text is None:
         return None
@@ -262,12 +303,18 @@ class FilesProvider:
         if not base.is_relative_to(self.root) or not base.is_dir():
             raise ActionFailure("invalid_input", "directory missing or outside the root")
         pattern = str(config.get("pattern", "*"))
+        exclude = _exclude(config)
+        subfolders = config.get("subfolders", False)
+        if not isinstance(subfolders, bool):
+            raise ActionFailure("invalid_input", "subfolders is true or false")
         settle_ns = int(float(config.get("settle_s", DEFAULT_SETTLE_S)) * 1e9)
         horizon = int(self.clock() * 1e9) - settle_ns
         after = _position(position)
         found: list[tuple[int, str, os.stat_result]] = []
-        for entry in os.scandir(base):
-            if not entry.is_file(follow_symlinks=False) or not fnmatch.fnmatch(entry.name, pattern):
+        for entry in _files(base, DEPTH_MAX if subfolders else 0):
+            if not fnmatch.fnmatch(entry.name, pattern) or any(
+                fnmatch.fnmatch(entry.name, x) for x in exclude
+            ):
                 continue
             st = entry.stat(follow_symlinks=False)
             rel = Path(entry.path).relative_to(self.root).as_posix()

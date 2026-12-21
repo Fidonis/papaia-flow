@@ -965,6 +965,20 @@ Lehnt ein Anbieter einen Aufruf ab, zeigt die Seite des Laufs unter
 `secret_unredeemable`), und der Anbieter schreibt eine Warnzeile
 `call refused: action=… class=… reason=…` in sein Protokoll.
 
+### Ordner überwachen
+
+Der Auslöser „Neue oder geänderte Datei“ (`files/new_file@1`) sieht die
+Dateien eines Ordners im freigegebenen Verzeichnis des Dienstes
+`provider-files`. `directory` nennt den Ordner, `pattern` ein Muster für den
+Dateinamen (etwa `*.pdf`), `settle_s` die Sekunden, die eine Datei
+unverändert bleiben muss, bevor sie gemeldet wird. Mit `subfolders: true`
+zählen auch Dateien in Unterordnern (bis zehn Ebenen tief), `exclude` nennt
+Muster für Dateinamen, die nicht zählen (etwa `*.tmp`). Versteckte Dateien
+und Ordner (`.name`) und die Sperrdateien von Office-Programmen (`~$name`,
+`.~lock.name#`) meldet der Auslöser nie. Den Inhalt einer gemeldeten Datei
+holt der Baustein „Datei lesen“ (`files/read_file@1`) mit
+`path: ${trigger.data.path}`.
+
 ### E-Mail-Postfach anbinden
 
 Der Auslöser „Mail eingegangen“ und die Bausteine „Mail senden“,

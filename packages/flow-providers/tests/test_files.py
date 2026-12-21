@@ -93,6 +93,54 @@ def test_pages_ids_and_marker(tmp_path: Path) -> None:
     assert again["events"][0]["id"] == _id(tmp_path, "in/a.txt")
 
 
+def test_subfolders_are_seen_only_when_asked_and_lock_files_never(tmp_path: Path) -> None:
+    for rel in (
+        "in/a.docx",
+        "in/2026/12/b.docx",
+        "in/~$a.docx",
+        "in/.~lock.a.docx#",
+        "in/.hidden.docx",
+        "in/.cache/c.docx",
+        "in/draft.tmp",
+    ):
+        _touch(tmp_path / rel, rel, age_s=100)
+    p = FilesProvider(tmp_path, clock=_later)
+
+    def paths(**cfg: Any) -> list[str]:
+        events = p.poll("s", SRC, {"directory": "in", **cfg}, None, 100)["events"]
+        return sorted(e["data"]["path"] for e in events)
+
+    assert paths() == ["in/a.docx", "in/draft.tmp"]
+    assert paths(subfolders=True) == ["in/2026/12/b.docx", "in/a.docx", "in/draft.tmp"]
+    assert paths(subfolders=True, exclude=["*.tmp"]) == ["in/2026/12/b.docx", "in/a.docx"]
+    assert paths(subfolders=True, pattern="b*") == ["in/2026/12/b.docx"]
+
+
+def test_subfolders_stop_at_the_depth_limit_and_do_not_follow_links(tmp_path: Path) -> None:
+    deep = tmp_path / "in"
+    for i in range(files.DEPTH_MAX + 2):
+        deep = deep / f"d{i}"
+    _touch(deep / "far.txt", "x", age_s=100)
+    _touch(tmp_path / "in" / "d0" / "near.txt", "x", age_s=100)
+    outside = tmp_path.parent / f"{tmp_path.name}-out"
+    _touch(outside / "secret.txt", "x", age_s=100)
+    (tmp_path / "in" / "link").symlink_to(outside, target_is_directory=True)
+    p = FilesProvider(tmp_path, clock=_later)
+    events = p.poll("s", SRC, {"directory": "in", "subfolders": True}, None, 100)["events"]
+    assert [e["data"]["path"] for e in events] == ["in/d0/near.txt"]
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [{"subfolders": "yes"}, {"exclude": "*.tmp"}, {"exclude": [""]}, {"exclude": ["x"] * 21}],
+)
+def test_wrong_folder_settings_are_invalid_input(tmp_path: Path, cfg: dict[str, Any]) -> None:
+    (tmp_path / "in").mkdir()
+    with pytest.raises(ActionFailure) as info:
+        FilesProvider(tmp_path, clock=_later).poll("s", SRC, {"directory": "in", **cfg}, None, 10)
+    assert info.value.error_class == "invalid_input"
+
+
 def test_unsettled_file_waits(tmp_path: Path) -> None:
     _touch(tmp_path / "in" / "fresh.txt", "x", age_s=10_000)  # old mtime, just written
     cfg = {"directory": "in", "settle_s": 5}
