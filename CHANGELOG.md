@@ -137,6 +137,13 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A schedule with `business_days_only` never fired: nothing gave its
+  subscription the operating calendar, and the provider only kept the
+  error in memory. Flow now writes the work days and holidays of the
+  folder's operating calendar (ADR 0077) into every schedule at activation
+  and again when a calendar changes; a schedule configuration the provider
+  refuses stops the activation with `FLOW-API-NOT-RUNNABLE`, and the
+  provider logs a refused schedule once.
 - The standalone network `flow-p-schedule` was internal but gave the Docker
   host an address on it; it now has the isolated gateway of every other
   provider network, and a static test covers all `flow-p-*` networks.
