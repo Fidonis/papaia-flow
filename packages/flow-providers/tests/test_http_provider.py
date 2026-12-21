@@ -189,6 +189,31 @@ def test_auth_kinds() -> None:
         )
 
 
+def test_an_unknown_auth_kind_is_refused() -> None:
+    with pytest.raises(ActionFailure, match="unknown auth"):
+        outbound.credentials({"config": {"auth": "digest"}, "secrets": {"token": "t"}})
+
+
+@pytest.mark.parametrize(
+    ("action", "data"),
+    [
+        ("get", {"path": "x", "json": {"a": 1}}),
+        ("get", {"path": "x", "text": "a"}),
+        ("get", {"path": "x", "method": "POST"}),
+        ("request", {"method": "POST", "path": "x", "json": {"a": 1}, "text": "a"}),
+    ],
+)
+def test_a_body_where_none_or_one_belongs_is_refused_before_any_request(
+    action: str, data: dict[str, Any]
+) -> None:
+    seen: list[httpx.Request] = []
+    app = http_provider.create_app(_api(seen))
+    answer = _call(app, action, data)
+    assert answer["status"] == "failed"
+    assert answer["error"]["class"] == "invalid_input", answer
+    assert seen == []
+
+
 def test_openapi_import_ignores_servers() -> None:
     document = {
         "openapi": "3.1.0",

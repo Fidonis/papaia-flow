@@ -172,6 +172,6 @@ def test_a_module_on_the_network_reaches_the_relay_and_never_flow_api(
     assert seen["outside"] == 404  # noqa: PLR2004 - outside the relay routes
     assert seen["outside_alias"] == 404  # noqa: PLR2004
     assert seen["start_without_token"] == 401  # noqa: PLR2004 - a relay route, no person token
-    assert seen["healthz"] == 200  # noqa: PLR2004 - the relay's own, for doctor (ADR 0184)
+    assert seen["healthz"] == 200  # noqa: PLR2004 - the relay's own, for doctor (ADR 0203)
     assert seen["flow_api_resolves"] is False
     assert seen["flow_api_by_address"] is False

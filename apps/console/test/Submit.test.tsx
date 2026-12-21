@@ -53,6 +53,7 @@ const CATALOGUE: CatalogEntry[] = [
     title: { de: "Werte setzen", en: "Set values" },
     description: {},
     link: "",
+    source: "",
     schema: undefined,
     settings: "own",
     output: undefined,
@@ -259,7 +260,8 @@ describe("submit from the editor", () => {
     const user = userEvent.setup();
     const review = new Review();
     await editor(review);
-    expect(screen.getByRole("link", { name: "Testen" }).getAttribute("href")).toBe("/workflows/leave/test");
+    // "Testen" opens the test run's fields in the editor; its result comes back onto the canvas.
+    expect(screen.getByRole("button", { name: "Testen" }).getAttribute("aria-expanded")).toBe("false");
     await user.click(screen.getByRole("button", { name: "Zur Prüfung einreichen" }));
     const dialog = await screen.findByRole("dialog", { name: "„leave“ zur Prüfung einreichen" });
     // The focus is in the dialog, on "Abbrechen".

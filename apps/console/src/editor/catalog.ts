@@ -16,16 +16,23 @@ export interface CatalogEntry {
   readonly title: Readonly<Record<Language, string>>;
   readonly description: Readonly<Partial<Record<Language, string>>>;
   readonly link: string;
+  /** The name a person knows the source by: the add-on's, else the provider's. */
+  readonly source: string;
   readonly schema: Readonly<Record<string, unknown>> | undefined;
   /** Where the settings live: on the step itself (built-in blocks) or in `input`/`config`. */
   readonly settings: "step" | "own";
   /** Data a trigger brings (its event's schema), for the value picker. */
   readonly output: Readonly<Record<string, unknown>> | undefined;
   readonly locked: Readonly<Record<Language, string>> | null;
+  /** An action of a link that stores knowledge in its system (ADR 0194). */
+  readonly knowledge?: boolean;
 }
 
+/** The tag of a link action that stores knowledge (ADR 0194). */
+export const KNOWLEDGE_TAG = "knowledge.store";
+
 /** Groups of the palette in the order it shows them. */
-export const GROUPS = ["triggers", "connections", "decisions", "control", "data"] as const;
+export const GROUPS = ["triggers", "connections", "knowledge", "decisions", "control", "data"] as const;
 export type Group = (typeof GROUPS)[number];
 
 export interface Hidden {
@@ -38,6 +45,9 @@ const MAX_TEXT = 200;
 const MAX_DESCRIPTION = 500;
 const NAME = /^[a-z][a-z0-9_.-]{0,62}$/;
 const DECISIONS = new Set(["approval", "switch", "validate"]);
+// Built-in blocks that work through the papaia platform: its language models,
+// its tools and the assistant's answer.
+const PLATFORM = new Set(["llm", "mcp", "answer"]);
 const CONTROL = new Set(["for", "repeat", "parallel", "try", "block", "batch", "wait", "wait_signal", "subflow", "end"]);
 // Container blocks start with their empty step lists, so they get insert points.
 const TEMPLATES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
@@ -110,8 +120,11 @@ function entry(raw: unknown): CatalogEntry | null {
     title: { de: title.de ?? title.en, en: title.en },
     description: bothLanguages(description),
     link: typeof link === "string" ? link : "",
+    source: typeof raw.addon === "string" && raw.addon.trim() !== "" && raw.addon.length <= 64 ? raw.addon.trim() : typeof link === "string" ? link : "",
     schema: isRecord(schema) ? schema : undefined,
     locked: isRecord(raw.locked) ? { de: locked.de ?? locked.en ?? "", en: locked.en ?? locked.de ?? "" } : null,
+    // Only a writing action of a link stores knowledge, whatever else it says.
+    knowledge: origin === "link" && kind === "action" && raw.effect === "write" && Array.isArray(raw.tags) && raw.tags.includes(KNOWLEDGE_TAG),
   };
 }
 
@@ -140,16 +153,26 @@ function defaults(entry: CatalogEntry): Readonly<Record<string, unknown>> {
 
 function groupOf(entry: CatalogEntry): Group {
   const name = entry.type.split("@")[0] ?? "";
-  if (entry.kind === "trigger") {
-    return "triggers";
+  // "Wissen ablegen": the actions of linked systems that store knowledge.
+  if (entry.knowledge === true) {
+    return "knowledge";
   }
+  // A connected source shows its triggers and actions together.
   if (entry.origin !== "builtin") {
     return "connections";
+  }
+  if (entry.kind === "trigger") {
+    return "triggers";
   }
   if (DECISIONS.has(name)) {
     return "decisions";
   }
   return CONTROL.has(name) || entry.group === "control" ? "control" : "data";
+}
+
+/** An app of the suite through its add-on link, or a built-in block of the platform. */
+function onPlatform(entry: CatalogEntry): boolean {
+  return entry.origin === "link" || (entry.origin === "builtin" && PLATFORM.has(entry.type.split("@")[0] ?? ""));
 }
 
 /** The blocks the person may insert, and the locked ones counted per reason. */
@@ -171,10 +194,12 @@ export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { b
       group: groupOf(e),
       ...(description === undefined ? {} : { description }),
       ...(e.link === "" ? {} : { link: e.link }),
+      ...(e.source === "" ? {} : { source: e.source }),
       ...(e.schema === undefined ? {} : { schema: e.schema }),
       ...(e.settings === "step" ? { settings: "step" as const } : {}),
       ...(e.output === undefined ? {} : { output: e.output }),
       ...(template === undefined ? {} : { template }),
+      ...(onPlatform(e) ? { platform: true as const } : {}),
     });
   }
   return { blocks, hidden: [...hidden].map(([reason, count]) => ({ count, reason })) };
@@ -193,8 +218,20 @@ export function searchBlocks(blocks: readonly BlockChoice[], query: string): Blo
   });
 }
 
-export function groupBlocks(blocks: readonly BlockChoice[]): { group: Group; blocks: BlockChoice[] }[] {
-  return GROUPS.map((group) => ({ group, blocks: blocks.filter((b) => (b.group ?? "data") === group) })).filter(
-    (g) => g.blocks.length > 0,
-  );
+export function groupBlocks(blocks: readonly BlockChoice[]): { group: Group; source?: string; blocks: BlockChoice[] }[] {
+  const out: { group: Group; source?: string; blocks: BlockChoice[] }[] = [];
+  for (const group of GROUPS) {
+    const found = blocks.filter((b) => (b.group ?? "data") === group);
+    if (group !== "connections") {
+      out.push({ group, blocks: found });
+      continue;
+    }
+    // One section per connected source, named after it; its triggers first.
+    const sources = [...new Set(found.map((b) => b.source ?? b.link ?? ""))].sort((a, b) => a.localeCompare(b));
+    for (const source of sources) {
+      const own = found.filter((b) => (b.source ?? b.link ?? "") === source).sort((a, b) => Number(b.kind === "trigger") - Number(a.kind === "trigger"));
+      out.push(source === "" ? { group, blocks: own } : { group, source, blocks: own });
+    }
+  }
+  return out.filter((g) => g.blocks.length > 0);
 }

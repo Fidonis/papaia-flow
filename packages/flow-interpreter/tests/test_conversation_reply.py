@@ -95,3 +95,11 @@ def test_a_failed_reply_does_not_change_the_outcome(interp: Interpreter) -> None
     r.done({"number": "B-17"})
     assert r.fail().id == conversation.REPLY_STEP
     assert r.end().outcome == "succeeded"
+
+
+def test_a_conversation_in_papaia_work_gets_its_reply_there(interp: Interpreter) -> None:
+    """ADR 0193: the reply goes back to where the conversation took place."""
+    event = {**FROM_CHAT, "conversation_origin": "work"}
+    r = Replay(interp, definition(STEPS, REPLY), event)
+    r.done({"number": "B-18"})
+    assert r.done({"notification": 2}).config["channel"] == conversation.WORK_REPLY_CHANNEL

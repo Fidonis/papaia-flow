@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import inspect
 import json
 import logging
 import stat
@@ -257,6 +258,16 @@ def test_provider_host_redeems_for_every_provider_whose_contract_declares_secret
         provider_host.app_for(name, env)
     assert handed["soap"]["redeem"] is not None
     assert handed["mail"]["redeem"] is not None
+    # mqtt runs as a stream provider; its listener for publish is app_for's
+    # too, so a connection with credentials can be redeemed.
+    monkeypatch.setitem(provider_host.LISTENERS, "mqtt", lambda **kw: handed.setdefault("mqtt", kw))
+    provider_host.app_for("mqtt", env)
+    assert handed["mqtt"]["redeem"] is not None
+    # The stream path builds that listener through app_for, not bare: a bare
+    # create_app() refused every publish with credentials (secret_unredeemable).
+    stream = inspect.getsource(provider_host.run_stream)
+    assert "mqtt.create_app(" not in stream
+    assert "action_listener(env, app_for(name, env))" in stream
     with caplog.at_level(logging.WARNING):
         assert provider_host.redeemer("http", {}) is None
     assert "http declares secrets but has no FLOW_INGRESS_URL" in caplog.text
@@ -330,6 +341,8 @@ def test_worker_stand_ins() -> None:
 
     assert standin_executors("") == {}
     both = standin_executors("llm, notify")
+    # A round of a model with tools is answered by the same stand-in.
+    assert set(both) == {"llm", "llm.tools", "notify"}
     llm = asyncio.run(call(both["llm"], {"model": "m"}))
     assert (llm.outcome, llm.output["text"], llm.output["model"]) == (
         Outcome.OK,

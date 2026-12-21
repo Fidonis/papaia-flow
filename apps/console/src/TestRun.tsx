@@ -75,7 +75,7 @@ function Refused({ lang, refusal, workflow }: { readonly lang: Language; readonl
 
 const MAX_SHOWN = 2000;
 
-function shown(value: unknown): string {
+export function shown(value: unknown): string {
   if (value === null || value === undefined) {
     return "–";
   }
@@ -93,8 +93,11 @@ const READ_FAILURES: Readonly<Record<string, TextKey>> = {
   "FLOW-TRIAL-WRITE-REFUSED": "trial.writeRefused",
 };
 
-function failure(lang: Language, step: TrialStep): string {
+export function failure(lang: Language, step: TrialStep): string {
   const what = text(lang, "problem.failed", { step: step.step });
+  if (typeof step.problemMessage === "string" && step.problemMessage !== "") {
+    return text(lang, "run.stoppedWith", { message: step.problemMessage.slice(0, 1000) });
+  }
   if (step.problemClass === "expression") {
     return `${what} ${text(lang, "trial.expression")}`;
   }

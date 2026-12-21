@@ -23,12 +23,17 @@ export interface BlockChoice {
   readonly group?: string;
   /** Name of the add-on link the block comes from, searched but not shown. */
   readonly link?: string;
+  /** The name of the connected source the block comes from, for the palette. */
+  readonly source?: string;
   /** JSON Schema of the block's settings (`input` of a step, `config` of a trigger). */
   readonly schema?: Readonly<Record<string, unknown>>;
   /** "step": the settings are fields of the step itself (a built-in block). */
   readonly settings?: "step";
   /** Schema of the data a trigger brings, for the value picker. */
   readonly output?: Readonly<Record<string, unknown>>;
+  /** The block works with the papaia platform: an app of the suite through
+      its add-on link, or the platform's language models and tools. */
+  readonly platform?: true;
 }
 
 /** A place between two steps, at the start or at the end of a step list. */

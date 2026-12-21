@@ -103,6 +103,7 @@ def test_entry_names_the_columns_of_the_library() -> None:
         "last_run": None,
         "owner": "P-anna",
         "folder": "/finance/in",
+        "tags": [],
     }
 
 
@@ -509,3 +510,17 @@ def test_a_share_never_saves_a_draft_into_another_folder(dsn: str) -> None:  # n
             assert folders == ["a", "a"]
 
     run(body())
+
+
+def test_the_labels_of_a_workflow_are_its_tags_and_filter_the_library() -> None:
+    """Tags (#63): a label without a value is a tag, one with a value names both."""
+    dep = {"workflow": "invoice-check", "folder": "finance/in"}
+    data = {"metadata": {"labels": {"Finanzen": "", "team": "Einkauf", "eilig": "true"}}}
+    item = library.entry(dep, data, status="active", owner="P-anna", last_run=None)
+    assert item["tags"] == ["eilig", "Finanzen", "team: Einkauf"]
+    assert library.matches(item, library.parse_query({"tag": "finanzen"}))
+    assert library.matches(item, library.parse_query({"tag": "team: einkauf"}))
+    assert not library.matches(item, library.parse_query({"tag": "team"}))
+    assert not library.matches(_item(), library.parse_query({"tag": "finanzen"}))
+    with pytest.raises(LibraryError):
+        library.parse_query({"tag": "x" * 101})

@@ -67,6 +67,8 @@ export interface Run {
   readonly payloadView: PayloadView;
   readonly input: unknown;
   readonly output: unknown;
+  /** The notes of the run (ADR 0187) as the payload view shows them; empty without. */
+  readonly notes: Readonly<Record<string, string>>;
   readonly traceId: string | null;
   readonly steps: readonly RunStep[];
   readonly problem: (Problem & { readonly step: string }) | null;
@@ -275,6 +277,24 @@ function version(body: Fields): string | null {
 }
 
 /** The run view's reading of an answer of `GET /api/v1/runs/{run_id}`, or null. */
+const NOTE_NAME = /^[a-z][a-z0-9_-]{0,62}$/;
+const NOTES_MAX = 10;
+const NOTE_LENGTH = 200;
+
+/** The notes of a run that are text; a redacted note shows no text and is left out. */
+function notesOf(value: unknown): Readonly<Record<string, string>> {
+  if (!isFields(value)) {
+    return {};
+  }
+  const out: Record<string, string> = {};
+  for (const [name, note] of Object.entries(value).slice(0, NOTES_MAX)) {
+    if (NOTE_NAME.test(name) && typeof note === "string") {
+      out[name] = note.slice(0, NOTE_LENGTH);
+    }
+  }
+  return out;
+}
+
 export function parseRun(body: unknown): Run | null {
   if (!isFields(body)) {
     return null;
@@ -312,6 +332,7 @@ export function parseRun(body: unknown): Run | null {
     payloadView,
     input: body.input ?? null,
     output: body.output ?? null,
+    notes: notesOf(body.notes),
     traceId: trace?.[1] ?? null,
     steps: steps as RunStep[],
     problem: failedProblem && failedStep ? { ...failedProblem, step: failedStep } : null,
@@ -397,6 +418,31 @@ export function parseTree(value: unknown): RunTree | null {
     }
     throw error;
   }
+}
+
+/** The title of each trigger and step of the run tree by its id; the id where it names none. */
+export function stepTitles(tree: RunTree): Map<string, string> {
+  const out = new Map<string, string>();
+  const visit = (nodes: readonly TreeNode[]): void => {
+    for (const node of nodes) {
+      out.set(node.id, node.title ?? node.id);
+      for (const value of Object.values(node)) {
+        if (!Array.isArray(value)) {
+          continue;
+        }
+        for (const item of value as unknown[]) {
+          if (item !== null && typeof item === "object" && "id" in item) {
+            visit([item as TreeNode]);
+          } else if (item !== null && typeof item === "object" && "steps" in item) {
+            visit((item as { steps: TreeNode[] }).steps);
+          }
+        }
+      }
+    }
+  };
+  visit(tree.triggers);
+  visit(tree.steps);
+  return out;
 }
 
 /** The run tree as a definition, for the computed layout of the editor's canvas. */
@@ -532,13 +578,30 @@ export interface RunFilter {
   /** First and last day of the start (yyyy-mm-dd) in the browser's time zone. */
   readonly from: string;
   readonly to: string;
+  /** A note as `<name>:<start of its text>` (ADR 0187); empty for none. */
+  readonly note: string;
 }
 
-export const NO_FILTER: RunFilter = { state: "", workflow: "", from: "", to: "" };
+export const NO_FILTER: RunFilter = { state: "", workflow: "", from: "", to: "", note: "" };
+// A note search: the name of a note, a colon and the start of its text.
+const NOTE_SEARCH = /^[a-z][a-z0-9_-]{0,62}:\s*\S.{0,199}$/;
 
 /** A run of the run list. */
 export interface ListedRun extends RunEntry {
   readonly identity: Identity | null;
+  /** When the run ended; null while it goes on. */
+  readonly finishedAt: string | null;
+  /** The id of the step a waiting or held run stands at. */
+  readonly atStep: string | null;
+}
+
+/** Seconds from the start to the end of a listed run; null while it goes on. */
+export function listedSeconds(run: ListedRun): number | null {
+  if (run.startedAt === null || run.finishedAt === null) {
+    return null;
+  }
+  const seconds = (Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 1000;
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 export type RunListAnswer =
@@ -552,10 +615,10 @@ export const RUN_PAGE = 25;
 // A workflow name as the definition schema has it.
 const WORKFLOW = /^[a-z][a-z0-9-]{0,62}$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const FILTER_NAMES = ["state", "workflow", "from", "to"] as const;
+const FILTER_NAMES = ["state", "workflow", "from", "to", "note"] as const;
 
 /** The date of a day field in the browser's time zone, or null for no real day. */
-function day(value: string, end: boolean): Date | null {
+export function day(value: string, end: boolean): Date | null {
   const parts = DAY.exec(value);
   if (parts === null) {
     return null;
@@ -591,6 +654,7 @@ export function parseRunFilter(search: string): { readonly filter: RunFilter; re
     workflow: keep("workflow", (v) => WORKFLOW.test(v)),
     from: keep("from", (v) => day(v, false) !== null),
     to: keep("to", (v) => day(v, true) !== null),
+    note: keep("note", (v) => NOTE_SEARCH.test(v)),
   };
   if (reversed(filter)) {
     return { filter: { ...filter, from: "", to: "" }, invalid: true };
@@ -627,6 +691,9 @@ export function runListAddress(filter: RunFilter, before: number | null): string
   if (until !== null) {
     params.set("until", until.toISOString());
   }
+  if (filter.note !== "") {
+    params.set("note", filter.note);
+  }
   params.set("limit", String(RUN_PAGE));
   if (before !== null) {
     params.set("before", String(before));
@@ -636,7 +703,10 @@ export function runListAddress(filter: RunFilter, before: number | null): string
 
 function listed(value: unknown): ListedRun | null {
   const run = entry(value);
-  return run === null ? null : { ...run, identity: isFields(value) ? identity(value.identity) : null };
+  if (run === null || !isFields(value)) {
+    return null;
+  }
+  return { ...run, identity: identity(value.identity), finishedAt: text(value.finished_at), atStep: text(value.at_step) };
 }
 
 /**

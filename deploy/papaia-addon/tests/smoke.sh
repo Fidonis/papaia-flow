@@ -122,8 +122,8 @@ import yaml
 
 networks = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))["networks"]
 free = [n for n, spec in networks.items() if not (spec or {}).get("ipam")]
-assert free and len(free) <= 20, free  # .30 to .49; the bundle uses .21 to .24, .50 and .60
-for i, name in enumerate(free, 30):
+assert free and len(free) <= 30, free  # .70 to .99, above every fixed subnet of the stack
+for i, name in enumerate(free, 70):
     print(f"  {name}:\n    ipam: {{config: [{{subnet: {sys.argv[2]}.{i}.0/24}}]}}")
 PY
 }

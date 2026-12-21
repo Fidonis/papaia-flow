@@ -404,6 +404,12 @@ HEALTHY = {
         ("flow-poller", ""),
         ("provider-files", ""),
         ("provider-schedule", ""),
+        ("provider-mail", ""),
+        ("provider-docs", ""),
+        ("provider-http", ""),
+        ("provider-soap", ""),
+        ("provider-sql", ""),
+        ("provider-webhook", ""),
         ("flow-egress", ""),
         ("flow-edge", "healthy"),
     )

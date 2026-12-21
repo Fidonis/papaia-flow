@@ -1318,13 +1318,14 @@ def test_the_package_check_covers_both_platforms_and_runs_in_ci() -> None:
 
 # --- postgres re-pin, countersignature at the release, upstream check (FLOW-121)
 
-# postgres:18.7-trixie as its tag names it since the rebuild of 2026-12-16,
-# which fixes zstd, OpenSSL and glibc (the tag 18.7 names the same index).
-POSTGRES = (
-    "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
-)
+# postgres:18.7 as its tag names it now (resolved 2026-12-20): upstream
+# rebuilt the tag on 2026-12-19 with the zstd and OpenSSL fixes of Debian and
+# rebuilt its linux/arm/v5, linux/arm/v7, linux/ppc64le and linux/s390x
+# images again later that day; linux/amd64 and linux/arm64 are unchanged.
+# Only the Go standard library of gosu still waits for a fix.
+POSTGRES = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
 # The earlier digest, split so that this file does not name it either.
-STALE_POSTGRES = "c69930" + "3802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b"
+STALE_POSTGRES = "d1c808" + "ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
 POSTGRES_FILES = (
     "deploy/papaia-addon/docker-compose.yml",
     "deploy/papaia-addon/.env.example",
@@ -1332,53 +1333,63 @@ POSTGRES_FILES = (
     "editions/standalone/.env.example",
 )
 # Critical and high findings with a fixed version that the scan of POSTGRES
-# reported on both platforms (2026-12-16): the Go standard library of gosu and
-# shadow in Debian. No rebuilt upstream image carries their fix.
-POSTGRES_FIXABLE = frozenset(
-    {
-        ("CVE-2026-150246", "login.defs"),
-        ("CVE-2026-150246", "passwd"),
-        *(
-            (vid, "stdlib")
-            for vid in (
-                "CVE-2025-61726",
-                "CVE-2025-61729",
-                "CVE-2025-68121",
-                "CVE-2026-111943",
-                "CVE-2026-25679",
-                "CVE-2026-27145",
-                "CVE-2026-32280",
-                "CVE-2026-32281",
-                "CVE-2026-32283",
-                "CVE-2026-33811",
-                "CVE-2026-33814",
-                "CVE-2026-33818",
-                "CVE-2026-39820",
-                "CVE-2026-39821",
-                "CVE-2026-39822",
-                "CVE-2026-39836",
-                "CVE-2026-42499",
-                "CVE-2026-42504",
-                "CVE-2026-56853",
-                "CVE-2026-56858",
-                "CVE-2026-56859",
-                "CVE-2026-56860",
-                "CVE-2026-56862",
-                "CVE-2026-78667",
-                "CVE-2026-78669",
-                "CVE-2026-97031",
-                "CVE-2026-97044",
-                "CVE-2026-97047",
-                "CVE-2026-97048",
-                "CVE-2026-97049",
-                "CVE-2026-97053",
-            )
-        ),
-    }
+# reported on both platforms (scan of 2026-12-19): the Go standard library of
+# gosu only; the rebuild of that day fixed zstd and OpenSSL. No rebuilt
+# upstream image carries the fix of gosu.
+POSTGRES_MOVED = frozenset(
+    (vid, "stdlib")
+    for vid in (
+        "CVE-2025-61726",
+        "CVE-2025-61729",
+        "CVE-2025-68121",
+        "CVE-2026-111943",
+        "CVE-2026-25679",
+        "CVE-2026-27145",
+        "CVE-2026-32280",
+        "CVE-2026-32281",
+        "CVE-2026-32283",
+        "CVE-2026-33811",
+        "CVE-2026-33814",
+        "CVE-2026-33818",
+        "CVE-2026-39820",
+        "CVE-2026-39821",
+        "CVE-2026-39822",
+        "CVE-2026-39836",
+        "CVE-2026-42499",
+        "CVE-2026-42504",
+        "CVE-2026-56853",
+        "CVE-2026-56858",
+        "CVE-2026-56859",
+        "CVE-2026-56860",
+        "CVE-2026-56862",
+        "CVE-2026-78667",
+        "CVE-2026-78669",
+        "CVE-2026-97031",
+    )
 )
-# The term of all entries: one submission of 2026-12-16.
-SUBMITTED = datetime.date(2026, 12, 16)
-SUBMISSION_ENDS = datetime.date(2026, 12, 30)
+# Findings of gosu first reported by the scan of 2026-12-19: a new submission.
+POSTGRES_NEW = frozenset(
+    (vid, "stdlib")
+    for vid in (
+        "CVE-2026-97044",
+        "CVE-2026-97047",
+        "CVE-2026-97048",
+        "CVE-2026-97049",
+        "CVE-2026-97053",
+    )
+)
+POSTGRES_FIXABLE = POSTGRES_MOVED | POSTGRES_NEW
+# The moved entries run the term of their renewal of 2026-12-20 (a re-pin
+# never extends a term), countersigned on 2026-12-20.
+POSTGRES_ADDED = datetime.date(2026, 12, 20)
+POSTGRES_EXPIRES = datetime.date(2027, 1, 3)
+POSTGRES_COUNTERSIGNATURE = "signed 2026-12-20"
+# The new submission of 2026-12-19 keeps its term, countersigned on 2026-12-20.
+POSTGRES_NEW_ADDED = datetime.date(2026, 12, 19)
+POSTGRES_NEW_EXPIRES = datetime.date(2027, 1, 2)
+POSTGRES_NEW_COUNTERSIGNATURE = "signed 2026-12-20"
+# Packages of the earlier digest that the rebuild of 2026-12-19 fixed.
+FIXED_PACKAGES = frozenset({"libssl3t64", "openssl", "openssl-provider-legacy", "libzstd1", "zstd"})
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
 
@@ -1407,20 +1418,29 @@ def test_both_deliveries_pin_the_rebuilt_postgres_digest() -> None:
     assert found.stdout == ""
 
 
+def _postgres_entries() -> list[dict[str, Any]]:
+    return [e for e in _tree_entries() if str(e.get("image", "")).startswith("postgres:")]
+
+
 def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
-    entries = [e for e in _tree_entries() if str(e.get("image", "")).startswith("postgres:")]
+    entries = _postgres_entries()
     assert {e["image"] for e in entries} == {POSTGRES}
     assert {(e["id"], e["package"]) for e in entries} == POSTGRES_FIXABLE
     assert len(entries) == len(POSTGRES_FIXABLE)
+    for entry in entries:
+        where = (entry["id"], entry["package"])
+        if where in POSTGRES_MOVED:
+            assert ri._as_date(entry["added"]) == POSTGRES_ADDED, where  # noqa: SLF001
+            assert ri._as_date(entry["expires"]) == POSTGRES_EXPIRES, where  # noqa: SLF001
+            assert entry["countersignature"] == POSTGRES_COUNTERSIGNATURE, where
+        else:
+            assert ri._as_date(entry["added"]) == POSTGRES_NEW_ADDED, where  # noqa: SLF001
+            assert ri._as_date(entry["expires"]) == POSTGRES_NEW_EXPIRES, where  # noqa: SLF001
+            assert entry["countersignature"] == POSTGRES_NEW_COUNTERSIGNATURE, where
 
 
-def test_all_entries_hold_the_submission_of_2026_12_16() -> None:
-    for entry in _tree_entries():
-        where = (entry["id"], entry["image"], entry["package"])
-        assert ri._as_date(entry["added"]) == SUBMITTED, where  # noqa: SLF001
-        assert ri._as_date(entry["expires"]) == SUBMISSION_ENDS, where  # noqa: SLF001
-        signature = str(entry["countersignature"])
-        assert signature == "pending" or signature.startswith("signed "), where
+def test_the_rebuilt_postgres_needs_no_entry_for_zstd_or_openssl() -> None:
+    assert not [e for e in _postgres_entries() if e["package"] in FIXED_PACKAGES]
 
 
 def test_every_statement_names_tag_digest_date_and_platforms() -> None:
@@ -1901,9 +1921,13 @@ def test_the_edition_entries_of_the_tree_name_the_standalone_compose() -> None:
         for entry in _tree_entries()
         if entry.get("compose") == EDITION
     }
-    # The edge runs nginx alpine-slim, which waits for a build with the fixed
-    # BusyBox; the identity provider has no finding with a fix.
-    assert owned == {("CVE-2026-140044", "nginx")}
+    # Keycloak 26.8.3 has no finding with a fix; the edge runs nginx
+    # alpine-slim, whose busybox findings wait for an upstream build with the fix.
+    assert owned == {
+        ("CVE-2026-124747", "nginx"),
+        ("CVE-2026-140044", "nginx"),
+        ("CVE-2026-38754", "nginx"),
+    }
     others = [entry for entry in _tree_entries() if entry.get("compose") != EDITION]
     assert all("compose" not in entry for entry in others)
 

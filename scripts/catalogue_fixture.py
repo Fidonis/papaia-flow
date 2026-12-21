@@ -324,7 +324,13 @@ def entries() -> list[dict[str, Any]]:
     providers = [
         {"name": m["metadata"]["name"], "state": "accepted", "manifest": m} for m in SHIPPED
     ] + [
-        {"name": name, "state": "accepted", "manifest": link.manifest_of(name, "1.0.0", decl)}
+        # Each add-on with its bridge deployed: its actions are offered.
+        {
+            "name": name,
+            "state": "accepted",
+            "manifest": link.manifest_of(name, "1.0.0", decl),
+            "endpoint": f"https://{name}-bridge:8443",
+        }
         for name, decl in LINKS.items()
     ]
     rows = [

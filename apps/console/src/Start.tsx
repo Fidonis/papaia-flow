@@ -4,19 +4,22 @@
 // without the right of an author gets no offer of a new workflow but the
 // tasks and the workflows they may start. Every draft is stored by flow-api,
 // which checks the answers, the folder and the service account again.
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
+import { OverallFigures, readOverallFigures, type Figures } from "./Figures";
 import { readForms, type FormEntry } from "./Forms";
 import { getJson } from "./api";
 import { text, type TextKey } from "./i18n";
+import { formatWhen } from "./labels";
 import { Alert, ButtonLink, Card, Empty, Icon, List, ListRow, Lead, Loading, Message, Section } from "./kit";
 import { readProblemRuns, type RunEntry } from "./runs";
 import { runStateText, StateBadge } from "./runState";
 import type { CatalogEntry } from "./editor/catalog";
 import { fieldsOf, type Field as SettingField } from "./editor/form";
-import { createDraft, eventTriggers, templates, usableAccounts, type Loaded, type Template } from "./startApi";
-import { readTasks, TaskRows, type TaskList } from "./Tasks";
+import { Confirm } from "./Confirm";
+import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type Template } from "./startApi";
+import { byDue, readTasks, TaskRows, type TaskList } from "./Tasks";
 
 export const AUTHOR_ROLES = ["flow-author", "flow-deployer", "flow-admin"];
 const DISMISSED = "flow.welcome.dismissed";
@@ -64,9 +67,13 @@ export interface OverviewProps {
   readonly search?: string;
   readonly storage?: Storage | null;
   readonly fetcher?: Fetch;
+  /** The figures of the person's workflows together; flow-api's by default. */
+  readonly figures?: () => Promise<Figures | null>;
 }
 
-export function Overview({ lang, name, roles, search = "", storage = browserStorage(), fetcher }: OverviewProps) {
+export function Overview({ lang, name, roles, search = "", storage = browserStorage(), fetcher, figures }: OverviewProps) {
+  // One reader for the life of the page, so the figures are read once.
+  const [readFigures] = useState(() => figures ?? (() => readOverallFigures(fetcher)));
   const again = new URLSearchParams(search).get("welcome") === "1";
   const [hidden, setHidden] = useState(() => !again && dismissed(storage));
   const author = isAuthor(roles);
@@ -102,10 +109,32 @@ export function Overview({ lang, name, roles, search = "", storage = browserStor
           </div>
         </section>
       )}
+      {author && <OverallFigures lang={lang} read={readFigures} />}
       <OpenTasks lang={lang} fetcher={fetcher} />
       <ProblemRuns lang={lang} fetcher={fetcher} />
       {!author && <Startable lang={lang} fetcher={fetcher} />}
+      <Terms lang={lang} />
     </div>
+  );
+}
+
+const TERMS = ["workflow", "run", "trigger", "step", "approval", "version", "task"] as const;
+
+/** The words of Flow in one sentence each, at the end of the overview for
+ * everyone (#66 study). A section of its own, not a disclosure: the kit's
+ * design check does not finish on the overview with a details element there. */
+export function Terms({ lang }: { readonly lang: Language }) {
+  return (
+    <Section title={text(lang, "terms.title")} id="terms-heading">
+      <dl className={classes.dl}>
+        {TERMS.map((term) => (
+          <Fragment key={term}>
+            <dt>{text(lang, `terms.${term}` as TextKey)}</dt>
+            <dd>{text(lang, `terms.${term}.means` as TextKey)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </Section>
   );
 }
 
@@ -134,7 +163,7 @@ function OpenTasks({ lang, fetcher }: { readonly lang: Language; readonly fetche
       ) : list.tasks.length === 0 ? (
         <Empty text={text(lang, "tasks.empty")} symbol="check" />
       ) : (
-        <TaskRows lang={lang} tasks={list.tasks.slice(0, OVERVIEW_TASKS)} />
+        <TaskRows lang={lang} tasks={byDue(list.tasks).slice(0, OVERVIEW_TASKS)} />
       )}
     </Section>
   );
@@ -175,7 +204,7 @@ function ProblemRuns({ lang, fetcher }: { readonly lang: Language; readonly fetc
                 <>
                   <StateBadge state={r.state} label={runStateText(lang, r.state)} />
                   {r.startedAt !== null && " · "}
-                  {r.startedAt !== null && new Date(r.startedAt).toLocaleString(lang)}
+                  {r.startedAt !== null && formatWhen(lang, r.startedAt)}
                 </>
               }
             />
@@ -667,7 +696,38 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
 
 // -- template gallery ----------------------------------------------------------------
 
-export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
+// An address in the contact of the installation, for a prepared mail.
+const MAIL_IN = /[^\s@<>()",;]{1,64}@[^\s@<>()",;]{1,190}\.[A-Za-z]{2,24}/;
+
+/** Who may unlock a template and how to ask them (#66 study, 10 of 100):
+ * the contact of the installation, with a prepared mail when it holds an
+ * address; without a contact, the administration of Flow. */
+export function AskToUnlock({ lang, title, reason, contact }: { readonly lang: Language; readonly title: string; readonly reason: string; readonly contact: string | null }) {
+  const mail = contact === null ? null : (MAIL_IN.exec(contact)?.[0] ?? null);
+  const subject = text(lang, "templates.askSubject", { name: title });
+  const body = text(lang, "templates.askBody", { name: title, reason });
+  return (
+    <p>
+      {contact === null ? text(lang, "templates.askAdmin") : text(lang, "templates.askContact", { contact })}
+      {mail !== null && (
+        <>
+          {" "}
+          <a href={`mailto:${mail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>{text(lang, "templates.askMail")}</a>
+        </>
+      )}
+    </p>
+  );
+}
+
+export function TemplatesPage({
+  lang,
+  csrf,
+  fetcher,
+  roles = [],
+  contact = null,
+}: StartPageProps & { readonly roles?: readonly string[]; readonly contact?: string | null }) {
+  // Who sets up connections gets the way there from a template that needs one.
+  const admin = roles.includes("flow-admin");
   const accounts = useAccounts(fetcher);
   const [list, setList] = useState<Loaded<Template[]> | null>(null);
   const [chosen, setChosen] = useState<Template | null>(null);
@@ -675,9 +735,12 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
   const [problem, setProblem] = useState("");
   const [created, setCreated] = useState<string | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const [removing, setRemoving] = useState<Template | null>(null);
+  const [removeFailed, setRemoveFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     void templates(lang, fetcher).then(setList);
-  }, [lang, fetcher]);
+  }, [lang, fetcher, version]);
 
   if (list === null) {
     return <Loading lang={lang} />;
@@ -702,12 +765,14 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
     if (chosen === null) {
       return;
     }
-    const found = placementProblem(place, true);
+    const found = placementProblem(place, chosen.own === null);
     if (found !== null) {
       setProblem(text(lang, found));
       return;
     }
-    const request = { template: chosen.id, name: place.name, folder: place.folder, title: place.title.trim(), service_account: place.account };
+    const where = { name: place.name, folder: place.folder, title: place.title.trim() };
+    // An own template keeps the identity it was released with (ADR 0189).
+    const request = chosen.own === null ? { template: chosen.id, ...where, service_account: place.account } : { own_template: chosen.own, ...where };
     const answer = await createDraft(request, csrf, key, lang, fetcher);
     if (answer.ok) {
       setCreated(answer.workflow);
@@ -715,10 +780,21 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
       setProblem(answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
     }
   };
-  return (
-    <Section title={text(lang, "templates.title")} id="templates-heading">
-      <ul className={classes.tiles}>
-        {list.value.map((t) => (
+  const remove = async () => {
+    if (removing?.own == null) {
+      return;
+    }
+    const done = await removeTemplate(removing.own, csrf, fetcher);
+    setRemoving(null);
+    setRemoveFailed(!done);
+    if (chosen?.id === removing.id) {
+      setChosen(null);
+    }
+    setVersion((v) => v + 1);
+  };
+  const tiles = (shown: readonly Template[]) => (
+    <ul className={classes.tiles}>
+      {shown.map((t) => (
           <li key={t.id} className={classes.tile} data-pk-state={t.locked === null ? "open" : "no_access"}>
             <span className={classes.tileSymbol}>
               <Icon name="flow" />
@@ -730,6 +806,13 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
                   <Icon name="lock" /> {text(lang, "templates.locked")}
                 </p>{" "}
                 <p className={classes.tileContact}>{t.locked}</p>
+                {admin ? (
+                  <p>
+                    <a href="/admin/connections">{text(lang, "templates.toConnections")}</a>
+                  </p>
+                ) : (
+                  <AskToUnlock lang={lang} title={t.title} reason={t.locked} contact={contact} />
+                )}
               </>
             ) : (
               <>
@@ -741,13 +824,40 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
                 </p>
               </>
             )}
+            {t.removable && (
+              <p>
+                <button type="button" className={classes.btn} data-pk-variant="ghost" aria-label={text(lang, "templates.removeNamed", { name: t.title })} onClick={() => setRemoving(t)}>
+                  {text(lang, "templates.remove")}
+                </button>
+              </p>
+            )}
           </li>
         ))}
       </ul>
+  );
+  const shipped = list.value.filter((t) => t.own === null);
+  const own = list.value.filter((t) => t.own !== null);
+  return (
+    <>
+    <Section title={text(lang, "templates.title")} id="templates-heading">
+      {tiles(shipped)}
+    </Section>
+    <Section title={text(lang, "templates.own")} id="templates-own">
+      {own.length === 0 ? <p>{text(lang, "templates.ownNone")}</p> : tiles(own)}
+      {removeFailed && (
+        <Alert tone="error">
+          <Message>{text(lang, "templates.removeFailed")}</Message>
+        </Alert>
+      )}
+      {removing !== null && (
+        <Confirm lang={lang} action="template.remove" title={text(lang, "templates.removeTitle", { name: removing.title })} confirm={text(lang, "templates.remove")} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
+          <p>{text(lang, "templates.removeText")}</p>
+        </Confirm>
+      )}
       {chosen !== null && (
         <Card title={text(lang, "templates.from", { name: chosen.title })} id="templates-chosen">
           <PlacementFields lang={lang} value={place} onChange={setPlace} />
-          <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />
+          {chosen.own === null && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
           {problem !== "" && (
             <Alert tone="error">
               <Message>{problem}</Message>
@@ -761,5 +871,6 @@ export function TemplatesPage({ lang, csrf, fetcher }: StartPageProps) {
         </Card>
       )}
     </Section>
+    </>
   );
 }

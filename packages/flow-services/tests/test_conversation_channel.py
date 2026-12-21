@@ -203,3 +203,13 @@ def test_the_conversation_channel_names_a_channel() -> None:
     for bad in ("tasklist", "Assist", "a b", conversation.REPLY_CHANNEL):
         with pytest.raises(ValueError, match="CONVERSATION_CHANNEL"):
             wiring.conversation_channel({"FLOW_NOTIFY_CONVERSATION_CHANNEL": bad})
+
+
+def test_the_channel_of_papaia_work_names_a_channel() -> None:
+    """ADR 0193."""
+    env = {"FLOW_NOTIFY_WORK_CHANNEL": "work"}
+    assert wiring.conversation_channel(env, "FLOW_NOTIFY_WORK_CHANNEL") == "work"
+    with pytest.raises(ValueError, match="FLOW_NOTIFY_WORK_CHANNEL"):
+        wiring.conversation_channel(
+            {"FLOW_NOTIFY_WORK_CHANNEL": "tasklist"}, "FLOW_NOTIFY_WORK_CHANNEL"
+        )

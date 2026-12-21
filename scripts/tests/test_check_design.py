@@ -37,10 +37,10 @@ def _report(*findings: tuple[str, str], a11y_ok: bool = True) -> dict[str, Any]:
 
 
 ENTRY = """\
-- check: measure
+- check: target-gap
   page: /workflows
   ticket: FLOW-047
-  reason: the library text runs wider than the measure until the rebuild
+  reason: the library sets two targets too close until the rebuild
 """
 
 
@@ -67,8 +67,10 @@ def test_design_known_is_empty_after_the_page_rebuild() -> None:
 
 def test_kit_checks_are_read_from_the_vendored_kit() -> None:
     checks = check_design.kit_checks()
-    assert {"font", "spacing-scale", "target-gap", "primary-action", "measure", "reflow"} <= checks
+    assert {"font", "spacing-scale", "target-gap", "primary-action", "reflow"} <= checks
     assert "accessibility" not in checks
+    # Kit 0.4 dropped it: running text takes the full width of the content area.
+    assert "measure" not in checks
 
 
 def test_design_pages_are_every_page_of_the_page_list() -> None:
@@ -98,7 +100,7 @@ def test_a_page_with_an_unknown_parameter_is_refused(tmp_path: Path) -> None:
 
 def test_parse_reads_an_entry() -> None:
     (entry,) = check_design.parse_known(ENTRY)
-    assert (entry.check, entry.page, entry.ticket) == ("measure", "/workflows", "FLOW-047")
+    assert (entry.check, entry.page, entry.ticket) == ("target-gap", "/workflows", "FLOW-047")
 
 
 def test_parse_accepts_an_empty_list_with_comments() -> None:
@@ -140,7 +142,7 @@ def test_only_tickets_of_this_module_count_as_own() -> None:
 
 def test_listed_findings_pass_and_unlisted_fail() -> None:
     known = check_design.parse_known(ENTRY)
-    result = check_design.evaluate(_report(("/workflows", "measure")), known)
+    result = check_design.evaluate(_report(("/workflows", "target-gap")), known)
     assert result.ok and len(result.listed) == 1
     result = check_design.evaluate(_report(("/workflows", "font")), known)
     assert not result.ok
@@ -156,8 +158,8 @@ def test_a_stale_entry_fails() -> None:
 
 def test_a_placeholder_stands_for_one_path_segment() -> None:
     known = check_design.parse_known(ENTRY.replace("/workflows", "/forms/{name}"))
-    assert check_design.evaluate(_report(("/forms/leave", "measure")), known).ok
-    assert not check_design.evaluate(_report(("/forms/a/b", "measure")), known).ok
+    assert check_design.evaluate(_report(("/forms/leave", "target-gap")), known).ok
+    assert not check_design.evaluate(_report(("/forms/a/b", "target-gap")), known).ok
 
 
 def test_an_accessibility_failure_fails() -> None:
@@ -184,7 +186,7 @@ def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     known = tmp_path / "known.yaml"
     known.write_text(ENTRY, encoding="utf-8")
     report = tmp_path / "report.json"
-    report.write_text(json.dumps(_report(("/workflows", "measure"))), encoding="utf-8")
+    report.write_text(json.dumps(_report(("/workflows", "target-gap"))), encoding="utf-8")
     assert check_design.main(["--report", str(report), "--known", str(known)]) == 0
     report.write_text(json.dumps(_report(("/", "font"))), encoding="utf-8")
     assert check_design.main(["--report", str(report), "--known", str(known)]) == 1

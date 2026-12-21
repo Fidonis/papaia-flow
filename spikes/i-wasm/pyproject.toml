@@ -1,0 +1,13 @@
+# Spike (i): bounds of a WebAssembly sandbox for the code step (ADR 0195).
+# Throw-away code (spikes/README.md).
+[project]
+name = "spike-i-wasm"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["wasmtime>=25"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false

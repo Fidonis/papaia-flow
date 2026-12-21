@@ -52,6 +52,8 @@ def _action(index: int = 0, **changes: Any) -> dict[str, Any]:
         _action(1, path="api/customers"),
         _action(1, path="/api/../admin"),
         _action(1, method="TRACE"),
+        _action(tags=["anything"]),  # a closed list (ADR 0194)
+        _action(tags=["knowledge.store", "knowledge.store"]),
     ],
 )
 def test_strict_schema_refuses(decl: dict[str, Any]) -> None:
@@ -59,6 +61,11 @@ def test_strict_schema_refuses(decl: dict[str, Any]) -> None:
         for key in [k for k, v in part.items() if v is None]:
             del part[key]
     assert link.declaration_errors(decl) != []
+
+
+def test_an_action_may_say_it_stores_knowledge() -> None:
+    """ADR 0194: the tag knowledge.store on an action."""
+    assert link.declaration_errors(_action(tags=["knowledge.store"])) == []
 
 
 def test_plain_format_needs_a_map_and_cloudevents_takes_none() -> None:

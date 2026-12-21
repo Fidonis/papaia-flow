@@ -73,7 +73,14 @@ def test_the_way_inside_is_one_relay_to_one_address(stack: str) -> None:
     for key in ("ports", "volumes", "environment"):
         assert key not in relay, key
     assert _nets(stack, "flow-notice-out") == {SHARED[stack], "flow-notice-out"}
-    assert compose["networks"]["flow-notice-out"]["internal"] is True
+    net = compose["networks"]["flow-notice-out"]
+    assert net["internal"] is True
+    # Isolated and labelled: the one second network of a provider that
+    # flow-doctor accepts (ADR 0199); the relay is the role it allows there.
+    for family in ("ipv4", "ipv6"):
+        assert net["driver_opts"][f"com.docker.network.bridge.gateway_mode_{family}"] == "isolated"
+    assert net["labels"] == {"de.fidonis.flow.network": "notice"}
+    assert relay["labels"]["de.fidonis.flow.role"] == "notice-relay"
     # Only the provider that sends signed events is on the other side.
     assert _members(stack, "flow-notice-out") == {"flow-notice-out", "provider-http"}
     alias = relay["networks"]["flow-notice-out"]["aliases"]
@@ -97,18 +104,29 @@ def test_the_provider_lists_the_internal_targets_the_operator_names(stack: str) 
         assert re.search(rf"^{prefix}_{name}=", ENV_EXAMPLE[stack], re.M), name
 
 
-def test_the_addon_hosts_the_provider_for_the_channel_without_a_way_out() -> None:
+def test_the_addon_provider_reaches_outside_only_through_flow_egress() -> None:
+    """ADR 0199: always on, out through flow-egress; the channel keeps the relay."""
     compose = STACKS["addon"]["compose"]
     services = _services("addon")
     provider = services["provider-http"]
-    assert provider["profiles"] == ["flow-notice"]
+    assert "profiles" not in provider
+    assert services["flow-notice-out"]["profiles"] == ["flow-notice"]
     assert provider["command"] == ["flow-provider-host"]
     assert "ports" not in provider
     assert _nets("addon", "provider-http") == {"flow-p-http", "flow-notice-out"}
-    # No leg of flow-egress and no proxy: outside the installation it reaches nothing.
-    assert _members("addon", "flow-p-http") == {"provider-http", "flow-worker", "flow-ingress"}
-    assert "http" not in STACKS["addon"]["egress"]["providers"]
-    assert "HTTPS_PROXY" not in provider["environment"]
+    assert _members("addon", "flow-p-http") == {
+        "provider-http",
+        "flow-worker",
+        "flow-ingress",
+        "flow-egress",
+        "flow-prometheus",
+    }
+    listen = STACKS["addon"]["egress"]["providers"]["http"]["listen"]
+    egress_at = services["flow-egress"]["networks"]["flow-p-http"]["ipv4_address"]
+    assert listen.endswith(".24.10")
+    assert egress_at.endswith(".24.10")
+    assert provider["environment"]["HTTPS_PROXY"] == f"http://{egress_at}:3128"
+    assert provider["environment"]["NO_PROXY"] == "flow-ingress"
     net = compose["networks"]["flow-p-http"]
     assert net["internal"] is True
     assert net["driver_opts"]["com.docker.network.bridge.gateway_mode_ipv4"] == "isolated"

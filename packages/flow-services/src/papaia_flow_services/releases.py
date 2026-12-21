@@ -14,7 +14,7 @@ reviewer slot, and the chain flags ``selbstfreigabe: true``.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,6 +24,7 @@ from papaia_flow_access.model import CHECK_FOLDER, definition_folder, within
 from papaia_flow_definition.compliance import Codetermination, route
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import ValidatorSettings, validate_text
+from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.approval import (
     Decision,
     Version,
@@ -37,13 +38,14 @@ from papaia_flow_release.approval import (
 )
 from papaia_flow_release.environment import Environment
 from papaia_flow_release.explain import explain
+from papaia_flow_release.lock import pinned_env
 from papaia_flow_release.registry import Registry
 from papaia_flow_release.risk import Assessment, classify
-from papaia_flow_services import governance, service_accounts, workflows
+from papaia_flow_services import evaluation_gate, governance, service_accounts, workflows
 from papaia_flow_services.access_store import AccessStore
 from papaia_flow_services.api_store import Deployments
 from papaia_flow_services.four_eyes import Setting
-from papaia_flow_services.llm_control import LlmControl
+from papaia_flow_services.llm_control import LlmControl, verdicts
 from papaia_flow_services.service_accounts import ServiceAccountRights
 
 _COLUMNS = (
@@ -888,6 +890,7 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
     submitter: str,
     use_rights: frozenset[str] = frozenset(),
     codetermination: Codetermination | None = None,
+    planner: Interpreter | None = None,
 ) -> Prepared:
     """Plan ``text`` and derive risk level (SE-13), author ceiling (SE-14),
     change class against the active deployment (SE-56), the authors in the
@@ -924,6 +927,9 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
             report.behaviour_digest, active.get("lock") or {}, tuple(active["capabilities"])
         )
         diff = workflows.diff(active["definition"], text, registry, environment)
+        if environment.evaluation_gate:
+            known = await verdicts(deployments.pool, meta["name"])
+            await _evaluated(planner, active, text, lock, known)
     authors = set(await deployments.draft_authors(meta["name"]))
     if submitter:
         authors.add(submitter)
@@ -956,6 +962,26 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         "untrusted_origin": untrusted,
     }
     return Prepared(planned, release, assessment, release["change_class"])
+
+
+async def _evaluated(
+    planner: Interpreter | None,
+    active: dict[str, Any],
+    text: str,
+    lock: dict[str, Any],
+    known: Mapping[str, bool],
+) -> None:
+    """ADR 0191: no case of the evaluation got worse than on the active version."""
+    if planner is None:
+        raise ReleaseError("FLOW-REL-EVALUATION-WORSE", "no planner to replay the cases")
+    worse = await evaluation_gate.worse(
+        planner,
+        (str(active["definition"]), pinned_env(active.get("lock")) or {}),
+        (text, pinned_env(lock) or {}),
+        known,
+    )
+    if worse:
+        raise ReleaseError("FLOW-REL-EVALUATION-WORSE", ", ".join(worse[:10]))
 
 
 def gate(text: str, policy: Codetermination) -> None:

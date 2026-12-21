@@ -195,7 +195,7 @@ docker compose --profile flow-links up -d flow-link-in
 flow link secret archive --from-file signing.b64
 ```
 
-In the stack the core provisions the secret (ADR 0185, core 1.13.0): an
+In the stack the core provisions the secret (ADR 0204, core 1.13.0): an
 add-on that declares `events.send` gets the address
 `http://flow-link-in:8446/links/<link>/events` and a secret, and papaia-ctl
 writes every secret of Flow into `FLOW_EVENT_SECRETS` of Flow's bundle,

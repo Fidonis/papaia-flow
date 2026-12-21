@@ -16,7 +16,7 @@ dependencies = [
     "asyncpg>=0.30",
     "cryptography>=51.0.1",
     "httpx>=0.29.0",
-    "papaia-kit==0.1.0",  # audit writer (ADR 0132), catalog reader (ADR 0136), me-v2 suite, shell and macros (ADR 0148)
+    "papaia-kit==0.4.1",  # audit writer (ADR 0132), catalog reader (ADR 0136), me-v2 suite, shell and macros (ADR 0148)
     "papaia-connect-client==0.1.0",  # client of the connection registry (ADR 0158)
     "starlette>=0.47",
     "uvicorn==0.56.0",  # exact: MTLSProtocol subclasses its H11Protocol
@@ -54,7 +54,7 @@ flow = "papaia_flow_services.cli:run"
 [tool.uv.sources]
 # The contract package has no package index yet: its wheel lies under
 # vendor/papaia-kit/<version>/ with its SHA-256 in kit.lock and in uv.lock.
-papaia-kit = { path = "../../vendor/papaia-kit/0.1.0/papaia_kit-0.1.0-py3-none-any.whl" }
+papaia-kit = { path = "../../vendor/papaia-kit/0.4.1/papaia_kit-0.4.1-py3-none-any.whl" }
 # The client modules of the registry, unchanged, as a wheel under
 # vendor/papaia-connect/<version>/ with its SHA-256 in connect.lock.
 papaia-connect-client = { path = "../../vendor/papaia-connect/0.1.0/papaia_connect_client-0.1.0-py3-none-any.whl" }

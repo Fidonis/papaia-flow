@@ -503,6 +503,8 @@ class Notifications:
     # The channel of the assistant: the reply of a run started from a
     # conversation goes there (ADR 0150); empty: to the task list only.
     conversation_channel: str = ""
+    # The channel of papaia-work for replies into its conversations (ADR 0193).
+    work_channel: str = ""
     # The preference of a person from the core (ADR 0153); None outside the
     # stack: Flow's own preferences apply.
     prefs: core_prefs.PrefsReader | None = None
@@ -604,7 +606,12 @@ class Notifications:
         if reply:
             # The reply step of the planner (ADR 0150); no step of a
             # definition can name this channel (step ids have no dot).
-            channel = self.conversation_channel or conversation.REPLY_CHANNEL
+            work = config.get("channel") == conversation.WORK_REPLY_CHANNEL
+            channel = (
+                self.work_channel or conversation.WORK_REPLY_CHANNEL
+                if work
+                else self.conversation_channel or conversation.REPLY_CHANNEL
+            )
         message = Message(
             dedup_key=f"step:{origin_run or call.run_id}:{call.step_id}"[:1200],
             kind="completed" if reply else "step",

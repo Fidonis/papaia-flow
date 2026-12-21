@@ -82,10 +82,14 @@ def decision_read_grants(role: str) -> list[str]:
     """The API role reads the outcomes of approval decisions through
     ``flow_gov.run_decisions`` only (FL-37, ADR 0046); the other writers of
     the chain do not get it."""
-    return [f"GRANT EXECUTE ON FUNCTION {_DECISIONS_FUNCTION} TO {role}"]
+    return [f"GRANT EXECUTE ON FUNCTION {f} TO {role}" for f in _DECISIONS_FUNCTIONS]
 
 
-_DECISIONS_FUNCTION = "flow_gov.run_decisions(bigint, text[], integer)"
+_DECISIONS_FUNCTIONS = (
+    "flow_gov.run_decisions(bigint, text[], integer)",
+    # The same with a period for the audit of an auditor (#66 study).
+    "flow_gov.run_decisions_between(bigint, text[], integer, timestamptz, timestamptz)",
+)
 DECISIONS_MAX = 1000
 
 
@@ -110,16 +114,33 @@ async def run_decisions(
     run_id: int | None,
     actors: Iterable[str] | None,
     limit: int,
+    *,
+    since: dt.datetime | None = None,
+    until: dt.datetime | None = None,
 ) -> list[Decision]:
     """The outcome entries of ``approval.decided`` of one run (all runs with
-    None), of the given persons only (all with None), newest first."""
+    None), of the given persons only (all with None), in the period from
+    ``since`` to ``until`` (both included; open with None), newest first."""
     names = None if actors is None else sorted(set(actors))
-    rows = await con.fetch(
-        "SELECT at, actor, task, run_id, phase, code, via FROM flow_gov.run_decisions($1, $2, $3)",
-        run_id,
-        names,
-        max(1, min(limit, DECISIONS_MAX)),
-    )
+    count = max(1, min(limit, DECISIONS_MAX))
+    if since is None and until is None:
+        rows = await con.fetch(
+            "SELECT at, actor, task, run_id, phase, code, via"
+            " FROM flow_gov.run_decisions($1, $2, $3)",
+            run_id,
+            names,
+            count,
+        )
+    else:
+        rows = await con.fetch(
+            "SELECT at, actor, task, run_id, phase, code, via"
+            " FROM flow_gov.run_decisions_between($1, $2, $3, $4, $5)",
+            run_id,
+            names,
+            count,
+            since,
+            until,
+        )
     return [
         Decision(r["at"], r["actor"], r["task"], r["run_id"], r["phase"], r["code"], r["via"])
         for r in rows

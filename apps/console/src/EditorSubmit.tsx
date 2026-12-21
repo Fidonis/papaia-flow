@@ -108,9 +108,6 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         </div>
       )}
       <div className={classes.formActions}>
-        <a className={classes.btn} data-pk-variant="secondary" href={`/workflows/${workflow}/test`}>
-          {text(lang, "submit.test")}
-        </a>
         <button
           type="button"
           className={classes.btn}

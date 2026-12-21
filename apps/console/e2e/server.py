@@ -470,7 +470,14 @@ class HeldRun:
             else {"status": "succeeded", "attempts": 4, "duration_s": 1.2, "problem": None}
         )
         return [
-            done | {"id": "lesen", "attempts": 1, "duration_s": 0.4, "writes": False},
+            done
+            | {
+                "id": "lesen",
+                "attempts": 1,
+                "duration_s": 0.4,
+                "writes": False,
+                "output": {"betrag": 1234},
+            },
             done | {"id": "sichern", "attempts": 1, "duration_s": None, "writes": False},
             done | {"id": "ablegen", "writes": True, "provider": "archiv", "output": None} | store,
         ]

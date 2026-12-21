@@ -10,7 +10,7 @@ network that reaches flow-api. The relay forwards exactly the routes of
 metrics and no command listener of flow-control are reachable through it.
 ``GET /healthz`` is answered by the relay itself, in the platform kit's form
 ``healthz.v1`` (``{"status": "ok"}``), for the core's ``doctor``, which asks
-it at the address of the catalog entry ``flow.runs`` (ADR 0184).
+it at the address of the catalog entry ``flow.runs`` (ADR 0203).
 
 Before forwarding it refuses what flow-api would refuse anyway, so a module
 learns nothing else: a request without a bearer token that reads as a JWT
@@ -33,7 +33,7 @@ Environment: ``FLOW_RELAY_PORT`` (default 8080), ``FLOW_RELAY_UPSTREAM``
 optional ``FLOW_RELAY_CERT``/``FLOW_RELAY_KEY`` (the server certificate of
 the suite PKI, ADR 0128).
 
-Transport (ADR 0184): the listener speaks what the platform catalog names
+Transport (ADR 0203): the listener speaks what the platform catalog names
 for ``flow.runs``. The core hands the suite PKI to every add-on in every
 profile, but writes the address as ``http`` in ``standard`` and as
 ``https`` under ``kritis`` only. The relay therefore serves plain HTTP in

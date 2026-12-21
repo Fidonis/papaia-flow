@@ -178,7 +178,7 @@ def test_flow_worker_calls_the_model_gateway_in_the_addon(tmp_path: Path) -> Non
     local, evaluate = wiring.language_model(
         {**env, "FLOW_LLM_GATEWAY_KEY_FILE": str(key)}, httpx.AsyncClient()
     )
-    assert set(local) == {"llm"}
+    assert set(local) == {"llm", "llm.tools"}
     assert evaluate is not None
     off = {k: v for k, v in env.items() if k != "FLOW_LLM_GATEWAY_URL"}
     assert wiring.language_model(off, httpx.AsyncClient()) == ({}, None)

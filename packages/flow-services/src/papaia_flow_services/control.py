@@ -648,14 +648,20 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     # it knows whether a model gateway is entered, as flow-api does (FLO-24),
     # and what its identity provider cannot do (FLO-18-A3). With the
     # delegation key a person run may wait (FLO-20, addendum to ADR 0137).
-    environment = wiring.with_delegation(
+    environment = wiring.with_evaluation_gate(
         env,
-        wiring.with_identity_limits(
+        wiring.with_model_tools(
             env,
-            connected_services.environment_for(
-                load_environment(env.get("FLOW_ENVIRONMENT")),
+            wiring.with_delegation(
                 env,
-                stack=platform_audit.stack_mode(env),
+                wiring.with_identity_limits(
+                    env,
+                    connected_services.environment_for(
+                        load_environment(env.get("FLOW_ENVIRONMENT")),
+                        env,
+                        stack=platform_audit.stack_mode(env),
+                    ),
+                ),
             ),
         ),
     )

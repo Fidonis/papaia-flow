@@ -175,3 +175,37 @@ template's `regression.yaml`.
 - The other add-ons in the platform declare no events yet.
 - The CRM of the templates is a declaration in tests only; no add-on ships
   it.
+
+## Amendment (19.12.2026): the templates read the document
+
+The archive add-on as shipped (papaia-addons paperless, `document.added`
+version 1) delivers `document_id` only; its relay forwards nothing else, and
+its payload schema allows no other field. Decision 1 (option a) does not
+hold for that add-on: S2 and S4 would never see a title, a tag or a link, and
+R2 would never see the document type.
+
+1. **The templates follow option b.** S2, S4 and R2 read the document with
+   `paperless_documents/get_document` as the run's service identity
+   (decision 2), right after the trigger. The guided-start template
+   "Tag a new document" did so already.
+2. **Numbers, not names.** The archive gives type, correspondent, owner and
+   tags as numbers. A filter that decision 1 put on the trigger moves into
+   the run: S4 ends `skipped` unless the tag number of the setting
+   `wiki_tag` is on the document, R2 unless its type is the number of
+   `order_type`. Both settings default to 0, which is no number in the
+   archive, so an installation that sets nothing gets no page and no order.
+   R2 sets the tags `review_tag` and `booked_tag` by number, keeping the
+   document's other tags (`update_document` replaces the list), and writes
+   the ERP reference with `add_note`.
+3. **The link is built from a setting.** S2 and S4 build
+   `<archive_url>/documents/<id>/` from the setting `archive_url` and leave
+   the link out while it is empty or has another shape.
+4. **S2 looks the customer up by the title.** The correspondent is a number
+   in the archive; there is no lookup of its name without a loop over all
+   correspondents.
+5. **What a tool returns.** An action `via: tools` answers
+   `{content, structured}`; the fields of the document are read from
+   `steps.read.output.structured`.
+6. **Cost.** Every event costs one read in the archive, also for documents
+   the run then skips, and the archive account of the service identity
+   needs view permission on the documents meant for Flow.

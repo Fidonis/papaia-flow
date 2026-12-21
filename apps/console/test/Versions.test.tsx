@@ -117,14 +117,84 @@ describe("VersionsPage", () => {
   it("compares two versions line by line", async () => {
     const { definition } = shown();
     await screen.findByRole("table");
-    fireEvent.change(screen.getByLabelText("Version links"), { target: { value: "1.0" } });
+    fireEvent.change(screen.getByLabelText("Ältere Version"), { target: { value: "1.0" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Vergleichen" }));
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
     });
     expect(definition).toHaveBeenCalledWith("ra1", "1.0");
     expect(definition).toHaveBeenCalledWith("ra1", "1.4");
     expect(screen.getByLabelText("entfernt").textContent).toContain("wait: 1.0");
     expect(screen.getByLabelText("hinzugefügt").textContent).toContain("wait: 1.4");
+  });
+
+  it("names the steps that changed before the lines (ADR 0190)", async () => {
+    const read = vi.fn(async () => ({ kind: "ok" as const, value: VERSIONS }));
+    const definition = vi.fn(async (_w: string, v: string) => ({ kind: "ok" as const, value: `v: ${v}\n` }));
+    const changes = vi.fn(async () => ({
+      kind: "ok" as const,
+      value: [
+        { step: "pruefen", type: "validate@1", change: "changed" as const, fields: ["rules"], layoutOnly: false },
+        { step: "titel", type: "set@1", change: "changed" as const, fields: ["title"], layoutOnly: true },
+        { step: "mail", type: "notify@1", change: "added" as const, fields: [], layoutOnly: false },
+      ],
+    }));
+    render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} />);
+    await screen.findByRole("table");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
+    });
+    expect(changes).toHaveBeenCalledWith("ra1", "1.3", "1.4");
+    const list = within(screen.getByRole("region", { name: "Geänderte Schritte" }));
+    expect(list.getByText(/rules/).textContent).toContain("geändert");
+    expect(list.getByText(/nur Beschriftung oder Anordnung/)).toBeTruthy();
+    expect(list.getAllByRole("listitem")[2]?.textContent).toBe("mail neu");
+  });
+
+  it("shows the evaluation cases on both versions (ADR 0191)", async () => {
+    const read = vi.fn(async () => ({ kind: "ok" as const, value: VERSIONS }));
+    const definition = vi.fn(async (_w: string, v: string) => ({ kind: "ok" as const, value: `v: ${v}\n` }));
+    const changes = vi.fn(async () => ({ kind: "ok" as const, value: [] }));
+    const evaluate = vi.fn(async () => ({
+      kind: "ok" as const,
+      value: [
+        { name: "kleine Summe", change: "worse" as const, before: true, after: false },
+        { name: "neu", change: "new" as const, before: null, after: true },
+      ],
+    }));
+    render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} evaluate={evaluate} />);
+    await screen.findByRole("table");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
+    });
+    expect(evaluate).toHaveBeenCalledWith("ra1", "1.3", "1.4");
+    const cases = within(screen.getByRole("region", { name: "Bewertungsfälle" }));
+    const rows = cases.getAllByRole("row").map((r) => r.textContent);
+    expect(rows[1]).toBe("kleine Summebestandennicht bestandenschlechter");
+    expect(rows[2]).toBe("neu–bestandenneuer Fall");
+  });
+
+  it("asks for the model judge of the open checks (ADR 0191)", async () => {
+    const read = vi.fn(async () => ({ kind: "ok" as const, value: VERSIONS }));
+    const definition = vi.fn(async (_w: string, v: string) => ({ kind: "ok" as const, value: `v: ${v}\n` }));
+    const changes = vi.fn(async () => ({ kind: "ok" as const, value: [] }));
+    const evaluate = vi.fn(async () => ({
+      kind: "ok" as const,
+      value: [{ name: "höflich", change: "same" as const, before: true, after: true, pending: 2 }],
+    }));
+    const judge = vi.fn(async () => ({ kind: "ok" as const, value: "queued" as const }));
+    render(<VersionsPage lang="de" csrf="c" workflow="ra1" read={read} definition={definition} changes={changes} evaluate={evaluate} judge={judge} />);
+    await screen.findByRole("table");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Unterschiede zeigen" }));
+    });
+    const cases = within(screen.getByRole("region", { name: "Bewertungsfälle" }));
+    expect(cases.getAllByRole("row")[1]?.textContent).toContain("(Prüfung mit Modell offen)");
+    expect(cases.getByText(/2 Prüfungen mit Modell/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(cases.getByRole("button", { name: "Mit Modell prüfen lassen" }));
+    });
+    expect(judge).toHaveBeenCalledWith("ra1", "1.3", "1.4", "c");
+    expect(cases.getByRole("status").textContent).toContain("Angefordert");
   });
 
   it("keeps lines both texts share and marks the others", () => {
