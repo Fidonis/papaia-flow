@@ -47,11 +47,11 @@ papaia-flow-access = { workspace = true }
 dev = [
     "pytest>=8.4",
     "pytest-cov>=6.2",
-    "ruff>=0.17.6",
-    "mypy>=1.17",
+    "ruff>=0.17.8",
+    "mypy>=2.5.0",
     "yamllint>=1.37",
     "pyyaml>=6.0.3",
-    "types-pyyaml>=6.0.12.20261122",
+    "types-pyyaml>=6.0.12.20261217",
     "types-jsonschema>=4.25",
 ]
 
