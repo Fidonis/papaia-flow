@@ -257,7 +257,8 @@ def csv_read(data: Any) -> dict[str, Any]:
         raise ActionFailure("invalid_input", "unknown encoding")
     try:
         # ``text`` is already text; ``encoding`` applies to ``content`` only.
-        text = data["text"] if "text" in data else raw.decode(encoding)
+        # A byte order mark read as text (csv_write with utf-8-sig) is no data.
+        text = str(data["text"]).removeprefix("\ufeff") if "text" in data else raw.decode(encoding)
     except UnicodeDecodeError as exc:
         raise ActionFailure("invalid_input", f"not {encoding}") from exc
     csv.field_size_limit(CELL_MAX_CHARS)

@@ -72,6 +72,8 @@ def test_csv_write_marks_utf8_for_excel_and_keeps_plain_utf8_by_default() -> Non
     # Written as UTF-8 by files/write_file or artifact.put, the text starts with the mark.
     assert marked["text"].encode("utf-8") == b"\xef\xbb\xbf" + plain["text"].encode("utf-8")
     assert docs.csv_read({"text": marked["text"], "delimiter": ";"})["rows"] == rows
+    as_file = _b64(marked["text"].encode("utf-8"))
+    assert docs.csv_read({"content": as_file, "delimiter": ";"})["rows"] == rows
 
 
 @pytest.mark.parametrize("encoding", ["cp1252", "latin-1"])
