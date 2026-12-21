@@ -1565,8 +1565,7 @@ class _Registry:
         self.calls.append((method, url, headers))
         if url.startswith("https://auth.docker.io/token?"):
             return 200, {}, b'{"token": "recorded-anonymous"}'
-        manifests = "https://registry-1.docker.io/v2/library/postgres/manifests/"
-        assert url in {manifests + "18.7", manifests + "18.7-trixie"}
+        assert url == "https://registry-1.docker.io/v2/library/postgres/manifests/18.7"
         if self.challenge and "authorization" not in {k.lower() for k in headers}:
             realm = (
                 'Bearer realm="https://auth.docker.io/token",service="registry.docker.io",'
@@ -1593,7 +1592,7 @@ def test_an_unchanged_tag_passes_the_upstream_check() -> None:
     data = {"vulnerabilities": [THIRD_PARTY | {"image": POSTGRES}]}
     unchanged, moved = ri.upstream_check(data, registry)
     assert moved == []
-    assert unchanged == [f"postgres:18.7-trixie {POSTGRES.split('@', 1)[1]}"]
+    assert unchanged == [f"postgres:18.7 {POSTGRES.split('@', 1)[1]}"]
     # Anonymous token, scope pull only; it never appears in a result line.
     token_calls = [url for _, url, _ in registry.calls if "auth.docker.io" in url]
     assert token_calls
