@@ -95,6 +95,11 @@ the account of the templates S2 and S4.
   `succeeded` as `service`/`svc-flow-events` with `data.body` and
   `data.query`; a wrong or missing signature `401`, the same delivery id
   again `202` without a second run.
+- Both accounts have the same owner and deputy until the core offers
+  questions or additions of its own per installation for an account: a
+  new question needs a line in the bundle's environment template, and the
+  answers of installed bundles keep their keys. A change of the persons
+  applies to both accounts at once.
 - A static test keeps at least one declared account that is not reserved,
   so the add-on cannot lose its service runs again unnoticed.
 
