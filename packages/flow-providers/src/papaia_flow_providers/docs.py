@@ -27,6 +27,13 @@ object.
 ``csv_write`` neutralises cells that a spreadsheet would run as a formula
 (leading ``=``, ``+``, ``-``, ``@``, tab, carriage return) by a leading
 apostrophe, so data from an event cannot become a formula in a report.
+Its ``encoding`` decides how a spreadsheet reads the file: ``utf-8`` (the
+default) without a byte order mark, ``utf-8-sig`` with one, so that a German
+Excel shows umlauts when it opens the file (``text`` then begins with
+U+FEFF, which a step writing the text as UTF-8 turns into the mark), and
+``cp1252`` or ``latin-1`` for older systems, as ``content_base64`` only,
+since text cannot carry those bytes. A cell such an encoding cannot hold
+fails the step with ``invalid_input``.
 """
 
 from __future__ import annotations
@@ -59,6 +66,10 @@ XLSX_UNPACKED_MAX = 100 * 1024 * 1024
 XLSX_RATIO_MAX = 100
 PDF_MAX_PAGES = 500
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+# Encodings of csv_write; the first is the default. Text carries the first two;
+# the others only as bytes (content_base64).
+WRITE_ENCODINGS = ("utf-8", "utf-8-sig", "cp1252", "latin-1")
+_TEXT_ENCODINGS = ("utf-8", "utf-8-sig")
 _CELL_REF = re.compile(r"^([A-Z]{1,3})([0-9]+)$")
 _NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 _NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -147,9 +158,14 @@ MANIFEST: dict[str, Any] = {
                         "rows": _ROWS,
                         "columns": {"type": "array", "items": {"type": "string"}},
                         "delimiter": {"type": "string", "maxLength": 1},
+                        "encoding": {"enum": list(WRITE_ENCODINGS)},
                     },
                 },
-                {"text": {"type": "string"}, "row_count": {"type": "integer"}},
+                {
+                    "text": {"type": "string"},
+                    "content_base64": {"type": "string"},
+                    "row_count": {"type": "integer"},
+                },
             ),
             _action(
                 "xml_read",
@@ -241,7 +257,8 @@ def csv_read(data: Any) -> dict[str, Any]:
         raise ActionFailure("invalid_input", "unknown encoding")
     try:
         # ``text`` is already text; ``encoding`` applies to ``content`` only.
-        text = data["text"] if "text" in data else raw.decode(encoding)
+        # A byte order mark read as text (csv_write with utf-8-sig) is no data.
+        text = str(data["text"]).removeprefix("\ufeff") if "text" in data else raw.decode(encoding)
     except UnicodeDecodeError as exc:
         raise ActionFailure("invalid_input", f"not {encoding}") from exc
     csv.field_size_limit(CELL_MAX_CHARS)
@@ -294,7 +311,20 @@ def csv_write(data: Any) -> dict[str, Any]:
             writer.writerow([_neutral(v) for v in row])
     else:
         raise ActionFailure("invalid_input", "rows are all objects or all lists")
-    return {"text": out.getvalue(), "row_count": len(rows)}
+    encoding = data.get("encoding", WRITE_ENCODINGS[0])
+    if encoding not in WRITE_ENCODINGS:
+        raise ActionFailure("invalid_input", "unknown encoding")
+    text = out.getvalue()
+    if encoding in _TEXT_ENCODINGS:
+        mark = "\ufeff" if encoding == "utf-8-sig" else ""
+        return {"text": mark + text, "row_count": len(rows)}
+    try:
+        raw = text.encode(encoding)
+    except UnicodeEncodeError as exc:
+        raise ActionFailure(
+            "invalid_input", f"a cell holds a character {encoding} cannot hold"
+        ) from exc
+    return {"content_base64": base64.b64encode(raw).decode("ascii"), "row_count": len(rows)}
 
 
 # -- XML ----------------------------------------------------------------------

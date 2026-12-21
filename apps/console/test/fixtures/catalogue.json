@@ -1814,6 +1814,14 @@
       "maxLength": 1,
       "type": "string"
      },
+     "encoding": {
+      "enum": [
+       "utf-8",
+       "utf-8-sig",
+       "cp1252",
+       "latin-1"
+      ]
+     },
      "rows": {
       "type": "array",
       "x-description": {
@@ -1835,6 +1843,9 @@
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "content_base64": {
+      "type": "string"
+     },
      "row_count": {
       "type": "integer"
      },

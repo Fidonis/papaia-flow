@@ -63,6 +63,38 @@ def test_csv_write_rows_and_columns() -> None:
         docs.csv_write({"rows": [{"a": 1}, [1]]})
 
 
+def test_csv_write_marks_utf8_for_excel_and_keeps_plain_utf8_by_default() -> None:
+    rows = [{"Name": "Müller", "Ort": "Straßkirchen"}]
+    plain = docs.csv_write({"rows": rows, "delimiter": ";"})
+    assert plain["text"] == "Name;Ort\r\nMüller;Straßkirchen\r\n"
+    assert "content_base64" not in plain
+    marked = docs.csv_write({"rows": rows, "delimiter": ";", "encoding": "utf-8-sig"})
+    # Written as UTF-8 by files/write_file or artifact.put, the text starts with the mark.
+    assert marked["text"].encode("utf-8") == b"\xef\xbb\xbf" + plain["text"].encode("utf-8")
+    assert docs.csv_read({"text": marked["text"], "delimiter": ";"})["rows"] == rows
+    as_file = _b64(marked["text"].encode("utf-8"))
+    assert docs.csv_read({"content": as_file, "delimiter": ";"})["rows"] == rows
+
+
+@pytest.mark.parametrize("encoding", ["cp1252", "latin-1"])
+def test_csv_write_gives_bytes_for_single_byte_encodings(encoding: str) -> None:
+    out = docs.csv_write(
+        {"rows": [["Müller", "5 €" if encoding == "cp1252" else "5"]], "encoding": encoding}
+    )
+    assert "text" not in out
+    raw = base64.b64decode(out["content_base64"])
+    assert raw.decode(encoding).startswith("Müller,")
+    back = docs.csv_read({"content": out["content_base64"], "header": False, "encoding": encoding})
+    assert back["rows"][0][0] == "Müller"
+
+
+def test_csv_write_refuses_what_the_encoding_cannot_hold() -> None:
+    with pytest.raises(ActionFailure, match="cannot hold"):
+        docs.csv_write({"rows": [["5 €"]], "encoding": "latin-1"})
+    with pytest.raises(ActionFailure, match="unknown encoding"):
+        docs.csv_write({"rows": [["a"]], "encoding": "utf-16"})
+
+
 def test_xml_read_and_hostile_xml() -> None:
     out = docs.xml_read({"text": '<order id="7"><item>a</item><item>b</item></order>'})
     assert out == {"root": "order", "value": {"@id": "7", "item": ["a", "b"]}}

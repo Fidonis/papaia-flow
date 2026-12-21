@@ -12,6 +12,10 @@ file mirrors the published releases.
 
 ### Added
 
+- `docs/csv_write@1` takes `encoding`: `utf-8-sig` writes the byte order
+  mark a German Excel needs for umlauts, `cp1252` and `latin-1` give the
+  bytes as `content_base64`; `utf-8` without the mark stays the default.
+  The template A3 writes its error table for Excel.
 - The add-on receives senders' webhooks under the host `hooks` of the
   core's proxy, through the new process `flow-hook-relay` (only
   `POST /hooks/`, 1 MiB, 20 requests per second per sender; ADR 0207).
