@@ -4,17 +4,18 @@ A channel hands messages to persons outside the task list. Whoever may
 register providers proposes one; it is in force at once only while it stays
 inside the installation with a ceiling of at most ``internal``. A channel
 marked ``external``, a ceiling above ``internal`` and every change of a
-channel that has either wait for a second person with the right to approve
-providers; the proposer never decides. Turning a channel off reduces what
-leaves and takes one person.
+channel that has either wait for a decision by a person with the right to
+approve providers. The proposer decides it only while the four-eyes setting
+of the platform is off, flagged ``selbstfreigabe`` (E-18, ADR 0205). Turning
+a channel off reduces what leaves and takes one person.
 
 Whatever its ceiling, an external channel sends the text of a message only
 up to ``internal`` (:func:`papaia_flow_services.notifications.text_ceiling`).
 
 A channel of kind ``webhook`` may name an internal target: one whole address
 inside the installation its signed events go to (ADR 0120). Such a channel is
-always a proposal, and the second person names the address they approve; a
-decision that names none, or another, decides nothing. ``http`` is possible
+always a proposal, and the deciding person names the address they approve;
+a decision that names none, or another, decides nothing. ``http`` is possible
 only where the address says so and the profile is not ``kritis``.
 
 flow-api reads channels and proposals with its own role; every change is a
@@ -34,6 +35,7 @@ from papaia_flow_access.matrix import Action
 from papaia_flow_definition.schema import DATA_CLASSES
 from papaia_flow_providers import internal_target as targets
 from papaia_flow_services import governance
+from papaia_flow_services.four_eyes import person_rule
 from papaia_flow_services.notifications import TASKLIST, WEBHOOK_PROVIDER, above
 from papaia_flow_services.problems import ApiError
 
@@ -256,9 +258,11 @@ class Channels:
         actor: str,
         reason: str,
         internal_target: str | None = None,
+        four_eyes: bool = True,
     ) -> dict[str, Any]:
         """``internal_target`` is the address the deciding person names; an
-        approval holds only when it is the proposed one, letter for letter."""
+        approval holds only when it is the proposed one, letter for letter.
+        The proposer decides only while ``four_eyes`` is off (ADR 0205)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT kind, connection, max_data_class, external, proposed_by, internal_target"
@@ -267,8 +271,9 @@ class Channels:
             )
             if row is None:
                 raise ApiError("FLOW-NOTIFY-CHANNEL-NOT-PROPOSED", name)
-            if row["proposed_by"] == actor:
-                # Separation of duties: the proposer never approves.
+            rule = person_rule(four_eyes, earlier=[row["proposed_by"]], approver=actor)
+            if not rule.allowed:
+                # Four eyes on: the proposer never decides.
                 raise ApiError("FLOW-NOTIFY-CHANNEL-SAME-PERSON", "the proposer cannot decide")
             if approve and internal_target != row["internal_target"]:
                 # The proposal may have changed since the person read it, or
@@ -304,6 +309,7 @@ class Channels:
                         if row["internal_target"] is not None
                         else {}
                     ),
+                    **rule.detail(),
                 },
             )
             return {"name": name, "state": "in_force" if approve else "rejected"}
@@ -332,10 +338,15 @@ Command = Callable[[dict[str, Any]], Awaitable[Any]]
 
 
 def commands(
-    pool: asyncpg.Pool, connections: Callable[[], Mapping[str, Any]], *, strict: bool = False
+    pool: asyncpg.Pool,
+    connections: Callable[[], Mapping[str, Any]],
+    *,
+    strict: bool = False,
+    four_eyes: Callable[[], bool] = lambda: True,
 ) -> dict[str, Command]:
     """The commands of flow-control; ``connections`` gives those in force,
-    ``strict`` is the security profile ``kritis``."""
+    ``strict`` is the security profile ``kritis``, ``four_eyes`` the setting
+    flow-control follows (ADR 0205)."""
     registry = Channels(pool)
 
     async def configure(args: dict[str, Any]) -> Any:
@@ -349,6 +360,7 @@ def commands(
             actor=str(args["actor"]),
             reason=str(args["reason"]),
             internal_target=args.get("internal_target"),
+            four_eyes=four_eyes(),
         )
 
     async def disable(args: dict[str, Any]) -> Any:

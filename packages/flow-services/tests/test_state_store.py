@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from api_support import api_rig, auth, reset_api
+from api_support import FOUR_EYES_MODES, api_rig, auth, follow_four_eyes, reset_api
 from engine_support import dsn, require_dsn, run  # noqa: F401
 from interpreter_support import definition
 from services_support import rig
@@ -273,5 +273,33 @@ def test_lookup_api_keeps_four_eyes_and_chains_both_steps(dsn: str) -> None:  # 
                 ("lookup.decided", "requested"),
                 ("lookup.decided", "done"),
             ]
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", FOUR_EYES_MODES)
+def test_the_proposer_approves_a_lookup_table_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0205: the lookup table follows the four-eyes setting."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await follow_four_eyes(r, mode)
+            url = PREFIX + "/lookups"
+            table = {"folder": "/ops", "name": "cost_centres", "value": {"4711": "anna"}}
+            proposed = await r.http.post(url, json=table, headers=auth("flow-admin", key="p-1"))
+            assert proposed.status_code == 201, proposed.text  # noqa: PLR2004
+            decision = url + "/cost_centres/versions/1/decision"
+            verdict = {"folder": "/ops", "decision": "approve", "reason": "ok"}
+            own = await r.http.post(
+                decision, json=verdict, headers=auth("flow-reviewer", key="d-1")
+            )
+            if mode != "off":
+                assert own.json()["code"] == "FLOW-LOOKUP-SAME-PERSON", own.text
+                return
+            assert own.status_code == 200, own.text  # noqa: PLR2004
+            assert own.json()["selbstfreigabe"] is True
 
     run(body())

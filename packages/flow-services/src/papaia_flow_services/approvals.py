@@ -21,8 +21,9 @@ flow-control owns every write here. Each round of its loop:
    reaches somebody again.
 
 A decision (``decide``) is accepted only from a person who is an assignee
-(by name, through a group, through a role, or as the deputy of one), who did
-not cause the run, for the parameters they saw (T-26).
+(by name, through a group, through a role, or as the deputy of one), for the
+parameters they saw (T-26); a person who caused the run decides only while
+four eyes are off (below).
 
 Person, group and role are three kinds of assignee (FL-16, FLO-30; addendum
 to ADR 0077). A group names a group of the directory by its full path or,
@@ -45,13 +46,18 @@ A person whom a fired stage added (``add``) is an escalation person: their
 task list shows the task as escalated with its original due time
 (FLO-09-A4).
 
-No self-approval, no exception (FL-16, FLO-30, KE-24): the person who
-started the run, its initiator and the person it acts as never decide its
-approvals, neither as administrator nor through a deputy, and a deputy of
-such a person inherits the exclusion. The rule takes no role and no
-installation setting: the four-eyes setting ``approvals.four_eyes`` (E-18)
-governs reviews of versions and never run approvals. An approval lends no
-rights either (RE-58): the run keeps acting as its own identity.
+Self-approval follows the four-eyes setting ``approvals.four_eyes`` of the
+platform (FL-16, FLO-30, KE-24, E-18; ADR 0205), as every approval of Flow
+does. While it is on, and always under the security profile ``kritis``, the
+person who started the run, its initiator and the person it acts as never
+decide its approvals, neither as administrator nor through a deputy, and a
+deputy of such a person inherits the exclusion (``FLOW-APPROVAL-SELF``).
+While it is off, such a person decides like any other assignee; the vote
+carries ``selbstfreigabe: true`` in the answer and so in the chain entry
+``approval.decided`` and the platform audit row. No role lifts or adds to
+this rule. A setting that cannot be read counts as on (fail closed). An
+approval lends no rights either (RE-58): the run keeps acting as its own
+identity.
 """
 
 from __future__ import annotations
@@ -61,7 +67,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -78,6 +84,7 @@ from papaia_flow_engine.interface import (
 from papaia_flow_interpreter.calendar import Calendar, CalendarError, Calendars, is_business
 from papaia_flow_services import governance
 from papaia_flow_services.check_identity import CHECK_GROUP
+from papaia_flow_services.four_eyes import SELF_APPROVAL_FLAG, PersonRule, person_rule
 from papaia_flow_services.notifications import NotifyError
 
 if TYPE_CHECKING:
@@ -87,7 +94,8 @@ log = logging.getLogger(__name__)
 
 ACTOR = "flow-control/approvals"
 REJECT_NAMES = ("reject", "rejected")
-# The refusal of a decision on the approval of an own run (FL-16).
+# The refusal of a decision on the approval of an own run while four eyes
+# are on (FL-16, ADR 0205).
 SELF = "FLOW-APPROVAL-SELF"
 DEFAULT_ZONE = "Europe/Berlin"
 # The comment of a vote (FLO-09-A1): bounded plain text, line breaks and tabs kept.
@@ -173,9 +181,10 @@ def assigned_as(
 
 
 def excluded(started_by: str, identity: Mapping[str, Any] | None) -> frozenset[str]:
-    """Persons who caused a run and therefore never decide its approvals:
-    the person who started it, the initiator and, for a person run, the
-    subject (D-06). A service account is nobody to exclude; a run started
+    """Persons who caused a run: the person who started it, the initiator
+    and, for a person run, the subject (D-06). While four eyes are on they
+    never decide its approvals; while off, their decision is a
+    self-approval (ADR 0205). A service account is nobody to exclude; a run started
     before runs carried an identity is known by its starter only."""
     persons = {started_by}
     if isinstance(identity, Mapping):
@@ -187,6 +196,35 @@ def excluded(started_by: str, identity: Mapping[str, Any] | None) -> frozenset[s
     return frozenset(p for p in persons if p)
 
 
+def judge_decider(  # noqa: PLR0913 - the facts of one decider
+    task: Mapping[str, Any],
+    *,
+    person: str,
+    deputy: str,
+    groups: Iterable[str],
+    excluded: frozenset[str],
+    roles: Iterable[str] = (),
+    four_eyes: bool = True,
+) -> tuple[str, PersonRule]:
+    """Refuse a decider of ``task``, else name how they are an assignee and
+    the person rule of the decision. ``person`` holds the assignment (the
+    delegator when a deputy acts), ``deputy`` is the acting person, ``groups``
+    and ``roles`` those of the assignee and ``excluded`` what
+    :func:`excluded` gives for the run. Both the holder of the slot and the
+    acting deputy follow :func:`person_rule` with the persons who caused the
+    run: refused while ``four_eyes`` is on (FL-16, E-18), a self-approval
+    while it is off (ADR 0205). No role changes this."""
+    kind = assigned_as(task, person=person, groups=groups, roles=roles)
+    if kind is None:
+        raise ApprovalError("FLOW-APPROVAL-NOT-ASSIGNED", f"task {task['id']}")
+    rules = [
+        person_rule(four_eyes, earlier=excluded, approver=who) for who in (person, deputy) if who
+    ]
+    if not all(r.allowed for r in rules):
+        raise ApprovalError(SELF, "the run was started by or for this person")
+    return kind, PersonRule(allowed=True, self_approval=any(r.self_approval for r in rules))
+
+
 def check_decider(  # noqa: PLR0913 - the facts of one decider
     task: Mapping[str, Any],
     *,
@@ -195,17 +233,19 @@ def check_decider(  # noqa: PLR0913 - the facts of one decider
     groups: Iterable[str],
     excluded: frozenset[str],
     roles: Iterable[str] = (),
+    four_eyes: bool = True,
 ) -> str:
-    """Refuse a decider of ``task``, else name how they are an assignee.
-    ``person`` holds the assignment (the delegator when a deputy acts),
-    ``deputy`` is the acting person, ``groups`` and ``roles`` those of the
-    assignee and ``excluded`` what :func:`excluded` gives for the run. No
-    role and no setting lifts the exclusion (FL-16, E-18)."""
-    kind = assigned_as(task, person=person, groups=groups, roles=roles)
-    if kind is None:
-        raise ApprovalError("FLOW-APPROVAL-NOT-ASSIGNED", f"task {task['id']}")
-    if {person, deputy} & excluded:
-        raise ApprovalError(SELF, "the run was started by or for this person")
+    """:func:`judge_decider` without the person rule: how the decider is an
+    assignee."""
+    kind, _ = judge_decider(
+        task,
+        person=person,
+        deputy=deputy,
+        groups=groups,
+        excluded=excluded,
+        roles=roles,
+        four_eyes=four_eyes,
+    )
     return kind
 
 
@@ -219,14 +259,15 @@ async def directory_in_use(con: asyncpg.Connection | asyncpg.Pool) -> bool:
 # per round. A person counts when named, in a group of the task (full path,
 # or the last segment of a name without a slash), holding a role of the task,
 # or with roles not recorded (NULL, SCIM: the token decides) where the task
-# names a role; the starter never counts (FL-16). A task of the check group
+# names a role; the starter counts only while four eyes are off ($2; FL-16,
+# ADR 0205). A task of the check group
 # is reached by the check identities through their token, never through the
 # directory (ADR 0176), and so is never unreachable.
 _NOBODY = (
     "SELECT t.* FROM flow_api.approval_tasks t WHERE t.state = 'open'"
     " AND NOT ($1 = ANY(coalesce(t.groups, '{}'))) AND NOT EXISTS ("
     "  SELECT 1 FROM flow_directory.persons p WHERE p.active"
-    "  AND p.person_id <> coalesce(t.started_by, '') AND (p.person_id = ANY(t.persons)"
+    "  AND ($2 OR p.person_id <> coalesce(t.started_by, '')) AND (p.person_id = ANY(t.persons)"
     "   OR EXISTS (SELECT 1 FROM flow_directory.memberships m"
     "    WHERE m.person_id = p.person_id AND (m.group_name = ANY(ARRAY("
     "      SELECT g FROM unnest(t.groups) g WHERE left(g, 1) = '/'))"
@@ -238,11 +279,13 @@ _NOBODY = (
 )
 
 
-async def unreachable_tasks(con: asyncpg.Connection | asyncpg.Pool) -> list[asyncpg.Record]:
-    """The open tasks that no active person of the directory other than the
-    starter can decide (every person of their roles and groups removed or
-    locked later)."""
-    rows: list[asyncpg.Record] = await con.fetch(_NOBODY, CHECK_GROUP)
+async def unreachable_tasks(
+    con: asyncpg.Connection | asyncpg.Pool, *, four_eyes: bool = True
+) -> list[asyncpg.Record]:
+    """The open tasks that no active person of the directory can decide
+    (every person of their roles and groups removed or locked later); the
+    starter counts only while ``four_eyes`` is off."""
+    rows: list[asyncpg.Record] = await con.fetch(_NOBODY, CHECK_GROUP, not four_eyes)
     return rows
 
 
@@ -294,6 +337,10 @@ def escalated_for(
     )
 
 
+def _always_on() -> bool:
+    return True
+
+
 @dataclass
 class Approvals:
     pool: asyncpg.Pool
@@ -302,10 +349,22 @@ class Approvals:
     default: Calendar = field(default_factory=lambda: Calendar.default(DEFAULT_ZONE))
     # Outbox of notifications (ADR 0113); None: tasks are only listed.
     notifications: Notifications | None = None
+    # The four-eyes setting flow-control follows (E-18, ADR 0205); on until
+    # flow-control wires the one of the platform.
+    four_eyes: Callable[[], bool] = _always_on
     calendars: Calendars = field(init=False)
 
     def __post_init__(self) -> None:
         self.calendars = Calendars(self.default)
+
+    def four_eyes_on(self) -> bool:
+        """Whether four eyes are on for the approvals of runs; on when the
+        setting cannot be read (fail closed)."""
+        try:
+            return bool(self.four_eyes())
+        except Exception:  # noqa: BLE001 - any failure to read means on
+            log.warning("four-eyes setting unreadable; deciding as on")
+            return True
 
     # -- calendars -------------------------------------------------------------------
 
@@ -362,7 +421,10 @@ class Approvals:
             return
         task = await con.fetchrow("SELECT * FROM flow_api.approval_tasks WHERE id = $1", task_id)
         try:
-            await self.notifications.approval(con, task, event, **who)
+            # While four eyes are off the starter may decide and is asked too.
+            await self.notifications.approval(
+                con, task, event, ask_starter=not self.four_eyes_on(), **who
+            )
         except NotifyError as exc:
             # Refused before anything was written (too many recipients): the
             # task and its stages go on; the task list still shows the task.
@@ -586,7 +648,7 @@ class Approvals:
         (an external issuer) the token decides and nothing is known here."""
         if not await directory_in_use(self.pool):
             return 0
-        nobody = await unreachable_tasks(self.pool)
+        nobody = await unreachable_tasks(self.pool, four_eyes=self.four_eyes_on())
         await self.pool.execute(
             "UPDATE flow_api.approval_tasks SET unreachable_at = NULL"
             " WHERE state = 'open' AND unreachable_at IS NOT NULL AND id <> ALL($1::bigint[])",
@@ -640,7 +702,9 @@ class Approvals:
     ) -> dict[str, Any]:
         """One vote. ``person`` is the assignee (the delegator when a deputy
         acts), ``deputy`` the acting person, ``groups`` and ``roles`` those of
-        the assignee, ``comment`` the optional text of the vote."""
+        the assignee, ``comment`` the optional text of the vote. A person who
+        caused the run votes only while four eyes are off, and the answer
+        then carries ``selbstfreigabe: true`` (ADR 0205)."""
         if not person:
             raise ApprovalError("FLOW-RELEASE-PERSON-REQUIRED", "a decision needs a person")
         note = comment_of(comment)
@@ -654,6 +718,7 @@ class Approvals:
             identity = (await self.layer.run(run_id)).identity
         except RunNotFoundError as exc:
             raise ApprovalError("FLOW-APPROVAL-NOT-OPEN", "the run is gone") from exc
+        on = self.four_eyes_on()
         async with self.pool.acquire() as con, con.transaction():
             task = await con.fetchrow(
                 "SELECT * FROM flow_api.approval_tasks WHERE id = $1 FOR UPDATE", task_id
@@ -667,13 +732,14 @@ class Approvals:
                 raise ApprovalError(
                     "FLOW-APPROVAL-STALE", "the parameters changed", current=task["parameter_hash"]
                 )
-            kind = check_decider(
+            kind, rule = judge_decider(
                 task,
                 person=person,
                 deputy=deputy,
                 groups=groups,
                 roles=roles,
                 excluded=excluded(task["started_by"] or "", identity),
+                four_eyes=on,
             )
             if outcome not in task["outcomes"]:
                 raise ApprovalError("FLOW-API-INVALID-REQUEST", f"unknown outcome {outcome!r}")
@@ -747,6 +813,7 @@ class Approvals:
             "votes": count,
             "quorum": task["quorum"],
             "decided": decided,
+            SELF_APPROVAL_FLAG: rule.self_approval,
         }
 
     async def _after_vote(self, task_id: int, *, decided: bool) -> None:
@@ -785,19 +852,26 @@ class Approvals:
     # -- reading ---------------------------------------------------------------------
 
     async def open_for(
-        self, person: str, groups: Iterable[str], roles: Iterable[str] = ()
+        self,
+        person: str,
+        groups: Iterable[str],
+        roles: Iterable[str] = (),
+        *,
+        four_eyes: bool = True,
     ) -> list[dict[str, Any]]:
         """Open tasks the person is an assignee of and has not voted on, each
-        with ``escalated``: a fired stage added the person (FLO-09-A4). A run
-        the person started is never theirs to decide (FL-16), so its task is
-        not offered, whatever role or group names them."""
+        with ``escalated``: a fired stage added the person (FLO-09-A4). While
+        ``four_eyes`` is on a run the person started is never theirs to
+        decide (FL-16), so its task is not offered, whatever role or group
+        names them; while off it is (ADR 0205)."""
         rows = await self.pool.fetch(
             "SELECT t.* FROM flow_api.approval_tasks t WHERE t.state = 'open'"
-            " AND t.started_by IS DISTINCT FROM $1"
+            " AND (NOT $2 OR t.started_by IS DISTINCT FROM $1)"
             " AND NOT EXISTS (SELECT 1 FROM flow_api.approval_votes v"
             "  WHERE v.task_id = t.id AND v.person = $1)"
             " ORDER BY t.since, t.id",
             person,
+            four_eyes,
         )
         groups, roles = list(groups), list(roles)
         mine = [

@@ -271,15 +271,16 @@ def test_breakglass_needs_an_activation_and_a_second_person_for_payloads() -> No
         )
         assert with_activation.allowed is (not payload), action
         if payload:
-            assert (
-                decide(
-                    principal(RealmRole.BREAKGLASS, None, breakglass=self_confirmed),
-                    action,
-                    target,
-                    NOW,
-                ).reason
-                == "second_person"
-            )
+            assert with_activation.reason == "second_person"
+            # Who may confirm follows the four-eyes setting and was decided
+            # when the confirmation was given (ADR 0205): a confirmation by the
+            # activating person, given while four eyes were off, opens payloads.
+            assert decide(
+                principal(RealmRole.BREAKGLASS, None, breakglass=self_confirmed),
+                action,
+                target,
+                NOW,
+            ).allowed
             granted = decide(
                 principal(RealmRole.BREAKGLASS, None, breakglass=confirmed), action, target, NOW
             )

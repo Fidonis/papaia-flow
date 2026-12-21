@@ -16,7 +16,7 @@ from typing import Any
 
 import asyncpg
 import pytest
-from api_support import APPROVERS, HELLO, ApiRig, api_rig, auth
+from api_support import APPROVERS, FOUR_EYES_MODES, HELLO, ApiRig, api_rig, auth, follow_four_eyes
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from engine_support import dsn, run  # noqa: F401 - fixture
 from test_api_process import separate
@@ -803,5 +803,30 @@ def test_a_draft_of_unknown_origin_is_never_activated_by_one_person(dsn: str) ->
             assert later.status_code == 201, later.text  # noqa: PLR2004
             evidence = await b.api.releases.evidence(release_id=later.json()["release"])
             assert [(e["slot"], e["decision"]) for e in evidence] == [("self", "self")]
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", FOUR_EYES_MODES)
+def test_the_proposer_accepts_a_publisher_key_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0205: the publisher key follows the four-eyes setting."""
+
+    async def body() -> None:
+        _, key = await bundle_of(dsn, HELLO)
+        async with installation(dsn) as b:
+            await follow_four_eyes(b, mode)
+            proposal = {"name": "Test installation", "public_key": key["public_key"]}
+            assert (await post(b, "/bundle-publishers", proposal)).status_code == 201  # noqa: PLR2004
+            path = f"/bundle-publishers/{key['key_id']}/decision"
+            decision = {"decision": "approve", "reason": "key compared by phone"}
+            own = await post(b, path, decision, "flow-admin", "flow-reviewer", sub="adm")
+            if mode != "off":
+                assert own.json()["code"] == "FLOW-PUBLISHER-SAME-PERSON", own.text
+                return
+            assert (own.status_code, own.json()["state"]) == (200, "accepted"), own.text
+            assert own.json()["selbstfreigabe"] is True
 
     run(body())

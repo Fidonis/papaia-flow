@@ -15,7 +15,7 @@ from typing import Any
 
 import httpx
 import pytest
-from api_support import ApiRig, api_rig, auth, classed
+from api_support import FOUR_EYES_MODES, ApiRig, api_rig, auth, classed, follow_four_eyes
 from engine_support import dsn, run  # noqa: F401 - fixture
 from services_support import rig
 from test_notifications import (  # noqa: F401 - fixture
@@ -264,5 +264,37 @@ def test_an_external_channel_never_sends_a_text_above_internal(  # noqa: PLR0913
             assert modes == {"mail": mode, "tasklist": "full"}
             ((_, subject, text),) = smtp.sent
             assert ("Huber" in subject + text) is (mode == "full")
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", FOUR_EYES_MODES)
+def test_the_proposer_decides_an_external_channel_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0205: the notification channel follows the four-eyes setting."""
+
+    async def body() -> None:
+        async with api_rig(dsn, Environment("dev", connections=BOUND)) as r:
+            await follow_four_eyes(r, mode)
+            assert (await _set(r, "partner", OUTSIDE)).json()["state"] == "proposed"
+            own = await _decide(r, "partner", "approve", "flow-admin", "flow-reviewer", sub="adm")
+            if mode != "off":
+                assert (own.status_code, own.json()["code"]) == (
+                    403,
+                    "FLOW-NOTIFY-CHANNEL-SAME-PERSON",
+                ), own.text
+                return
+            assert own.status_code == 200, own.text  # noqa: PLR2004
+            listed = (await _listed(r))["partner"]
+            assert (listed["enabled"], listed["approved_by"]) == (True, "P-adm")
+            rows = await r.env.pool.fetch("SELECT body FROM flow_gov.chain ORDER BY seq")
+            decided = [
+                json.loads(row["body"])
+                for row in rows
+                if json.loads(row["body"])["action"] == "channel.decided"
+            ]
+            assert decided[-1]["detail"]["selbstfreigabe"] is True
 
     run(body())

@@ -33,6 +33,7 @@ from papaia_flow_definition import settings as setting_rules
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_interpreter.planner import Interpreter, Workflow
 from papaia_flow_services.api_store import Deployments
+from papaia_flow_services.four_eyes import person_rule
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -101,9 +102,18 @@ class SettingsStore:
             )
         return {"workflow": workflow, "version": version, "state": "proposed"}
 
-    async def decide(
-        self, workflow: str, version: int, *, approve: bool, person: str, reason: str
+    async def decide(  # noqa: PLR0913 - the facts of one decision
+        self,
+        workflow: str,
+        version: int,
+        *,
+        approve: bool,
+        person: str,
+        reason: str,
+        four_eyes: bool = True,
     ) -> dict[str, Any]:
+        """Decide a proposed version. The proposer decides it only while
+        ``four_eyes`` is off, flagged ``selbstfreigabe`` (ADR 0205)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT state, proposed_by FROM flow_api.workflow_settings"
@@ -115,8 +125,9 @@ class SettingsStore:
                 raise SettingsError("FLOW-API-NOT-FOUND", f"{workflow}@{version}")
             if row["state"] != "proposed":
                 raise SettingsError("FLOW-SETTINGS-NOT-PROPOSED", f"version is {row['state']}")
-            if row["proposed_by"] == person:
-                # Separation of duties: the proposer never approves.
+            rule = person_rule(four_eyes, earlier=[row["proposed_by"]], approver=person)
+            if not rule.allowed:
+                # Four eyes on: the proposer never decides.
                 raise SettingsError("FLOW-SETTINGS-SAME-PERSON", "the proposer cannot decide")
             if approve:
                 await con.execute(
@@ -135,7 +146,7 @@ class SettingsStore:
                 person,
                 reason,
             )
-        return {"workflow": workflow, "version": version, "state": state}
+        return {"workflow": workflow, "version": version, "state": state, **rule.detail()}
 
     async def pinned(
         self, run_id: int, workflow: Workflow, origin_run: int | None = None
@@ -229,9 +240,13 @@ GOVERNED: dict[str, tuple[str, str, Callable[[dict[str, Any]], object]]] = {
 
 
 def commands(
-    pool: asyncpg.Pool, deployments: Deployments, connections: Callable[[], Mapping[str, Any]]
+    pool: asyncpg.Pool,
+    deployments: Deployments,
+    connections: Callable[[], Mapping[str, Any]],
+    four_eyes: Callable[[], bool] = lambda: True,
 ) -> dict[str, Callable[[dict[str, Any]], Awaitable[Any]]]:
-    """The command handlers; ``connections`` gives the connections in force."""
+    """The command handlers; ``connections`` gives the connections in force,
+    ``four_eyes`` the four-eyes setting flow-control follows (ADR 0205)."""
     store = SettingsStore(pool)
 
     async def propose(args: dict[str, Any]) -> dict[str, Any]:
@@ -269,6 +284,7 @@ def commands(
                 approve=args["decision"] == "approve",
                 person=person,
                 reason=str(args["reason"]),
+                four_eyes=four_eyes(),
             )
         except SettingsError as exc:
             raise ApiError(exc.code, exc.detail) from exc
