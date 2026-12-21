@@ -60,7 +60,7 @@ x-idp: &idp
   # the address of the issuer and nothing else. Empty with the bundled provider.
   HTTPS_PROXY: ${FLOW_ISSUER_PROXY-}
   NO_PROXY: "flow-control,flow-api,flow-ingress,flow-idp,flow-edge,\
-    provider-files,provider-mail,provider-docs,provider-http,localhost,127.0.0.1"
+    provider-files,provider-mail,provider-docs,provider-http,provider-soap,localhost,127.0.0.1"
   # The check accounts of an external issuer (flowctl check-accounts): they
   # get the check grant only. Empty with the bundled provider, whose check
   # persons are the members of the realm group flow-check.
@@ -312,7 +312,8 @@ services:
       FLOW_API_DB_PASSWORD: /run/flow/api-db.password
       FLOW_CALLBACK_BASE: https://flow-ingress:8443
       FLOW_SHIPPED_PROVIDERS: "files=https://provider-files:8443,schedule,mail=https://provider-mail:8443,\
-        docs=https://provider-docs:8443,http=https://provider-http:8443"
+        docs=https://provider-docs:8443,http=https://provider-http:8443,\
+        soap=https://provider-soap:8443"
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
@@ -491,7 +492,7 @@ services:
       FLOW_LINK_PORT: "8446"
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
-    networks: [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-mail, flow-p-docs, flow-p-http]
+    networks: [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-mail, flow-p-docs, flow-p-http, flow-p-soap]
     healthcheck:
       test:
         - CMD
@@ -538,7 +539,7 @@ services:
       FLOW_LLM_GATEWAY_PROXY: ${FLOW_LLM_GATEWAY_PROXY-}
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: worker}}
-    networks: [flow-workers, flow-p-files, flow-p-mail, flow-p-docs, flow-p-http, flow-model]
+    networks: [flow-workers, flow-p-files, flow-p-mail, flow-p-docs, flow-p-http, flow-p-soap, flow-model]
     deploy:
       resources: {limits: {memory: 1g}}
     labels:
@@ -663,6 +664,40 @@ services:
       de.fidonis.flow.provider: http
       de.fidonis.flow.trust: platform
 
+  # SOAP services (AR-51): the action call. The endpoint of an approved
+  # connection, https only, is reached through the CONNECT listener of
+  # flow-egress like an HTTP API; the secret of the connection is redeemed
+  # at flow-ingress.
+  provider-soap:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: soap
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-soap.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-soap.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://10.231.25.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-soap}}
+    networks:
+      flow-p-soap: {ipv4_address: 10.231.25.21}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: soap
+      de.fidonis.flow.trust: platform
+
   # Mail (AR-51): the inbox trigger "received" (polled by flow-poller), send,
   # move, attachment. SMTP and IMAP servers are reached through the CONNECT
   # listener of flow-egress, which opens the hosts of the approved mail
@@ -750,6 +785,7 @@ services:
       flow-p-files: {ipv4_address: 10.231.21.10}
       flow-p-mail: {ipv4_address: 10.231.30.10}
       flow-p-http: {ipv4_address: 10.231.24.10}
+      flow-p-soap: {ipv4_address: 10.231.25.10}
       flow-issuer: {ipv4_address: 10.231.22.10}
       flow-model: {ipv4_address: 10.231.23.10}
     deploy:
@@ -998,6 +1034,14 @@ networks:
     ipam:
       config:
         - subnet: 10.231.24.0/24
+  flow-p-soap:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.25.0/24
   flow-p-docs:
     internal: true
     driver_opts:

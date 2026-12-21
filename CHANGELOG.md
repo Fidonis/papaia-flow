@@ -12,6 +12,10 @@ file mirrors the published releases.
 
 ### Added
 
+- The standalone delivery ships the SOAP provider (`provider-soap`,
+  network `flow-p-soap`, `10.231.25.0/24`): the action call, to the https
+  endpoint of an approved connection through flow-egress, like the HTTP
+  provider; the secret of the connection is redeemed at flow-ingress.
 - The standalone delivery ships the HTTP provider (`provider-http`,
   network `flow-p-http`, `10.231.24.0/24`): get, request and the signed
   event, to the https base URL of an approved connection only. The

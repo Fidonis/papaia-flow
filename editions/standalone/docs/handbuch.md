@@ -1012,6 +1012,26 @@ Stelle stammen. Weiterleitungen folgt der Dienst nicht; eine Antwort über
 der Größengrenze gilt als Fehler. Ein sendender Schritt schickt seinen
 Idempotenzschlüssel als Kopf `Idempotency-Key` mit.
 
+### SOAP-Dienst anbinden
+
+Der Baustein `soap/call` („SOAP-Operation aufrufen“) läuft über den Dienst
+`provider-soap`, auf demselben Weg wie eine HTTP-Schnittstelle: nur über
+`flow-egress` und nur zu Zielen einer genehmigten Verbindung. Der Schritt
+nennt Operation, Namensraum und die Parameter als Objekt; den Umschlag baut
+der Dienst selbst, rohes XML aus einem Schritt gibt es nicht.
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `soap` |
+| Ziele (`hosts`) | Host des Dienstes, etwa `erp.example.org` (Port 443) |
+| `endpoint` | Adresse des Dienstes, nur `https` |
+| `version` | `1.1` (Standard) oder `1.2` |
+| `auth` | wie bei HTTP: `none`, `bearer`, `basic` oder `header` |
+
+Ein SOAP-Fehler (Fault) wird zur Fehlerklasse des Laufs: `Client` bzw.
+`Sender` ist `invalid_input`, alles andere `permanent`. Ein Aufruf wird
+höchstens einmal gesendet, weil SOAP keinen Idempotenzschlüssel kennt.
+
 ### Modell-Gateway eintragen
 
 Ein Modell-Gateway ist eine Adresse mit der Schnittstelle „Chat
@@ -1274,6 +1294,6 @@ Meldungen erscheinen auf Deutsch; mit `FLOWCTL_LANG=en` auf Englisch.
 | `flow-db` | PostgreSQL für Flow und den Anmeldedienst | – |
 | `flow-control`, `flow-api`, `flow-ingress` | Steuerung, API, Ereigniseingang | – |
 | `flow-worker`, `flow-poller` | Ausführung der Schritte | – |
-| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs`, `provider-http` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen), HTTP-Schnittstellen (nur https über `flow-egress`) | – |
+| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs`, `provider-http`, `provider-soap` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen), HTTP-Schnittstellen und SOAP-Dienste (nur https über `flow-egress`) | – |
 | `flow-egress` | Ausgang mit Erlaubnisliste; bei Weg b der Weg zum Anbieter | – |
 | `flow-lifecycle` | nur bei `flowctl restore`: beendet die Vollmachten der Sicherung | – |
