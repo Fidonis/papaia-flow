@@ -12,6 +12,14 @@ file mirrors the published releases.
 
 ### Added
 
+- The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
+  runs always, and `flowctl hooks --host NAME` puts it behind the edge
+  under a host name of its own, with that name in the edge certificate.
+  Under the name only `/hooks/` is forwarded (rate limit per sender, body
+  limit 1 MiB); the console host answers 404 there. `flowctl hooks --off`
+  removes it. `standard` hooks with the sender's public keys and `oidc`
+  hooks work; `mtls` does not pass the edge. flow-doctor accepts the edge
+  as the only member of the receiver's second network.
 - The add-on ships the providers `http`, `soap` and `sql` (ADR 0199). They
   are always on and reach the hosts of approved connections only through
   flow-egress and the exit of the platform, as `mail` does; a target in the

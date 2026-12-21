@@ -156,6 +156,9 @@ services:
       FLOW_SECRETS_FILE: /run/flow-install/secrets.env
       FLOW_SECRET_ACTIVE_KID: ${FLOW_SECRET_ACTIVE_KID:-k1}
       FLOW_PUBLIC_HOST: ${FLOW_PUBLIC_HOST:?written by flowctl install}
+      # The host name of the webhook receiver (flowctl hooks); a second name of
+      # the edge certificate. Empty: none.
+      FLOW_HOOK_HOST: ${FLOW_HOOK_HOST:-}
       FLOW_SERVICE_IDENTITIES: ${FLOW_SERVICE_IDENTITIES:-}
       # With an address the key of secrets/model-gateway goes to flow-worker.
       FLOW_LLM_GATEWAY_URL: ${FLOW_LLM_GATEWAY_URL-}
@@ -313,7 +316,7 @@ services:
       FLOW_CALLBACK_BASE: https://flow-ingress:8443
       FLOW_SHIPPED_PROVIDERS: "files=https://provider-files:8443,schedule,mail=https://provider-mail:8443,\
         docs=https://provider-docs:8443,http=https://provider-http:8443,\
-        soap=https://provider-soap:8443,sql=https://provider-sql:8443"
+        soap=https://provider-soap:8443,sql=https://provider-sql:8443,webhook"
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
@@ -492,7 +495,9 @@ services:
       FLOW_LINK_PORT: "8446"
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
-    networks: [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-mail, flow-p-docs, flow-p-http, flow-p-soap, flow-p-sql]
+    networks:
+      [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-mail, flow-p-docs, flow-p-http,
+       flow-p-soap, flow-p-sql, flow-p-webhook]
     healthcheck:
       test:
         - CMD
@@ -734,6 +739,43 @@ services:
       de.fidonis.flow.provider: sql
       de.fidonis.flow.trust: platform
 
+  # Webhooks of senders outside (AR-51, OP-34, ADR 0200): the receiver
+  # behind the edge, under a host name of its own; the edge forwards only
+  # /hooks/ of that name. It delivers to flow-ingress over the stream bridge
+  # and reaches outside only the JWKS of oidc hooks, through flow-egress.
+  provider-webhook:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: webhook
+      FLOW_INSTANCE: webhook-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-webhook.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-webhook.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      # Plain HTTP on the internal network of the edge only (ADR 0110).
+      FLOW_WEBHOOK_PORT: "8080"
+      HTTPS_PROXY: http://10.231.32.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-webhook}}
+    networks:
+      flow-p-webhook: {ipv4_address: 10.231.32.21}
+      flow-webhook-in: {}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: webhook
+      de.fidonis.flow.trust: platform
+
   # Mail (AR-51): the inbox trigger "received" (polled by flow-poller), send,
   # move, attachment. SMTP and IMAP servers are reached through the CONNECT
   # listener of flow-egress, which opens the hosts of the approved mail
@@ -823,6 +865,7 @@ services:
       flow-p-http: {ipv4_address: 10.231.24.10}
       flow-p-soap: {ipv4_address: 10.231.25.10}
       flow-p-sql: {ipv4_address: 10.231.27.10}
+      flow-p-webhook: {ipv4_address: 10.231.32.10}
       flow-issuer: {ipv4_address: 10.231.22.10}
       flow-model: {ipv4_address: 10.231.23.10}
     deploy:
@@ -861,7 +904,9 @@ services:
         source: ./config/edge
         target: /etc/nginx/flow
         read_only: true
-    networks: [flow-front, flow-web]
+    # flow-webhook-in: senders' webhooks under the host name of their own
+    # to the receiver only (ADR 0200).
+    networks: [flow-front, flow-web, flow-webhook-in]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 10s
@@ -870,7 +915,10 @@ services:
       start_period: 10s
     deploy:
       resources: {limits: {memory: 128m}}
-    labels: *labels
+    labels:
+      <<: *labels
+      # The one member flow-doctor allows on the receiver's second network.
+      de.fidonis.flow.role: hook-edge
 
   # --- actions of flowctl (profile "actions") --------------------------------
 
@@ -1087,6 +1135,22 @@ networks:
     ipam:
       config:
         - subnet: 10.231.27.0/24
+  flow-p-webhook:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.32.0/24
+  # The edge and the webhook receiver only (ADR 0200): the one second network
+  # flow-doctor allows the receiver.
+  flow-webhook-in:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    labels: {de.fidonis.flow.network: hooks}
   flow-p-docs:
     internal: true
     driver_opts:

@@ -435,6 +435,31 @@ def test_doctor_holds_the_notice_network_to_the_rules(
     assert any(expected in e for e in report), report
 
 
+def test_doctor_accepts_the_edge_on_the_second_network_of_the_receiver() -> None:
+    """ADR 0200: the edge forwards webhooks; no other member, no other provider."""
+    labels = {"de.fidonis.flow.provider": "webhook", "de.fidonis.flow.trust": "platform"}
+    receiver = _container("hook", ["p-hook", "hooks"], labels)
+    edge = _container("edge", ["hooks"], {"de.fidonis.flow.role": "hook-edge"})
+    p_hook = {**_net(members=("hook", "egress")), "Name": "p-hook"}
+    hooks = {
+        **_net(members=("hook", "edge")),
+        "Name": "hooks",
+        "Labels": {"de.fidonis.flow.network": "hooks"},
+    }
+    networks = {"p-hook": p_hook, "hooks": hooks}
+    report = doctor.check("p", _fake(networks, [EGRESS, receiver, edge], "")).providers
+    assert report["webhook"] == []
+    # The relay of notifications is no member of the receiver's network.
+    crowded = {**hooks, "Containers": {m: {"Name": m} for m in ("hook", "edge", "relay")}}
+    networks["hooks"] = crowded
+    report = doctor.check("p", _fake(networks, [EGRESS, receiver, edge, RELAY], "")).providers
+    assert any("other members" in e for e in report["webhook"])
+    # The http provider gets no second network labelled for the receiver.
+    networks = {"p-http": P_HTTP, "hooks": {**hooks, "Containers": {"http": {"Name": "http"}}}}
+    report_http = _http_report(networks, [EGRESS, _http(("p-http", "hooks"))])
+    assert any("exactly one" in e for e in report_http)
+
+
 def test_doctor_allows_the_notice_network_to_no_other_provider() -> None:
     erp = _erp(trust="platform", nets=("p-erp", "notice"))
     networks = {"p-erp": _net(), "notice": _notice(members=("erp", "relay"))}

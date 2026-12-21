@@ -409,6 +409,7 @@ HEALTHY = {
         ("provider-http", ""),
         ("provider-soap", ""),
         ("provider-sql", ""),
+        ("provider-webhook", ""),
         ("flow-egress", ""),
         ("flow-edge", "healthy"),
     )

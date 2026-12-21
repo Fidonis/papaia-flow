@@ -1064,6 +1064,46 @@ benannte Parameter (`:name`) hinzu, nie in den Text der Anweisung.
 Geben Sie dem Anmeldenamen in der Datenbank nur Rechte auf die Tabellen der
 Verbindung: Die Prüfung von Flow ist die zweite Linie, nicht der Ersatz.
 
+### Webhooks empfangen
+
+Andere Systeme (ein Shop, ein Formular, ein Repository) starten einen Ablauf
+mit einem signierten Webhook. Der Dienst `provider-webhook` nimmt sie an,
+erreichbar nur über den TLS-Rand und nur unter einem eigenen Namen, nicht
+unter dem Namen der Konsole:
+
+```bash
+./flowctl hooks --host hooks.flow.example.org   # Namen setzen
+./flowctl hooks --off                           # Empfang abschalten
+```
+
+Der Befehl stellt das Zertifikat des Randes mit beiden Namen neu aus, legt
+unter `config/edge/hooks.conf` den Server für diesen Namen an und startet
+Rand und Dienste neu. Unter dem Namen gibt es nur `/hooks/<Adresse>`; alles
+andere beantwortet der Rand mit `404`, unter dem Namen der Konsole ebenso
+`/hooks/`. Je Absenderadresse sind 20 Anfragen pro Sekunde erlaubt, ein
+Webhook ist höchstens 1 MiB groß.
+
+Was der Betrieb selbst erledigt:
+
+- **DNS:** ein Eintrag für den Namen auf diese Maschine; `flowctl` legt
+  keinen an.
+- **Zertifikat:** Absender wie Shops oder GitHub prüfen gegen öffentlich
+  anerkannte Zertifizierungsstellen. Dann braucht es ein Zertifikat des
+  Betreibers mit **beiden** Namen (Abschnitt [Zertifikat des
+  Betreibers](#zertifikat-des-betreibers)). Absender, die der eigenen
+  Zertifizierungsstelle vertrauen, kommen ohne aus.
+
+Im Ablauf steht der Auslöser `webhook/receive` mit der Adresse (`path`) und
+dem Prüfprofil. Ohne gültige Signatur wird nichts angenommen:
+
+| Profil | Prüfung |
+|---|---|
+| `standard` | Standard Webhooks; mit den öffentlichen Schlüsseln des Absenders (`public_keys`, ed25519) |
+| `oidc` | Token eines Ausstellers mit Zielgruppe und Subjekt je Webhook, etwa von papaia Studio |
+
+Profile mit gemeinsamem Geheimnis (`hmac`, `standard` mit Geheimnis) und
+`mtls` nimmt die Standalone-Lieferung noch nicht an (ADR 0200).
+
 ### Modell-Gateway eintragen
 
 Ein Modell-Gateway ist eine Adresse mit der Schnittstelle „Chat
@@ -1327,5 +1367,6 @@ Meldungen erscheinen auf Deutsch; mit `FLOWCTL_LANG=en` auf Englisch.
 | `flow-control`, `flow-api`, `flow-ingress` | Steuerung, API, Ereigniseingang | – |
 | `flow-worker`, `flow-poller` | Ausführung der Schritte | – |
 | `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs`, `provider-http`, `provider-soap`, `provider-sql` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen), HTTP-Schnittstellen und SOAP-Dienste (nur https über `flow-egress`), PostgreSQL (über `flow-egress`) | – |
+| `provider-webhook` | Empfang signierter Webhooks, nur über den TLS-Rand unter dem Namen aus `flowctl hooks` | – |
 | `flow-egress` | Ausgang mit Erlaubnisliste; bei Weg b der Weg zum Anbieter | – |
 | `flow-lifecycle` | nur bei `flowctl restore`: beendet die Vollmachten der Sicherung | – |

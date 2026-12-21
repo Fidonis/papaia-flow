@@ -162,12 +162,14 @@ def test_the_edge_serves_the_console_and_nothing_beyond_it() -> None:
         "= /metrics",
         "/.well-known/",
         "/idp/",
+        # Webhooks only under the receiver's own host name (ADR 0200).
+        "/hooks/",
     }
     for name in ("/auth/", "/assets/", "/"):
         body = _locations()[name]
         assert "proxy_pass https://flow-api:8444;" in body, name
         assert "proxy_ssl_name flow-api;" in body, name
-    for name in ("= /healthz", "= /readyz", "= /metrics", "/.well-known/", "/idp/"):
+    for name in ("= /healthz", "= /readyz", "= /metrics", "/.well-known/", "/idp/", "/hooks/"):
         assert _locations()[name].strip() == "return 404;", name
 
 
