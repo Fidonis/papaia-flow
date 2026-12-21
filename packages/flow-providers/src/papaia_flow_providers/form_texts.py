@@ -184,6 +184,12 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "In dieser Zeitzone gilt die Uhrzeit, auch über Zeitumstellungen.",
             "The time holds in this time zone, also across clock changes.",
         ),
+        ("cron", "every_min"): (
+            "Alle … Minuten",
+            "Every … minutes",
+            "Wiederholt ab der ersten Stunde, solange die Stunde passt; jeden Tag neu.",
+            "Repeats from the first hour while the hour fits; afresh each day.",
+        ),
     },
     "soap": {
         ("call", "operation"): (

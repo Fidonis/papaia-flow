@@ -12,6 +12,9 @@ file mirrors the published releases.
 
 ### Added
 
+- `schedule/cron@1` takes `every_min`: every n minutes within the hours and
+  days of the cron, such as every 90 minutes on work days from 7 to 18
+  (ADR 0206).
 - `webhook/receive@1` keeps the query parameters a hook names in `query`
   (`data.query`), and a form post carries its fields in `data.form`.
 - `files/new_file@1` takes `subfolders` (up to ten levels and 50 000
