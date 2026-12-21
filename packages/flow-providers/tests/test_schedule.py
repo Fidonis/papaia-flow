@@ -112,6 +112,19 @@ def test_business_days_and_holidays() -> None:
         Schedule.from_config({"cron": "0 8 * * *", "business_days_only": True})
 
 
+def test_a_calendar_is_read_without_business_days_only_and_fires_every_day() -> None:
+    """Flow writes the calendar into every schedule (ADR 0077); without
+    business_days_only it is read and checked but changes no due time."""
+    s = Schedule.from_config(
+        {"cron": "0 8 * * *", "timezone": "Europe/Berlin", "calendar": {"workdays": [1]}}
+    )
+    assert s.workdays == frozenset({1})
+    got = s.between(utc(2026, 12, 21), utc(2026, 12, 24))
+    assert [t.astimezone(BERLIN).day for t in got] == [21, 22, 23]
+    with pytest.raises(CronError, match="calendar"):
+        Schedule.from_config({"cron": "0 8 * * *", "calendar": "every day"})
+
+
 def _outage(rule: str, **extra: object) -> tuple[list[str], str]:
     s = Schedule.from_config({"cron": "0 * * * *", "timezone": "UTC", "catch_up": rule, **extra})
     # Last handled 06:00; the provider was down until 10:20.

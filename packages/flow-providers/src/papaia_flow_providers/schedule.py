@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import logging
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -34,6 +35,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import StaleLeaseError
+
+log = logging.getLogger(__name__)
 
 UTC = dt.UTC
 CATCH_UP_RULES = ("skip", "latest", "all")
@@ -176,10 +179,12 @@ class Schedule:
         business = bool(config.get("business_days_only", False))
         workdays: frozenset[int] = frozenset({1, 2, 3, 4, 5})
         holidays: frozenset[dt.date] = frozenset()
-        if business:
-            calendar = config.get("calendar")
+        calendar = config.get("calendar")
+        if business and not isinstance(calendar, dict):
+            raise CronError("business_days_only needs the operating calendar")
+        if calendar is not None:
             if not isinstance(calendar, dict):
-                raise CronError("business_days_only needs the operating calendar")
+                raise CronError("calendar is an object of workdays and holidays")
             workdays = frozenset(int(d) for d in calendar.get("workdays", [1, 2, 3, 4, 5]))
             if not workdays <= set(range(1, 8)):
                 raise CronError("calendar workdays are ISO weekdays 1-7")
@@ -390,6 +395,8 @@ class ScheduleRunner:
                 schedule = Schedule.from_config(sub["config"])
                 position = parse_position(sub["position"]) if sub.get("position") else None
             except CronError as exc:
+                if self.errors.get(sub["id"]) != str(exc):
+                    log.warning("schedule %s is not served: %s", sub["id"], exc)
                 self.errors[sub["id"]] = str(exc)
                 continue
             plan = schedule.plan(position, now)
