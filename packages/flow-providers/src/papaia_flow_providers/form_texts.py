@@ -82,6 +82,18 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Pfad der Datei im freigegebenen Verzeichnis, etwa der Pfad aus dem Auslöser.",
             "Path of the file in the shared directory, such as the path from the trigger.",
         ),
+        ("new_file", "subfolders"): (
+            "Mit Unterordnern",
+            "With subfolders",
+            "Auch Dateien in Unterordnern melden, bis zehn Ebenen tief.",
+            "Also report files in subfolders, up to ten levels down.",
+        ),
+        ("new_file", "exclude"): (
+            "Auslassen",
+            "Leave out",
+            "Muster für Dateinamen (*.tmp); mit / am Ende ein Unterordner samt Inhalt (archiv/).",
+            "Patterns of file names (*.tmp); ending in / a subfolder with its content (archiv/).",
+        ),
     },
     "http": {
         ("request", "method"): (

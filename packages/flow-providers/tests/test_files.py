@@ -116,6 +116,49 @@ def test_subfolders_are_seen_only_when_asked_and_lock_files_never(tmp_path: Path
     assert paths(subfolders=True, pattern="b*") == ["in/2026/12/b.docx"]
 
 
+def test_a_folder_entry_leaves_out_a_subfolder_and_its_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for rel in (
+        "in/a.txt",
+        "in/archiv/old.txt",
+        "in/tief/archiv/d.txt",
+        "in/tief/e.txt",
+        "in/2025/archiv/f.txt",
+        "in/2025/g.txt",
+        "in/archiv.txt",
+    ):
+        _touch(tmp_path / rel, rel, age_s=100)
+    p = FilesProvider(tmp_path, clock=_later)
+
+    def paths(*exclude: str) -> list[str]:
+        cfg = {"directory": "in", "subfolders": True, "exclude": list(exclude)}
+        return sorted(e["data"]["path"] for e in p.poll("s", SRC, cfg, None, 100)["events"])
+
+    # A name ending in "/" is a folder at any depth; the file archiv.txt stays.
+    assert paths("archiv/") == ["in/2025/g.txt", "in/a.txt", "in/archiv.txt", "in/tief/e.txt"]
+    # With a "/" inside, the entry is a path below the directory.
+    assert paths("2025/archiv/") == [
+        "in/2025/g.txt",
+        "in/a.txt",
+        "in/archiv.txt",
+        "in/archiv/old.txt",
+        "in/tief/archiv/d.txt",
+        "in/tief/e.txt",
+    ]
+    # A left-out folder is not even entered.
+    entered: list[str] = []
+    real = os.scandir
+
+    def spy(path: Any) -> Any:
+        entered.append(Path(path).name)
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", spy)
+    paths("arch*/")
+    assert "archiv" not in entered
+
+
 def test_subfolders_stop_at_the_depth_limit_and_do_not_follow_links(tmp_path: Path) -> None:
     deep = tmp_path / "in"
     for i in range(files.DEPTH_MAX + 2):
@@ -168,7 +211,15 @@ def test_an_unreadable_subfolder_is_passed_over_and_an_unreadable_base_fails(
 
 @pytest.mark.parametrize(
     "cfg",
-    [{"subfolders": "yes"}, {"exclude": "*.tmp"}, {"exclude": [""]}, {"exclude": ["x"] * 21}],
+    [
+        {"subfolders": "yes"},
+        {"exclude": "*.tmp"},
+        {"exclude": [""]},
+        {"exclude": ["x"] * 21},
+        {"exclude": ["a/b.txt"]},
+        {"exclude": ["/"]},
+        {"exclude": ["/archiv/"]},
+    ],
 )
 def test_wrong_folder_settings_are_invalid_input(tmp_path: Path, cfg: dict[str, Any]) -> None:
     (tmp_path / "in").mkdir()

@@ -2045,7 +2045,15 @@
        "type": "string"
       },
       "maxItems": 20,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Muster für Dateinamen (*.tmp); mit / am Ende ein Unterordner samt Inhalt (archiv/).",
+       "en": "Patterns of file names (*.tmp); ending in / a subfolder with its content (archiv/)."
+      },
+      "x-title": {
+       "de": "Auslassen",
+       "en": "Leave out"
+      }
      },
      "pattern": {
       "type": "string"
@@ -2055,7 +2063,15 @@
       "type": "number"
      },
      "subfolders": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Auch Dateien in Unterordnern melden, bis zehn Ebenen tief.",
+       "en": "Also report files in subfolders, up to ten levels down."
+      },
+      "x-title": {
+       "de": "Mit Unterordnern",
+       "en": "With subfolders"
+      }
      }
     },
     "type": "object"
