@@ -35,6 +35,10 @@ minimisation). ``from`` lists senders, an address or ``@domain``;
 ignored); ``with_attachment`` takes only mails with an attachment;
 ``skip_automatic`` leaves out automatic mails (out of office, delivery
 reports). A skipped mail moves the marker on like a delivered one.
+
+``from`` compares the From header, which the sender writes: it sorts, it
+does not prove who sent the mail. ``@domain`` matches that exact domain
+only, not a subdomain; an entry without ``@`` is a whole address.
 """
 
 from __future__ import annotations

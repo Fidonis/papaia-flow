@@ -998,7 +998,10 @@ Flow. `from` nennt Absender (eine Adresse oder `@domain`),
 `subject_contains` Texte, von denen der Betreff einen enthält
 (Groß- und Kleinschreibung zählt nicht), `with_attachment: true` nimmt nur
 Mails mit Anhang, `skip_automatic: true` lässt Abwesenheitsnotizen und
-Zustellberichte weg.
+Zustellberichte weg. `from` prüft die Absenderzeile, die der Absender selbst
+schreibt; sie sortiert, beweist aber nicht, wer die Mail geschickt hat. Für
+Entscheidungen mit Wirkung (Zahlung, Freigabe) gehört eine Prüfung oder
+Freigabe in den Ablauf.
 
 ### HTTP-Schnittstelle anbinden
 

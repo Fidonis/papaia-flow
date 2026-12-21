@@ -134,6 +134,8 @@ class _Mailbox:
         ({"from": ["@example.org"]}, True),
         ({"from": ["@example.com", "anna@example.org"]}, False),
         ({"from": ["@ample.org"]}, False),
+        ({"from": ["example.org"]}, False),
+        ({"from": ["@sub.example.org"]}, False),
         ({"subject_contains": ["offer"]}, True),
         ({"subject_contains": ["Anfrage", "OFFER"]}, True),
         ({"subject_contains": ["invoice"]}, False),
