@@ -1148,6 +1148,15 @@ Schlüsselsatzes ein, weil der Empfänger ihn über flow-egress abholt.
 `mtls` nimmt die Standalone-Lieferung nicht an, weil TLS an der Edge endet
 (ADR 0200).
 
+Was im Lauf ankommt: `trigger.data.body` (JSON als Objekt, Text als Text),
+`trigger.data.content_type` und die unter `headers` genannten Kopfzeilen.
+Ein Formular (`application/x-www-form-urlencoded`) bringt seine Felder
+zusätzlich in `trigger.data.form`. Parameter der Adresse (`?bestellung=4711`)
+kommen nur an, wenn der Auslöser sie unter `query` beim Namen nennt, dann in
+`trigger.data.query`. Die Signatur deckt nur den Body, nicht die Adresse;
+manche Absender legen dort auch ein Token ab, das sonst im Lauf stünde. Ein
+Name, der mehrmals vorkommt, ergibt eine Liste.
+
 ### Modell-Gateway eintragen
 
 Ein Modell-Gateway ist eine Adresse mit der Schnittstelle „Chat

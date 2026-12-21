@@ -218,6 +218,12 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Der letzte Teil der Adresse, an die das andere System sendet.",
             "The last part of the address the other system sends to.",
         ),
+        ("receive", "query"): (
+            "Parameter der Adresse",
+            "Address parameters",
+            "Nur diese Parameter hinter dem ? kommen in den Lauf; die Signatur deckt sie nicht ab.",
+            "Only these parameters after the ? reach the run; the signature does not cover them.",
+        ),
     },
 }
 

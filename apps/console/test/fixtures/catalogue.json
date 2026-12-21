@@ -4207,6 +4207,21 @@
       },
       "type": "array"
      },
+     "query": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "type": "array",
+      "x-description": {
+       "de": "Nur diese Parameter hinter dem ? kommen in den Lauf; die Signatur deckt sie nicht ab.",
+       "en": "Only these parameters after the ? reach the run; the signature does not cover them."
+      },
+      "x-title": {
+       "de": "Parameter der Adresse",
+       "en": "Address parameters"
+      }
+     },
      "subjects": {
       "items": {
        "type": "string"
@@ -4246,7 +4261,13 @@
      "content_type": {
       "type": "string"
      },
+     "form": {
+      "type": "object"
+     },
      "headers": {
+      "type": "object"
+     },
+     "query": {
       "type": "object"
      }
     },

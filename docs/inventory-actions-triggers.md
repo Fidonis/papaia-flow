@@ -32,7 +32,7 @@ Type names are spelled as the templates write them.
 | soap | action | `soap/lookup@1` | yes | yes | yes | test_soap | :1035 | – | – |
 | sql | action | `sql/query@1` | yes | yes | yes (PostgreSQL, TLS) | test_sql, test_sql_tls (live gated) | :1045 | many | PostgreSQL only (ADR 0090) |
 | sql | action | `sql/execute@1` | yes | yes | – | test_sql | :1045 | many | RETURNING rows capped at 10 000 while `row_count` is the full count; no bulk insert |
-| webhook | trigger | `webhook/receive@1` | yes | **no** | standard v1a, hmac | test_webhook* | :1067 | a8, s3 | oidc/mtls not proven; query parameters dropped; form posts not parsed; injected `answer` not in the schema |
+| webhook | trigger | `webhook/receive@1` | yes | **no** | standard v1a, hmac | test_webhook* | :1067 | a8, s3 | oidc/mtls not proven; fixed: named query parameters (`query`), form fields (`data.form`); multipart not accepted; injected `answer` not in the schema |
 | modbus | trigger + 2 actions | `modbus/registers@1`, `modbus/read@1`, `modbus/write@1` | no | no | – | test_modbus | no | – | dev stack only; `readable` accepts `type`/`min`/`max` that have no effect |
 | mqtt | trigger + action | `mqtt/message@1`, `mqtt/publish@1` | no | no | – | test_mqtt (broker gated) | no | – | dev stack only; publish without `timeout` |
 | mcp bridge | actions (derived) | from the approved manifest | no | no | – | test_mcp_bridge | no | – | no compose sets `FLOW_PROVIDER=mcp` |
@@ -81,7 +81,7 @@ Type names are spelled as the templates write them.
 5. ~~Mail trigger: filters (from, subject, attachment, automatic)~~ done.
 6. Schedule: ~~last (work) day of the month~~ done (ADR 0205); interval open. S/M.
 7. ~~Validator: whole expressions, non-empty principals, `wait.until`~~ done.
-8. Webhook in the add-on edition, query parameters and form fields in the event. S/M.
+8. Webhook in the add-on edition (open); ~~query parameters and form fields in the event~~ done. S/M.
 
 Need proof on the test installation: `mail/send@1`, oidc and mtls hooks,
 `answer@1`, `notify@1` channels, `http/event@1`, link actions, `mail/move@1`.
