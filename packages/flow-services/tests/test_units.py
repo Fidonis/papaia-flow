@@ -220,13 +220,29 @@ def test_provider_host_gives_sql_and_docs_an_artifact_channel(
         return httpx.AsyncClient()
 
     monkeypatch.setattr(provider_host, "stream_client", client)
-    env = {"FLOW_INGRESS_URL": "https://flow-ingress:8443", "FLOW_INSTANCE": "sql-1"}
+    env = {
+        "FLOW_INGRESS_URL": "https://flow-ingress:8443",
+        "FLOW_INSTANCE": "sql-1",
+        "FLOW_SIGNING_SECRET": "/run/flow/signing.secret",
+        "FLOW_SERVICE_CA": "/run/flow/service-ca.pem",
+    }
     flow = provider_host.artifact_client("sql", env)
     assert flow is not None and made == [env]
     assert (flow.provider, flow.instance) == ("sql", "sql-1")
     assert flow.manifest_digest == spec.manifest_digest(sql.MANIFEST)
     assert provider_host.artifact_client("docs", {}) is None
     assert provider_host.app_for("docs", env) is not None
+
+
+def test_a_provider_without_a_signing_secret_starts_without_an_artifact_channel(
+    tmp_path: Path,
+) -> None:
+    """The add-on's provider-files once had FLOW_INGRESS_URL but no signing
+    secret and died at start (KeyError). An optional channel that is not
+    wired leaves the provider running; read_file then answers permanent."""
+    env = {"FLOW_INGRESS_URL": "https://flow-ingress:8443", "FLOW_FILES_ROOT": str(tmp_path)}
+    assert provider_host.artifact_client("files", env) is None
+    assert provider_host.app_for("files", env) is not None
 
 
 def test_provider_host_redeems_for_every_provider_whose_contract_declares_secrets(

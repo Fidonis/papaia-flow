@@ -858,6 +858,8 @@ services:
       FLOW_INGRESS_URL: https://flow-ingress:8443
       FLOW_PROVIDER_CERT: /run/flow/provider-files.pem
       FLOW_PROVIDER_KEY: /run/flow/provider-files.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
       FLOW_WORKER_CA: /run/flow/worker-ca.pem
       HTTPS_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.10:3128
       NO_PROXY: flow-ingress

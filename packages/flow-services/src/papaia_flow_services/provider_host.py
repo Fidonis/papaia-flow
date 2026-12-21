@@ -164,8 +164,21 @@ def context_verifier(env: dict[str, str]) -> tuple[ContextVerifier | None, str]:
 
 
 def artifact_client(name: str, env: dict[str, str]) -> FlowClient | None:
-    """The provider's client of flow-ingress for artifacts (AR-62, ADR 0080, ADR 0096)."""
-    if not env.get("FLOW_INGRESS_URL"):
+    """The provider's client of flow-ingress for artifacts (AR-62, ADR 0080, ADR 0096).
+    None when the delivery gives the provider no way there: the provider still
+    starts, and a call that needs the channel is refused (``permanent``)."""
+    missing = [
+        k
+        for k in ("FLOW_INGRESS_URL", "FLOW_SIGNING_SECRET", "FLOW_SERVICE_CA")
+        if not env.get(k)
+    ]
+    if missing:
+        if env.get("FLOW_INGRESS_URL"):
+            log.warning(
+                "provider %s has FLOW_INGRESS_URL but no %s: no artifact channel",
+                name,
+                ", ".join(missing),
+            )
         return None
     return FlowClient(
         stream_client(env),
