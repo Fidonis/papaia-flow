@@ -80,6 +80,7 @@ from papaia_flow_services import (
     platform_halt,
     recovery,
     responsibility,
+    schedule_calendar,
     service_accounts,
     subject_rights,
     webhook_answers,
@@ -1281,22 +1282,32 @@ class LocalControl:
     async def _bind_triggers(
         self, meta: dict[str, str], text: str, planned: dict[str, Any]
     ) -> dict[str, list[str]]:
-        """One subscription per trigger id, moved along on every activation."""
-        bindings = [
-            Binding(
-                id=f"{meta['name']}.{trig['id']}",
-                provider=trig["provider"],
-                trigger=trig["trigger"],
-                trigger_version=trig["version"],
-                workflow=meta["name"],
-                folder=meta["folder"],
-                deployment_digest=planned["deployment_digest"],
-                config=webhook_answers.binding_config(trig),
-                source=workflow_events.trigger_source(meta["name"], trig),
-                connection=trig.get("connection"),
+        """One subscription per trigger id, moved along on every activation.
+        A schedule gets the operating calendar of the folder (ADR 0077); a
+        configuration its provider would refuse stops the activation."""
+        calendar = (await self.approvals.load_calendars()).for_folder(meta["folder"])
+        bindings = []
+        for trig in workflows.provider_triggers(text):
+            config = schedule_calendar.with_calendar(
+                trig["provider"], webhook_answers.binding_config(trig), calendar
             )
-            for trig in workflows.provider_triggers(text)
-        ]
+            refused = schedule_calendar.refusal(trig["provider"], config)
+            if refused is not None:
+                raise _error("FLOW-API-NOT-RUNNABLE", f"trigger {trig['id']}: {refused}")
+            bindings.append(
+                Binding(
+                    id=f"{meta['name']}.{trig['id']}",
+                    provider=trig["provider"],
+                    trigger=trig["trigger"],
+                    trigger_version=trig["version"],
+                    workflow=meta["name"],
+                    folder=meta["folder"],
+                    deployment_digest=planned["deployment_digest"],
+                    config=config,
+                    source=workflow_events.trigger_source(meta["name"], trig),
+                    connection=trig.get("connection"),
+                )
+            )
         try:
             retired = await self.providers.sync_workflow(meta["name"], bindings)
         except ValueError as exc:
@@ -1461,11 +1472,14 @@ class LocalControl:
 
     async def set_calendar(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
-            return await self.approvals.set_calendar(
+            result = await self.approvals.set_calendar(
                 str(args["folder"]), args["calendar"], actor=str(args["actor"])
             )
         except ApprovalError as exc:
             raise _error(exc.code, exc.detail) from exc
+        # Running schedules follow the new working days and holidays (ADR 0077).
+        await schedule_calendar.refresh(self.providers.pool, self.approvals.calendars)
+        return result
 
     async def propose_lookup(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
