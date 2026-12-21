@@ -5,7 +5,7 @@ reaches it on the named, internal network ``${PAPAIA_PROJECT:-papaia}-
 papaia-flow-modules``, which it joins through the core key
 ``networks.join_addons[].network``. The core's own services (the personal
 area ``me-web`` and the probe of ``doctor``) reach it on Flow's app network,
-which it joins under the same alias (ADR 0184). All must exist in a default install,
+which it joins under the same alias (ADR 0203). All must exist in a default install,
 without a profile. The add-on compose file is rendered here the way the core
 starts it, by ``docker compose config`` without ``COMPOSE_PROFILES``; the
 render reads files only and talks to no Docker daemon.

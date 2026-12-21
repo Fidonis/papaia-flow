@@ -32,10 +32,12 @@ STATUS = {
     "FLOW-API-IDEMPOTENCY-KEY-REUSED": 422,
     "FLOW-API-IDEMPOTENCY-IN-PROGRESS": 409,
     "FLOW-API-CONFLICT": 409,
+    "FLOW-API-JUDGE-REFUSED": 409,
     "FLOW-IDENTITY-SUBJECT-REFUSED": 401,
     "FLOW-API-CONCURRENCY-LIMIT": 409,
     "FLOW-API-DEFINITION-INVALID": 422,
     "FLOW-REL-COMPLIANCE-INCOMPLETE": 422,
+    "FLOW-REL-EVALUATION-WORSE": 422,
     "FLOW-API-NOT-RUNNABLE": 422,
     "FLOW-API-NOT-ACTIVE": 409,
     "FLOW-API-CONTROL-UNAVAILABLE": 503,
@@ -111,6 +113,8 @@ STATUS.update(
         "FLOW-APPROVAL-ALREADY-DECIDED": 409,
         # A start from another module whose input does not fit (FL-24, FLO-37-A2).
         "FLOW-RUN-INPUT-INVALID": 422,
+        # A start over POST /runs of a workflow without a start by a person (ADR 0202).
+        "FLOW-RUN-NO-START-TRIGGER": 409,
         "FLOW-TASK-NOT-A-FORM": 409,
         "FLOW-BATCH-CHUNK-RETRY": 409,
         # Notifications to persons (ADR 0113).

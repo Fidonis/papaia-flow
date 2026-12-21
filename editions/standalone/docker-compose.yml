@@ -59,7 +59,8 @@ x-idp: &idp
   # The way to an external issuer: the channel of flow-egress, which opens
   # the address of the issuer and nothing else. Empty with the bundled provider.
   HTTPS_PROXY: ${FLOW_ISSUER_PROXY-}
-  NO_PROXY: flow-control,flow-api,flow-ingress,flow-idp,flow-edge,provider-files,localhost,127.0.0.1
+  NO_PROXY: "flow-control,flow-api,flow-ingress,flow-idp,flow-edge,\
+    provider-files,provider-mail,provider-docs,provider-http,provider-soap,provider-sql,localhost,127.0.0.1"
   # The check accounts of an external issuer (flowctl check-accounts): they
   # get the check grant only. Empty with the bundled provider, whose check
   # persons are the members of the realm group flow-check.
@@ -84,7 +85,7 @@ x-gateway: &gateway
 services:
   flow-db:
     <<: *hardened
-    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1}
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579}
     # The entrypoint changes ownership of the data directory once and drops
     # to the postgres user.
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
@@ -113,7 +114,7 @@ services:
   flow-db-init:
     <<: *hardened
     profiles: [idp-bundled]
-    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1}
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579}
     restart: "no"
     user: "999:999"
     depends_on:
@@ -143,7 +144,7 @@ services:
 
   flow-pki-init:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     restart: "no"
     user: "0:0"
     # Writes keys and hands directories to the users of the services.
@@ -155,6 +156,9 @@ services:
       FLOW_SECRETS_FILE: /run/flow-install/secrets.env
       FLOW_SECRET_ACTIVE_KID: ${FLOW_SECRET_ACTIVE_KID:-k1}
       FLOW_PUBLIC_HOST: ${FLOW_PUBLIC_HOST:?written by flowctl install}
+      # The host name of the webhook receiver (flowctl hooks); a second name of
+      # the edge certificate. Empty: none.
+      FLOW_HOOK_HOST: ${FLOW_HOOK_HOST:-}
       FLOW_SERVICE_IDENTITIES: ${FLOW_SERVICE_IDENTITIES:-}
       # With an address the key of secrets/model-gateway goes to flow-worker.
       FLOW_LLM_GATEWAY_URL: ${FLOW_LLM_GATEWAY_URL-}
@@ -275,7 +279,7 @@ services:
 
   flow-control:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-control"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -310,7 +314,9 @@ services:
       FLOW_INGRESS_DB_PASSWORD: /run/flow/ingress-db.password
       FLOW_API_DB_PASSWORD: /run/flow/api-db.password
       FLOW_CALLBACK_BASE: https://flow-ingress:8443
-      FLOW_SHIPPED_PROVIDERS: files=https://provider-files:8443,schedule
+      FLOW_SHIPPED_PROVIDERS: "files=https://provider-files:8443,schedule,mail=https://provider-mail:8443,\
+        docs=https://provider-docs:8443,http=https://provider-http:8443,\
+        soap=https://provider-soap:8443,sql=https://provider-sql:8443,webhook"
       FLOW_COMMAND_PORT: "8445"
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_ENVIRONMENT: /etc/flow/environment.json
@@ -389,7 +395,7 @@ services:
 
   flow-api:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-api"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -462,7 +468,7 @@ services:
 
   flow-ingress:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-ingress"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -489,7 +495,9 @@ services:
       FLOW_LINK_PORT: "8446"
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
-    networks: [flow-data, flow-redeem, flow-p-files, flow-p-schedule]
+    networks:
+      [flow-data, flow-redeem, flow-p-files, flow-p-schedule, flow-p-mail, flow-p-docs, flow-p-http,
+       flow-p-soap, flow-p-sql, flow-p-webhook]
     healthcheck:
       test:
         - CMD
@@ -511,7 +519,7 @@ services:
   # Workers have no database connection (B-04).
   flow-worker:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-worker"]
     stop_grace_period: 15m  # drain (OP-20, GW-21)
     depends_on:
@@ -536,7 +544,7 @@ services:
       FLOW_LLM_GATEWAY_PROXY: ${FLOW_LLM_GATEWAY_PROXY-}
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: worker}}
-    networks: [flow-workers, flow-p-files, flow-model]
+    networks: [flow-workers, flow-p-files, flow-p-mail, flow-p-docs, flow-p-http, flow-p-soap, flow-p-sql, flow-model]
     deploy:
       resources: {limits: {memory: 1g}}
     labels:
@@ -545,7 +553,7 @@ services:
 
   flow-poller:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-poller"]
     depends_on:
       flow-control:
@@ -560,7 +568,7 @@ services:
       FLOW_PROVIDER_CA: /run/flow/provider-ca.pem
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: poller}}
-    networks: [flow-workers, flow-p-files]
+    networks: [flow-workers, flow-p-files, flow-p-mail]
     deploy:
       resources: {limits: {memory: 256m}}
     labels:
@@ -569,7 +577,7 @@ services:
 
   provider-files:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -595,9 +603,217 @@ services:
       de.fidonis.flow.provider: files
       de.fidonis.flow.trust: platform
 
+  # Documents (AR-51): CSV read and write, XML, Excel and PDF text. Pure
+  # transformations without a connection and without a way out; input
+  # artifacts (a mail attachment) are fetched from flow-ingress (ADR 0096).
+  provider-docs:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: docs
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-docs.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-docs.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-docs}}
+    networks:
+      flow-p-docs: {ipv4_address: 10.231.26.21}
+    deploy:
+      resources: {limits: {memory: 512m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: docs
+      de.fidonis.flow.trust: platform
+
+  # HTTP APIs (AR-51): get, request and the signed event of a notification
+  # channel. The target is the base URL of an approved connection, https
+  # only; the provider reaches it through the CONNECT listener of
+  # flow-egress, which opens the hosts of the approved connections and
+  # nothing else. The secret of the connection is redeemed at flow-ingress.
+  provider-http:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: http
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-http.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-http.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://10.231.24.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-http}}
+    networks:
+      flow-p-http: {ipv4_address: 10.231.24.21}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: http
+      de.fidonis.flow.trust: platform
+
+  # SOAP services (AR-51): the action call. The endpoint of an approved
+  # connection, https only, is reached through the CONNECT listener of
+  # flow-egress like an HTTP API; the secret of the connection is redeemed
+  # at flow-ingress.
+  provider-soap:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: soap
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-soap.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-soap.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://10.231.25.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-soap}}
+    networks:
+      flow-p-soap: {ipv4_address: 10.231.25.21}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: soap
+      de.fidonis.flow.trust: platform
+
+  # PostgreSQL (AR-51, ADR 0090): query and execute with named parameters
+  # inside the table range of an approved connection. The server is reached
+  # through the CONNECT listener of flow-egress, which opens the hosts of the
+  # approved connections only; the password is redeemed at flow-ingress, an
+  # export of rows goes there as artifact pages.
+  provider-sql:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: sql
+      FLOW_INSTANCE: sql-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-sql.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-sql.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://10.231.27.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-sql}}
+    networks:
+      flow-p-sql: {ipv4_address: 10.231.27.21}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: sql
+      de.fidonis.flow.trust: platform
+
+  # Webhooks of senders outside (AR-51, OP-34, ADR 0200): the receiver
+  # behind the edge, under a host name of its own; the edge forwards only
+  # /hooks/ of that name. It delivers to flow-ingress over the stream bridge
+  # and reaches outside only the JWKS of oidc hooks, through flow-egress.
+  provider-webhook:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: webhook
+      FLOW_INSTANCE: webhook-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-webhook.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-webhook.key
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      # Plain HTTP on the internal network of the edge only (ADR 0110).
+      FLOW_WEBHOOK_PORT: "8080"
+      HTTPS_PROXY: http://10.231.32.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-webhook}}
+    networks:
+      flow-p-webhook: {ipv4_address: 10.231.32.21}
+      flow-webhook-in: {}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: webhook
+      de.fidonis.flow.trust: platform
+
+  # Mail (AR-51): the inbox trigger "received" (polled by flow-poller), send,
+  # move, attachment. SMTP and IMAP servers are reached through the CONNECT
+  # listener of flow-egress, which opens the hosts of the approved mail
+  # connections and nothing else; the password is redeemed at flow-ingress.
+  provider-mail:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
+    command: ["flow-provider-host"]
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *mode
+      FLOW_SECURITY_PROFILE: ${FLOW_SECURITY_PROFILE:-standard}
+      FLOW_PROVIDER: mail
+      FLOW_INSTANCE: mail-1
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_PROVIDER_CERT: /run/flow/provider-mail.pem
+      FLOW_PROVIDER_KEY: /run/flow/provider-mail.key
+      FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_SECRET: /run/flow/signing.secret
+      HTTPS_PROXY: http://10.231.30.10:3128
+      NO_PROXY: flow-ingress
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-mail}}
+    networks:
+      flow-p-mail: {ipv4_address: 10.231.30.21}
+    deploy:
+      resources: {limits: {memory: 256m}}
+    labels:
+      <<: *labels
+      de.fidonis.flow.provider: mail
+      de.fidonis.flow.trust: platform
+
   provider-schedule:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -625,7 +841,7 @@ services:
   # The only way out for providers: targets come from approved connections.
   flow-egress:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     command: ["flow-egress", "/etc/flow/egress.json", "/var/lib/flow/egress/targets.json"]
     depends_on:
       flow-pki-init:
@@ -645,6 +861,11 @@ services:
     networks:
       flow-outside: {}
       flow-p-files: {ipv4_address: 10.231.21.10}
+      flow-p-mail: {ipv4_address: 10.231.30.10}
+      flow-p-http: {ipv4_address: 10.231.24.10}
+      flow-p-soap: {ipv4_address: 10.231.25.10}
+      flow-p-sql: {ipv4_address: 10.231.27.10}
+      flow-p-webhook: {ipv4_address: 10.231.32.10}
       flow-issuer: {ipv4_address: 10.231.22.10}
       flow-model: {ipv4_address: 10.231.23.10}
     deploy:
@@ -683,7 +904,9 @@ services:
         source: ./config/edge
         target: /etc/nginx/flow
         read_only: true
-    networks: [flow-front, flow-web]
+    # flow-webhook-in: senders' webhooks under the host name of their own
+    # to the receiver only (ADR 0200).
+    networks: [flow-front, flow-web, flow-webhook-in]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 10s
@@ -692,7 +915,10 @@ services:
       start_period: 10s
     deploy:
       resources: {limits: {memory: 128m}}
-    labels: *labels
+    labels:
+      <<: *labels
+      # The one member flow-doctor allows on the receiver's second network.
+      de.fidonis.flow.role: hook-edge
 
   # --- actions of flowctl (profile "actions") --------------------------------
 
@@ -704,7 +930,7 @@ services:
     # standard output, which flowctl sends into a 0600 file: no log of the
     # runtime keeps a copy. flowctl writes what the setup prints to its log.
     logging: {driver: none}
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     profiles: [actions]
     restart: "no"
     depends_on:
@@ -751,7 +977,7 @@ services:
   # mounted read-only; flowctl adds the directory the archive is written to.
   flow-backup-pack:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     profiles: [actions]
     restart: "no"
     user: "0:0"
@@ -781,7 +1007,7 @@ services:
   # flowctl adds the directory of the archive, read-only.
   flow-backup-unpack:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     profiles: [actions]
     restart: "no"
     user: "0:0"
@@ -809,7 +1035,7 @@ services:
   # database and the key, nothing else.
   flow-lifecycle:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:27755e65d33079b1ca6823cf7de1aebf6d433c7f9991a4c8722e5d770f84eaa5}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:c6c068138c6a22c9b05db35db080a1ad92a74aad702af07d1a3591c9f1058f0c}
     profiles: [actions]
     restart: "no"
     entrypoint: ["flow-lifecycle"]
@@ -885,6 +1111,65 @@ networks:
         - subnet: 10.231.21.0/24
   flow-p-schedule:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+  flow-p-http:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.24.0/24
+  flow-p-soap:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.25.0/24
+  flow-p-sql:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.27.0/24
+  flow-p-webhook:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.32.0/24
+  # The edge and the webhook receiver only (ADR 0200): the one second network
+  # flow-doctor allows the receiver.
+  flow-webhook-in:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    labels: {de.fidonis.flow.network: hooks}
+  flow-p-docs:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.26.0/24
+  flow-p-mail:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    ipam:
+      config:
+        - subnet: 10.231.30.0/24
   # flow-api and flow-control to the channel of flow-egress that opens the
   # address of an external issuer (flow/egress.json).
   flow-issuer:

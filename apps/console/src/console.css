@@ -1,0 +1,365 @@
+/* The console uses the whole width of the window: the frame's main area is
+   not capped at the content width on any page of Flow (wide tables, the
+   editor's canvas). Reading width stays with the kit's text measure. */
+#pk-main,
+.pk-page-header-inner {
+  max-width: none;
+}
+
+/* The chosen folder of the library reads as chosen. */
+.flow-folders [aria-pressed="true"] {
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 currentColor;
+}
+
+/* Remembering and the menu of a workflow stay apart enough to tap. */
+.flow-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+}
+
+/* Tags of a workflow in the library (#63): each one filters the library. */
+.flow-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1);
+  margin-inline-start: var(--pk-space-2);
+}
+
+.flow-tag {
+  font: inherit;
+  font-size: var(--pk-text-xs);
+  line-height: var(--pk-text-xs-line-height);
+  padding: 0 var(--pk-space-2);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text-muted);
+  cursor: pointer;
+}
+
+/* "Merken" of a workflow reads as chosen once kept. */
+/* A pinned workflow: the pin in the colour of the primary action, the
+   others muted until pointed at. */
+.flow-favourite {
+  color: var(--pk-color-text-muted);
+}
+.flow-favourite[aria-pressed="true"] {
+  color: var(--pk-color-primary);
+}
+
+/* Notes of a run (ADR 0187): name and text side by side. */
+.flow-run-notes {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1rem;
+}
+.flow-run-notes div {
+  display: contents;
+}
+.flow-run-notes dt {
+  font-weight: 600;
+}
+.flow-run-notes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The steps that changed between two versions (ADR 0190). */
+.flow-step-changes ul {
+  margin: 0 0 1rem;
+  padding-inline-start: 1.25rem;
+}
+
+/* The steps of a run open to their inspector (FL-07): the name of a step is
+   the button, its details span the row below. */
+.flow-run-step-toggle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pk-color-text);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.flow-run-step-caret {
+  display: inline-block;
+  width: 1ch;
+}
+.flow-run-step-problem > td:first-child {
+  box-shadow: inset 3px 0 0 var(--pk-color-error);
+}
+.flow-run-step-detail > td {
+  padding: var(--pk-space-3) var(--pk-space-4) var(--pk-space-4);
+  border-top: 1px dashed var(--pk-color-border);
+}
+.flow-run-inspector {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  gap: var(--pk-space-4);
+  align-items: start;
+}
+@media (max-width: 60rem) {
+  .flow-run-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.flow-run-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pk-space-2);
+}
+.flow-run-inspector-head h3 {
+  margin: 0;
+}
+.flow-run-inspector-output pre {
+  max-height: 24rem;
+  overflow: auto;
+  margin: var(--pk-space-2) 0 0;
+  white-space: pre;
+}
+.flow-copyable,
+.flow-copy {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+.flow-copyable code {
+  overflow-wrap: anywhere;
+}
+.flow-copy-state:empty {
+  display: none;
+}
+.flow-run-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pk-space-3);
+  margin-block: var(--pk-space-3);
+}
+.flow-run-refresh p {
+  margin: 0;
+}
+/* The inspector is read at a glance: term and value side by side, tight. */
+.flow-run-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--pk-space-4);
+  row-gap: var(--pk-space-1);
+  align-items: baseline;
+  margin: 0;
+}
+.flow-run-facts dt,
+.flow-run-facts dd {
+  margin: 0;
+}
+.flow-run-facts dt {
+  color: var(--pk-color-text-muted);
+}
+.flow-run-inspector-note {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+}
+
+/* The definition as text in the editor (FL-04): fills the drawing area. */
+.flow-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pk-space-2);
+  height: 100%;
+  min-height: 0;
+  padding: var(--pk-space-4);
+  box-sizing: border-box;
+  overflow: auto;
+}
+.flow-source-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pk-space-2);
+}
+.flow-source-head h3,
+.flow-source-help {
+  margin: 0;
+}
+.flow-source-help {
+  color: var(--pk-color-text-muted);
+  max-width: 72ch;
+}
+.flow-source-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+}
+.flow-source-text {
+  flex: 1 1 auto;
+  min-height: 20rem;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text);
+  /* The kit's own monospace face: a definition is code. */
+  font: 0.875rem/1.5 var(--pk-font-mono);
+  tab-size: 2;
+  white-space: pre;
+  resize: vertical;
+}
+
+/* A hint under a field: smaller and quieter than the field's own text. */
+.flow-hint {
+  margin: var(--pk-space-1) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--pk-color-text-muted);
+}
+
+/* Opening a run by its number, above the filters of the run list. */
+.flow-run-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--pk-space-2);
+  margin-block-end: var(--pk-space-4);
+}
+.flow-run-jump .pk-field,
+.flow-run-jump > div {
+  margin: 0;
+  max-width: 14rem;
+}
+
+/* The workflow a page of versions and figures is about, above its links. */
+.flow-versions-name {
+  margin-block: 0 var(--pk-space-2);
+}
+
+/* "Außer Betrieb nehmen" at the end of the versions: closed until opened. */
+.flow-retire {
+  margin-block-start: var(--pk-space-8);
+  padding-block-start: var(--pk-space-4);
+  border-block-start: 1px solid var(--pk-color-border);
+}
+.flow-retire > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Links from a page about one workflow to its other pages. */
+.flow-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-4);
+  margin-block-end: var(--pk-space-4);
+}
+
+/* What the person's workflows brought (overview): four figures in a row
+   that wraps, each a large number over its label. */
+.flow-overview-figures {
+  margin-block-end: var(--pk-space-8);
+}
+.flow-overview-figures > dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--pk-space-4);
+  margin: 0;
+}
+.flow-overview-figures > dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--pk-space-1);
+  margin: 0;
+  padding: var(--pk-space-4);
+}
+.flow-overview-figures dt {
+  color: var(--pk-color-text-muted);
+}
+.flow-overview-figures dd {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.flow-overview-figure {
+  font-size: var(--pk-text-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.flow-overview-figure-note {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+/* The download of the shown runs or audit rows, at the end of the row above the table. */
+/* Passing a fault on to support: copy and mail wrap apart at narrow widths. */
+.flow-pass-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+}
+
+.flow-run-export {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--pk-space-2);
+}
+
+/* The parts of the figures of a workflow below its totals (#66). */
+.flow-figures-part {
+  margin-block-start: var(--pk-space-4);
+}
+
+/* The runs of a week as a bar beside its count; the count carries the value. */
+.flow-figures-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+  white-space: nowrap;
+}
+
+.flow-figures-bar rect {
+  fill: var(--pk-color-primary);
+}
+
+/* An approval decided in the task list: it opens in place (#66 study). */
+.flow-task-decisions {
+  margin-block-start: var(--pk-space-4);
+}
+
+.flow-task-decide {
+  border-block-end: 1px solid var(--pk-color-border);
+  padding-block: var(--pk-space-2);
+}
+
+.flow-task-decide > summary {
+  cursor: pointer;
+}
+
+/* Short explanations below a table or under a heading (#66 study). */
+.flow-notes {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+  margin-block: var(--pk-space-2);
+}
+
+.flow-notes > p {
+  margin-block: var(--pk-space-1);
+}
+
+
+/* The checksum of an exported audit file: long, breaks anywhere (#66 study). */
+.flow-checksum code {
+  overflow-wrap: anywhere;
+}

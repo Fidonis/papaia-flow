@@ -60,6 +60,28 @@ describe("ConnectionsPage", () => {
     expect(calls.every((c) => !c.url.includes("/secrets") || c.init?.method === "POST")).toBe(true);
   });
 
+  it("creates a webhook connection without hosts (ADR 0201)", async () => {
+    const { fetcher, calls } = server((url, init) => {
+      if (url === "/api/v1/admin/connections") {
+        return { status: 200, body: CONNECTIONS };
+      }
+      if (init?.method === "POST" && url === "/api/v1/connections") {
+        return { status: 201, body: { name: "shop", version: 1 } };
+      }
+      return undefined;
+    });
+    render(<ConnectionsPage lang="de" csrf={CSRF} fetcher={fetcher} />);
+    await screen.findByRole("table");
+    fireEvent.change(screen.getByLabelText("Verbindung", { selector: "#c-name" }), { target: { value: "shop" } });
+    fireEvent.change(screen.getByLabelText("Anbieter"), { target: { value: "webhook" } });
+    fireEvent.change(screen.getByLabelText("Vertrag"), { target: { value: "webhook@1" } });
+    expect((screen.getByLabelText("Ziele") as HTMLInputElement).required).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/connections")).toBe(true));
+    const created = calls.find((c) => c.url === "/api/v1/connections")!;
+    expect(JSON.parse(String(created.init?.body)).hosts).toEqual([]);
+  });
+
   it("creates, shares and sets a secret that appears in no answer and no page", async () => {
     const { fetcher, calls } = server((url, init) => {
       if (url === "/api/v1/admin/connections") {

@@ -245,6 +245,18 @@ def test_the_check_and_the_status_know_the_entered_gateway() -> None:
     )
 
 
+def test_every_provider_network_is_internal_with_an_isolated_gateway() -> None:
+    networks = _compose()["networks"]
+    providers = sorted(name for name in networks if name.startswith("flow-p-"))
+    assert "flow-p-schedule" in providers
+    for name in providers:
+        net = networks[name]
+        assert net["internal"] is True, name
+        for family in ("ipv4", "ipv6"):
+            opt = f"com.docker.network.bridge.gateway_mode_{family}"
+            assert net.get("driver_opts", {}).get(opt) == "isolated", (name, family)
+
+
 def test_an_outside_gateway_is_reached_through_its_own_channel_only() -> None:
     data = _compose()
     network = data["networks"]["flow-model"]

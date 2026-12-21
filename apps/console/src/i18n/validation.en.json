@@ -165,6 +165,11 @@
       "consequence": "submit_blocked",
       "todo": "Use only steps.<id>.output.<field> or trigger in the template."
     },
+    "FLOW-NOTES-SCOPE": {
+      "what": "A note of the run reads step outputs and the trigger only.",
+      "consequence": "submit_blocked",
+      "todo": "Use only steps.<id>.output.<field> or trigger in the note."
+    },
     "FLOW-DEF-DUPLICATE-ID": {
       "what": "An id is used twice.",
       "consequence": "submit_blocked",
@@ -365,6 +370,21 @@
       "consequence": "submit_blocked",
       "todo": "Add the missing statements in the settings of the workflow and submit again."
     },
+    "FLOW-REL-EVALUATION-WORSE": {
+      "what": "An evaluation case fails that passed on the active version.",
+      "consequence": "submit_blocked",
+      "todo": "Compare the two versions on the versions page and correct the version or the case."
+    },
+    "FLOW-REL-MODEL-TOOL-EFFECT": {
+      "what": "A function in the step “{step}” is declared as reading, but its system changes data with it.",
+      "consequence": "submit_blocked",
+      "todo": "Declare the function as writing or sending; each call then waits for an approval."
+    },
+    "FLOW-REL-MODEL-TOOL-WRITES": {
+      "what": "The step “{step}” lets the model use a function that writes, sends or deletes; this installation allows reading functions only.",
+      "consequence": "submit_blocked",
+      "todo": "Take the function out of the list and use a step of its own for it."
+    },
     "FLOW-REL-CONNECTION-EFFECT": {
       "what": "The connection in the step “{step}” does not allow this kind of access.",
       "consequence": "submit_blocked",
@@ -499,6 +519,11 @@
       "what": "A trigger signals a name no step waits for.",
       "consequence": "submit_blocked",
       "todo": "Use the signal name of a wait_signal step of this workflow."
+    },
+    "FLOW-SOAP-OPERATION-DYNAMIC": {
+      "what": "The operation or namespace of a SOAP lookup contains an expression.",
+      "consequence": "submit_blocked",
+      "todo": "Write operation and namespace as fixed text; values belong under params."
     },
     "FLOW-SQL-STATEMENT-DYNAMIC": {
       "what": "The SQL statement contains an expression.",

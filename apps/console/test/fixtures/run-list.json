@@ -9,6 +9,8 @@
       "wait_reason": "approval",
       "started_at": "2026-11-21T07:30:00+00:00",
       "finished": false,
+      "finished_at": null,
+      "at_step": "ablegen",
       "started_by": "5f0c1e2a-1111-4222-8333-944455556666",
       "run_mode": "service",
       "restricted": false,
@@ -16,7 +18,11 @@
       "failed_step": null,
       "error_class": null,
       "stuck_reason": null,
-      "identity": { "kind": "service", "subject": "svc-flow-accounting", "name": "svc-flow-accounting" },
+      "identity": {
+        "kind": "service",
+        "subject": "svc-flow-accounting",
+        "name": "svc-flow-accounting"
+      },
       "version": "1.2.0",
       "workflow_title": "Rechnungsprüfung"
     },
@@ -29,6 +35,8 @@
       "wait_reason": null,
       "started_at": "2026-11-20T08:00:00+00:00",
       "finished": true,
+      "finished_at": "2026-11-20T08:00:14+00:00",
+      "at_step": null,
       "started_by": "5f0c1e2a-1111-4222-8333-944455556666",
       "run_mode": "caller",
       "restricted": false,
@@ -36,7 +44,11 @@
       "failed_step": "notify",
       "error_class": "target_unreachable",
       "stuck_reason": null,
-      "identity": { "kind": "person", "subject": "5f0c1e2a-1111-4222-8333-944455556666", "name": "Anna Albrecht" },
+      "identity": {
+        "kind": "person",
+        "subject": "5f0c1e2a-1111-4222-8333-944455556666",
+        "name": "Anna Albrecht"
+      },
       "version": "0.3.0",
       "workflow_title": "Urlaubsantrag"
     },
@@ -49,6 +61,8 @@
       "wait_reason": null,
       "started_at": "2026-11-19T10:15:00+00:00",
       "finished": true,
+      "finished_at": "2026-11-19T10:19:30+00:00",
+      "at_step": null,
       "started_by": "7d1e2f3a-2222-4333-8444-a55566667777",
       "run_mode": "caller",
       "restricted": false,
@@ -56,7 +70,11 @@
       "failed_step": null,
       "error_class": null,
       "stuck_reason": null,
-      "identity": { "kind": "person", "subject": "7d1e2f3a-2222-4333-8444-a55566667777", "name": "Person 7d1e2f3a" },
+      "identity": {
+        "kind": "person",
+        "subject": "7d1e2f3a-2222-4333-8444-a55566667777",
+        "name": "Person 7d1e2f3a"
+      },
       "version": "0.3.0",
       "workflow_title": "Urlaubsantrag"
     },
@@ -69,6 +87,8 @@
       "wait_reason": null,
       "started_at": "2026-11-18T02:00:00+00:00",
       "finished": true,
+      "finished_at": "2026-11-18T02:00:42+00:00",
+      "at_step": null,
       "started_by": "",
       "run_mode": "service",
       "restricted": false,

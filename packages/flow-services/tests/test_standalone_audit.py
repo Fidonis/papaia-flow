@@ -15,6 +15,8 @@ Needs ``FLOW_TEST_DSN`` (``make test-db``).
 from __future__ import annotations
 
 import datetime as dt
+import re
+import urllib.parse
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -237,6 +239,8 @@ def test_the_audit_of_a_run_names_the_starter_and_the_decider(dsn: str) -> None:
             answer = await _audit(r, f"?run={anna}")
             assert answer.status_code == 200, answer.text  # noqa: PLR2004
             rows = answer.json()["audit"]
+            # How long the approval evidence is kept, by default (GW-33; #66 study).
+            assert answer.json()["retention"] == {"evidence_years": 10, "evidence_plain_years": 0}
             assert [(x["action"], x["actor"], x["actor_name"], x["result"]) for x in rows] == [
                 ("approval.decided", "P-ben", "Ben Berger", "done"),
                 ("approval.decided", "P-anna", "Anna Albrecht", "denied"),
@@ -249,6 +253,9 @@ def test_the_audit_of_a_run_names_the_starter_and_the_decider(dsn: str) -> None:
             assert "code" not in ben
             digest = (await r.env.layer.run(anna)).deployment_digest
             assert (started["reason"], started["version"]) == ("form", digest)
+            # The number of the version the run started on, next to its digest (#66).
+            assert re.fullmatch(r"[0-9]+\.[0-9]+", started["version_number"])
+            assert "version_number" not in ben
             times = [dt.datetime.fromisoformat(x["at"]) for x in rows]
             assert times == sorted(times, reverse=True)
             # No comment text and no digest of it in the answer.
@@ -262,6 +269,21 @@ def test_the_audit_of_a_run_names_the_starter_and_the_decider(dsn: str) -> None:
             starts = (await _audit(r, "?action=run.started")).json()["audit"]
             assert [(x["run"], x["actor"]) for x in starts] == [(cem, "P-cem"), (anna, "P-anna")]
             assert len((await _audit(r, f"?run={anna}&limit=1")).json()["audit"]) == 1
+            # The period of an auditor (#66): both sources, both ends included.
+            first, last = min(times), max(times)
+            since = urllib.parse.quote(first.isoformat())
+            until = urllib.parse.quote(last.isoformat())
+            within = (await _audit(r, f"?run={anna}&since={since}&until={until}")).json()["audit"]
+            assert [x["action"] for x in within] == [x["action"] for x in rows]
+            later = urllib.parse.quote((last + dt.timedelta(seconds=1)).isoformat())
+            assert (await _audit(r, f"?run={anna}&since={later}")).json()["audit"] == []
+            before = urllib.parse.quote((first - dt.timedelta(seconds=1)).isoformat())
+            assert (await _audit(r, f"?until={before}")).json()["audit"] == []
+            just_ben = urllib.parse.quote(times[0].isoformat())
+            newest = (await _audit(r, f"?run={anna}&since={just_ben}")).json()["audit"]
+            assert [x["actor"] for x in newest] == ["P-ben"]
+            refused = await _audit(r, "?since=yesterday")
+            assert refused.status_code == 400  # noqa: PLR2004
             every = (await _audit(r)).json()["audit"]
             assert {x["run"] for x in every} == {anna, cem}
             assert len(every) == 5  # noqa: PLR2004
@@ -288,7 +310,8 @@ def test_a_service_actor_has_no_display_name(dsn: str) -> None:  # noqa: F811
         async with api_rig(dsn) as r:
             await _persons(r)
             await r.apply(OFFER.replace("type: form@1", "type: manual@1"))
-            run_id = await r.start("offer-check")
+            # A start by hand fills the manual trigger's input (ADR 0202).
+            run_id = await r.start("offer-check", {"subject": "Angebot 7"})
             await r.env.layer.cancel(run_id, actor="svc-flow-demo", reason="Wartung")
             rows = (await _audit(r, f"?run={run_id}")).json()["audit"]
             assert [x["action"] for x in rows] == ["cancel", "run.started"]

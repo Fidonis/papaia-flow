@@ -117,6 +117,35 @@ def test_nested_references() -> None:
     assert validate_text(with_steps(steps)).ok
 
 
+def test_item_in_the_operations_of_data_but_not_in_its_input_or_with() -> None:
+    ok = (
+        "    - {id: a, type: set@1, values: {list: [1]}}\n"
+        '    - id: d\n      type: data@1\n      input: "${steps.a.output.list}"\n'
+        "      ops:\n"
+        '        - filter: "${item > 0}"\n'
+        '        - join: {with: "${steps.a.output.list}", left: "${item}", right: "${item}"}\n'
+    )
+    assert validate_text(with_steps(ok)).ok
+    for bad in (
+        ok.replace('input: "${steps.a.output.list}"', 'input: "${item}"'),
+        ok.replace('with: "${steps.a.output.list}"', 'with: "${item}"'),
+    ):
+        assert "FLOW-EXPR-ITEM-OUTSIDE" in _codes(with_steps(bad))
+
+
+def test_notes_read_the_trigger_and_steps_only() -> None:
+    """ADR 0187."""
+    steps = "    - {id: a, type: set@1, values: {x: 1}}\n"
+    good = with_steps(steps).replace(
+        "  steps:\n", '  notes: {x: "${steps.a.output.x} ${trigger.data.y}"}\n  steps:\n', 1
+    )
+    assert validate_text(good).ok
+    bad = good.replace("${trigger.data.y}", "${item}")
+    assert "FLOW-NOTES-SCOPE" in _codes(bad)
+    unknown = good.replace("steps.a.output", "steps.zz.output")
+    assert "FLOW-EXPR-UNKNOWN-STEP" in _codes(unknown)
+
+
 def test_container_cannot_read_its_own_children_in_its_header() -> None:
     steps = (
         "    - id: loop\n      type: repeat@1\n      max: 3\n"
@@ -162,6 +191,98 @@ def test_validate_rules_may_read_input() -> None:
 def test_hosts_and_secrets_are_rejected(value: str) -> None:
     text = with_steps(f"    - {{id: a, type: x/y@1, input: {{v: '{value}'}}}}\n")
     assert any(c in ("FLOW-DEF-HOST", "FLOW-DEF-SECRET") for c in _codes(text))
+
+
+@pytest.mark.parametrize(
+    "value", ["urn:ec.europa.eu:taxud:vies:services:checkVat:types", "http://tempuri.org/"]
+)
+def test_the_namespace_and_action_of_a_soap_step_are_xml_names_not_hosts(value: str) -> None:
+    text = with_steps(
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        f" input: {{operation: Get, namespace: '{value}', soap_action: '{value}'}}}}\n"
+    )
+    assert "FLOW-DEF-HOST" not in _codes(text)
+
+
+def test_a_host_elsewhere_in_a_soap_step_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        " input: {operation: Get, namespace: 'urn:x', params: {url: 'https://erp.example.com'}}}\n"
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
+def test_a_secret_in_the_namespace_of_a_soap_step_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        " input: {operation: Get, namespace: 'password=hunter22'}}\n"
+    )
+    assert "FLOW-DEF-SECRET" in _codes(text)
+
+
+def test_the_operation_of_a_soap_lookup_is_fixed_text() -> None:
+    step = (
+        "    - {id: a, type: soap/lookup@1, connection: erp,"
+        " input: {operation: '${trigger.data.op}', namespace: 'urn:x'}}\n"
+    )
+    assert "FLOW-SOAP-OPERATION-DYNAMIC" in _codes(with_steps(step))
+    fixed = (
+        "    - {id: a, type: soap/lookup@1, connection: erp,"
+        " input: {operation: Get, namespace: 'urn:x'}}\n"
+    )
+    assert "FLOW-SOAP-OPERATION-DYNAMIC" not in _codes(with_steps(fixed))
+
+
+def test_the_operation_of_a_soap_call_may_be_an_expression() -> None:
+    step = (
+        "    - {id: a, type: soap/call@1, connection: erp,"
+        " input: {operation: '${trigger.data.op}', namespace: 'urn:x'}}\n"
+    )
+    assert "FLOW-SOAP-OPERATION-DYNAMIC" not in _codes(with_steps(step))
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT id FROM billing.info WHERE id = :id",
+        "SELECT o.de FROM orders o",
+        "UPDATE crm.corp SET seen = true WHERE id = :id",
+    ],
+)
+def test_a_dotted_name_in_a_sql_statement_is_not_a_host(statement: str) -> None:
+    text = with_steps(
+        f"    - {{id: a, type: sql/query@1, connection: db, input: {{statement: '{statement}'}}}}\n"
+    )
+    assert "FLOW-DEF-HOST" not in _codes(text)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT id FROM t WHERE url = 'https://erp.example.com'",
+        "SELECT id FROM t WHERE ip = '10.0.0.5'",
+    ],
+)
+def test_a_url_or_address_in_a_sql_statement_is_still_rejected(statement: str) -> None:
+    text = with_steps(
+        f'    - {{id: a, type: sql/query@1, connection: db, input: {{statement: "{statement}"}}}}\n'
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
+def test_a_dotted_host_outside_the_statement_of_a_sql_step_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: sql/query@1, connection: db,"
+        " input: {statement: 'SELECT 1', params: {h: 'erp.example.de'}}}\n"
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
+def test_a_dotted_host_in_a_statement_of_another_provider_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: x/y@1, input: {statement: 'SELECT id FROM billing.info'}}\n"
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
 
 
 @pytest.mark.parametrize("key", ["password", "api_key", "client_secret", "token"])

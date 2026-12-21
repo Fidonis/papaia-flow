@@ -4,12 +4,20 @@
 // saving the draft and checking the rights to its blocks is the server's (FL-04
 // no. 14, FLO-04-A4). While another person edits the draft the editor only shows it.
 
+import { branchDraft } from "./BranchFields";
+import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
+import { takesTestData, testDataOf, withTestData } from "./testData";
+import { contextOf, type Evaluate } from "./livePreview";
+import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { Alert, Message } from "../kit";
-import { arrowKeys, Canvas, type CanvasActions } from "./Canvas";
+import { arrowKeys, Canvas, type CanvasActions, type StepLook, type TrialMark } from "./Canvas";
 import type { Hidden } from "./catalog";
+import { groupOf, symbolOf } from "./look";
+import { Icon } from "./Icon";
+import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
 import { checkDefinition, fieldsOf, settingsKey, settingsOf, sourcesOf, withValues, type Problem } from "./form";
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
@@ -17,9 +25,11 @@ import { Palette } from "./Palette";
 import { Problems, StepForm } from "./StepForm";
 import { formOf, FormPreview } from "./FormPreview";
 import { Outline } from "./Outline";
+import { SourceView } from "./SourceView";
 import {
   EditError,
   findStep,
+  stepIds,
   insertPoints,
   insertStep,
   insertTrigger,
@@ -61,6 +71,54 @@ export interface EditorProps {
   /** Findings of flow-api about the draft the editor cannot see itself: who
       decides an approval, checked against the installation (FLO-30). */
   readonly remoteProblems?: readonly Problem[];
+  /** Saving state of the draft, shown beside its title. */
+  readonly saveState?: ReactNode;
+  /** The test run shown on the canvas (FLO-06), or null. */
+  readonly trial?: TrialShown | null;
+  /** Workflows of the library a subflow step may run (ADR 0064), offered by name. */
+  readonly workflows?: readonly Workflow[];
+  readonly onCloseTrial?: () => void;
+  /** Evaluates a text over a sample context for the live preview (#63); without it the preview is local. */
+  readonly evaluate?: Evaluate;
+}
+
+export interface Workflow {
+  readonly workflow: string;
+  readonly title: string;
+  /** The state in the library; a subflow runs only a released workflow. */
+  readonly status?: string;
+}
+
+/** The workflow a subflow step runs, or undefined for any other step. */
+function callsOf(step: Readonly<Record<string, unknown>> | undefined, workflows: readonly Workflow[]): Workflow | undefined {
+  if (typeof step?.type !== "string" || !step.type.startsWith("subflow@") || typeof step.workflow !== "string" || step.workflow === "") {
+    return undefined;
+  }
+  const name = step.workflow;
+  const found = workflows.find((w) => w.workflow === name);
+  return { workflow: name, title: found?.title || name, ...(found?.status === undefined ? {} : { status: found.status }) };
+}
+
+const NO_WORKFLOWS: readonly Workflow[] = [];
+
+const PALETTE_KEY = "flow.editor.palette";
+const LARGE_KEY = "flow.editor.settingsLarge";
+
+function remembered(key: string, fallback: boolean): boolean {
+  try {
+    const value = window.localStorage.getItem(key);
+    return value === null ? fallback : value === "1";
+  } catch {
+    return fallback;
+  }
+}
+
+function remember(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, value ? "1" : "0");
+  } catch {
+    // Without storage the choice lasts as long as the page.
+  }
 }
 
 const FOCUS_TRIES = 20;
@@ -73,11 +131,35 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** The workflow's name in its definition, for the file of a download. */
+function nameOf(definition: Definition): string {
+  const meta = definition.metadata;
+  const name = meta !== null && typeof meta === "object" && !Array.isArray(meta) ? (meta as Record<string, unknown>).name : undefined;
+  return typeof name === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(name) ? name : "workflow";
+}
+
 function inside(point: InsertPoint, own: string): boolean {
   return point.list === own || point.list.startsWith(`${own}/`);
 }
 
-export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onChange, lockedBy, back = "/workflows", connections = [], draftActions, remoteProblems = NO_PROBLEMS }: EditorProps): ReactElement {
+export function Editor({
+  lang,
+  initial,
+  blocks,
+  hidden = [],
+  accounts = [],
+  onChange,
+  lockedBy,
+  back = "/workflows",
+  connections = [],
+  draftActions,
+  remoteProblems = NO_PROBLEMS,
+  saveState,
+  trial = null,
+  onCloseTrial,
+  workflows = NO_WORKFLOWS,
+  evaluate,
+}: EditorProps): ReactElement {
   const [history, setHistory] = useState<History<Definition>>(() => begin(initial));
   const [status, setStatus] = useState("");
   const [chooser, setChooser] = useState<InsertPoint | null>(null);
@@ -89,6 +171,14 @@ export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onCh
   // The form trigger whose preview is open beside the canvas (FLO-10-A1).
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [outline, setOutline] = useState(false);
+  // The definition as text (JSON, which is YAML too), for those who write it.
+  const [source, setSource] = useState(false);
+  // The settings of a step in a column beside the canvas, or over it at full size.
+  const [large, setLarge] = useState(() => remembered(LARGE_KEY, false));
+  const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
+  // The step whose result of the test run is open, and the replay's position.
+  const [inspected, setInspected] = useState<string | null>(null);
+  const [replay, setReplay] = useState<number | null>(null);
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
   const current = useRef(history);
@@ -223,14 +313,20 @@ export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onCh
     return found === null ? null : `${found.list}/${found.index}`;
   }, [definition, moving]);
 
+  const marks = useMemo<ReadonlyMap<string, TrialMark> | null>(
+    () => (trial === null ? null : trialMarks(lang, trial.trial, replay, inspected)),
+    [lang, trial, replay, inspected],
+  );
+
   const actions: CanvasActions = {
     lang,
-    readOnly,
+    // While a test run is shown the canvas shows its result and builds nothing.
+    readOnly: readOnly || trial !== null,
     menu,
     label,
     note: (id) => noteOf(definition, id),
     pointLabel: (point) => {
-      if (readOnly) {
+      if (readOnly || trial !== null) {
         return null;
       }
       if (moving !== null) {
@@ -284,6 +380,7 @@ export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onCh
       setMenu(null);
       setNoting(id);
     },
+    selected: configuring?.id ?? null,
     configure: (id) => {
       setMenu(null);
       setPreviewing(null);
@@ -296,6 +393,29 @@ export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onCh
       setPreviewing(previewing === id ? null : id);
     },
     problems: (id) => problems.filter((p) => p.step === id).length,
+    look: (id) => {
+      const step = findStep(definition, id)?.step ?? triggersOf(definition).find((t) => t.id === id);
+      const block = blocks.find((b) => b.type === step?.type);
+      const calls = callsOf(step, workflows);
+      return {
+        group: groupOf(block),
+        symbol: symbolOf(block),
+        block: block?.name ?? "",
+        ...(block?.platform === true ? { platform: true } : {}),
+        ...(calls === undefined ? {} : { calls }),
+      };
+    },
+    trial: (id) => marks?.get(id) ?? null,
+    open: (id) => {
+      if (trial !== null) {
+        setInspected(id);
+        setReplay(null);
+      } else if (!readOnly) {
+        setMenu(null);
+        setPreviewing(null);
+        setConfiguring({ id, field: null });
+      }
+    },
     remove: (id) => {
       const found = findStep(definition, id);
       if (found === null) {
@@ -342,34 +462,115 @@ export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onCh
     return () => document.removeEventListener("keydown", listener);
   }, []);
 
+  const meta = (definition.metadata ?? {}) as Record<string, unknown>;
+  const title = typeof meta.title === "string" && meta.title.trim() !== "" ? meta.title : String(meta.name ?? "");
+  const togglePalette = (open: boolean): void => {
+    setPaletteOpen(open);
+    remember(PALETTE_KEY, open);
+  };
+  const spec = (definition.spec ?? {}) as Record<string, unknown>;
+  const more = (
+    <details className="flow-editor-more">
+      <summary className={classes.btn} data-pk-variant="ghost">
+        <Icon name="user" size="sm" />
+        {text(lang, "editor.more")}
+      </summary>
+      <div className="flow-editor-more-body">
+        <IdentityField
+          lang={lang}
+          definition={definition}
+          accounts={accounts}
+          readOnly={readOnly}
+          onChoose={(next, who) => commit(next, text(lang, "editor.identityChanged", { who }), null)}
+        />
+        <WorkflowSettings
+          key={JSON.stringify([spec.on_failure, spec.timeout, spec.concurrency, spec.ui, (definition.metadata as Record<string, unknown> | undefined)?.labels])}
+          lang={lang}
+          definition={definition}
+          workflows={workflows}
+          readOnly={readOnly}
+          onApply={(next) => commit(next, text(lang, "settings.changed"), null)}
+        />
+      </div>
+    </details>
+  );
+
   // The toolbar holds the actions of the draft in both layouts at the same
   // place of the tree: a change of the width keeps them (and an open dialog of
   // theirs, which returns the focus to its opener) mounted.
   const toolbar = (
     <div className="flow-editor-toolbar">
-      {wide && !readOnly && (
-        <>
-          <button type="button" className={classes.btn} disabled={history.past.length === 0} onClick={() => travel(true)}>
-            {text(lang, "editor.undo")}
+      <div className="flow-editor-title">
+        <span className="flow-editor-title-symbol">
+          <Icon name="flow" />
+        </span>
+        <div className="flow-editor-title-text">
+          <h2 className="truncate">{title}</h2>
+          {saveState}
+        </div>
+      </div>
+      <div className="flow-editor-tools">
+        {wide && !readOnly && (
+          <>
+            <button
+              type="button"
+              className={`${classes.btn} flow-editor-icon-btn flow-editor-flip`}
+              data-pk-variant="ghost"
+              aria-label={text(lang, "editor.undo")}
+              title={text(lang, "editor.undo")}
+              disabled={history.past.length === 0}
+              onClick={() => travel(true)}
+            >
+              <Icon name="arrow-right" />
+            </button>
+            <button
+              type="button"
+              className={`${classes.btn} flow-editor-icon-btn`}
+              data-pk-variant="ghost"
+              aria-label={text(lang, "editor.redo")}
+              title={text(lang, "editor.redo")}
+              disabled={history.future.length === 0}
+              onClick={() => travel(false)}
+            >
+              <Icon name="arrow-right" />
+            </button>
+          </>
+        )}
+        {wide && (
+          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={outline} onClick={() => {
+            setOutline(!outline);
+            setSource(false);
+          }}>
+            <Icon name="menu" size="sm" />
+            {text(lang, "editor.outline")}
           </button>
-          <button type="button" className={classes.btn} disabled={history.future.length === 0} onClick={() => travel(false)}>
-            {text(lang, "editor.redo")}
+        )}
+        {wide && (
+          <button
+            type="button"
+            className={`${classes.btn} flow-editor-icon-btn`}
+            data-pk-variant="ghost"
+            aria-label={text(lang, "editor.source")}
+            title={text(lang, "editor.source")}
+            aria-pressed={source}
+            onClick={() => {
+              setSource(!source);
+              setOutline(false);
+            }}
+          >
+            <Icon name="code" />
           </button>
-        </>
-      )}
-      {wide && (
-        <button type="button" className={classes.btn} aria-pressed={outline} onClick={() => setOutline(!outline)}>
-          {text(lang, "editor.outline")}
-        </button>
-      )}
-      {wide && !readOnly && moving !== null && (
-        <button type="button" className={classes.btn} data-focus="move-cancel" onClick={() => {
-          setFocus(`actions:${moving}`);
-          setMoving(null);
-        }}>
-          {text(lang, "editor.moveCancel")}
-        </button>
-      )}
+        )}
+        {wide && more}
+        {wide && !readOnly && moving !== null && (
+          <button type="button" className={classes.btn} data-focus="move-cancel" onClick={() => {
+            setFocus(`actions:${moving}`);
+            setMoving(null);
+          }}>
+            {text(lang, "editor.moveCancel")}
+          </button>
+        )}
+      </div>
       {draftActions}
     </div>
   );
@@ -392,8 +593,57 @@ export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onCh
     );
   }
 
+  const side =
+    configuring !== null && !readOnly ? (
+      <div className="flow-editor-side">
+        <SideHead
+          lang={lang}
+          name={label(configuring.id)}
+          look={actions.look?.(configuring.id)}
+          large={large}
+          onLarge={(next) => {
+            setLarge(next);
+            remember(LARGE_KEY, next);
+          }}
+        />
+        <Configure
+          key={`${configuring.id}:${configuring.field ?? ""}:${history.past.length}`}
+          lang={lang}
+          definition={definition}
+          blocks={blocks}
+          connections={connections}
+          problems={problems}
+          workflows={workflows.filter((w) => w.workflow !== meta.name)}
+          target={configuring}
+          label={label(configuring.id)}
+          evaluate={evaluate}
+          input={trial?.input ?? null}
+          onApply={(next) => {
+            const id = configuring.id;
+            setConfiguring(null);
+            commit(next, text(lang, "editor.settingsSaved", { step: label(id) }), `actions:${id}`);
+            if (next === definition) {
+              setFocus(`actions:${id}`);
+            }
+          }}
+          onCancel={() => {
+            setFocus(`actions:${configuring.id}`);
+            setConfiguring(null);
+          }}
+        />
+        <Preview lang={lang} definition={definition} id={configuring.id} />
+      </div>
+    ) : previewing !== null ? (
+      <div className="flow-editor-side">
+        <Preview lang={lang} definition={definition} id={previewing} />
+        <button type="button" className={classes.btn} onClick={() => setPreviewing(null)}>
+          {text(lang, "editor.close")}
+        </button>
+      </div>
+    ) : null;
+
   return (
-    <div className="flow-editor" ref={root}>
+    <div className="flow-editor" ref={root} data-trial={trial === null ? undefined : ""}>
       {lockedBy !== null && (
         <Alert tone="warning">
           <Message>{text(lang, "editor.lockedBy", { name: lockedBy })}</Message>
@@ -401,97 +651,139 @@ export function Editor({ lang, initial, blocks, hidden = [], accounts = [], onCh
       )}
       {toolbar}
       <p role="status" className={classes.srOnly}>{status}</p>
-      {chooser !== null && (
-        <Chooser
-          lang={lang}
-          blocks={blocks.filter((b) => b.kind === (chooser.list === TRIGGERS ? "trigger" : "step"))}
-          onChoose={(block) => insert(chooser, block)}
-          onClose={() => {
-            setChooser(null);
-            setFocus(pointKey(chooser));
-          }}
-        />
-      )}
-      {noting !== null && (
-        <NoteForm
-          lang={lang}
-          step={label(noting)}
-          initial={noteOf(definition, noting)}
-          onSave={(note) => {
-            setNoting(null);
-            commit(setNote(definition, noting, note), text(lang, "editor.noteSaved", { step: label(noting) }), `actions:${noting}`);
-          }}
-          onCancel={() => {
-            setNoting(null);
-            setFocus(`actions:${noting}`);
-          }}
-        />
-      )}
-      <div className="flow-editor-body">
-        {!readOnly && (
-          <Palette
-            lang={lang}
-            blocks={blocks}
-            hidden={hidden}
-            onPick={(block) => {
-              const points = insertPoints(definition);
-              const point =
-                block.kind === "trigger"
-                  ? points.find((p) => p.list === TRIGGERS)
-                  : points.filter((p) => p.list === MAIN).at(-1);
-              if (point === undefined) {
-                setStatus(text(lang, "editor.insertFailed", { step: block.name }));
-              } else {
-                insert(point, block);
-              }
-            }}
-          />
-        )}
-        {outline ? <Outline definition={definition} actions={actions} /> : <Canvas definition={definition} actions={actions} />}
-        {configuring !== null && !readOnly && (
-          <div className="flow-editor-side">
-            <Configure
-              key={`${configuring.id}:${configuring.field ?? ""}:${history.past.length}`}
+      <div className="flow-editor-body" data-palette={!readOnly && paletteOpen ? "open" : "closed"}>
+        {!readOnly &&
+          trial === null &&
+          (paletteOpen ? (
+            <Palette
               lang={lang}
-              definition={definition}
               blocks={blocks}
-              connections={connections}
-              problems={problems}
-              target={configuring}
-              label={label(configuring.id)}
-              onApply={(next) => {
-                const id = configuring.id;
-                setConfiguring(null);
-                commit(next, text(lang, "editor.settingsSaved", { step: label(id) }), `actions:${id}`);
-                if (next === definition) {
-                  setFocus(`actions:${id}`);
+              hidden={hidden}
+              onHide={() => togglePalette(false)}
+              onPick={(block) => {
+                const points = insertPoints(definition);
+                const point =
+                  block.kind === "trigger"
+                    ? points.find((p) => p.list === TRIGGERS)
+                    : points.filter((p) => p.list === MAIN).at(-1);
+                if (point === undefined) {
+                  setStatus(text(lang, "editor.insertFailed", { step: block.name }));
+                } else {
+                  insert(point, block);
                 }
               }}
-              onCancel={() => {
-                setFocus(`actions:${configuring.id}`);
-                setConfiguring(null);
+            />
+          ) : (
+            <div className="flow-editor-rail">
+              <button
+                type="button"
+                className={`${classes.btn} flow-editor-icon-btn`}
+                data-pk-variant="primary"
+                aria-label={text(lang, "editor.paletteShow")}
+                title={text(lang, "editor.paletteShow")}
+                onClick={() => togglePalette(true)}
+              >
+                <Icon name="plus" />
+              </button>
+            </div>
+          ))}
+        <div className="flow-editor-stage" data-side={side === null ? undefined : configuring !== null && large ? "large" : "open"}>
+          <div className="flow-editor-view">
+          {source ? (
+            <SourceView
+              lang={lang}
+              definition={definition}
+              name={nameOf(definition)}
+              onApply={readOnly || trial !== null ? undefined : (next) => commit(next, text(lang, "source.applied"), null)}
+            />
+          ) : outline ? (
+            <Outline definition={definition} actions={actions} />
+          ) : (
+            <Canvas definition={definition} actions={actions} />
+          )}
+          {chooser !== null && (
+            <Chooser
+              lang={lang}
+              blocks={blocks.filter((b) => b.kind === (chooser.list === TRIGGERS ? "trigger" : "step"))}
+              onChoose={(block) => insert(chooser, block)}
+              onClose={() => {
+                setChooser(null);
+                setFocus(pointKey(chooser));
               }}
             />
-            <Preview lang={lang} definition={definition} id={configuring.id} />
+          )}
+          {noting !== null && (
+            <NoteForm
+              lang={lang}
+              step={label(noting)}
+              initial={noteOf(definition, noting)}
+              onSave={(note) => {
+                setNoting(null);
+                commit(setNote(definition, noting, note), text(lang, "editor.noteSaved", { step: label(noting) }), `actions:${noting}`);
+              }}
+              onCancel={() => {
+                setNoting(null);
+                setFocus(`actions:${noting}`);
+              }}
+            />
+          )}
           </div>
-        )}
-        {previewing !== null && configuring === null && (
-          <div className="flow-editor-side">
-            <Preview lang={lang} definition={definition} id={previewing} />
+          <div className="flow-editor-problems-dock">
+            <Problems lang={lang} problems={problems} onJump={(p: Problem) => setConfiguring({ id: p.step, field: p.field })} />
           </div>
-        )}
+          {side}
+        </div>
       </div>
-      <Problems lang={lang} problems={problems} onJump={(p: Problem) => setConfiguring({ id: p.step, field: p.field })} />
-      <details className="flow-editor-more">
-        <summary>{text(lang, "editor.more")}</summary>
-        <IdentityField
+      {trial !== null && (
+        <TrialPanel
           lang={lang}
-          definition={definition}
-          accounts={accounts}
-          readOnly={readOnly}
-          onChoose={(next, who) => commit(next, text(lang, "editor.identityChanged", { who }), null)}
+          shown={trial}
+          label={label}
+          inspected={inspected}
+          onInspect={setInspected}
+          replay={replay}
+          onReplay={setReplay}
+          onKeep={readOnly ? undefined : (step, output) => commit(withTestData(definition, step, output), text(lang, "trial.kept"), null)}
+          keeps={(step) => takesTestData(findStep(definition, step)?.step)}
+          onClose={() => {
+            setInspected(null);
+            setReplay(null);
+            onCloseTrial?.();
+          }}
         />
-      </details>
+      )}
+    </div>
+  );
+}
+
+/** The head of the settings panel: the step's symbol, its name and its block. */
+function SideHead({
+  lang,
+  name,
+  look,
+  large,
+  onLarge,
+}: {
+  readonly lang: Language;
+  readonly name: string;
+  readonly look: StepLook | undefined;
+  readonly large: boolean;
+  readonly onLarge: (large: boolean) => void;
+}): ReactElement {
+  return (
+    <div className="flow-editor-side-head" data-group={look?.group}>
+      {look !== undefined && (
+        <span className="flow-editor-step-symbol">
+          <Icon name={look.symbol} />
+        </span>
+      )}
+      <div>
+        <p className="flow-editor-side-kind">{look?.block !== undefined && look.block !== "" ? look.block : text(lang, "editor.configure")}</p>
+        <p className="flow-editor-side-name">{name}</p>
+      </div>
+      <button type="button" className={`${classes.btn} flow-editor-side-size`} data-pk-variant="ghost" onClick={() => onLarge(!large)}>
+        {text(lang, large ? "editor.settingsSmall" : "editor.settingsLarge")}
+      </button>
     </div>
   );
 }
@@ -588,12 +880,17 @@ function Configure(props: {
   readonly blocks: readonly BlockChoice[];
   readonly connections: readonly string[];
   readonly problems: readonly Problem[];
+  readonly workflows: readonly Workflow[];
   readonly target: { readonly id: string; readonly field: string | null };
   readonly label: string;
+  readonly evaluate?: Evaluate | undefined;
+  /** The input of the last trial run, the trigger data of the preview. */
+  readonly input?: Readonly<Record<string, unknown>> | null;
   readonly onApply: (next: Definition) => void;
   readonly onCancel: () => void;
 }): ReactElement | null {
   const { id } = props.target;
+  const ask = props.evaluate;
   const step = findStep(props.definition, id)?.step ?? triggersOf(props.definition).find((t) => t.id === id);
   const block = props.blocks.find((b) => b.type === step?.type);
   if (step === undefined) {
@@ -603,7 +900,20 @@ function Configure(props: {
   const fields = block === undefined ? [] : fieldsOf(block.schema, props.lang);
   // A trigger's own data is not offered for its own settings.
   const timed = block !== undefined && isSchedule(block.type);
-  const sources = triggersOf(props.definition).some((t) => t.id === id) ? [] : sourcesOf(props.definition, props.blocks, props.lang);
+  const isBranch = typeof step.type === "string" && step.type.startsWith("switch@");
+  // A branch also asks for the decision of an approval before it.
+  const decisions = isBranch
+    ? stepIds(props.definition)
+        .map((other) => findStep(props.definition, other)?.step)
+        .filter((other) => other !== undefined && typeof other.type === "string" && other.type.startsWith("approval@"))
+        .map((other) => ({
+          reference: `\${steps.${String(other?.id ?? "")}.output.decision}`,
+          label: text(props.lang, "branch.decision", { step: typeof other?.title === "string" && other.title !== "" ? other.title : String(other?.id ?? "") }),
+          sample: Array.isArray(other?.outcomes) && typeof other.outcomes[0] === "string" ? other.outcomes[0] : "approve",
+        }))
+    : [];
+  const isTrigger = triggersOf(props.definition).some((t) => t.id === id);
+  const sources = isTrigger ? [] : sourcesOf(props.definition, props.blocks, props.lang);
   // A step of an action may name a connection; a trigger never does.
   const stored = typeof step.connection === "string" ? step.connection : "";
   const choice = block?.kind === "trigger" || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
@@ -617,10 +927,18 @@ function Configure(props: {
       values={settingsOf(step, key)}
       problems={props.problems.filter((p) => p.step === id)}
       focus={props.target.field}
-      sources={sources}
+      sources={[...decisions, ...sources]}
       schedule={timed}
-      onApply={(title, values, connection) => {
-        const named = updateStep(props.definition, id, (s) => {
+      suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
+      branch={isBranch ? branchDraft(step) : undefined}
+      expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
+      testData={block?.kind === "trigger" || isTrigger || !takesTestData(step) ? undefined : { value: testDataOf(step) }}
+      evaluate={ask === undefined ? undefined : (template) => ask(template, contextOf(props.definition, sources, props.input ?? null))}
+      onApply={(title, values, connection, extras) => {
+        const cases = extras?.branch;
+        const expert = extras?.expert;
+        const base = extras?.testData === undefined ? props.definition : withTestData(props.definition, id, extras.testData.value);
+        const named = updateStep(base, id, (s) => {
           if (title === "") {
             delete s.title;
           } else {
@@ -631,6 +949,21 @@ function Configure(props: {
               delete s.connection;
             } else {
               s.connection = connection;
+            }
+          }
+          if (expert !== undefined) {
+            for (const name of EXPERT_NAMES) {
+              delete s[name];
+            }
+            Object.assign(s, structuredClone(expert));
+          }
+          // The cases keep their steps; "Sonst" keeps its steps while it stays.
+          if (cases !== undefined) {
+            s.cases = cases.cases.map((c) => ({ when: c.when, steps: structuredClone(c.steps) }));
+            if (!cases.otherwise) {
+              delete s.default;
+            } else if (!Array.isArray(s.default)) {
+              s.default = [];
             }
           }
         });

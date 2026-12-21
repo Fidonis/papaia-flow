@@ -48,6 +48,7 @@ def _runs() -> list[RunSummary]:
             False,
             started_by=ANNA,
             identity=_record("service", "svc-flow-accounting", ANNA),
+            at_step="ablegen",
         ),
         RunSummary(
             7,
@@ -63,6 +64,7 @@ def _runs() -> list[RunSummary]:
             failed_step="notify",
             error_class="target_unreachable",
             identity=_record("person", ANNA, ANNA),
+            finished_at=dt.datetime(2026, 11, 20, 8, 0, 14, tzinfo=utc),
         ),
         # Started before runs carried an identity: as the caller, so the
         # person who started it; the directory knows no name for Ben.
@@ -77,6 +79,7 @@ def _runs() -> list[RunSummary]:
             True,
             started_by=BEN,
             run_mode="caller",
+            finished_at=dt.datetime(2026, 11, 19, 10, 19, 30, tzinfo=utc),
         ),
         # Started before runs carried an identity, as a service: unknown.
         RunSummary(
@@ -88,6 +91,7 @@ def _runs() -> list[RunSummary]:
             None,
             dt.datetime(2026, 11, 18, 2, 0, tzinfo=utc),
             True,
+            finished_at=dt.datetime(2026, 11, 18, 2, 0, 42, tzinfo=utc),
         ),
     ]
 

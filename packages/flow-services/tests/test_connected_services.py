@@ -211,7 +211,65 @@ def test_the_block_is_listed_locked_with_its_reason() -> None:
             "en": "No language model is set up in this installation.",
         },
     }
-    assert [t for t, e in locked.items() if "locked" in e] == ["llm@1"]
+    assert locked["llm.tools@1"]["locked"] == locked["llm@1"]["locked"]
+    assert sorted(t for t, e in locked.items() if "locked" in e) == [
+        "llm.tools@1",
+        "llm@1",
+        "mcp@1",
+    ]
+
+
+def test_actions_of_an_addon_without_a_bridge_are_locked_its_events_are_not() -> None:
+    """An action whose bridge is not deployed would fail with no_endpoint at
+    run time; the palette offers it locked. Events need no bridge."""
+    from test_event_identity import PAPERLESS  # noqa: PLC0415 - the archive declaration
+
+    from papaia_flow_contract import link  # noqa: PLC0415
+
+    manifest = link.manifest_of("paperless-documents", "2.1.0", PAPERLESS)
+    name = manifest["metadata"]["name"]
+    row = {
+        "provider": name,
+        "addon": "paperless-documents",
+        "state": "active",
+        "approved_declaration": PAPERLESS,
+        "held": (),
+    }
+
+    def listed(endpoint: str | None) -> dict[str, dict[str, Any]]:
+        provider = {"name": name, "state": "accepted", "manifest": manifest, "endpoint": endpoint}
+        found = block_catalogue.entries([provider], [row])
+        return {e["type"]: e for e in found if e.get("addon")}
+
+    without = listed(None)
+    assert without["paperless_documents/document_added@1"].get("locked") is None
+    action = without["paperless_documents/get_document@1"]
+    assert action["locked"] == {
+        "code": block_catalogue.NO_BRIDGE_CODE,
+        "reason": block_catalogue.NO_BRIDGE,
+    }
+    assert all("locked" not in e for e in listed("https://bridge:8443").values())
+
+
+def test_the_tool_block_is_locked_until_an_mcp_server_is_registered() -> None:
+    """No step is offered that the release analysis would refuse."""
+
+    def tool(listed: list[dict[str, Any]]) -> dict[str, Any]:
+        return next(e for e in listed if e["type"] == "mcp@1" and e["kind"] == "action")
+
+    assert tool(block_catalogue.entries([], []))["locked"]["reason"]["de"] == (
+        "Es ist kein MCP-Server angemeldet."
+    )
+    server = {
+        "name": "crm_tools",
+        "state": "accepted",
+        "manifest": {"metadata": {"name": "crm_tools", "vendor": "mcp"}, "spec": {}},
+    }
+    assert "locked" not in tool(block_catalogue.entries([server], []))
+    listed = block_catalogue.entries([], [])
+    trigger = next(e for e in listed if e["type"] == "mcp@1" and e["kind"] == "trigger")
+    assert "locked" not in trigger
+    assert trigger["title"]["de"] == "Aufruf als Funktion"
 
 
 # -- links of notices stay inside Flow (FLO-24-A4) ------------------------------------

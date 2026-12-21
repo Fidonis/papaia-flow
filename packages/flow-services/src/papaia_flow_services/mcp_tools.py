@@ -13,13 +13,13 @@ as the person, with a bounded answer.
   notifications. Subject lines can carry values of events, so the answer is
   marked untrusted and never holds the text of a message.
 * ``describe_access`` and ``check_access`` (use): the standard operations of a
-  tool server that persons use, in the form of the kit's conformance
-  contract (V-05): which workflows the caller may see and start, and, for up
-  to :data:`CHECK_MAX` named resources, whether the caller has one right on
-  each. A workflow is the resource type ``workflow``; seeing it is the right
-  ``read``, starting a run of it the right ``write``, and no caller has
-  ``delete`` here. Names and rights only, never titles or content; a
-  workflow the caller may not see is not allowed, whether it exists or not.
+  tool server that persons use, in the form of the kit's rule V-05
+  (``{scopes, as_of}`` and ``{results}``): which workflows the caller may see
+  (``read``) and start (``write``: a start writes a run), and, for up to
+  :data:`CHECK_MAX` workflows, whether the caller has one right on each.
+  Flow deletes no workflow over this surface, so ``delete`` is never held.
+  Names and rights only, never titles or content; a workflow the caller may
+  not see is not allowed, whether it exists or not.
 """
 
 from __future__ import annotations
@@ -54,10 +54,10 @@ NOTIFICATION_FIELDS = (
     "read",
 )
 REPORT_LIST_MAX = 50
-# The standard operations of the surface use (ADR 0070): the rights of the
-# kit's contract and the Flow right behind each; ``delete`` has none.
+# The standard operations of the surface use (ADR 0070), in the rights of
+# the kit (V-05); Flow's own right ``start`` is ``write`` there.
 RIGHTS = ("read", "write", "delete")
-FLOW_RIGHTS = {"read": "read", "start": "write"}
+_KIT_RIGHT = {"read": "read", "start": "write"}
 RESOURCE_TYPE = "workflow"
 ACCESS_MAX = 500
 CHECK_MAX = 100
@@ -155,64 +155,55 @@ async def _workflow_access(api: FlowApi, who: Principal) -> list[dict[str, Any]]
     return rows
 
 
-def _as_of() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-async def _held(api: FlowApi, who: Principal) -> list[tuple[str, tuple[str, ...]]]:
-    """The visible workflows with the contract rights the caller has on each."""
-    return [
-        (
-            row["id"],
-            tuple(r for r in RIGHTS if r in {FLOW_RIGHTS[f] for f in row["rights"]}),
-        )
-        for row in await _workflow_access(api, who)
-    ]
-
-
 async def describe_access(api: FlowApi, who: Principal, args: dict[str, Any]) -> Any:
-    """``{scopes, as_of}``: one scope per set of rights, naming the workflows
-    that carry it, at most :data:`ACCESS_MAX` workflows in all."""
-    grouped: dict[tuple[str, ...], list[str]] = {}
-    for name, rights in (await _held(api, who))[:ACCESS_MAX]:
-        grouped.setdefault(rights, []).append(name)
+    """One scope per set of rights, each naming its workflows (V-05)."""
+    rows = (await _workflow_access(api, who))[:ACCESS_MAX]
+    by_rights: dict[tuple[str, ...], list[str]] = {}
+    for row in rows:
+        rights = tuple(_KIT_RIGHT[r] for r in row["rights"])
+        by_rights.setdefault(rights, []).append(row["id"])
     return {
         "scopes": [
             {"resource_type": RESOURCE_TYPE, "ids_or_pattern": ids, "rights": list(rights)}
-            for rights, ids in sorted(grouped.items())
+            for rights, ids in sorted(by_rights.items())
         ],
-        "as_of": _as_of(),
+        "as_of": datetime.now(UTC).isoformat(timespec="seconds"),
     }
 
 
-def _resource(item: Any) -> tuple[str, str] | None:
-    if not isinstance(item, dict) or set(item) != {"type", "id"}:
-        return None
-    kind, name = item["type"], item["id"]
-    if not all(isinstance(v, str) and 0 < len(v) <= TEXT_MAX for v in (kind, name)):
-        return None
-    return kind, name
-
-
 async def check_access(api: FlowApi, who: Principal, args: dict[str, Any]) -> Any:
-    """``{results}``: for each asked resource, in the asked order, whether the
-    caller has the right; anything but a visible workflow is not allowed."""
+    """For each asked ``{type, id}``, in the asked order, whether the caller
+    holds ``right`` on it (V-05); a resource of another type is not allowed."""
     resources, right = args.get("resources"), args.get("right")
-    asked = [_resource(r) for r in resources] if isinstance(resources, list) else []
-    if not 1 <= len(asked) <= CHECK_MAX or None in asked:
+    if (
+        not isinstance(resources, list)
+        or not 1 <= len(resources) <= CHECK_MAX
+        or not all(
+            isinstance(r, dict)
+            and set(r) == {"type", "id"}
+            and isinstance(r["type"], str)
+            and isinstance(r["id"], str)
+            and 0 < len(r["id"]) <= TEXT_MAX
+            and 0 < len(r["type"]) <= TEXT_MAX
+            for r in resources
+        )
+    ):
         raise ApiError(
-            "FLOW-API-INVALID-REQUEST", f"resources: 1 to {CHECK_MAX} objects of type and id"
+            "FLOW-API-INVALID-REQUEST", f"resources: 1 to {CHECK_MAX} objects {{type, id}}"
         )
     if right not in RIGHTS:
         raise ApiError("FLOW-API-INVALID-REQUEST", f"right is one of {', '.join(RIGHTS)}")
-    held = dict(await _held(api, who))
+    held = {
+        row["id"]: {_KIT_RIGHT[r] for r in row["rights"]}
+        for row in await _workflow_access(api, who)
+    }
     return {
         "results": [
             {
-                "type": kind,
-                "id": name,
-                "allowed": kind == RESOURCE_TYPE and right in held.get(name, ()),
+                "type": r["type"],
+                "id": r["id"],
+                "allowed": r["type"] == RESOURCE_TYPE and right in held.get(r["id"], set()),
             }
-            for kind, name in (r for r in asked if r is not None)
+            for r in resources
         ]
     }

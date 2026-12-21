@@ -9,25 +9,20 @@ import { text, type TextKey } from "../i18n";
 import { Alert, Message } from "../kit";
 import { BLOCK_TYPE } from "./Canvas";
 import { Icon } from "./Icon";
-import { groupBlocks, searchBlocks, type Group, type Hidden } from "./catalog";
+import { groupBlocks, searchBlocks, type Hidden } from "./catalog";
+import { symbolOf } from "./look";
 import type { BlockChoice } from "./structure";
-
-const ICONS: Readonly<Record<Group, string>> = {
-  triggers: "flow",
-  connections: "external-link",
-  decisions: "check",
-  control: "menu",
-  data: "data",
-};
 
 export interface PaletteProps {
   readonly lang: Language;
   readonly blocks: readonly BlockChoice[];
   readonly hidden: readonly Hidden[];
   readonly onPick: (block: BlockChoice) => void;
+  /** Folds the palette to a narrow rail, so the canvas takes the room. */
+  readonly onHide?: () => void;
 }
 
-export function Palette({ lang, blocks, hidden, onPick }: PaletteProps): ReactElement {
+export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps): ReactElement {
   const [query, setQuery] = useState("");
   const id = useId();
   const groups = groupBlocks(searchBlocks(blocks, query));
@@ -35,16 +30,39 @@ export function Palette({ lang, blocks, hidden, onPick }: PaletteProps): ReactEl
     event.dataTransfer.setData(BLOCK_TYPE, block.type);
     event.dataTransfer.effectAllowed = "copyMove";
   };
+  // The description and the platform mark describe the button; its name stays the block's name.
+  const described = (block: BlockChoice): string | undefined => {
+    const ids = [block.description === undefined ? null : `${id}-${block.type}`, block.group === "connections" ? `${id}-${block.type}-platform` : null].filter(
+      (x): x is string => x !== null,
+    );
+    return ids.length === 0 ? undefined : ids.join(" ");
+  };
   return (
     <aside className="flow-editor-palette" aria-label={text(lang, "editor.palette")}>
-      <div className={classes.field}>
+      <div className="flow-editor-palette-head">
+        <p className="flow-editor-palette-title">{text(lang, "editor.palette")}</p>
+        {onHide !== undefined && (
+          <button
+            type="button"
+            className={`${classes.btn} flow-editor-icon-btn`}
+            data-pk-variant="ghost"
+            aria-label={text(lang, "editor.paletteHide")}
+            title={text(lang, "editor.paletteHide")}
+            onClick={onHide}
+          >
+            <Icon name="sidebar-collapse" />
+          </button>
+        )}
+      </div>
+      <p className="flow-editor-palette-hint">{text(lang, "editor.paletteHint")}</p>
+      <div className={`${classes.field} flow-editor-palette-search`}>
         <label htmlFor={`${id}-search`}>{text(lang, "editor.search")}</label>
-        <input id={`${id}-search`} type="search" maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input id={`${id}-search`} type="search" maxLength={100} placeholder={text(lang, "editor.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       {groups.length === 0 && <p role="status">{text(lang, "editor.noHits")}</p>}
-      {groups.map(({ group, blocks: found }) => (
-        <section key={group} aria-labelledby={`${id}-${group}`}>
-          <h2 id={`${id}-${group}`}>{text(lang, `editor.group.${group}` as TextKey)}</h2>
+      {groups.map(({ group, source, blocks: found }) => (
+        <section key={`${group}-${source ?? ""}`} aria-labelledby={`${id}-${group}-${source ?? ""}`} data-group={group}>
+          <h2 id={`${id}-${group}-${source ?? ""}`}>{source === undefined ? text(lang, `editor.group.${group}` as TextKey) : text(lang, "editor.group.source", { name: source })}</h2>
           <ul>
             {found.map((block) => (
               <li key={block.type}>
@@ -54,16 +72,27 @@ export function Palette({ lang, blocks, hidden, onPick }: PaletteProps): ReactEl
                   draggable
                   onDragStart={start(block)}
                   onClick={() => onPick(block)}
-                  aria-describedby={block.description === undefined ? undefined : `${id}-${block.type}`}
+                  aria-describedby={described(block)}
                 >
-                  <Icon name={ICONS[group]} />
-                  <span>{block.name}</span>
+                  <span className="flow-editor-block-symbol">
+                    <Icon name={symbolOf(block)} />
+                  </span>
+                  <span className="flow-editor-block-words">
+                    <span className="flow-editor-block-line">
+                      <span className="flow-editor-block-name">{block.name}</span>
+                      {block.group === "connections" && (
+                        <span id={`${id}-${block.type}-platform`} className="flow-editor-block-kind" aria-hidden="true">
+                          {text(lang, block.kind === "trigger" ? "editor.kindTrigger" : "editor.kindAction")}
+                        </span>
+                      )}
+                    </span>
+                    {block.description !== undefined && (
+                      <span id={`${id}-${block.type}`} className="flow-editor-block-text" aria-hidden="true">
+                        {block.description}
+                      </span>
+                    )}
+                  </span>
                 </button>
-                {block.description !== undefined && (
-                  <p id={`${id}-${block.type}`} className="flow-editor-block-text">
-                    {block.description}
-                  </p>
-                )}
               </li>
             ))}
           </ul>

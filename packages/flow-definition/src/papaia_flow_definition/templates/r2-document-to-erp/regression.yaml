@@ -2,58 +2,90 @@ format: flow.regression/1
 cases:
   - name: a readable purchase order is booked in the ERP and noted in the CRM
     trigger: archived
+    settings: {order_type: 4, review_tag: 9, booked_tag: 11}
     event:
       id: doc-0101
-      data: {document_id: 101, document_type: purchase-order}
+      data: {document_id: 101}
     results:
-      text: {output: {content: "Purchase order PO-77 from customer C10042 ..."}}
+      read: {output: {structured: {id: 0, document_type: 4, tags: [2]}}}
+      text: {output: {structured: {content: "Purchase order PO-77 from customer C10042 ..."}}}
       extract: {output: {customer_number: C10042, order_number: PO-77,
                          lines: [{article: V-200, quantity: 200}]}}
       customer: {output: {account_id: A-42}}
       order: {output: {order_id: SO-9001}}
       activity: {output: {activity_id: ACT-1}}
       mark: {output: {}}
+      note: {output: {}}
     expect:
-      steps: [text, extract, customer, order, activity, mark]
+      steps: [read, text, extract, customer, order, activity, mark, note]
       outcome: succeeded
-  - name: other document types start no run
+      config:
+        mark:
+          input: {id: 101, tags: [2, 11]}
+        note:
+          input: {id: 101, note: "ERP order SO-9001"}
+  - name: another document type ends skipped after the read
     trigger: archived
-    event: {id: doc-0102, data: {document_id: 102, document_type: invoice}}
-    expect: {started: false}
+    settings: {order_type: 4, review_tag: 9, booked_tag: 11}
+    event: {id: doc-0102, data: {document_id: 102}}
+    results:
+      read: {output: {structured: {id: 102, document_type: 5, tags: []}}}
+    expect:
+      steps: [read]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: until the installation names the order type no order is read
+    trigger: archived
+    event: {id: doc-0106, data: {document_id: 106}}
+    results:
+      read: {output: {structured: {id: 106, document_type: 4, tags: []}}}
+    expect:
+      steps: [read]
+      outcome: succeeded
+      output: {outcome: skipped}
   - name: an unreadable order is tagged for review and not booked
     trigger: archived
+    settings: {order_type: 4, review_tag: 9, booked_tag: 11}
     event:
       id: doc-0103
-      data: {document_id: 103, document_type: purchase-order}
+      data: {document_id: 103}
     results:
-      text: {output: {content: "smudged scan"}}
+      read: {output: {structured: {id: 0, document_type: 4, tags: [2]}}}
+      text: {output: {structured: {content: "smudged scan"}}}
       extract: {output: {customer_number: "", order_number: "", lines: []}}
       flag: {output: {}}
       tell: {output: {}}
     expect:
-      steps: [text, extract, check/catch/flag, check/catch/tell]
+      steps: [read, text, extract, check/catch/flag, check/catch/tell]
       outcome: succeeded
       output: {outcome: skipped}
+      config:
+        check/catch/flag:
+          input: {id: 103, tags: [2, 9]}
   - name: an unknown customer fails the run before anything is booked
     trigger: archived
+    settings: {order_type: 4, review_tag: 9, booked_tag: 11}
     event:
       id: doc-0104
-      data: {document_id: 104, document_type: purchase-order}
+      data: {document_id: 104}
     results:
-      text: {output: {content: "Purchase order PO-78 from customer C99999 ..."}}
+      read: {output: {structured: {id: 0, document_type: 4, tags: [2]}}}
+      text: {output: {structured: {content: "Purchase order PO-78 from customer C99999 ..."}}}
       extract: {output: {customer_number: C99999, order_number: PO-78,
                          lines: [{article: V-200, quantity: 5}]}}
       customer: {status: failed, error: {class: not_found}}
     expect:
-      steps: [text, extract, customer]
+      steps: [read, text, extract, customer]
       outcome: failed
   - name: the archive refusing the update cancels the booked order
     trigger: archived
+    settings: {order_type: 4, review_tag: 9, booked_tag: 11}
     event:
       id: doc-0105
-      data: {document_id: 105, document_type: purchase-order}
+      data: {document_id: 105}
     results:
-      text: {output: {content: "Purchase order PO-79 from customer C10042 ..."}}
+      read: {output: {structured: {id: 0, document_type: 4, tags: [2]}}}
+      text: {output: {structured: {content: "Purchase order PO-79 from customer C10042 ..."}}}
       extract: {output: {customer_number: C10042, order_number: PO-79,
                          lines: [{article: V-100, quantity: 10}]}}
       customer: {output: {account_id: A-42}}
@@ -62,5 +94,25 @@ cases:
       mark: {status: failed, error: {class: permanent, detail: document locked}}
       cancel: {output: {cancelled: true}}
     expect:
-      steps: [text, extract, customer, order, activity, mark, order/compensate/cancel]
+      steps: [read, text, extract, customer, order, activity, mark, order/compensate/cancel]
       outcome: compensated
+  - name: a tag the document carries already is not added twice
+    trigger: archived
+    settings: {order_type: 4, review_tag: 9, booked_tag: 11}
+    event: {id: doc-0107, data: {document_id: 107}}
+    results:
+      read: {output: {structured: {id: 107, document_type: 4, tags: [11]}}}
+      text: {output: {structured: {content: "Purchase order PO-80 from customer C10042 ..."}}}
+      extract: {output: {customer_number: C10042, order_number: PO-80,
+                         lines: [{article: V-100, quantity: 1}]}}
+      customer: {output: {account_id: A-42}}
+      order: {output: {order_id: SO-9003}}
+      activity: {output: {activity_id: ACT-3}}
+      mark: {output: {}}
+      note: {output: {}}
+    expect:
+      steps: [read, text, extract, customer, order, activity, mark, note]
+      outcome: succeeded
+      config:
+        mark:
+          input: {id: 107, tags: [11]}

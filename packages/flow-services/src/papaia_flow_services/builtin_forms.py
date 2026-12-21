@@ -16,7 +16,13 @@ Fields a person cannot type as plain values carry a widget for the console:
 * ``pairs``: named values, one name and one value per row;
 * ``duration``: a number with a unit (``5m``, ``2h``, ``3d``, ``8bd``);
 * ``reference``: a value taken from the trigger or an earlier step with the
-  value picker.
+  value picker;
+* ``json``: a nested value written as JSON (schemas, test cases, escalation
+  stages), checked by the console before it is applied.
+
+:data:`EXPERT_FIELDS` adds the remaining fields of each step, so every field
+the engine reads on a step can be set; they are optional and the console
+shows them under the expert settings.
 
 Nested step lists (``steps``, branches, cases) are the canvas's and have no
 field here.
@@ -33,6 +39,7 @@ from papaia_flow_definition.schema import (
     IDENTITY_MODES,
     LLM_MAX_TOKENS,
     MAX_REPEAT,
+    TOOL_ROUNDS_MAX,
 )
 
 # Where the settings of a built-in block live: on the step itself.
@@ -244,7 +251,6 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 "string",
             )
         },
-        ("duration",),
     ),
     "wait_signal": _form(
         {
@@ -341,7 +347,16 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 ("succeeded", "skipped", "failed"),
                 ("erfolgreich", "übersprungen", "gescheitert"),
                 ("succeeded", "skipped", "failed"),
-            )
+            ),
+            "message": _text(
+                (
+                    "Meldung",
+                    "Message",
+                    "Warum der Lauf hier scheitert; steht beim Lauf. Werte einfügen geht.",
+                    "Why the run fails here; shown with the run. Values can be inserted.",
+                ),
+                maxLength=1000,
+            ),
         },
         ("outcome",),
     ),
@@ -375,23 +390,50 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
         },
         ("output",),
     ),
+    "data": _form(
+        {
+            "input": _widget(
+                "reference",
+                (
+                    "Liste",
+                    "List",
+                    "Die Liste, auf die die Schritte unten angewendet werden.",
+                    "The list the operations below work on.",
+                ),
+                "",
+            ),
+            "ops": _widget(
+                "json",
+                (
+                    "Arbeitsschritte",
+                    "Operations",
+                    "Der Reihe nach: filter, sort, limit, dedupe, group, split, pick, join,"
+                    " compare. In einem Ausdruck ist item das Element, um das es gerade geht.",
+                    "In order: filter, sort, limit, dedupe, group, split, pick, join, compare."
+                    " In an expression, item is the element at hand.",
+                ),
+                "array",
+            ),
+        },
+        ("input", "ops"),
+    ),
     "mcp": _form(
         {
             "server": _text(
                 (
-                    "Werkzeugdienst",
-                    "Tool service",
-                    "Name des angebundenen Werkzeugdienstes.",
-                    "Name of the connected tool service.",
+                    "Funktionsdienst",
+                    "Function service",
+                    "Name des angebundenen Funktionsdienstes.",
+                    "Name of the connected function service.",
                 ),
                 maxLength=200,
             ),
             "tool": _text(
                 (
-                    "Werkzeug",
-                    "Tool",
-                    "Name des Werkzeugs, das aufgerufen wird.",
-                    "Name of the tool that is called.",
+                    "Funktion",
+                    "Function",
+                    "Name der Funktion, die aufgerufen wird.",
+                    "Name of the function that is called.",
                 ),
                 maxLength=200,
             ),
@@ -404,7 +446,7 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 (
                     "Modell",
                     "Model",
-                    "Name des Sprachmodells aus der Liste der Installation.",
+                    "Name des Modells aus der Liste der Installation.",
                     "Name of the language model from the list of the installation.",
                 ),
                 maxLength=200,
@@ -439,6 +481,93 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
             ),
         },
         ("model",),
+    ),
+    "llm.tools": _form(
+        {
+            "model": _text(
+                (
+                    "Modell",
+                    "Model",
+                    "Name des Modells aus der Liste der Installation.",
+                    "Name of the language model from the list of the installation.",
+                ),
+                maxLength=200,
+            ),
+            "prompt": _text(
+                (
+                    "Auftrag",
+                    "Instruction",
+                    "Was das Modell mit den Funktionen erledigen soll.",
+                    "What the model is to do with the functions.",
+                ),
+                maxLength=20000,
+            ),
+            "system": _text(
+                (
+                    "Rahmen",
+                    "Frame",
+                    "Feste Vorgaben für jede Runde des Modells.",
+                    "Fixed rules for every round of the model.",
+                ),
+                maxLength=20000,
+            ),
+            "max_rounds": _int(
+                (
+                    "Runden",
+                    "Rounds",
+                    "Höchstzahl der Runden; danach scheitert der Schritt mit dem Verlauf.",
+                    "Largest number of rounds; after it the step fails with the transcript.",
+                ),
+                1,
+                TOOL_ROUNDS_MAX,
+            ),
+            "max_tokens": _int(
+                (
+                    "Länge einer Antwort",
+                    "Length of an answer",
+                    "Höchstzahl der Wortteile je Runde.",
+                    "Largest number of tokens per round.",
+                ),
+                1,
+                LLM_MAX_TOKENS,
+            ),
+            "max_total_tokens": _int(
+                (
+                    "Budget aller Runden",
+                    "Budget of all rounds",
+                    "Höchstzahl der Wortteile aller Runden zusammen, Auftrag und Antworten;"
+                    " danach scheitert der Schritt mit dem Verlauf.",
+                    "Largest number of tokens of all rounds together, prompts and answers;"
+                    " after it the step fails with the transcript.",
+                ),
+                1,
+                LLM_MAX_TOKENS * TOOL_ROUNDS_MAX,
+            ),
+            "tools": _widget(
+                "json",
+                (
+                    "Funktionen",
+                    "Functions",
+                    "Die feste Liste: je Funktion Name, Typ, Wirkung, feste Felder und die"
+                    " Form der Argumente. Das Modell wählt nur daraus.",
+                    "The fixed list: per function name, type, effect, fixed fields and the shape"
+                    " of the arguments. The model chooses only from it.",
+                ),
+                "array",
+            ),
+            "assignees": _widget(
+                "principals",
+                (
+                    "Wer Schreibendes freigibt",
+                    "Who approves writing calls",
+                    "Eine Funktion, die schreibt oder sendet, wird erst nach dieser Freigabe"
+                    " aufgerufen.",
+                    "A function that writes or sends is called only after this approval.",
+                ),
+                "object",
+            ),
+        },
+        ("model", "prompt", "tools"),
     ),
     "approval": _form(
         {
@@ -679,6 +808,230 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
         }
     ),
 }
+
+
+def _json(texts: Text, kind: str = "") -> dict[str, Any]:
+    return _widget("json", texts, kind)
+
+
+# The fields not asked for in the standard view, by step: optional, shown under
+# the expert settings. The definition schema checks each value on the server.
+EXPERT_FIELDS: dict[str, dict[str, dict[str, Any]]] = {
+    "block": {
+        "of": _text(
+            (
+                "Im Namen des Schritts",
+                "On behalf of the step",
+                "Bei „Person, die freigegeben hat“: die Freigabe, deren Person gemeint ist.",
+                "With “approver”: the approval whose person is meant.",
+            ),
+            pattern=r"^[a-z][a-z0-9_-]{0,62}$",
+        )
+    },
+    "wait": {
+        "until": _widget(
+            "reference",
+            (
+                "Bis zum Zeitpunkt",
+                "Until the time",
+                "Statt einer Dauer: der Zeitpunkt, bis zu dem der Ablauf wartet.",
+                "Instead of a duration: the time the workflow waits for.",
+            ),
+            "string",
+        )
+    },
+    "wait_signal": {
+        "signals": {
+            "type": "array",
+            "items": {"type": "string", "pattern": r"^[a-z][a-z0-9_-]{0,62}$"},
+            **_texts(
+                (
+                    "Eines von mehreren Signalen",
+                    "One of several signals",
+                    "Statt eines Signals: 2 bis 16 Namen mit Komma; das erste gewinnt.",
+                    "Instead of one signal: two to 16 names, separated by commas; the first wins.",
+                )
+            ),
+        }
+    },
+    "subflow": {
+        "input": _widget(
+            "pairs",
+            (
+                "Eingaben",
+                "Inputs",
+                "Je Zeile ein Name und sein Wert, die der Unterablauf als Daten erhält.",
+                "One name and its value per row that the subflow gets as its data.",
+            ),
+            "object",
+        ),
+        "digest": _text(
+            (
+                "Feste Fassung",
+                "Fixed version",
+                "Prüfsumme einer freigegebenen Fassung; leer heißt: die aktuelle des Kanals.",
+                "Checksum of a released version; empty means the channel's current one.",
+            ),
+            pattern=r"^sha256:[0-9a-f]{64}$",
+        ),
+    },
+    "validate": {
+        "rules": {
+            "type": "array",
+            "items": {"type": "string"},
+            **_texts(
+                (
+                    "Zusätzliche Bedingungen",
+                    "Further conditions",
+                    "Ausdrücke, die alle zutreffen müssen, durch Komma getrennt.",
+                    "Expressions that must all hold, separated by commas.",
+                )
+            ),
+        },
+        "review": _json(
+            (
+                "Prüfung durch Personen",
+                "Review by persons",
+                "Wer bei einer Abweichung entscheidet, bis wann und mit welcher Eskalation.",
+                "Who decides on a mismatch, by when and with which escalation.",
+            ),
+            "object",
+        ),
+    },
+    "transform": {
+        "input": _widget(
+            "reference",
+            (
+                "Ausgangswert",
+                "Starting value",
+                "Der Wert, den das Ergebnis umformt; im Ergebnis heißt er input.",
+                "The value the result reshapes; in the result it is called input.",
+            ),
+            "",
+        )
+    },
+    "mcp": {
+        "input": _widget(
+            "pairs",
+            (
+                "Argumente",
+                "Arguments",
+                "Je Zeile ein Name und sein Wert für die Funktion.",
+                "One name and its value per row for the function.",
+            ),
+            "object",
+        ),
+        "allow": {
+            "type": "array",
+            "items": {"type": "string"},
+            **_texts(
+                (
+                    "Erlaubte Funktionen",
+                    "Allowed functions",
+                    "Nur diese Funktionen darf der Schritt aufrufen, durch Komma getrennt.",
+                    "The step may call only these functions, separated by commas.",
+                )
+            ),
+        },
+    },
+    "llm": {
+        "input": _widget(
+            "pairs",
+            (
+                "Daten für die Anweisung",
+                "Data for the prompt",
+                "Je Zeile ein Name und sein Wert; die Anweisung liest sie als input.<Name>.",
+                "One name and its value per row; the prompt reads them as input.<name>.",
+            ),
+            "object",
+        ),
+        "output_schema": _json(
+            (
+                "Form der Antwort",
+                "Shape of the answer",
+                "JSON-Schema, dem die Antwort entsprechen muss; sonst scheitert der Schritt.",
+                "JSON schema the answer has to meet; otherwise the step fails.",
+            ),
+            "object",
+        ),
+        "tests": _json(
+            (
+                "Testfälle",
+                "Test cases",
+                "Fälle mit Eingabe und Erwartung vor der Freigabe; Anteil, der bestehen muss.",
+                "Cases with input and expectation before release; share that must pass.",
+            ),
+            "object",
+        ),
+    },
+    "approval": {
+        "form": _json(
+            (
+                "Eigenes Formular",
+                "Own form",
+                "Felder, die die Person beim Entscheiden ausfüllt (JSON-Schema, Startwerte).",
+                "Fields the person fills in when deciding, as a JSON schema with initial values.",
+            ),
+            "object",
+        ),
+        "escalation": _json(
+            (
+                "Eskalation",
+                "Escalation",
+                "Stufen nach einer Zeit: erinnern, Personen hinzunehmen oder neu zuweisen.",
+                "Stages after a time: remind, add persons or reassign.",
+            ),
+            "array",
+        ),
+    },
+    "notify": {
+        "channel": _text(
+            (
+                "Kanal",
+                "Channel",
+                "Ein eingerichteter Zustellweg; leer heißt: der übliche.",
+                "A configured way of delivery; empty means the usual one.",
+            ),
+            pattern=r"^[a-z][a-z0-9_-]{0,62}$",
+        )
+    },
+    "state.set": {
+        "expected": _widget(
+            "reference",
+            (
+                "Nur wenn bisher",
+                "Only if so far",
+                "Der Wert wird nur geschrieben, wenn der gespeicherte noch diesem entspricht.",
+                "The value is written only while the kept one still equals this.",
+            ),
+            "",
+        )
+    },
+    "answer": {
+        "status": _int(
+            (
+                "Statuscode",
+                "Status code",
+                "200, 201, 202, 204, 400, 404, 409 oder 422; leer heißt 200.",
+                "200, 201, 202, 204, 400, 404, 409 or 422; empty means 200.",
+            ),
+            200,
+            422,
+        ),
+        "headers": _widget(
+            "pairs",
+            (
+                "Kopfzeilen",
+                "Headers",
+                "content-language, etag, last-modified oder retry-after, je Zeile Name=Wert.",
+                "content-language, etag, last-modified or retry-after, name=value per row.",
+            ),
+            "object",
+        ),
+    },
+}
+for _name, _extra in EXPERT_FIELDS.items():
+    STEP_FORMS[_name]["properties"].update(_extra)
 
 
 def form_of(kind: str, name: str) -> dict[str, Any]:

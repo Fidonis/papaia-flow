@@ -22,7 +22,10 @@ from papaia_flow_interpreter.planner import trigger_kind
 # Status labels of the library (FL-03): draft, waiting for review, reviewed
 # but not active yet, active, rejected, archived.
 STATUSES = ("draft", "in_review", "approved", "active", "rejected", "archived")
-QUERY_FIELDS = frozenset({"q", "status", "trigger", "folder", "limit", "include_check"})
+QUERY_FIELDS = frozenset({"q", "status", "trigger", "folder", "tag", "limit", "include_check"})
+# Tags of a workflow are the labels of its definition (#63), at most this many.
+TAGS_MAX = 20
+TAG_MAX = 100
 SHARE_FIELDS = frozenset({"workflow", "folder", "kind", "subject", "level", "until"})
 SEARCH_MAX = 200
 LIMIT_DEFAULT = 200
@@ -48,6 +51,7 @@ class Query:
     # The check folder of the smoke is left out unless an administrator asks
     # for it explicitly (FLO-20-A3, ADR 0176).
     include_check: bool = False
+    tag: str = ""
 
 
 def _single(query: Mapping[str, str], name: str, limit: int) -> str:
@@ -80,7 +84,13 @@ def parse_query(query: Mapping[str, str]) -> Query:
     if include not in ("true", "false"):
         raise LibraryError("include_check is true or false")
     return Query(
-        _single(query, "q", SEARCH_MAX), status, trigger, folder, int(raw), include == "true"
+        _single(query, "q", SEARCH_MAX),
+        status,
+        trigger,
+        folder,
+        int(raw),
+        include == "true",
+        _single(query, "tag", TAG_MAX),
     )
 
 
@@ -122,7 +132,21 @@ def entry(
         "last_run": dict(last_run) if last_run else None,
         "owner": owner,
         "folder": "/" + str(dep["folder"]),
+        "tags": tags_of(meta.get("labels")),
     }
+
+
+def tags_of(labels: Any) -> list[str]:
+    """The tags of a workflow from the labels of its definition: a label
+    without a value (or ``true``) is its key, one with a value ``key: value``."""
+    if not isinstance(labels, Mapping):
+        return []
+    tags = [
+        str(key) if value in ("", "true") else f"{key}: {value}"
+        for key, value in labels.items()
+        if isinstance(value, str)
+    ]
+    return sorted(tags, key=str.casefold)[:TAGS_MAX]
 
 
 def title_of(definition: str) -> str | None:
@@ -159,6 +183,8 @@ def matches(item: Mapping[str, Any], query: Query) -> bool:
         inner, outer = folder_path(item["folder"]), folder_path(query.folder)
         if inner[: len(outer)] != outer:
             return False
+    if query.tag and query.tag.casefold() not in {t.casefold() for t in item.get("tags", [])}:
+        return False
     needle = query.q.casefold()
     return not needle or needle in f"{item['title']}\n{item['description']}".casefold()
 

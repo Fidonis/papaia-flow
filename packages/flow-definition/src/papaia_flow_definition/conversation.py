@@ -35,6 +35,11 @@ REPLY_STEP = "conversation.reply"
 # The channel name the reply step asks for; flow-control maps it to the
 # notification channel of the assistant of the installation.
 REPLY_CHANNEL = "@conversation"
+# Where a conversation took place (ADR 0193): the chat of the platform or
+# papaia-work. The reply goes back to the same place; "work" asks for its
+# own channel, which flow-control maps like the one of the assistant.
+ORIGINS = ("platform-chat", "work")
+WORK_REPLY_CHANNEL = "@conversation-work"
 SUBJECT_MAX = 200
 TEXT_MAX = 4000
 
@@ -59,8 +64,9 @@ def reply(data: Any) -> Mapping[str, Any] | None:
     return value if isinstance(value, Mapping) and isinstance(value.get("text"), str) else None
 
 
-def reply_step(data: Any, person: str) -> dict[str, Any] | None:
-    """The notify step of the reply for the person who started the run.
+def reply_step(data: Any, person: str, origin: str = "platform-chat") -> dict[str, Any] | None:
+    """The notify step of the reply for the person who started the run, to
+    the place the conversation took place (ADR 0193).
 
     It never fails the run: a reply that cannot be sent leaves the outcome
     of the run as it is (``on_error: continue``)."""
@@ -72,7 +78,7 @@ def reply_step(data: Any, person: str) -> dict[str, Any] | None:
         "type": "notify@1",
         "to": {"persons": [person]},
         "text": declared["text"],
-        "channel": REPLY_CHANNEL,
+        "channel": WORK_REPLY_CHANNEL if origin == "work" else REPLY_CHANNEL,
         "urgency": "info",
         "on_error": "continue",
     }

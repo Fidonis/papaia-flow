@@ -8,8 +8,9 @@ Design rules:
 
 * block-structured control flow only (AR-11): nested step lists, no jump target;
 * every type name carries a major version ``@<n>`` (AR-27);
-* built-in catalogue of at most 30 types (FA-05); everything that touches a
-  foreign system is a provider action ``<provider>/<action>@<n>`` or ``mcp@1``;
+* built-in types touch no foreign system (ADR 0186 lifted the bound of 30
+  of FA-05); everything that does is a provider action
+  ``<provider>/<action>@<n>`` or ``mcp@1``;
 * unknown fields are rejected (``unevaluatedProperties: false``).
 """
 
@@ -122,6 +123,10 @@ CONTROL_TYPES = (
     "end",
     "set",
     "transform",
+    "data",
+    # A model with a fixed list of tools (ADR 0192): the walk plans its
+    # rounds and every tool call as steps of their own.
+    "llm.tools",
 )
 EFFECT_TYPES = (
     "mcp",
@@ -136,6 +141,9 @@ EFFECT_TYPES = (
     "answer",
 )
 BUILTIN_STEP_TYPES = CONTROL_TYPES + EFFECT_TYPES
+# Steps that call a language model: every rule on models holds for each
+# (route, budget, class, answer of a model; ADR 0084, ADR 0159, ADR 0192).
+MODEL_TYPES = frozenset({"llm", "llm.tools"})
 
 # Type of an event a workflow emits (ADR 0119): dotted lower-case words.
 EVENT_TYPE_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$"
@@ -191,6 +199,14 @@ LLM_TEST_CASES_MAX = 50  # cases of one test set (ADR 0083)
 LLM_BUDGET_PERIODS = ("day", "month")
 BATCH_SIZE_MAX = 5000  # GW-16
 BATCH_PARALLEL_MAX = 32  # GW-16
+NOTES_MAX = 10  # notes of a run (ADR 0187)
+NOTE_MAX_LENGTH = 200  # characters of one note; cut beyond
+DATA_OPS_MAX = 20  # operations of one data step (ADR 0186)
+TOOLS_MAX = 20  # tools of one llm.tools step (ADR 0192)
+TOOL_ROUNDS_MAX = 20  # rounds of one llm.tools step
+# A tool is an action of a provider or link, or a tool of a pinned MCP server.
+TOOL_TYPE_PATTERN = r"^([a-z][a-z0-9_]*/[a-z][a-z0-9_]*|mcp)@[1-9][0-9]*$"
+DATA_ITEMS_MAX = 10_000  # elements of a list a data step reads (ADR 0186)
 
 
 def _str(**extra: Any) -> dict[str, Any]:
@@ -232,6 +248,54 @@ _EXPR_OR_VALUE: dict[str, Any] = {}
 # A value given by one expression (AR-46: a lone ``${…}`` keeps its type).
 _EXPR = _str(pattern=r"^\$\{.*\}$")
 _STEPS = {"$ref": "#/$defs/steps"}
+_DATA_KEY = _str(minLength=1, maxLength=1000)
+_DATA_OPS: list[dict[str, Any]] = [
+    _obj({"filter": _str(minLength=1, maxLength=1000)}, ("filter",)),
+    _obj(
+        {"sort": _obj({"by": _DATA_KEY, "order": {"enum": ["asc", "desc"]}}, ("by",))},
+        ("sort",),
+    ),
+    _obj({"limit": {"type": "integer", "minimum": 1, "maximum": DATA_ITEMS_MAX}}, ("limit",)),
+    _obj({"dedupe": _obj({"by": _DATA_KEY})}, ("dedupe",)),
+    _obj({"group": _obj({"by": _DATA_KEY}, ("by",))}, ("group",)),
+    _obj(
+        {
+            "split": _obj(
+                {"size": {"type": "integer", "minimum": 1, "maximum": DATA_ITEMS_MAX}}, ("size",)
+            )
+        },
+        ("split",),
+    ),
+    _obj(
+        {
+            "pick": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "uniqueItems": True,
+                "items": _str(minLength=1, maxLength=100),
+            }
+        },
+        ("pick",),
+    ),
+    _obj(
+        {
+            "join": _obj(
+                {
+                    "with": _EXPR_OR_VALUE,
+                    "left": _DATA_KEY,
+                    "right": _DATA_KEY,
+                    "mode": {"enum": ["inner", "left"]},
+                },
+                ("with", "left", "right"),
+            )
+        },
+        ("join",),
+    ),
+    _obj(
+        {"compare": _obj({"with": _EXPR_OR_VALUE, "by": _DATA_KEY}, ("with", "by"))}, ("compare",)
+    ),
+]
 _UI = {"type": "object"}
 # Test set of an ``llm`` step (ADR 0083): literal cases checked against the
 # answer of the pinned model route before a release can be approved.
@@ -416,11 +480,79 @@ def _step_specific() -> dict[str, dict[str, Any]]:
             closed=False,
         ),
         "end": _obj(
-            {"outcome": {"enum": ["succeeded", "skipped", "failed"]}}, ("outcome",), closed=False
+            {
+                "outcome": {"enum": ["succeeded", "skipped", "failed"]},
+                # Why the run ends here, shown with a failed run (#63).
+                "message": _str(minLength=1, maxLength=1000),
+            },
+            ("outcome",),
+            closed=False,
         ),
         "set": _obj({"values": _ANY_OBJECT}, ("values",), closed=False),
         "transform": _obj(
             {"input": _EXPR_OR_VALUE, "output": _EXPR_OR_VALUE}, ("output",), closed=False
+        ),
+        # Bounded operations on lists (ADR 0186), applied in order. Inside an
+        # operation ``item`` is the element at hand; ``with`` reads no element.
+        "data": _obj(
+            {
+                "input": _EXPR_OR_VALUE,
+                "ops": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": DATA_OPS_MAX,
+                    "items": {"oneOf": _DATA_OPS},
+                },
+            },
+            ("input", "ops"),
+            closed=False,
+        ),
+        "llm.tools": _obj(
+            {
+                "model": _str(),
+                "system": _str(),
+                "prompt": _str(),
+                "max_rounds": {"type": "integer", "minimum": 1, "maximum": TOOL_ROUNDS_MAX},
+                # Tokens of all rounds together, as the gateway counts them.
+                "max_total_tokens": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": LLM_MAX_TOKENS * TOOL_ROUNDS_MAX,
+                },
+                "max_tokens": {"type": "integer", "minimum": 1, "maximum": LLM_MAX_TOKENS},
+                # Who approves a call of a tool that writes or sends.
+                "assignees": _PRINCIPALS,
+                # Literal only: a tool, its type and its fixed fields never
+                # come from an expression, so never from a model (ADR 0159).
+                "tools": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": TOOLS_MAX,
+                    "items": _obj(
+                        {
+                            "name": _str(pattern=ID_PATTERN),
+                            "description": _str(maxLength=500, pattern=r"^[^$]*$"),
+                            "type": _str(pattern=TOOL_TYPE_PATTERN),
+                            # Absent counts as writing: an approval first.
+                            "effect": {"enum": ["read", "write", "send", "delete"]},
+                            "with": {
+                                "type": "object",
+                                "maxProperties": 10,
+                                "additionalProperties": {
+                                    "oneOf": [
+                                        _str(maxLength=500, pattern=r"^[^$]*$"),
+                                        {"type": ["number", "boolean"]},
+                                    ]
+                                },
+                            },
+                            "input_schema": _ANY_OBJECT,
+                        },
+                        ("name", "type"),
+                    ),
+                },
+            },
+            ("model", "prompt", "tools"),
+            closed=False,
         ),
         "mcp": _obj(
             {
@@ -773,6 +905,15 @@ def build_schema() -> dict[str, Any]:
                         },
                         ("startable",),
                     ),
+                    # Notes of a run (ADR 0187): rendered when the walk ends,
+                    # kept and shown like the payload, searchable by those
+                    # who may see it.
+                    "notes": {
+                        "type": "object",
+                        "maxProperties": NOTES_MAX,
+                        "propertyNames": {"pattern": ID_PATTERN},
+                        "additionalProperties": _str(minLength=1, maxLength=1000),
+                    },
                     "ui": _UI,
                     "settings": _SETTINGS,
                     "triggers": {

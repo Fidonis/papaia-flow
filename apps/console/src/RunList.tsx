@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
-import { Alert, ButtonLink, Empty, Grid, List, ListRow, Loading, Message } from "./kit";
+import { downloadCsv, toCsv } from "./csv";
+import { formatDuration, formatWhen } from "./labels";
+import { Alert, ButtonLink, Empty, Grid, Icon, List, ListRow, Loading, Message } from "./kit";
 import { readLibrary } from "./libraryApi";
 import { useMedia } from "./media";
 import { runStateText, StateBadge, who } from "./runState";
 import {
   filterSearch,
+  listedSeconds,
   LIST_STATES,
   parseRunFilter,
   readRunList,
@@ -85,6 +88,9 @@ export function RunsPage({
   const [workflows, setWorkflows] = useState<readonly WorkflowChoice[]>([]);
   const [shown, setShown] = useState<Shown | Exclude<RunListAnswer, { kind: "ok" }> | undefined>(undefined);
   const [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
+  // A technician often knows the number of the run from a message or a log.
+  const [jump, setJump] = useState("");
+  const [jumpInvalid, setJumpInvalid] = useState(false);
 
   const load = useCallback(() => {
     setShown(undefined);
@@ -132,6 +138,44 @@ export function RunsPage({
 
   return (
     <div>
+      <form
+        className="flow-run-jump"
+        aria-label={text(lang, "runs.jump")}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          const number = jump.trim().replace(/^#/, "");
+          if (/^[1-9]\d{0,17}$/.test(number)) {
+            go(`/runs/${number}`);
+          } else {
+            setJumpInvalid(true);
+          }
+        }}
+      >
+        <div className={classes.field}>
+          <label htmlFor="runs-jump">{text(lang, "runs.jumpLabel")}</label>
+          <input
+            id="runs-jump"
+            inputMode="numeric"
+            autoComplete="off"
+            value={jump}
+            aria-invalid={jumpInvalid || undefined}
+            aria-describedby={jumpInvalid ? "runs-jump-problem" : undefined}
+            onChange={(e) => {
+              setJump(e.target.value);
+              setJumpInvalid(false);
+            }}
+          />
+          {jumpInvalid && (
+            <p id="runs-jump-problem" className="flow-hint">
+              {text(lang, "runs.jumpInvalid")}
+            </p>
+          )}
+        </div>
+        <button type="submit" className={classes.btn} data-pk-variant="secondary">
+          {text(lang, "runs.jumpOpen")}
+        </button>
+      </form>
       <form role="search" aria-label={text(lang, "runs.filters")} noValidate onSubmit={submit}>
         {range && (
           <Alert tone="error">
@@ -160,6 +204,18 @@ export function RunsPage({
                 </option>
               ))}
             </select>
+          </div>
+          <div className={classes.field}>
+            <label htmlFor="runs-note">{text(lang, "runs.note")}</label>
+            <input
+              id="runs-note"
+              type="search"
+              maxLength={264}
+              aria-describedby="runs-note-help"
+              value={draft.note}
+              onChange={(e) => setDraft({ ...draft, note: e.target.value })}
+            />
+            <p id="runs-note-help" className="flow-hint">{text(lang, "runs.noteHelp")}</p>
           </div>
           <div className={classes.field}>
             <label htmlFor="runs-from">{text(lang, "runs.from")}</label>
@@ -267,10 +323,43 @@ function Results({ lang, shown, filtered, retry }: ResultsProps) {
     const key = filtered ? (end ? "runs.noMatch" : "runs.noMatchSoFar") : end ? "runs.empty" : "runs.emptySoFar";
     return <Empty text={text(lang, key)} symbol="flow" />;
   }
-  const started = (run: ListedRun) => (run.startedAt === null ? "–" : new Date(run.startedAt).toLocaleString(lang));
+  const started = (run: ListedRun) => (run.startedAt === null ? "–" : formatWhen(lang, run.startedAt));
   const number = (run: ListedRun) => text(lang, "runs.number", { id: String(run.runId) });
+  const lasted = (run: ListedRun) => (run.finishedAt === null ? "–" : formatDuration(lang, listedSeconds(run)));
+  // The runs shown, as a file for a spreadsheet: counts and states, no payload.
+  const exported = () =>
+    downloadCsv(
+      "laeufe.csv",
+      toCsv(lang, [
+        (["workflow", "run", "state", "started", "finished", "durationSeconds", "atStep", "startedBy"] as const).map((c) => text(lang, `runs.csv.${c}` as TextKey)),
+        ...shown.runs.map((run) => {
+          const seconds = listedSeconds(run);
+          return [
+            run.title,
+            String(run.runId),
+            runStateText(lang, run.state),
+            run.startedAt ?? "",
+            run.finishedAt ?? "",
+            seconds === null ? "" : seconds.toLocaleString(lang, { maximumFractionDigits: 1, useGrouping: false }),
+            run.atStep ?? "",
+            who(lang, run.identity),
+          ];
+        }),
+      ]),
+    );
+  // Why a starter shows as a code or without a name (#66 study): said once below the list.
+  const notes = whoNotes(lang, shown.runs);
+  const exportButton = (
+    <div className="flow-run-export">
+      <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={exported}>
+        <Icon name="download" /> {text(lang, "runs.export")}
+      </button>
+    </div>
+  );
   if (!wide) {
     return (
+      <>
+      {exportButton}
       <List label={text(lang, "runs.table")}>
         {shown.runs.map((run) => (
           <ListRow
@@ -287,19 +376,29 @@ function Results({ lang, shown, filtered, retry }: ResultsProps) {
                 {started(run)}
                 {" · "}
                 {who(lang, run.identity)}
+                {run.atStep !== null && (
+                  <>
+                    {" · "}
+                    {text(lang, "runs.atStep", { step: run.atStep })}
+                  </>
+                )}
               </>
             }
           />
         ))}
       </List>
+      {notes}
+      </>
     );
   }
   return (
+    <>
+    {exportButton}
     <div className={classes.tableScroll} tabIndex={0} role="region" aria-label={text(lang, "runs.table")}>
       <table className={classes.table}>
         <thead>
           <tr>
-            {(["workflow", "run", "state", "started", "startedBy"] as const).map((c) => (
+            {(["workflow", "run", "state", "started", "duration", "atStep", "startedBy"] as const).map((c) => (
               <th key={c} scope="col">
                 {text(lang, `column.${c}` as TextKey)}
               </th>
@@ -317,11 +416,32 @@ function Results({ lang, shown, filtered, retry }: ResultsProps) {
                 <StateBadge state={run.state} label={runStateText(lang, run.state)} />
               </td>
               <td>{started(run)}</td>
+              <td>{lasted(run)}</td>
+              <td>{run.atStep === null ? "–" : <code>{run.atStep}</code>}</td>
               <td>{who(lang, run.identity)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+    {notes}
+    </>
+  );
+}
+
+const PSEUDONYM = /^Person [0-9A-Za-z-]{1,8}$/;
+
+/** The notes on the names of the starters shown, only for what is shown. */
+function whoNotes(lang: Language, runs: readonly ListedRun[]) {
+  const pseudonym = runs.some((r) => r.identity?.kind === "person" && PSEUDONYM.test(r.identity.name));
+  const unnamed = runs.some((r) => r.identity === null);
+  if (!pseudonym && !unnamed) {
+    return null;
+  }
+  return (
+    <div className="flow-notes">
+      {pseudonym && <p>{text(lang, "runs.notePseudonym")}</p>}
+      {unnamed && <p>{text(lang, "runs.noteUnnamed")}</p>}
     </div>
   );
 }

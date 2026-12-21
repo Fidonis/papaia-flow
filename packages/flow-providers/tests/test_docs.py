@@ -42,6 +42,8 @@ def test_csv_read_errors() -> None:
         docs.csv_read({"text": "a", "delimiter": ";;"})
     with pytest.raises(ActionFailure, match="not both"):
         docs.csv_read({"text": "a", "content": _b64(b"a")})
+    with pytest.raises(ActionFailure, match="unknown encoding"):
+        docs.csv_read({"content": _b64(b"a"), "encoding": "utf-16"})
     euro = {"content": _b64("€".encode("cp1252")), "header": False, "encoding": "cp1252"}
     assert docs.csv_read(euro)["rows"] == [["€"]]
 
@@ -164,6 +166,18 @@ def test_pdf_errors() -> None:
         asyncio.run(docs.pdf_text({"content": _b64(b"%PDF-1.4\ngarbage")}))
     with pytest.raises(ActionFailure, match="max_pages"):
         asyncio.run(docs.pdf_text({"content": _b64(_pdf("x")), "max_pages": 0}))
+
+
+def test_an_encrypted_pdf_is_not_read() -> None:
+    from pypdf import PdfReader, PdfWriter  # noqa: PLC0415 - only this test builds one
+
+    writer = PdfWriter()
+    writer.append(PdfReader(io.BytesIO(_pdf("geheim"))))
+    writer.encrypt("pw", algorithm="RC4-128")
+    out = io.BytesIO()
+    writer.write(out)
+    with pytest.raises(ActionFailure, match="encrypted"):
+        asyncio.run(docs.pdf_text({"content": _b64(out.getvalue())}))
 
 
 def test_size_limit() -> None:

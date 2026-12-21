@@ -38,8 +38,11 @@ line, not a replacement.
 TLS (``tls``): ``verify-full`` (default) checks the certificate against
 ``host``, the server's own name. The provider dials ``via`` (``address:port``,
 the target-bound forward of flow-egress) when it is set, so the name check
-does not depend on the forward's address (ADR 0090); ``tls_ca`` adds the PEM
-of a private CA. ``require`` encrypts without checking, ``disable`` is for
+does not depend on the forward's address (ADR 0090). Without ``via`` and with
+``HTTPS_PROXY`` set (a delivery), it reaches ``host`` through the CONNECT
+listener of flow-egress, which opens the hosts of the approved connections
+only, over a loopback relay (:class:`egress_tunnel.Relay`); ``tls_ca`` adds
+the PEM of a private CA. ``require`` encrypts without checking, ``disable`` is for
 development only.
 
 Only PostgreSQL is shipped. MySQL/MariaDB, SQL Server and Oracle would need
@@ -65,6 +68,7 @@ import httpx
 import uvicorn
 from starlette.applications import Starlette
 
+from papaia_flow_providers import egress_tunnel
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import PAGE_MAX_BYTES, PageWriter, Uploader
@@ -423,8 +427,15 @@ class SqlProvider:
         if config.get("dialect", "postgresql") != "postgresql":
             raise ActionFailure("invalid_input", "only the postgresql dialect is shipped")
         password = (connection.get("secrets") or {}).get("password")
+        relay: egress_tunnel.Relay | None = None
         try:
             address, port = _dial(config)
+            if config.get("via") is None:
+                limit = min(CONNECT_TIMEOUT_S, timeout_s)
+                tunnel = await egress_tunnel.open_tunnel(address, port, limit)
+                if tunnel is not None:
+                    relay = await egress_tunnel.Relay.start(tunnel)
+                    address, port = relay.address
             return await self.connect(
                 host=address,
                 port=port,
@@ -447,6 +458,9 @@ class SqlProvider:
             raise ActionFailure(
                 "retryable", f"database not reachable: {type(exc).__name__}"
             ) from exc
+        finally:
+            if relay is not None:
+                relay.stop()
 
     async def run(
         self, action: str, data: Any, call: dict[str, Any], timeout_s: float

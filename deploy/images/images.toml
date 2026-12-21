@@ -54,12 +54,12 @@ version = "2.41-12+deb13u6"
 fixes = ["CVE-2026-136270"]
 
 [[package]]
-name = "passwd"
+name = "login.defs"
 version = "1:4.17.5-0+deb13u1"
 fixes = ["CVE-2026-150246"]
 
 [[package]]
-name = "login.defs"
+name = "passwd"
 version = "1:4.17.5-0+deb13u1"
 fixes = ["CVE-2026-150246"]
 
