@@ -70,6 +70,7 @@ fi
 [ -f "$PKI/provider-docs/provider-docs.pem" ] || issue provider-docs provider docs
 [ -f "$PKI/provider-http/provider-http.pem" ] || issue provider-http provider http
 [ -f "$PKI/provider-soap/provider-soap.pem" ] || issue provider-soap provider soap
+[ -f "$PKI/provider-sql/provider-sql.pem" ] || issue provider-sql provider sql
 [ -f "$PKI/api/server-flow-api.pem" ] || issue api server flow-api
 [ -f "$PKI/api/client-api.pem" ] || issue api client api
 # Client key of the console (ADR 0147): flow-api signs persons in as
@@ -127,11 +128,15 @@ cp "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret"
 # The soap provider redeems the secrets of its connections at flow-ingress.
 random_secret "$PKI/ingress/secrets/soap.secret"
 cp "$PKI/ingress/secrets/soap.secret" "$PKI/provider-soap/signing.secret"
+# The sql provider redeems the passwords of its connections and uploads
+# exports of rows at flow-ingress.
+random_secret "$PKI/ingress/secrets/sql.secret"
+cp "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret"
 
 flow-pki keys "$PKI/keys" >/dev/null
 
 # Each service sees only its own directory; CA certificates are public.
-for dir in control api ingress worker poller provider-files provider-schedule provider-mail provider-docs provider-http provider-soap; do
+for dir in control api ingress worker poller provider-files provider-schedule provider-mail provider-docs provider-http provider-soap provider-sql; do
     for role in provider worker service; do
         cp "$CA/$role-ca.pem" "$PKI/$dir/$role-ca.pem"
     done
@@ -226,7 +231,7 @@ elif [ -s /model-gateway/key ]; then
 fi
 
 chown -R 10001:10001 "$PKI/control" "$PKI/api" "$PKI/ingress" "$PKI/worker" "$PKI/poller" \
-    "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-mail" "$PKI/provider-docs" "$PKI/provider-http" "$PKI/provider-soap"
+    "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-mail" "$PKI/provider-docs" "$PKI/provider-http" "$PKI/provider-soap" "$PKI/provider-sql"
 find "$PKI/control/idp-identities" -name '*.pem' -exec chmod 0600 {} \;
 chmod 0600 "$PKI/api/flow-console.pem"
 chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context.pem" \
@@ -236,7 +241,8 @@ chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context
     "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret" \
     "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret" \
     "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret" \
-    "$PKI/ingress/secrets/soap.secret" "$PKI/provider-soap/signing.secret"
+    "$PKI/ingress/secrets/soap.secret" "$PKI/provider-soap/signing.secret" \
+    "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret"
 # The identity provider runs as uid 1000, the edge as uid 101.
 chown -R 1000:0 "$PKI/idp"
 chown -R 101:101 "$PKI/edge"

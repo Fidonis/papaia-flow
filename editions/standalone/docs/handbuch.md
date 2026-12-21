@@ -1032,6 +1032,28 @@ Ein SOAP-Fehler (Fault) wird zur Fehlerklasse des Laufs: `Client` bzw.
 `Sender` ist `invalid_input`, alles andere `permanent`. Ein Aufruf wird
 höchstens einmal gesendet, weil SOAP keinen Idempotenzschlüssel kennt.
 
+### PostgreSQL-Datenbank anbinden
+
+Die Bausteine `sql/query` (lesen) und `sql/execute` (`INSERT`, `UPDATE`,
+`DELETE`) laufen über den Dienst `provider-sql`. Er erreicht den
+Datenbankserver nur über `flow-egress` und nur, wenn er in einer genehmigten
+Verbindung steht. Die Anweisung steht fest im Ablauf; Werte kommen nur als
+benannte Parameter (`:name`) hinzu, nie in den Text der Anweisung.
+
+| Angabe | Wert |
+|---|---|
+| Anbieter | `sql` |
+| Ziele (`hosts`) | Server **mit Port**, etwa `db.example.org:5432` |
+| `host`, `port` | Name des Servers (gegen ihn wird das Zertifikat geprüft), Port (Standard 5432) |
+| `database`, `user` | Datenbank und Anmeldename |
+| `tables` | Tabellen, die eine Anweisung berühren darf, etwa `public.bestellungen`; alles andere wird vor der Ausführung abgelehnt |
+| `tls` | `verify-full` (Standard, prüft Zertifikat und Namen), `require` (verschlüsselt ohne Prüfung) oder `disable` (nur Entwicklung); im Profil `kritis` nur `verify-full` |
+| `tls_ca` | PEM einer eigenen Zertifizierungsstelle, falls der Server kein öffentlich anerkanntes Zertifikat hat |
+| Geheimnis `password` | Kennwort des Anmeldenamens, nur über „Geheimnis setzen“ |
+
+Geben Sie dem Anmeldenamen in der Datenbank nur Rechte auf die Tabellen der
+Verbindung: Die Prüfung von Flow ist die zweite Linie, nicht der Ersatz.
+
 ### Modell-Gateway eintragen
 
 Ein Modell-Gateway ist eine Adresse mit der Schnittstelle „Chat
@@ -1294,6 +1316,6 @@ Meldungen erscheinen auf Deutsch; mit `FLOWCTL_LANG=en` auf Englisch.
 | `flow-db` | PostgreSQL für Flow und den Anmeldedienst | – |
 | `flow-control`, `flow-api`, `flow-ingress` | Steuerung, API, Ereigniseingang | – |
 | `flow-worker`, `flow-poller` | Ausführung der Schritte | – |
-| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs`, `provider-http`, `provider-soap` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen), HTTP-Schnittstellen und SOAP-Dienste (nur https über `flow-egress`) | – |
+| `provider-files`, `provider-schedule`, `provider-mail`, `provider-docs`, `provider-http`, `provider-soap`, `provider-sql` | Dateien, Zeitpläne, E-Mail (Eingang per IMAP, Versand per SMTP), Dokumente (CSV, XML, Excel, PDF-Text; ohne Weg nach außen), HTTP-Schnittstellen und SOAP-Dienste (nur https über `flow-egress`), PostgreSQL (über `flow-egress`) | – |
 | `flow-egress` | Ausgang mit Erlaubnisliste; bei Weg b der Weg zum Anbieter | – |
 | `flow-lifecycle` | nur bei `flowctl restore`: beendet die Vollmachten der Sicherung | – |

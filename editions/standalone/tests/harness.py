@@ -408,6 +408,7 @@ HEALTHY = {
         ("provider-docs", ""),
         ("provider-http", ""),
         ("provider-soap", ""),
+        ("provider-sql", ""),
         ("flow-egress", ""),
         ("flow-edge", "healthy"),
     )

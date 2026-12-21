@@ -88,7 +88,7 @@ readonly GATEWAY_CA_TARGET=/run/flow/model-gateway-ca.pem
 readonly DATA_CLASSES="public internal partner_contact personal employee confidential special professional_secret"
 # Every service that runs for the life of the installation (smoke test); the
 # bundled identity provider runs only when the installation uses it.
-SERVICES="flow-db flow-control flow-api flow-ingress flow-worker flow-poller provider-files provider-schedule provider-mail provider-docs provider-http provider-soap flow-egress flow-edge"
+SERVICES="flow-db flow-control flow-api flow-ingress flow-worker flow-poller provider-files provider-schedule provider-mail provider-docs provider-http provider-soap provider-sql flow-egress flow-edge"
 readonly SERVICES
 readonly BUNDLED_SERVICES="flow-idp"
 readonly SECRET_NAMES="FLOW_DB_PASSWORD FLOW_API_DB_PASSWORD FLOW_INGRESS_DB_PASSWORD FLOW_IDP_DB_PASSWORD FLOW_IDP_ADMIN_PASSWORD FLOW_ADMIN_INITIAL_PASSWORD"

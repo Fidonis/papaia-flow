@@ -10,10 +10,17 @@ host of the connection, never against the proxy.
 
 Without ``HTTPS_PROXY`` the socket is opened directly (a provider started
 outside a delivery, tests).
+
+A driver that dials by itself and takes no socket (asyncpg) gets a
+:class:`Relay`: the tunnel is opened first, so a refusal of the way out is
+``forbidden`` before the driver starts, and a listener on the loopback
+address hands the one connection of the driver to it.
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import os
 import socket
 from urllib.parse import urlsplit
@@ -68,6 +75,106 @@ def _answer(sock: socket.socket) -> tuple[int, str]:
         if not byte:
             raise ActionFailure("retryable", "the way out closed the connection")
         data += byte
+    return _parse(data)
+
+
+Streams = tuple[asyncio.StreamReader, asyncio.StreamWriter]
+
+
+async def open_tunnel(host: str, port: int, limit_s: float) -> Streams | None:
+    """The streams of a tunnel to ``host:port`` through flow-egress; None
+    without a proxy (the caller dials directly)."""
+    via = proxy()
+    if via is None:
+        return None
+    target = f"{host}:{port}"
+    try:
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(*via), limit_s)
+    except (OSError, TimeoutError) as exc:
+        raise ActionFailure("retryable", f"{target}: the way out is not reachable") from exc
+    try:
+        writer.write(f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n".encode("ascii"))
+        await writer.drain()
+        try:
+            head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), limit_s)
+        except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, TimeoutError) as exc:
+            raise ActionFailure("retryable", "the way out sent no complete answer") from exc
+        if len(head) > _ANSWER_MAX:
+            raise ActionFailure("retryable", "the way out sent no complete answer")
+        status, error = _parse(head)
+    except BaseException:
+        writer.close()
+        raise
+    if status == 200:  # noqa: PLR2004
+        return reader, writer
+    writer.close()
+    if status in (403, 407):  # noqa: PLR2004
+        raise ActionFailure("forbidden", f"{target}: {error or 'the way out refuses the target'}")
+    raise ActionFailure("retryable", f"{target}: the way out answered {status}")
+
+
+# Pipes of open relays: the loop holds tasks only weakly.
+_PIPES: set[asyncio.Task[None]] = set()
+
+
+async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    try:
+        while data := await reader.read(65536):
+            writer.write(data)
+            await writer.drain()
+    except (ConnectionError, asyncio.IncompleteReadError):
+        pass
+    finally:
+        with contextlib.suppress(Exception):
+            writer.close()
+
+
+class Relay:
+    """A listener on the loopback address that joins its first connection
+    to an open tunnel and accepts no other."""
+
+    def __init__(self, tunnel: Streams) -> None:
+        self._tunnel: Streams | None = tunnel
+        self._server: asyncio.Server | None = None
+
+    @classmethod
+    async def start(cls, tunnel: Streams) -> Relay:
+        relay = cls(tunnel)
+        relay._server = await asyncio.start_server(relay._join, "127.0.0.1", 0)
+        return relay
+
+    @property
+    def address(self) -> tuple[str, int]:
+        assert self._server is not None  # noqa: S101 - set by start
+        host, port = self._server.sockets[0].getsockname()[:2]
+        return str(host), int(port)
+
+    async def _join(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        tunnel, self._tunnel = self._tunnel, None
+        self.stop()
+        if tunnel is None:  # a second connection: the tunnel is taken
+            writer.close()
+            return
+        up_reader, up_writer = tunnel
+        for task in (
+            asyncio.create_task(_pipe(reader, up_writer)),
+            asyncio.create_task(_pipe(up_reader, writer)),
+        ):
+            _PIPES.add(task)
+            task.add_done_callback(_PIPES.discard)
+
+    def stop(self) -> None:
+        """Stop listening; a joined connection keeps running. An unused
+        tunnel is closed."""
+        if self._server is not None:
+            self._server.close()
+            self._server = None
+        if self._tunnel is not None:
+            self._tunnel[1].close()
+            self._tunnel = None
+
+
+def _parse(data: bytes) -> tuple[int, str]:
     lines = data.decode("latin-1").split("\r\n")
     fields = lines[0].split(" ", 2)
     if len(fields) < 2 or not fields[0].startswith("HTTP/") or not fields[1].isdigit():  # noqa: PLR2004

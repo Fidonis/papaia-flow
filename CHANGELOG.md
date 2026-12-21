@@ -12,6 +12,14 @@ file mirrors the published releases.
 
 ### Added
 
+- The standalone delivery ships the SQL provider for PostgreSQL
+  (`provider-sql`, network `flow-p-sql`, `10.231.27.0/24`): query and
+  execute inside the table range of an approved connection. A connection
+  without `via` now reaches its server through the CONNECT listener of
+  flow-egress, over a loopback relay inside the provider (asyncpg takes no
+  socket); a refusal of the way out is `forbidden`, `verify-full` still
+  checks the server's own name, and `via` wins when it is set (ADR 0090,
+  addendum).
 - The standalone delivery ships the SOAP provider (`provider-soap`,
   network `flow-p-soap`, `10.231.25.0/24`): the action call, to the https
   endpoint of an approved connection through flow-egress, like the HTTP
