@@ -9,6 +9,7 @@ receiver has that network and its provider network only.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -80,3 +81,19 @@ def test_the_core_proxy_forwards_the_hooks_host_to_the_relay() -> None:
     assert env["FLOW_HOOK_RELAY_CERT"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls/tls.crt}"
     pki = {s["name"]: s for s in MANIFEST["pki"]["services"]}
     assert pki["flow-hook-relay"]["server"] == {"dns": ["flow-hook-relay"]}
+
+
+def test_every_issued_provider_directory_is_handed_over() -> None:
+    # A certificate issued for a provider is useless until its directory gets
+    # the CA files, the owner of the process and the mode of its secret.
+    issued = set(re.findall(r'issue "?(provider-[a-z]+)"? provider', PKI))
+    issued |= {f"provider-{n}" for n in re.findall(r"for name in ([a-z ]+); do", PKI)[0].split()}
+    issued.discard("provider-link")  # handed over in its own block
+    ca_loop = re.search(r"for dir in control api ([a-z -]+); do\n    for role", PKI)
+    assert ca_loop is not None
+    chown = re.search(r'chown -R 10001:10001 "\$PKI/control"(.+?)\nfind', PKI, re.S)
+    assert chown is not None
+    for directory in sorted(issued):
+        assert directory in ca_loop.group(1).split(), directory
+        assert f'"$PKI/{directory}"' in chown.group(1), directory
+        assert f'"$PKI/{directory}/signing.secret"' in PKI, directory

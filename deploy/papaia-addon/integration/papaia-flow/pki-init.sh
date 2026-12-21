@@ -236,7 +236,7 @@ cp "$CA/revoked.txt" "$PKI/provider-link/revoked.txt"
 chown -R 10001:10001 "$PKI/provider-link"
 
 # Each service sees only its own directory; CA certificates are public.
-for dir in control api ingress worker poller provider-files provider-schedule provider-http provider-soap provider-sql provider-mail provider-docs; do
+for dir in control api ingress worker poller provider-files provider-schedule provider-http provider-soap provider-sql provider-mail provider-docs provider-webhook; do
     for role in provider worker service; do
         cp "$CA/$role-ca.pem" "$PKI/$dir/$role-ca.pem"
     done
@@ -343,7 +343,7 @@ chown 999:999 "$PKI/db"
 chmod 0500 "$PKI/db"
 chown -R 10001:10001 "$PKI/control" "$PKI/api" "$PKI/ingress" "$PKI/worker" "$PKI/poller" \
     "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-http" "$PKI/provider-mail" "$PKI/provider-docs" \
-    "$PKI/provider-soap" "$PKI/provider-sql"
+    "$PKI/provider-soap" "$PKI/provider-sql" "$PKI/provider-webhook"
 find "$PKI/control/idp-identities" -name '*.pem' -exec chmod 0600 {} \;
 chmod 0600 "$PKI/api/flow-console.pem"
 find "$PKI/control/idp-notify" -name '*.pem' -exec chmod 0600 {} \;
@@ -354,7 +354,8 @@ chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context
     "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret" \
     "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret" \
     "$PKI/ingress/secrets/soap.secret" "$PKI/provider-soap/signing.secret" \
-    "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret"
+    "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret" \
+    "$PKI/ingress/secrets/webhook.secret" "$PKI/provider-webhook/signing.secret"
 # Scrape tokens of /metrics (ADR 0081, ADR 0098): one per process and
 # shipped provider host, created once; each holds its own, flow-prometheus
 # all of them.
