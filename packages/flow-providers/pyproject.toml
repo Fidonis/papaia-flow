@@ -15,7 +15,7 @@ classifiers = [
 dependencies = [
     "httpx>=0.29.0",
     "starlette>=0.47",
-    "uvicorn==0.56.0",  # exact: MTLSProtocol subclasses its H11Protocol
+    "uvicorn==0.58.0",  # exact: MTLSProtocol subclasses its H11Protocol
     "papaia-flow-contract",
     "papaia-flow-sdk",
     "pypdf==7.3.1",  # PDF text of the docs provider; BSD-3-Clause (4.7)
