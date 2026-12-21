@@ -24,6 +24,10 @@ Semantics (ADR 0032):
   of the month by the operating calendar (its work days, not a holiday),
   Monday to Friday without a calendar (ADR 0205). Either stands alone in
   the field.
+* ``every_min``: an interval (ADR 0206). The cron then gives the window: on
+  each matching day the schedule starts at the first matching hour, at the
+  one minute of the minute field, and repeats every ``every_min`` minutes
+  while the hour still matches. Each day starts afresh.
 """
 
 from __future__ import annotations
@@ -49,6 +53,7 @@ DEFAULT_CATCH_UP_LIMIT = 100
 # Longest gap between two due times of a valid expression: 29 February of a
 # leap year can be eight years apart (2096 -> 2104).
 HORIZON_DAYS = 8 * 366 + 1
+EVERY_MIN_MAX = 24 * 60
 EVENT_TYPE = "papaia.flow.schedule.due.v1"
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -145,6 +150,15 @@ class Plan:
     next_due: dt.datetime | None
 
 
+def _every(config: dict[str, Any]) -> int | None:
+    value = config.get("every_min")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= EVERY_MIN_MAX:
+        raise CronError(f"every_min is a whole number of minutes from 1 to {EVERY_MIN_MAX}")
+    return value
+
+
 def iso(t: dt.datetime) -> str:
     return t.astimezone(UTC).isoformat()
 
@@ -169,6 +183,7 @@ class Schedule:
     business_days_only: bool = False
     workdays: frozenset[int] = frozenset({1, 2, 3, 4, 5})  # ISO weekday
     holidays: frozenset[dt.date] = frozenset()
+    every_min: int | None = None  # ADR 0206
 
     @classmethod
     def from_config(cls, config: dict[str, Any]) -> Schedule:
@@ -200,8 +215,12 @@ class Schedule:
                 holidays = frozenset(dt.date.fromisoformat(d) for d in calendar.get("holidays", []))
             except (TypeError, ValueError) as exc:
                 raise CronError("calendar holidays are ISO dates") from exc
+        every = _every(config)
+        cron = Cron.parse(config["cron"])
+        if every is not None and len(cron.minutes) != 1:
+            raise CronError("with every_min the minute field is one start minute")
         return cls(
-            cron=Cron.parse(config["cron"]),
+            cron=cron,
             tz=tz,
             catch_up=catch_up,
             catch_up_limit=limit,
@@ -209,6 +228,7 @@ class Schedule:
             business_days_only=business,
             workdays=workdays,
             holidays=holidays,
+            every_min=every,
         )
 
     # -- due times --------------------------------------------------------------
@@ -254,19 +274,34 @@ class Schedule:
                 lo = mid
         return hi.replace(microsecond=0)
 
+    def _times(self, day: dt.date) -> list[dt.datetime]:
+        """Local wall-clock times of ``day``: the cron's hours and minutes, or
+        with ``every_min`` the steps from the first hour while the hour
+        matches (ADR 0206)."""
+        if self.every_min is None:
+            return [
+                dt.datetime.combine(day, dt.time(h, m))
+                for h in self.cron.hours
+                for m in self.cron.minutes
+            ]
+        if not self.cron.hours:
+            return []
+        out: list[dt.datetime] = []
+        t = dt.datetime.combine(day, dt.time(min(self.cron.hours), min(self.cron.minutes)))
+        step = dt.timedelta(minutes=self.every_min)
+        while t.date() == day:
+            if t.hour in self.cron.hours:
+                out.append(t)
+            t += step
+        return out
+
     def _days(self, start: dt.date) -> Iterator[list[dt.datetime]]:
         for n in range(HORIZON_DAYS):
             day = start + dt.timedelta(days=n)
             if not self._day_ok(day):
                 yield []
                 continue
-            yield sorted(
-                {
-                    self._resolve(dt.datetime.combine(day, dt.time(h, m)))
-                    for h in self.cron.hours
-                    for m in self.cron.minutes
-                }
-            )
+            yield sorted({self._resolve(t) for t in self._times(day)})
 
     def _after(self, after: dt.datetime) -> Iterator[dt.datetime]:
         """Due times strictly after ``after``, in order."""
@@ -351,6 +386,7 @@ MANIFEST: dict[str, Any] = {
                         "timezone": {"type": "string"},
                         "catch_up": {"enum": list(CATCH_UP_RULES)},
                         "catch_up_limit": {"type": "integer", "minimum": 1},
+                        "every_min": {"type": "integer", "minimum": 1, "maximum": EVERY_MIN_MAX},
                         "grace_s": {"type": "number", "minimum": 0},
                         "business_days_only": {"type": "boolean"},
                         "calendar": {

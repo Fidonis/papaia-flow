@@ -3807,6 +3807,19 @@
        "en": "Repetition"
       }
      },
+     "every_min": {
+      "maximum": 1440,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Wiederholt ab der ersten Stunde, solange die Stunde passt; jeden Tag neu.",
+       "en": "Repeats from the first hour while the hour fits; afresh each day."
+      },
+      "x-title": {
+       "de": "Alle … Minuten",
+       "en": "Every … minutes"
+      }
+     },
      "grace_s": {
       "minimum": 0,
       "type": "number"
