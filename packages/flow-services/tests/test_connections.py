@@ -210,6 +210,12 @@ def test_right_of_use_decides_usage_and_the_author_ceiling(dsn: str) -> None:  #
                 "scope": ["crm.customers"],
                 "data_class": "internal",
             }
+            unknown = await r.http.post(
+                f"{PREFIX}/connections/no-such/use-rights",
+                json={"kind": "person", "subject": "P-aut"},
+                headers=_h("flow-admin", sub="adm1"),
+            )
+            assert (unknown.status_code, unknown.json()["code"]) == (404, "FLOW-API-NOT-FOUND")
             by_author = await r.http.post(
                 f"{PREFIX}/connections/crm/use-rights",
                 json={"kind": "person", "subject": "P-aut"},

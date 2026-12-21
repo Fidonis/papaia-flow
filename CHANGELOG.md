@@ -128,6 +128,9 @@ file mirrors the published releases.
   an address. That network is now isolated in both stacks and labelled, the
   relay carries the role `notice-relay`, and the doctor accepts exactly this
   second network for the provider `http` (ADR 0199).
+- `POST /connections/{name}/use-rights` answers `404` for a connection that
+  does not exist. It granted the right, which then waited unseen for any
+  later connection of that name.
 - The validator no longer takes a dotted name in the statement of a `sql/`
   step for a host (FLOW-DEF-HOST): `billing.info` or `orders.de` is a schema
   and a table, and the provider dials only the connection. A URL or an IP

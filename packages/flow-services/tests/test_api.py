@@ -479,6 +479,7 @@ async def _submit_task_form(r: ApiRig) -> Any:
 
 
 async def _grant(r: ApiRig) -> Any:
+    await _conn(r)
     rights = UseRights(r.env.pool)
 
     async def effect() -> Any:

@@ -4877,6 +4877,12 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def grant_use_right(self, call: Call) -> tuple[int, Any]:
         name = call.params["name"]
+        # A right of a connection that does not exist would wait unseen for
+        # any later connection of that name.
+        try:
+            await self._connection_store().get(name)
+        except LookupError as exc:
+            raise ApiError("FLOW-API-NOT-FOUND", name) from exc
         try:
             right = await UseRights(self.deployments.pool).grant(
                 name,
