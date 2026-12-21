@@ -479,6 +479,7 @@ async def _submit_task_form(r: ApiRig) -> Any:
 
 
 async def _grant(r: ApiRig) -> Any:
+    await _conn(r)
     rights = UseRights(r.env.pool)
 
     async def effect() -> Any:
@@ -1997,6 +1998,46 @@ spec:
       correlation: "${trigger.data.key}"
     - {id: done, type: end@1, outcome: succeeded}
 """
+
+
+def test_a_person_starts_only_a_workflow_with_a_start_by_a_person(dsn: str) -> None:  # noqa: F811
+    """ADR 0202: POST /runs starts only a workflow that declares a start by
+    a person, and a start by hand is checked against its manual trigger."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.apply(HELLO.replace("type: manual@1", "type: workflow@1"))
+            refused = await r.http.post(
+                PREFIX + "/runs",
+                json={"workflow": "hello"},
+                headers=auth("flow-user", key=str(uuid.uuid4())),
+            )
+            assert (refused.status_code, refused.json()["code"]) == (
+                409,
+                "FLOW-RUN-NO-START-TRIGGER",
+            )
+            assert await _runs(r) == 0
+            schema = (
+                "type: manual@1\n"
+                "      input_schema: {type: object, required: [order],"
+                " properties: {order: {type: integer}}}"
+            )
+            await r.apply(HELLO.replace("type: manual@1", schema))
+            wrong = await r.http.post(
+                PREFIX + "/runs",
+                json={"workflow": "hello", "input": {"order": "x"}},
+                headers=auth("flow-user", key=str(uuid.uuid4())),
+            )
+            assert (wrong.status_code, wrong.json()["code"]) == (422, "FLOW-RUN-INPUT-INVALID")
+            assert await _runs(r) == 0
+            fits = await r.http.post(
+                PREFIX + "/runs",
+                json={"workflow": "hello", "input": {"order": 7}},
+                headers=auth("flow-user", key=str(uuid.uuid4())),
+            )
+            assert fits.status_code == 201, fits.text  # noqa: PLR2004
+
+    run(body())
 
 
 def test_a_signal_wakes_only_the_correlated_run_of_its_workflow(dsn: str) -> None:  # noqa: F811

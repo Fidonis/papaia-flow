@@ -241,6 +241,50 @@ def test_the_operation_of_a_soap_call_may_be_an_expression() -> None:
     assert "FLOW-SOAP-OPERATION-DYNAMIC" not in _codes(with_steps(step))
 
 
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT id FROM billing.info WHERE id = :id",
+        "SELECT o.de FROM orders o",
+        "UPDATE crm.corp SET seen = true WHERE id = :id",
+    ],
+)
+def test_a_dotted_name_in_a_sql_statement_is_not_a_host(statement: str) -> None:
+    text = with_steps(
+        f"    - {{id: a, type: sql/query@1, connection: db, input: {{statement: '{statement}'}}}}\n"
+    )
+    assert "FLOW-DEF-HOST" not in _codes(text)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT id FROM t WHERE url = 'https://erp.example.com'",
+        "SELECT id FROM t WHERE ip = '10.0.0.5'",
+    ],
+)
+def test_a_url_or_address_in_a_sql_statement_is_still_rejected(statement: str) -> None:
+    text = with_steps(
+        f'    - {{id: a, type: sql/query@1, connection: db, input: {{statement: "{statement}"}}}}\n'
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
+def test_a_dotted_host_outside_the_statement_of_a_sql_step_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: sql/query@1, connection: db,"
+        " input: {statement: 'SELECT 1', params: {h: 'erp.example.de'}}}\n"
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
+def test_a_dotted_host_in_a_statement_of_another_provider_is_still_rejected() -> None:
+    text = with_steps(
+        "    - {id: a, type: x/y@1, input: {statement: 'SELECT id FROM billing.info'}}\n"
+    )
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
 @pytest.mark.parametrize("key", ["password", "api_key", "client_secret", "token"])
 def test_secret_keys_with_literal_values_are_rejected(key: str) -> None:
     text = with_steps(f"    - {{id: a, type: x/y@1, input: {{{key}: abcdef}}}}\n")

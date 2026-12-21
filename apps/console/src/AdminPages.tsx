@@ -143,16 +143,20 @@ function dataClassText(lang: Language, value: string): string {
   return (DATA_CLASSES as readonly string[]).includes(value) ? text(lang, `admin.dataClass.${value}` as TextKey) : value;
 }
 
+// Providers whose connection verifies calls that come in (ADR 0201): hosts optional.
+const RECEIVING_ONLY: ReadonlySet<string> = new Set(["webhook"]);
+
 function CreateConnection({ lang, csrf, fetcher, onDone }: AdminPageProps & { readonly onDone: () => void }) {
   const [form, setForm] = useState({ name: "", provider: "", contract: "", effect: "read", hosts: "", data_class: "internal", folder: "/" });
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
   const set = (name: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [name]: e.target.value });
+  const receiving = RECEIVING_ONLY.has(form.provider.trim());
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const hosts = form.hosts.split(/[\s,]+/).filter((h) => h !== "");
-    if (!NAME.test(form.name) || hosts.length === 0 || !FOLDER.test(form.folder)) {
+    if (!NAME.test(form.name) || (!receiving && hosts.length === 0) || !FOLDER.test(form.folder)) {
       setOutcome({ ok: false, forbidden: false, problem: text(lang, "admin.connections.invalid") });
       return;
     }
@@ -186,8 +190,12 @@ function CreateConnection({ lang, csrf, fetcher, onDone }: AdminPageProps & { re
           ))}
         </select>
       </Field>
-      <Field id="c-hosts" label={text(lang, "admin.connections.hosts")} hint={text(lang, "admin.connections.hostsHint")}>
-        <input id="c-hosts" required maxLength={1000} value={form.hosts} onChange={set("hosts")} aria-describedby="c-hosts-hint" />
+      <Field
+        id="c-hosts"
+        label={text(lang, "admin.connections.hosts")}
+        hint={text(lang, receiving ? "admin.connections.hostsReceiving" : "admin.connections.hostsHint")}
+      >
+        <input id="c-hosts" required={!receiving} maxLength={1000} value={form.hosts} onChange={set("hosts")} aria-describedby="c-hosts-hint" />
       </Field>
       <Field id="c-class" label={text(lang, "admin.connections.dataClass")}>
         <select id="c-class" value={form.data_class} onChange={set("data_class")}>

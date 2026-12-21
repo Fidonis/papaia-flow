@@ -123,15 +123,19 @@ DEFAULT_STEP_TIMEOUT_S = 300
 _UNIT_SECONDS = {"ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400, "bh": 3600, "bd": 86400}
 _DURATION = re.compile(r"^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$")
 
-_HOST_PATTERNS = (
-    re.compile(r"\b[a-z][a-z0-9+.-]*://", re.IGNORECASE),
-    re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"),
-    re.compile(
-        r"\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
-        r"(?:com|net|org|de|eu|at|ch|io|info|biz|local|lan|internal|intranet|corp|home|localdomain)\b",
-        re.IGNORECASE,
-    ),
+_SCHEME = re.compile(r"\b[a-z][a-z0-9+.-]*://", re.IGNORECASE)
+_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+_DOMAIN = re.compile(
+    r"\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"(?:com|net|org|de|eu|at|ch|io|info|biz|local|lan|internal|intranet|corp|home|localdomain)\b",
+    re.IGNORECASE,
 )
+_HOST_PATTERNS = (_SCHEME, _IPV4, _DOMAIN)
+# In the statement of a sql step a dotted name is schema.table or table.column
+# (``billing.info``, ``orders.de``), not a host: the provider dials only the
+# connection and refuses calls that reach another server (T-48). A URL or an
+# IP address in the statement is still refused.
+_SQL_HOST_PATTERNS = (_SCHEME, _IPV4)
 _SECRET_PATTERNS = (
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
@@ -612,6 +616,11 @@ class _Checker:
             if ref.type.startswith(_SOAP_PROVIDER)
             for key in _SOAP_NAME_INPUTS
         }
+        statements = {
+            f"{ref.pointer}/input/statement"
+            for ref in self.steps
+            if ref.type.startswith(_SQL_PROVIDER)
+        }
         for pointer, text in self._strings(self.data, ""):
             try:
                 literal = "".join(s.text or "" for s in parse(text))
@@ -622,7 +631,12 @@ class _Checker:
                 self.add("FLOW-DEF-SECRET", pointer, "a secret value must come from a connection")
             elif any(p.search(literal) for p in _SECRET_PATTERNS):
                 self.add("FLOW-DEF-SECRET", pointer, "the text looks like a secret")
-            elif pointer not in names and any(p.search(literal) for p in _HOST_PATTERNS):
+            elif pointer in names:
+                continue
+            elif any(
+                p.search(literal)
+                for p in (_SQL_HOST_PATTERNS if pointer in statements else _HOST_PATTERNS)
+            ):
                 self.add("FLOW-DEF-HOST", pointer, "host names and addresses belong to connections")
 
     # -- AR-06 with ADR 0011 -----------------------------------------------------------

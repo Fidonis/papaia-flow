@@ -3460,6 +3460,11 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.connections.hostsReceiving",
+    "text": "Optional: a webhook connection checks calls that come in. Name a host only for the address of the keys of an oidc hook, never the sender.",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.connections.dataClass",
     "text": "Highest data class",
     "kind": "text"

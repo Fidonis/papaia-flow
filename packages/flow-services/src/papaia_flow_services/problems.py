@@ -113,6 +113,8 @@ STATUS.update(
         "FLOW-APPROVAL-ALREADY-DECIDED": 409,
         # A start from another module whose input does not fit (FL-24, FLO-37-A2).
         "FLOW-RUN-INPUT-INVALID": 422,
+        # A start over POST /runs of a workflow without a start by a person (ADR 0202).
+        "FLOW-RUN-NO-START-TRIGGER": 409,
         "FLOW-TASK-NOT-A-FORM": 409,
         "FLOW-BATCH-CHUNK-RETRY": 409,
         # Notifications to persons (ADR 0113).

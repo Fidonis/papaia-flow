@@ -87,6 +87,26 @@ def test_a_read_tool_is_called_as_its_own_step_with_the_fixed_fields(interp: Int
     assert second["result"] == {"customer": 7}
 
 
+def test_a_type_in_the_fixed_fields_never_replaces_the_declared_type(
+    interp: Interpreter,
+) -> None:
+    steps = STEP.replace(
+        "with: {connection: crm-prod}\n      input_schema",
+        "with: {connection: crm-prod, type: crm/delete_customer@1, id: other}\n      input_schema",
+    )
+    result = _replay(
+        interp,
+        {
+            "research[0]/model": _calls({"id": "c1", "name": "find", "arguments": {"name": "x"}}),
+            "research[0]/call[0]": {"output": {"customer": 7}},
+            "research[1]/model": {"output": {"text": "ok", "tool_calls": []}},
+        },
+        steps,
+    )
+    assert result.steps == ["research[0]/model", "research[0]/call[0]", "research[1]/model"]
+    assert result.trace[1]["type"] == "crm/find_customer@1"
+
+
 @pytest.mark.parametrize(
     ("call", "reason"),
     [

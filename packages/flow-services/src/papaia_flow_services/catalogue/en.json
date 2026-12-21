@@ -1629,6 +1629,11 @@
   "cause": "A required field is missing or a field breaks its rule in the input schema of the workflow; the list errors names field and rule.",
   "next": "Correct the named fields and send again; no run was started."
  },
+ "FLOW-RUN-NO-START-TRIGGER": {
+  "text": "This workflow is not started by a person.",
+  "cause": "It declares no trigger a person starts it by (manual@1, api@1, mcp@1 or form@1); it starts by its own trigger, for example a schedule or a received webhook.",
+  "next": "Wait for its trigger, or add a manual trigger in a new version and release it; no run was started."
+ },
  "FLOW-TASK-NOT-A-FORM": {
   "text": "This task is not a form.",
   "cause": "Only a step with a form takes form data; an approval is decided.",

@@ -1106,8 +1106,11 @@ Ein gemeinsames Geheimnis (`hmac`, `standard` mit Geheimnis) steht nie im
 Ablauf. Der Auslöser nennt eine genehmigte Verbindung des Providers
 `webhook` (`connection:`), und das Geheimnis wird an ihr hinterlegt
 (`POST /connections/<name>/secrets`, mindestens 32 Bytes). Der Empfänger
-holt es über seine Lease und spätestens nach 60 s neu. Als Host der
-Verbindung trägt man den Absender ein, etwa `shop.example.de:443`.
+holt es über seine Lease und spätestens nach 60 s neu. Eine solche
+Verbindung nennt keinen Host (ADR 0201): Der Absender gehört nicht hinein,
+sonst bekäme der Empfänger einen Weg nach außen, den er nicht braucht. Nur
+für einen `oidc`-Webhook mit `jwks_url` trägt man den Host des
+Schlüsselsatzes ein, weil der Empfänger ihn über flow-egress abholt.
 
 `mtls` nimmt die Standalone-Lieferung nicht an, weil TLS an der Edge endet
 (ADR 0200).
@@ -1324,9 +1327,8 @@ bestehen diese Teile nicht. Den zweiten Anmeldedienst für SA-12 (mit einem
 Wegwerf-Realm, ohne echte Zugangsdaten) stellt ebenfalls das Prüfgeschirr.
 
 Der Bestand von SA-09 bis SA-11 benutzt in der Standalone-Lieferung den
-Schritt `files/write_file@1` mit der Verbindung `files`: Der Katalog der
-Lieferung hat kein `http/get@1`, der einzige Anbieter mit Aktionen ist
-`files`. Ein schreibender Ablauf braucht eine aktive Vertretung im
+Schritt `files/write_file@1` mit der Verbindung `files`: Er braucht kein
+Ziel außerhalb der Lieferung. Ein schreibender Ablauf braucht eine aktive Vertretung im
 Verzeichnis (Abschnitt [Verzeichnis des mitgelieferten
 Anmeldedienstes](#verzeichnis-des-mitgelieferten-anmeldedienstes)).
 

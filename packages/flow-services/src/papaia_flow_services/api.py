@@ -871,7 +871,7 @@ OPERATIONS: tuple[Op, ...] = (
         action=Action.CREATE_CONNECTION,
         writes=True,
         body=_obj(
-            ["name", "contract", "provider", "effect", "hosts", "data_class"],
+            ["name", "contract", "provider", "effect", "data_class"],
             name=_TEXT,
             contract=_TEXT,
             provider=_TEXT,
@@ -3543,13 +3543,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
         azp = call.principal.azp
         by_hand = not call.principal.service and (not azp or names.is_flow_client(azp))
         trigger = "manual" if by_hand else "module"
+        if not from_conversation:
+            _check_start(workflow.data, name, data, by_hand=by_hand)
         if trigger == "module" and not from_conversation:
-            # Another module starts as the person (FL-24, FLO-37-A1/A2): the
-            # input fits the workflow's schema or nothing starts (422), and
-            # the origin it names ("Studio / <App>") stays with the run.
-            errors = forms.field_errors(_start_schema(workflow.data), data)
-            if errors:
-                raise ApiError("FLOW-RUN-INPUT-INVALID", name, errors=errors)
+            # The origin another module names ("Studio / <App>") stays with the run.
             label = relay_routes.origin_label(call.headers.get(relay_routes.ORIGIN_HEADER))
             if label is not None and azp in relay_routes.clients():
                 event["origin"] = label
@@ -4877,6 +4874,12 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def grant_use_right(self, call: Call) -> tuple[int, Any]:
         name = call.params["name"]
+        # A right of a connection that does not exist would wait unseen for
+        # any later connection of that name.
+        try:
+            await self._connection_store().get(name)
+        except LookupError as exc:
+            raise ApiError("FLOW-API-NOT-FOUND", name) from exc
         try:
             right = await UseRights(self.deployments.pool).grant(
                 name,
@@ -5706,12 +5709,45 @@ def _conversation_origin(value: Any, *, from_conversation: bool) -> str | None:
 _REFUSED_STATUS = frozenset({403, 404})
 
 
-def _start_schema(data: Mapping[str, Any]) -> dict[str, Any]:
-    """The input schema of a start: that of the first trigger, as the
-    listing for a conversation shows it (ADR 0150); any object without one."""
-    triggers = (data.get("spec") or {}).get("triggers") or []
-    schema = triggers[0].get("input_schema") if triggers else None
+def _start_schema(data: Mapping[str, Any], prefer: str | None = None) -> dict[str, Any]:
+    """The input schema of a start: that of the trigger of type ``prefer``
+    when the workflow declares one (ADR 0202), else that of the first
+    trigger, as the listing for a conversation shows it (ADR 0150); any
+    object without one."""
+    triggers = [t for t in (data.get("spec") or {}).get("triggers") or [] if isinstance(t, dict)]
+    chosen = next((t for t in triggers if prefer and t.get("type") == prefer), None)
+    if chosen is None and triggers:
+        chosen = triggers[0]
+    schema = chosen.get("input_schema") if chosen else None
     return dict(schema) if isinstance(schema, Mapping) else {"type": "object"}
+
+
+# Triggers of a start by a person over POST /runs (ADR 0202); webhook@1 has
+# a route of its own, a conversation start is opened by the release.
+START_TRIGGERS = frozenset({"manual@1", "api@1", "mcp@1", "form@1"})
+
+
+def _check_start(
+    data: Mapping[str, Any], name: str, given: dict[str, Any], *, by_hand: bool
+) -> None:
+    """A start over POST /runs outside a conversation (ADR 0202): only of a
+    workflow that declares a start by a person, a timed or received one
+    starts by its trigger; and the input fits the schema or nothing starts
+    (422): another module's start as the person (FL-24, FLO-37-A1/A2), a
+    start by hand against its manual trigger."""
+    if not _start_triggers(data):
+        raise ApiError("FLOW-RUN-NO-START-TRIGGER", name)
+    errors = forms.field_errors(_start_schema(data, "manual@1" if by_hand else None), given)
+    if errors:
+        raise ApiError("FLOW-RUN-INPUT-INVALID", name, errors=errors)
+
+
+def _start_triggers(data: Mapping[str, Any]) -> list[str]:
+    """The declared triggers of ``data`` a person starts a run by."""
+    triggers = (data.get("spec") or {}).get("triggers") or []
+    return [
+        str(t["type"]) for t in triggers if isinstance(t, dict) and t.get("type") in START_TRIGGERS
+    ]
 
 
 # Refusals of a start from a conversation that would tell whether a workflow
