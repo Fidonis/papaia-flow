@@ -14,7 +14,7 @@ superseded_by: null
 
 # ADR 0206: A schedule repeats every n minutes within the hours of its cron
 
-> Adds an interval to `schedule/cron@1` (ADR 0032, ADR 0205).
+> Adds an interval to `schedule/cron@1` (ADR 0032, ADR 0208).
 
 ## Context
 
