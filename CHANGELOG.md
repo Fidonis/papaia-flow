@@ -128,6 +128,11 @@ file mirrors the published releases.
   an address. That network is now isolated in both stacks and labelled, the
   relay carries the role `notice-relay`, and the doctor accepts exactly this
   second network for the provider `http` (ADR 0199).
+- The validator no longer takes a dotted name in the statement of a `sql/`
+  step for a host (FLOW-DEF-HOST): `billing.info` or `orders.de` is a schema
+  and a table, and the provider dials only the connection. A URL or an IP
+  address in the statement and a host anywhere else in the step are still
+  refused.
 - The validator no longer takes the namespace and the SOAP action of a
   `soap/` step for a host (FLOW-DEF-HOST): both are XML names, by
   convention URIs such as `urn:…` or `http://tempuri.org/`, and the
