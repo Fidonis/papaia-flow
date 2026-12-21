@@ -88,6 +88,9 @@ The editor and the command line had no way to name the identity.
 - In the add-on a service workflow needs its account declared in Flow's
   manifest. This change declares no new account (least privilege); an
   operator adds the accounts an installation needs to the manifest.
+  Superseded in part by ADR 0209: an update of the bundle replaces the
+  manifest, so the add-on itself declares `svc-flow-events` for runs no
+  person starts.
 - A key misconfiguration of a service account (rotation without the new
   key in the identity provider, a wrong JWKS) halts its running runs with
   `identity_revoked`; they cannot be released and must be started again

@@ -15,6 +15,8 @@ file mirrors the published releases.
 - The add-on receives senders' webhooks under the host `hooks` of the
   core's proxy, through the new process `flow-hook-relay` (only
   `POST /hooks/`, 1 MiB, 20 requests per second per sender; ADR 0207).
+- The add-on declares the service account `svc-flow-events`, so workflows
+  started by webhooks, schedules and events can run there (ADR 0209).
 - `schedule/cron@1` takes `every_min`: every n minutes within the hours and
   days of the cron, such as every 90 minutes on work days from 7 to 18
   (ADR 0206).

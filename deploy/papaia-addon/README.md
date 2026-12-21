@@ -416,6 +416,15 @@ timeout. The relay follows the transport of the way in above: plain HTTP in
 proxy ends TLS. A sender that checks certificates needs the name in the
 certificate of the core's proxy and a DNS record for it.
 
+A run started by a webhook, a schedule or an event acts as the declared
+service account `svc-flow-events` (ADR 0209), the only one a workflow may
+name in the add-on (`run_as: {mode: service, identity: svc-flow-events}`).
+It has no realm role and no audience: its runs reach systems through
+approved connections. An administrator grants authors the right `use` on it
+and the persons who approve the slot `service_account` of a release the
+right `assign`. Its owner and deputy are the persons of
+`PAPAIA_FLOW_NOTIFY_OWNER` and `PAPAIA_FLOW_NOTIFY_DEPUTY`.
+
 ### Console
 
 The console opens at `FLOW_HOST` after `papaia-ctl addon start papaia-flow`
