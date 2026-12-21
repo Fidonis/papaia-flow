@@ -35,6 +35,14 @@ file mirrors the published releases.
 
 ### Added
 
+- Template S5 "new document in the knowledge base, summary to a team" (#68,
+  ADR 0197): a change event of the ingester starts a service run that reads
+  the document from the search server with a run token of its service
+  identity, has a language model summarise it and notifies a role. The
+  workflow is `confidential`; without a run token nothing is read
+  (`FLOW-LINK-NO-RUN-TOKEN`). Needs the ingester's catalog entry, the
+  pairing `flow-engine` → `mcp-qdrant` and a core that sends the source Flow
+  expects (CORE-P09).
 - Events of add-ons reach Flow under `kritis` too (#39, ADR 0204): the
   manifest requests a certificate of the suite PKI for the relay
   `flow-link-in`, whose address the core writes with `https` there, and
