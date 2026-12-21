@@ -127,6 +127,11 @@ pki:
     - name: flow-module-relay
       uid: 10001
       server: {dns: [papaia-flow-api]}
+    # flow-hook-relay presents its server certificate to the core's proxy,
+    # which checks it under the service name (ADR 0207).
+    - name: flow-hook-relay
+      uid: 10001
+      server: {dns: [flow-hook-relay]}
 
 local_ca_env:
   flow-control: [SSL_CERT_FILE]
@@ -907,6 +912,13 @@ integration:
       port: 8080
       websocket: false
       max_body: "2m"
+    # Senders' webhooks under a host name of their own (ADR 0207): the core's
+    # proxy forwards it to flow-hook-relay, which passes POST /hooks/ only.
+    - host_key: hooks
+      service: flow-hook-relay
+      port: 8080
+      websocket: false
+      max_body: "1m"
 
 # Every place where Flow keeps secrets (PLT-65, FLO-53): kind, where the
 # values lie, where the key lies and how the store is backed up. A value is

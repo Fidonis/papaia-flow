@@ -4,6 +4,12 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+### Added
+
+- The webhook receiver (`provider-webhook`) and its way in
+  `flow-hook-relay` under the host key `hooks` (ADR 0207). The core's proxy
+  forwards `https://hooks.<domain>/hooks/<path>`; mtls hooks are not served.
+
 ## [0.1.0] - 2026-12-05
 
 The first release of the bundle: Flow installed as an add-on of the papaia

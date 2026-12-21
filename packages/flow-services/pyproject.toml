@@ -48,6 +48,7 @@ flow-persons = "papaia_flow_services.persons_cli:main"
 flow-provider-host = "papaia_flow_services.provider_host:main"
 flow-provider-networks = "papaia_flow_services.provider_networks:main"
 flow-module-relay = "papaia_flow_services.module_relay:main"
+flow-hook-relay = "papaia_flow_services.hook_relay:main"
 flow-smoke = "papaia_flow_services.addon_smoke:main"
 flow = "papaia_flow_services.cli:run"
 

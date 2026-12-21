@@ -199,8 +199,9 @@ if [ ! -f "$PKI/ingress/secrets/http.secret" ]; then
     od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/http.secret"
 fi
 cp "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret"
-# Providers soap and sql (ADR 0199): the same, each with a secret of its own.
-for name in soap sql; do
+# Providers soap and sql (ADR 0199) and the webhook receiver (ADR 0207): the
+# same, each with a secret of its own.
+for name in soap sql webhook; do
     if [ ! -f "$PKI/provider-$name/provider-$name.pem" ]; then
         issue "provider-$name" provider "$name"
     fi

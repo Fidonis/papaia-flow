@@ -41,6 +41,7 @@ DEFAULT_LAYOUT = {
     "flow-p-sql": "10.231.27.0/24",
     "flow-p-mail": "10.231.30.0/24",
     "flow-p-docs": "10.231.26.0/24",
+    "flow-p-webhook": "10.231.32.0/24",
     "flow-siem-out": "10.231.50.0/24",
 }
 DEFAULT_EGRESS = {
@@ -50,6 +51,7 @@ DEFAULT_EGRESS = {
     "flow-p-soap": "10.231.25.10",
     "flow-p-sql": "10.231.27.10",
     "flow-p-link": "10.231.60.10",
+    "flow-p-webhook": "10.231.32.10",
     "flow-siem-out": "10.231.50.10",
 }
 
@@ -138,8 +140,8 @@ def test_every_proxy_is_flow_egress_in_the_network_of_its_process(base: str) -> 
             nets = set(service.get("networks") or {})
             assert host in {egress_at[n] for n in nets if n in egress_at}, (name, key)
             assert host in listening, (name, key)
-    # provider-files, -mail, -http, -soap, -sql, -link and flow-control
-    assert seen == 7
+    # provider-files, -mail, -http, -soap, -sql, -webhook, -link and flow-control
+    assert seen == 8  # noqa: PLR2004
 
 
 @pytest.mark.parametrize("base", BASES)

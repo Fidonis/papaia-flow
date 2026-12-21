@@ -137,7 +137,11 @@ def test_the_manifest_declares_exactly_the_sign_in_addresses_of_console_and_engi
     ``client_addresses`` (add-on contract generation 18); nobody enters them."""
     # Generations are additive: 20 includes client_addresses (18).
     assert min(MANIFEST["requires"]["addon_api"]) >= 18  # noqa: PLR2004 - client_addresses
-    (host_key,) = [entry["host_key"] for entry in MANIFEST["integration"]["nginx"]]
+    (host_key,) = [
+        entry["host_key"]
+        for entry in MANIFEST["integration"]["nginx"]
+        if entry["service"] == "flow-api"
+    ]
     assert MANIFEST["client_addresses"] == [
         {
             "client": "flow-console",
@@ -237,7 +241,7 @@ def test_the_catalog_entry_of_the_console_is_served() -> None:
     # passes it once flow-api has the client key (papaia_flow_services.edge).
     (ui,) = [e for e in MANIFEST["exposes"] if e["id"] == "flow.console"][0]["ui"]
     assert ui["host_key"] == "flow" and ui["path"] == "/"
-    (route,) = MANIFEST["integration"]["nginx"]
+    route = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert route["service"] == "flow-api"
 
 

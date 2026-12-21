@@ -113,7 +113,7 @@ def test_the_doctor_runs_without_a_token() -> None:
 
 def test_the_core_serves_the_flow_host() -> None:
     # FLO-44-A1: the core's proxy creates the host; no fragment to copy.
-    (route,) = MANIFEST["integration"]["nginx"]
+    route = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert set(route) <= INGRESS_FIELDS
     assert HOST_KEY.fullmatch(route["host_key"])
     assert route["host_key"] == "flow"

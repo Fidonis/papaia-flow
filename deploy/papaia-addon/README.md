@@ -21,13 +21,15 @@ PostgreSQL.
 
 | Network | Members | Why |
 |---|---|---|
-| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core |
+| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-hook-relay (webhooks on 8080), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core |
 | `flow-model` (internal) | flow-worker, flow-model-link (alias `litellm`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
 | `flow-audit` (internal) | flow-control, flow-audit-link (alias `papaia-audit`) | flow-control delivers the audit rows to the core's `papaia-audit` only through the link; TLS runs end to end (ADR 0132) |
 | `flow-data`, `flow-commands`, `flow-workers`, `flow-redeem` (internal) | Flow roles | database, commands, worker protocol, secret redemption |
 | `flow-p-files`, `flow-p-schedule`, `flow-p-http`, `flow-p-soap`, `flow-p-docs`, `flow-p-sql`, `flow-p-mail` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`, `<base>.24.0/24`, `<base>.25.0/24`, `<base>.26.0/24`, `<base>.27.0/24`, `<base>.30.0/24`) | one provider each, flow-egress (`<base>.21.10`, `<base>.24.10`, `<base>.25.10`, `<base>.27.10`, `<base>.30.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06), which asks the exit of the platform for every tunnel: a target in the LAN (a database, an ERP) must be allowed there as well (ADR 0199); flow-prometheus scrapes them there (ADR 0098) |
+| `flow-p-webhook` (internal, isolated gateway, `<base>.32.0/24`) | provider-webhook, flow-ingress, flow-egress (`<base>.32.10`) | the receiver delivers events to flow-ingress and fetches the key sets of `oidc` hooks through flow-egress only (ADR 0207) |
+| `flow-webhook-in` (internal, isolated gateway) | flow-hook-relay, provider-webhook | the only way to the receiver; flow-doctor allows the receiver this one second network (ADR 0200, ADR 0207) |
 | `flow-notice-out` (internal) | provider-http, flow-notice-out (profile `flow-notice`) | signed events to one approved receiver inside the installation, directly and never through the proxy (ADR 0120) |
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
 | `flow-siem-out` (internal, isolated gateway, `<base>.50.0/24`) | flow-control, flow-egress (`<base>.50.10`) | the SIEM export, through the channel `siem` of flow-egress only (ADR 0098) |
@@ -397,6 +399,22 @@ it presents the server certificate of flow-api from the PKI, and flow-api
 refuses to start without it. The host answers there only once the core
 forwards with TLS to add-on interfaces (betrieb K-03). The main listener on
 8444 keeps Flow's own certificate.
+
+### Webhooks
+
+Senders' webhooks have a host of their own: the host key `hooks`
+(`hooks.<domain>`, renamed with `INGRESS_HOST_HOOKS`; `papaia-ctl proxy
+list` names it). The core's proxy forwards it to `flow-hook-relay` (ADR
+0207), which passes `POST /hooks/<path>` to the receiver `provider-webhook`
+and answers `404` to everything else. A body above 1 MiB gets `413`, a
+sender above 20 requests per second (burst 40) `429` with `Retry-After`;
+the sender is the last entry of `X-Forwarded-For`. A caller waits at most
+for the answer of its run (ADR 0121, 30 s at most), below the proxy's read
+timeout. The relay follows the transport of the way in above: plain HTTP in
+`standard`, its suite certificate under `kritis`. Hooks with the profiles
+`standard`, `hmac` and `oidc` work; `mtls` hooks are not served, since the
+proxy ends TLS. A sender that checks certificates needs the name in the
+certificate of the core's proxy and a DNS record for it.
 
 ### Console
 

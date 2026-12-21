@@ -81,10 +81,12 @@ def test_only_api_and_link_share_the_app_network() -> None:
     # flow-notice-out relays signed notifications to one receiver (ADR 0120).
     # flow-model-link is the worker's only way to the model gateway (FL-32),
     # flow-prefs-link flow-control's only way to prefs (FL-25) and
-    # flow-audit-link its only way to papaia-audit (ADR 0132).
+    # flow-audit-link its only way to papaia-audit (ADR 0132); flow-hook-relay
+    # is the only way to the webhook receiver (ADR 0207).
     assert shared == {
         "flow-api",
         "flow-audit-link",
+        "flow-hook-relay",
         "flow-idp-link",
         "flow-link-in",
         "flow-model-link",
@@ -199,7 +201,7 @@ def test_public_url_is_the_address_the_core_gives_the_host_key_flow() -> None:
     # "Delegations"); the core gives the host key of integration.nginx its
     # address, also to a non-interactive install.
     hosts = [e["host_key"] for e in MANIFEST["integration"]["nginx"]]
-    assert hosts == ["flow"]
+    assert hosts == ["flow", "hooks"]
     prompt = MANIFEST["env_prompts"]["PAPAIA_FLOW_PUBLIC_URL"]
     assert prompt["default_from_core"] == "FLOW_HOST"
     assert re.match(prompt["pattern"], "https://flow.itest.papaia.localhost:57143")
@@ -276,9 +278,12 @@ def test_reverse_proxy_exposes_api_and_mcp_only() -> None:
     # only these paths (papaia_flow_services.edge), everything else is 404.
     assert edge.PREFIXES == ("/api/", "/mcp/")
     assert frozenset({"/.well-known/security.txt"}) == edge.EXACT
-    (route,) = MANIFEST["integration"]["nginx"]
+    route = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert route["service"] == "flow-api"
     assert str(route["port"]) == SERVICES["flow-api"]["environment"][edge.PORT_ENV]
+    # The second host is for webhooks, through their relay only (ADR 0207).
+    hooks = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "hooks")
+    assert hooks["service"] == "flow-hook-relay"
 
 
 def test_librechat_offers_the_use_surface_only() -> None:
@@ -377,6 +382,7 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
         "flow-api",
         "flow-ingress",
         "flow-module-relay",
+        "flow-hook-relay",
     }
     assert requested["flow-db"]["uid"] == 999  # noqa: PLR2004 - postgres of the image
     assert requested["flow-db"]["server"]["dns"] == ["flow-db"]
