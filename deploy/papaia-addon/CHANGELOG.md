@@ -9,6 +9,11 @@ All notable changes to the papaia Flow add-on bundle.
 - The webhook receiver (`provider-webhook`) and its way in
   `flow-hook-relay` under the host key `hooks` (ADR 0207). The core's proxy
   forwards `https://hooks.<domain>/hooks/<path>`; mtls hooks are not served.
+- The service account `svc-flow-events` for runs started by webhooks,
+  schedules and events (ADR 0209): no realm role, no audience; owner and
+  deputy are those of `svc-flow-notify`, whose questions now name both
+  accounts. Without it the add-on refused every such workflow with
+  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
 
 ## [0.1.0] - 2026-12-05
 
