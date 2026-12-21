@@ -27,6 +27,14 @@ Where a new subscription starts is set by ``start``: ``new`` (default:
 messages that arrive from now on), ``unseen`` or ``all``. A changed
 ``UIDVALIDITY`` (the server renumbered the folder) continues with messages
 that arrive from then on; repeats are removed by Flow's duplicate window.
+
+Filters of the trigger keep a mail that does not fit inside the provider:
+it becomes no event and no run, and nothing of it reaches Flow (data
+minimisation). ``from`` lists senders, an address or ``@domain``;
+``subject_contains`` lists texts of which the subject holds one (case is
+ignored); ``with_attachment`` takes only mails with an attachment;
+``skip_automatic`` leaves out automatic mails (out of office, delivery
+reports). A skipped mail moves the marker on like a delivered one.
 """
 
 from __future__ import annotations
@@ -58,6 +66,7 @@ TEXT_MAX_CHARS = 32 * 1024  # with headers the envelope stays inside GW-51
 SUBJECT_MAX_CHARS = 998
 ADDRESSES_MAX = 50
 ATTACHMENTS_MAX = 50
+FILTER_MAX = 50
 FETCH_MAX_BYTES = 25 * 1024 * 1024
 _FOLDER = re.compile(r"^[^\x00-\x1f\"\\]{1,200}$")
 _REF = re.compile(r"^imap:(\d{1,10}):(\d{1,10}):(.{1,200})$")
@@ -77,6 +86,18 @@ TRIGGER: dict[str, Any] = {
         "properties": {
             "folder": {"type": "string"},
             "start": {"enum": ["new", "unseen", "all"]},
+            "from": {
+                "type": "array",
+                "maxItems": FILTER_MAX,
+                "items": {"type": "string", "minLength": 1, "maxLength": 200},
+            },
+            "subject_contains": {
+                "type": "array",
+                "maxItems": FILTER_MAX,
+                "items": {"type": "string", "minLength": 1, "maxLength": 200},
+            },
+            "with_attachment": {"type": "boolean"},
+            "skip_automatic": {"type": "boolean"},
         },
     },
     "events": [
@@ -459,6 +480,7 @@ def poll_blocking(
     start = str(config.get("start", "new"))
     if start not in ("new", "unseen", "all"):
         raise ActionFailure("invalid_input", "start is new, unseen or all")
+    fits = mail_filter(config)
     connection = (body.get("connection") or {}).get("config") or {}
     _allowed_folder(connection, folder)
     limit = int(body.get("limit", 100))
@@ -484,21 +506,58 @@ def poll_blocking(
             raw = _fetch(client, uid)
             if raw is None:
                 raw = b"Subject: (message too large)\r\n\r\n"
-            events.append(
-                to_event(
-                    raw,
-                    folder=folder,
-                    validity=validity,
-                    uid=uid,
-                    source=str(body.get("source", "")),
-                    received=_received(client, uid),
-                )
+            event = to_event(
+                raw,
+                folder=folder,
+                validity=validity,
+                uid=uid,
+                source=str(body.get("source", "")),
+                received=_received(client, uid),
             )
+            if fits(event["data"]):
+                events.append(event)
             last = uid
         marker = json.dumps({"f": folder, "v": validity, "u": last}, separators=(",", ":"))
         return {"events": events, "position": marker, "more": more}
     finally:
         _logout(client)
+
+
+def _texts(config: dict[str, Any], name: str) -> list[str]:
+    value = config.get(name, [])
+    if (
+        not isinstance(value, list)
+        or len(value) > FILTER_MAX
+        or not all(isinstance(v, str) and 0 < len(v.strip()) <= 200 for v in value)  # noqa: PLR2004
+    ):
+        raise ActionFailure("invalid_input", f"{name} is a list of at most {FILTER_MAX} texts")
+    return [v.strip().casefold() for v in value]
+
+
+def mail_filter(config: dict[str, Any]) -> Callable[[dict[str, Any]], bool]:
+    """Whether the data of an event fits the filters of the trigger."""
+    senders = _texts(config, "from")
+    subjects = _texts(config, "subject_contains")
+    flags = {}
+    for name in ("with_attachment", "skip_automatic"):
+        flags[name] = config.get(name, False)
+        if not isinstance(flags[name], bool):
+            raise ActionFailure("invalid_input", f"{name} is true or false")
+
+    def fits(data: dict[str, Any]) -> bool:
+        sender = str(data.get("from", "")).casefold()
+        if senders and not any(
+            sender.endswith(s) if s.startswith("@") else sender == s for s in senders
+        ):
+            return False
+        subject = str(data.get("subject", "")).casefold()
+        if subjects and not any(s in subject for s in subjects):
+            return False
+        if flags["with_attachment"] and not data.get("attachments"):
+            return False
+        return not (flags["skip_automatic"] and data.get("auto_submitted"))
+
+    return fits
 
 
 def _allowed_folder(connection: dict[str, Any], folder: str) -> None:
