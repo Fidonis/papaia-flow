@@ -812,7 +812,7 @@ def test_the_proposer_accepts_a_publisher_key_only_with_four_eyes_off(
     dsn: str,  # noqa: F811
     mode: str,
 ) -> None:
-    """ADR 0186: the publisher key follows the four-eyes setting."""
+    """ADR 0205: the publisher key follows the four-eyes setting."""
 
     async def body() -> None:
         _, key = await bundle_of(dsn, HELLO)

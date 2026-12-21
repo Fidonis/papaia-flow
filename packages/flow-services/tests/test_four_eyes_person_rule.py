@@ -1,4 +1,4 @@
-"""The one person rule of every approval (ADR 0186, Fidonis/papaia#808):
+"""The one person rule of every approval (ADR 0205, Fidonis/papaia#808):
 off lets the person who asked approve, flagged ``selbstfreigabe``; on, and
 always under ``kritis``, needs a second person. No database."""
 

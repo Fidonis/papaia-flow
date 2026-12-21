@@ -55,6 +55,7 @@ SETTINGS = {
         "FLOW_NOTIFY_WEBHOOK_NAME",
         "FLOW_NOTIFY_WEBHOOK_MAX_CLASS",
         "FLOW_NOTIFY_CONVERSATION_CHANNEL",
+        "FLOW_NOTIFY_WORK_CHANNEL",
         "FLOW_NOTIFY_WORKER_POOLS",
         "FLOW_EXPORT_KEY",
         "FLOW_FAILURE_HANDLER",
@@ -65,8 +66,16 @@ SETTINGS = {
         "FLOW_WATCHDOG_QUEUE_AGE_S",
         "FLOW_WATCHDOG_SCHEDULE_LATE_S",
         "FLOW_LINK_BRIDGES",
+        "FLOW_MODEL_TOOLS_WRITE",
+        "FLOW_EVALUATION_GATE",
     },
-    "flow-api": {"FLOW_API_RATE_PER_S", "FLOW_API_RATE_BURST", "FLOW_API_RATE_ROLES"},
+    "flow-api": {
+        "FLOW_API_RATE_PER_S",
+        "FLOW_API_RATE_BURST",
+        "FLOW_API_RATE_ROLES",
+        "FLOW_MODEL_TOOLS_WRITE",
+        "FLOW_EVALUATION_GATE",
+    },
     "flow-worker": {"FLOW_WORKER_NOTIFICATIONS"},
     "flow-ingress": {"FLOW_LINK_PORT"},
     "provider-link": {
@@ -197,7 +206,7 @@ def test_the_listener_for_events_of_addons_has_one_way_in(stack: str) -> None:
     assert "ports" not in relay
     assert "volumes" not in relay
     assert "environment" not in relay
-    # In the add-on also the network senders dock onto (ADR 0185).
+    # In the add-on also the network senders dock onto (ADR 0204).
     expected = 3 if stack == "addon" else 2
     assert len(_nets(stack, "flow-link-in")) == expected
 

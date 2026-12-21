@@ -1,11 +1,11 @@
 """Decisions on the own version under the four-eyes setting (E-18, Ä-54,
-FLO-07-A1/A3; ADR 0151, ADR 0186): the rules without a database.
+FLO-07-A1/A3; ADR 0151, ADR 0205): the rules without a database.
 
 The setting is the one switch: on (also always under ``kritis``) an author
 decides no slot of the own version and a person fills one slot; off, an
 author decides every slot the designation allows and one person may fill
 several. Neither the data class nor the origin of the version keeps a second
-person while the setting is off (ADR 0186)."""
+person while the setting is off (ADR 0205)."""
 
 from __future__ import annotations
 

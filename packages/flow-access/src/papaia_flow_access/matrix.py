@@ -352,7 +352,7 @@ def _breakglass(principal: Principal, action: Action, now: dt.datetime) -> str:
         return "breakglass_inactive"
     if action in _PAYLOAD and not activation.payload_confirmed_by:
         # The confirmation follows the four-eyes setting in force when it was
-        # given (ADR 0186); without one no payload is opened.
+        # given (ADR 0205); without one no payload is opened.
         return "second_person"
     return ""
 

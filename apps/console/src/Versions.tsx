@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { Confirm } from "./Confirm";
+import { readFigures, WorkflowFigures } from "./Figures";
 import { text } from "./i18n";
+import { formatWhen } from "./labels";
 import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
 import { Compare } from "./Review";
-import { compareLines, listVersions, restore, restoreAs, versionText, type Line, type Result, type Version } from "./releaseApi";
+import { libraryWorkflows, type WorkflowChoice } from "./RunList";
+import { compareLines, judgeVersion, listVersions, restore, restoreAs, retire, versionChanges, versionEvaluation, versionText, type EvaluationRow, type Line, type Result, type StepChange, type Version } from "./releaseApi";
 
 // The versions of a workflow (FL-06, FLO-07-A3/A4): every version without a
 // time limit, the compare of two versions and the restore of one. A restore
@@ -20,18 +23,139 @@ export interface VersionsProps {
   readonly definition?: (workflow: string, version: string) => Promise<Result<string>>;
   readonly bringBack?: (workflow: string, version: string, csrf: string) => Promise<Result<number>>;
   readonly next?: (workflow: string, version: string) => Promise<Result<string>>;
+  readonly takeOut?: (workflow: string, reason: string, csrf: string) => Promise<Result<true>>;
+  readonly figures?: typeof readFigures;
+  readonly changes?: typeof versionChanges;
+  readonly evaluate?: typeof versionEvaluation;
+  readonly judge?: typeof judgeVersion;
+  /** The workflows of the library, for the title of this one. */
+  readonly titles?: () => Promise<readonly WorkflowChoice[] | null>;
 }
 
-export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs }: VersionsProps) {
+interface EvaluationsProps {
+  readonly lang: Language;
+  readonly rows: readonly EvaluationRow[];
+  readonly left: string;
+  readonly right: string;
+  // Asks for the model judge of the open checks; absent: no button.
+  readonly onJudge?: () => Promise<Result<"queued" | "none">>;
+}
+
+/** The evaluation cases on both versions (ADR 0191); nothing without cases. */
+function Evaluations({ lang, rows, left, right, onJudge }: EvaluationsProps) {
+  const [judged, setJudged] = useState<Result<"queued" | "none"> | null>(null);
+  const [judging, setJudging] = useState(false);
+  if (rows.length === 0) {
+    return null;
+  }
+  const open = rows.reduce((n, r) => n + (r.pending ?? 0), 0);
+  const ask = async () => {
+    if (onJudge === undefined) {
+      return;
+    }
+    setJudging(true);
+    setJudged(await onJudge());
+    setJudging(false);
+  };
+  const result = (passed: boolean | null) => text(lang, passed === null ? "versions.evalNone" : passed ? "versions.evalPassed" : "versions.evalFailed");
+  return (
+    <section className="flow-evaluations" aria-labelledby="flow-evaluations-title">
+      <h3 id="flow-evaluations-title">{text(lang, "versions.evaluations")}</h3>
+      <table className={classes.table}>
+        <thead>
+          <tr>
+            <th scope="col">{text(lang, "versions.evalCase")}</th>
+            <th scope="col">{text(lang, "versions.evalIn", { version: left })}</th>
+            <th scope="col">{text(lang, "versions.evalIn", { version: right })}</th>
+            <th scope="col">{text(lang, "versions.evalChange")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name}>
+              <td>
+                {r.name}
+                {(r.pending ?? 0) > 0 && <> {text(lang, "versions.evalOpen")}</>}
+              </td>
+              <td>{result(r.before)}</td>
+              <td>{result(r.after)}</td>
+              <td>{text(lang, `versions.eval.${r.change}`)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {open > 0 && onJudge !== undefined && (
+        <p>
+          {text(lang, "versions.evalOpenCount", { count: String(open) })}{" "}
+          <button type="button" className={classes.btn} disabled={judging} onClick={() => void ask()}>
+            {text(lang, "versions.evalJudge")}
+          </button>
+        </p>
+      )}
+      {judged !== null && (
+        <Alert tone={judged.kind === "ok" ? "info" : "error"}>
+          {judged.kind === "ok" ? text(lang, judged.value === "queued" ? "versions.evalJudgeQueued" : "versions.evalJudgeNone") : text(lang, "versions.evalJudgeRefused")}
+        </Alert>
+      )}
+    </section>
+  );
+}
+
+/** The steps that differ between two versions, before the line by line compare (ADR 0190). */
+function StepChanges({ lang, changes }: { readonly lang: Language; readonly changes: readonly StepChange[] }) {
+  if (changes.length === 0) {
+    return <p className="flow-step-changes">{text(lang, "versions.stepsSame")}</p>;
+  }
+  return (
+    <section className="flow-step-changes" aria-labelledby="flow-step-changes-title">
+      <h3 id="flow-step-changes-title">{text(lang, "versions.steps")}</h3>
+      <ul>
+        {changes.map((c) => (
+          <li key={`${c.change}-${c.step}`}>
+            <code>{c.step}</code> {text(lang, `versions.step.${c.change}`)}
+            {c.change === "changed" && (
+              <>
+                {": "}
+                {c.fields.join(", ")}
+                {c.layoutOnly && ` (${text(lang, "versions.stepLayout")})`}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function VersionsPage({ lang, csrf, workflow, read = listVersions, definition = versionText, bringBack = restore, next = restoreAs, takeOut = retire, figures = readFigures, changes = versionChanges, evaluate = versionEvaluation, judge = judgeVersion, titles = libraryWorkflows }: VersionsProps) {
+  // The page names the workflow by its title, as the library does; the name until it is known.
+  const [title, setTitle] = useState(workflow);
+  useEffect(() => {
+    let live = true;
+    void titles().then((found) => {
+      const own = found?.find((w) => w.workflow === workflow);
+      if (live && own !== undefined) {
+        setTitle(own.title);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [titles, workflow]);
   const [versions, setVersions] = useState<Result<readonly Version[]> | null>(null);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
   const [lines, setLines] = useState<readonly Line[] | null>(null);
+  const [steps, setSteps] = useState<readonly StepChange[] | null>(null);
+  const [evaluated, setEvaluated] = useState<readonly EvaluationRow[] | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   // The number the restore would create; null while it is asked for.
   const [upcoming, setUpcoming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Result<number> | null>(null);
+  const [reason, setReason] = useState("");
+  const [retiring, setRetiring] = useState(false);
+  const [retired, setRetired] = useState<Result<true> | null>(null);
 
   const load = useCallback(() => {
     void read(workflow).then((answer) => {
@@ -52,8 +176,10 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
   }
 
   const compare = async () => {
-    const [a, b] = await Promise.all([definition(workflow, left), definition(workflow, right)]);
+    const [a, b, c, e] = await Promise.all([definition(workflow, left), definition(workflow, right), changes(workflow, left, right), evaluate(workflow, left, right)]);
+    setEvaluated(e.kind === "ok" ? e.value : null);
     setLines(a.kind === "ok" && b.kind === "ok" ? compareLines(a.value, b.value) : null);
+    setSteps(c.kind === "ok" ? c.value : null);
   };
   const ask = (version: string) => {
     setUpcoming(null);
@@ -89,10 +215,16 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
           }}
         />
       )}
-      <h2>{text(lang, "versions.caption", { name: workflow })}</h2>
-      <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "versions.caption", { name: workflow })}>
+      <h2 className="flow-versions-name">{title}</h2>
+      <nav className="flow-context" aria-label={text(lang, "versions.context")}>
+        <a href={`/workflows/${encodeURIComponent(workflow)}/edit`}>{text(lang, "versions.toEditor")}</a>
+        <a href={`/runs?workflow=${encodeURIComponent(workflow)}`}>{text(lang, "versions.toRuns")}</a>
+      </nav>
+      <WorkflowFigures lang={lang} workflow={workflow} read={figures} />
+      <h2>{text(lang, "versions.caption", { name: title })}</h2>
+      <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "versions.caption", { name: title })}>
         <table className={classes.table}>
-          <caption className={classes.srOnly}>{text(lang, "versions.caption", { name: workflow })}</caption>
+          <caption className={classes.srOnly}>{text(lang, "versions.caption", { name: title })}</caption>
           <thead>
             <tr>
               <th scope="col">{text(lang, "versions.version")}</th>
@@ -123,7 +255,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
                     </>
                   )}
                 </td>
-                <td>{v.createdAt === "" ? "–" : new Date(v.createdAt).toLocaleString(lang)}</td>
+                <td>{v.createdAt === "" ? "–" : formatWhen(lang, v.createdAt)}</td>
                 <td>
                   {!v.active && v.draft !== true && (
                     <button type="button" className={classes.btn} data-pk-variant="secondary" disabled={busy} onClick={() => ask(v.version)}>
@@ -169,12 +301,69 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
           </div>
         </form>
       )}
+      {steps !== null && <StepChanges lang={lang} changes={steps} />}
+      {evaluated !== null && <Evaluations lang={lang} rows={evaluated} left={left} right={right} onJudge={() => judge(workflow, left, right, csrf)} />}
       {lines !== null && <Compare lang={lang} lines={lines} cut={false} />}
+      {/* Rarely needed and with consequences: closed until asked for, and it asks again before it acts. */}
+      <details className="flow-retire" open={retired !== null}>
+        <summary>{text(lang, "retire.title")}</summary>
+        <p>{text(lang, "retire.help")}</p>
+        {retired?.kind === "ok" ? (
+          <Alert tone="success">
+            <Message>{text(lang, "retire.done")}</Message>
+          </Alert>
+        ) : (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (reason.trim() !== "") {
+                setRetiring(true);
+              }
+            }}
+            noValidate
+          >
+            <div className={classes.field}>
+              <label htmlFor="flow-retire-reason">{text(lang, "retire.reason")}</label>
+              <textarea id="flow-retire-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+            {retired?.kind === "refused" && (
+              <Alert tone="error">
+                <Message>{text(lang, "retire.refused")}</Message>
+              </Alert>
+            )}
+            <div className={classes.formActions}>
+              <button type="submit" className={classes.btn} data-pk-variant="secondary" disabled={reason.trim() === ""}>
+                {text(lang, "retire.action")}
+              </button>
+            </div>
+          </form>
+        )}
+      </details>
+      {retiring && (
+        <Confirm
+          lang={lang}
+          action="workflow.retire"
+          title={text(lang, "retire.confirmTitle", { name: title })}
+          confirm={text(lang, "retire.action")}
+          busy={busy}
+          onConfirm={() => {
+            setBusy(true);
+            void takeOut(workflow, reason, csrf).then((answer) => {
+              setBusy(false);
+              setRetiring(false);
+              setRetired(answer);
+            });
+          }}
+          onCancel={() => setRetiring(false)}
+        >
+          <p>{text(lang, "retire.sentence")}</p>
+        </Confirm>
+      )}
       {asking !== null && (
         <Confirm
           lang={lang}
           action="version.restore"
-          title={text(lang, "versions.restoreTitle", { version: asking, name: workflow })}
+          title={text(lang, "versions.restoreTitle", { version: asking, name: title })}
           confirm={text(lang, "versions.restore")}
           busy={busy}
           onConfirm={() => onRestore(asking)}
@@ -185,7 +374,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
               ? text(lang, "versions.restoreSentence", { version: asking })
               : text(lang, "versions.restoreSentenceNumbered", { version: asking, next: upcoming })}
           </p>
-          <p>{text(lang, "versions.affects", { name: workflow })}</p>
+          <p>{text(lang, "versions.affects", { name: title })}</p>
         </Confirm>
       )}
     </div>

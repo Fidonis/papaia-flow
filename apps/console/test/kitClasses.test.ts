@@ -29,8 +29,8 @@ export function literalKitClasses(text: string, known: ReadonlySet<string>): str
 describe("kit classes", () => {
   const known = new Set<string>(Object.values(classes));
 
-  it("come from the kit 0.1.0 package", () => {
-    expect(KIT_VERSION).toBe("0.1.0");
+  it("come from the kit 0.4.1 package", () => {
+    expect(KIT_VERSION).toBe("0.4.1");
     expect(classes.btn).toBe("pk-btn");
     expect(known.size).toBeGreaterThan(40);
   });

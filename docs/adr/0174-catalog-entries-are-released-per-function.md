@@ -15,7 +15,7 @@ superseded_by: null
 
 # ADR 0174: Catalog entries are released per function
 
-> Amended by ADR 0186 on 2026-12-16: the release per function names
+> Amended by ADR 0205 on 2026-12-16: the release per function names
 > `four_eyes` as its only reason for a second person;
 > `confidential_write:<name>` is gone.
 

@@ -323,7 +323,7 @@ class Registry:
         """Approve or reject a proposed registration: the new state, and
         whether the registering person decided it. That person decides only
         while ``four_eyes`` (the setting of the platform, E-18) is off; the
-        decision is then a self-approval (ADR 0186)."""
+        decision is then a self-approval (ADR 0205)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT state, registered_by FROM flow_providers.providers"

@@ -16,7 +16,7 @@ superseded_by: null
 
 # 0118. Notifications, bundles, links, recovery and limits work together and reach the deployment
 
-> Amended by ADR 0186 on 2026-12-16: the proposer of a notification channel
+> Amended by ADR 0205 on 2026-12-16: the proposer of a notification channel
 > decides it while `approvals.four_eyes` is off (flagged `selbstfreigabe`);
 > a second person decides it while the setting is on.
 

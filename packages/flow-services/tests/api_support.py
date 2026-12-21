@@ -252,7 +252,7 @@ def approvals_of(r: ApiRig) -> Approvals:
     return control.approvals
 
 
-# The three cases of the four-eyes setting every approval follows (ADR 0186).
+# The three cases of the four-eyes setting every approval follows (ADR 0205).
 FOUR_EYES_MODES = ("off", "on", "kritis")
 
 
@@ -327,10 +327,10 @@ class ApiRig:
         result: dict[str, Any] = answer.json()
         return result
 
-    async def start(self, workflow: str = "hello") -> int:
+    async def start(self, workflow: str = "hello", data: dict[str, Any] | None = None) -> int:
         answer = await self.http.post(
             "/api/v1/runs",
-            json={"workflow": workflow},
+            json={"workflow": workflow, "input": data or {}},
             headers=auth("flow-user", key=str(uuid.uuid4())),
         )
         assert answer.status_code == 201, answer.text  # noqa: PLR2004

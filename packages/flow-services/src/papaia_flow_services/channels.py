@@ -6,7 +6,7 @@ inside the installation with a ceiling of at most ``internal``. A channel
 marked ``external``, a ceiling above ``internal`` and every change of a
 channel that has either wait for a decision by a person with the right to
 approve providers. The proposer decides it only while the four-eyes setting
-of the platform is off, flagged ``selbstfreigabe`` (E-18, ADR 0186). Turning
+of the platform is off, flagged ``selbstfreigabe`` (E-18, ADR 0205). Turning
 a channel off reduces what leaves and takes one person.
 
 Whatever its ceiling, an external channel sends the text of a message only
@@ -262,7 +262,7 @@ class Channels:
     ) -> dict[str, Any]:
         """``internal_target`` is the address the deciding person names; an
         approval holds only when it is the proposed one, letter for letter.
-        The proposer decides only while ``four_eyes`` is off (ADR 0186)."""
+        The proposer decides only while ``four_eyes`` is off (ADR 0205)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT kind, connection, max_data_class, external, proposed_by, internal_target"
@@ -346,7 +346,7 @@ def commands(
 ) -> dict[str, Command]:
     """The commands of flow-control; ``connections`` gives those in force,
     ``strict`` is the security profile ``kritis``, ``four_eyes`` the setting
-    flow-control follows (ADR 0186)."""
+    flow-control follows (ADR 0205)."""
     registry = Channels(pool)
 
     async def configure(args: dict[str, Any]) -> Any:

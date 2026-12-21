@@ -104,7 +104,7 @@ async def _chain(r: ApiRig, prefix: str = "link.") -> list[tuple[str, str, str]]
 
 
 async def _proposer_refused(r: ApiRig, digest: str) -> str:
-    """The reason the proposer is refused with four eyes on (ADR 0186)."""
+    """The reason the proposer is refused with four eyes on (ADR 0205)."""
     registry = _links(r)
     registry.four_eyes = lambda: True
     try:
@@ -146,7 +146,7 @@ def test_a_scanned_declaration_is_a_proposal_until_a_second_person_approves(  # 
             assert await r.api.catalog.providers() == [
                 p for p in await r.api.catalog.providers() if p["name"] == "demo"
             ]
-            # The proposer cannot approve while four eyes are on (ADR 0186),
+            # The proposer cannot approve while four eyes are on (ADR 0205),
             # nor a person without the right.
             assert await _proposer_refused(r, shown["declaration_digest"]) == "same_person"
             admin = await r.http.post(
@@ -240,7 +240,7 @@ def test_a_changed_declaration_is_a_new_proposal_while_the_old_one_stays_in_forc
             wider["actions"][0]["data_class_max"] = "confidential"
             write_addon(tmp_path, "crm-standin", wider, version="1.3.1")
             assert await _links(r).scan(tmp_path) == {"proposed": 1, "unchanged": 1}
-            # Sending confidential data: one person while four eyes are off (ADR 0186).
+            # Sending confidential data: one person while four eyes are off (ADR 0205).
             alone = (await _decide(r, "crm-standin")).json()
             assert (alone["state"], alone["selbstfreigabe"]) == ("active", True)
             assert (await _plan(r))["capabilities"][1] == "tool:crm_standin/add_note:send"
@@ -372,7 +372,7 @@ def test_an_administrator_suspends_and_a_reviewer_resumes(
     tmp_path: Path,
     mode: str,
 ) -> None:
-    """The suspending person resumes only while four eyes are off (ADR 0186)."""
+    """The suspending person resumes only while four eyes are off (ADR 0205)."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:
@@ -797,7 +797,7 @@ def test_a_decision_is_bound_to_the_declaration_that_was_read(
             assert refused.value.reason == "changed"
             decided = await _decide(r, "crm-standin", digest=shown["decision_digest"])
             assert decided.status_code == 200, decided.text  # noqa: PLR2004
-            # Sending special data: one person while four eyes are off (ADR 0186).
+            # Sending special data: one person while four eyes are off (ADR 0205).
             assert decided.json()["released_by"] == ["P-rev"]
             active = await _get(r, "/links/crm-standin")
             assert active["approved_digest"] == shown["declaration_digest"]

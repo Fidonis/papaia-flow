@@ -38,830 +38,488 @@
 # A finding with a fix of the Flow image or of a lock file is fixed, never
 # excepted; the file holds no entry for them.
 #
-# Entries below: one submission of 2026-12-16, ending 2026-12-30, after a scan of
-# both platforms with that day's database. It renews the entries of 2026-12-07
-# and 2026-12-15; countersigned by the security officer on 2026-12-16. Re-pinned
-# the same day, each to a newer build with fewer findings:
+# Entries below: the fixable findings of the pinned third-party images whose
+# fix no rebuilt upstream image carries yet. postgres:18.7 is pinned at the
+# digest its tag names since upstream rebuilt the linux/riscv64 image
+# (2026-11-26); the linux/amd64 and linux/arm64 images are the ones of the
+# earlier pin, rebuilt with the Kerberos and zlib fixes. Its scan of
+# 2026-11-29 (identical on linux/amd64 and linux/arm64) reports with a fix
+# only zstd and the Go standard library of gosu; the entries moved to the
+# new digest with their terms.
 #
-# - postgres:18.7-trixie: the rebuild of 2026-12-16 fixes zstd, OpenSSL and glibc.
-# - nginx:1.31.11-alpine-slim fixes OpenSSL; BusyBox stays.
-# - quay.io/keycloak/keycloak:26.8.3 has no fixable finding and needs no entry.
+# Renewed 2026-11-29: the entries of postgres:18.7, prom/prometheus:v3.16.0
+# and quay.io/keycloak/keycloak:26.8.2 run a new term after that day's scan
+# of both platforms found the same fixable findings, each tag at its pinned
+# digest and no release of the image with the fix; they wait for the
+# countersignature again.
 #
-# prom/prometheus stays at v3.16.0: v3.17.0 is built with Go 1.27.4 and fixes
-# one of its eight findings.
+# The edge of the standalone edition is nginx:1.31.10-alpine-slim since
+# 2026-11-30: without the dynamic modules it carries no libxml2, and its scan
+# of that day reports no critical or high finding on linux/amd64 and
+# linux/arm64, so it needs no entry.
+#
+# 2026-12-01: CVE-2026-124709 (OpenSSL QUIC server, fixed in Alpine's openssl
+# 3.5.9-r2) hits the edge and the socat link containers; neither upstream has
+# a build with the fix. alpine/socat:1.8.1.3 was rebuilt on 2026-11-28 without
+# it and is re-pinned to that digest; both carry the countersignature of 2026-12-01.
+#
+# 2026-12-04: CVE-2026-107494 and CVE-2026-124709 (OpenSSL QUIC, DSA-6682-1)
+# hit libssl3t64, openssl and openssl-provider-legacy 3.5.9-1~deb13u1 of
+# postgres:18.7 on linux/amd64 and linux/arm64; Debian ships the fix
+# 3.5.10-1~deb13u1 in trixie-security only and the tag still names the
+# pinned digest. Six entries of a new submission, countersigned on
+# 2026-12-04, ending 2026-12-18.
+#
+# 2026-12-07: upstream rebuilt alpine/socat:1.8.1.3 again, now at
+# sha256:0e7fa20211dba39c1759e602901c4b0121a17ab626cdce7f2c001ad73a5f6771
+# with busybox 1.38.0-r9 and openssl 3.5.10-r0, which fix CVE-2026-140044,
+# CVE-2026-107494 and CVE-2026-124709 on linux/amd64 and linux/arm64. The
+# link containers are re-pinned to it and the seven entries of the old
+# digest are deleted.
+#
+# 2026-12-07: the workflow Upstream (run 47770237480) finds every excepted tag
+# at its pinned digest, and the scan of that day on linux/amd64 and
+# linux/arm64 (workflow Nightly, run 47765351058) excepts the same fixable
+# findings; no rebuilt image carries their fix. All 46 entries run a new term
+# as one new submission: added 2026-12-07, ending 2026-12-21, countersigned by
+# the security officer on 2026-12-07.
+# 2026-12-19: the deliveries pin postgres:18.7 at its rebuild of that day
+# (sha256:d1c808ec..., zstd and OpenSSL fixed), alpine/socat:1.8.1.3 at its
+# rebuild of that day, prom/prometheus:v3.17.0 (as the platform),
+# quay.io/keycloak/keycloak:26.8.3 and nginx:1.31.11-alpine-slim. The scan of
+# that day on linux/amd64 and linux/arm64 leaves no fixable finding in
+# Keycloak; the entries of the earlier digests are deleted. The gosu entries
+# of postgres moved to the new digest with their terms; the new findings of
+# postgres, Prometheus, the edge and the link containers are a new submission,
+# added 2026-12-19, ending 2027-01-02, waiting for the countersignature.
+#
+# 2026-12-20: the workflow Upstream finds postgres:18.7 at
+# sha256:5bf055c7...: upstream rebuilt the linux/arm/v5, linux/arm/v7,
+# linux/ppc64le and linux/s390x images of the tag, while the linux/amd64 and
+# linux/arm64 images stay those of the earlier pin (the scan of that day
+# reports the same 31 fixable findings of gosu on both platforms). The
+# deliveries are re-pinned to the new digest; the gosu entries moved with
+# their terms and the entries of the earlier digest are deleted. The 26
+# entries of 2026-12-07 run a new term after that scan and the upstream check
+# of that day (every excepted tag at its pinned digest): added 2026-12-20,
+# ending 2027-01-03, countersigned by the security officer on 2026-12-20.
+# The 25 entries of 2026-12-19 (gosu of postgres, Prometheus, busybox of the
+# edge and of the link containers) keep their statement and term and are
+# countersigned by the security officer on 2026-12-20: the upstream check of
+# that day finds every excepted tag at its pinned digest, and that day's scan
+# of linux/amd64 and linux/arm64 reports the same findings with a fix and no
+# other fixable finding; no rebuilt image or later release carries the fix.
+#
 vulnerabilities:
   - id: CVE-2025-61726
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/url: a query with very many
-      parameters costs memory. Go ships the fix; the image is not rebuilt with a
-      new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/url on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: &pg-gosu-renewed >-
+      Go standard library inside the helper gosu 1.20.0 (Go 1.24.6) of
+      postgres:18.7: Go ships the fixed releases; the tag is not rebuilt with a
+      new gosu: sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+      is the current digest of the tag (checked 2026-12-20 by the scan of both
+      platforms, linux/amd64 and linux/arm64, and the registry's tag list). The
+      entrypoint uses gosu once to change from root to the postgres user; it
+      opens no connection and parses no input from outside. Renewed on
+      2026-12-20 as a new submission: that day's scan reports the same finding
+      with a fix and no rebuilt image of the tag carries it. Re-pin and delete
+      the entry when upstream rebuilds gosu.
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2025-61729
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/x509: a certificate with very many
-      host names costs memory and time. Go ships the fix; the image is not
-      rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/x509 on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2025-68121
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/tls: a resumed TLS session can
-      succeed with a certificate that is no longer trusted. Go ships the fix;
-      the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/tls on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-111943
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/x509: an untrusted intermediate
-      certificate can be accepted. Go ships the fix; the image is not rebuilt
-      with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/x509 on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-25679
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/url: an invalid URL with an IPv6 host
-      is accepted. Go ships the fix; the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/url on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-27145
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/x509: a certificate with very many
-      DNS names costs time. Go ships the fix; the image is not rebuilt with a
-      new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/x509 on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-32280
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/x509: a chain with very many
-      intermediate certificates costs time. Go ships the fix; the image is not
-      rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/x509 on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-32281
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/x509: a chain with very many
-      policy mappings costs time. Go ships the fix; the image is not rebuilt
-      with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/x509 on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-32283
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/tls: key update messages can block
-      a TLS 1.3 connection. Go ships the fix; the image is not rebuilt with a
-      new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/tls on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-33811
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net: a very long CNAME answer can crash
-      the process. Go ships the fix; the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net on either platform. docker-entrypoint.sh of the
-      image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-33814
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/http: an HTTP/2 SETTINGS frame can
-      put the client into an endless loop. Go ships the fix; the image is not
-      rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/http on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-33818
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in encoding/asn1: deeply nested ASN.1 data
-      exhausts the stack. Go ships the fix; the image is not rebuilt with a new
-      gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of encoding/asn1 on either platform.
-      docker-entrypoint.sh of the image and flow-db-start.sh of the add-on call
-      gosu only to run the entrypoint and pg_ctl as the postgres user, with the
-      arguments of the compose file. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-39820
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/mail: a crafted mail address costs
-      time and memory. Go ships the fix; the image is not rebuilt with a new
-      gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/mail on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-39821
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in golang.org/x/net/idna: a wrong Punycode
-      label is accepted as a host name. Go ships the fix; the image is not
-      rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of golang.org/x/net/idna on either platform.
-      docker-entrypoint.sh of the image and flow-db-start.sh of the add-on call
-      gosu only to run the entrypoint and pg_ctl as the postgres user, with the
-      arguments of the compose file. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-39822
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in os (os.Root): a symbolic link can lead
-      out of an opened os.Root. Go ships the fix; the image is not rebuilt with
-      a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of os.Root on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-39836
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net: a NUL byte in a host name ends the
-      process, on Windows only. Go ships the fix; the image is not rebuilt with
-      a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net on either platform. docker-entrypoint.sh of the
-      image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-42499
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/mail: a crafted mail address costs
-      time. Go ships the fix; the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/mail on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-42504
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in mime: a crafted MIME header costs time.
-      Go ships the fix; the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of mime on either platform. docker-entrypoint.sh of the
-      image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-56853
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/http: an HTTP/2 server without TLS
-      waits without a time limit. Go ships the fix; the image is not rebuilt
-      with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/http on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-56858
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in html/template: crafted input can inject
-      content into a page. Go ships the fix; the image is not rebuilt with a new
-      gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of html/template on either platform.
-      docker-entrypoint.sh of the image and flow-db-start.sh of the add-on call
-      gosu only to run the entrypoint and pg_ctl as the postgres user, with the
-      arguments of the compose file. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-56859
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in encoding/xml: deeply nested XML exhausts
-      the stack. Go ships the fix; the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of encoding/xml on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-56860
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/url: a path with very many parent
-      segments costs time. Go ships the fix; the image is not rebuilt with a new
-      gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/url on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-56862
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/tls: endless key update messages
-      keep a TLS server busy. Go ships the fix; the image is not rebuilt with a
-      new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/tls on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-78667
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/http: a Range header with very many
-      ranges costs time in a file server. Go ships the fix; the image is not
-      rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/http on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-78669
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/http: many HTTP/2 SETTINGS frames
-      cost time. Go ships the fix; the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/http on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97031
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in crypto/tls: a crafted ECH extension costs
-      memory in a TLS server. Go ships the fix; the image is not rebuilt with a
-      new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of crypto/tls on either platform. docker-entrypoint.sh
-      of the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu-renewed
+    added: 2026-12-20
+    expires: 2027-01-03
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97044
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in golang.org/x/net/idna: a very long
-      Unicode host name costs time. Go ships the fix; the image is not rebuilt
-      with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of golang.org/x/net/idna on either platform.
-      docker-entrypoint.sh of the image and flow-db-start.sh of the add-on call
-      gosu only to run the entrypoint and pg_ctl as the postgres user, with the
-      arguments of the compose file. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: &pg-gosu >-
+      Go standard library inside the helper gosu 1.20.0 (Go 1.24.6) of
+      postgres:18.7: Go ships the fixed releases; the tag is not rebuilt with a
+      new gosu: sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+      is the current digest of the tag (checked 2026-12-20 by the scan of both
+      platforms, linux/amd64 and linux/arm64, and the registry's tag list). The
+      entrypoint uses gosu once to change from root to the postgres user; it
+      opens no connection and parses no input from outside. The rebuild of
+      2026-12-19 left the linux/amd64 and linux/arm64 images unchanged; the
+      entries moved here with their terms on 2026-12-20, and the five findings
+      new on 2026-12-19 wait for the countersignature. Re-pin and delete the
+      entry when upstream rebuilds gosu.
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97047
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/http/httputil (ReverseProxy): very
-      many trailers cost time in a reverse proxy. Go ships the fix; the image is
-      not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/http/httputil on either platform.
-      docker-entrypoint.sh of the image and flow-db-start.sh of the add-on call
-      gosu only to run the entrypoint and pg_ctl as the postgres user, with the
-      arguments of the compose file. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97048
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in mime: a header with very many parameters
-      costs memory. Go ships the fix; the image is not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of mime on either platform. docker-entrypoint.sh of the
-      image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97049
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in mime/multipart: a form with long
-      Content-Disposition headers costs memory. Go ships the fix; the image is
-      not rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of mime/multipart on either platform.
-      docker-entrypoint.sh of the image and flow-db-start.sh of the add-on call
-      gosu only to run the entrypoint and pg_ctl as the postgres user, with the
-      arguments of the compose file. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97053
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
+    image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
     package: stdlib
-    statement: >-
-      Go standard library in the helper gosu 1.20.0 (Go 1.24.6) of
-      postgres:18.7-trixie. Finding in net/http: an HTTPS proxy can read
-      requests of a client set up to use it. Go ships the fix; the image is not
-      rebuilt with a new gosu:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). Not reachable: the function table of /usr/local/bin/gosu
-      holds no function of net/http on either platform. docker-entrypoint.sh of
-      the image and flow-db-start.sh of the add-on call gosu only to run the
-      entrypoint and pg_ctl as the postgres user, with the arguments of the
-      compose file. Re-pin and delete the entry when upstream rebuilds with the
-      fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
-  - id: CVE-2026-150246
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
-    package: login.defs
-    statement: &shadow >-
-      Debian ships the fix (shadow 1:4.17.5-0+deb13u1); postgres:18.7-trixie is
-      not rebuilt with it:
-      sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). The finding lets a local user who controls an argument of
-      usermod or a like tool, run with higher rights, overwrite the account
-      file. Neither the entrypoint of the image nor PostgreSQL runs these tools;
-      flow-db runs with no-new-privileges and is reachable only by the Flow
-      roles on an internal network. Re-pin and delete the entry when upstream
-      rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
-  - id: CVE-2026-150246
-    image: "postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1"
-    package: passwd
-    statement: *shadow
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
-  - id: CVE-2026-78661
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
-    package: golang.org/x/net
-    statement: >-
-      golang.org/x/net 0.62.0 carries the fix; prom/prometheus:v3.16.0 is not
-      rebuilt with it:
-      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
-      the current digest of the tag (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). v3.17.0 fixes this finding but keeps the seven others of
-      v3.16.0, so the pin stays until a release is built with Go 1.27.5. Not
-      reachable: the binary holds no function of golang.org/x/net/html. Re-pin
-      and delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *pg-gosu
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97044
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: golang.org/x/net
-    statement: &prom-idna >-
-      Go ships the fix (Go 1.27.5, golang.org/x/net 0.64.0); no release of
-      Prometheus is built with it:
-      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
-      the current digest of prom/prometheus:v3.16.0 (checked 2026-12-16, scan on
-      linux/amd64 and linux/arm64), and v3.17.0 carries the finding too (Go
-      1.27.4). The finding costs processor time on a very long Unicode host
-      name. The host names are the fixed ASCII names of prometheus.yml; only a
-      Flow process could name another one, in a redirect. flow-prometheus
-      listens on 127.0.0.1 inside its container, has no published port and
-      scrapes only the Flow processes and the two shipped providers over http on
-      internal networks. Re-pin and delete the entry when upstream rebuilds with
-      the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: &prom >-
+      Go 1.27.5 and golang.org/x/net 0.64.0 carry the fixes;
+      prom/prometheus:v3.17.0 is built with Go 1.27.4 and x/net 0.63.0:
+      sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c is the current digest of the tag (checked 2026-12-19 by the
+      scan of both platforms, linux/amd64 and linux/arm64; no later release
+      carries the fix, checked 2026-12-19: v3.17.0 is the newest release and
+      the platform's own Prometheus pins the same image). Prometheus of the
+      add-on bundle scrapes the Flow services on an internal network only.
+      Re-pin and delete the entry when upstream rebuilds or a release with the
+      fix is pinned.
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97044
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
-    statement: *prom-idna
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *prom
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97047
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: golang.org/x/net
-    statement: &prom-proxy >-
-      Go ships the fix (Go 1.27.5, golang.org/x/net 0.64.0); no release of
-      Prometheus is built with it:
-      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
-      the current digest of prom/prometheus:v3.16.0 (checked 2026-12-16, scan on
-      linux/amd64 and linux/arm64), and v3.17.0 carries the finding too (Go
-      1.27.4). The finding is in the reverse proxy of net/http/httputil, which
-      the binary does not hold. flow-prometheus listens on 127.0.0.1 inside its
-      container, has no published port and scrapes only the Flow processes and
-      the two shipped providers over http on internal networks. Re-pin and
-      delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *prom
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97047
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
-    statement: *prom-proxy
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *prom
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97048
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
-    statement: >-
-      Go ships the fix (Go 1.27.5, golang.org/x/net 0.64.0); no release of
-      Prometheus is built with it:
-      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
-      the current digest of prom/prometheus:v3.16.0 (checked 2026-12-16, scan on
-      linux/amd64 and linux/arm64), and v3.17.0 carries the finding too (Go
-      1.27.4). The finding costs memory on a Content-Type header with very many
-      parameters. Prometheus reads that header from its targets, so a
-      compromised Flow process or provider could stop it: the container ends at
-      its memory limit of 512 MB and restarts. Metrics are lost meanwhile;
-      workflows go on. flow-prometheus listens on 127.0.0.1 inside its
-      container, has no published port and scrapes only the Flow processes and
-      the two shipped providers over http on internal networks. Re-pin and
-      delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *prom
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97049
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
-    statement: >-
-      Go ships the fix (Go 1.27.5, golang.org/x/net 0.64.0); no release of
-      Prometheus is built with it:
-      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
-      the current digest of prom/prometheus:v3.16.0 (checked 2026-12-16, scan on
-      linux/amd64 and linux/arm64), and v3.17.0 carries the finding too (Go
-      1.27.4). The finding costs memory on forms with very long
-      Content-Disposition headers. Only a process inside the container can send
-      Prometheus a form. flow-prometheus listens on 127.0.0.1 inside its
-      container, has no published port and scrapes only the Flow processes and
-      the two shipped providers over http on internal networks. Re-pin and
-      delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    statement: *prom
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-97050
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
+    package: stdlib
+    statement: *prom
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-97053
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+    image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
-    statement: >-
-      Go ships the fix (Go 1.27.5, golang.org/x/net 0.64.0); no release of
-      Prometheus is built with it:
-      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
-      the current digest of prom/prometheus:v3.16.0 (checked 2026-12-16, scan on
-      linux/amd64 and linux/arm64), and v3.17.0 carries the finding too (Go
-      1.27.4). The finding lets an HTTPS proxy read requests of a client set up
-      to use it. The bundle sets no proxy, and every target is plain http.
-      flow-prometheus listens on 127.0.0.1 inside its container, has no
-      published port and scrapes only the Flow processes and the two shipped
-      providers over http on internal networks. Re-pin and delete the entry when
-      upstream rebuilds with the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
-  - id: CVE-2026-140044
+    statement: *prom
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-124747
+    image: "alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908"
+    package: busybox
+    statement: &link-busybox >-
+      Alpine ships the fix (busybox 1.38.0-r12); alpine/socat:1.8.1.3 is
+      not rebuilt with it: sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908 is the current digest of the tag and
+      carries busybox 1.38.0-r9 (checked 2026-12-19 by the scan of both
+      platforms, linux/amd64 and linux/arm64; the tag latest names the same
+      index). The link containers run socat as their only process and forward
+      bytes between Flow's internal networks; busybox handles no forwarded data.
+      Re-pin and delete the entry when upstream rebuilds with the fix.
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-124747
+    image: "alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908"
+    package: busybox-binsh
+    statement: *link-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-124747
+    image: "alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908"
+    package: ssl_client
+    statement: *link-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-124747
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
     package: busybox
     statement: &edge-busybox >-
-      Alpine ships the fix (busybox 1.37.0-r32); nginx:1.31.11-alpine-slim is
-      not rebuilt with it:
-      sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 is
-      the current digest of the tag, the newest nginx release, and carries
-      busybox 1.37.0-r31 (checked 2026-12-16, scan on linux/amd64 and
-      linux/arm64). The finding concerns BusyBox's httpd serving an unconfigured
-      document root; the edge of the standalone edition runs nginx alone and
-      starts no httpd. Re-pin and delete the entry when upstream rebuilds with
-      the fix.
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+      Alpine ships the fixes (busybox 1.37.0-r32, -r33 and -r35);
+      nginx:1.31.11-alpine-slim is not rebuilt with them: sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 is the
+      current digest of the tag and carries busybox 1.37.0-r31 (checked
+      2026-12-19 by the scan of both platforms, linux/amd64 and linux/arm64; no
+      later release carries the fix, checked 2026-12-19: the tags
+      nginx:1.31-alpine-slim and nginx:1.31.11-alpine3.24-slim name the same
+      index). busybox gives the image its shell and tools; the edge of the
+      standalone edition serves requests with nginx and hands no request data
+      to them. Re-pin and delete the entry when upstream rebuilds with the fix.
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-124747
+    image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+    compose: editions/standalone/docker-compose.yml
+    package: busybox-binsh
+    statement: *edge-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-124747
+    image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+    compose: editions/standalone/docker-compose.yml
+    package: ssl_client
+    statement: *edge-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
+  - id: CVE-2026-140044
+    image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+    compose: editions/standalone/docker-compose.yml
+    package: busybox
+    statement: *edge-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
     package: busybox-binsh
     statement: *edge-busybox
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
     package: ssl_client
     statement: *edge-busybox
-    added: 2026-12-16
-    expires: 2026-12-30
-    countersignature: signed 2026-12-16
-  # Submission of 2026-12-17: two findings published after the scan of
-  # 2026-12-16, on the same pinned digests; waiting for the countersignature.
-  - id: CVE-2026-97050
-    image: "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
-    package: stdlib
-    statement: >-
-      Go ships the fix (Go 1.27.5); no release of Prometheus is built with it:
-      sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 is
-      the current digest of prom/prometheus:v3.16.0 (checked 2026-12-17, scan on
-      linux/amd64 and linux/arm64), and v3.17.0 carries the finding too (Go
-      1.27.4). The finding costs CPU and memory when encoding/json decodes a
-      crafted document. Prometheus decodes JSON only from requests to its own
-      API; it scrapes the text and protobuf formats. flow-prometheus listens on
-      127.0.0.1 inside its container, has no published port and scrapes only the
-      Flow processes and the two shipped providers over http on internal
-      networks; promtool is never run. Re-pin and delete the entry when
-      upstream rebuilds with the fix.
-    added: 2026-12-17
-    expires: 2026-12-30
-    countersignature: pending
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-38754
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
     package: busybox
-    statement: &edge-busybox-ash >-
-      Alpine ships the fix (busybox 1.37.0-r33); nginx:1.31.11-alpine-slim is
-      not rebuilt with it:
-      sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 is
-      the current digest of the tag, the newest nginx release, and carries
-      busybox 1.37.0-r31 (checked 2026-12-17, scan on linux/amd64 and
-      linux/arm64). The finding is a heap overflow in the word splitting of the
-      ash shell on crafted input. The shell runs only the entrypoint scripts of
-      the image when flow-edge starts and edge-cert.sh in flow-edge-cert, which
-      has no network; both read the settings of the compose file and the files
-      of the operator only. nginx serves every request and starts no shell.
-      Re-pin and delete the entry when upstream rebuilds with the fix.
-    added: 2026-12-17
-    expires: 2026-12-30
-    countersignature: pending
+    statement: *edge-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-38754
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
     package: busybox-binsh
-    statement: *edge-busybox-ash
-    added: 2026-12-17
-    expires: 2026-12-30
-    countersignature: pending
+    statement: *edge-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20
   - id: CVE-2026-38754
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
     package: ssl_client
-    statement: *edge-busybox-ash
-    added: 2026-12-17
-    expires: 2026-12-30
-    countersignature: pending
+    statement: *edge-busybox
+    added: 2026-12-19
+    expires: 2027-01-02
+    countersignature: signed 2026-12-20

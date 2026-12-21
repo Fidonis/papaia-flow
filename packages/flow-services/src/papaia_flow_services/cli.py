@@ -596,7 +596,10 @@ def _writes(parser: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per command
-    from papaia_flow_services import cli_bundles  # noqa: PLC0415 - it builds on this module
+    from papaia_flow_services import (  # noqa: PLC0415 - they build on this module
+        cli_bundles,
+        cli_git,
+    )
 
     p = argparse.ArgumentParser(prog="flow", description="papaia Flow command line")
     p.add_argument("--api", default=os.environ.get("FLOW_API_URL"))
@@ -696,6 +699,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
     rt.add_argument("--reason", required=True)
     _writes(rt)
     cli_bundles.register(top, wf)
+    cli_git.register(top)
     m = _sub(wf, "migrate", cmd_migrate, f"lift a definition to {API_VERSION} (FA-21)")
     m.add_argument("file")
     m.add_argument("--write", action="store_true")

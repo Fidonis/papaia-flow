@@ -6,7 +6,7 @@ and the body (SE-33: the host never comes from the step or from an imported
 document). The connection's secret reaches the provider per call (ADR 0053)
 and never appears in an answer.
 
-Two actions with honest effect classes (SE-95):
+Three actions with honest effect classes (SE-95):
 
 * ``get`` (``read``, ``safe``): ``GET`` without a body;
 * ``request`` (``send``, ``at_most_once``): ``POST``, ``PUT``, ``PATCH`` or

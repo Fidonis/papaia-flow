@@ -6,7 +6,7 @@ the platform is on (E-18, always under ``kritis``), each slot is filled by a
 distinct person who is neither the submitter nor an author in the diff,
 compared on ``person_id`` (SE-12 b). While it is off, an author may fill a
 slot of the own version and one person may fill several slots, each such
-decision flagged ``selbstfreigabe`` (ADR 0151, ADR 0186); the designation of
+decision flagged ``selbstfreigabe`` (ADR 0151, ADR 0205); the designation of
 a slot is checked either way. Any rejection ends the release.
 """
 
@@ -97,7 +97,7 @@ def refusal(  # noqa: PLR0911, PLR0913 - one reason per rule
 ) -> str:
     """Empty when ``person`` may decide ``slot``, else the reason code. The
     person rules (``own_work``, ``same_person``) hold while ``four_eyes`` is
-    on only (ADR 0186)."""
+    on only (ADR 0205)."""
     wanted = list(slots)
     if not person:
         return "person_required"
@@ -124,7 +124,7 @@ def second_person(*, four_eyes: bool) -> list[str]:
     """Why a decision on the own version needs a second person (empty: the
     author may decide it): the four-eyes setting, nothing else. The data
     class of the version and the origin of its bundle no longer keep a
-    second person while the setting is off (ADR 0186); an unsigned bundle
+    second person while the setting is off (ADR 0205); an unsigned bundle
     still needs a release before its first activation (ADR 0114)."""
     return [FOUR_EYES] if four_eyes else []
 
@@ -134,7 +134,7 @@ def self_review(*, slot: str, deputy: str, needs: Iterable[str]) -> str:
     reason: while four eyes are on ``review_self`` for the reviewer slot in
     the author's own name (PK-REVIEW-SELF) and ``own_work`` for a designated
     slot or a deputy (SE-12). While four eyes are off an author decides any
-    slot the designation allows (ADR 0186)."""
+    slot the designation allows (ADR 0205)."""
     if FOUR_EYES not in list(needs):
         return ""
     if slot != REVIEWER or deputy:

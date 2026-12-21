@@ -273,7 +273,7 @@ def test_the_proposer_decides_an_external_channel_only_with_four_eyes_off(
     dsn: str,  # noqa: F811
     mode: str,
 ) -> None:
-    """ADR 0186: the notification channel follows the four-eyes setting."""
+    """ADR 0205: the notification channel follows the four-eyes setting."""
 
     async def body() -> None:
         async with api_rig(dsn, Environment("dev", connections=BOUND)) as r:

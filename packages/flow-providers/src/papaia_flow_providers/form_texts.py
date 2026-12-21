@@ -97,8 +97,8 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Kind of the event as the receiver expects it.",
         ),
         ("event", "source"): (
-            "Quelle",
-            "Source",
+            "Absender",
+            "Sender",
             "Woher das Ereignis stammt.",
             "Where the event comes from.",
         ),
@@ -187,6 +187,18 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Name of the operation of the service.",
         ),
         ("call", "namespace"): (
+            "Namensraum",
+            "Namespace",
+            "Namensraum der Operation, wie ihn der Dienst beschreibt.",
+            "Namespace of the operation as the service describes it.",
+        ),
+        ("lookup", "operation"): (
+            "Operation",
+            "Operation",
+            "Eine Operation, die die Verbindung als nur lesend führt.",
+            "An operation the connection lists as only reading.",
+        ),
+        ("lookup", "namespace"): (
             "Namensraum",
             "Namespace",
             "Namensraum der Operation, wie ihn der Dienst beschreibt.",

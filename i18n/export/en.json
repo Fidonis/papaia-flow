@@ -230,6 +230,61 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.source",
+    "text": "Source",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.title",
+    "text": "Definition as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.help",
+    "text": "JSON, which is valid YAML too. Change the text and choose “Apply” or Ctrl+Enter. Undo brings back the former version; on saving Flow checks the rules as for every change.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.helpReadOnly",
+    "text": "JSON, which is valid YAML too. The draft cannot be changed right now.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.apply",
+    "text": "Apply",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.reset",
+    "text": "Discard",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.download",
+    "text": "Download",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.applied",
+    "text": "Text applied to the draft.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalid",
+    "text": "The text is not valid JSON.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.invalidAt",
+    "text": "The text is not valid JSON: line {line}, column {column}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.notObject",
+    "text": "A definition is an object in curly braces.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.outlineView",
     "text": "Outline of the workflow",
     "kind": "text"
@@ -501,12 +556,12 @@
   },
   {
     "key": "console.payload.withheld",
-    "text": "Payload: withheld",
+    "text": "The data of this run is not visible to you.",
     "kind": "text"
   },
   {
     "key": "console.payload.redacted",
-    "text": "Payload: shortened",
+    "text": "You see the data of this run only in outline: which fields there are and how large they are, not their values.",
     "kind": "text"
   },
   {
@@ -517,6 +572,11 @@
   {
     "key": "console.payload.output",
     "text": "Result",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.notes",
+    "text": "Notes",
     "kind": "text"
   },
   {
@@ -577,6 +637,56 @@
   {
     "key": "console.next.askConnectionOwner",
     "text": "Ask the owner of the connection to share it again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.workflow",
+    "text": "Workflow: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.run",
+    "text": "Run: no. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.step",
+    "text": "Step: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.what",
+    "text": "What happened: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.todo",
+    "text": "What to do: {todo}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.reference",
+    "text": "Reference: {reference}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.address",
+    "text": "Address: {address}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.subject",
+    "text": "Flow: problem with run no. {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.copyWhat",
+    "text": "Details for support",
+    "kind": "text"
+  },
+  {
+    "key": "console.support.mail",
+    "text": "Pass on by e-mail",
     "kind": "text"
   },
   {
@@ -785,6 +895,56 @@
     "kind": "text"
   },
   {
+    "key": "console.copy.button",
+    "text": "Copy",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.label",
+    "text": "Copy {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.done",
+    "text": "Copied",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.refused",
+    "text": "The browser does not allow copying.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.id",
+    "text": "Step",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.problem",
+    "text": "Cause",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.noOutput",
+    "text": "The step has no result.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspect.outputOf",
+    "text": "Result of {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.refresh",
+    "text": "Refresh",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.live",
+    "text": "The run is under way. The page refreshes every 5 seconds.",
+    "kind": "text"
+  },
+  {
     "key": "console.action.resumeTitle",
     "text": "Resume the run?",
     "kind": "text"
@@ -832,6 +992,96 @@
   {
     "key": "console.tasks.noDue",
     "text": "no due date",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.overdue",
+    "text": "Overdue",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideTitle",
+    "text": "Decide approvals here",
+    "kind": "text"
+  },
+  {
+    "key": "console.tasks.decideHere",
+    "text": "{title}: see the request and decide",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.title",
+    "text": "What do the terms mean?",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.workflow.means",
+    "text": "The description of a recurring process, such as a leave request: what happens in which order and who decides.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run",
+    "text": "Run",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.run.means",
+    "text": "One single case of the workflow, such as Anna's leave request for the week from 3 August. Every run has a number.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.trigger.means",
+    "text": "What starts a run: a filled-in form, a time of day, a message from another system or a click.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step",
+    "text": "Step",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.step.means",
+    "text": "One piece of work in the workflow, such as “Inform HR”. A run goes through the steps in order.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval",
+    "text": "Approval",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.approval.means",
+    "text": "A step where a person decides, for instance approves or rejects. The run waits until then.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.version.means",
+    "text": "A released state of a workflow. A run stays with the version it started on.",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task",
+    "text": "Task",
+    "kind": "text"
+  },
+  {
+    "key": "console.terms.task.means",
+    "text": "Something you need to do so a run can go on, such as an approval or a form. They are listed under “My tasks”.",
     "kind": "text"
   },
   {
@@ -981,7 +1231,7 @@
   },
   {
     "key": "console.library.search",
-    "text": "Search in title and description",
+    "text": "Search",
     "kind": "text"
   },
   {
@@ -997,11 +1247,6 @@
   {
     "key": "console.library.all",
     "text": "All",
-    "kind": "text"
-  },
-  {
-    "key": "console.library.apply",
-    "text": "Apply",
     "kind": "text"
   },
   {
@@ -1052,6 +1297,26 @@
   {
     "key": "console.column.folder",
     "text": "Folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.runs",
+    "text": "Runs (30 days)",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.failureRate",
+    "text": "Failed share",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.sortBy",
+    "text": "Sort by {column}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.runsShort",
+    "text": "{n} runs in 30 days, failed share {rate}",
     "kind": "text"
   },
   {
@@ -1205,6 +1470,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.group.knowledge",
+    "text": "Store knowledge",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.group.decisions",
     "text": "Decisions",
     "kind": "text"
@@ -1222,6 +1492,16 @@
   {
     "key": "console.editor.configure",
     "text": "Settings …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.settingsLarge",
+    "text": "Enlarge",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.settingsSmall",
+    "text": "Make smaller",
     "kind": "text"
   },
   {
@@ -1377,6 +1657,36 @@
   {
     "key": "console.trial.placeholders",
     "text": "Placeholders in: {fields}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.record",
+    "text": "Wait for the next call",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recording",
+    "text": "Waiting up to ten minutes for the next call. It runs as always; its input comes into this form.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordStop",
+    "text": "Stop waiting",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordReal",
+    "text": "The input comes from a real run. Results of this trial run cannot be kept as test data.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordHidden",
+    "text": "A call came, but you may not see the data of its run in full. So the input stays empty.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.recordNone",
+    "text": "No call came within ten minutes. The workflow has to be active for its address to accept calls.",
     "kind": "text"
   },
   {
@@ -1720,6 +2030,21 @@
     "kind": "text"
   },
   {
+    "key": "console.versions.context",
+    "text": "About the workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toEditor",
+    "text": "Edit the workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.toRuns",
+    "text": "Runs of this workflow",
+    "kind": "text"
+  },
+  {
     "key": "console.versions.version",
     "text": "Version",
     "kind": "text"
@@ -1796,17 +2121,137 @@
   },
   {
     "key": "console.versions.from",
-    "text": "Left version",
+    "text": "Older version",
     "kind": "text"
   },
   {
     "key": "console.versions.to",
-    "text": "Right version",
+    "text": "Newer version",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.steps",
+    "text": "Changed steps",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepsSame",
+    "text": "The steps are the same in both versions.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.added",
+    "text": "added",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.removed",
+    "text": "removed",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.moved",
+    "text": "moved",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.step.changed",
+    "text": "changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.stepLayout",
+    "text": "label or layout only",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evaluations",
+    "text": "Evaluation cases",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalCase",
+    "text": "Case",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalIn",
+    "text": "Version {version}",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalChange",
+    "text": "Change",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalPassed",
+    "text": "passed",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalFailed",
+    "text": "failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalNone",
+    "text": "–",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalOpen",
+    "text": "(check with a model open)",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalOpenCount",
+    "text": "{count} checks with a model are not judged yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudge",
+    "text": "Have a model judge them",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeQueued",
+    "text": "Requested. Once the checks are judged, a new compare shows the result.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeNone",
+    "text": "Every check with a model is judged already.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.evalJudgeRefused",
+    "text": "The check with a model was refused: the model route is not allowed for this workflow, or its budget is used up.",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.better",
+    "text": "better",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.worse",
+    "text": "worse",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.same",
+    "text": "same",
+    "kind": "text"
+  },
+  {
+    "key": "console.versions.eval.new",
+    "text": "new case",
     "kind": "text"
   },
   {
     "key": "console.versions.compare",
-    "text": "Compare",
+    "text": "Show differences",
     "kind": "text"
   },
   {
@@ -2090,6 +2535,86 @@
     "kind": "text"
   },
   {
+    "key": "console.templates.own",
+    "text": "Own templates",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.ownNone",
+    "text": "No own templates yet. Whoever manages a folder can keep an active workflow of the library as a template.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.remove",
+    "text": "Remove template",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeNamed",
+    "text": "Remove template {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeTitle",
+    "text": "Remove template “{name}” for good?",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeText",
+    "text": "The template is gone for everyone. Drafts made from it stay.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.removeFailed",
+    "text": "The template was not removed. Only the person who saved it and whoever manages the folder may remove it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.save",
+    "text": "Keep as template",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveHelp",
+    "text": "The active version is offered to every author of this installation as a template. Persons, connection values and test data do not go along.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveTitle",
+    "text": "Name of the template",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saveDescription",
+    "text": "Description (optional)",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.saved",
+    "text": "The template is kept and shown in the template gallery.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.invalid",
+    "text": "The name has 1 to 120 characters and no placeholder, the description at most five hundred characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.persons",
+    "text": "The workflow names persons directly. Replace them with groups or roles, then it can become a template.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.taken",
+    "text": "This version is a template already.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.notAdmin",
+    "text": "Only whoever manages the folder of the workflow may keep it as a template.",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.take",
     "text": "Use",
     "kind": "text"
@@ -2102,6 +2627,36 @@
   {
     "key": "console.templates.locked",
     "text": "Locked",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.toConnections",
+    "text": "Set up connections",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askContact",
+    "text": "Your contact can unlock it: {contact}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askAdmin",
+    "text": "The administration of Flow can unlock it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askMail",
+    "text": "Ask by mail",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askSubject",
+    "text": "Unlock the template “{name}” in Flow",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.askBody",
+    "text": "Please unlock the template “{name}” in Flow. Flow gives as the reason: {reason}",
     "kind": "text"
   },
   {
@@ -2345,6 +2900,36 @@
     "kind": "text"
   },
   {
+    "key": "console.runs.noteHelp",
+    "text": "Name of the note, a colon, the start of its text, such as order: 4711. Only runs whose data you may see in full are found.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jump",
+    "text": "Open a run by its number",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpLabel",
+    "text": "Run number",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpOpen",
+    "text": "Open",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.jumpInvalid",
+    "text": "Enter the number of a run, for example 4711.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.note",
+    "text": "Note",
+    "kind": "text"
+  },
+  {
     "key": "console.runs.from",
     "text": "Started from",
     "kind": "text"
@@ -2462,6 +3047,111 @@
   {
     "key": "console.overview.allRuns",
     "text": "All runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.column.atStep",
+    "text": "Stands at",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.atStep",
+    "text": "stands at {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.export",
+    "text": "Download as CSV",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.notePseudonym",
+    "text": "“Person” with a code: no display name is set for this person. Flow then shows the start of their id, never an e-mail address. You see the name once it is in the person directory.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.noteUnnamed",
+    "text": "“Not named”: no person and no service account is stored for the run, for instance for runs from before Flow recorded it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.workflow",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.run",
+    "text": "No.",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.state",
+    "text": "State",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.started",
+    "text": "Started",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.finished",
+    "text": "Finished",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.durationSeconds",
+    "text": "Duration in seconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.atStep",
+    "text": "Stands at",
+    "kind": "text"
+  },
+  {
+    "key": "console.runs.csv.startedBy",
+    "text": "Started by",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.title",
+    "text": "Your workflows in the last {n} days",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runs",
+    "text": "Runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.fewShort",
+    "text": "from five runs on",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedHow",
+    "text": "enter it per workflow under More settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.runsMeans",
+    "text": "cases started",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.succeededMeans",
+    "text": "ran to the end as planned",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.failedMeans",
+    "text": "stopped by a fault or cancelled",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.figures.savedMeans",
+    "text": "successful runs × minutes the workflow saves per run",
     "kind": "text"
   },
   {
@@ -2767,6 +3457,11 @@
   {
     "key": "console.admin.connections.hostsHint",
     "text": "One or more hosts, each with its port, separated by commas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.connections.hostsReceiving",
+    "text": "Optional: a webhook connection checks calls that come in. Name a host only for the address of the keys of an oidc hook, never the sender.",
     "kind": "text"
   },
   {
@@ -3120,6 +3815,26 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.audit.retention",
+    "text": "Flow keeps the evidence of approvals (who decided what and when) for {years} years and then deletes it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPseudonym",
+    "text": "No duty to keep the names in it readable is registered: Flow replaces them with pseudonyms at its regular clean-up.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.retentionPlain",
+    "text": "The names of those who decided stay readable in it for {years} years; then Flow replaces them with pseudonyms.",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.checksum",
+    "text": "Checksum of the file:",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.audit.filter",
     "text": "Filter",
     "kind": "text"
@@ -3127,6 +3842,26 @@
   {
     "key": "console.admin.audit.action",
     "text": "Action",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.anyAction",
+    "text": "All actions",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.from",
+    "text": "From (day)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.to",
+    "text": "To (day)",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.audit.range",
+    "text": "The day under “From” is after the day under “To”.",
     "kind": "text"
   },
   {
@@ -3382,6 +4117,46 @@
   {
     "key": "console.approval.commentLength",
     "text": "The comment may have at most {max} characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools",
+    "text": "Rounds with functions",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.round",
+    "text": "Round {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.call",
+    "text": "{name}: {state}",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.called",
+    "text": "called",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.failed",
+    "text": "failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.notCalled",
+    "text": "not called (refused or not approved)",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.waiting",
+    "text": "waiting",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.tools.withheld",
+    "text": "The content of the round is withheld.",
     "kind": "text"
   },
   {
@@ -3755,6 +4530,1101 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.start",
+    "text": "Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.view",
+    "text": "View",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.map",
+    "text": "Overview map",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteShow",
+    "text": "Show the building blocks",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHide",
+    "text": "Hide the building blocks",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.paletteHint",
+    "text": "Drag a building block onto a + or click it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noSampleShort",
+    "text": "No sample",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.waiting",
+    "text": "Running",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.nothing",
+    "text": "No values.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedText",
+    "text": "The test run did not reach this step.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summary",
+    "text": "Run: {n} steps. Would send: {sends}. Not reached: {open}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summaryFailed",
+    "text": "Run: {n} steps. One step failed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replay",
+    "text": "Replay",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.replayStop",
+    "text": "Stop",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.close",
+    "text": "Hide the test run",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pick",
+    "text": "Choose a step to see its input and output.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.startInput",
+    "text": "Input of the test run",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.test",
+    "text": "Test",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testTitle",
+    "text": "Test run with sample data",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testLead",
+    "text": "The workflow runs with these values. Nothing is written or sent.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asText",
+    "text": "Edit as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.asFields",
+    "text": "Edit as fields",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.noFields",
+    "text": "The trigger brings no fields. The test run starts without input.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.wouldSendShort",
+    "text": "Would send",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.calls",
+    "text": "Runs “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.openSubflow",
+    "text": "Open “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platform",
+    "text": "papaia",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvedGiven",
+    "text": "Approved (given)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rejectedGiven",
+    "text": "Rejected (given)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.approvalGiven",
+    "text": "The decision was given for the test run; nobody was asked.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.notReachedAfter",
+    "text": "The test run did not reach this step. It ended after “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.yes",
+    "text": "yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.no",
+    "text": "no",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.platformHint",
+    "text": "Uses your papaia platform: its apps, models or the assistant.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.callsUnreleased",
+    "text": "Not active: {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.subflowUnreleasedHint",
+    "text": "The called workflow is not released yet. This workflow can call it only once it is active.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.activeStays",
+    "text": "The released version stays active until this draft is reviewed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.endedAfter",
+    "text": "It ended after “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.case",
+    "text": "Case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.branch",
+    "text": "Branch {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.default",
+    "text": "Otherwise",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.each",
+    "text": "For each element",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.repeat",
+    "text": "Repeated",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.try",
+    "text": "Try",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catch",
+    "text": "If it fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.finally",
+    "text": "At the end",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.compensate",
+    "text": "Undo",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.section",
+    "text": "Section",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.batch",
+    "text": "Per batch",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.steps",
+    "text": "Steps",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.help",
+    "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.subject",
+    "text": "If",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.comparison",
+    "text": "Comparison",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.value",
+    "text": "Value",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.eq",
+    "text": "equals",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.ne",
+    "text": "does not equal",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.gt",
+    "text": "is greater than",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.lt",
+    "text": "is less than",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.contains",
+    "text": "contains",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.empty",
+    "text": "is empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.op.filled",
+    "text": "is not empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expression",
+    "text": "Condition as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.incomplete",
+    "text": "Choose a value and say what it is compared with.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.expressionInvalid",
+    "text": "The condition stands in ${…}, for example ${steps.lead.output.decision == 'approve'}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asText",
+    "text": "Edit as text",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.asForm",
+    "text": "Put together",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.remove",
+    "text": "Remove case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.removeNote",
+    "text": "Removing the case also removes its {count} steps. Undo brings them back.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.add",
+    "text": "Add a case",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.otherwise",
+    "text": "Lane “Otherwise” for all other cases",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decision",
+    "text": "Decision: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.when",
+    "text": "{subject} {comparison} {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionShort",
+    "text": "Decision",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionValue.approve",
+    "text": "approved",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.decisionValue.reject",
+    "text": "rejected",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.quoted",
+    "text": "“{value}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noStandard",
+    "text": "This building block needs nothing more. Fine settings are under “Expert settings”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.title",
+    "text": "Expert settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.description",
+    "text": "Description",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.when",
+    "text": "Run",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenMode",
+    "text": "When does this step run?",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenAlways",
+    "text": "Always",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenCondition",
+    "text": "Only if a condition holds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.whenText",
+    "text": "Only if an expression holds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeout",
+    "text": "Time limit",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.timeoutHelp",
+    "text": "If the step takes longer, it stops. Empty means the installation's default.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit",
+    "text": "Unit of {field}",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.s",
+    "text": "Seconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.m",
+    "text": "Minutes",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.h",
+    "text": "Hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.d",
+    "text": "Days",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bh",
+    "text": "Business hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.bd",
+    "text": "Business days",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onError",
+    "text": "If the step fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorDefault",
+    "text": "Default (the workflow stops)",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorFail",
+    "text": "The workflow stops",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.onErrorContinue",
+    "text": "Go on without a result",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.retry",
+    "text": "Try again",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attempts",
+    "text": "Attempts in all",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsHelp",
+    "text": "Empty means one attempt. At most 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsRange",
+    "text": "Enter a whole number from 1 to 100.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.attemptsNeeded",
+    "text": "Enter how many attempts there are in all.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoff",
+    "text": "Pause between attempts",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffDefault",
+    "text": "Default",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffFixed",
+    "text": "The same each time",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.backoffGrowing",
+    "text": "Longer each time",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initial",
+    "text": "First pause",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.initialHelp",
+    "text": "Time before the second attempt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxInterval",
+    "text": "Longest pause",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.maxIntervalHelp",
+    "text": "Upper limit when the pause grows.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.wholeNumber",
+    "text": "Enter a whole number greater than 0.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.key",
+    "text": "Key against running twice",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.keyHelp",
+    "text": "Same key, same effect: a target carries out the action only once with it, for example with the number of the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.source",
+    "text": "From {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindAction",
+    "text": "Action",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.jsonInvalid",
+    "text": "The text is not valid JSON. Check brackets, quotation marks and commas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.title",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handler",
+    "text": "If a run fails, start",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerNone",
+    "text": "No workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.handlerHelp",
+    "text": "This workflow learns which run failed at which step and can, for example, notify someone.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.channel",
+    "text": "Release channel of the workflow on failure",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeout",
+    "text": "Time limit of a run",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.timeoutHelp",
+    "text": "If a run takes longer, it stops. Empty means no limit of its own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.max",
+    "text": "At most at once",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.maxHelp",
+    "text": "How many runs may go at the same time. Empty means no limit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.key",
+    "text": "Counted per",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.keyHelp",
+    "text": "Empty: all runs together. With a value, such as the customer number, the limit holds per value.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict",
+    "text": "One run more",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.queue",
+    "text": "waits until one is done",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.reject",
+    "text": "is refused",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.conflict.cancel_oldest",
+    "text": "cancels the oldest",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.apply",
+    "text": "Apply settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.changed",
+    "text": "Settings of the workflow changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.wholeNumber",
+    "text": "Enter a whole number greater than 0.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.title",
+    "text": "Take out of operation",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.help",
+    "text": "The released workflow no longer starts afterwards. Runs already going finish. A new release puts it back into operation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.reason",
+    "text": "Reason",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.action",
+    "text": "Take out of operation",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.confirmTitle",
+    "text": "Take “{name}” out of operation?",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.sentence",
+    "text": "Its triggers no longer start runs. The reason is kept in the audit log.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.done",
+    "text": "The workflow is out of operation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.retire.refused",
+    "text": "That did not work. Is the workflow released and may you change its triggers?",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.until",
+    "text": "Stop after",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.untilEnd",
+    "text": "Up to the end",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptOne",
+    "text": "One step takes its kept test data instead of a call.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keptMany",
+    "text": "{n} steps take their kept test data instead of a call.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.keep",
+    "text": "Keep as test data",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.kept",
+    "text": "Test data kept",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.fixed",
+    "text": "Kept test data",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.label",
+    "text": "Test data",
+    "kind": "text"
+  },
+  {
+    "key": "console.testData.help",
+    "text": "Fixed output of this step in a trial run, as JSON. The step is then not called in a trial run. It is part of the draft and visible to reviewers; do not enter real personal data. Empty means none.",
+    "kind": "text"
+  },
+  {
+    "key": "console.stopped.until",
+    "text": "Stopped after “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.tryInEditor",
+    "text": "Try these data in the editor",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.stoppedWith",
+    "text": "The workflow ended the run: {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.onlyFavourites",
+    "text": "Only kept ones",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagFilter",
+    "text": "Tag: {tag}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagClear",
+    "text": "Clear the tag filter",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.tagShow",
+    "text": "Show workflows tagged {tag}",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.favourite",
+    "text": "Keep {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notes",
+    "text": "Notes of a run",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesHelp",
+    "text": "One name and a text with values per line, such as order = ${steps.read.output.number}. At most ten. They are written at the end of every run, protected like the data of the run and searchable in the run list.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.notesInvalid",
+    "text": "Each line needs a name in lower-case letters, an equals sign and a text; at most ten different names.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tags",
+    "text": "Tags",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.tagsHelp",
+    "text": "Separated by commas, for example finance, purchasing. The library filters by them. An entry with a colon has a value, such as team: purchasing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.title",
+    "text": "Figures",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.period",
+    "text": "Period",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.days",
+    "text": "Last {n} days",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.none",
+    "text": "Only persons who may edit the workflow see its figures.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.unreadable",
+    "text": "The figures cannot be read right now. Reload the page later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.runs",
+    "text": "Runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.succeeded",
+    "text": "Succeeded",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.failed",
+    "text": "Failed or cancelled",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.open",
+    "text": "Still going or waiting",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.failureRate",
+    "text": "Share failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.median",
+    "text": "Duration (median)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.p90",
+    "text": "Duration (9 of 10 runs at most)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.saved",
+    "text": "Time saved",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.savedUnknown",
+    "text": "Not given; enter it under more settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.seconds",
+    "text": "{n} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.minutes",
+    "text": "{n} min",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.hours",
+    "text": "{n} h",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.few",
+    "text": "Below five runs Flow shows no share and no duration, so no single run can be read from them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.privacy",
+    "text": "The figures count runs and durations, never single persons. Only persons who may edit the workflow see them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.dashFew",
+    "text": "“–” means fewer than five runs in this row. Flow then shows no share and no duration, so no single run can be read off.",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.steps",
+    "text": "Where the time goes",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.step",
+    "text": "Step",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.waits",
+    "text": "(waiting for the decision)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.versions",
+    "text": "By version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weeks",
+    "text": "By week",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.week",
+    "text": "Week",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.weekOf",
+    "text": "from {day}",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usage",
+    "text": "Model calls",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.usageRuns",
+    "text": "Runs with model calls",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokens",
+    "text": "Text processed (units of the model)",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.tokensPerRun",
+    "text": "Text per run",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.cost",
+    "text": "Cost",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costUnknown",
+    "text": "No prices set in the model routes",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.costPerRun",
+    "text": "Cost per run",
+    "kind": "text"
+  },
+  {
+    "key": "console.figures.savedHow",
+    "text": "Computed as {runs} successful runs × {minutes} min the workflow saves per run.",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.saved",
+    "text": "Minutes saved per successful run",
+    "kind": "text"
+  },
+  {
+    "key": "console.settings.savedHelp",
+    "text": "For the figures: how long the work would take by hand. Empty means not given.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewLive",
+    "text": "With the test data this gives: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFails",
+    "text": "Cannot be evaluated with the test data: {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewFailsAt",
+    "text": "Cannot be evaluated with the test data (line {line}, column {column}): {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.export",
+    "text": "Download as bundle",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.exportRefused",
+    "text": "The bundle could not be made. A workflow that names persons itself leaves Flow only with an explicit confirmation through the programming interface.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.import",
+    "text": "Import bundle",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importHelp",
+    "text": "A bundle is the signed file of a workflow from a papaia installation. Flow checks signature and content and creates drafts only; nothing starts by itself.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.file",
+    "text": "Bundle file",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importStart",
+    "text": "Import",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedReady",
+    "text": "Imported as a draft, version {version}. Everything it needs is here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.importedMissing",
+    "text": "Imported as a draft, version {version}. Something is still missing, such as a connection; the draft names it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.untrusted",
+    "text": "The bundle does not come from a trusted source; the draft stays marked.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.unknownSigner",
+    "text": "The bundle is not signed by a trusted source. An administrator can approve the source under administration.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.tooLarge",
+    "text": "The file is larger than 2 MB and no bundle of Flow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.refused",
+    "text": "The bundle was not accepted. Check that it is an unchanged bundle file and that you may create drafts in its folder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.bundle.done",
+    "text": "Done",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"
@@ -3792,6 +5662,11 @@
   {
     "key": "flow.editor_title",
     "text": "Edit workflow",
+    "kind": "text"
+  },
+  {
+    "key": "flow.versions_title",
+    "text": "Versions and figures",
     "kind": "text"
   },
   {

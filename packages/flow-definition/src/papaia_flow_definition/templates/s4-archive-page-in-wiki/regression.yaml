@@ -2,106 +2,111 @@ format: flow.regression/1
 cases:
   - name: a document tagged for the wiki becomes a page that refers to it
     trigger: added
+    settings: {wiki_tag: 7, archive_url: "https://docs.example.com"}
     event:
       id: "88:added"
-      data:
-        document_id: 88
-        title: "Offer 2026-114 [[Example]] </nowiki>"
-        added: "2026-11-20"
-        owner: anna
-        correspondent: "Example GmbH"
-        document_type: Offer
-        tags: [wiki]
-        link: "https://docs.example.com/documents/88/"
+      data: {document_id: 88}
     results:
+      read:
+        output:
+          structured:
+            id: 88
+            title: "Offer 2026-114 [[Example]] </nowiki>"
+            added: "2026-11-20"
+            correspondent: 3
+            document_type: 2
+            tags: [7, 12]
       page: {output: {title: "Archive 88"}}
     expect:
-      steps: [page]
+      steps: [read, page]
       outcome: succeeded
       config:
+        read:
+          input: {id: 88}
         page:
           input:
             title: "Archive 88"
             source: >-
               Document 88 in the archive:
-              <nowiki>Offer 2026-114 [[Example]] &lt;/nowiki&gt;</nowiki>, type
-              <nowiki>Offer</nowiki>, added <nowiki>2026-11-20</nowiki>.
+              <nowiki>Offer 2026-114 [[Example]] &lt;/nowiki&gt;</nowiki>, added
+              <nowiki>2026-11-20</nowiki>.
               [https://docs.example.com/documents/88/ Open in the archive]
             comment: "Archive document 88"
-  - name: a document without the tag starts no run
+  - name: a document without the tag ends skipped after the read
     trigger: added
+    settings: {wiki_tag: 7}
     event:
       id: "89:added"
-      data:
-        document_id: 89
-        title: "Invoice"
-        added: ""
-        owner: ""
-        correspondent: ""
-        document_type: ""
-        tags: [invoice]
-        link: ""
-    expect: {started: false}
+      data: {document_id: 89}
+    results:
+      read: {output: {structured: {id: 89, title: "Invoice", added: "", tags: [12]}}}
+    expect:
+      steps: [read]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: until the installation names the tag no page is written
+    trigger: added
+    event:
+      id: "93:added"
+      data: {document_id: 93}
+    results:
+      read: {output: {structured: {id: 93, title: "Memo", added: "", tags: [7]}}}
+    expect:
+      steps: [read]
+      outcome: succeeded
+      output: {outcome: skipped}
   - name: what the archive left out is left out of the page
     trigger: added
-    settings: {page_prefix: "Archiv"}
+    settings: {page_prefix: "Archiv", wiki_tag: 7}
     event:
       id: "90:added"
-      data:
-        document_id: 90
-        title: ""
-        added: ""
-        owner: ""
-        correspondent: ""
-        document_type: ""
-        tags: [wiki]
-        link: ""
+      data: {document_id: 90}
     results:
+      read: {output: {structured: {id: 90, title: "", added: "", tags: [7]}}}
       page: {output: {title: "Archiv 90"}}
     expect:
-      steps: [page]
+      steps: [read, page]
       outcome: succeeded
       config:
         page:
           input:
             title: "Archiv 90"
-            source: "Document 90 in the archive. The archive gave no link."
+            source: "Document 90 in the archive. No link: the archive address is not set."
             comment: "Archive document 90"
+  - name: a document the service identity may not read fails the run
+    trigger: added
+    settings: {wiki_tag: 7}
+    event:
+      id: "94:added"
+      data: {document_id: 94}
+    results:
+      read: {status: failed, error: {class: forbidden}}
+    expect:
+      steps: [read]
+      outcome: failed
   - name: a page whose title exists fails the run
     trigger: added
+    settings: {wiki_tag: 7}
     event:
       id: "91:added"
-      data:
-        document_id: 91
-        title: "Contract"
-        added: "2026-11-21"
-        owner: ""
-        correspondent: ""
-        document_type: ""
-        tags: [wiki, contracts]
-        link: "https://docs.example.com/documents/91/"
+      data: {document_id: 91}
     results:
+      read: {output: {structured: {id: 91, title: "Contract", added: "2026-11-21", tags: [7, 9]}}}
       page: {status: failed, error: {class: conflict}}
     expect:
-      steps: [page]
+      steps: [read, page]
       outcome: failed
-  - name: a link of another shape than the archive's is never written into the page
+  - name: an archive address of another shape is never written into the page
     trigger: added
+    settings: {wiki_tag: 7, archive_url: "https://docs.example.com [[Main Page]]"}
     event:
       id: "92:added"
-      data:
-        document_id: 92
-        title: "Memo"
-        added: ""
-        owner: ""
-        correspondent: ""
-        document_type: ""
-        tags: [wiki]
-        link: "https://docs.example.com/documents/92/ [[Main Page]]"
+      data: {document_id: 92}
     results:
+      read: {output: {structured: {id: 92, title: "Memo", added: "", tags: [7]}}}
       page: {output: {title: "Archive 92"}}
     expect:
-      steps: [page]
+      steps: [read, page]
       outcome: succeeded
       config:
         page:
@@ -109,5 +114,5 @@ cases:
             title: "Archive 92"
             source: >-
               Document 92 in the archive: <nowiki>Memo</nowiki>.
-              The archive gave no usable link.
+              No link: the archive address has another shape.
             comment: "Archive document 92"

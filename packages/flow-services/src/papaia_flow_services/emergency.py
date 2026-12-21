@@ -6,7 +6,7 @@ hours (P-12); payloads need a confirmation with a reason of its own. While
 the four-eyes setting of the platform is on (E-18, always under ``kritis``)
 a second person confirms, never the activating one; while it is off the
 activating person may confirm, and the chain flags ``selbstfreigabe``
-(ADR 0186). Each activation enters the governance chain with the
+(ADR 0205). Each activation enters the governance chain with the
 recipients of the out-of-band notice (ISB, DPO, works council); the chain is
 exported to the SIEM outside the reach of the Flow administrators (OP-73).
 
@@ -141,7 +141,7 @@ class Emergency:
         four_eyes: bool = True,
     ) -> dict[str, Any]:
         """Confirm the access to payloads (SE-27): by a second person while
-        ``four_eyes`` is on, else also by the activating person (ADR 0186)."""
+        ``four_eyes`` is on, else also by the activating person (ADR 0205)."""
         text = _reason(reason)
         if not confirmer:
             raise EmergencyError("person_required")

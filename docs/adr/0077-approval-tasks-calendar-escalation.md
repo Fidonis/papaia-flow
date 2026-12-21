@@ -16,7 +16,7 @@ superseded_by: null
 
 # ADR 0077: Approval tasks of runs, the operating calendar and escalation
 
-> Amended by ADR 0186 on 2026-12-17: the person who started a run, its
+> Amended by ADR 0205 on 2026-12-17: the person who started a run, its
 > initiator and the person it acts as decide its approval while
 > `approvals.four_eyes` is off (flagged `selbstfreigabe`); while the setting
 > is on, and always under `kritis`, they never do (`FLOW-APPROVAL-SELF`).
@@ -123,12 +123,12 @@ optional `form`. It is accepted only when all of these hold:
    the assignee; their groups come from the person directory.
 4. Neither the person nor the deputy caused the run
    (`FLOW-APPROVAL-SELF`), while the four-eyes setting `approvals.four_eyes`
-   (E-18) is on or the profile is `kritis` (ADR 0186). Excluded are the
+   (E-18) is on or the profile is `kritis` (ADR 0205). Excluded are the
    person who started it, its initiator and, for a run that acts as a
    person, that person (D-06). No role lifts it (FL-16, KE-24): it holds
    for `flow-admin`, and a deputy inherits it from the person they stand in
    for. While the setting is off, such a person decides and the vote is
-   flagged `selbstfreigabe` (amended by ADR 0186).
+   flagged `selbstfreigabe` (amended by ADR 0205).
 5. The parameter hash equals the task's (`FLOW-APPROVAL-STALE`, T-26).
 6. The outcome is one of the step's outcomes.
 7. The form is valid against the step's form schema.
@@ -233,7 +233,7 @@ the signed token decide. `persons.roles` NULL means "not recorded", never
 roles from the directory, never with their own. Check identities hold no
 role. While four eyes are on, the starter of a run never decides it, with
 any role, flow-admin included (FL-16), and the task list does not offer it
-to them; while off, the starter decides it like any assignee (ADR 0186).
+to them; while off, the starter decides it like any assignee (ADR 0205).
 
 **One check everywhere.** The task list, the read of a task, a decision and
 the notice of a new task use the same match. A person outside all three

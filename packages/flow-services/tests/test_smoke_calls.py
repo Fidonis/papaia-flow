@@ -10,7 +10,7 @@ the same files; its tests compare them). Here, against PostgreSQL:
   webhook starts a run that waits for the approval; while four eyes are on
   A may not decide that approval of A's own run (``FLOW-APPROVAL-SELF``) and
   B decides it, while off A's vote decides it flagged ``selbstfreigabe``
-  (ADR 0186); the run ends ``succeeded``;
+  (ADR 0205); the run ends ``succeeded``;
 * a second submission of the same definition is not needed again;
 * A approving A's own submission is refused (the data owner slot of the
   level H version, whatever the four-eyes setting says), B rejects it;
@@ -122,7 +122,7 @@ def test_the_example_runs_webhook_step_approval_by_the_second_person_completion(
 ) -> None:
     """The releases are decided stand-alone (four eyes off); the approval of
     the run with four eyes ``on``: A is refused and B decides, or off: A's
-    own vote decides it, flagged ``selbstfreigabe`` (ADR 0186)."""
+    own vote decides it, flagged ``selbstfreigabe`` (ADR 0205)."""
 
     async def body() -> None:
         async with api_rig(dsn, DELEGATED) as r:
@@ -193,7 +193,7 @@ def test_a_check_person_never_approves_its_own_submission(
     code: str,
 ) -> None:
     """Off (stand-alone, no platform catalog) the check person is no data
-    owner of the check folder; on it is the own work (ADR 0186)."""
+    owner of the check folder; on it is the own work (ADR 0205)."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:

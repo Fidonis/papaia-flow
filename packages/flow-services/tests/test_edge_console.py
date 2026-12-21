@@ -95,7 +95,7 @@ CONSOLE_PATHS = [
     "/auth/session",
     "/assets/index-3f9a.js",
     "/assets/index-3f9a.css",
-    "/_kit/0.1.0/kit.css",
+    "/_kit/0.4.1/kit.css",
     "/_kit/signed-out",
 ]
 

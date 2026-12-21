@@ -7,7 +7,7 @@ the slot in the same transaction, writes the decision, the evidence row
 (SE-57) and the governance entry (SE-60) and moves the state.
 
 Who decides follows the four-eyes setting of the platform (E-18, ADR 0151,
-ADR 0186): while it is off an author may fill a slot of the own version and
+ADR 0205): while it is off an author may fill a slot of the own version and
 one person may fill several slots; the designation of each slot is checked
 either way, and the chain flags such a decision ``selbstfreigabe: true``.
 """
@@ -15,7 +15,7 @@ either way, and the chain flags such a decision ``selbstfreigabe: true``.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,6 +25,7 @@ from papaia_flow_access.model import CHECK_FOLDER, definition_folder, within
 from papaia_flow_definition.compliance import Codetermination, route
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import ValidatorSettings, validate_text
+from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.approval import (
     Decision,
     Version,
@@ -38,13 +39,14 @@ from papaia_flow_release.approval import (
 )
 from papaia_flow_release.environment import Environment
 from papaia_flow_release.explain import explain
+from papaia_flow_release.lock import pinned_env
 from papaia_flow_release.registry import Registry
 from papaia_flow_release.risk import Assessment, classify
-from papaia_flow_services import governance, service_accounts, workflows
+from papaia_flow_services import evaluation_gate, governance, service_accounts, workflows
 from papaia_flow_services.access_store import AccessStore
 from papaia_flow_services.api_store import Deployments
 from papaia_flow_services.four_eyes import Setting
-from papaia_flow_services.llm_control import LlmControl
+from papaia_flow_services.llm_control import LlmControl, verdicts
 from papaia_flow_services.service_accounts import ServiceAccountRights
 
 _COLUMNS = (
@@ -81,7 +83,7 @@ REFUSALS = {
 
 def review_needs(release: dict[str, Any], *, four_eyes: bool) -> list[str]:
     """Why a decision on ``release`` by one of its authors needs a second
-    person (empty: it does not): the four-eyes setting only (ADR 0186)."""
+    person (empty: it does not): the four-eyes setting only (ADR 0205)."""
     del release  # the version no longer adds a reason of its own
     return second_person(four_eyes=four_eyes)
 
@@ -187,7 +189,7 @@ class Releases:
         out = _release(row)
         authors = authors_of(out)
         # A decision by an author, or by a person who decided another slot
-        # too, is a self-approval ("selbst geprüft", E-18, ADR 0186).
+        # too, is a self-approval ("selbst geprüft", E-18, ADR 0205).
         decisions = await self.decisions(release_id)
         persons = [d["person"] for d in decisions]
         out["decisions"] = [
@@ -500,7 +502,7 @@ class Releases:
         four eyes are on the deputy must not be an author nor have decided in
         another slot, and the holder must not have decided as someone's
         deputy (ADR 0058); while they are off such a decision is flagged
-        ``selbstfreigabe`` (ADR 0186).
+        ``selbstfreigabe`` (ADR 0205).
         ``reason`` is kept with the decision and shown to the author
         (FLO-07-A5); the chain records only that one was given."""
         if decision not in {"approve", "reject"}:
@@ -895,6 +897,7 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
     submitter: str,
     use_rights: frozenset[str] = frozenset(),
     codetermination: Codetermination | None = None,
+    planner: Interpreter | None = None,
 ) -> Prepared:
     """Plan ``text`` and derive risk level (SE-13), author ceiling (SE-14),
     change class against the active deployment (SE-56), the authors in the
@@ -931,6 +934,9 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
             report.behaviour_digest, active.get("lock") or {}, tuple(active["capabilities"])
         )
         diff = workflows.diff(active["definition"], text, registry, environment)
+        if environment.evaluation_gate:
+            known = await verdicts(deployments.pool, meta["name"])
+            await _evaluated(planner, active, text, lock, known)
     authors = set(await deployments.draft_authors(meta["name"]))
     if submitter:
         authors.add(submitter)
@@ -963,6 +969,26 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         "untrusted_origin": untrusted,
     }
     return Prepared(planned, release, assessment, release["change_class"])
+
+
+async def _evaluated(
+    planner: Interpreter | None,
+    active: dict[str, Any],
+    text: str,
+    lock: dict[str, Any],
+    known: Mapping[str, bool],
+) -> None:
+    """ADR 0191: no case of the evaluation got worse than on the active version."""
+    if planner is None:
+        raise ReleaseError("FLOW-REL-EVALUATION-WORSE", "no planner to replay the cases")
+    worse = await evaluation_gate.worse(
+        planner,
+        (str(active["definition"]), pinned_env(active.get("lock")) or {}),
+        (text, pinned_env(lock) or {}),
+        known,
+    )
+    if worse:
+        raise ReleaseError("FLOW-REL-EVALUATION-WORSE", ", ".join(worse[:10]))
 
 
 def gate(text: str, policy: Codetermination) -> None:

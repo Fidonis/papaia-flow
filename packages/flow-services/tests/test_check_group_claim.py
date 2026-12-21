@@ -14,7 +14,7 @@ name ``/flow-check`` either. Now:
   answered with a silent empty list;
 * with the group in the token, the run of the smoke example appears in B's
   tasks, B decides it and the run ends ``succeeded``; A, its author, may not
-  decide it while four eyes are on (``FLOW-APPROVAL-SELF``; ADR 0186);
+  decide it while four eyes are on (``FLOW-APPROVAL-SELF``; ADR 0205);
 * a check account sees no task of another group its token names: the check
   group is its only assignee group.
 
@@ -129,7 +129,7 @@ async def b_decides(
 ) -> None:
     """B finds the task, A may not decide it, B approves, the run succeeds.
     The approval is decided with four eyes on; off, A could decide the own
-    run (ADR 0186, ``test_approvals.py``)."""
+    run (ADR 0205, ``test_approvals.py``)."""
     control = r.api.control
     assert isinstance(control, LocalControl)  # noqa: S101 - the rig builds it
     control.releases.four_eyes = Setting(catalog=lambda: True)

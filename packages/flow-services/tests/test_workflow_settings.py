@@ -222,7 +222,7 @@ def test_the_proposer_approves_settings_only_with_four_eyes_off(
     dsn: str,  # noqa: F811
     mode: str,
 ) -> None:
-    """ADR 0186: the settings of a workflow follow the four-eyes setting."""
+    """ADR 0205: the settings of a workflow follow the four-eyes setting."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:

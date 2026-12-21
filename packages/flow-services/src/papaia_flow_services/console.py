@@ -114,7 +114,12 @@ from papaia_kit.catalog import Catalog, ServicesReader
 from papaia_kit.correlation import CORRELATION_HEADER
 from papaia_kit.ui.edge import csp_style_source, fill_edge_page
 from papaia_kit.ui.messages import no_access_texts
-from papaia_kit.ui.prefs import appearance_change, language_change, language_from_accept
+from papaia_kit.ui.prefs import (
+    appearance_change,
+    language_change,
+    language_from_accept,
+    sidebar_set_cookie,
+)
 from starlette.applications import Starlette
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection, Request
@@ -229,7 +234,6 @@ _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _DOMAIN = re.compile(rf"(?=.{{1,253}}$){_LABEL}(?:\.{_LABEL})*")
 INSTALLATION_MAX = 60
 DEFAULT_INSTALLATION = "papaia"
-SIDEBAR_MAX_AGE_S = 365 * 24 * 3600
 NAME_MAX = 200
 FORM_MAX_BYTES = 16 * 1024
 HTTP_TIMEOUT_S = 10.0
@@ -251,7 +255,10 @@ TRIAL_TTL_S = 300
 TRIAL_LIMIT = 256
 TRIAL_MAX_BYTES = 512 * 1024
 TRIAL_DEFINITION_MAX = 256 * 1024
-TRIAL_FIELDS = frozenset({"workflow", "definition", *trial.FIELDS})
+TRIAL_FIELDS = frozenset({"workflow", "definition", "page", *trial.FIELDS})
+# The page of the console a test run comes back to: the test page, or the
+# editor, which shows the result on its canvas. Never sent to the API.
+TRIAL_PAGES = {"test": "test", "editor": "edit"}
 # The answer of the identity provider (RFC 6749 4.1.2, RFC 9207 ``iss``).
 TRIAL_CALLBACK_FIELDS = frozenset(
     {"state", "code", "error", "error_description", "error_uri", "iss", "session_state"}
@@ -591,6 +598,7 @@ class _Trial:
     correlation_id: str
     lang: str
     started: float
+    page: str = "test"
 
 
 @dataclass(frozen=True)
@@ -956,6 +964,9 @@ class Console:
                 "user": session.user,
                 "roles": list(session.roles),
                 "csrf": session.csrf,
+                # Whom to ask for what only the administration sets up, as a
+                # locked template (#66 study); null when none is configured.
+                "contact": self.config.contact or None,
             },
             headers={"cache-control": "no-store"},
         )
@@ -1321,15 +1332,14 @@ class Console:
         if set_cookie:
             answer.headers.append("set-cookie", set_cookie)
         if name == "sidebar":
-            answer.set_cookie(
-                console_shell.SIDEBAR_COOKIE,
-                value,
-                max_age=SIDEBAR_MAX_AGE_S,
-                path="/",
-                secure=True,
-                httponly=True,
-                samesite="lax",
-            )
+            # The sidebar keeps its state across the modules of the platform: the
+            # cookie goes to the domain of pk_ui, and a host-only one of an
+            # earlier release goes first, so it cannot shadow it (kit 0.4).
+            domain = None if self.prefs is None else self.prefs.domain
+            if domain is not None:
+                gone = f"{console_shell.SIDEBAR_COOKIE}=; Path=/; Max-Age=0"
+                answer.headers.append("set-cookie", gone)
+            answer.headers.append("set-cookie", sidebar_set_cookie(value, domain=domain))
         # The line names no value; prefs records the field name (ADR 0148, ADR 0178).
         log.info("console frame setting changed: %s", name)
         return answer
@@ -1662,7 +1672,7 @@ class Console:
             key = request.headers.get("idempotency-key", "")
             if not 0 < len(key) <= KEY_MAX or not key.isprintable():
                 raise RefusalError("FLOW-API-IDEMPOTENCY-KEY-REQUIRED", "Idempotency-Key")
-            workflow, body = _trial_body(request.headers, await request.body())
+            workflow, body, page = _trial_body(request.headers, await request.body())
             if self._control is None or self._api is None:
                 raise RefusalError("FLOW-API-CONTROL-UNAVAILABLE", "no flow-control")
             self._forget_stale_trials()
@@ -1686,6 +1696,7 @@ class Console:
             correlation_id=platform_audit.correlation_of(request.headers),
             lang=lang,
             started=self.clock(),
+            page=page,
         )
         params = {
             "response_type": "code",
@@ -1753,7 +1764,7 @@ class Console:
         )
         log.info("console test run answered %d (%s)", status, pending.workflow)
         return RedirectResponse(
-            f"/workflows/{pending.workflow}/test?trial={rid}",
+            f"/workflows/{pending.workflow}/{TRIAL_PAGES[pending.page]}?trial={rid}",
             status_code=303,
             headers={"cache-control": "no-store"},
         )
@@ -1943,10 +1954,11 @@ def _trial_refused(code: str, detail: str, lang: str) -> tuple[int, Any]:
     return error.status, problem(error, lang)
 
 
-def _trial_body(headers: Headers, raw: bytes) -> tuple[str, dict[str, Any]]:
+def _trial_body(headers: Headers, raw: bytes) -> tuple[str, dict[str, Any], str]:
     """The checked test run of the page: the workflow of the page, at most a
-    definition of the editor, and input, approval choice and samples as the
-    test-run route checks them (:func:`trial.request`)."""
+    definition of the editor, input, approval choice and samples as the
+    test-run route checks them (:func:`trial.request`), and the page the
+    result goes back to."""
     invalid = "FLOW-API-INVALID-REQUEST"
     kind = headers.get("content-type", "").split(";")[0].strip().lower()
     if kind != "application/json" or len(raw) > TRIAL_MAX_BYTES:
@@ -1972,7 +1984,10 @@ def _trial_body(headers: Headers, raw: bytes) -> tuple[str, dict[str, Any]]:
         if not isinstance(definition, str) or not 0 < len(definition) <= TRIAL_DEFINITION_MAX:
             raise RefusalError(invalid, "definition")
         checked["definition"] = definition
-    return workflow, checked
+    page = body.get("page", "test")
+    if page not in TRIAL_PAGES:
+        raise RefusalError(invalid, "page")
+    return workflow, checked, page
 
 
 def _refused(code: str, detail: str, pending: _Decision) -> tuple[int, Any]:

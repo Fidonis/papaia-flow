@@ -96,3 +96,12 @@ export function formatDuration(lang: Language, seconds: number | null): string {
   }
   return parts.join(" ");
 }
+
+/**
+ * A point in time as every page shows it: the date with two-digit day and
+ * month and the time to the minute ("01.06.2026, 11:00"); `seconds` adds
+ * them where a technician compares the steps of a run.
+ */
+export function formatWhen(lang: Language, iso: string, seconds = false): string {
+  return new Date(iso).toLocaleString(lang, { dateStyle: "medium", timeStyle: seconds ? "medium" : "short" });
+}

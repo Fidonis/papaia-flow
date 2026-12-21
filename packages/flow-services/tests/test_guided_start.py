@@ -26,7 +26,10 @@ ROUTES = {
     "models": [{"alias": "local-small", "location": "local", "max_class": "professional_secret"}],
 }
 ENV = Environment("dev", values={"default_model": "local-small"}, model_routes=policy_from(ROUTES))
-ARCHIVE = link.manifest_of("paperless", "2.1.0", PAPERLESS)
+# The archive under the link name the platform gives it: catalog entry
+# `paperless.documents` (papaia-addons paperless) is the link
+# `paperless-documents`, its types are `paperless_documents/...`.
+ARCHIVE = link.manifest_of("paperless-documents", "2.1.0", PAPERLESS)
 # Every block a template may use: the shipped providers and the archive link.
 FULL = workflows.registry_of([files.MANIFEST, schedule.MANIFEST, standins.MANIFEST, ARCHIVE])
 START = {"name": "first-flow", "folder": "demo", "title": "Erster Ablauf"}
@@ -40,7 +43,13 @@ def planned(text: str, env: Environment = ENV) -> dict[str, Any]:
 
 
 def _accepted(manifest: dict[str, Any]) -> dict[str, Any]:
-    return {"name": manifest["metadata"]["name"], "state": "accepted", "manifest": manifest}
+    # With an endpoint: the bridge of a link is deployed (actions are offered).
+    return {
+        "name": manifest["metadata"]["name"],
+        "state": "accepted",
+        "manifest": manifest,
+        "endpoint": "https://bridge:8443",
+    }
 
 
 # -- gallery (FLO-11-A3) ----------------------------------------------------------------
@@ -275,8 +284,8 @@ LINKED = block_catalogue.entries(
     [_accepted(ARCHIVE), _accepted(schedule.MANIFEST), _accepted(files.MANIFEST)],
     [
         {
-            "provider": "paperless",
-            "addon": "paperless",
+            "provider": ARCHIVE["metadata"]["name"],
+            "addon": "paperless-documents",
             "state": "active",
             "approved_declaration": PAPERLESS,
             "held": (),
@@ -285,7 +294,7 @@ LINKED = block_catalogue.entries(
 )
 ADDED: dict[str, Any] = {
     "trigger": "event",
-    "event": {"type": "paperless/document_added@1"},
+    "event": {"type": "paperless_documents/document_added@1"},
     "approver": {"kind": "none"},
     "result": {"kind": "group", "subject": "office"},
 }
@@ -294,7 +303,7 @@ ADDED: dict[str, Any] = {
 def test_the_guided_way_offers_the_event_triggers_of_the_integrations() -> None:
     offered = guided_start.event_triggers(LINKED)
     # Link triggers only: schedule and file triggers are not "something new in <integration>".
-    assert set(offered) == {"paperless/document_added@1"}
+    assert set(offered) == {"paperless_documents/document_added@1"}
     locked = [{**e, "locked": {"reason": {"de": "x", "en": "x"}}} for e in LINKED]
     assert guided_start.event_triggers(locked) == {}
 
@@ -303,7 +312,7 @@ def test_an_event_of_an_integration_ends_in_a_valid_draft_under_a_service_accoun
     text = guided_start.guided(ADDED, START | ACCOUNT, LINKED)
     planned(text)
     spec = load(text).data["spec"]
-    assert spec["triggers"] == [{"id": "start", "type": "paperless/document_added@1"}]
+    assert spec["triggers"] == [{"id": "start", "type": "paperless_documents/document_added@1"}]
     assert spec["run_as"] == {"mode": "service", "identity": "svc-flow-demo"}
     with pytest.raises(StartError) as caught:
         guided_start.guided(ADDED, START, LINKED)
@@ -311,7 +320,7 @@ def test_an_event_of_an_integration_ends_in_a_valid_draft_under_a_service_accoun
 
 
 def test_the_required_settings_of_an_event_are_closed_and_typed() -> None:
-    entry = guided_start.event_triggers(LINKED)["paperless/document_added@1"]
+    entry = guided_start.event_triggers(LINKED)["paperless_documents/document_added@1"]
     schema = {
         "type": "object",
         "required": ["tag"],
@@ -329,18 +338,18 @@ def test_the_required_settings_of_an_event_are_closed_and_typed() -> None:
     (trigger,) = load(text).data["spec"]["triggers"]
     assert trigger["config"] == {"tag": "Rechnung", "limit": 2}
     refused: list[Any] = [
-        {"type": "paperless/document_added@1"},
-        {"type": "paperless/document_added@1", "config": {"tag": "x", "other": 1}},
-        {"type": "paperless/document_added@1", "config": {"tag": "x" * 21}},
-        {"type": "paperless/document_added@1", "config": {"tag": "${env.x}"}},
-        {"type": "paperless/document_added@1", "config": {"tag": "x", "limit": 9}},
-        {"type": "paperless/document_added@1", "config": {"tag": "x", "limit": 1.5}},
-        {"type": "paperless/document_added@1", "config": {"tag": "x", "kind": "memo"}},
-        {"type": "paperless/document_added@1", "config": {"tag": "x", "only_new": "yes"}},
-        {"type": "paperless/document_added@1", "config": {"tag": "x", "filter": {}}},
+        {"type": "paperless_documents/document_added@1"},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "x", "other": 1}},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "x" * 21}},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "${env.x}"}},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "x", "limit": 9}},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "x", "limit": 1.5}},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "x", "kind": "memo"}},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "x", "only_new": "yes"}},
+        {"type": "paperless_documents/document_added@1", "config": {"tag": "x", "filter": {}}},
         {"type": "schedule/cron@1"},
-        {"type": "paperless/document_added@1", "extra": True},
-        "paperless/document_added@1",
+        {"type": "paperless_documents/document_added@1", "extra": True},
+        "paperless_documents/document_added@1",
     ]
     for event in refused:
         with pytest.raises(StartError) as caught:

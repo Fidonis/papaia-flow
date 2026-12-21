@@ -185,6 +185,33 @@ def test_internal_connection_needs_only_the_admin(dsn: str) -> None:  # noqa: F8
     run(body())
 
 
+def test_a_receiving_connection_needs_no_hosts(dsn: str) -> None:  # noqa: F811
+    """ADR 0201: a webhook connection verifies calls that come in; it needs
+    no target host and opens no way out without one. A connection that
+    dials still names its hosts."""
+
+    async def body() -> None:
+        async with api_rig(dsn, shipped=("webhook", "sql")) as r:
+            hook = {
+                "contract": "webhook@1",
+                "provider": "webhook",
+                "effect": "read",
+                "data_class": "internal",
+            }
+            without = await r.http.post(
+                PREFIX + "/connections",
+                json={**CRM, "hosts": []},
+                headers=_h("flow-admin", sub="adm1"),
+            )
+            assert without.json()["code"] == "FLOW-API-INVALID-REQUEST", without.text
+            await _approved_crm(r, **hook, hosts=[])
+            store = ConnectionStore(r.env.pool)
+            assert (await store.in_force())["crm"].provider_name() == "webhook"
+            assert "webhook" not in await store.egress_targets()
+
+    run(body())
+
+
 def test_right_of_use_decides_usage_and_the_author_ceiling(dsn: str) -> None:  # noqa: F811
     """SE-14, SE-24, T-02: without a right of use the author may not use the
     connection; a release declaring it is raised to level H."""
@@ -211,6 +238,12 @@ def test_right_of_use_decides_usage_and_the_author_ceiling(dsn: str) -> None:  #
                 "scope": ["crm.customers"],
                 "data_class": "internal",
             }
+            unknown = await r.http.post(
+                f"{PREFIX}/connections/no-such/use-rights",
+                json={"kind": "person", "subject": "P-aut"},
+                headers=_h("flow-admin", sub="adm1"),
+            )
+            assert (unknown.status_code, unknown.json()["code"]) == (404, "FLOW-API-NOT-FOUND")
             by_author = await r.http.post(
                 f"{PREFIX}/connections/crm/use-rights",
                 json={"kind": "person", "subject": "P-aut"},
@@ -380,7 +413,7 @@ def test_the_creator_decides_the_admin_slot_only_with_four_eyes_off(
     dsn: str,  # noqa: F811
     mode: str,
 ) -> None:
-    """ADR 0186: the connection version follows the four-eyes setting."""
+    """ADR 0205: the connection version follows the four-eyes setting."""
 
     async def body() -> None:
         async with api_rig(dsn, shipped=("sql",)) as r:

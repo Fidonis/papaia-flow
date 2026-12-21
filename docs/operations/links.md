@@ -144,7 +144,7 @@ declaration does not have or a function already released is refused.
 ## Four eyes
 
 Who releases follows the four-eyes setting of the platform (ADR 0141,
-ADR 0186, E-18): `approvals.four_eyes` in `platform/services.json`, always on under
+ADR 0205, E-18): `approvals.four_eyes` in `platform/services.json`, always on under
 `kritis`, off by default elsewhere; Flow keeps no setting of its own. A
 catalog that is configured but not valid yet counts as on.
 
@@ -200,7 +200,7 @@ docker compose --profile flow-links up -d flow-link-in
 flow link secret archive --from-file signing.b64
 ```
 
-In the stack the core provisions the secret (ADR 0185, core 1.13.0): an
+In the stack the core provisions the secret (ADR 0204, core 1.13.0): an
 add-on that declares `events.send` gets the address
 `http://flow-link-in:8446/links/<link>/events` and a secret, and papaia-ctl
 writes every secret of Flow into `FLOW_EVENT_SECRETS` of Flow's bundle,

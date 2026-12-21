@@ -1,11 +1,11 @@
 """The four-eyes setting of the platform as Flow follows it (E-18; ADR 0151,
-ADR 0186).
+ADR 0205).
 
 One installation setting ``approvals.four_eyes`` in the platform catalog
 decides for every approval of Flow whether it needs a second person; it is
 always on under the security profile ``kritis``. Flow keeps no setting of its
 own (OPS-18-A3) and no approval that needs two persons whatever the setting
-says (ADR 0186). Without a platform catalog (stand-alone) the default ``off``
+says (ADR 0205). Without a platform catalog (stand-alone) the default ``off``
 of the setting holds.
 
 :func:`person_rule` is the one decision about the person: while the setting
@@ -18,7 +18,7 @@ flow-control reads the catalog and decides with what it read
 (:class:`Setting`). It records the value in force in ``flow_api.four_eyes``
 (:func:`record`). flow-api reads the record (:func:`in_force`, on while
 nothing is recorded) for its task lists and for the one approval it decides
-itself, the confirmation of a break-glass activation (ADR 0186).
+itself, the confirmation of a break-glass activation (ADR 0205).
 """
 
 from __future__ import annotations

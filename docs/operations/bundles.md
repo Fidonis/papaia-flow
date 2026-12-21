@@ -3,7 +3,7 @@
 A bundle carries one workflow with everything it calls, signed by the
 installation that exported it (ADR 0114). The receiving installation checks
 the signature against the publishers approved there (by a second person
-while four eyes are on, ADR 0186).
+while four eyes are on, ADR 0205).
 
 ## Keys
 

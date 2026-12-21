@@ -16,7 +16,7 @@ superseded_by: null
 
 # ADR 0120: The assistant module as a notification channel inside the installation - an internal target by approval
 
-> Amended by ADR 0186 on 2026-12-16: the person who names the internal
+> Amended by ADR 0205 on 2026-12-16: the person who names the internal
 > target of a channel is a second person while `approvals.four_eyes` is on;
 > while it is off the proposer may name and approve it.
 
@@ -132,6 +132,10 @@ with an outside `base_url`; it is used when the channel has no internal
 target. flow-control never opens the connection.
 
 ### 5. Deployment
+
+> Amended by ADR 0199: in the add-on `provider-http` is always on and has a
+> leg of flow-egress for its connections outside; the channel below keeps its
+> own way through `flow-notice-out`.
 
 flow-egress is not on the way: it is a `CONNECT` proxy for `https` to hosts
 outside, and putting it on the shared network of the platform would give
@@ -294,7 +298,6 @@ script and uses one line of context (see Consequences).
   the name of the upstream itself (for a certificate of that name), the
   relay resolves a name that is also its own alias, as `flow-idp-link`
   does; not checked on a running stack.
-- No scrape job for `provider-http` of the add-on (as for `provider-link`).
 - The assistant module's proposal 0008 is answered by this record and the
   changed contract document; the answer was not sent to that repository.
 - An address in `FLOW_HTTP_INTERNAL_TARGETS` that no channel uses is not

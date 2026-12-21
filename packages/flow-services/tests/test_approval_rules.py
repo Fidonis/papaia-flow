@@ -1,5 +1,5 @@
 """Who may decide an approval task of a run (FLO-30, FL-16, E-18, RE-58;
-ADR 0186).
+ADR 0205).
 
 Pure rules without a database: the persons who caused a run, and the check
 of one decider while four eyes are on (the default) and off. The database path is covered in
@@ -114,13 +114,13 @@ def test_somebody_outside_the_assignees_is_refused() -> None:
 @pytest.mark.parametrize("roles", [("flow-admin",), ("flow-admin", "flow-reviewer"), ()])
 def test_no_role_lifts_the_exclusion(roles: tuple[str, ...]) -> None:
     """While four eyes are on no role opens the own run's approval, also not
-    that of an administrator (E-18, ADR 0186)."""
+    that of an administrator (E-18, ADR 0205)."""
     groups = [GROUP, *roles]
     code = _code(person="P-anna", deputy="", groups=groups, excluded=frozenset({"P-anna"}))
     assert code == "FLOW-APPROVAL-SELF"
 
 
-# -- four eyes off (ADR 0186) ------------------------------------------------------
+# -- four eyes off (ADR 0205) ------------------------------------------------------
 
 ANNA = frozenset({"P-anna"})
 

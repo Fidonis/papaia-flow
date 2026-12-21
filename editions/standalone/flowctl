@@ -19,6 +19,7 @@
 #   ./flowctl restore ARCHIVE [--identity=FILE] [--project NAME]
 #   ./flowctl upgrade --version=X [--yes] [--identity=FILE]
 #   ./flowctl edge-reload
+#   ./flowctl hooks --host NAME | --off
 #   ./flowctl uninstall [--purge] [--project NAME]
 #   ./flowctl version
 #
@@ -62,6 +63,8 @@ readonly TLS_DIR="$CONFIG_DIR/tls"
 # CA file of an external issuer.
 readonly TRUST_DIR="$CONFIG_DIR/trust"
 readonly REDIRECT="$CONFIG_DIR/edge/redirect.conf"
+# The server of the webhook receiver at the edge (flowctl hooks, ADR 0200).
+readonly HOOKS_CONF="$CONFIG_DIR/edge/hooks.conf"
 # The three check accounts of the smoke test with an external issuer: lines
 # user:password-file (flowctl check-accounts, mode 0600). A submits, B
 # reviews, C is the data owner of the check folder.
@@ -88,7 +91,7 @@ readonly GATEWAY_CA_TARGET=/run/flow/model-gateway-ca.pem
 readonly DATA_CLASSES="public internal partner_contact personal employee confidential special professional_secret"
 # Every service that runs for the life of the installation (smoke test); the
 # bundled identity provider runs only when the installation uses it.
-SERVICES="flow-db flow-control flow-api flow-ingress flow-worker flow-poller provider-files provider-schedule flow-egress flow-edge"
+SERVICES="flow-db flow-control flow-api flow-ingress flow-worker flow-poller provider-files provider-schedule provider-mail provider-docs provider-http provider-soap provider-sql provider-webhook flow-egress flow-edge"
 readonly SERVICES
 readonly BUNDLED_SERVICES="flow-idp"
 readonly SECRET_NAMES="FLOW_DB_PASSWORD FLOW_API_DB_PASSWORD FLOW_INGRESS_DB_PASSWORD FLOW_IDP_DB_PASSWORD FLOW_IDP_ADMIN_PASSWORD FLOW_ADMIN_INITIAL_PASSWORD"
@@ -132,8 +135,8 @@ say() { text "$@"; }
 complain() { text "$@" >&2; }
 usage_error() { # german english
     complain "$@"
-    complain "Aufruf: ./flowctl install --host NAME [--port 443] [--http-port N] [--idp=bundled|external --issuer URL] [--admin NAME] | smoke | check-accounts [--file DATEI] | persons add|set|remove|list ... | model-gateway --url URL --key-file DATEI --models LISTE [--ca DATEI] [--profile local-test] | model-gateway --remove | edge-reload | keyring status|rewrap --actor NAME --reason TEXT | backup [--recipient age1...] [--unencrypted] [--output DIR] | restore ARCHIV [--identity=DATEI] | upgrade --version=X [--yes] [--identity=DATEI] | uninstall [--purge] | version" \
-        "usage: ./flowctl install --host NAME [--port 443] [--http-port N] [--idp=bundled|external --issuer URL] [--admin NAME] | smoke | check-accounts [--file FILE] | persons add|set|remove|list ... | model-gateway --url URL --key-file FILE --models LIST [--ca FILE] [--profile local-test] | model-gateway --remove | edge-reload | keyring status|rewrap --actor NAME --reason TEXT | backup [--recipient age1...] [--unencrypted] [--output DIR] | restore ARCHIVE [--identity=FILE] | upgrade --version=X [--yes] [--identity=FILE] | uninstall [--purge] | version"
+    complain "Aufruf: ./flowctl install --host NAME [--port 443] [--http-port N] [--idp=bundled|external --issuer URL] [--admin NAME] | smoke | check-accounts [--file DATEI] | persons add|set|remove|list ... | model-gateway --url URL --key-file DATEI --models LISTE [--ca DATEI] [--profile local-test] | model-gateway --remove | edge-reload | hooks --host NAME|--off | keyring status|rewrap --actor NAME --reason TEXT | backup [--recipient age1...] [--unencrypted] [--output DIR] | restore ARCHIV [--identity=DATEI] | upgrade --version=X [--yes] [--identity=DATEI] | uninstall [--purge] | version" \
+        "usage: ./flowctl install --host NAME [--port 443] [--http-port N] [--idp=bundled|external --issuer URL] [--admin NAME] | smoke | check-accounts [--file FILE] | persons add|set|remove|list ... | model-gateway --url URL --key-file FILE --models LIST [--ca FILE] [--profile local-test] | model-gateway --remove | edge-reload | hooks --host NAME|--off | keyring status|rewrap --actor NAME --reason TEXT | backup [--recipient age1...] [--unencrypted] [--output DIR] | restore ARCHIVE [--identity=FILE] | upgrade --version=X [--yes] [--identity=FILE] | uninstall [--purge] | version"
     exit "$EX_USAGE"
 }
 refuse() { # german english
@@ -553,6 +556,43 @@ write_edge_files() { # host port
     # shellcheck disable=SC2016 # a variable of the edge, not of this shell
     printf 'return 301 %s$request_uri;\n' "$(public_url "$1" "$2")" >"$REDIRECT.new"
     mv "$REDIRECT.new" "$REDIRECT"
+    write_hooks_conf "$(setting FLOW_HOOK_HOST "$INSTALL_ENV")"
+}
+
+# The server block of the webhook receiver (ADR 0200): under its host name
+# only /hooks/ reaches provider-webhook, everything else answers 404.
+# Without a host name the file is removed and the edge serves no webhooks.
+write_hooks_conf() { # host or empty
+    if [[ -z "$1" ]]; then
+        rm -f "$HOOKS_CONF"
+        return 0
+    fi
+    # shellcheck disable=SC2016 # variables of the edge, not of this shell
+    printf '%s\n' \
+        "# Written by flowctl hooks; changes are overwritten." \
+        "server {" \
+        "    listen 8443 ssl;" \
+        "    http2 on;" \
+        "    server_name $1;" \
+        "    ssl_certificate /run/tls/active/tls.crt;" \
+        "    ssl_certificate_key /run/tls/active/tls.key;" \
+        '    add_header Strict-Transport-Security "max-age=31536000" always;' \
+        "    # The receiver is looked up per request, so the edge starts without it." \
+        "    resolver 127.0.0.11 valid=30s ipv6=off;" \
+        "    location /hooks/ {" \
+        "        limit_req zone=flow_hooks burst=40 nodelay;" \
+        '        set $receiver http://provider-webhook:8080;' \
+        '        proxy_pass $receiver;' \
+        "        # The limit of a hook (GW-04: at most 1 MiB); the receiver checks its own." \
+        "        client_max_body_size 1m;" \
+        "        # Longer than the longest answer wait of a hook (ADR 0121)." \
+        "        proxy_read_timeout 60s;" \
+        "    }" \
+        "    location / {" \
+        "        return 404;" \
+        "    }" \
+        "}" >"$HOOKS_CONF.new"
+    mv "$HOOKS_CONF.new" "$HOOKS_CONF"
 }
 
 write_secrets() {
@@ -2731,6 +2771,64 @@ cmd_edge_reload() {
     fi
 }
 
+# --- hooks -------------------------------------------------------------------
+
+# The host name under which senders reach the webhook receiver (ADR 0200):
+# a second name of the edge certificate and a server of its own at the edge
+# that forwards only /hooks/. --off removes both.
+cmd_hooks() {
+    local host="" off=0 public
+    while (($#)); do
+        case "$1" in
+            --host=*) host="${1#*=}" && shift ;;
+            --host)
+                (($# >= 2)) || usage_error "Wert für --host fehlt." "Value for --host is missing."
+                host="$2" && shift 2
+                ;;
+            --off) off=1 && shift ;;
+            *) usage_error "Unbekannte Angabe: $1" "Unknown argument: $1" ;;
+        esac
+    done
+    if { [[ -n "$host" ]] && ((off)); } || { [[ -z "$host" ]] && ((!off)); }; then
+        usage_error "Genau eines von --host NAME oder --off angeben." "Give exactly one of --host NAME or --off."
+    fi
+    require_installed
+    public="$(setting FLOW_PUBLIC_HOST "$INSTALL_ENV")"
+    if [[ -n "$host" ]]; then
+        valid_host "$host" ||
+            usage_error "Ungültiger Name für --host (DNS-Name, höchstens 253 Zeichen)." \
+                "Invalid name for --host (DNS name, at most 253 characters)."
+        [[ "$host" != "$public" ]] ||
+            usage_error "Der Name für Webhooks muss sich vom Namen der Installation ($public) unterscheiden." \
+                "The name for webhooks must differ from the name of the installation ($public)."
+    fi
+    take_lock
+    start_log hooks
+    if grep -q '^FLOW_HOOK_HOST=' "$INSTALL_ENV"; then
+        set_line "$INSTALL_ENV" FLOW_HOOK_HOST "$host"
+    else
+        printf 'FLOW_HOOK_HOST=%s\n' "$host" >>"$INSTALL_ENV"
+    fi
+    write_edge_files "$public" "$(setting FLOW_HTTPS_PORT "$INSTALL_ENV")"
+    # flow-pki-init issues the edge certificate with the new names; the edge
+    # reads certificate and server only at its start.
+    if ! logged compose up -d --wait --remove-orphans ||
+        ! logged compose restart flow-edge ||
+        ! logged compose up -d --wait flow-edge; then
+        record hooks failed "${host:-off}"
+        complain "Die Lieferung ließ sich nicht neu starten. Protokoll: ${LOG#"$HERE"/}" \
+            "The delivery did not restart. Log: ${LOG#"$HERE"/}"
+        exit "$EX_FAILED"
+    fi
+    record hooks "done" "${host:-off}"
+    if [[ -z "$host" ]]; then
+        say "Der TLS-Rand nimmt keine Webhooks mehr an." "The TLS edge no longer takes webhooks."
+        return 0
+    fi
+    say "Webhooks erreichen Flow unter https://$host/hooks/<Adresse>. Der Name braucht einen DNS-Eintrag auf diese Maschine; ein Zertifikat des Betreibers (config/tls) muss ihn ebenfalls enthalten." \
+        "Webhooks reach Flow at https://$host/hooks/<path>. The name needs a DNS record for this machine; a certificate of the operator (config/tls) must contain it as well."
+}
+
 # --- uninstall ---------------------------------------------------------------
 
 cmd_uninstall() {
@@ -2885,6 +2983,7 @@ case "$command" in
     restore) cmd_restore "$@" ;;
     upgrade) cmd_upgrade "$@" ;;
     edge-reload) cmd_edge_reload "$@" ;;
+    hooks) cmd_hooks "$@" ;;
     keyring) cmd_keyring "$@" ;;
     uninstall) cmd_uninstall "$@" ;;
     version) cat "$HERE/VERSION" ;;

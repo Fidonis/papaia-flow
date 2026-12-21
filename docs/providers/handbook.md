@@ -27,7 +27,7 @@ registers the provider from its **manifest**: name, version, actions,
 triggers and JSON schemas. A flow-admin registers it, and it is approved
 before it becomes active (SE-96): by a second person while the four-eyes
 setting of the platform is on, otherwise also by the registering person
-(ADR 0186).
+(ADR 0205).
 
 ## 2. Start from the template
 
@@ -322,7 +322,7 @@ new signing key (mode 0600) and prints the public key.
 5. **Register.** A flow-admin runs
    `flow provider register integration/flow/providers/meter.yaml --endpoint https://...:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`.
    It is approved with `flow provider approve` (by a second person while four
-   eyes are on, ADR 0186). Registration by file only ever creates
+   eyes are on, ADR 0205). Registration by file only ever creates
    `proposed` (OP-108).
 6. **New image, same capabilities.** Sign the new image as in step 2. A
    flow-admin then runs

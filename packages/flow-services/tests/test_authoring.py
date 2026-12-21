@@ -481,3 +481,39 @@ def test_the_ceiling_leaves_room_for_every_shipped_template() -> None:
         evaluator.close()
     assert len(used) >= 20  # noqa: PLR2004 - the shipped templates
     assert max(used.values()) < authoring.MAX_EVALUATIONS / 10, used
+
+
+def test_the_evaluation_of_a_version_reads_its_pinned_values(dsn: str) -> None:  # noqa: F811
+    """ADR 0191: a version is evaluated with the env.* values of its lock
+    file, as its runs read them; the values themselves stay out of the answer
+    unless a check names them."""
+
+    async def body() -> None:
+        environment = Environment("dev", values={"region": REGION})
+        async with api_rig(dsn, environment) as r:
+            pinned = ENV_FLOW.replace(", not ${env.other}", "").replace(
+                "spec:\n",
+                "spec:\n  ui:\n    evaluations:\n"
+                "      - name: region\n"
+                "        input: {}\n"
+                "        results: {tell: {output: {delivered: true}}}\n"
+                "        checks:\n"
+                "          - {kind: exact, target: steps.tell, value: {delivered: true}}\n",
+                1,
+            )
+            await r.apply(pinned)
+            versions = await r.http.get(
+                "/api/v1/workflows/region/versions", headers=auth("flow-admin", sub="adm")
+            )
+            assert versions.status_code == 200, versions.text
+            first = versions.json()["versions"][0]["version"]
+            answer = await r.http.get(
+                f"/api/v1/workflows/region/versions/{first}/evaluation",
+                headers=auth("flow-admin", sub="adm"),
+            )
+            assert answer.status_code == 200, answer.text
+            # Without the pinned value the notify text could not be rendered
+            # and the case would fail with an expression error.
+            assert answer.json()["passed"] == 1, answer.text
+
+    run(body())

@@ -4,7 +4,7 @@ The core's proxy forwards every path of the Flow host to the listener of
 ``FLOW_API_EDGE_PORT``. Only the API, the MCP surfaces, security.txt and
 ``/healthz`` pass; readiness, metrics and every other path end there with
 404, as the proxy fragment of earlier bundles did. The same listener is the
-catalog address of ``flow.use`` and ``flow.me`` (ADR 0184).
+catalog address of ``flow.use`` and ``flow.me`` (ADR 0203).
 """
 
 from __future__ import annotations
@@ -89,13 +89,13 @@ def test_every_other_path_ends_at_the_edge(path: str) -> None:
     ],
 )
 def test_the_routes_of_the_personal_area_pass(path: str) -> None:
-    # flow.me names this listener (ADR 0184): the area calls these routes here.
+    # flow.me names this listener (ADR 0203): the area calls these routes here.
     assert edge.served(path)
     assert _get(path).text == f"inner {path}"
 
 
 def test_healthz_passes_for_the_doctor_of_the_core() -> None:
-    # Every catalog address answers /healthz in the kit form (ADR 0184); the
+    # Every catalog address answers /healthz in the kit form (ADR 0203); the
     # inner application gives the body, the edge only lets it through.
     assert edge.served("/healthz")
     assert edge.served("/healthz", console=True)

@@ -15,7 +15,7 @@ superseded_by: null
 
 # ADR 0058: Delegation and hand-over of caller runs
 
-> Amended by ADR 0186 on 2026-12-16: a deputy who authored the version or
+> Amended by ADR 0205 on 2026-12-16: a deputy who authored the version or
 > decided another slot is refused only while `approvals.four_eyes` is on.
 
 ## Context

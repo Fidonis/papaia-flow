@@ -68,7 +68,7 @@ class World:
     # The run id as the API answers it: an integer (FLOW-095).
     run_id: Any = 101
     task_run_id: Any = 101
-    # The four-eyes setting of the installation (ADR 0186).
+    # The four-eyes setting of the installation (ADR 0205).
     four_eyes: bool = True
 
 
@@ -303,7 +303,7 @@ def test_an_open_release_of_a_crashed_smoke_is_carried_on() -> None:
 
 
 def test_four_eyes_off_lets_a_decide_the_own_run_and_b_is_not_asked() -> None:
-    """ADR 0186: while four eyes are off A's vote on A's own run decides it,
+    """ADR 0205: while four eyes are off A's vote on A's own run decides it,
     flagged; the checkpoint self-approval names the flag."""
     world = World(four_eyes=False)
     results = _results(world)

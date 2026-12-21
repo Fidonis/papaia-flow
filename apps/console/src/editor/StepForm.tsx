@@ -13,6 +13,15 @@ import { validationMessage } from "../i18n/validation";
 import { preview, takesValues, type Field, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
+import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
+import { ExpertFields, expertProblems, expertValue, type ExpertDraft, type ExpertValue } from "./ExpertFields";
+import { shown as shownValue, type Evaluated } from "./livePreview";
+
+/** From this length on a text field has several lines. */
+const LONG_TEXT = 4000;
+
+/** How long the live preview waits after the last key before it asks. */
+const PREVIEW_PAUSE_MS = 400;
 
 const TITLE_MAX = 200;
 const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
@@ -41,8 +50,26 @@ export interface StepFormProps {
   readonly connection?: { readonly options: readonly string[]; readonly value: string } | null;
   /** The apps of the block "Studio-App" the person may use (FLO-37-A6); asked only when the block has the field. */
   readonly studioApps?: () => Promise<StudioApps>;
-  readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string) => void;
+  /** Values offered for a text field by its name, e.g. the workflows a subflow may run; others may still be typed. */
+  readonly suggestions?: Readonly<Record<string, readonly { readonly value: string; readonly label: string }[]>> | undefined;
+  /** The block is a branch: its cases are set with the branch form. */
+  readonly branch?: BranchDraft | undefined;
+  /** The settings every step has (condition, time limit, errors, attempts); absent for a trigger. */
+  readonly expert?: ExpertDraft | undefined;
+  /** Evaluates a text that takes values over the sample context of the draft (#63). */
+  readonly evaluate?: ((template: string) => Promise<Evaluated | null>) | undefined;
+  /** The test data the author keeps for the step (#63); absent for a trigger. */
+  readonly testData?: { readonly value: unknown } | undefined;
+  readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string, extras?: StepExtras) => void;
   readonly onCancel: () => void;
+}
+
+/** What the form sets besides the block's own fields. */
+export interface StepExtras {
+  readonly branch?: BranchValue;
+  readonly expert?: ExpertValue;
+  /** The kept test data of the step; value undefined removes it. */
+  readonly testData?: { readonly value: unknown };
 }
 
 type Draft = Record<string, string | boolean>;
@@ -125,6 +152,8 @@ function shown(field: Field, stored: unknown): boolean {
       return typeof stored === "string" && DURATION.test(stored);
     case "studio_app":
       return studioApp(stored) !== null;
+    case "json":
+      return true;
   }
 }
 
@@ -166,6 +195,9 @@ function initial(fields: readonly Field[], values: Readonly<Record<string, unkno
         break;
       case "studio_app":
         out[key] = studioApp(value) ?? "";
+        break;
+      case "json":
+        out[key] = value === undefined ? "" : JSON.stringify(value, null, 2);
         break;
       case "duration": {
         const [, amount = "", unit = "h"] = typeof value === "string" ? (DURATION.exec(value) ?? []) : [];
@@ -222,8 +254,19 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
       return parsePairs(raw) === null ? text(lang, "editor.pairsInvalid") : null;
     case "duration":
       return DURATION.test(`${raw.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`) ? null : text(lang, "editor.durationInvalid");
+    case "json":
+      return parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
     default:
       return null;
+  }
+}
+
+/** A value written as JSON; undefined when it is not JSON. */
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
   }
 }
 
@@ -253,6 +296,8 @@ function valueOf(field: Field, draft: Draft, stored: unknown): Value {
       return typed.trim() === "" ? "" : `${typed.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`;
     case "studio_app":
       return typed === "" ? "" : { app_ref: typed };
+    case "json":
+      return typed.trim() === "" ? "" : ((parseJson(typed) ?? "") as Value);
     default:
       return typed;
   }
@@ -390,7 +435,13 @@ export function StepForm(props: StepFormProps): ReactElement {
   const [title, setTitle] = useState(props.title);
   const [values, setValues] = useState(() => initial(fields, props.values));
   const [checked, setChecked] = useState(false);
+  const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
+  const [expert, setExpert] = useState<ExpertDraft | undefined>(props.expert);
   const [picking, setPicking] = useState<string | null>(null);
+  const [testData, setTestData] = useState(() =>
+    props.testData === undefined || props.testData.value === undefined ? "" : JSON.stringify(props.testData.value, null, 2),
+  );
+  const testDataWrong = props.testData !== undefined && testData.trim() !== "" && parseJson(testData) === undefined;
   const [schedule, setSchedule] = useState<ScheduleAnswers | null>(() =>
     props.schedule ? (fromConfig(props.values) ?? (props.values.cron === undefined ? { repeat: "weekdays", time: "08:00", timezone: defaultZone() } : null)) : null,
   );
@@ -447,7 +498,9 @@ export function StepForm(props: StepFormProps): ReactElement {
   const apply = (event: FormEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (fields.some((f) => local(f) !== null) || scheduleError() !== null) {
+    const cases = branch === undefined ? undefined : branchValue(branch);
+    const expertWrong = expert !== undefined && Object.keys(expertProblems(expert)).length > 0;
+    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong || testDataWrong) {
       return;
     }
     const out: Record<string, Value> = {};
@@ -464,7 +517,16 @@ export function StepForm(props: StepFormProps): ReactElement {
     if (props.schedule && schedule !== null) {
       Object.assign(out, toConfig(schedule));
     }
-    props.onApply(title.trim(), out, connection);
+    const keptData = props.testData === undefined ? undefined : { value: testData.trim() === "" ? undefined : parseJson(testData) };
+    if (cases === undefined && expert === undefined && keptData === undefined) {
+      props.onApply(title.trim(), out, connection);
+    } else {
+      props.onApply(title.trim(), out, connection, {
+        ...(cases === undefined ? {} : { branch: cases }),
+        ...(expert === undefined ? {} : { expert: expertValue(expert) }),
+        ...(keptData === undefined ? {} : { testData: keptData }),
+      });
+    }
   };
 
   const pick = (field: Field, source: Source) => {
@@ -521,6 +583,10 @@ export function StepForm(props: StepFormProps): ReactElement {
       );
     } else if (field.kind === "reference" || picked) {
       control = <input {...common} type="text" readOnly value={typed === "" ? "" : (source?.label ?? typed)} placeholder={text(lang, "editor.picker.empty")} />;
+    } else if (field.kind === "json") {
+      control = (
+        <textarea {...common} className="flow-editor-json" rows={6} maxLength={20000} spellCheck={false} value={typed} onChange={(e) => set(field.name, e.target.value)} />
+      );
     } else if (field.kind === "pairs") {
       control = <textarea {...common} rows={4} maxLength={4000} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
     } else if (field.kind === "principals") {
@@ -595,16 +661,34 @@ export function StepForm(props: StepFormProps): ReactElement {
           </select>
         </>
       );
+    } else if (field.kind === "text" && (field.maxLength ?? 0) >= LONG_TEXT) {
+      // A text meant to be long (the instruction of a model, a message) gets
+      // lines of its own; Enter starts a new one.
+      control = <textarea {...common} className="flow-editor-long" rows={6} maxLength={field.maxLength} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
     } else {
+      const offered = field.kind === "text" ? props.suggestions?.[field.name] : undefined;
       control = (
-        <input
-          {...common}
-          type="text"
-          inputMode={field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined}
-          maxLength={field.maxLength ?? 2000}
-          value={typed}
-          onChange={(e) => set(field.name, e.target.value)}
-        />
+        <>
+          <input
+            {...common}
+            type="text"
+            inputMode={field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined}
+            maxLength={field.maxLength ?? 2000}
+            value={typed}
+            list={offered === undefined ? undefined : `${fieldId}-offered`}
+            autoComplete={offered === undefined ? undefined : "off"}
+            onChange={(e) => set(field.name, e.target.value)}
+          />
+          {offered !== undefined && (
+            <datalist id={`${fieldId}-offered`}>
+              {offered.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </datalist>
+          )}
+        </>
       );
     }
     return (
@@ -615,7 +699,8 @@ export function StepForm(props: StepFormProps): ReactElement {
         {withPicker && (
           <button
             type="button"
-            className={classes.btn}
+            className={`${classes.btn} flow-editor-pick`}
+            data-pk-variant="ghost"
             aria-expanded={picking === field.name}
             onClick={() => setPicking(picking === field.name ? null : field.name)}
           >
@@ -632,11 +717,14 @@ export function StepForm(props: StepFormProps): ReactElement {
         )}
         {kept(field) && <p id={`${fieldId}-kept`}>{text(lang, "editor.keptValue")}</p>}
         {field.help !== "" && <p id={`${fieldId}-help`}>{field.help}</p>}
-        {shownPreview && (
-          <p id={`${fieldId}-preview`} className="flow-editor-preview">
-            {text(lang, "editor.preview", { value: preview(typed, sources) })}
-          </p>
-        )}
+        {shownPreview &&
+          (props.evaluate === undefined ? (
+            <p id={`${fieldId}-preview`} className="flow-editor-preview">
+              {text(lang, "editor.preview", { value: preview(typed, sources) })}
+            </p>
+          ) : (
+            <LivePreview id={`${fieldId}-preview`} lang={lang} template={typed} evaluate={props.evaluate} fallback={preview(typed, sources)} />
+          ))}
         {error !== null && (
           <p id={`${fieldId}-error`} className={classes.fieldError}>
             {error}
@@ -679,23 +767,94 @@ export function StepForm(props: StepFormProps): ReactElement {
           onChange={setSchedule}
         />
       )}
-      {fields.length === 0 && !props.schedule && <p>{text(lang, "editor.noSettings")}</p>}
+      {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
+      {required.length === 0 && !props.schedule && branch === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
       {required.map(render)}
-      {optional.length > 0 && (
-        <details className="flow-editor-advanced" open={advancedFocus || undefined}>
-          <summary>{text(lang, "editor.advanced")}</summary>
+      {expert !== undefined ? (
+        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} open={advancedFocus} onChange={setExpert}>
           {optional.map(render)}
-        </details>
+          {props.testData !== undefined && (
+            <div className={classes.field}>
+              <label htmlFor={`${id}-test-data`}>{text(lang, "testData.label")}</label>
+              <textarea
+                id={`${id}-test-data`}
+                className="flow-editor-json"
+                rows={5}
+                maxLength={20000}
+                spellCheck={false}
+                aria-describedby={`${id}-test-data-help`}
+                aria-invalid={checked && testDataWrong ? true : undefined}
+                value={testData}
+                onChange={(e) => setTestData(e.target.value)}
+              />
+              <p id={`${id}-test-data-help`}>{text(lang, "testData.help")}</p>
+              {checked && testDataWrong && <p className={classes.fieldError}>{text(lang, "editor.jsonInvalid")}</p>}
+            </div>
+          )}
+        </ExpertFields>
+      ) : (
+        optional.length > 0 && (
+          <details className="flow-editor-advanced" open={advancedFocus || undefined}>
+            <summary>{text(lang, "editor.advanced")}</summary>
+            {optional.map(render)}
+          </details>
+        )
       )}
-      <div className={classes.formActions}>
+      <div className={`${classes.formActions} flow-editor-side-actions`}>
         <button type="submit" className={classes.btn} data-pk-variant="primary">
           {text(lang, "editor.apply")}
         </button>
-        <button type="button" className={classes.btn} onClick={props.onCancel}>
+        <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={props.onCancel}>
           {text(lang, "editor.cancel")}
         </button>
       </div>
     </form>
+  );
+}
+
+/** The value a text yields over the sample context, asked after a short pause. */
+function LivePreview(props: {
+  readonly id: string;
+  readonly lang: Language;
+  readonly template: string;
+  readonly evaluate: (template: string) => Promise<Evaluated | null>;
+  readonly fallback: string;
+}): ReactElement {
+  const { id, lang, template, evaluate, fallback } = props;
+  const [answer, setAnswer] = useState<Evaluated | null | undefined>(undefined);
+  // Asked again only when the text changes, not on every render of the form.
+  const ask = useRef(evaluate);
+  ask.current = evaluate;
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      void ask.current(template).then((found) => {
+        if (live) {
+          setAnswer(found);
+        }
+      });
+    }, PREVIEW_PAUSE_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [template]);
+  let line: string;
+  if (answer === undefined || answer === null) {
+    line = text(lang, "editor.preview", { value: fallback });
+  } else if (answer.ok) {
+    line = text(lang, "editor.previewLive", { value: shownValue(answer.value) });
+  } else {
+    line = text(lang, answer.line === null ? "editor.previewFails" : "editor.previewFailsAt", {
+      message: answer.message,
+      line: String(answer.line ?? ""),
+      column: String(answer.column ?? ""),
+    });
+  }
+  return (
+    <p id={id} className="flow-editor-preview" aria-live="polite" data-preview={answer === undefined || answer === null ? "local" : answer.ok ? "ok" : "error"}>
+      {line}
+    </p>
   );
 }
 

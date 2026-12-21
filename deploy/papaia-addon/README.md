@@ -14,20 +14,21 @@ PostgreSQL.
 | [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.1.0` | primary | `PAPAIA_FLOW_IMAGE` |
 | [PostgreSQL](https://www.postgresql.org) | `18.7-trixie` (floating) | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
 | [socat (identity provider link)](https://github.com/alpine-docker/socat) | `1.8.1.3` | sidecar | `PAPAIA_FLOW_LINK_IMAGE` |
-| [Prometheus (metrics and SLO rules of Flow)](https://github.com/prometheus/prometheus) | `v3.16.0` | sidecar | `PAPAIA_FLOW_PROMETHEUS_IMAGE` |
+| [Prometheus (metrics and SLO rules of Flow)](https://github.com/prometheus/prometheus) | `v3.17.0` | sidecar | `PAPAIA_FLOW_PROMETHEUS_IMAGE` |
 <!-- components:end -->
 
 ## Networks
 
 | Network | Members | Why |
 |---|---|---|
-| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-module-relay (alias `papaia-flow-api`), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0184) |
+| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-module-relay (alias `papaia-flow-api`), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0203) |
 | `flow-model` (internal) | flow-worker, flow-model-link (alias `litellm`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
 | `flow-audit` (internal) | flow-control, flow-audit-link (alias `papaia-audit`) | flow-control delivers the audit rows to the core's `papaia-audit` only through the link; TLS runs end to end (ADR 0132) |
 | `flow-data`, `flow-commands`, `flow-workers`, `flow-redeem` (internal) | Flow roles | database, commands, worker protocol, secret redemption |
-| `flow-p-files`, `flow-p-schedule` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`) | one provider each, flow-egress (`<base>.21.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06); flow-prometheus scrapes them there (ADR 0098) |
+| `flow-p-files`, `flow-p-schedule`, `flow-p-http`, `flow-p-soap`, `flow-p-docs`, `flow-p-sql`, `flow-p-mail` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`, `<base>.24.0/24`, `<base>.25.0/24`, `<base>.26.0/24`, `<base>.27.0/24`, `<base>.30.0/24`) | one provider each, flow-egress (`<base>.21.10`, `<base>.24.10`, `<base>.25.10`, `<base>.27.10`, `<base>.30.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06), which asks the exit of the platform for every tunnel: a target in the LAN (a database, an ERP) must be allowed there as well (ADR 0199); flow-prometheus scrapes them there (ADR 0098) |
+| `flow-notice-out` (internal) | provider-http, flow-notice-out (profile `flow-notice`) | signed events to one approved receiver inside the installation, directly and never through the proxy (ADR 0120) |
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
 | `flow-siem-out` (internal, isolated gateway, `<base>.50.0/24`) | flow-control, flow-egress (`<base>.50.10`) | the SIEM export, through the channel `siem` of flow-egress only (ADR 0098) |
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
@@ -37,7 +38,7 @@ PostgreSQL.
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16
 (default `10.231`, i.e. `10.231.0.0/16`). Every fixed subnet, fixed address
 and proxy address of the bundle derives from it: the provider networks of
-the profiles `flow-notice` (`<base>.24.0/24`) and `flow-link`
+the profile `flow-link`
 (`<base>.60.0/24`, flow-egress at `<base>.60.10`) as well. The installer asks
 for it and accepts only `10.0`-`10.255`, `172.16`-`172.31` and `192.168`;
 flow-egress gets the same base (`FLOW_EGRESS_SUBNET_BASE`) and does not start
@@ -75,7 +76,7 @@ papaia Studio apps start workflows and send signals as the signed-in person
    `GET /healthz` is answered by the relay itself in the kit form
    (`{"status": "ok"}`). The relay also joins Flow's app network under the
    same alias, where the core's own services reach it: the task list of the
-   personal area (`me-web`) and the probe of `papaia-ctl doctor` (ADR 0184).
+   personal area (`me-web`) and the probe of `papaia-ctl doctor` (ADR 0203).
    It speaks what the catalog names: plain HTTP in `standard`, also with the
    suite PKI set, and TLS under `kritis`, where it needs
    `FLOW_RELAY_CERT`/`FLOW_RELAY_KEY`.
@@ -207,13 +208,13 @@ connections without TLS, flow-control, flow-api and flow-ingress connect with
 `verify-full`. Under `kritis` the relay for other modules listens on
 `https://papaia-flow-api:8080` and flow-api's way in on `https://flow-api:8080`
 (consumers verify both with `ca-bundle.crt`); in `standard` both speak plain
-HTTP, as the platform catalog names them (ADR 0184).
+HTTP, as the platform catalog names them (ADR 0203).
 flow-db, flow-api, the relay and `flow-link-in` request a server certificate;
 flow-control and flow-ingress, which need only `ca.crt`, request a client
 certificate they never present, because the core writes a directory only for a
 server or a client certificate. The certificate of `flow-link-in` is mounted
 into flow-ingress, which serves the events of add-ons behind that relay with
-it under `kritis` (ADR 0185). The audit of the platform takes a certificate of its own
+it under `kritis` (ADR 0204). The audit of the platform takes a certificate of its own
 ingest CA only (see "Audit in the stack").
 Each service mounts only its own directory, read-only. When `generation`
 changes, flow-db reloads and the other services drain and restart. A missing
@@ -420,7 +421,7 @@ forwards with TLS to add-on interfaces (betrieb K-03). The main listener on
 8444 keeps Flow's own certificate.
 
 The same listener is the address of the catalog entries `flow.use` and
-`flow.me` (ADR 0184), and it passes `/healthz` (liveness in the kit form
+`flow.me` (ADR 0203), and it passes `/healthz` (liveness in the kit form
 `{"status": "ok"}`, no detail) for the probe of `papaia-ctl doctor`;
 `/readyz` and `/metrics` stay closed.
 
@@ -728,7 +729,7 @@ and of the Flow image.
 ## Four eyes
 
 Flow keeps no four-eyes setting of its own. Every approval of Flow follows
-`approvals.four_eyes` of the core (ADR 0186), read from the platform catalog:
+`approvals.four_eyes` of the core (ADR 0205), read from the platform catalog:
 
 - `off` (the default): the person who asked approves alone - an author the
   own version (every slot the designation allows), the registering person a
@@ -840,7 +841,7 @@ ingress).
 The personal area of the platform (`me-web`) reaches Flow over the entry
 `flow.me` of `exposes` (kind `me`): flow-api's way in on port 8080, base
 `/api/v1/me/settings`, a token for the audience `papaia-flow-me` of a person
-only (ADR 0183, ADR 0184). The entry names no scheme: the catalog gives
+only (ADR 0183, ADR 0203). The entry names no scheme: the catalog gives
 `http://flow-api:8080` in `standard` and `https://flow-api:8080` under
 `kritis`, where the way in presents the certificate of the suite PKI and
 `me-web` checks it against the platform CA. The bundle writes nothing into

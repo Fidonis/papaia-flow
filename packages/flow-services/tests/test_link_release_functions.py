@@ -231,7 +231,7 @@ def test_a_confidential_write_is_released_by_one_person_with_four_eyes_off(
     dsn: str,  # noqa: F811
     tmp_path: Path,
 ) -> None:
-    """ADR 0186: the data class keeps no second person."""
+    """ADR 0205: the data class keeps no second person."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:

@@ -324,7 +324,7 @@ def test_self_approval_is_refused_while_four_eyes_are_on(
     profile: str,
     setting: bool,
 ) -> None:
-    """FLO-30-A1/A2 with E-18 (ADR 0186): under ``kritis`` four eyes are
+    """FLO-30-A1/A2 with E-18 (ADR 0205): under ``kritis`` four eyes are
     always on, under ``standard`` they follow ``approvals.four_eyes``. While
     on, nobody who caused the run decides its approval: not as
     administrator, not through a deputy, and the task is not listed."""
@@ -374,7 +374,7 @@ def test_self_approval_is_refused_while_four_eyes_are_on(
 
 
 def test_four_eyes_off_lets_the_starter_approve_the_own_run(dsn: str) -> None:  # noqa: F811
-    """ADR 0186: while ``approvals.four_eyes`` is off the person who started
+    """ADR 0205: while ``approvals.four_eyes`` is off the person who started
     the run sees its task and decides it, in their own name or through a
     deputy; the answer, the chain entry and so the platform row carry
     ``selbstfreigabe: true``. One vote per person stays (FLO-30-A3)."""
@@ -435,7 +435,7 @@ def test_an_unreadable_setting_counts_as_on(
     reader: str,
     tmp_path: Path,
 ) -> None:
-    """Fail closed (ADR 0186): a platform catalog that was never valid, or a
+    """Fail closed (ADR 0205): a platform catalog that was never valid, or a
     setting whose reading fails, refuses the starter like four eyes on;
     flow-api, with nothing recorded, does not list the own task."""
 

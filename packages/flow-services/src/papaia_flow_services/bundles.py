@@ -189,7 +189,7 @@ class Publishers:
         self, key_id: str, *, approve: bool, actor: str, reason: str, four_eyes: bool = True
     ) -> dict[str, Any]:
         """Accept a proposed key (by the person who proposed it only while
-        ``four_eyes`` is off, flagged ``selbstfreigabe``; ADR 0186), or
+        ``four_eyes`` is off, flagged ``selbstfreigabe``; ADR 0205), or
         reject a proposed or accepted one."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(

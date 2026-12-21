@@ -20,7 +20,7 @@ releases anything is the policy of the installation (:func:`reasons`):
 Who releases is the rule of four eyes (:func:`second_person`, E-18): with
 the platform setting ``approvals.four_eyes`` on (always under ``kritis``) a
 second person releases what a first one asked for; with it off one person
-releases alone, whatever the data class of a function (ADR 0186).
+releases alone, whatever the data class of a function (ADR 0205).
 
 The policy is checked against the whole declaration every time, so what a
 changed declaration widens is never inherited from an earlier approval;
@@ -144,7 +144,7 @@ def second_person(declaration: Mapping[str, Any], *, four_eyes: bool) -> list[st
     """Why a release of ``declaration`` needs a second person (empty: one
     person may release it alone): the four-eyes setting only. The data class
     of a function no longer keeps a second person while the setting is off
-    (ADR 0186); the ceiling of the release at install still holds it back
+    (ADR 0205); the ceiling of the release at install still holds it back
     (:func:`reasons`)."""
     del declaration  # no function adds a reason of its own
     return [FOUR_EYES] if four_eyes else []

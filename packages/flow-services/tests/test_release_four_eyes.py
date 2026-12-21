@@ -1,5 +1,5 @@
 """Review of the own version under the four-eyes setting of the platform
-(FLO-07-A1/A3 after Ä-54, OPS-18 after Ä-52, E-18; ADR 0151, ADR 0186).
+(FLO-07-A1/A3 after Ä-54, OPS-18 after Ä-52, E-18; ADR 0151, ADR 0205).
 
 With the setting on (always under ``kritis``) the author never reviews the
 own version: the task is missing and the API answers 403
@@ -7,7 +7,7 @@ own version: the task is missing and the API answers 403
 ``flow-reviewer`` or ``flow-admin`` reviews it and the chain flags
 ``selbstfreigabe: true``; so are the designated slots, one person in several
 slots, and a version that writes data from the class ``confidential`` up or
-comes from an unsigned bundle (ADR 0186). Needs ``FLOW_TEST_DSN``."""
+comes from an unsigned bundle (ADR 0205). Needs ``FLOW_TEST_DSN``."""
 
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ def test_the_designated_slots_of_the_own_version_follow_the_setting(
     on: bool,
     kritis: bool,
 ) -> None:
-    """ADR 0186: an author who holds the designation decides the data owner
+    """ADR 0205: an author who holds the designation decides the data owner
     slot of the own version, and one person fills several slots, only while
     four eyes are off; on (and always under kritis) it is the own work."""
 
@@ -229,7 +229,7 @@ def test_a_confidential_write_follows_the_setting(
     on: bool,
     kritis: bool,
 ) -> None:
-    """ADR 0186: a version that writes or sends data from the class
+    """ADR 0205: a version that writes or sends data from the class
     confidential up needs a second person only while four eyes are on."""
 
     async def body() -> None:

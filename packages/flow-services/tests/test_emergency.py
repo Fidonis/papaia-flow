@@ -2,7 +2,7 @@
 
 T-35: break-glass for payloads by the administrator alone, a support view
 without a reason or in a foreign folder are refused. The activating person
-confirms the payloads only while four eyes are off (ADR 0186).
+confirms the payloads only while four eyes are off (ADR 0205).
 """
 
 from __future__ import annotations
@@ -132,7 +132,7 @@ def test_the_activating_person_confirms_only_with_four_eyes_off(
     dsn: str,  # noqa: F811
     mode: str,
 ) -> None:
-    """ADR 0186: flow-api follows what flow-control recorded."""
+    """ADR 0205: flow-api follows what flow-control recorded."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:

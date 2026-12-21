@@ -131,8 +131,8 @@ variables) and that an app under `apps/` runs its unit tests with at least
 70 % line coverage and its browser tests in CI (`make check-ci-surfaces`; no
 app exists yet, so nothing is held to that gate so far).
 
-The console carries kit 0.1.0, the kit's first release (MIT): the wheel under
-`vendor/papaia-kit/0.1.0/` (`vendor/papaia-kit/kit.lock`) for flow-api and the
+The console carries kit 0.4.1 (MIT): the wheel under
+`vendor/papaia-kit/0.4.1/` (`vendor/papaia-kit/kit.lock`) for flow-api and the
 npm package under `vendor/papaia-kit/js/` (`kit-js.lock`) for the console and
 the design check, both the kit's release build of one commit, copied
 unchanged. The check tool under `tools/kit` runs the same wheel, so Flow names

@@ -113,7 +113,7 @@ class SettingsStore:
         four_eyes: bool = True,
     ) -> dict[str, Any]:
         """Decide a proposed version. The proposer decides it only while
-        ``four_eyes`` is off, flagged ``selbstfreigabe`` (ADR 0186)."""
+        ``four_eyes`` is off, flagged ``selbstfreigabe`` (ADR 0205)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT state, proposed_by FROM flow_api.workflow_settings"
@@ -246,7 +246,7 @@ def commands(
     four_eyes: Callable[[], bool] = lambda: True,
 ) -> dict[str, Callable[[dict[str, Any]], Awaitable[Any]]]:
     """The command handlers; ``connections`` gives the connections in force,
-    ``four_eyes`` the four-eyes setting flow-control follows (ADR 0186)."""
+    ``four_eyes`` the four-eyes setting flow-control follows (ADR 0205)."""
     store = SettingsStore(pool)
 
     async def propose(args: dict[str, Any]) -> dict[str, Any]:

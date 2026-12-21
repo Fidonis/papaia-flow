@@ -31,7 +31,7 @@ its name, refers outside itself, ...) keeps nothing in use either: while the
 catalog declares the link so, no action approved before gets a call.
 
 Who releases a proposal follows the rule of four eyes (E-18, ADR 0141,
-ADR 0186): with the platform setting on (always under ``kritis``) the first
+ADR 0205): with the platform setting on (always under ``kritis``) the first
 person asks (``link.release_requested``) and a second, other person
 releases; with it off one person releases alone, whatever the data class of
 a function, and the chain flags ``selbstfreigabe``. The same holds for the
@@ -599,7 +599,7 @@ class Links:
     # The four-eyes setting of the platform (ADR 0141); None: no platform
     # catalog, the default off. Always on under kritis.
     four_eyes: Callable[[], bool] | None = None
-    # Signing secrets the platform core provisions, by link (ADR 0185); they
+    # Signing secrets the platform core provisions, by link (ADR 0204); they
     # replace the stored ones of those links.
     provisioned: Callable[[], Mapping[str, event_secrets.Provisioned]] = dict
     clock: Callable[[], float] = time.time
@@ -896,7 +896,7 @@ class Links:
     ) -> dict[str, Any]:
         """Approve or reject the proposal of ``addon``, or resume a link a
         person suspended. The proposer and the suspending person decide only
-        while four eyes are off (ADR 0186).
+        while four eyes are off (ADR 0205).
         ``digest`` is the digest of the declaration the person read
         (``decision_digest`` of the link); it is compared under the row
         lock, so a file that changed in between is not decided unread.
@@ -1256,7 +1256,7 @@ class Links:
     async def signing_secrets(self, addon: str) -> tuple[bytes, ...]:
         """The signing secret of ``addon`` and the one before it. A secret the
         platform core provisions for the link replaces the stored one; its
-        predecessor counts until the rotation window ends (ADR 0185)."""
+        predecessor counts until the rotation window ends (ADR 0204)."""
         provisioned = self.provisioned().get(addon)
         if provisioned is not None:
             return provisioned.secrets(self.clock())

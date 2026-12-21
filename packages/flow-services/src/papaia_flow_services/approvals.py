@@ -47,7 +47,7 @@ task list shows the task as escalated with its original due time
 (FLO-09-A4).
 
 Self-approval follows the four-eyes setting ``approvals.four_eyes`` of the
-platform (FL-16, FLO-30, KE-24, E-18; ADR 0186), as every approval of Flow
+platform (FL-16, FLO-30, KE-24, E-18; ADR 0205), as every approval of Flow
 does. While it is on, and always under the security profile ``kritis``, the
 person who started the run, its initiator and the person it acts as never
 decide its approvals, neither as administrator nor through a deputy, and a
@@ -95,7 +95,7 @@ log = logging.getLogger(__name__)
 ACTOR = "flow-control/approvals"
 REJECT_NAMES = ("reject", "rejected")
 # The refusal of a decision on the approval of an own run while four eyes
-# are on (FL-16, ADR 0186).
+# are on (FL-16, ADR 0205).
 SELF = "FLOW-APPROVAL-SELF"
 DEFAULT_ZONE = "Europe/Berlin"
 # The comment of a vote (FLO-09-A1): bounded plain text, line breaks and tabs kept.
@@ -184,7 +184,7 @@ def excluded(started_by: str, identity: Mapping[str, Any] | None) -> frozenset[s
     """Persons who caused a run: the person who started it, the initiator
     and, for a person run, the subject (D-06). While four eyes are on they
     never decide its approvals; while off, their decision is a
-    self-approval (ADR 0186). A service account is nobody to exclude; a run started
+    self-approval (ADR 0205). A service account is nobody to exclude; a run started
     before runs carried an identity is known by its starter only."""
     persons = {started_by}
     if isinstance(identity, Mapping):
@@ -213,7 +213,7 @@ def judge_decider(  # noqa: PLR0913 - the facts of one decider
     :func:`excluded` gives for the run. Both the holder of the slot and the
     acting deputy follow :func:`person_rule` with the persons who caused the
     run: refused while ``four_eyes`` is on (FL-16, E-18), a self-approval
-    while it is off (ADR 0186). No role changes this."""
+    while it is off (ADR 0205). No role changes this."""
     kind = assigned_as(task, person=person, groups=groups, roles=roles)
     if kind is None:
         raise ApprovalError("FLOW-APPROVAL-NOT-ASSIGNED", f"task {task['id']}")
@@ -260,7 +260,7 @@ async def directory_in_use(con: asyncpg.Connection | asyncpg.Pool) -> bool:
 # or the last segment of a name without a slash), holding a role of the task,
 # or with roles not recorded (NULL, SCIM: the token decides) where the task
 # names a role; the starter counts only while four eyes are off ($2; FL-16,
-# ADR 0186). A task of the check group
+# ADR 0205). A task of the check group
 # is reached by the check identities through their token, never through the
 # directory (ADR 0176), and so is never unreachable.
 _NOBODY = (
@@ -349,7 +349,7 @@ class Approvals:
     default: Calendar = field(default_factory=lambda: Calendar.default(DEFAULT_ZONE))
     # Outbox of notifications (ADR 0113); None: tasks are only listed.
     notifications: Notifications | None = None
-    # The four-eyes setting flow-control follows (E-18, ADR 0186); on until
+    # The four-eyes setting flow-control follows (E-18, ADR 0205); on until
     # flow-control wires the one of the platform.
     four_eyes: Callable[[], bool] = _always_on
     calendars: Calendars = field(init=False)
@@ -704,7 +704,7 @@ class Approvals:
         acts), ``deputy`` the acting person, ``groups`` and ``roles`` those of
         the assignee, ``comment`` the optional text of the vote. A person who
         caused the run votes only while four eyes are off, and the answer
-        then carries ``selbstfreigabe: true`` (ADR 0186)."""
+        then carries ``selbstfreigabe: true`` (ADR 0205)."""
         if not person:
             raise ApprovalError("FLOW-RELEASE-PERSON-REQUIRED", "a decision needs a person")
         note = comment_of(comment)
@@ -863,7 +863,7 @@ class Approvals:
         with ``escalated``: a fired stage added the person (FLO-09-A4). While
         ``four_eyes`` is on a run the person started is never theirs to
         decide (FL-16), so its task is not offered, whatever role or group
-        names them; while off it is (ADR 0186)."""
+        names them; while off it is (ADR 0205)."""
         rows = await self.pool.fetch(
             "SELECT t.* FROM flow_api.approval_tasks t WHERE t.state = 'open'"
             " AND (NOT $2 OR t.started_by IS DISTINCT FROM $1)"

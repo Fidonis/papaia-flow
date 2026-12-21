@@ -282,7 +282,7 @@ def test_the_proposer_approves_a_lookup_table_only_with_four_eyes_off(
     dsn: str,  # noqa: F811
     mode: str,
 ) -> None:
-    """ADR 0186: the lookup table follows the four-eyes setting."""
+    """ADR 0205: the lookup table follows the four-eyes setting."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:

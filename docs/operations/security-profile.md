@@ -27,7 +27,7 @@ names every finding at once:
 | `FLOW_DSN` | `sslmode=disable`, `allow` or `prefer` |
 | `FLOW_CONSOLE_URL`, `FLOW_PUBLIC_URL` | set and not `https` (addresses persons receive in a message) |
 | `FLOW_LINK_BRIDGES`, `FLOW_LINK_SERVERS` | an address that is not `https` |
-| `FLOW_LINK_APPROVE_AT_INSTALL` | on: under `kritis` no installation releases a link; four eyes are always on there, a second person releases (ADR 0122, ADR 0141, ADR 0186) |
+| `FLOW_LINK_APPROVE_AT_INSTALL` | on: under `kritis` no installation releases a link; four eyes are always on there, a second person releases (ADR 0122, ADR 0141, ADR 0205) |
 | `FLOW_NOTIFY_MAIL_MAX_CLASS` | above `internal`: the text of such a message leaves by mail as a pointer only |
 | `FLOW_NOTIFY_WEBHOOK_MAX_CLASS` | above `internal`: the title of such a message leaves by webhook as the name of the workflow only |
 | `FLOW_HTTP_INTERNAL_TARGETS` | an internal target of a notification channel that is not `https`, or one without the CA of the platform in `FLOW_HTTP_INTERNAL_CA` (ADR 0120); flow-control also refuses to take an `http` target as a proposal |
@@ -40,6 +40,17 @@ The model gateway is reached over TLS with these settings (ADR 0111):
 |---|---|
 | `FLOW_LLM_GATEWAY_CA_FILE` | CA bundle the gateway's certificate is checked against (for example the platform's local CA); default: system trust store |
 | `FLOW_LLM_GATEWAY_CLIENT_CERT`, `FLOW_LLM_GATEWAY_CLIENT_KEY` | client certificate and key for a gateway that asks for mutual TLS; both or neither |
+
+A model with tools (`llm.tools@1`, ADR 0192) calls a tool that writes,
+sends or deletes only after a person approved that call.
+`FLOW_MODEL_TOOLS_WRITE` set to `off` on flow-control and flow-api lets it
+read only: the release check refuses such a tool
+(`FLOW-REL-MODEL-TOOL-WRITES`). Unset or `on` keeps the approval as the gate.
+
+`FLOW_EVALUATION_GATE` set to `on` on flow-control and flow-api refuses a
+release in which an evaluation case of the workflow fails that passed on
+the active version (`FLOW-REL-EVALUATION-WORSE`, ADR 0191). Unset or `off`
+shows the comparison on the versions page only.
 
 Under `kritis` the worker speaks TLS 1.3 only to the gateway. A TLS setting
 for an `http` gateway, a certificate without its key or an unreadable file
@@ -55,7 +66,7 @@ The defaults of the add-on pass `kritis` unchanged
 
 ## Four eyes
 
-Flow keeps no four-eyes setting of its own (E-18, ADR 0151, ADR 0186).
+Flow keeps no four-eyes setting of its own (E-18, ADR 0151, ADR 0205).
 flow-control reads `approvals.four_eyes` from the platform catalog
 (`FLOW_PLATFORM_CATALOG`) and records the value in force for flow-api. The
 setting is the one switch for every approval of Flow: no approval needs two
@@ -89,7 +100,7 @@ reasons are checked as before. An unsigned bundle and a release that names
 a service account still need a release before the first activation.
 
 Run approvals (`approval@1`) follow the setting like every other approval
-(ADR 0077, ADR 0186): while it is off the starter finds the task in the
+(ADR 0077, ADR 0205): while it is off the starter finds the task in the
 task list and is told about it; while it is on the task is not offered to
 the starter. A setting that cannot be read counts as on. Delegations keep
 their rule: a person never stands in for themselves.

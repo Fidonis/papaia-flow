@@ -15,7 +15,7 @@ superseded_by: null
 
 # ADR 0060: Break-glass in Flow and the support view
 
-> Amended by ADR 0186 on 2026-12-16: payloads need a confirmation; while
+> Amended by ADR 0205 on 2026-12-16: payloads need a confirmation; while
 > `approvals.four_eyes` is on (always under `kritis`) it comes from a second
 > person, while it is off the activating person may give it, flagged
 > `selbstfreigabe`.

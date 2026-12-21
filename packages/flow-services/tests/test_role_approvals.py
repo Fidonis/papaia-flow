@@ -293,7 +293,7 @@ def test_the_notice_of_a_role_task_goes_to_the_persons_of_the_role(dsn: str) -> 
 
 
 def test_four_eyes_off_asks_the_starter_and_counts_them_for_the_reach(dsn: str) -> None:  # noqa: F811
-    """ADR 0186: while four eyes are off the starter may decide the own run,
+    """ADR 0205: while four eyes are off the starter may decide the own run,
     so the starter is told about the task, sees it and keeps it reachable;
     switched on, the starter no longer counts and the task is marked."""
 

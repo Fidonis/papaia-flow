@@ -12,8 +12,16 @@ size and depth limits) and returned as plain JSON. A SOAP fault becomes an
 AR-57 error: ``Client``/``Sender`` is ``invalid_input``, anything else
 ``permanent``; the fault code and text go into the message.
 
-One action, ``call`` (``send``, ``at_most_once``): a SOAP operation may
-change the remote system and the protocol has no idempotency key.
+Two actions:
+
+* ``call`` (``send``, ``at_most_once``): a SOAP operation may change the
+  remote system and the protocol has no idempotency key;
+* ``lookup`` (``read``, ``safe``): only an operation the connection lists in
+  ``read_operations``. SOAP cannot enforce that an operation only reads; the
+  list is part of the connection, so the second person who approves the
+  connection confirms it (four eyes), and the provider refuses any other
+  operation with ``forbidden``. The definition names the operation as fixed
+  text (FLOW-SOAP-OPERATION-DYNAMIC), so the reviewers of a release see it.
 """
 
 from __future__ import annotations
@@ -60,6 +68,13 @@ MANIFEST: dict[str, Any] = {
                     "version": {"enum": ["1.1", "1.2"]},
                     "auth": {"enum": ["none", "bearer", "basic", "header"]},
                     "header_name": {"type": "string"},
+                    # Operations that only read, confirmed by the approval of
+                    # the connection: the only ones ``lookup`` calls.
+                    "read_operations": {
+                        "type": "array",
+                        "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,127}$"},
+                        "uniqueItems": True,
+                    },
                 },
             },
             # The credentials of ``auth`` (outbound.credentials, ADR 0053).
@@ -97,7 +112,41 @@ MANIFEST: dict[str, Any] = {
                     "permanent",
                     "unknown_outcome",
                 ],
-            }
+            },
+            {
+                "name": "lookup",
+                "version": 1,
+                "title": {
+                    "en": "Look up with a SOAP operation",
+                    "de": "Mit SOAP-Operation nachschlagen",
+                },
+                "effect": "read",
+                "retry": "safe",
+                "timeout": "60s",
+                "input_schema": {
+                    "type": "object",
+                    "required": ["operation", "namespace"],
+                    "properties": {
+                        "operation": {"type": "string"},
+                        "namespace": {"type": "string"},
+                        "soap_action": {"type": "string"},
+                        "params": {"type": "object"},
+                    },
+                },
+                "output_schema": {
+                    "type": "object",
+                    "properties": {"operation": {"type": "string"}, "result": {}},
+                },
+                "errors": [
+                    "invalid_input",
+                    "auth",
+                    "forbidden",
+                    "not_found",
+                    "rate_limited",
+                    "retryable",
+                    "permanent",
+                ],
+            },
         ],
     },
 }
@@ -211,11 +260,27 @@ def _result(status: int, raw: bytes) -> Any:
     return safe_xml.to_value(children[0]) if children else None
 
 
+def _read_operation(data: Any, connection: dict[str, Any]) -> None:
+    """``forbidden`` unless the connection lists the operation as reading."""
+    listed = (connection.get("config") or {}).get("read_operations") or []
+    operation = data.get("operation") if isinstance(data, dict) else None
+    if not isinstance(listed, list) or operation not in listed:
+        raise ActionFailure(
+            "forbidden", "lookup calls only an operation the connection lists in read_operations"
+        )
+
+
 class SoapProvider:
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.transport = transport
 
-    async def call(self, data: Any, call: dict[str, Any]) -> dict[str, Any]:
+    async def lookup(self, data: Any, call: dict[str, Any]) -> dict[str, Any]:
+        _read_operation(data, call.get("connection") or {})
+        return await self.call(data, call, reading=True)
+
+    async def call(
+        self, data: Any, call: dict[str, Any], *, reading: bool = False
+    ) -> dict[str, Any]:
         url, headers, request, auth = _request(data, call.get("connection") or {})
         async with outbound.client(timeout_s=60.0, transport=self.transport) as http:
             try:
@@ -227,7 +292,9 @@ class SoapProvider:
             except httpx.ConnectError as exc:
                 raise ActionFailure("retryable", "connection failed") from exc
             except httpx.HTTPError as exc:
-                raise ActionFailure("unknown_outcome", type(exc).__name__) from exc
+                # A reading operation may be repeated; a call may have acted.
+                error = "retryable" if reading else "unknown_outcome"
+                raise ActionFailure(error, type(exc).__name__) from exc
             try:
                 raw = await outbound.read_limited(response)
             finally:
@@ -245,11 +312,16 @@ def create_app(
     async def call(data: Any, info: dict[str, Any]) -> Any:
         return await provider.call(data, info)
 
+    async def lookup(data: Any, info: dict[str, Any]) -> Any:
+        return await provider.lookup(data, info)
+
     async def check(connection: dict[str, Any]) -> None:
         outbound.check_base_url((connection.get("config") or {}).get("endpoint"))
         outbound.credentials(connection)
 
-    return provider_app(MANIFEST, actions={"call": call}, check=check, redeem=redeem)
+    return provider_app(
+        MANIFEST, actions={"call": call, "lookup": lookup}, check=check, redeem=redeem
+    )
 
 
 def main() -> None:  # pragma: no cover - process entry point

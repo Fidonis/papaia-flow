@@ -16,7 +16,7 @@ superseded_by: null
 
 # ADR 0152: Steps act as the person or a service account a second person assigns
 
-> Amended by ADR 0186 on 2026-12-16: the slot `service_account` is filled by
+> Amended by ADR 0205 on 2026-12-16: the slot `service_account` is filled by
 > a person who may assign the account; while `approvals.four_eyes` is off
 > that person may be an author of the version.
 

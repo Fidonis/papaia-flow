@@ -2,7 +2,7 @@
 with the setting on (always under ``kritis``) a second person releases what
 a first one asked for, never the same person; with it off one person
 releases alone and the chain flags ``selbstfreigabe: true``, whatever the
-data class of a function (ADR 0186). Checked against stand-in add-on directories. Needs
+data class of a function (ADR 0205). Checked against stand-in add-on directories. Needs
 ``FLOW_TEST_DSN``."""
 
 from __future__ import annotations
@@ -277,7 +277,7 @@ def test_a_confidential_write_follows_the_setting(
     tmp_path: Path,
     mode: str,
 ) -> None:
-    """ADR 0186: a write function from the class confidential up is released
+    """ADR 0205: a write function from the class confidential up is released
     by one person while four eyes are off, by two while on or under kritis."""
 
     async def body() -> None:

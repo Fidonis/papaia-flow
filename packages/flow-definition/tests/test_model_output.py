@@ -419,3 +419,20 @@ def test_a_value_from_the_output_of_a_subflow_is_model_dependent() -> None:
     assert report.model_dependent == [
         {"step": "note", "path": "/spec/steps/1", "models": ["child"]}
     ]
+
+
+def test_the_answer_of_a_model_with_tools_never_names_a_target() -> None:
+    steps = (
+        "    - id: research\n"
+        "      type: llm.tools@1\n"
+        "      model: papaia-structured\n"
+        "      prompt: Find the room.\n"
+        "      tools:\n"
+        "        - {name: rooms, type: mcp@1, effect: read, with: {server: Notes, tool: rooms}}\n"
+        "    - id: act\n"
+        "      type: mcp@1\n"
+        "      server: Notes\n"
+        '      tool: "${steps.research.output.text}"\n'
+        "      allow: [Notes/write_note]\n"
+    )
+    assert (SELECTS, "/spec/steps/2/tool") in _issues(steps)

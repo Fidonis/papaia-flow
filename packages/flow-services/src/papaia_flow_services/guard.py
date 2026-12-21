@@ -13,7 +13,7 @@ Run payloads follow SE-17: the acting person sees them, authors and
 reviewers get a redacted view (structure, types, sizes, hashes of longer
 texts), everybody else gets nothing. Rights with obligations give a payload
 only when their record exists (ADR 0060): an active, confirmed break-glass
-activation (ADR 0186), or an open support view of the run.
+activation (ADR 0205), or an open support view of the run.
 """
 
 from __future__ import annotations

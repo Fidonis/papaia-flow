@@ -20,8 +20,12 @@ export interface TrialStep {
   readonly approval: string | null;
   readonly problemClass: string | null;
   readonly problemCode: string | null;
+  /** The message of an end step that fails on purpose. */
+  readonly problemMessage?: string | null;
   /** Read live under the person on a worker (ADR 0180). */
   readonly read: boolean;
+  /** Answered by the test data the author keeps for the step (#63). */
+  readonly fixed?: boolean;
 }
 
 export interface Trial {
@@ -29,6 +33,8 @@ export interface Trial {
   readonly outcome: string;
   readonly steps: readonly TrialStep[];
   readonly notReached: readonly string[];
+  /** The step a partial test run stopped after, or null. */
+  readonly until?: string | null;
 }
 
 export interface Decision {
@@ -138,7 +144,9 @@ export function readTrial(body: Record<string, unknown>): Trial {
       approval: str(r.approval),
       problemClass: str(record(r.problem)?.class),
       problemCode: str(record(r.problem)?.code),
+      problemMessage: str(record(r.problem)?.message),
       read: r.read === true,
+      fixed: r.fixed === true,
     });
   }
   return {
@@ -146,6 +154,7 @@ export function readTrial(body: Record<string, unknown>): Trial {
     outcome: str(body.outcome) ?? "",
     steps,
     notReached: list(body.not_reached).filter((s): s is string => typeof s === "string"),
+    until: str(body.until),
   };
 }
 
@@ -154,6 +163,12 @@ export interface TrialRequest {
   readonly definition: string | null;
   readonly input: Record<string, unknown>;
   readonly approval: "approved" | "rejected";
+  /** The page the result comes back to; the test page without one. */
+  readonly page?: "test" | "editor";
+  /** Test data the author keeps, by step: the step's output instead of a call (#63). */
+  readonly samples?: Readonly<Record<string, { readonly output: unknown }>>;
+  /** The step a partial test run stops after. */
+  readonly until?: string;
 }
 
 /** The prefilled input of a test run of the stored workflow. */
@@ -198,6 +213,15 @@ export async function testRun(request: TrialRequest, csrf: string, fetcher: Fetc
   const body: Record<string, unknown> = { workflow: request.workflow, input: request.input, approval: request.approval };
   if (request.definition !== null) {
     body.definition = request.definition;
+  }
+  if (request.page !== undefined) {
+    body.page = request.page;
+  }
+  if (request.samples !== undefined && Object.keys(request.samples).length > 0) {
+    body.samples = request.samples;
+  }
+  if (request.until !== undefined && request.until !== "") {
+    body.until = request.until;
   }
   const answer = await postJson("/auth/test-run", body, csrf, undefined, fetcher);
   const address = answer.status === 200 ? signInFor(answer.body) : null;
@@ -383,6 +407,104 @@ export async function versionText(workflow: string, version: string, fetcher: Fe
   return answer.status === 200 && definition !== null ? { kind: "ok", value: definition } : refused(answer);
 }
 
+/** A step that differs between two versions (ADR 0190). */
+export interface StepChange {
+  readonly step: string;
+  readonly type: string;
+  readonly change: "added" | "removed" | "moved" | "changed";
+  readonly fields: readonly string[];
+  readonly layoutOnly: boolean;
+}
+
+const CHANGES = ["added", "removed", "moved", "changed"] as const;
+const CHANGES_MAX = 2000;
+
+/** What changed by step from version `from` to version `to`. */
+export async function versionChanges(workflow: string, from: string, to: string, fetcher: Fetch = fetch): Promise<Result<readonly StepChange[]>> {
+  if (!NAME.test(workflow) || !VERSION.test(from) || !VERSION.test(to)) {
+    return { kind: "refused", status: 404, code: "" };
+  }
+  const answer = await getJson(`${API}/workflows/${workflow}/versions/${to}/changes?from=${encodeURIComponent(from)}`, fetcher);
+  const steps = answer.body.steps;
+  if (answer.status !== 200 || !Array.isArray(steps)) {
+    return refused(answer);
+  }
+  const out: StepChange[] = [];
+  for (const item of steps.slice(0, CHANGES_MAX) as unknown[]) {
+    if (item === null || typeof item !== "object") {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const step = str(raw.step);
+    const change = (CHANGES as readonly unknown[]).includes(raw.change) ? (raw.change as StepChange["change"]) : null;
+    if (step === null || change === null) {
+      continue;
+    }
+    const fields = Array.isArray(raw.fields) ? raw.fields.filter((f): f is string => typeof f === "string") : [];
+    out.push({ step, type: str(raw.type) ?? "", change, fields, layoutOnly: raw.layout_only === true });
+  }
+  return { kind: "ok", value: out };
+}
+
+/** One evaluation case on two versions (ADR 0191). */
+export interface EvaluationRow {
+  readonly name: string;
+  readonly change: "better" | "worse" | "same" | "new";
+  readonly before: boolean | null;
+  readonly after: boolean;
+  // Checks with a model judge on either version without a verdict yet.
+  readonly pending?: number;
+}
+
+const EVALUATION_CHANGES = ["better", "worse", "same", "new"] as const;
+
+function pendingOf(value: unknown): number {
+  if (value === null || typeof value !== "object" || !Array.isArray((value as Record<string, unknown>).checks)) {
+    return 0;
+  }
+  return ((value as Record<string, unknown>).checks as unknown[]).filter((c) => c !== null && typeof c === "object" && (c as Record<string, unknown>).pending === true).length;
+}
+
+function passedOf(value: unknown): boolean | null {
+  return value !== null && typeof value === "object" && typeof (value as Record<string, unknown>).passed === "boolean" ? ((value as Record<string, unknown>).passed as boolean) : null;
+}
+
+/** The evaluation cases of version `to`, run on `to` and on `from`. */
+export async function versionEvaluation(workflow: string, from: string, to: string, fetcher: Fetch = fetch): Promise<Result<readonly EvaluationRow[]>> {
+  if (!NAME.test(workflow) || !VERSION.test(from) || !VERSION.test(to)) {
+    return { kind: "refused", status: 404, code: "" };
+  }
+  const answer = await getJson(`${API}/workflows/${workflow}/versions/${to}/evaluation?against=${encodeURIComponent(from)}`, fetcher);
+  const cases = answer.body.cases;
+  if (answer.status !== 200 || !Array.isArray(cases)) {
+    return refused(answer);
+  }
+  const out: EvaluationRow[] = [];
+  for (const item of cases.slice(0, 50) as unknown[]) {
+    if (item === null || typeof item !== "object") {
+      continue;
+    }
+    const raw = item as Record<string, unknown>;
+    const name = str(raw.name);
+    const change = (EVALUATION_CHANGES as readonly unknown[]).includes(raw.change) ? (raw.change as EvaluationRow["change"]) : null;
+    const after = passedOf(raw.after);
+    if (name === null || change === null || after === null) {
+      continue;
+    }
+    out.push({ name, change, before: passedOf(raw.before), after, pending: pendingOf(raw.before) + pendingOf(raw.after) });
+  }
+  return { kind: "ok", value: out };
+}
+
+/** Asks for the model judge of the checks of `to` and `from` without a verdict (ADR 0191): "queued", or "none" when every check has one. */
+export async function judgeVersion(workflow: string, from: string, to: string, csrf: string, fetcher: Fetch = fetch): Promise<Result<"queued" | "none">> {
+  if (!NAME.test(workflow) || !VERSION.test(from) || !VERSION.test(to)) {
+    return { kind: "refused", status: 404, code: "" };
+  }
+  const answer = await postJson(`${API}/workflows/${workflow}/versions/${to}/judgements?against=${encodeURIComponent(from)}`, {}, csrf, undefined, fetcher);
+  return answer.status === 201 ? { kind: "ok", value: answer.body.judging ? "queued" : "none" } : refused(answer);
+}
+
 /** The number a restore of ``version`` now would create (FL-06). */
 export async function restoreAs(workflow: string, version: string, fetcher: Fetch = fetch): Promise<Result<string>> {
   if (!NAME.test(workflow) || !VERSION.test(version)) {
@@ -400,6 +522,15 @@ export async function restore(workflow: string, version: string, csrf: string, f
   const answer = await postJson(`${API}/workflows/${workflow}/versions/${version}/restore`, {}, csrf, undefined, fetcher);
   const id = answer.body.id;
   return answer.status === 201 && typeof id === "number" ? { kind: "ok", value: id } : refused(answer);
+}
+
+/** Takes a released workflow out of operation (ADR 0054): its triggers stop, runs already started go on. */
+export async function retire(workflow: string, reason: string, csrf: string, fetcher: Fetch = fetch): Promise<Result<true>> {
+  if (!NAME.test(workflow) || reason.trim() === "") {
+    return { kind: "refused", status: 400, code: "" };
+  }
+  const answer = await postJson(`${API}/workflows/${workflow}/retire`, { reason: reason.trim() }, csrf, undefined, fetcher);
+  return answer.status === 200 ? { kind: "ok", value: true } : refused(answer);
 }
 
 /** Line compare of two texts in the browser (versions page): `=`, `-`, `+`. */

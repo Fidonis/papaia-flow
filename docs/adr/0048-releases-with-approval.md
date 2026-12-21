@@ -13,7 +13,7 @@ supersedes: null
 superseded_by: null
 ---
 
-> Amended by ADR 0186 on 2026-12-16: the separation of duties of a release
+> Amended by ADR 0205 on 2026-12-16: the separation of duties of a release
 > (no author, one person per release) holds while the platform setting
 > `approvals.four_eyes` is on; while it is off an author may decide any slot
 > the designation allows and one person may fill several slots, flagged

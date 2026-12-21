@@ -264,3 +264,13 @@ def test_after_the_wait_no_carrying_delegation_means_no_call_and_no_account(
     # _Exchange.for_service fails the test if a service account were asked.
     assert (after.refused, after.token) == (refused, None)
     assert len(exchange.subjects) == 1
+
+
+def test_the_switch_of_writing_model_tools() -> None:
+    base = Environment("prod")
+    assert wiring.with_model_tools({}, base) is base
+    assert wiring.with_model_tools({"FLOW_MODEL_TOOLS_WRITE": "on"}, base) is base
+    off = wiring.with_model_tools({"FLOW_MODEL_TOOLS_WRITE": "off"}, base)
+    assert off.model_tools_write is False
+    with pytest.raises(ValueError, match="FLOW_MODEL_TOOLS_WRITE"):
+        wiring.with_model_tools({"FLOW_MODEL_TOOLS_WRITE": "maybe"}, base)

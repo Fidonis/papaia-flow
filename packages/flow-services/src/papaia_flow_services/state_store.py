@@ -199,7 +199,7 @@ class StateStore:
         four_eyes: bool = True,
     ) -> dict[str, Any]:
         """Decide a proposed version. The proposer decides it only while
-        ``four_eyes`` is off, flagged ``selbstfreigabe`` (ADR 0186)."""
+        ``four_eyes`` is off, flagged ``selbstfreigabe`` (ADR 0205)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT state, proposed_by FROM flow_api.lookup_tables"
@@ -214,7 +214,7 @@ class StateStore:
                 raise LookupError_("FLOW-LOOKUP-NOT-PROPOSED", f"version is {row['state']}")
             rule = person_rule(four_eyes, earlier=[row["proposed_by"]], approver=person)
             if not rule.allowed:
-                # Four eyes on: the proposer never decides (ADR 0186).
+                # Four eyes on: the proposer never decides (ADR 0205).
                 raise LookupError_("FLOW-LOOKUP-SAME-PERSON", "the proposer cannot decide")
             if approve:
                 await con.execute(

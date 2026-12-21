@@ -1,5 +1,5 @@
 ---
-adr: 0186
+adr: 0205
 title: Every approval of Flow follows the four-eyes setting
 status: Accepted
 date: 2026-12-16
@@ -13,7 +13,7 @@ supersedes: []
 superseded_by: null
 ---
 
-# ADR 0186: Every approval of Flow follows the four-eyes setting
+# ADR 0205: Every approval of Flow follows the four-eyes setting
 
 > Amends ADR 0048, 0050, 0058, 0060, 0076, 0077, 0100, 0114, 0117, 0118,
 > 0120, 0122, 0141, 0151, 0152 and 0174 where they keep a second person
@@ -107,7 +107,7 @@ approval step of a run: `approval@1` follows the setting without exception.
    answer's `selbstfreigabe`). A release shows a
    decision of an author, or of a person in several slots, as "selbst
    geprüft".
-5. **Database.** Migration `0049_approvals_follow_four_eyes.sql` drops the
+5. **Database.** Migration `0051_approvals_follow_four_eyes.sql` drops the
    checks that refused this in the table (`release_decisions` unique per
    person, `lookup_tables` and `workflow_settings` decided by the proposer);
    access migration `0019_breakglass_confirmation_follows_four_eyes.sql`
