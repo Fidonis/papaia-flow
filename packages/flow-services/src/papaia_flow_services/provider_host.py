@@ -396,7 +396,9 @@ async def run_stream(env: dict[str, str]) -> None:  # pragma: no cover - process
             runner = mqtt.MqttBridges(
                 client, mqtt.lease_connector(SecretRedeemer(http, name, _certificate_key(env)))
             )
-            servers = [uvicorn.Server(action_listener(env, mqtt.create_app()))]
+            # The listener of publish is built like any action's, with the
+            # redeemer for a connection with credentials (ADR 0053).
+            servers = [uvicorn.Server(action_listener(env, app_for(name, env)))]
             serving = [asyncio.create_task(s.serve()) for s in servers]
         else:
             runner = schedule.ScheduleRunner(client)

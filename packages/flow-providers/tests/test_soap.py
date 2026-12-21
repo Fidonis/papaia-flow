@@ -101,6 +101,15 @@ def test_names_must_be_xml_names(name: str) -> None:
     assert seen == []
 
 
+@pytest.mark.parametrize("action", ['urn:x" injected', "urn:x\r\nX-Evil: 1", "urn:x\ny"])
+def test_a_soap_action_that_could_break_its_header_is_refused(action: str) -> None:
+    seen: list[httpx.Request] = []
+    app = soap.create_app(_service(seen))
+    answer = _call(app, {"operation": "Op", "namespace": NS, "soap_action": action})
+    assert answer["error"]["class"] == "invalid_input"
+    assert seen == []
+
+
 @pytest.mark.parametrize(
     ("fault", "error_class"),
     [

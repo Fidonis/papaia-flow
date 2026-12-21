@@ -1324,9 +1324,8 @@ bestehen diese Teile nicht. Den zweiten Anmeldedienst für SA-12 (mit einem
 Wegwerf-Realm, ohne echte Zugangsdaten) stellt ebenfalls das Prüfgeschirr.
 
 Der Bestand von SA-09 bis SA-11 benutzt in der Standalone-Lieferung den
-Schritt `files/write_file@1` mit der Verbindung `files`: Der Katalog der
-Lieferung hat kein `http/get@1`, der einzige Anbieter mit Aktionen ist
-`files`. Ein schreibender Ablauf braucht eine aktive Vertretung im
+Schritt `files/write_file@1` mit der Verbindung `files`: Er braucht kein
+Ziel außerhalb der Lieferung. Ein schreibender Ablauf braucht eine aktive Vertretung im
 Verzeichnis (Abschnitt [Verzeichnis des mitgelieferten
 Anmeldedienstes](#verzeichnis-des-mitgelieferten-anmeldedienstes)).
 
