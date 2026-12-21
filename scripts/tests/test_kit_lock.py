@@ -7,7 +7,7 @@ The wheel under ``vendor/papaia-kit/<version>/`` and the npm package under
 name the same version and the same files, and no older release may stay next
 to them. The check tool under ``tools/kit`` runs the same release (same
 version, commit and wheel bytes), so the bill of materials of the suite names
-one kit version for Flow. Kit 0.1.0 is the kit's first release, licensed
+one kit version for Flow. Kit 0.4.1 is licensed
 under MIT; the license list names it so, without a NOTICE duty.
 """
 
@@ -30,18 +30,18 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 VENDOR = ROOT / "vendor" / "papaia-kit"
 TOOLS = ROOT / "tools" / "kit"
-VERSION = "0.1.0"
-# The release build record of the final kit 0.1.0: the kit kept the version
-# 0.1.0 up to its first release, so an earlier build carries the same version
-# number and only the commit, the build time and the checksums tell them apart.
-COMMIT = "b0d9d819b7eef89ad3efd3c9916d604c776663dc"
-SOURCE_DATE_EPOCH = 1795884962
+VERSION = "0.4.1"
+# The release build record of kit 0.4.1 (tag v0.4.1): the commit, the build
+# time and the checksums of the kit's SHA256SUMS tell a release build apart
+# from a local build of the same version.
+COMMIT = "b1e050e5be0a98992002c3eea83ae76ba0103dfd"
+SOURCE_DATE_EPOCH = 1797486069
 WHEEL = f"papaia_kit-{VERSION}-py3-none-any.whl"
 TARBALL = f"papaia-kit-{VERSION}.tgz"
 # SHA256SUMS of the release build of COMMIT, for the files this repository vendors.
 RELEASE_SHA256 = {
-    WHEEL: "e95ed57af96e1514b4cc3e5f773aa5b0ffb00478c741c2237833a1b55689a7e2",
-    TARBALL: "a2e2f11b3b85412f4b6dd84804e742d6e3676d6364c04439622da3b1011847ad",
+    WHEEL: "53ae8de6f4a4b18e4a8cddf8e2ddbaa010357c13df9d8f1b5ee4d7cb34ca8ec2",
+    TARBALL: "a08be3efc8299c11011943ba2186f06d0e43e339d18a93f5e0e73f043a2767df",
 }
 
 
@@ -195,7 +195,7 @@ def test_the_vendored_kit_files_are_the_release_build_files(path: str) -> None:
 
 
 def test_no_file_names_a_superseded_kit_build() -> None:
-    """Kit builds before the final 0.1.0 are named only in the changelog's history."""
+    """Kit builds before the first release 0.1.0 are named only in the changelog's history."""
     # in parts, so this file does not name them either
     old_commits = ("0ce" + "4127", "849" + "e344")
     old_version = re.compile(r"(?<![0-9.])0\.1\.[12](?![0-9])")

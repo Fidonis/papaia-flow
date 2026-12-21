@@ -1,13 +1,11 @@
 """Identity of runs started by an event of an add-on (ADR 0123): a document
 added in the archive becomes a page in the wiki, end to end.
 
-The event carries the metadata of the document, so the shipped template S4
-reads nothing in the archive; its only call is the wiki's, with the key of
-the wiki account from the step's connection. A workflow that does read the
-document reads it as the run's service identity: the archive's tool server
-gets a run token of that identity for its own audience, the wiki its own
-key, and neither sees the other's. Without a run token for the archive the
-step is refused before anything is sent.
+The archive's event names the document only, so the shipped template S4
+reads it in the archive as the run's service identity: the archive's tool
+server gets a run token of that identity for its own audience, the wiki its
+own key from the step's connection, and neither sees the other's. Without a
+run token for the archive the step is refused before anything is sent.
 
 Checked against stand-ins of the archive's tool server, the wiki's tool
 server, the token source of the installation and the one-time secret
@@ -202,7 +200,18 @@ spec:
 
 
 def _template() -> str:
-    return next(t for t in templates() if t.case == "S4").workflow
+    """S4 against the stand-in add-on `paperless`."""
+    text = next(t for t in templates() if t.case == "S4").workflow
+    return text.replace("paperless_documents/", "paperless/")
+
+
+# The values the installation sets on S4: the wiki tag is number 7 in the
+# archive, which answers at docs.example.com.
+S4_SETTINGS = {"page_prefix": "Archive", "wiki_tag": 7, "archive_url": "https://docs.example.com"}
+
+
+async def _s4_settings(*_: Any, **__: Any) -> dict[str, Any]:
+    return dict(S4_SETTINGS)
 
 
 class ToolServer:
@@ -422,20 +431,29 @@ def test_a_caller_run_is_never_started_by_an_event_of_an_add_on() -> None:
     assert "FLOW-EVENT-NO-SA" in codes
 
 
-def test_a_document_tagged_for_the_wiki_becomes_a_page_without_a_read_in_the_archive(
+def test_a_document_tagged_for_the_wiki_becomes_a_page_read_as_the_service_identity(
     dsn: str,  # noqa: F811
     tmp_path: Path,
     evaluator: Evaluator,
 ) -> None:
     async def body() -> None:
         async with world(dsn, tmp_path, evaluator, {"paperless": AUDIENCE}) as w:
+            # The document as the archive's tool server gives it: numbers for
+            # owner, type and tags.
+            w.archive.answer = {
+                "id": 88,
+                "title": "Offer 2026-114 [[Example]] </nowiki>",
+                "added": "2026-11-20T10:11:12+01:00",
+                "owner": 5,
+                "document_type": 2,
+                "tags": [7, 12],
+                "content": "the text of the document",
+            }
+            w.r.interp.settings = _s4_settings
             await w.subscribe(_template())
-            accepted = await w.post(RELAYED, "paperless-document-added-88")
+            accepted = await w.post({"document_id": 88}, "paperless-document-added-88")
             assert accepted.json()["status"] == "accepted", accepted.text
-            # A document without the tag starts nothing.
-            other = {"document_id": 89, "tags": ["invoice"]}
-            assert (await w.post(other, "paperless-document-added-89")).status_code == 202  # noqa: PLR2004
-            assert await w.consumer.run_once() == 2  # noqa: PLR2004
+            assert await w.consumer.run_once() == 1
             (page_run,) = [r.run_id for r in await w.r.env.layer.runs()]
             view = await w.r.env.layer.run(page_run)
             # Nobody started the run: it is attributed to the event.
@@ -445,21 +463,21 @@ def test_a_document_tagged_for_the_wiki_becomes_a_page_without_a_read_in_the_arc
             assert view.input["flowtaint"] == "untrusted"
             worker = await w.r.worker()
             assert await w.finished(worker, page_run) == "succeeded"
-            # No read in the archive and no run token for anybody.
-            assert w.archive.calls == []
-            assert w.tokens.calls == []
+            # One read in the archive, as the service identity of the run.
+            assert w.tokens.calls == [("service", IDENTITY, AUDIENCE)]
+            assert w.archive.calls == [{"name": "get_document", "arguments": {"id": 88}}]
+            assert w.archive.bearers == [f"Bearer run-token:{IDENTITY}:{AUDIENCE}"]
             (call,) = w.wiki.calls
             assert w.wiki.bearers == [f"Bearer {WIKI_KEY}"]
             assert call["name"] == "create-page"
             page = call["arguments"]
             assert page["title"] == "Archive 88"
             # A reference to the document, never its text; untrusted text
-            # cannot leave its markup-free span (title, type, date).
+            # cannot leave its markup-free span (title, date).
             assert "[https://docs.example.com/documents/88/ Open in the archive]" in page["source"]
             assert "<nowiki>Offer 2026-114 [[Example]] &lt;/nowiki&gt;</nowiki>" in page["source"]
-            assert page["source"].count("<nowiki>") == page["source"].count("</nowiki>") == 3  # noqa: PLR2004
-            # The owner is data about the document; it is not written.
-            assert "anna" not in json.dumps(call)
+            assert page["source"].count("<nowiki>") == page["source"].count("</nowiki>") == 2  # noqa: PLR2004
+            assert "the text of the document" not in json.dumps(call)
 
     run(body())
 

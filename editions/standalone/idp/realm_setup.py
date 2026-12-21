@@ -171,7 +171,8 @@ def _call(request: urllib.request.Request, context: ssl.SSLContext | None) -> tu
         with urllib.request.urlopen(request, context=context, timeout=30) as answer:  # noqa: S310 - https only, checked in settings
             return answer.status, answer.read(_MAX_ANSWER)
     except urllib.error.HTTPError as error:
-        return error.code, b""
+        with error:  # an unclosed error answer leaks its file
+            return error.code, b""
 
 
 def admin_token(

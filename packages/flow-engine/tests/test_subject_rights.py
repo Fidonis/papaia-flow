@@ -16,7 +16,7 @@ import pytest
 from engine_support import DIGEST, Env, dsn, engine, run, sqlstate  # noqa: F401 - fixture
 from test_planning import Scripted, linear, start
 
-from papaia_flow_engine.interface import InvalidTransitionError, RunNotFoundError
+from papaia_flow_engine.interface import Complete, InvalidTransitionError, RunNotFoundError
 from papaia_flow_engine.retry import Outcome
 
 ACTOR = "P-dpo"
@@ -239,5 +239,33 @@ def test_expired_runs_and_dropping_the_metadata_of_erased_runs(dsn: str) -> None
             daily = await env.rows("SELECT workflow, state, runs FROM flow_exec.run_daily")
             assert [tuple(r) for r in daily] == [("w", "succeeded", 1)]
             assert not (await env.layer.run(running)).finished
+
+    run(body())
+
+
+def test_notes_are_kept_found_and_erased_with_the_payload(dsn: str) -> None:  # noqa: F811
+    """ADR 0187: notes are payload."""
+
+    def decide(ctx: Any) -> Any:
+        if not ctx.steps:
+            return linear("a")(ctx)
+        return Complete("succeeded", None, {"customer": "Kunde ada@example.org"})
+
+    async def body() -> None:
+        async with engine(dsn, planner=Scripted(decide)) as env:
+            run_id = await env.layer.start(start(input={"n": 1}))
+            await _step(env)
+            view = await env.layer.run(run_id)
+            assert view.notes == {"customer": "Kunde ada@example.org"}
+            assert [r.run_id for r in await env.layer.runs(note=("customer", "KUNDE ada"))] == [
+                run_id
+            ]
+            assert await env.layer.runs(note=("customer", "ada")) == []
+            assert [r.run_id for r in await env.layer.find_runs(values=("ada@example.org",))] == [
+                run_id
+            ]
+            assert await env.layer.erase_run(run_id, actor=ACTOR, reason="Art. 17 request 2")
+            assert (await env.layer.run(run_id)).notes is None
+            assert await env.layer.runs(note=("customer", "Kunde")) == []
 
     run(body())

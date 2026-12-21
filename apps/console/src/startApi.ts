@@ -12,6 +12,10 @@ export interface Template {
   readonly title: string;
   readonly description: string;
   readonly locked: string | null;
+  /** The number of an own template of the installation (ADR 0189); null for a shipped one. */
+  readonly own: number | null;
+  /** Whether the person may remove the own template. */
+  readonly removable: boolean;
 }
 
 export interface Created {
@@ -76,7 +80,7 @@ function loaded<T>(answer: Answer, read: (body: Record<string, unknown>) => T): 
 /** The answer of `GET /api/v1/start/templates`; malformed entries are left out. */
 export function readTemplates(body: Record<string, unknown>, lang: Language): Template[] {
   const list = Array.isArray(body.templates) ? body.templates : [];
-  return list.flatMap((raw) => {
+  const shipped = list.flatMap((raw): Template[] => {
     const t = record(raw);
     const id = t === null ? null : str(t.template);
     const title = t === null ? null : inLang(t.title, lang);
@@ -90,9 +94,69 @@ export function readTemplates(body: Record<string, unknown>, lang: Language): Te
         title,
         description: inLang(t.description, lang) ?? "",
         locked: locked === null ? null : inLang(locked.reason, lang) ?? "",
+        own: null,
+        removable: false,
       },
     ];
   });
+  return [...shipped, ...readOwn(body, lang)];
+}
+
+/** The own templates of the installation in the same answer (ADR 0189). */
+function readOwn(body: Record<string, unknown>, lang: Language): Template[] {
+  const list = Array.isArray(body.own) ? body.own : [];
+  return list.flatMap((raw): Template[] => {
+    const t = record(raw);
+    const own = t !== null && typeof t.own_template === "number" && Number.isInteger(t.own_template) && t.own_template > 0 ? t.own_template : null;
+    const title = t === null ? null : inLang(t.title, lang);
+    if (t === null || own === null || title === null) {
+      return [];
+    }
+    const locked = record(t.locked);
+    return [
+      {
+        id: `own-${own}`,
+        title,
+        description: inLang(t.description, lang) ?? "",
+        locked: locked === null ? null : inLang(locked.reason, lang) ?? "",
+        own,
+        removable: t.removable === true,
+      },
+    ];
+  });
+}
+
+/** `POST /api/v1/workflows/{name}/template`: the active version as an own template (ADR 0189). */
+export async function saveTemplate(
+  workflow: string,
+  request: { readonly title: string; readonly description: string },
+  csrf: string,
+  lang: Language,
+  fetcher?: Fetch,
+): Promise<{ readonly ok: boolean; readonly code: string; readonly problem: string }> {
+  if (!ID.test(workflow)) {
+    return { ok: false, code: "", problem: "" };
+  }
+  const body = request.description === "" ? { title: request.title } : request;
+  const answer = await postJson(`/api/v1/workflows/${workflow}/template`, body, csrf, crypto.randomUUID(), fetcher, lang);
+  if (answer.status === 201) {
+    return { ok: true, code: "", problem: "" };
+  }
+  return { ok: false, code: str(answer.body.code) ?? "", problem: str(answer.body.title) ?? "" };
+}
+
+/** `DELETE /api/v1/start/templates/{n}`; drafts made from it stay. */
+export async function removeTemplate(own: number, csrf: string, fetcher: Fetch = fetch): Promise<boolean> {
+  try {
+    const answer = await fetcher(`/api/v1/start/templates/${own}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+      headers: { Accept: "application/json", "X-Flow-CSRF": csrf, "Idempotency-Key": crypto.randomUUID() },
+    });
+    return answer.status === 200;
+  } catch {
+    return false;
+  }
 }
 
 export async function templates(lang: Language, fetcher?: Fetch): Promise<Loaded<Template[]>> {

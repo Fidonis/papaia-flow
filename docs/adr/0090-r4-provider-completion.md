@@ -201,6 +201,26 @@ All of this is additive within `v1alpha` (ADR 0009):
 - **Neutral**: an `mtls` deployment needs its own client CA and TLS
   listener. The development stack leaves it off.
 
+## Addendum (2026-12-21): `sql` without a forward
+
+The standalone edition ships `sql`. An operator should not have to write a
+forward into `flow/egress.json` for every database. A connection without
+`via` now reaches `host:port` through the CONNECT listener of flow-egress,
+as `http`, `soap` and `mail` do. flow-egress opens only the hosts of the
+approved connections of the provider.
+
+asyncpg dials by itself and takes no socket. The provider therefore:
+
+1. opens the tunnel first, so a refusal of the way out is `forbidden`
+   before the driver starts;
+2. hands the tunnel to a listener on `127.0.0.1` that accepts one
+   connection and then stops listening;
+3. points the driver at that listener.
+
+Decision 19 still holds: `verify-full` checks the certificate against
+`host`, not against the address the driver dials. `via` wins when it is
+set, so the forwards of the development stack are unchanged.
+
 ## Alternatives considered
 
 - **Only inline JWKS in the hook**: rejected. Key rotation at the gateway

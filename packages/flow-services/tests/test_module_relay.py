@@ -176,7 +176,7 @@ async def test_an_unreachable_flow_api_is_unavailable() -> None:
 @_sync
 async def test_healthz_is_answered_by_the_relay_in_the_kit_form() -> None:
     # The core's doctor asks /healthz at the catalog address of flow.runs
-    # (ADR 0184): healthz.v1, no token needed, nothing forwarded.
+    # (ADR 0203): healthz.v1, no token needed, nothing forwarded.
     answer, upstream = await _call("GET", "/healthz")
     assert answer.status_code == 200  # noqa: PLR2004
     assert answer.json() == {"status": "ok"}
@@ -190,7 +190,7 @@ TLS_PAIR = {"FLOW_RELAY_CERT": "/tls/tls.crt", "FLOW_RELAY_KEY": "/tls/tls.key"}
 @pytest.mark.parametrize("profile", ["", "standard"])
 def test_standard_serves_plain_http_even_with_the_suite_pki(profile: str) -> None:
     # The catalog names flow.runs with http in standard; the core hands the
-    # suite PKI over in every profile (ADR 0184).
+    # suite PKI over in every profile (ADR 0203).
     assert listener_tls({"FLOW_SECURITY_PROFILE": profile, **TLS_PAIR}) == (None, None)
     assert listener_tls({"FLOW_SECURITY_PROFILE": profile}) == (None, None)
 

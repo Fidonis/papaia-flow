@@ -279,7 +279,7 @@ deviation in `deploy/images/images.toml`):
 
 ```yaml
   - id: CVE-2026-102554
-    image: "quay.io/keycloak/keycloak:26.8.2@sha256:<digest the edition pins>"
+    image: "quay.io/keycloak/keycloak:26.8.3@sha256:<digest the edition pins>"
     compose: editions/standalone/docker-compose.yml
     package: com.google.guava:guava
 ```

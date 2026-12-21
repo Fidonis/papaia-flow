@@ -16,6 +16,7 @@ adapter of the platform.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import re
 import ssl
@@ -317,6 +318,32 @@ def with_identity_limits(env: Mapping[str, str], environment: Environment) -> En
 
 
 DELEGATION_UPSTREAM_ENV = delegation_forward.UPSTREAM_ENV
+MODEL_TOOLS_WRITE_ENV = "FLOW_MODEL_TOOLS_WRITE"
+EVALUATION_GATE_ENV = "FLOW_EVALUATION_GATE"
+
+
+def with_model_tools(env: Mapping[str, str], environment: Environment) -> Environment:
+    """``environment`` with whether a model may call tools that write, send
+    or delete (ADR 0192): ``off`` lets it read only; unset or ``on`` keeps
+    the approval of each such call as the only gate."""
+    value = env.get(MODEL_TOOLS_WRITE_ENV, "").strip().lower()
+    if value in ("", "on"):
+        return environment
+    if value != "off":
+        raise ValueError(f"{MODEL_TOOLS_WRITE_ENV} is on or off")
+    return dataclasses.replace(environment, model_tools_write=False)
+
+
+def with_evaluation_gate(env: Mapping[str, str], environment: Environment) -> Environment:
+    """``environment`` with the release gate on evaluation cases (ADR 0191):
+    ``on`` refuses a release in which a case got worse; unset or ``off``
+    shows the comparison only."""
+    value = env.get(EVALUATION_GATE_ENV, "").strip().lower()
+    if value in ("", "off"):
+        return environment
+    if value != "on":
+        raise ValueError(f"{EVALUATION_GATE_ENV} is on or off")
+    return dataclasses.replace(environment, evaluation_gate=True)
 
 
 def with_delegation(env: Mapping[str, str], environment: Environment) -> Environment:
@@ -389,7 +416,8 @@ async def notification_outbox(env: dict[str, str], pool: asyncpg.Pool) -> Notifi
     ``FLOW_NOTIFY_WEBHOOK_MAX_CLASS`` for the subject as title (ADR 0119).
     ``FLOW_NOTIFY_CONVERSATION_CHANNEL`` names the channel of the assistant:
     the reply of a run started from a conversation goes there (ADR 0150);
-    without it the reply is on the task list only."""
+    without it the reply is on the task list only. ``FLOW_NOTIFY_WORK_CHANNEL``
+    does the same for conversations in papaia-work (ADR 0193)."""
     locale = env.get("FLOW_NOTIFY_LOCALE", "de")
     if locale not in LOCALES:
         raise ValueError(f"FLOW_NOTIFY_LOCALE must be one of {LOCALES}")
@@ -404,6 +432,7 @@ async def notification_outbox(env: dict[str, str], pool: asyncpg.Pool) -> Notifi
         run_cap=int(env.get("FLOW_NOTIFY_RUN_CAP", str(RUN_CAP))),
         identity=env.get("FLOW_NOTIFY_IDENTITY", ""),
         conversation_channel=conversation_channel(env),
+        work_channel=conversation_channel(env, "FLOW_NOTIFY_WORK_CHANNEL"),
     )
     connection = env.get("FLOW_NOTIFY_MAIL_CONNECTION", "")
     if connection:
@@ -540,11 +569,14 @@ def mail_template(env: Mapping[str, str]) -> tuple[str, str]:
 _CHANNEL = re.compile(r"^[a-z][a-z0-9_-]{0,62}$")
 
 
-def conversation_channel(env: Mapping[str, str]) -> str:
-    """The channel of the assistant (ADR 0150): a channel name or empty."""
-    name = env.get("FLOW_NOTIFY_CONVERSATION_CHANNEL", "").strip()
+def conversation_channel(
+    env: Mapping[str, str], variable: str = "FLOW_NOTIFY_CONVERSATION_CHANNEL"
+) -> str:
+    """The channel of the assistant (ADR 0150) or of papaia-work (ADR 0193,
+    ``FLOW_NOTIFY_WORK_CHANNEL``): a channel name or empty."""
+    name = env.get(variable, "").strip()
     if name and (not _CHANNEL.match(name) or name == "tasklist"):
-        raise ValueError("FLOW_NOTIFY_CONVERSATION_CHANNEL must name a notification channel")
+        raise ValueError(f"{variable} must name a notification channel")
     return name
 
 
@@ -641,7 +673,9 @@ def language_model(
     if not env.get("FLOW_LLM_GATEWAY_URL"):
         return local, None
     complete = Gateway.from_env(env, gateway).complete
-    return {**local, "llm": llm_executor(complete)}, complete
+    # A round of llm.tools@1 is the only call that sends tools (ADR 0192).
+    rounds = functools.partial(complete, tools=True)
+    return {**local, "llm": llm_executor(complete), "llm.tools": llm_executor(rounds)}, complete
 
 
 GATEWAY_CA = "FLOW_LLM_GATEWAY_CA_FILE"

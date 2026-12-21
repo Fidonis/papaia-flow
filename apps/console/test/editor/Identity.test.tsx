@@ -2,7 +2,7 @@
 // Einstellungen › Identität"; FLO-27-A4/A5, FLO-28; ADR 0169): the person who
 // starts the run or one of the service accounts flow-api lists for the person.
 // flow-api checks the choice again when the draft is saved.
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
@@ -36,7 +36,7 @@ describe("identity of the workflow", () => {
     await user.click(screen.getByText("Weitere Einstellungen"));
     const field = screen.getByRole("combobox", { name: "Identität" });
     expect(field).toHaveProperty("value", "caller");
-    const options = screen.getAllByRole("option").map((o) => o.textContent);
+    const options = within(field).getAllByRole("option").map((o) => o.textContent);
     expect(options).toEqual(["Person, die den Lauf startet", "Dienstkonto svc-flow-d1", "Dienstkonto svc-flow-events"]);
 
     await user.selectOptions(field, "svc-flow-d1");

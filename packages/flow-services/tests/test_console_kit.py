@@ -1,4 +1,4 @@
-"""Kit 0.1.0 in the frame of the console (PLT-83, PLT-24, PLT-25, FLO-02; ADR 0148).
+"""Kit 0.4.1 in the frame of the console (PLT-83, PLT-24, PLT-25, FLO-02; ADR 0148).
 
 Every page flow-api serves carries the version stamp and the stylesheet of the
 vendored kit, the served kit files are the wheel's own bytes, the brand link
@@ -23,7 +23,7 @@ from test_console import Rig, _env, run
 from papaia_flow_services import console_shell
 from papaia_flow_services.console import ConsoleConfig, ConsoleConfigError, config_from_env
 
-KIT = "0.1.0"
+KIT = "0.4.1"
 CSS = f"/_kit/{KIT}/css/papaia-kit.css"
 # Every page of ui/pages.yaml that flow-api renders, with an id where the path has one.
 PAGE_PATHS = (

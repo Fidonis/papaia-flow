@@ -336,6 +336,8 @@ class RunView:
     input: Any = None
     started_at: dt.datetime | None = None
     output: Any = None
+    # Notes of the run (ADR 0187), payload like ``output``.
+    notes: dict[str, str] | None = None
     started_by: str = ""
     run_mode: str = "service"
     # Data-subject rights (ADR 0087): the payload was erased, or processing
@@ -388,6 +390,10 @@ class RunSummary:
     error_class: str | None = None
     stuck_reason: str | None = None
     identity: dict[str, Any] | None = None
+    # When the run ended; None while it goes on (the duration of the list).
+    finished_at: dt.datetime | None = None
+    # The id of the step a waiting or held run stands at; None otherwise.
+    at_step: str | None = None
 
 
 # Reasons of the watchdog flag (ADR 0116).
@@ -552,10 +558,12 @@ class Extend:
 
 @dataclass(frozen=True)
 class Complete:
-    """End the run: ``succeeded`` or ``failed`` (then compensation, AR-17)."""
+    """End the run: ``succeeded`` or ``failed`` (then compensation, AR-17).
+    ``notes`` are the notes of the run (ADR 0187), payload like ``output``."""
 
     outcome: str
     output: Any = None
+    notes: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
         if self.outcome not in ("succeeded", "failed"):
@@ -788,6 +796,8 @@ class ExecutionLayer(Protocol):
         limit: int | None = None,
         action: str | None = None,
         actors: Collection[str] | None = None,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
     ) -> list[AuditRow]: ...
 
     async def compensating(self, limit: int = 100) -> list[int]: ...

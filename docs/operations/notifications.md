@@ -21,6 +21,7 @@ well. The worker hands `notify@1` to the outbox with
 | `FLOW_NOTIFY_WEBHOOK_NAME` | name of that channel (default `webhook`) |
 | `FLOW_NOTIFY_WEBHOOK_MAX_CLASS` | highest data class whose title is sent to the receiver (default `internal`); above it only the name of the workflow |
 | `FLOW_NOTIFY_CONVERSATION_CHANNEL` | the channel of the assistant, for example `assist`: the reply of a run started from a conversation goes there (ADR 0150); empty keeps it on the task list |
+| `FLOW_NOTIFY_WORK_CHANNEL` | the channel of papaia-work: the reply of a run started from a conversation there (`origin: work`) goes to it (ADR 0193); empty keeps it on the task list |
 | `FLOW_PREFS_URL` | address of the core service `prefs`, for example `http://prefs:8080`: the preference of a person comes from the core (ADR 0153, see below); empty: Flow's own preferences |
 | `FLOW_INSTALLATION_NAME`, `FLOW_ME_NOTIFICATIONS_URL` | the mail of the kit: name of the installation in the template and the `https` address of the notifications in My area; both or neither, checked at start; the sender comes from the mail exit of the platform |
 | `FLOW_NOTIFY_WORKER_POOLS` | worker pools that may claim deliveries of the channels `mail` and `webhook`, comma separated (both stacks: `default`); every other pool gets `403 pool_not_allowed` and the entry `notification.claim_refused`; never `poller` |
@@ -73,16 +74,17 @@ internal names.
 
 ### Flow's side
 
-1. Start the provider and the relay (add-on):
-   `docker compose --profile flow-notice up -d flow-pki-init provider-http flow-notice-out`
-   and register the provider `http` with the endpoint
-   `https://provider-http:8443`. The relay `flow-notice-out` is the only
+1. Start the relay (add-on):
+   `docker compose --profile flow-notice up -d flow-notice-out`.
+   `provider-http` runs always and is registered as a shipped provider
+   (ADR 0199). The relay `flow-notice-out` is the only
    member of the shared network on that way; it sends bytes to
    `PAPAIA_FLOW_NOTICE_UPSTREAM` (`host:port` of `assist-api` on the shared
    network), listens on `PAPAIA_FLOW_NOTICE_PORT` and is known to the
-   provider as `PAPAIA_FLOW_NOTICE_NAME` (default `flow-notice-out`). In the
-   add-on the provider `http` of this profile has no leg of flow-egress:
-   outside the installation it reaches nothing.
+   provider as `PAPAIA_FLOW_NOTICE_NAME` (default `flow-notice-out`). An
+   event to the internal target goes directly through the relay, never
+   through the proxy; the other calls of the provider go out through
+   flow-egress to the hosts of approved connections only.
 2. A connection of the provider `http`, approved as every connection: its
    `base_url` is the public address of the receiver (it is used only when
    the channel has no internal target), `auth` stays `none`, and the secret
