@@ -168,9 +168,7 @@ def artifact_client(name: str, env: dict[str, str]) -> FlowClient | None:
     None when the delivery gives the provider no way there: the provider still
     starts, and a call that needs the channel is refused (``permanent``)."""
     missing = [
-        k
-        for k in ("FLOW_INGRESS_URL", "FLOW_SIGNING_SECRET", "FLOW_SERVICE_CA")
-        if not env.get(k)
+        k for k in ("FLOW_INGRESS_URL", "FLOW_SIGNING_SECRET", "FLOW_SERVICE_CA") if not env.get(k)
     ]
     if missing:
         if env.get("FLOW_INGRESS_URL"):
