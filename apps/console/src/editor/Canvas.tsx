@@ -349,6 +349,13 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       <span className="flow-editor-step-text">
         <span className="flow-editor-step-name" title={name}>
           {name}
+          {/* A guard stays visible when a finding takes the second line. */}
+          {look?.note !== undefined && (
+            <span className="flow-editor-step-guard" title={look.note} data-guard="">
+              <Icon name="flow-guard" size="sm" />
+              <span className={classes.srOnly}>{look.note}</span>
+            </span>
+          )}
         </span>
         {problems > 0 ? (
           <span className="flow-editor-step-problem">
@@ -672,7 +679,7 @@ function LaneNameNode({ data }: NodeProps): ReactElement {
   const name = (data as { name: LaneName }).name;
   const words = laneText(lang, name, actions?.subjectLabel);
   return (
-    <div className="flow-editor-lane-label" data-lane={name.kind}>
+    <div className="flow-editor-lane-label" data-lane={name.kind} data-narrow={(data as { narrow?: boolean }).narrow === true ? "" : undefined}>
       <span className="flow-editor-lane-name" title={name.kind === "case" && name.when !== "" ? `${words}\n${name.when}` : words}>
         {words}
       </span>
@@ -763,7 +770,8 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       focusable: false,
       zIndex: 1,
       style: { pointerEvents: "none" },
-      data: { name: f.name },
+      // A frame too narrow for its name in the left half.
+      data: { name: f.name, narrow: f.width < 220 },
     }));
     const stepNodes: Node[] = computed.nodes.map((n) => ({
       id: n.key,

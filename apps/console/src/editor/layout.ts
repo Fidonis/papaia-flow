@@ -4,10 +4,12 @@
 // structure always gives the same layout, so inserting and deleting a step
 // brings back the layout from before.
 
-import { conditional, endIndex, insertPoints, isIfElse, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
+import { conditional, endIndex, onlyGoesOn, insertPoints, isIfElse, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
 
 export const STEP_W = 280;
 export const STEP_H = 68;
+/** An end with a condition or a message says it on up to three lines. */
+export const END_CARD_H = 92;
 export const POINT_W = 28;
 export const POINT_H = 28;
 const GAP_Y = 14;
@@ -55,6 +57,8 @@ export type LaneName =
   | { readonly kind: "catchOn" }
   /** An empty "Sonst": when no case applies the run goes on behind the branch. */
   | { readonly kind: "defaultOn" }
+  /** The guarded step of a try step whose error path only goes on. */
+  | { readonly kind: "tryGoesOn" }
   | { readonly kind: "branch"; readonly n: number };
 
 /** A frame drawn behind the steps of one nested list, with the lane's name. */
@@ -107,6 +111,9 @@ export function lanePlaced(step: Item, pointer: string, at: string, items: reado
   if (name.kind === "default" && items.length === 0) {
     return { kind: "defaultOn" };
   }
+  if (name.kind === "try" && onlyGoesOn(step)) {
+    return { kind: "tryGoesOn" };
+  }
   return name.kind === "catch" && endIndex(items) < 0 ? { kind: "catchOn" } : name;
 }
 
@@ -143,8 +150,17 @@ function hasBypass(step: Item): boolean {
 }
 
 /** The width of the columns of a step's lanes, the way past included. */
+function cardHeight(step: Item): number {
+  const end = typeof step.type === "string" && step.type.startsWith("end@");
+  const long = (typeof step.when === "string" && step.when.trim() !== "") || (typeof step.message === "string" && step.message !== "");
+  return end && long ? END_CARD_H : STEP_H;
+}
+
 function columns(step: Item, pointer: string): { items: readonly unknown[]; at: string; width: number }[] {
-  return nestedLists(step, pointer).map(([items, at]) => ({
+  // An error path that only goes on ("Weitermachen") is no lane of its own:
+  // the lane of the guarded step says it.
+  const lists = nestedLists(step, pointer).filter(([, at]) => !(at === `${pointer}/catch` && onlyGoesOn(step)));
+  return lists.map(([items, at]) => ({
     items,
     at,
     width: Math.max(listWidth(items, at), hasLaneEnd(step, at) ? LANE_END_W : 0),
@@ -229,14 +245,14 @@ export function layout(definition: Definition): Layout {
         x: Math.round(x - STEP_W / 2),
         y,
         width: STEP_W,
-        height: STEP_H,
+        height: cardHeight(item),
         stepId: id,
         ...(unreachable ? { unreachable: true as const } : {}),
       });
       connect(unreachable ? [] : exits, key);
       // An end has no way out, unless it ends the run only under a condition.
       exits = typeof item.type === "string" && item.type.startsWith("end@") && !conditional(item) ? [] : [key];
-      y += STEP_H + GAP_Y;
+      y += cardHeight(item) + GAP_Y;
       const nested = columns(item, `${list}/${index}`);
       if (nested.length > 0) {
         const bypass = hasBypass(item);

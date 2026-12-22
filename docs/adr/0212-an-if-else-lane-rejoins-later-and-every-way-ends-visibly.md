@@ -59,7 +59,9 @@ the whole run, `try@1` has an error path (`catch`). There is no jump edge
    Zweig „Sonst“ nicht läuft"). The editor's own check also names a read of
    a later step in document order (`FLOW-EXPR-FORWARD-REFERENCE`), as
    flow-api's validator does, also for an expression outside the steps (a
-   trigger's condition, `spec.concurrency`, `spec.on_failure`), so a draft
+   trigger's condition, `spec.concurrency`, `spec.on_failure`; not the
+   reply into the conversation and `spec.notes`, which flow-api renders
+   after the last step and checks on their own), so a draft
    the editor shows as fine is not refused on submission. Readers are
    looked for after the branch and after every container around it. Only if/else lanes have the handle; a switch of several cases, a
    `parallel` and a loop do not. HTML5 drag and drop on buttons, as in ADR
@@ -74,7 +76,13 @@ the whole run, `try@1` has an error path (`catch`). There is no jump edge
    `parallel`, `try`, `block`, `set`, `transform`, `data` and `subflow`
    ignore their `on_error`, so they are put into a `try@1` whose error path
    is one `set@1` without values ("Weitermachen"), as an error path cannot
-   be empty. `on_error: continue` on such a step does not count as a guard. The `try@1` is
+   be empty. `on_error: continue` on such a step does not count as a guard. That
+   `set@1` is a step like any other: it counts toward the length of a
+   section of steps (for example in a workflow that calls others). On the
+   canvas that error path has no lane and no card: the lane of the guarded
+   step reads "Versuch · bei Fehler weiter". The editor takes its
+   `values: {}` as given, as flow-api does (a present empty object meets
+   `required` unless the schema asks for properties). The `try@1` is
    named by the step it guards ("Abgesichert: PDF-Text lesen"). An error
    path that does not end reads "Bei Fehler (danach weiter)". "Absicherung
    aufheben" is in the menu of the guarded step and of its `try@1`, takes

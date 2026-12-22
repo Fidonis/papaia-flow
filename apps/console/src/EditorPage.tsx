@@ -335,6 +335,8 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
       live = false;
     };
   }, [trial, trialResult]);
+  // Whether the editor's list shows a finding that blocks the submission.
+  const [blocking, setBlocking] = useState(false);
   // A stored draft opens as saved; a new one has not been saved yet.
   const [status, setStatus] = useState<Status>(revision === "" ? { kind: "idle" } : { kind: "saved", at: "" });
   // The definition as the editor holds it, and the saves so far (a stored
@@ -539,6 +541,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         lockedBy={lockedBy}
         connections={usable}
         remoteProblems={remote}
+        onBlocking={setBlocking}
         unsaved={status.kind === "incomplete" || status.kind === "refused"}
         saveState={<StatusLine lang={lang} status={status} active={workflows.some((w) => w.workflow === workflow && w.status === "active")} />}
         trial={shown}
@@ -555,7 +558,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
             current={() => JSON.stringify(forStorage(current.current), null, 2)}
             prepare={prepare}
             saves={saves}
-            blocked={status.kind === "incomplete" ? "definition_invalid" : null}
+            blocked={status.kind === "incomplete" || blocking ? "definition_invalid" : null}
           />
           </div>
         }

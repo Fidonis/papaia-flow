@@ -877,6 +877,14 @@ export function forStorage(definition: Definition): Definition {
 
 // -- reads of later steps ------------------------------------------------------------
 
+/** A read of a step that has not run there: by a step, or at a place outside the steps. */
+export interface ForwardRead {
+  readonly reader: string;
+  readonly read: string;
+  /** Outside the steps: "trigger:<id>", "concurrency", "on_failure" or "spec". */
+  readonly place?: string;
+}
+
 /**
  * The reads of steps that have not run where they are read, as flow-api's
  * check names them (FLOW-EXPR-FORWARD-REFERENCE; validator, walk.py): a step
@@ -885,7 +893,7 @@ export function forStorage(definition: Definition): Definition {
  * compensates and the steps before that. Reads of unknown steps are left to
  * the check of missing values.
  */
-export function forwardReads(definition: Definition): { reader: string; read: string }[] {
+export function forwardReads(definition: Definition): ForwardRead[] {
   interface Ref {
     readonly id: string;
     readonly step: Readonly<Record<string, unknown>>;
@@ -909,15 +917,34 @@ export function forwardReads(definition: Definition): { reader: string; read: st
   const main = specOf(definition).steps;
   visit(Array.isArray(main) ? main : [], MAIN, [], null);
   const byId = new Map(refs.map((r) => [r.id, r]));
-  const out: { reader: string; read: string }[] = [];
-  // An expression outside the steps (a trigger's condition, the key of
-  // spec.concurrency, spec.on_failure) belongs to no step: every read of a
-  // step there is a forward reference, as in flow-api.
-  const outside = { ...definition, spec: { ...specOf(definition), steps: [] } };
-  const reads = stepReads({ outside });
-  for (const read of reads) {
-    if (byId.has(read)) {
-      out.push({ reader: "", read });
+  const out: ForwardRead[] = [];
+  // An expression outside the steps belongs to no step: every read of a
+  // step there is a forward reference, as in flow-api, with two exceptions
+  // it renders after the last step and checks on their own (validator.py,
+  // REPLY_POINTER and NOTES_POINTER): spec.conversation.reply (ADR 0150)
+  // and spec.notes (ADR 0187). The place is named: a trigger by its id,
+  // "concurrency", "on_failure", or "spec" for any other.
+  const spec = specOf(definition);
+  const places: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(spec)) {
+    if (key === "steps" || key === "notes") {
+      continue;
+    }
+    if (key === "triggers" && Array.isArray(value)) {
+      value.filter(isRecord).forEach((trigger) => places.push([`trigger:${String(trigger.id ?? "")}`, trigger]));
+    } else if (key === "conversation" && isRecord(value)) {
+      const { reply: _reply, ...rest } = value;
+      places.push(["spec", rest]);
+    } else {
+      places.push([key === "concurrency" || key === "on_failure" ? key : "spec", value]);
+    }
+  }
+  places.push(["spec", definition.metadata]);
+  for (const [place, value] of places) {
+    for (const read of stepReads({ value })) {
+      if (byId.has(read)) {
+        out.push({ reader: "", read, place });
+      }
     }
   }
   for (const owner of refs) {

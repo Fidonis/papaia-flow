@@ -95,6 +95,8 @@ export interface EditorProps {
   /** Findings of flow-api about the draft the editor cannot see itself: who
       decides an approval, checked against the installation (FLO-30). */
   readonly remoteProblems?: readonly Problem[];
+  /** Told whether a finding that blocks the submission is open: the submission follows the list. */
+  readonly onBlocking?: (blocking: boolean) => void;
   /** Saving state of the draft, shown beside its title. */
   readonly saveState?: ReactNode;
   /** The last save was refused (ADR 0166): the findings say the change is not saved, as the status line does. */
@@ -180,6 +182,7 @@ export function Editor({
   connections = [],
   draftActions,
   remoteProblems = NO_PROBLEMS,
+  onBlocking,
   saveState,
   unsaved = false,
   trial = null,
@@ -229,6 +232,9 @@ export function Editor({
     () => [...checkDefinition(definition, blocks, lang, former), ...remoteProblems],
     [definition, blocks, lang, former, remoteProblems],
   );
+  // The submission is blocked exactly while the list shows a finding that blocks.
+  const blocking = problems.some((p) => p.warning !== true);
+  useEffect(() => onBlocking?.(blocking), [blocking, onBlocking]);
   const unreachable = useMemo(() => unreachableSteps(definition), [definition]);
   const endBlock = blocks.find((b) => b.type === "end@1" && b.kind === "step");
   const tryBlock = blocks.find((b) => b.type === "try@1" && b.kind === "step");

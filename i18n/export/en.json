@@ -6260,6 +6260,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.lane.tryGoesOn",
+    "text": "Try · go on if it fails",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.laneStep",
     "text": "step in the branch {lane}",
     "kind": "text"
@@ -6267,6 +6272,36 @@
   {
     "key": "console.editor.laneEmpty",
     "text": "The branch “{lane}” of “{step}” has no step yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.what",
+    "text": "{who} uses “{read}”, which runs only later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.step",
+    "text": "The step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.trigger",
+    "text": "The trigger “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.concurrency",
+    "text": "The key for concurrent runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.onFailure",
+    "text": "The workflow’s handling of failures",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.spec",
+    "text": "A setting of the workflow",
     "kind": "text"
   },
   {

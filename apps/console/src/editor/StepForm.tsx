@@ -1126,9 +1126,11 @@ export function Problems(props: {
                     </p>
                     <p data-pk-part="todo">
                       {message.todo}{" "}
-                      <button type="button" className={classes.btn} onClick={() => props.onJump(problem)}>
-                        {text(lang, problem.code === "FLOW-TRIGGER-MISSING" ? "editor.chooseTrigger" : "editor.toField")}
-                      </button>
+                      {problem.nowhere !== true && (
+                        <button type="button" className={classes.btn} onClick={() => props.onJump(problem)}>
+                          {text(lang, problem.code === "FLOW-TRIGGER-MISSING" ? "editor.chooseTrigger" : "editor.toField")}
+                        </button>
+                      )}
                     </p>
                   </div>
                 </li>

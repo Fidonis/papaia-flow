@@ -310,9 +310,24 @@ describe("reads of other steps", () => {
     ]);
     // An expression outside the steps belongs to no step: a read of a step there is a forward one.
     const outside = { ...later, spec: { ...(later.spec as object), concurrency: { key: "${steps.late.output.x}" } } };
-    expect(forwardReads(outside)).toContainEqual({ reader: "", read: "late" });
-    const found = checkDefinition(later, BLOCKS, "de").filter((p) => p.code === "FLOW-EXPR-FORWARD-REFERENCE");
-    expect(found.map((p) => p.step)).toEqual(["early", "inner"]);
+    expect(forwardReads(outside)).toContainEqual({ reader: "", read: "late", place: "concurrency" });
+    const found = checkDefinition(outside, BLOCKS, "de").find((p) => p.code === "FLOW-EXPR-FORWARD-REFERENCE" && p.step === "");
+    expect(found?.what).toMatch(/^Der Schlüssel für gleichzeitige Läufe verwendet „.+“, der erst später läuft\.$/);
+    expect(found?.nowhere).toBe(true);
+    // A trigger's condition: named, and "Zum Feld" opens the trigger.
+    const spec = later.spec as unknown as { triggers: Record<string, unknown>[] };
+    const gated = { ...later, spec: { ...spec, triggers: [{ ...spec.triggers[0], when: "${steps.late.output.ok}" }] } };
+    const atTrigger = checkDefinition(gated, BLOCKS, "de").find((p) => p.code === "FLOW-EXPR-FORWARD-REFERENCE" && p.values.step === "");
+    expect(atTrigger?.step).toBe("file");
+    expect(atTrigger?.nowhere).toBeUndefined();
+    const inSteps = checkDefinition(later, BLOCKS, "de").filter((p) => p.code === "FLOW-EXPR-FORWARD-REFERENCE");
+    expect(inSteps.map((p) => p.step)).toEqual(["early", "inner"]);
+  });
+
+  it("lets the notes and the reply into the conversation read any step, as flow-api does", () => {
+    const after = { ...pdf(), spec: { ...(pdf().spec as object), notes: { summary: "${steps.read.output.text}" }, conversation: { reply: { text: "${steps.archive.output.id}" } } } };
+    expect(forwardReads(after)).toEqual([]);
+    expect(checkDefinition(after, BLOCKS, "de").filter((p) => p.code === "FLOW-EXPR-FORWARD-REFERENCE")).toEqual([]);
   });
 });
 

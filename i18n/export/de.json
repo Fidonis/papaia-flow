@@ -6260,6 +6260,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.lane.tryGoesOn",
+    "text": "Versuch · bei Fehler weiter",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.laneStep",
     "text": "Schritt im Zweig {lane}",
     "kind": "text"
@@ -6267,6 +6272,36 @@
   {
     "key": "console.editor.laneEmpty",
     "text": "Im Zweig „{lane}“ von „{step}“ fehlt ein Schritt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.what",
+    "text": "{who} verwendet „{read}“, der erst später läuft.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.step",
+    "text": "Der Schritt „{step}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.trigger",
+    "text": "Der Auslöser „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.concurrency",
+    "text": "Der Schlüssel für gleichzeitige Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.onFailure",
+    "text": "Die Fehlerbehandlung des Ablaufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.spec",
+    "text": "Eine Angabe des Ablaufs",
     "kind": "text"
   },
   {

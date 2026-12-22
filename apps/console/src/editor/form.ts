@@ -88,6 +88,8 @@ export interface Problem {
   readonly warning?: true;
   /** The sentence of the finding when it says more than its code's text (an empty lane). */
   readonly what?: string;
+  /** The finding is at a place of the whole workflow, not at a step or trigger: no "Zum Feld". */
+  readonly nowhere?: true;
 }
 
 /** A value the picker offers: where it comes from, its name and a sample. */
@@ -652,7 +654,12 @@ export function checkDefinition(
     const fields = fieldsOf(block.schema, lang);
     for (const field of fields) {
       const value = values[field.name];
-      if (field.required && isEmpty(value)) {
+      // A present empty object is a value to flow-api ("required" asks for
+      // the key; set@1 with `values: {}` goes on and sets nothing), unless
+      // its schema asks for properties. The form itself never writes one.
+      const prop = isRecord(block.schema) && isRecord(block.schema.properties) ? block.schema.properties[field.name] : undefined;
+      const presentObject = isRecord(value) && !(isRecord(prop) && typeof prop.minProperties === "number" && prop.minProperties > 0);
+      if (field.required && isEmpty(value) && !presentObject) {
         out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label, kind } });
       }
       // Of a group one member is needed; the finding stands at the preferred one.
@@ -677,8 +684,29 @@ export function checkDefinition(
   }
   out.push(...structureProblems(definition, blocks, lang));
   // A read of a step that has not run there, in document order, as flow-api checks it.
-  for (const { reader, read } of forwardReads(definition)) {
-    out.push({ code: "FLOW-EXPR-FORWARD-REFERENCE", step: reader, field: "", values: { step: reader, read } });
+  // The finding names who reads which step; outside the steps the place.
+  const named = (id: string): string => {
+    const found = findStep(definition, id)?.step;
+    return found === undefined ? id : stepName(found, blocks.find((b) => b.type === found.type));
+  };
+  for (const { reader, read, place } of forwardReads(definition)) {
+    const trigger = place?.startsWith("trigger:") === true ? place.slice("trigger:".length) : null;
+    const triggerStep = trigger === null ? undefined : triggersOf(definition).find((t) => t.id === trigger);
+    const who =
+      place === undefined
+        ? text(lang, "editor.forward.step", { step: named(reader) })
+        : trigger !== null
+          ? text(lang, "editor.forward.trigger", { name: triggerStep === undefined ? trigger : stepName(triggerStep, blocks.find((b) => b.type === triggerStep.type)) })
+          : text(lang, place === "concurrency" ? "editor.forward.concurrency" : place === "on_failure" ? "editor.forward.onFailure" : "editor.forward.spec");
+    out.push({
+      code: "FLOW-EXPR-FORWARD-REFERENCE",
+      // A trigger is opened by "Zum Feld"; a place of the whole workflow has no field there.
+      step: place === undefined ? reader : (trigger ?? ""),
+      field: "",
+      values: { step: reader, read },
+      what: text(lang, "editor.forward.what", { who, read: named(read) }),
+      ...(place !== undefined && trigger === null ? { nowhere: true as const } : {}),
+    });
   }
   // A draft without a trigger: one finding, and every read of the trigger's
   // data names its field; with triggers a field the triggers do not bring.

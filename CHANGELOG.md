@@ -39,10 +39,17 @@ file mirrors the published releases.
   goes on after it and nothing after it is marked unreachable. A lane does
   not rejoin where that would break a read of another step; the menu says
   which step reads which. The editor's check names a read of a later step
-  (FLOW-EXPR-FORWARD-REFERENCE) as flow-api does. "Bei Fehler absichern …"
+  (FLOW-EXPR-FORWARD-REFERENCE) as flow-api does, naming the reader or the
+  place outside the steps; the notes and the reply into the conversation may
+  read any step. "Bei Fehler absichern …"
   can also let the run go on: `on_error: continue` where the planner
-  evaluates it, else a try step whose error path only goes on,
-  and the guard is taken back from the guarded step itself. Lane names use
+  evaluates it, marked on the card, else a try step whose error path only
+  goes on, shown as the lane "Versuch · bei Fehler weiter" without a card
+  of its own. The submission is blocked exactly while the list of findings
+  shows one that blocks; a present empty object (`values: {}`) counts as
+  given, as in flow-api. After a change of the structure the view fits the
+  whole width, down to half the scale; ends with a condition show it on up
+  to three lines. And the guard is taken back from the guarded step itself. Lane names use
   the label of a trigger field and quote a value with ‚…‘; lane names are
   drawn above the edges; the canvas fits again when a change lets steps
   fall out of view; lane names stay in the left half of their frame, so no

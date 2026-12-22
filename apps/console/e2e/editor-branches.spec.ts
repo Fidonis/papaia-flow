@@ -159,19 +159,19 @@ async function crossedLabels(page: Page): Promise<string[]> {
   });
 }
 
-/** The steps (and the end) of the canvas that lie across its left or right edge. */
+/** The steps, ends, lane frames and lane names that lie across the left or right edge of the canvas. */
 async function clippedAcross(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const box = document.querySelector(".flow-editor-canvas")?.getBoundingClientRect();
     if (box === undefined) {
       return ["no canvas"];
     }
-    return [...document.querySelectorAll<HTMLElement>(".react-flow__node-step, .react-flow__node-end, .react-flow__node-frame")]
+    return [...document.querySelectorAll<HTMLElement>(".react-flow__node-step, .react-flow__node-end, .react-flow__node-frame, .flow-editor-lane-name")]
       .filter((n) => {
         const r = n.getBoundingClientRect();
         return r.left < box.left - 1 || r.right > box.right + 1;
       })
-      .map((n) => n.getAttribute("data-id") ?? "");
+      .map((n) => n.getAttribute("data-id") ?? n.textContent ?? "");
   });
 }
 
@@ -197,6 +197,10 @@ test("Anna reads a PDF in the case, ends \"Sonst\" with a failure, and the run g
   await page.getByRole("menuitem", { name: "Ablauf hier mit Fehler beenden" }).click();
   await saved;
   await expect(page.locator(".flow-editor-step[data-end='failed']")).toContainText("Ablauf endet mit Fehler");
+  // The message is asked for beside the canvas; the canvas, narrower now,
+  // still shows every lane across its whole width.
+  await expect(page.getByRole("textbox", { name: "Meldung" })).toBeFocused();
+  await expect.poll(() => clippedAcross(page)).toEqual([]);
 
   // A step after the branch: the main line goes on there.
   saved = savedWith(page, (s) => s.length === 2);

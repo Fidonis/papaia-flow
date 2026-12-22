@@ -26,7 +26,13 @@ const BLOCKS: readonly BlockChoice[] = [
   { type: "docs/pdf_text@1", kind: "step", name: "PDF-Text lesen" },
   { type: "notify@1", kind: "step", name: "Benachrichtigen", settings: "step" },
   { type: "artifact.put@1", kind: "step", name: "Archivieren", settings: "step" },
-  { type: "set@1", kind: "step", name: "Werte setzen", settings: "step" },
+  {
+    type: "set@1",
+    kind: "step",
+    name: "Werte setzen",
+    settings: "step",
+    schema: { type: "object", required: ["values"], properties: { values: { type: "object", "x-title": { de: "Werte", en: "Values" } } } },
+  },
 ];
 
 function pdf(): Definition {
@@ -171,12 +177,45 @@ describe("if/else on the canvas", () => {
     expect((last()[0]?.cases as { steps: { id: string }[] }[])[0]?.steps.map((s) => s.id)).toEqual(["read", "notify", "archive"]);
   });
 
+  it("blocks nothing for notes and a reply that read a step, and names a later read of a trigger", () => {
+    const after = pdf();
+    Object.assign(after.spec as object, { notes: { summary: "${steps.read.output.text}" }, conversation: { reply: { text: "${steps.archive.output.id}" } } });
+    open(after);
+    expect(screen.queryByText(/erst später läuft/)).toBeNull();
+    cleanup();
+    const early = pdf();
+    Object.assign(early.spec as object, { concurrency: { key: "${steps.read.output.text}" } });
+    open(early);
+    const finding = screen.getByText(/^Der Schlüssel für gleichzeitige Läufe verwendet „PDF-Text lesen“, der erst später läuft\./);
+    // A place of the whole workflow: no "Zum Feld" that would lead nowhere.
+    expect(within(finding.closest("li") as HTMLElement).queryByRole("button", { name: "Zum Feld" })).toBeNull();
+  });
+
   it("names an end with a condition and draws the way on after it", () => {
     const gated = pdf();
     (gated.spec as { steps: Record<string, unknown>[] }).steps.splice(1, 0, { id: "stop", type: "end@1", outcome: "skipped", when: "${trigger.data.size == 0}" });
     open(gated);
     expect(screen.getByText(/^Ablauf endet · übersprungen, wenn size ist gleich ‚?0‘?$/)).toBeTruthy();
     expect(screen.queryByText("Wird nie erreicht")).toBeNull();
+  });
+});
+
+describe("the submission follows the findings", () => {
+  it("is blocked exactly while a finding that blocks is listed", async () => {
+    const user = userEvent.setup();
+    const blocking = vi.fn<(blocked: boolean) => void>();
+    const open = pdf();
+    ((open.spec as { steps: { cases: { when: string }[] }[] }).steps[0]!.cases[0]!).when = "";
+    render(<Editor lang="de" initial={open} blocks={BLOCKS} onChange={() => undefined} lockedBy={null} onBlocking={blocking} />);
+    expect(blocking).toHaveBeenLastCalledWith(true);
+    expect(screen.getByRole("region", { name: /^Probleme/ })).toBeTruthy();
+    // Settled through the source: the finding goes, and so does the block.
+    await user.click(screen.getByRole("button", { name: "Quelltext" }));
+    const source = screen.getByRole("textbox", { name: "Definition als Text" }) as HTMLTextAreaElement;
+    fireEvent.change(source, { target: { value: JSON.stringify(pdf(), null, 2) } });
+    await user.click(screen.getByRole("button", { name: "Übernehmen" }));
+    expect(blocking).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("region", { name: /^Probleme/ })).toBeNull();
   });
 });
 
@@ -216,8 +255,8 @@ describe("an error path around a step", () => {
     await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
     // No try step with an empty error path, which could not be saved.
     expect(last()[1]).toEqual({ id: "notify", type: "notify@1", on_error: "continue" });
-    // The card says so.
-    expect(screen.getByText("Abgesichert: weiter bei Fehler")).toBeTruthy();
+    // The card says so, by a mark beside the name that stays with a finding too.
+    expect(document.querySelector('[data-guard][title="Abgesichert: weiter bei Fehler"]')).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Aktionen für Benachrichtigen" }));
     expect(screen.queryByRole("menuitem", { name: "Bei Fehler absichern …" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Absicherung aufheben" }));
@@ -244,6 +283,19 @@ describe("an error path around a step", () => {
     expect(last()[0]).toMatchObject({ id: "pdf", type: "switch@1" });
   });
 
+  it("marks a step that reads a file (docs/pdf_text@1) as going on after a failure", async () => {
+    const user = userEvent.setup();
+    const { last } = open(pdf());
+    await user.click(screen.getByRole("button", { name: "Aktionen für PDF-Text lesen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Bei Fehler absichern …" }));
+    const dialog = screen.getByRole("dialog", { name: "„PDF-Text lesen“ bei Fehler absichern?" });
+    await user.click(within(dialog).getByLabelText("Weitermachen, als wäre nichts passiert"));
+    await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
+    expect((last()[0]?.cases as { steps: unknown[] }[])[0]?.steps[0]).toEqual({ id: "read", type: "docs/pdf_text@1", on_error: "continue" });
+    const card = screen.getByRole("button", { name: "Aktionen für PDF-Text lesen" }).closest(".flow-editor-step") as HTMLElement;
+    expect(card.querySelector('[data-guard][title="Abgesichert: weiter bei Fehler"]')).not.toBeNull();
+  });
+
   it("lets a value step (set@1) go on only in a try step, and does not count its on_error as a guard", async () => {
     const user = userEvent.setup();
     const values = pdf();
@@ -257,6 +309,11 @@ describe("an error path around a step", () => {
     await user.click(within(dialog).getByLabelText("Weitermachen, als wäre nichts passiert"));
     await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
     expect(last()[2]).toMatchObject({ type: "try@1", steps: [{ id: "keep", type: "set@1" }], catch: [{ type: "set@1", values: {} }] });
+    // The step that only goes on is no card and no finding (flow-api takes `values: {}`);
+    // the lane of the guarded step says it.
+    expect(screen.queryByRole("button", { name: "Aktionen für Weitermachen" })).toBeNull();
+    expect(screen.queryByText(/fehlt „Werte“/)).toBeNull();
+    expect(screen.getByText("Versuch · bei Fehler weiter")).toBeTruthy();
   });
 
   it("says that an error path of its own needs a step", async () => {

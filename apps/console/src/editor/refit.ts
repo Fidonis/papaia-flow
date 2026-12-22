@@ -19,6 +19,32 @@ export interface Placement extends FitViewOptions {
 /** Space above the first step when the workflow starts at the top of the box. */
 const TOP = 24;
 
+/**
+ * After a change (of the structure or of the box): the whole width of the
+ * workflow comes into the box, if need be below the usual least scale down
+ * to WIDE_MIN, so no lane lies beside the view; the height fits down to the
+ * usual least scale, a longer workflow starts at its top and goes on below.
+ */
+const WIDE_MIN = 0.5;
+
+function placeWide(instance: ReactFlowInstance, box: HTMLElement, options: Placement): void {
+  const nodes = instance.getNodes();
+  const bounds = nodes.length === 0 ? null : instance.getNodesBounds(nodes);
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  if (bounds === null || bounds.width <= 0 || bounds.height <= 0 || width <= 0 || height <= 0 || options.minZoom === undefined) {
+    place(instance, box, options);
+    return;
+  }
+  const padding = typeof options.padding === "number" ? options.padding : 0.1;
+  const across = width / (bounds.width * (1 + 2 * padding));
+  const down = height / (bounds.height * (1 + 2 * padding));
+  const zoom = Math.max(WIDE_MIN, Math.min(options.maxZoom ?? 1, across, Math.max(down, options.minZoom)));
+  const x = (width - bounds.width * zoom) / 2 - bounds.x * zoom;
+  const y = bounds.height * zoom <= height ? (height - bounds.height * zoom) / 2 - bounds.y * zoom : TOP - bounds.y * zoom;
+  void instance.setViewport({ x, y, zoom });
+}
+
 /** Fits the workflow into the box, or shows its top at the least scale. */
 export function place(instance: ReactFlowInstance, box: HTMLElement, options: Placement): void {
   const nodes = instance.getNodes();
@@ -80,7 +106,7 @@ export function useRefit<T extends HTMLElement>(
         if (!first) {
           requestAnimationFrame(() => {
             if (instance.current !== null && clipped(element)) {
-              place(instance.current, element, fit.current);
+              placeWide(instance.current, element, fit.current);
               // The step being worked on stays in view after the new fit,
               // moved only when the fit hid it: the rest stays where the fit put it.
               requestAnimationFrame(() => show(element, instance.current, true));
@@ -98,7 +124,7 @@ export function useRefit<T extends HTMLElement>(
   const refit = useCallback(() => {
     const element = box.current;
     if (element !== null && instance.current !== null && clipped(element)) {
-      place(instance.current, element, fit.current);
+      placeWide(instance.current, element, fit.current);
       requestAnimationFrame(() => show(element, instance.current, true));
     }
   }, []);
