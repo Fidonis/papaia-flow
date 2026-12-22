@@ -279,10 +279,30 @@ describe("the step form in the editor", () => {
     expect((box.querySelector('[id$="-f-artifact"]') as HTMLInputElement).value).toBe("Datei aus Schritt „Anhang holen“");
     expect(within(box).getByText("Kommt aus: Datei aus Schritt „Anhang holen“")).toBeTruthy();
     // What the step passes on, and where it is read.
-    const outputs = within(box).getByRole("region", { name: "Ausgaben" });
+    const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
     expect(within(outputs).getByText("verwendet in „Rechnung verstehen“")).toBeTruthy();
     await user.click(within(box).getByRole("button", { name: "Übernehmen" }));
     const saved = onChange.mock.calls.at(-1)?.[0] as { spec: { steps: { input?: unknown }[] } };
     expect(saved.spec.steps[1]?.input).toEqual({ artifact: "${steps.put.output}" });
+  });
+});
+
+describe("what a step of set values delivers", () => {
+  it("lists the names under „Werte“ as they are typed", async () => {
+    const user = userEvent.setup();
+    const initial: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "set-values" },
+      spec: { triggers: [{ id: "form", type: "form@1" }], steps: [{ id: "keep", type: "set@1", title: "Merken", values: {} }] },
+    };
+    render(<Editor lang="de" initial={initial} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Merken" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const box = form("Merken");
+    await user.type(within(box).getByRole("textbox", { name: "Werte" }), "kunde = Huber{Enter}betrag = 12");
+    const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
+    expect(within(outputs).getByText("kunde")).toBeTruthy();
+    expect(within(outputs).getByText("betrag")).toBeTruthy();
   });
 });

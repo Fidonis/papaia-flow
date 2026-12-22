@@ -5995,8 +5995,8 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.outputs",
-    "text": "Outputs",
+    "key": "console.inspector.outputs",
+    "text": "What this step delivers",
     "kind": "text"
   },
   {
@@ -6827,6 +6827,31 @@
   {
     "key": "console.expert.unit.ms",
     "text": "Milliseconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.frame.unsaved",
+    "text": "The setting was not saved: the platform's settings cannot be reached right now. Try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteMissing",
+    "text": "Not saved yet: “{field}” is missing in “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOneAt",
+    "text": "Not saved yet: in “{step}”: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtField",
+    "text": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed below the canvas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtStep",
+    "text": "Not saved yet: “{step}” is not complete yet. What is missing is listed below the canvas.",
     "kind": "text"
   },
   {

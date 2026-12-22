@@ -20,7 +20,7 @@ export function OutputsSection(props: {
   }
   return (
     <section className="flow-focus-section flow-editor-outputs" aria-labelledby={heading}>
-      <h3 id={heading}>{text(lang, "editor.outputs")}</h3>
+      <h3 id={heading}>{text(lang, "inspector.outputs")}</h3>
       {outputs.length === 0 ? (
         <p>{text(lang, "inspector.steers")}</p>
       ) : (
@@ -29,7 +29,7 @@ export function OutputsSection(props: {
           <ul>
             {outputs.map((o) => (
               <li key={o.reference} className="flow-editor-output">
-                <span className="flow-editor-output-name">{text(lang, "editor.picker.item", { label: o.label, sample: o.sample })}</span>
+                <span className="flow-editor-output-name">{o.sample === "" ? o.label : text(lang, "editor.picker.item", { label: o.label, sample: o.sample })}</span>
                 {o.help !== "" && <span className="flow-editor-output-help">{o.help}</span>}
                 <span className="flow-editor-output-use">
                   {o.usedIn.length === 0 ? text(lang, "editor.unused") : text(lang, "editor.usedIn", { steps: o.usedIn.map((s) => text(lang, "branch.quoted", { value: s })).join(", ") })}

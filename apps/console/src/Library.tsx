@@ -435,6 +435,11 @@ interface ResultsProps {
 }
 
 // The columns of the table; each sorts the rows by its header (#66 study, 10 of 100).
+/** The owner as a person reads it: the name flow-api gives, else the id. */
+function ownerOf(item: Item): string {
+  return item.owner_name !== undefined && item.owner_name !== "" ? item.owner_name : item.owner;
+}
+
 const COLUMNS = ["title", "status", "trigger", "lastRun", "owner", "folder", "runs", "failureRate"] as const;
 type Column = (typeof COLUMNS)[number];
 const NUMERIC: ReadonlySet<Column> = new Set(["runs", "failureRate"]);
@@ -460,7 +465,7 @@ export function sorted(lang: Language, items: readonly Item[], sort: Sort | null
       case "lastRun":
         return item.last_run === null ? null : Date.parse(item.last_run.started_at);
       case "owner":
-        return item.owner || null;
+        return ownerOf(item) || null;
       case "folder":
         return item.folder || null;
       case "runs":
@@ -593,7 +598,7 @@ function Results({
                   {" · "}
                   {text(lang, "library.lastRun", { when: lastRun(item) })}
                   {" · "}
-                  {item.owner}
+                  {ownerOf(item)}
                   {" · "}
                   {text(lang, "library.folder", { folder: folderText(item.folder) })}
                   {figures.has(item.workflow) && (
@@ -650,7 +655,7 @@ function Results({
                   </td>
                   <td>{triggerLabels(lang, item.triggers) || "–"}</td>
                   <td>{lastRun(item)}</td>
-                  <td>{item.owner}</td>
+                  <td>{ownerOf(item)}</td>
                   <td>{folderText(item.folder)}</td>
                   <td className={classes.num}>{runs(item)}</td>
                   <td className={classes.num}>{rate(item)}</td>

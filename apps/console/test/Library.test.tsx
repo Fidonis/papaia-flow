@@ -69,6 +69,16 @@ describe("sorting and the run columns (study, 10 of 100)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nach Fehlerquote sortieren" }));
     expect(titles()).toEqual(["Beta", "alpha", "Gamma"]);
   });
+
+  it("names the owner by the name flow-api gives, not by the id", async () => {
+    const named: Listing = {
+      workflows: [{ ...LISTING.workflows[0]!, workflow: "a", title: "Beta", owner: "4f1c2d3e-0000-4000-8000-000000000001", owner_name: "Anna Huber" }],
+      folders: [],
+    };
+    render(<Library lang="de" csrf="c" read={async () => named} figuresOf={async () => figures} />);
+    expect(await screen.findByRole("cell", { name: "Anna Huber" })).toBeTruthy();
+    expect(screen.queryByText("4f1c2d3e-0000-4000-8000-000000000001")).toBeNull();
+  });
 });
 
 describe("library client", () => {

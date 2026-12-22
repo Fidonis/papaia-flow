@@ -66,6 +66,8 @@ export interface StepFormProps {
   readonly sources?: readonly Source[];
   /** What the step passes on to later steps; absent when the form does not list it. */
   readonly outputs?: readonly Output[] | undefined;
+  /** The field whose names are the step's outputs (`set@1`: "values"), listed as typed. */
+  readonly outputsFrom?: string | undefined;
   /** The block is the schedule trigger: its rule is set with the schedule form. */
   readonly schedule?: boolean;
   /** The connection of the step and those the person may choose; null when the step names none. */
@@ -250,6 +252,22 @@ function display(stored: unknown): string {
   } catch {
     return String(stored);
   }
+}
+
+/**
+ * The outputs of a step whose output names are its own values (`set@1`):
+ * the names as the form holds them now, each with what later steps read of
+ * the stored one; otherwise the stored outputs.
+ */
+function liveOutputs(stored: readonly Output[], from: string | undefined, draft: Draft): readonly Output[] {
+  const raw = from === undefined ? undefined : draft[from];
+  const names = typeof raw === "string" ? parsePairs(raw, true) : null;
+  if (names === null) {
+    return stored;
+  }
+  return Object.keys(names).map(
+    (name) => stored.find((o) => o.reference.endsWith(`.output.${name}}`)) ?? { reference: `name:${name}`, label: name, help: "", sample: "", usedIn: [] },
+  );
 }
 
 function initial(fields: readonly Field[], values: Readonly<Record<string, unknown>>): Draft {
@@ -1233,7 +1251,7 @@ export function StepForm(props: StepFormProps): ReactElement {
         </form>
         <div className="flow-focus-aside">
           {props.preview}
-          {props.outputs !== undefined && <OutputsSection lang={lang} outputs={props.outputs} steers={props.steers === true} />}
+          {props.outputs !== undefined && <OutputsSection lang={lang} outputs={liveOutputs(props.outputs, props.outputsFrom, values)} steers={props.steers === true} />}
           <ExampleSection
             lang={lang}
             id={id}

@@ -216,6 +216,8 @@ RENEW_MARGIN_S = 30
 # group onto the newest row when another replica saved first (ADR 0178).
 TOKEN_FIELDS = ("access_token", "refresh_token", "expires", "ends", "roles")
 FRAME_FIELDS = ("locale", "appearance", "prefs", "prefs_retry")
+# Added to the page a frame form returns to when prefs did not store the choice.
+FRAME_UNSAVED = "pk_notice=frame-unsaved"
 SAVE_ATTEMPTS = 5
 LOGOUT_MAX_AGE_S = 300
 RETURN_MAX = 512
@@ -1277,13 +1279,16 @@ class Console:
             raise RefusalError("FLOW-API-INVALID-REQUEST", f"{name} not allowed")
         return cookie, session, form[name]
 
-    def _back(self, request: Request) -> RedirectResponse:
-        """``303`` to the page of the console the form was sent from, else ``/``."""
+    def _back(self, request: Request, notice: str | None = None) -> RedirectResponse:
+        """``303`` to the page of the console the form was sent from, else ``/``;
+        with ``notice`` that marker is added to its query."""
         referer = request.headers.get("referer", "")
         parts = urlsplit(referer) if len(referer) <= RETURN_MAX and referer.isprintable() else None
         target = "/"
         if parts is not None and f"{parts.scheme}://{parts.netloc}" == self.config.url:
             target = _local(parts.path + (f"?{parts.query}" if parts.query else ""))
+        if notice is not None:
+            target += ("&" if "?" in target else "?") + notice
         return RedirectResponse(target, status_code=303, headers={"cache-control": "no-store"})
 
     async def _write_prefs(self, request: Request, session: Session, name: str, value: str) -> str:
@@ -1307,19 +1312,24 @@ class Console:
 
     async def _form_answer(self, request: Request, name: str, allowed: tuple[str, ...]) -> Response:
         lang = language(request.headers.get("accept-language"))
+        # The browser sent the frame's form: a refusal sends it back to its page
+        # with a marker the page shows as a sentence, never an error document.
+        browser = "text/html" in request.headers.get("accept", "")
         try:
             cookie, session, value = await self._choice(request, name, allowed)
         except RefusalError as exc:
-            return _problem(exc.error, lang)
+            return self._back(request, notice=FRAME_UNSAVED) if browser else _problem(exc.error, lang)
         set_cookie = ""
         if name != "sidebar" and self.prefs is not None:
             try:
                 await self._renew(cookie, session)
                 set_cookie = await self._write_prefs(request, session, name, value)
             except RefusalError as exc:
-                return _problem(exc.error, lang)
+                return self._back(request, notice=FRAME_UNSAVED) if browser else _problem(exc.error, lang)
             except PreferencesError as exc:
                 log.info("console frame setting not stored in prefs: %s", exc.reason)
+                if browser:
+                    return self._back(request, notice=FRAME_UNSAVED)
                 code = "FLOW-API-CONTROL-UNAVAILABLE" if exc.status >= 500 else "FLOW-API-CONFLICT"  # noqa: PLR2004
                 return _problem(ApiError(code, f"prefs: {exc.reason}"), lang)
         elif name == "appearance":

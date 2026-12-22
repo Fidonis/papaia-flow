@@ -6,7 +6,7 @@
 
 import { readLibrary } from "./libraryApi";
 import { getJson, type Answer, type Fetch } from "./api";
-import { usableConnections } from "./adminApi";
+import { type UsableConnection, usableConnections } from "./adminApi";
 import { readCatalogue, type CatalogEntry } from "./editor/catalog";
 import { ASSIGNEE_CODES, type AssigneeCode, type Problem } from "./editor/form";
 import type { Definition } from "./editor/structure";
@@ -41,6 +41,8 @@ export type Saved =
       readonly issues: number;
       /** The codes of flow-api's findings, so the editor can name the real reason. */
       readonly codes?: readonly string[];
+      /** The place of the first finding in the definition (a JSON Pointer), "" without one. */
+      readonly firstPath?: string;
     };
 
 export interface DraftApi {
@@ -53,7 +55,7 @@ export interface DraftApi {
   /** Service accounts the person may name as the identity (`GET /api/v1/service-accounts`). */
   readonly accounts?: () => Promise<readonly string[]>;
   /** Connections in force the person may choose for a step of a workflow in `folder` ("/a/b"). */
-  readonly connections?: (folder: string) => Promise<string[]>;
+  readonly connections?: (folder: string) => Promise<UsableConnection[]>;
   /** flow-api's findings about who decides the approvals of the draft (FLO-30), at their fields. */
   readonly assignees?: (definition: Definition, csrf: string, lang: string) => Promise<Problem[]>;
   /** Workflows of the library the person sees, offered to a subflow step (ADR 0064). */
@@ -162,6 +164,7 @@ export function savedOf(answer: Answer): Saved {
     codes: Array.isArray(body.issues)
       ? [...new Set(body.issues.map((i: unknown) => (isRecord(i) ? text(i.code, 80) : "")).filter((c: string) => /^FLOW-[A-Z0-9-]+$/.test(c)))].slice(0, 50)
       : [],
+    ...(Array.isArray(body.issues) && isRecord(body.issues[0]) && text(body.issues[0].path, 500) !== "" ? { firstPath: text(body.issues[0].path, 500) } : {}),
   };
 }
 

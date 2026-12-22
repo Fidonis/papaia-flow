@@ -1198,7 +1198,7 @@
   "folder.createdNoTitle": "Der Ordner {path} ist angelegt, sein Name konnte aber nicht gesetzt werden. Setzen Sie ihn mit „Umbenennen …“.",
   "editor.oneOf": "Eine dieser Angaben genügt: {fields}.",
   "editor.origin": "Kommt aus: {origin}",
-  "editor.outputs": "Ausgaben",
+  "inspector.outputs": "Das liefert dieser Schritt",
   "editor.outputsHelp": "Das gibt dieser Schritt an spätere Schritte weiter.",
   "editor.usedIn": "verwendet in {steps}",
   "editor.unused": "noch in keinem Schritt verwendet",
@@ -1364,5 +1364,10 @@
   "inspector.keyForAttempts": "Schlüssel, damit Versuche wirken",
   "inspector.keyForAttemptsHelp": "Mit einem Schlüssel darf der Ablauf den Schritt erneut versuchen, zum Beispiel mit der Nummer des Antrags.",
   "draft.incompleteTooLong": "Noch nicht gespeichert: Der Ablauf dauert für eine Person zu lange. Geben Sie Schritten kürzere Zeitlimits, oder lassen Sie ihn unter „Weitere Einstellungen › Identität“ mit einem Dienstkonto laufen.",
-  "expert.unit.ms": "Millisekunden"
+  "expert.unit.ms": "Millisekunden",
+  "frame.unsaved": "Die Einstellung wurde nicht gespeichert: Die Einstellungen der Plattform sind gerade nicht erreichbar. Versuchen Sie es später noch einmal.",
+  "draft.incompleteMissing": "Noch nicht gespeichert: In „{step}“ fehlt „{field}“.",
+  "draft.incompleteOneAt": "Noch nicht gespeichert: In „{step}“: {what}",
+  "draft.incompleteAtField": "Noch nicht gespeichert: In „{step}“ passt „{field}“ noch nicht. Was fehlt, steht unter der Zeichenfläche.",
+  "draft.incompleteAtStep": "Noch nicht gespeichert: „{step}“ ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche."
 }

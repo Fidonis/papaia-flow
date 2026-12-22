@@ -22,6 +22,8 @@ export interface Item {
   readonly triggers: readonly string[];
   readonly last_run: LastRun | null;
   readonly owner: string;
+  /** flow-api: the owner's name of the directory, else the user name, else the id. */
+  readonly owner_name?: string;
   readonly folder: string;
   /** The tags of the workflow: the labels of its definition (#63). */
   readonly tags?: readonly string[];

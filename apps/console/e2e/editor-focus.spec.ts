@@ -86,3 +86,47 @@ for (const size of [
     await expect(page.getByRole("button", { name: "Aktionen für Freigabe" })).toBeFocused();
   });
 }
+
+/** Runs in the page: the scale and offset of the canvas view. */
+function viewOf(canvas: Element): string {
+  const viewport = canvas.querySelector<HTMLElement>(".react-flow__viewport");
+  return viewport === null ? "" : getComputedStyle(viewport).transform;
+}
+
+test("Escape with changes asks first, and the person's own view comes back after the focus view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, "/workflows");
+  await page.getByRole("link", { name: "Neuer Ablauf" }).click();
+  await page.getByLabel("Titel").fill("Fokus zurück");
+  await page.getByLabel("Ordner").selectOption("/personal");
+  await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+  await page.getByRole("button", { name: "Ablauf anlegen" }).click();
+  await insert(page, "Auslöser einfügen", "Formular");
+  await insert(page, "Schritt nach Formular einfügen", "Freigabe");
+
+  // The person's own scale.
+  const canvas = page.locator(".flow-editor-canvas");
+  for (let n = 0; n < 3; n += 1) {
+    await page.locator(".react-flow__controls-zoomin").click();
+  }
+  await page.waitForTimeout(400);
+  const own = await canvas.evaluate(viewOf);
+
+  await page.getByRole("button", { name: "Aktionen für Freigabe" }).click();
+  await page.getByRole("menuitem", { name: "Einstellungen …" }).click();
+  const form = page.getByRole("form", { name: "Einstellungen für Freigabe" });
+  const name = form.getByRole("textbox", { name: "Bezeichnung" });
+  await name.fill("Freigabe der Leitung");
+  await name.press("Escape");
+  const dialog = page.getByRole("dialog", { name: "Änderungen übernehmen?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Zurück" }).click();
+  await expect(dialog).toHaveCount(0);
+  // With the focus on a button of the form as well.
+  await form.getByRole("button", { name: "Übernehmen" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(() => canvas.evaluate(viewOf), "the view the person left").toBe(own);
+});

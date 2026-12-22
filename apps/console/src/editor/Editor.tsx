@@ -4,6 +4,7 @@
 // saving the draft and checking the rights to its blocks is the server's (FL-04
 // no. 14, FLO-04-A4). While another person edits the draft the editor only shows it.
 
+import type { UsableConnection } from "../adminApi";
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { takesTestData, testDataOf, withTestData } from "./testData";
@@ -92,8 +93,9 @@ export interface EditorProps {
   readonly lockedBy: string | null;
   /** Address of the link back in a window too narrow to build; the library by default. */
   readonly back?: string;
-  /** Connections the person may choose for a step (FLO-12-A1). */
-  readonly connections?: readonly string[];
+  /** Connections the person may choose for a step (FLO-12-A1), with their
+      provider; a bare name is offered to every step of a provider. */
+  readonly connections?: readonly (string | UsableConnection)[];
   /** Actions of the draft beyond editing (its submission): at the end of the
       toolbar, so the canvas keeps its height in the window (FLO-13-A3). */
   readonly draftActions?: ReactNode;
@@ -1082,6 +1084,11 @@ export function Editor({
       return;
     }
     if (event.key === "Escape") {
+      // The key is used here: the browser must not take it as well, or it
+      // would at once cancel a dialog this opens ("Änderungen übernehmen?").
+      if (leaving === null && (paletteOver || moreOpen || laneMenu !== null || asking !== null || replacing !== null || chooser !== null || menu !== null || moving !== null || noting !== null || configuring !== null)) {
+        event.preventDefault();
+      }
       if (leaving !== null) {
         setLeaving(null);
       } else if (paletteOver) {
@@ -1711,7 +1718,7 @@ function Configure(props: {
   readonly lang: Language;
   readonly definition: Definition;
   readonly blocks: readonly BlockChoice[];
-  readonly connections: readonly string[];
+  readonly connections: readonly (string | UsableConnection)[];
   readonly problems: readonly Problem[];
   readonly workflows: readonly Workflow[];
   readonly target: { readonly id: string; readonly field: string | null; readonly seq?: number | undefined };
@@ -1759,12 +1766,16 @@ function Configure(props: {
   const offered = new Set(decisions.map((d) => d.reference));
   const sources = before.filter((s) => !offered.has(s.reference));
   const outputs = isTrigger ? undefined : outputsOf(props.definition, id, props.blocks, props.lang);
-  // A step of an action may name a connection, and so may a trigger of a
-  // provider or link (its account or secret, e.g. a signed webhook). A
-  // built-in trigger and the schedule have none.
+  // A step of a provider or link may name a connection (its account or
+  // secret, e.g. a signed webhook), and only one of that provider: the
+  // release refuses another (FLOW-REL-CONNECTION-PROVIDER). A built-in
+  // block and the schedule have none.
   const stored = typeof step.connection === "string" ? step.connection : "";
-  const connects = !isTrigger || (block !== undefined && PROVIDER_TYPE_PATTERN.test(block.type) && !timed);
-  const choice = !connects || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
+  const typeName = String(step.type ?? "");
+  const connects = PROVIDER_TYPE_PATTERN.test(typeName) && !timed;
+  const provider = typeName.split("/", 1)[0] ?? "";
+  const options = props.connections.flatMap((c) => (typeof c === "string" ? [c] : c.provider === "" || c.provider === provider ? [c.name] : []));
+  const choice = !connects || (options.length === 0 && stored === "") ? null : { options, value: stored };
   const located = findStep(props.definition, id);
   const condition = conditionRule({ type: String(step.type ?? ""), stored: step.when !== undefined, trigger: isTrigger, list: located?.list ?? TRIGGERS });
   const failure = failureRule({ type: String(step.type ?? ""), trigger: isTrigger, effect: block?.effect });
@@ -1804,6 +1815,7 @@ function Configure(props: {
       focusSeq={props.target.seq}
       sources={[...decisions, ...sources]}
       outputs={outputs}
+      outputsFrom={typeof block?.output?.["x-properties-from"] === "string" ? block.output["x-properties-from"] : undefined}
       schedule={timed}
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       branch={isBranch ? branchDraft(step) : undefined}

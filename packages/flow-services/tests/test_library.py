@@ -272,6 +272,22 @@ def test_library_shows_only_the_folders_of_the_person(dsn: str) -> None:  # noqa
                 "triggers": ["manual@1"],
             }
             assert "last_run" in item
+            # Unknown to the directory: the id; known: its display name, else the user name.
+            assert item["owner_name"] == "P-adm"
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons (person_id, external_id, user_name, active,"
+                " source) VALUES ('P-adm', 'P-adm', 'admin@example.test', true, 'idp')"
+            )
+            status, out = await _call(r, "GET", "/library", _headers(ANNA, "flow-author"))
+            item = next(w for w in out["workflows"] if w["workflow"] == "x")
+            assert item["owner_name"] == "admin@example.test"
+            await r.env.pool.execute(
+                "UPDATE flow_directory.persons SET display_name = 'Ada Admin'"
+                " WHERE person_id = 'P-adm'"
+            )
+            status, out = await _call(r, "GET", "/library", _headers(ANNA, "flow-author"))
+            item = next(w for w in out["workflows"] if w["workflow"] == "x")
+            assert (item["owner"], item["owner_name"]) == ("P-adm", "Ada Admin")
             assert out["folders"] == ["/a", "/b"]
             hits = await _library(r, ANNA, "?q=rechnung&status=draft&folder=/a", "flow-author")
             assert hits == ["a-1", "a-3", "a-5", "a-7", "a-9"]

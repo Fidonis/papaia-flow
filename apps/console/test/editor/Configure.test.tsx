@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classes } from "@papaia/kit";
@@ -204,6 +204,33 @@ describe("configuration by form", () => {
     expect(mismatched).toEqual([]);
   });
 
+  it("asks before undo on the canvas leaves changes, and keeps the field's own undo", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const subject = within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("textbox", { name: "Betreff" });
+    await user.type(subject, "Ihr Antrag");
+    // Inside the field the key is the field's own: no question.
+    fireEvent.keyDown(subject, { key: "z", ctrlKey: true });
+    expect(screen.queryByRole("dialog", { name: "Änderungen übernehmen?" })).toBeNull();
+    // On the canvas it undoes the workflow: the form asks first.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Aktionen für Bestätigung" }), { key: "z", ctrlKey: true });
+    expect(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).toBeTruthy();
+  });
+
+  it("asks when Escape leaves changes", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const subject = within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("textbox", { name: "Betreff" });
+    await user.type(subject, "Ihr Antrag");
+    // The key is taken, so the browser does not cancel the question it opens.
+    expect(fireEvent.keyDown(subject, { key: "Escape" })).toBe(false);
+    expect(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).toBeTruthy();
+  });
+
   it("opens the form from the menu of a step", async () => {
     const user = userEvent.setup();
     open();
@@ -256,7 +283,7 @@ describe("configuration by form", () => {
 });
 
 describe("connection of a step (FLO-12-A1)", () => {
-  function withConnections(connections: readonly string[], initial: Definition = draft({ to: "a@example.test", subject: "x" })) {
+  function withConnections(connections: readonly (string | { name: string; provider: string })[], initial: Definition = draft({ to: "a@example.test", subject: "x" })) {
     const { blocks, hidden } = choicesOf(readCatalogue({ entries: ENTRIES }), "de");
     const onChange = vi.fn<(definition: Definition) => void>();
     render(<Editor lang="de" initial={initial} blocks={blocks} hidden={hidden} onChange={onChange} lockedBy={null} connections={connections} />);
@@ -275,6 +302,30 @@ describe("connection of a step (FLO-12-A1)", () => {
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
     const saved = onChange.mock.calls.at(-1)?.[0] as { spec: { steps: { connection?: string }[] } };
     expect(saved.spec.steps[0]?.connection).toBe("mail-out");
+  });
+
+  it("offers only the connections of the step's provider, and none for a built-in step", async () => {
+    const user = userEvent.setup();
+    const initial = draft({ to: "a@example.test", subject: "x" });
+    const spec = initial.spec as { steps: Record<string, unknown>[] };
+    spec.steps.push({ id: "pause", type: "wait@1", title: "Pause", duration: "PT1H" });
+    withConnections(
+      [
+        { name: "mail-out", provider: "mail" },
+        { name: "e2e-hook-hmac", provider: "webhook" },
+      ],
+      initial,
+    );
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const choice = within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("combobox", { name: "Verbindung" });
+    expect(within(choice).getAllByRole("option").map((o) => o.textContent)).toEqual(["Keine Verbindung", "mail-out"]);
+    await user.click(within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("button", { name: "Abbrechen" }));
+    await user.click(screen.getByRole("button", { name: "Aktionen für Pause" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const pause = screen.getByRole("form", { name: "Einstellungen für Pause" });
+    expect(within(pause).queryByRole("combobox", { name: "Verbindung" })).toBeNull();
+    expect(within(pause).queryByText(/Keine Verbindung/)).toBeNull();
   });
 
   it("asks for no connection when none is shared and the step names none", async () => {

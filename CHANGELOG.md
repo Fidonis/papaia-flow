@@ -335,6 +335,20 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: Escape in a focus view with changes asks "Änderungen übernehmen?"
+  instead of closing nothing (the browser no longer cancels the question the
+  key opened). Closing the focus view gives back the person's own scale and
+  position unless the steps changed meanwhile. A step offers only the
+  connections of its provider, and a built-in block none. A step of "Werte
+  setzen" lists the names it sets under "Das liefert dieser Schritt" as they
+  are typed. "Noch nicht gespeichert" names the step and field of the first
+  finding ("In „Freigabe“ fehlt „Wer entscheidet“.").
+- Library: the owner column shows the person's name of the directory, else
+  the user name, instead of the id.
+- Console: a choice in the frame (appearance, language) the platform's
+  settings did not store sends the browser back to its page with a sentence,
+  never to an error document; a client that asks for JSON still gets the
+  problem.
 - Editor: "Noch nicht gespeichert" names the real reason (only the identity
   the run needs, or the one finding) instead of "unvollständig". A read of
   the trigger's data whose name is unknown after a reload is named by the

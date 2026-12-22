@@ -186,6 +186,9 @@ export function useRefit<T extends HTMLElement>(
   const own = useRef(false);
   const fit = useRef(options);
   fit.current = options;
+  // The view before the focus view opened, given back when it closes unless
+  // the structure changed meanwhile.
+  const before = useRef<{ readonly viewport: Viewport; readonly own: boolean; readonly shape: string } | null>(null);
   const onInit = useCallback((given: ReactFlowInstance) => {
     instance.current = given;
     // The first placement, once the steps are measured.
@@ -276,6 +279,9 @@ export function useRefit<T extends HTMLElement>(
     if (element === null || instance.current === null) {
       return;
     }
+    if (ids !== null && was === null) {
+      before.current = { viewport: instance.current.getViewport(), own: own.current, shape: shapeOf(instance.current) };
+    }
     if (ids !== null) {
       // Once the column has its new size and the nodes are measured.
       requestAnimationFrame(() =>
@@ -289,12 +295,38 @@ export function useRefit<T extends HTMLElement>(
         }),
       );
     } else if (was !== null) {
-      // Back from the focus view: the whole workflow as before, unless the person's own view.
-      own.current = false;
-      place(instance.current, element, fit.current);
+      const kept = before.current;
+      before.current = null;
+      const given = instance.current;
+      // Once the canvas has its width again and the steps an "Übernehmen"
+      // may have added are drawn.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (focused.current !== null) {
+            return;
+          }
+          if (kept !== null && shapeOf(given) === kept.shape) {
+            // Back from the focus view: exactly the view the person left.
+            own.current = kept.own;
+            void given.setViewport(kept.viewport);
+          } else {
+            // The structure changed meanwhile: the whole workflow again.
+            own.current = false;
+            place(given, element, fit.current);
+          }
+        }),
+      );
     }
   }, []);
   return { box, onInit, reveal, refit, moved, moveStart, moveEnd, fitted, focusOn };
+}
+
+/** The steps on the canvas, by id: equal when the structure did not change. */
+function shapeOf(given: ReactFlowInstance): string {
+  return given
+    .getNodes()
+    .map((n) => n.id)
+    .join("|");
 }
 
 /**

@@ -5995,8 +5995,8 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.outputs",
-    "text": "Ausgaben",
+    "key": "console.inspector.outputs",
+    "text": "Das liefert dieser Schritt",
     "kind": "text"
   },
   {
@@ -6827,6 +6827,31 @@
   {
     "key": "console.expert.unit.ms",
     "text": "Millisekunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.frame.unsaved",
+    "text": "Die Einstellung wurde nicht gespeichert: Die Einstellungen der Plattform sind gerade nicht erreichbar. Versuchen Sie es später noch einmal.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteMissing",
+    "text": "Noch nicht gespeichert: In „{step}“ fehlt „{field}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOneAt",
+    "text": "Noch nicht gespeichert: In „{step}“: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtField",
+    "text": "Noch nicht gespeichert: In „{step}“ passt „{field}“ noch nicht. Was fehlt, steht unter der Zeichenfläche.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtStep",
+    "text": "Noch nicht gespeichert: „{step}“ ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche.",
     "kind": "text"
   },
   {

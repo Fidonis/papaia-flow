@@ -1198,7 +1198,7 @@
   "folder.createdNoTitle": "The folder {path} has been created, but its name could not be set. Set it with “Rename …”.",
   "editor.oneOf": "One of these is enough: {fields}.",
   "editor.origin": "Comes from: {origin}",
-  "editor.outputs": "Outputs",
+  "inspector.outputs": "What this step delivers",
   "editor.outputsHelp": "This step passes these on to later steps.",
   "editor.usedIn": "used in {steps}",
   "editor.unused": "not used in any step yet",
@@ -1364,5 +1364,10 @@
   "inspector.keyForAttempts": "Key that lets attempts work",
   "inspector.keyForAttemptsHelp": "With a key the workflow may try the step again, for example with the number of the request.",
   "draft.incompleteTooLong": "Not saved yet: the workflow takes too long for a person. Give steps shorter time limits, or let it run with a service account under “More settings › Identity”.",
-  "expert.unit.ms": "Milliseconds"
+  "expert.unit.ms": "Milliseconds",
+  "frame.unsaved": "The setting was not saved: the platform's settings cannot be reached right now. Try again later.",
+  "draft.incompleteMissing": "Not saved yet: “{field}” is missing in “{step}”.",
+  "draft.incompleteOneAt": "Not saved yet: in “{step}”: {what}",
+  "draft.incompleteAtField": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed below the canvas.",
+  "draft.incompleteAtStep": "Not saved yet: “{step}” is not complete yet. What is missing is listed below the canvas."
 }
