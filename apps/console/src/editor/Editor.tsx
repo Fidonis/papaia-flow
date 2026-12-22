@@ -34,7 +34,10 @@ import {
   EditError,
   endLane,
   findStep,
+  goOnStep,
   guardOf,
+  honoursOnError,
+  onlyGoesOn,
   guardSteps,
   setContinue,
   ifElseLane,
@@ -369,7 +372,23 @@ export function Editor({
   // A value a condition reads is named like in the value picker: a trigger field by its label.
   const subjectLabel = (subject: string): string => {
     const field = /^trigger\.data\.([A-Za-z0-9_]+)$/.exec(subject)?.[1];
-    return field === undefined ? subjectName(subject) : triggerFieldName(definition, blocks, lang, field);
+    if (field !== undefined) {
+      return triggerFieldName(definition, blocks, lang, field);
+    }
+    // A value of a step's result by the title its block gives it, else its key.
+    const read = /^steps(?:\.([a-z][a-z0-9_-]*)|\['([a-z][a-z0-9_-]*)'\])\.output\.([A-Za-z0-9_]+)$/.exec(subject);
+    if (read !== null) {
+      const step = findStep(definition, read[1] ?? read[2] ?? "")?.step;
+      const output = blocks.find((b) => b.type === step?.type)?.output;
+      const props = isRecordValue(output) && isRecordValue(output.properties) ? output.properties : {};
+      const prop = props[read[3] ?? ""];
+      const titles = isRecordValue(prop) && isRecordValue(prop["x-title"]) ? prop["x-title"] : {};
+      const title = typeof titles[lang] === "string" ? titles[lang] : isRecordValue(prop) && typeof prop.title === "string" ? prop.title : "";
+      if (title !== "") {
+        return title;
+      }
+    }
+    return subjectName(subject);
   };
 
   /** "Zweig „Sonst“": the name of an if/else lane in a sentence. */
@@ -455,14 +474,22 @@ export function Editor({
     if (found === null || tryBlock === undefined) {
       return;
     }
-    // Going on after a failure needs no error path: the step lets the run go on.
-    if (mode === "continue") {
+    // Going on after a failure: a step whose failure the planner handles
+    // lets the run go on itself (on_error: continue); any other (a branch, a
+    // loop, a value) goes on only in a try step, whose error path then only
+    // goes on (one step without values: an error path is never empty).
+    if (mode === "continue" && honoursOnError(found.step)) {
       setGuarding(null);
       commit(setContinue(definition, id, true), text(lang, "editor.guardedContinue", { step: label(id) }), `actions:${id}`);
       return;
     }
     const ends = mode === "ends";
     const wrapper = stepFromBlock(definition, tryBlock);
+    if (mode === "continue") {
+      setGuarding(null);
+      commit(wrapInTry(definition, id, { ...wrapper, catch: [goOnStep(definition, text(lang, "editor.goOn"))] }), text(lang, "editor.guardedContinue", { step: label(id) }), `actions:${String(wrapper.id)}`);
+      return;
+    }
     let next = wrapInTry(definition, id, { ...wrapper, catch: [] });
     const catchList = `${found.list}/${found.index}/catch`;
     if (ends && endBlock !== undefined) {
@@ -470,6 +497,22 @@ export function Editor({
     }
     setGuarding(null);
     commit(next, text(lang, ends ? "editor.guardedEnds" : "editor.guardedOn", { step: label(id) }), ends ? `actions:${String(wrapper.id)}` : `point:${catchList}:0`);
+  };
+
+  /** What a guard does, on the card: going on after a failure, or the error path of a try step. */
+  const guardNote = (step: Readonly<Record<string, unknown>> | undefined): string | null => {
+    if (step === undefined || typeof step.type !== "string") {
+      return null;
+    }
+    if (step.type.startsWith("try@")) {
+      const caught = Array.isArray(step.catch) ? step.catch : [];
+      if (onlyGoesOn(step)) {
+        return text(lang, "editor.guardNote.tryGoesOn");
+      }
+      const last = caught.at(-1);
+      return text(lang, isRecordValue(last) && typeof last.type === "string" && last.type.startsWith("end@") ? "editor.guardNote.ends" : "editor.guardNote.path");
+    }
+    return step.on_error === "continue" && honoursOnError(step) ? text(lang, "editor.guardNote.goesOn") : null;
   };
 
   /** The name of what a try step guards: its one step, else its own name. */
@@ -486,7 +529,7 @@ export function Editor({
     }
     setUnguarding(null);
     setMenu(null);
-    if (found.step.on_error === "continue" && typeof found.step.type === "string" && !found.step.type.startsWith("try@")) {
+    if (found.step.on_error === "continue" && honoursOnError(found.step)) {
       commit(setContinue(definition, id, false), text(lang, "editor.unguarded", { step: label(id) }), `actions:${id}`);
       return;
     }
@@ -775,6 +818,7 @@ export function Editor({
         block: block?.name ?? "",
         ...(typeof step?.type === "string" ? { type: step.type } : {}),
         ...(step !== undefined && guardOf(definition, id) !== null ? { guarded: true } : {}),
+        ...(guardNote(step) === null ? {} : { note: guardNote(step) ?? "" }),
         ...(ends
           ? {
               end: {
@@ -802,7 +846,7 @@ export function Editor({
             const guarded = guardOf(definition, id);
             const target = guarded?.kind === "try" ? guarded.id : id;
             const step = findStep(definition, target)?.step;
-            if (guarded?.kind === "try" && step !== undefined && guardSteps(step) > 0) {
+            if (guarded?.kind === "try" && step !== undefined && guardSteps(step) > 0 && !onlyGoesOn(step)) {
               setMenu(null);
               setUnguarding(target);
             } else {

@@ -81,8 +81,9 @@ export function useRefit<T extends HTMLElement>(
           requestAnimationFrame(() => {
             if (instance.current !== null && clipped(element)) {
               place(instance.current, element, fit.current);
-              // The step being worked on stays in view after the new fit.
-              requestAnimationFrame(() => show(element, instance.current));
+              // The step being worked on stays in view after the new fit,
+              // moved only when the fit hid it: the rest stays where the fit put it.
+              requestAnimationFrame(() => show(element, instance.current, true));
             }
           });
         }
@@ -98,14 +99,17 @@ export function useRefit<T extends HTMLElement>(
     const element = box.current;
     if (element !== null && instance.current !== null && clipped(element)) {
       place(instance.current, element, fit.current);
-      requestAnimationFrame(() => show(element, instance.current));
+      requestAnimationFrame(() => show(element, instance.current, true));
     }
   }, []);
   return { box, onInit, reveal, refit };
 }
 
-/** Moves the view, at its scale, so the step marked current or open is inside the box. */
-function show(element: HTMLElement | null, given: ReactFlowInstance | null): void {
+/**
+ * Moves the view, at its scale, so the step marked current or open is inside
+ * the box; with `hiddenOnly` only when its middle lies outside of it.
+ */
+function show(element: HTMLElement | null, given: ReactFlowInstance | null, hiddenOnly = false): void {
   {
     const marked =
       element?.querySelector<HTMLElement>("[data-current], [data-selected]") ?? element?.querySelector<HTMLElement>(".react-flow__node:focus-within") ?? null;
@@ -115,6 +119,11 @@ function show(element: HTMLElement | null, given: ReactFlowInstance | null): voi
     }
     const frame = element.getBoundingClientRect();
     const r = node.getBoundingClientRect();
+    const x = (r.left + r.right) / 2;
+    const y = (r.top + r.bottom) / 2;
+    if (hiddenOnly && x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom) {
+      return;
+    }
     const margin = 32;
     let dx = 0;
     let dy = 0;

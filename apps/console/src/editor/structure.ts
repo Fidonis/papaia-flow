@@ -677,7 +677,7 @@ export function rejoinTargets(definition: Definition, list: string): { points: I
   const points: InsertPoint[] = [];
   let reads: BrokenRead | null = null;
   for (const point of candidates) {
-    const broken = brokenByRejoin(parentItems, lane.index, point.index, own, list, otherList);
+    const broken = brokenByRejoin(definition, lane.parent, parentItems, lane.index, point.index, own, list, otherList);
     if (broken === null) {
       points.push(point);
     } else {
@@ -688,6 +688,26 @@ export function rejoinTargets(definition: Definition, list: string): { points: I
 }
 
 /**
+ * The steps that run after a list's container, up to the main line: those
+ * after the container in its own list, then after that list's container, and
+ * so on (a branch inside a block or a loop is followed by the steps after it).
+ */
+function after(definition: Definition, list: string): unknown[] {
+  const out: unknown[] = [];
+  let here = list;
+  while (here !== MAIN) {
+    const owner = /^(.*)\/(\d+)\/(?:steps|cases\/\d+\/steps|default|catch|finally|branches\/\d+\/steps|compensate)$/.exec(here);
+    if (owner === null) {
+      break;
+    }
+    const [, outer = MAIN, position = "0"] = owner;
+    out.push(...(itemsOf(at(definition, outer)) ?? []).slice(Number(position) + 1));
+    here = outer;
+  }
+  return out;
+}
+
+/**
  * The first read a rejoin at `index` would break. The skipped steps then run
  * only on the other way: a skipped step that reads a step of the lane that
  * rejoins later would read a step that did not run (and, moved into the case,
@@ -695,7 +715,16 @@ export function rejoinTargets(definition: Definition, list: string): { points: I
  * step from the rejoin on that reads a skipped step would read one that did
  * not run when the lane was taken.
  */
-function brokenByRejoin(parent: readonly unknown[], branch: number, index: number, own: readonly unknown[], list: string, otherList: string): BrokenRead | null {
+function brokenByRejoin(
+  definition: Definition,
+  parentList: string,
+  parent: readonly unknown[],
+  branch: number,
+  index: number,
+  own: readonly unknown[],
+  list: string,
+  otherList: string,
+): BrokenRead | null {
   const moved = stepsIn(parent.slice(branch + 1, index));
   const inLane = new Set(stepsIn(own).map((s) => String(s.id ?? "")));
   for (const step of moved) {
@@ -705,7 +734,7 @@ function brokenByRejoin(parent: readonly unknown[], branch: number, index: numbe
     }
   }
   const movedIds = new Set(moved.map((s) => String(s.id ?? "")));
-  for (const step of stepsIn(parent.slice(index))) {
+  for (const step of stepsIn([...parent.slice(index), ...after(definition, parentList)])) {
     const read = [...stepReads(step)].find((id) => movedIds.has(id));
     if (read !== undefined) {
       return { reader: String(step.id ?? ""), read, missing: list };
@@ -881,6 +910,16 @@ export function forwardReads(definition: Definition): { reader: string; read: st
   visit(Array.isArray(main) ? main : [], MAIN, [], null);
   const byId = new Map(refs.map((r) => [r.id, r]));
   const out: { reader: string; read: string }[] = [];
+  // An expression outside the steps (a trigger's condition, the key of
+  // spec.concurrency, spec.on_failure) belongs to no step: every read of a
+  // step there is a forward reference, as in flow-api.
+  const outside = { ...definition, spec: { ...specOf(definition), steps: [] } };
+  const reads = stepReads({ outside });
+  for (const read of reads) {
+    if (byId.has(read)) {
+      out.push({ reader: "", read });
+    }
+  }
   for (const owner of refs) {
     for (const read of stepReads(owner.step)) {
       const target = byId.get(read);
@@ -908,6 +947,46 @@ export function forwardReads(definition: Definition): { reader: string; read: st
  */
 export type Guard = { readonly kind: "try"; readonly id: string } | { readonly kind: "continue" } | null;
 
+/**
+ * The steps whose `on_error` the planner does not evaluate: it walks them
+ * (`_step_body` of planner.py) without a failure of their own, so a failure
+ * inside them ends the run whatever their `on_error` says. `on_error` is read
+ * only for effects and waits (`_effect`, `plan_step`), `validate`, `batch`
+ * and `llm.tools` (planner.py, `_on_failure` and the checks of
+ * `step.get("on_error")`). A step of these kinds goes on after a failure only
+ * inside a try step.
+ */
+const ON_ERROR_IGNORED = new Set(["switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "subflow", "end"]);
+
+/** True when `on_error: continue` on the step lets the run go on after its failure. */
+export function honoursOnError(step: Readonly<Record<string, unknown>>): boolean {
+  return !ON_ERROR_IGNORED.has(typeName(step));
+}
+
+/** The one step of an error path that only goes on: `set@1` without values. */
+export function goOnStep(definition: Definition, title: string): Mutable {
+  const taken = allIds(definition);
+  let id = "go-on";
+  for (let n = 2; taken.has(id); n += 1) {
+    id = `go-on-${n}`;
+  }
+  return { id, type: "set@1", title, values: {} };
+}
+
+/** True when the error path of a try step only goes on (and nothing runs at its end). */
+export function onlyGoesOn(step: Readonly<Record<string, unknown>>): boolean {
+  const caught = itemsOf(step.catch) ?? [];
+  const only = caught[0];
+  return (
+    step.finally === undefined &&
+    caught.length === 1 &&
+    isRecord(only) &&
+    only.type === "set@1" &&
+    isRecord(only.values) &&
+    Object.keys(only.values).length === 0
+  );
+}
+
 export function guardOf(definition: Definition, id: string): Guard {
   const found = findStep(definition, id);
   if (found === null) {
@@ -916,7 +995,7 @@ export function guardOf(definition: Definition, id: string): Guard {
   if (typeName(found.step) === "try") {
     return { kind: "try", id };
   }
-  if (found.step.on_error === "continue") {
+  if (found.step.on_error === "continue" && honoursOnError(found.step)) {
     return { kind: "continue" };
   }
   const owner = /^(.*)\/steps$/.exec(found.list)?.[1];

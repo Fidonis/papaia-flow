@@ -1108,7 +1108,11 @@ export function Problems(props: {
         {summary}
       </p>
       {problems.length > 0 && (
-        <section className="flow-editor-problems" aria-label={summary}>
+        <section className="flow-editor-problems" aria-label={summary} data-tone={blocking === 0 ? "hint" : undefined}>
+          {/* The count, visible; the polite status above reads it out. */}
+          <p className="flow-editor-problems-title" aria-hidden="true">
+            {summary}
+          </p>
           <ul>
             {problems.map((problem, index) => {
               const message = validationMessage(lang, problem.code, problem.values);
@@ -1117,7 +1121,7 @@ export function Problems(props: {
                   <div className={problem.warning === true ? "flow-editor-hint" : classes.error} data-tone={problem.warning === true ? "warning" : undefined}>
                     <p data-pk-part="what">
                       {problem.warning === true && <Icon name="warning" size="sm" />}
-                      {message.what}{" "}
+                      {problem.what ?? message.what}{" "}
                       <span data-pk-part="consequence">{consequence(problem, message.consequence)}</span>
                     </p>
                     <p data-pk-part="todo">

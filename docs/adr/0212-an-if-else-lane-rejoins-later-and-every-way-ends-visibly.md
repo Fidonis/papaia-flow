@@ -58,16 +58,23 @@ the whole run, `try@1` has an error path (`catch`). There is no jump edge
    names the first such read ("„Ablegen“ verwendet „PDF lesen“, das im
    Zweig „Sonst“ nicht läuft"). The editor's own check also names a read of
    a later step in document order (`FLOW-EXPR-FORWARD-REFERENCE`), as
-   flow-api's validator does, so a draft the editor shows as fine is not
-   refused on submission. Only if/else lanes have the handle; a switch of several cases, a
+   flow-api's validator does, also for an expression outside the steps (a
+   trigger's condition, `spec.concurrency`, `spec.on_failure`), so a draft
+   the editor shows as fine is not refused on submission. Readers are
+   looked for after the branch and after every container around it. Only if/else lanes have the handle; a switch of several cases, a
    `parallel` and a loop do not. HTML5 drag and drop on buttons, as in ADR
    0154; edges are not connectable.
 5. **"Bei Fehler absichern …"** in the menu of a step offers three ways:
    end the run with a failure (a `try@1` whose error path is an `end@1`),
-   go on as if nothing happened (`on_error: continue` on the step, no
-   `try@1`, as an empty error path cannot be stored), or add the steps of
+   go on as if nothing happened, or add the steps of
    the error path oneself (a `try@1` with an empty error path; the dialog
-   says that it needs a step before the draft is stored). The `try@1` is
+   says that it needs a step before the draft is stored). Going on is
+   `on_error: continue` on the step only where the planner evaluates it
+   (effects and waits, `validate`, `batch`, `llm.tools`); a branch, a loop,
+   `parallel`, `try`, `block`, `set`, `transform`, `data` and `subflow`
+   ignore their `on_error`, so they are put into a `try@1` whose error path
+   is one `set@1` without values ("Weitermachen"), as an error path cannot
+   be empty. `on_error: continue` on such a step does not count as a guard. The `try@1` is
    named by the step it guards ("Abgesichert: PDF-Text lesen"). An error
    path that does not end reads "Bei Fehler (danach weiter)". "Absicherung
    aufheben" is in the menu of the guarded step and of its `try@1`, takes

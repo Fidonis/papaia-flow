@@ -135,6 +135,46 @@ async function steady(page: Page, node: Locator): Promise<void> {
     .toBe(true);
 }
 
+/** The lane names an edge runs through: points along every edge inside a name's box. */
+async function crossedLabels(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const labels = [...document.querySelectorAll<HTMLElement>(".flow-editor-lane-name")].map((l) => ({ text: l.textContent ?? "", box: l.getBoundingClientRect() }));
+    const hits = new Set<string>();
+    for (const path of document.querySelectorAll<SVGPathElement>(".react-flow__edge-path")) {
+      const matrix = path.getScreenCTM();
+      if (matrix === null) {
+        continue;
+      }
+      const length = path.getTotalLength();
+      for (let at = 0; at <= length; at += 2) {
+        const p = path.getPointAtLength(at).matrixTransform(matrix);
+        for (const { text, box } of labels) {
+          if (p.x > box.left + 1 && p.x < box.right - 1 && p.y > box.top + 1 && p.y < box.bottom - 1) {
+            hits.add(text);
+          }
+        }
+      }
+    }
+    return [...hits];
+  });
+}
+
+/** The steps (and the end) of the canvas that lie across its left or right edge. */
+async function clippedAcross(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const box = document.querySelector(".flow-editor-canvas")?.getBoundingClientRect();
+    if (box === undefined) {
+      return ["no canvas"];
+    }
+    return [...document.querySelectorAll<HTMLElement>(".react-flow__node-step, .react-flow__node-end, .react-flow__node-frame")]
+      .filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.left < box.left - 1 || r.right > box.right + 1;
+      })
+      .map((n) => n.getAttribute("data-id") ?? "");
+  });
+}
+
 /** Reloads the page and gives the steps of the stored draft. */
 async function reloaded(page: Page): Promise<Steps> {
   const loaded = page.waitForResponse((r: Response) => r.request().method() === "GET" && /\/workflows\/[^/]+\/draft$/.test(r.url()) && r.status() === 200);
@@ -178,6 +218,8 @@ test("Anna reads a PDF in the case, ends \"Sonst\" with a failure, and the run g
     await expect(page.getByTestId("rf__edge-step:switch>insert:/spec/steps/0/default:0")).toHaveCount(1);
     await expect(page.locator(`[data-id="${AFTER_BRANCH}"] .flow-editor-join`)).toHaveCount(1);
     await expect(page.locator(".flow-editor-end")).toHaveText("Ende · erfolgreich");
+    // No edge runs through the name of a lane.
+    expect(await crossedLabels(page)).toEqual([]);
     // The editor's own check blocks nothing either. A start by hand without
     // start fields brings no data, so the reads of the file's type and
     // content are named as warnings only: the change stays saved.
@@ -285,8 +327,14 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   // Stored without an empty list ("Benachrichtigen" still lacks its settings).
   expect((await saved).empty).toEqual([]);
   await expect(page.getByRole("button", { name: "Aktionen für Abgesichert: PDF-Text lesen" })).toBeVisible();
-  // The canvas grew; the lanes stay in view.
+  // The canvas grew: the view fits again, no step or lane lies across its
+  // sides (a long workflow goes on below, at the least scale), and no edge
+  // runs through a lane's name.
+  await expect(page.locator(".react-flow__node-step")).not.toHaveCount(0);
+  await expect(page.locator(".react-flow__edge-path")).not.toHaveCount(0);
+  await expect.poll(() => clippedAcross(page)).toEqual([]);
   await expect(page.locator(".flow-editor-lane-name").filter({ hasText: /^Sonst: weiter$/ })).toBeInViewport();
+  expect(await crossedLabels(page)).toEqual([]);
 
   // Taken back from the guarded step itself.
   await page.getByRole("button", { name: "Aktionen für PDF-Text lesen" }).click();

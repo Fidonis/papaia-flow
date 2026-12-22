@@ -26,6 +26,7 @@ const BLOCKS: readonly BlockChoice[] = [
   { type: "docs/pdf_text@1", kind: "step", name: "PDF-Text lesen" },
   { type: "notify@1", kind: "step", name: "Benachrichtigen", settings: "step" },
   { type: "artifact.put@1", kind: "step", name: "Archivieren", settings: "step" },
+  { type: "set@1", kind: "step", name: "Werte setzen", settings: "step" },
 ];
 
 function pdf(): Definition {
@@ -215,10 +216,47 @@ describe("an error path around a step", () => {
     await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
     // No try step with an empty error path, which could not be saved.
     expect(last()[1]).toEqual({ id: "notify", type: "notify@1", on_error: "continue" });
+    // The card says so.
+    expect(screen.getByText("Abgesichert: weiter bei Fehler")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Aktionen für Benachrichtigen" }));
     expect(screen.queryByRole("menuitem", { name: "Bei Fehler absichern …" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Absicherung aufheben" }));
     expect(last()[1]).toEqual({ id: "notify", type: "notify@1" });
+  });
+
+  it("lets a branch go on after a failure only in a try step, as the planner ignores its on_error", async () => {
+    const user = userEvent.setup();
+    const { last } = open(pdf());
+    await user.click(screen.getByRole("button", { name: "Aktionen für Verzweigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Bei Fehler absichern …" }));
+    const dialog = screen.getByRole("dialog", { name: "„Verzweigung“ bei Fehler absichern?" });
+    await user.click(within(dialog).getByLabelText("Weitermachen, als wäre nichts passiert"));
+    await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
+    const guarded = last()[0] as Record<string, unknown>;
+    expect(guarded).toMatchObject({ id: "try", type: "try@1", catch: [{ id: "go-on", type: "set@1", title: "Weitermachen", values: {} }] });
+    expect(guarded).not.toHaveProperty("on_error");
+    expect((guarded.steps as Record<string, unknown>[])[0]).toMatchObject({ id: "pdf", type: "switch@1" });
+    expect((guarded.steps as Record<string, unknown>[])[0]).not.toHaveProperty("on_error");
+    // Taken back without a question: the error path only goes on.
+    await user.click(screen.getByRole("button", { name: "Aktionen für Verzweigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Absicherung aufheben" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(last()[0]).toMatchObject({ id: "pdf", type: "switch@1" });
+  });
+
+  it("lets a value step (set@1) go on only in a try step, and does not count its on_error as a guard", async () => {
+    const user = userEvent.setup();
+    const values = pdf();
+    (values.spec as { steps: Record<string, unknown>[] }).steps[2] = { id: "keep", type: "set@1", title: "Merken", values: { a: 1 }, on_error: "continue" };
+    const { last } = open(values);
+    // on_error on set@1 does not guard: the guard is offered.
+    await user.click(screen.getByRole("button", { name: "Aktionen für Merken" }));
+    expect(screen.queryByRole("menuitem", { name: "Absicherung aufheben" })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "Bei Fehler absichern …" }));
+    const dialog = screen.getByRole("dialog", { name: "„Merken“ bei Fehler absichern?" });
+    await user.click(within(dialog).getByLabelText("Weitermachen, als wäre nichts passiert"));
+    await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
+    expect(last()[2]).toMatchObject({ type: "try@1", steps: [{ id: "keep", type: "set@1" }], catch: [{ type: "set@1", values: {} }] });
   });
 
   it("says that an error path of its own needs a step", async () => {
@@ -229,5 +267,8 @@ describe("an error path around a step", () => {
     const dialog = screen.getByRole("dialog", { name: "„Benachrichtigen“ bei Fehler absichern?" });
     await user.click(within(dialog).getByLabelText("Schritte für den Fehlerfall selbst einfügen"));
     expect(within(dialog).getByText(/mindestens einen Schritt in „Bei Fehler“/)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
+    // The finding names the empty lane and the guard as the canvas does.
+    expect(screen.getByText(/^Im Zweig „Bei Fehler[^“]*“ von „Abgesichert: Benachrichtigen“ fehlt ein Schritt\./)).toBeTruthy();
   });
 });

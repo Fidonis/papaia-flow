@@ -452,8 +452,9 @@
   background: var(--pk-color-surface-raised);
 }
 
+/* Amber on the card's surface: 5.6:1 light, 8:1 dark (WCAG AA). */
 .flow-editor-step-problem[data-tone="warning"] {
-  color: var(--pk-color-warning-text, var(--pk-color-text));
+  color: var(--pk-color-warning);
   font-weight: 500;
 }
 
@@ -767,18 +768,21 @@
   font-weight: 600;
 }
 
-.flow-editor-palette ul,
-/* A finding that does not block: amber, with its own mark, not in the colour of an error. */
+/* A finding that does not block: amber, with its own mark, not in the colour
+   of an error. The kit has only --pk-color-warning (and its rgb triple); the
+   surface is that colour at 12 % over the raised surface (color-mix, as the
+   console defines no rgba literal). Contrast, light: text 17:1, the amber
+   mark 4.7:1; dark: text 13:1, the mark 6.3:1 (WCAG AA). */
 .flow-editor-hint {
   padding: var(--pk-space-2) var(--pk-space-3);
-  border-left: 3px solid var(--pk-color-warning-text, var(--pk-color-text-muted));
-  background: var(--pk-color-warning-surface, var(--pk-color-surface-raised));
+  border-left: 3px solid var(--pk-color-warning);
+  background: color-mix(in srgb, var(--pk-color-warning) 12%, var(--pk-color-surface-raised));
   color: var(--pk-color-text);
 }
 
 .flow-editor-hint [data-pk-part="what"] svg {
   margin-right: var(--pk-space-1);
-  color: var(--pk-color-warning-text, var(--pk-color-text));
+  color: var(--pk-color-warning);
   vertical-align: -0.15em;
 }
 
@@ -786,6 +790,7 @@
   margin: 0;
 }
 
+.flow-editor-palette ul,
 .flow-editor-problems ul {
   display: grid;
   gap: var(--pk-space-1);
@@ -852,6 +857,18 @@
   padding: var(--pk-space-3) var(--pk-space-4);
   border-top: 3px solid var(--pk-color-error);
   background: var(--pk-color-surface-raised);
+}
+
+/* Only hints: the line over the list is amber, not the colour of an error. */
+.flow-editor-problems[data-tone="hint"] {
+  border-top-color: var(--pk-color-warning);
+}
+
+.flow-editor-problems-title {
+  margin: 0 0 var(--pk-space-2);
+  color: var(--pk-color-text);
+  font-size: var(--pk-text-sm);
+  font-weight: 600;
 }
 
 /* The settings of a step take a column at the right of the canvas; the
@@ -1448,12 +1465,16 @@
   height: 1px;
 }
 
+/* The name stays in the left half of its frame: the edge into a lane enters
+   its frame in the middle, so no edge crosses the name. A long name takes a
+   second line downwards, the rest is in its tooltip. */
 .flow-editor-lane-name {
   position: absolute;
   top: 0;
   left: var(--pk-space-2);
-  transform: translateY(-50%);
-  max-width: calc(100% + 4rem);
+  transform: translateY(-0.75em);
+  display: -webkit-box;
+  max-width: calc(50% - var(--pk-space-2) - 16px);
   overflow: hidden;
   padding: 0 var(--pk-space-1-5);
   border: 1px solid var(--pk-color-border);
@@ -1462,8 +1483,11 @@
   font-size: var(--pk-text-xs);
   font-weight: 600;
   line-height: 1.5;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   pointer-events: auto;
 }
 
@@ -1601,6 +1625,16 @@
   color: var(--pk-color-error);
 }
 
+/* An end says how the run ends in full: up to two lines, the rest in its tooltip. */
+.flow-editor-step[data-end] .flow-editor-step-kind {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .flow-editor-step[data-unreachable] {
   opacity: 0.6;
   border-style: dashed;
@@ -1664,6 +1698,12 @@
   left: 0;
   right: auto;
   min-width: 18rem;
+}
+
+/* No room below inside the canvas: the menu opens above its button. */
+.flow-editor-lane-end .flow-editor-menu[data-up] {
+  top: auto;
+  bottom: calc(100% + var(--pk-space-1));
 }
 
 .flow-editor-menu-note {

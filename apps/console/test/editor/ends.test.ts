@@ -308,12 +308,28 @@ describe("reads of other steps", () => {
       { reader: "early", read: "late" },
       { reader: "inner", read: "box" },
     ]);
+    // An expression outside the steps belongs to no step: a read of a step there is a forward one.
+    const outside = { ...later, spec: { ...(later.spec as object), concurrency: { key: "${steps.late.output.x}" } } };
+    expect(forwardReads(outside)).toContainEqual({ reader: "", read: "late" });
     const found = checkDefinition(later, BLOCKS, "de").filter((p) => p.code === "FLOW-EXPR-FORWARD-REFERENCE");
     expect(found.map((p) => p.step)).toEqual(["early", "inner"]);
   });
 });
 
 describe("a rejoin that would break a read", () => {
+  it("finds a reader after the block that holds the branch", () => {
+    const definition = pdf();
+    const spec = definition.spec as { steps: Record<string, unknown>[] };
+    // The branch and "Benachrichtigen" in a block; after it, "Archivieren" reads "Benachrichtigen".
+    spec.steps = [
+      { id: "box", type: "block@1", steps: [spec.steps[0], { id: "notify", type: "notify@1" }] },
+      { id: "archive", type: "artifact.put@1", input: { text: "${steps.notify.output.id}" } },
+    ];
+    const found = rejoinTargets(definition, "/spec/steps/0/steps/0/default");
+    expect(found.points).toEqual([]);
+    expect(found.reads).toEqual({ reader: "archive", read: "notify", missing: "/spec/steps/0/steps/0/default" });
+  });
+
   /** "PDF lesen" in the case; "Ablegen" after the branch reads its text. */
   function reading(): Definition {
     const definition = pdf();

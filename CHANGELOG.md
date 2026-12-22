@@ -40,12 +40,18 @@ file mirrors the published releases.
   not rejoin where that would break a read of another step; the menu says
   which step reads which. The editor's check names a read of a later step
   (FLOW-EXPR-FORWARD-REFERENCE) as flow-api does. "Bei Fehler absichern …"
-  can also let the run go on (`on_error: continue`) without an error path,
+  can also let the run go on: `on_error: continue` where the planner
+  evaluates it, else a try step whose error path only goes on,
   and the guard is taken back from the guarded step itself. Lane names use
   the label of a trigger field and quote a value with ‚…‘; lane names are
   drawn above the edges; the canvas fits again when a change lets steps
-  fall out of view. A finding that does not block is shown as a hint
-  (amber, "1 Hinweis"), and a read of a trigger field the trigger never
+  fall out of view; lane names stay in the left half of their frame, so no
+  edge crosses them, and the menu at a lane's end opens upward without room
+  below. A guarded step says so on its card ("Abgesichert: weiter bei
+  Fehler"), an end card shows its text on two lines, and an empty lane is
+  named as "Im Zweig „…“ von „…“ fehlt ein Schritt.". A finding that does
+  not block is shown as a hint (amber, "1 Hinweis", a visible count over
+  the list), and a read of a trigger field the trigger never
   brought says "den der Auslöser nicht liefert". An opened stored draft
   reads "Gespeichert". No change of the definition schema or the validator
   (ADR 0212).

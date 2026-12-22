@@ -86,6 +86,8 @@ export interface Problem {
   readonly values: Readonly<Record<string, string>>;
   /** Shown, but flow-api does not refuse the draft for it: submitting stays possible. */
   readonly warning?: true;
+  /** The sentence of the finding when it says more than its code's text (an empty lane). */
+  readonly what?: string;
 }
 
 /** A value the picker offers: where it comes from, its name and a sample. */
@@ -606,7 +608,16 @@ function structureProblems(definition: Definition, blocks: readonly BlockChoice[
           const field = /^trigger\.data\.([A-Za-z0-9_]+)$/.exec(subject)?.[1];
           return field === undefined ? subjectName(subject) : triggerFieldName(definition, blocks, lang, field);
         });
-        out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: `lane:${at}`, values: { step: name, field: text(lang, "editor.laneStep", { lane }), kind: text(lang, "editor.kindStep") } });
+        // Named as on the canvas: a try step around one step by that step.
+        const inner = typeof step.type === "string" && step.type.startsWith("try@") && Array.isArray(step.steps) && step.steps.length === 1 && isRecord(step.steps[0]) ? step.steps[0] : null;
+        const owner = inner === null ? name : text(lang, "editor.guardedName", { step: stepName(inner, blocks.find((b) => b.type === inner.type)) });
+        out.push({
+          code: "FLOW-REQUIRED-MISSING",
+          step: id,
+          field: `lane:${at}`,
+          values: { step: owner, field: text(lang, "editor.laneStep", { lane }), kind: text(lang, "editor.kindStep") },
+          what: text(lang, "editor.laneEmpty", { lane, step: owner }),
+        });
       }
     }
   }

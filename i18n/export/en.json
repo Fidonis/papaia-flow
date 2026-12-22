@@ -6265,6 +6265,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.laneEmpty",
+    "text": "The branch “{lane}” of “{step}” has no step yet.",
+    "kind": "text"
+  },
+  {
     "key": "console.branch.conditionOf",
     "text": "condition of case {n}",
     "kind": "text"
@@ -6332,6 +6337,31 @@
   {
     "key": "console.editor.guardContinue",
     "text": "Go on as if nothing happened",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.goOn",
+    "text": "Go on",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.goesOn",
+    "text": "Guarded: goes on if it fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.ends",
+    "text": "If it fails: the run ends",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.path",
+    "text": "With a path for failures",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.tryGoesOn",
+    "text": "If it fails: go on",
     "kind": "text"
   },
   {

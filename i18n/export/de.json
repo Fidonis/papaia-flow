@@ -6265,6 +6265,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.laneEmpty",
+    "text": "Im Zweig „{lane}“ von „{step}“ fehlt ein Schritt.",
+    "kind": "text"
+  },
+  {
     "key": "console.branch.conditionOf",
     "text": "Bedingung von Fall {n}",
     "kind": "text"
@@ -6332,6 +6337,31 @@
   {
     "key": "console.editor.guardContinue",
     "text": "Weitermachen, als wäre nichts passiert",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.goOn",
+    "text": "Weitermachen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.goesOn",
+    "text": "Abgesichert: weiter bei Fehler",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.ends",
+    "text": "Bei Fehler: Ablauf endet",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.path",
+    "text": "Mit Fehlerpfad",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.tryGoesOn",
+    "text": "Bei Fehler: weiter",
     "kind": "text"
   },
   {

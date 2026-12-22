@@ -14,6 +14,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type DragEvent,
   type RefObject,
   type KeyboardEvent,
@@ -138,6 +139,8 @@ export interface StepLook {
   readonly type?: string;
   /** The step is guarded against its failure (a try step, the step in one, or on_error: continue). */
   readonly guarded?: boolean;
+  /** What its guard does, as the second line of the card ("Abgesichert: weiter bei Fehler"). */
+  readonly note?: string;
   /** An end (end@1): its outcome, its message and its condition ("" without one). */
   readonly end?: { readonly outcome: string; readonly message: string; readonly when?: string };
 }
@@ -313,9 +316,11 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
         ? end?.outcome === "failed" && end.message !== "" ? `${endsFully}: ${end.message}` : endsFully
         : look?.calls !== undefined
           ? text(actions.lang, "editor.calls", { title: look.calls.title })
-          : look !== undefined && look.block !== name
-            ? look.block
-            : null;
+          : look?.note !== undefined
+            ? look.note
+            : look !== undefined && look.block !== name
+              ? look.block
+              : null;
   return (
     <div
       className="flow-editor-step nodrag nopan"
@@ -362,7 +367,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
           </span>
         ) : (
           (second !== null || look?.platform === true) && (
-            <span className="flow-editor-step-kind">
+            <span className="flow-editor-step-kind" title={second ?? undefined}>
               {look?.platform === true && <span className="flow-editor-step-platform" title={text(actions.lang, "editor.platformHint")}>{text(actions.lang, "editor.platform")}</span>}
               {second}
             </span>
@@ -492,10 +497,20 @@ export function LaneEndButton({ list, compact }: { readonly list: string; readon
   const lanes = actions.lanes;
   const first = useRef<HTMLDivElement>(null);
   const open = lanes?.menu === list;
+  // Without room below the menu inside the canvas it opens upward.
+  const [up, setUp] = useState(false);
   useEffect(() => {
-    if (open) {
-      first.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    if (!open) {
+      setUp(false);
+      return;
     }
+    const menu = first.current;
+    const box = menu?.closest(".flow-editor-canvas")?.getBoundingClientRect();
+    const at = menu?.getBoundingClientRect();
+    if (box !== undefined && at !== undefined && at.bottom > box.bottom && at.top - at.height - (menu?.parentElement?.getBoundingClientRect().height ?? 0) >= box.top) {
+      setUp(true);
+    }
+    menu?.querySelector<HTMLButtonElement>("button")?.focus();
   }, [open]);
   if (lanes === undefined || actions.readOnly) {
     return null;
@@ -530,7 +545,7 @@ export function LaneEndButton({ list, compact }: { readonly list: string; readon
         {compact ? text(actions.lang, "editor.laneEndShort") : label}
       </button>
       {open && (
-        <div ref={first} className="flow-editor-menu" role="menu" aria-label={label} onKeyDown={arrowKeys}>
+        <div ref={first} className="flow-editor-menu" role="menu" aria-label={label} data-up={up ? "" : undefined} onKeyDown={arrowKeys}>
           <p className="flow-editor-menu-note">{text(actions.lang, "editor.laneGoesOn")}</p>
           {choices.map((choice) => (
             <button key={choice.key} type="button" role="menuitem" className={classes.btn} onClick={choice.choose}>
@@ -655,10 +670,11 @@ function LaneNameNode({ data }: NodeProps): ReactElement {
   const actions = useContext(Actions);
   const lang = actions?.lang ?? "de";
   const name = (data as { name: LaneName }).name;
+  const words = laneText(lang, name, actions?.subjectLabel);
   return (
     <div className="flow-editor-lane-label" data-lane={name.kind}>
-      <span className="flow-editor-lane-name" title={name.kind === "case" && name.when !== "" ? name.when : undefined}>
-        {laneText(lang, name, actions?.subjectLabel)}
+      <span className="flow-editor-lane-name" title={name.kind === "case" && name.when !== "" ? `${words}\n${name.when}` : words}>
+        {words}
       </span>
     </div>
   );
@@ -812,8 +828,14 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       return undefined;
     }
     drawn.current = shape;
+    // Once the new nodes are drawn and measured, and once more when the
+    // panels around the canvas have settled.
     const frame = requestAnimationFrame(() => requestAnimationFrame(refit));
-    return () => cancelAnimationFrame(frame);
+    const later = setTimeout(refit, 250);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(later);
+    };
   }, [shape, refit]);
 
   const selected = actions.selected ?? null;
