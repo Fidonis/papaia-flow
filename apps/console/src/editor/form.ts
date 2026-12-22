@@ -400,7 +400,7 @@ interface TriggerRead {
 
 /**
  * Every read of the trigger's data in the steps: in the fields of their
- * block and in their condition. The question before a trigger is removed
+ * block, their name, their condition and the conditions of a branch. The question before a trigger is removed
  * counts the findings these reads give, so both name the same steps.
  */
 function triggerReads(definition: Definition, blocks: readonly BlockChoice[], lang: Language): TriggerRead[] {
@@ -419,7 +419,13 @@ function triggerReads(definition: Definition, blocks: readonly BlockChoice[], la
         places.push([field.name, values[field.name]]);
       }
     }
-    places.push(["when", step.when]);
+    // The name and the condition of the step, and the conditions of a branch's cases.
+    places.push(["title", step.title], ["when", step.when]);
+    if (Array.isArray(step.cases)) {
+      for (const c of step.cases) {
+        places.push(["cases", isRecord(c) ? c.when : undefined]);
+      }
+    }
     for (const [field, value] of places) {
       for (const part of strings(value)) {
         for (const data of triggerFieldsIn(part)) {

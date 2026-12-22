@@ -350,7 +350,7 @@ describe("schedule form (FLO-05-A6)", () => {
     expect(onApply).toHaveBeenCalledWith("", expect.objectContaining(weekdays.config), "");
   });
 
-  it("opens the schedule of a trigger from its menu, which starts with the settings (A §1)", async () => {
+  it("opens the schedule of a trigger from its menu, which starts with the settings (ADR 0211)", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn<(definition: Definition) => void>();
     const timed = workflow([{ id: "schedule-cron", type: "schedule/cron@1" }], [{ id: "notify", type: "notify@1", to: { roles: ["office"] }, text: "x" }]);

@@ -1,5 +1,5 @@
-// A trigger can be removed, replaced, noted and configured like a step (A §1,
-// E Q3/Q4): its menu, the question before something is lost, the insert point
+// A trigger can be removed, replaced, noted and configured like a step (ADR 0211):
+// its menu, the question before something is lost, the insert point
 // and the finding of a draft without a trigger, undo, the palette and a drop on
 // the trigger's card, its condition and its connection.
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -58,7 +58,7 @@ async function menu(user: ReturnType<typeof userEvent.setup>, name: string): Pro
   await user.click(screen.getByRole("button", { name: `Aktionen für ${name}` }));
 }
 
-describe("trigger on the canvas (A §1)", () => {
+describe("trigger on the canvas (ADR 0211)", () => {
   it("offers settings, replacement, note and removal in this order, and no move", async () => {
     const user = userEvent.setup();
     open(fiveSteps());
@@ -108,6 +108,42 @@ describe("trigger on the canvas (A §1)", () => {
     expect(screen.getByText(/verwendet „trigger\.data\.amount“/)).toBeTruthy();
   });
 
+  it("removes a trigger with the keyboard only, the question opening on its cancel button", async () => {
+    const user = userEvent.setup();
+    const { last } = open(reading());
+    for (let n = 0; n < 40 && document.activeElement?.getAttribute("aria-label") !== "Aktionen für Bestellantrag"; n += 1) {
+      await user.tab();
+    }
+    await user.keyboard("{Enter}");
+    for (let n = 0; n < 5 && document.activeElement?.textContent !== "Auslöser entfernen"; n += 1) {
+      await user.keyboard("{ArrowDown}");
+    }
+    await user.keyboard("{Enter}");
+    const dialog = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ entfernen?" });
+    expect(within(dialog).getByRole("button", { name: "Abbrechen" })).toBe(document.activeElement);
+    await user.tab();
+    expect(within(dialog).getByRole("button", { name: "Entfernen" })).toBe(document.activeElement);
+    await user.keyboard("{Enter}");
+    expect(triggersIn(last())).toEqual([]);
+  });
+
+  it("asks before removing a trigger whose data a branch checks", async () => {
+    const user = userEvent.setup();
+    const base = fiveSteps();
+    const spec = base.spec as Record<string, unknown>;
+    const branched = {
+      ...base,
+      spec: {
+        ...spec,
+        steps: [...(spec.steps as unknown[]), { id: "kind", type: "switch@1", cases: [{ when: "${trigger.data.type == 'pdf'}", steps: [{ id: "noop", type: "set@1" }] }] }],
+      },
+    };
+    open(branched);
+    await menu(user, "Bestellantrag");
+    await user.click(screen.getByRole("menuitem", { name: "Auslöser entfernen" }));
+    expect(screen.getByRole("dialog").textContent).toContain("1 Schritt verwendet Werte dieses Auslösers (z. B. „type“).");
+  });
+
   it("replaces a trigger from its menu in one change; start fields of a person's trigger move along", async () => {
     const user = userEvent.setup();
     const { onChange, last } = open(reading());
@@ -154,7 +190,7 @@ describe("trigger on the canvas (A §1)", () => {
   });
 });
 
-describe("settings of a trigger (E Q3, Q4)", () => {
+describe("settings of a trigger (ADR 0211)", () => {
   it("sets the condition to start over the trigger's own data, not hidden behind the expert settings", async () => {
     const user = userEvent.setup();
     const { last } = open(inbox(), ALL, ["imap-office"]);

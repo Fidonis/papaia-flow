@@ -382,7 +382,7 @@ export function Editor({
     commit(plan.next, plan.message, plan.focusOn);
   };
 
-  // The person is asked first only when something is lost (A §1).
+  // The person is asked first only when something is lost (ADR 0211).
   const askTrigger = (change: TriggerChange): void => {
     if (change.block !== undefined && (change.block.kind !== "trigger" || !blocks.includes(change.block))) {
       return;
@@ -1247,7 +1247,7 @@ function carriesFields(trigger: Readonly<Record<string, unknown>> | undefined, t
   return typeof trigger?.type === "string" && PERSON_TRIGGERS.has(trigger.type) && PERSON_TRIGGERS.has(type);
 }
 
-/** The question before a trigger is removed or replaced when that loses something (A §1). */
+/** The question before a trigger is removed or replaced when that loses something (ADR 0211). */
 function ConfirmTrigger(props: {
   readonly lang: Language;
   readonly name: string;

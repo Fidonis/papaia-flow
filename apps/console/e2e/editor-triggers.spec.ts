@@ -1,4 +1,4 @@
-// The trigger of a workflow in the browser (A §1): Anna adds a trigger,
+// The trigger of a workflow in the browser (ADR 0211): Anna adds a trigger,
 // removes it, sees the insert point and the finding of a draft without a
 // trigger, picks another one and replaces that through its menu. Every change
 // is saved; the saved definition carries the trigger the canvas shows. The

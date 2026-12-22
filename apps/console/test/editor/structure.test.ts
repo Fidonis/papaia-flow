@@ -117,7 +117,7 @@ describe("insert and delete", () => {
     }
   });
 
-  it("sets the first trigger once; another one replaces it instead (A §1)", () => {
+  it("sets the first trigger once; another one replaces it instead (ADR 0211)", () => {
     const after = insertTrigger(emptyDraft(), stepFromBlock(emptyDraft(), BLOCKS[0]!));
     expect(after.spec).toMatchObject({ triggers: [{ id: "form", type: "form@1" }] });
     // insertTrigger stays strict; a second trigger goes in through replaceTrigger.

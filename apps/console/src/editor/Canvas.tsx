@@ -139,7 +139,7 @@ export function arrowKeys(event: KeyboardEvent<HTMLElement>): void {
 
 /**
  * The menu of a step. A trigger has its settings, its replacement, a note and
- * its removal; it is not moved, as it always stands at the start (A §1).
+ * its removal; it is not moved, as it always stands at the start (ADR 0211).
  */
 function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: boolean }): ReactElement {
   const actions = useActions();

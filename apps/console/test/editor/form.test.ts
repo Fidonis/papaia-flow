@@ -84,7 +84,7 @@ describe("plain check of the configuration", () => {
   });
 });
 
-describe("check of the trigger (A §1)", () => {
+describe("check of the trigger (ADR 0211)", () => {
   const withTriggers = (triggers: unknown[], input: Record<string, unknown>, when?: string): Definition => {
     const base = draft(input);
     const spec = base.spec as Record<string, unknown>;
@@ -99,6 +99,20 @@ describe("check of the trigger (A §1)", () => {
       { code: "FLOW-REF-MISSING", step: "mail-send", field: "to", values: { step: "Bestätigung", value: "trigger.data.mail" } },
       { code: "FLOW-REF-MISSING", step: "mail-send", field: "subject", values: { step: "Bestätigung", value: "trigger.data.number" } },
       { code: "FLOW-REF-MISSING", step: "mail-send", field: "when", values: { step: "Bestätigung", value: "trigger.data.amount" } },
+    ]);
+  });
+
+  it("reads the trigger's data also in a step's name and in the cases of a branch", () => {
+    const base = withTriggers([], { to: "a@example.test", subject: "Hallo" });
+    const spec = base.spec as Record<string, unknown>;
+    const steps = [
+      ...(spec.steps as unknown[]),
+      { id: "kind", type: "switch@1", title: "Rechnung ${trigger.data.invoice}", cases: [{ when: "${trigger.data.type == 'pdf'}", steps: [{ id: "noop", type: "set@1" }] }] },
+    ];
+    const found = checkDefinition({ ...base, spec: { ...spec, steps } }, blocks, "de").filter((p) => p.step === "kind");
+    expect(found.map((p) => [p.field, p.values.value])).toEqual([
+      ["title", "trigger.data.invoice"],
+      ["cases", "trigger.data.type"],
     ]);
   });
 
