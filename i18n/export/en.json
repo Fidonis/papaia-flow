@@ -201,7 +201,7 @@
   },
   {
     "key": "console.editor.replaceTriggerAsk",
-    "text": "Replace trigger “{step}” by “{block}”?",
+    "text": "Replace trigger “{step}” by “{name}”?",
     "kind": "text"
   },
   {
@@ -216,12 +216,12 @@
   },
   {
     "key": "console.editor.triggerReadsOne",
-    "text": "1 step uses values of this trigger (for example “{field}”). It shows an error afterwards until you adjust it.",
+    "text": "1 step uses values of this trigger (for example “{field}”). It shows a problem afterwards until you adjust it.",
     "kind": "text"
   },
   {
     "key": "console.editor.triggerReadsMany",
-    "text": "{n} steps use values of this trigger (for example “{field}”). They show an error afterwards until you adjust them.",
+    "text": "{n} steps use values of this trigger (for example “{field}”). They show a problem afterwards until you adjust them.",
     "kind": "text"
   },
   {

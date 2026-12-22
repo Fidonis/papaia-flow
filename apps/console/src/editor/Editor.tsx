@@ -1262,7 +1262,7 @@ function ConfirmTrigger(props: {
     <Confirm
       lang={lang}
       action={replace ? "editor.replaceTrigger" : "editor.removeTrigger"}
-      title={replace ? text(lang, "editor.replaceTriggerAsk", { step: name, block }) : text(lang, "editor.removeTriggerAsk", { step: name })}
+      title={replace ? text(lang, "editor.replaceTriggerAsk", { step: name, name: block }) : text(lang, "editor.removeTriggerAsk", { step: name })}
       confirm={text(lang, replace ? "editor.replaceTriggerConfirm" : "editor.removeTriggerConfirm")}
       onConfirm={props.onConfirm}
       onCancel={props.onCancel}

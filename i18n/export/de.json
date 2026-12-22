@@ -201,7 +201,7 @@
   },
   {
     "key": "console.editor.replaceTriggerAsk",
-    "text": "Auslöser „{step}“ durch „{block}“ ersetzen?",
+    "text": "Auslöser „{step}“ durch „{name}“ ersetzen?",
     "kind": "text"
   },
   {

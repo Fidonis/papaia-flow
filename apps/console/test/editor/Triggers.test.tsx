@@ -150,7 +150,14 @@ describe("trigger on the canvas (A §1)", () => {
 describe("settings of a trigger (E Q3, Q4)", () => {
   it("sets the condition to start over the trigger's own data, not hidden behind the expert settings", async () => {
     const user = userEvent.setup();
-    const initial = { ...fiveSteps(), spec: { ...(fiveSteps().spec as Record<string, unknown>), triggers: [{ id: "inbox", type: "mail/received@1" }] } };
+    const base = fiveSteps();
+    const initial = {
+      ...base,
+      spec: {
+        ...(base.spec as Record<string, unknown>),
+        triggers: [{ id: "inbox", type: "mail/received@1" }],
+      },
+    };
     const { last } = open(initial, ALL, ["imap-office"]);
     await menu(user, "Mail eingegangen");
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
