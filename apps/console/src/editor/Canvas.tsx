@@ -40,7 +40,7 @@ import { layout, type LaneName } from "./layout";
 import { readCondition, subjectName } from "./branch";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
-import type { Definition, InsertPoint } from "./structure";
+import { TRIGGERS, type Definition, type InsertPoint } from "./structure";
 
 /** Drag data of a catalog block (its type) and of a step on the canvas (its id). */
 export const BLOCK_TYPE = "application/x-papaia-flow-block";
@@ -59,8 +59,13 @@ export interface CanvasActions {
   readonly openMenu: (id: string | null) => void;
   readonly startMove: (id: string) => void;
   readonly startNote: (id: string) => void;
+  /** Removes a step, or the trigger after asking when that loses something. */
   readonly remove: (id: string) => void;
   readonly configure: (id: string) => void;
+  /** Opens the block choice that puts another trigger in this trigger's place. */
+  readonly replaceTrigger?: (id: string) => void;
+  /** A block dropped on the trigger's card: a trigger block replaces it. */
+  readonly dropOnTrigger?: (id: string, type: string) => void;
   /** The step whose settings are open, kept in view. */
   readonly selected?: string | null;
   /** Whether the trigger is a built-in form, which has a preview (FLO-10-A1). */
@@ -132,15 +137,36 @@ export function arrowKeys(event: KeyboardEvent<HTMLElement>): void {
   }
 }
 
-/** The menu of a step; a trigger is only configured here (FLO-05-A6). */
+/**
+ * The menu of a step. A trigger has its settings, its replacement, a note and
+ * its removal; it is not moved, as it always stands at the start (ADR 0211).
+ */
 function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: boolean }): ReactElement {
   const actions = useActions();
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
-  const t = (key: "editor.move" | "editor.note" | "editor.delete" | "editor.configure") => text(actions.lang, key);
+  const t = (key: "editor.move" | "editor.note" | "editor.delete" | "editor.configure" | "editor.replaceTrigger" | "editor.removeTrigger") => text(actions.lang, key);
   const calls = actions.look?.(id).calls;
   return (
     <div className="flow-editor-menu nodrag nopan" role="menu" aria-label={text(actions.lang, "editor.actions", { step: actions.label(id) })} onKeyDown={arrowKeys}>
+      {trigger && (
+        <>
+          <button ref={first} type="button" role="menuitem" className={classes.btn} onClick={() => actions.configure(id)}>
+            {t("editor.configure")}
+          </button>
+          {actions.replaceTrigger !== undefined && (
+            <button type="button" role="menuitem" className={classes.btn} onClick={() => actions.replaceTrigger?.(id)}>
+              {t("editor.replaceTrigger")}
+            </button>
+          )}
+          <button type="button" role="menuitem" className={classes.btn} onClick={() => actions.startNote(id)}>
+            {t("editor.note")}
+          </button>
+          <button type="button" role="menuitem" className={classes.btn} onClick={() => actions.remove(id)}>
+            {t("editor.removeTrigger")}
+          </button>
+        </>
+      )}
       {!trigger && (
         <>
           <button ref={first} type="button" role="menuitem" className={classes.btn} onClick={() => actions.startMove(id)}>
@@ -154,9 +180,11 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
           </button>
         </>
       )}
-      <button ref={trigger ? first : undefined} type="button" role="menuitem" className={classes.btn} onClick={() => actions.configure(id)}>
-        {t("editor.configure")}
-      </button>
+      {!trigger && (
+        <button type="button" role="menuitem" className={classes.btn} onClick={() => actions.configure(id)}>
+          {t("editor.configure")}
+        </button>
+      )}
       {calls !== undefined && (
         <a role="menuitem" className={classes.btn} href={`/workflows/${encodeURIComponent(calls.workflow)}/edit`}>
           {text(actions.lang, "editor.openSubflow", { title: calls.title })}
@@ -183,6 +211,22 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
     event.dataTransfer.setData(STEP_TYPE, stepId);
     event.dataTransfer.effectAllowed = "move";
   };
+  // A block dragged from the palette onto the trigger's card replaces the
+  // trigger; whether it is a trigger is known only at the drop.
+  const replaceable = trigger && !actions.readOnly && mark === null && actions.dropOnTrigger !== undefined;
+  const over = (event: DragEvent<HTMLDivElement>) => {
+    if ([...event.dataTransfer.types].includes(BLOCK_TYPE)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    }
+  };
+  const dropped = (event: DragEvent<HTMLDivElement>) => {
+    const type = event.dataTransfer.getData(BLOCK_TYPE);
+    if (type !== "") {
+      event.preventDefault();
+      actions.dropOnTrigger?.(stepId, type);
+    }
+  };
   // A click on the card opens it; the menu stays the way for the keyboard.
   const open = (event: MouseEvent<HTMLDivElement>) => {
     if (actions.open !== undefined && !(event.target as HTMLElement).closest("button, [role=menu]")) {
@@ -208,6 +252,8 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       data-problem={problems > 0 ? "" : undefined}
       draggable={editable}
       onDragStart={editable ? start : undefined}
+      onDragOver={replaceable ? over : undefined}
+      onDrop={replaceable ? dropped : undefined}
       onClick={open}
     >
       {handles && <Handle type="target" position={Position.Top} isConnectable={false} />}
@@ -338,11 +384,18 @@ function PointNode({ data }: NodeProps<Node<PointData>>): ReactElement {
   const actions = useActions();
   // Without an insert point (read only, a test run shown) the joint stays, so
   // the line through it is still drawn.
-  const open = actions.pointLabel(data.point) !== null;
+  const name = actions.pointLabel(data.point);
+  const open = name !== null;
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} />
       {open ? <PointButton point={data.point} compact /> : <span className="flow-editor-joint" aria-hidden="true" />}
+      {/* The trigger's point is the first thing of an empty canvas: its name stands beside it. */}
+      {open && data.point.list === TRIGGERS && (
+        <span className="flow-editor-point-name" aria-hidden="true">
+          {name}
+        </span>
+      )}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </>
   );

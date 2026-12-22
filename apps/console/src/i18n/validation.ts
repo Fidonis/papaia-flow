@@ -30,6 +30,11 @@ function fill(template: string, values: Readonly<Record<string, string>>): strin
   return template.replace(/\{([a-z]+)\}/g, (whole, name: string) => values[name] ?? whole);
 }
 
+/** One sentence of the kit's closed list of consequences, e.g. for a finding that does not block. */
+export function consequenceText(lang: Language, key: "change_kept" | "not_submitted" | "submit_blocked"): string {
+  return CATALOGUES[lang].consequences[key] ?? "";
+}
+
 /** The message of a check code; a code without text gets the general one. */
 export function validationMessage(lang: Language, code: string, values: Readonly<Record<string, string>>): Message {
   const catalogue = CATALOGUES[lang];

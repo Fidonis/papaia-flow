@@ -630,6 +630,16 @@
   line-height: 1;
 }
 
+.flow-editor-point-name {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--pk-space-2));
+  color: var(--pk-color-text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
 .flow-editor-point:hover,
 .flow-editor-point:focus-visible {
   border-style: solid;
@@ -654,6 +664,11 @@
   background: var(--pk-color-surface-raised);
   box-shadow: var(--pk-shadow-peek);
   transform: translateX(-50%);
+}
+
+.flow-editor-popover h2 {
+  margin: 0;
+  font-size: var(--pk-text-lg);
 }
 
 .flow-editor-popover ul {

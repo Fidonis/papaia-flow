@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { choicesOf, readCatalogue } from "../../src/editor/catalog";
 import { checkDefinition, fieldsOf, missingTexts, withValues } from "../../src/editor/form";
-import type { Definition } from "../../src/editor/structure";
+import type { BlockChoice, Definition } from "../../src/editor/structure";
+import { validationMessage } from "../../src/i18n/validation";
 import { ENTRIES } from "./catalog.fixtures";
 
 const { blocks } = choicesOf(readCatalogue({ entries: ENTRIES }), "de");
@@ -68,7 +69,7 @@ describe("form from the block schema", () => {
 describe("plain check of the configuration", () => {
   it("reports a missing required value at its step and field", () => {
     expect(checkDefinition(draft({ to: "a@example.test" }), blocks, "de")).toEqual([
-      { code: "FLOW-REQUIRED-MISSING", step: "mail-send", field: "subject", values: { step: "Bestätigung", field: "Betreff" } },
+      { code: "FLOW-REQUIRED-MISSING", step: "mail-send", field: "subject", values: { step: "Bestätigung", field: "Betreff", kind: "Schritt" } },
     ]);
   });
 
@@ -81,5 +82,107 @@ describe("plain check of the configuration", () => {
 
   it("finds nothing in a complete configuration", () => {
     expect(checkDefinition(draft({ to: "a@example.test", subject: "Hallo" }), blocks, "de")).toEqual([]);
+  });
+});
+
+describe("check of the trigger (ADR 0211)", () => {
+  const withTriggers = (triggers: unknown[], input: Record<string, unknown>, when?: string): Definition => {
+    const base = draft(input);
+    const spec = base.spec as Record<string, unknown>;
+    const steps = (spec.steps as Record<string, unknown>[]).map((s) => (s.id === "mail-send" && when !== undefined ? { ...s, when } : s));
+    return { ...base, spec: { ...spec, triggers, steps, run_as: { mode: "service", identity: "svc-flow-office" } } };
+  };
+  const reading = { to: "${trigger.data.mail}", subject: "Antrag ${trigger.data['number']}" };
+  const missing = (field: string, value: string, read: string, warning = true) => ({
+    code: "FLOW-REF-MISSING",
+    step: "mail-send",
+    field,
+    values: { step: "Bestätigung", value, read },
+    ...(warning ? { warning: true } : {}),
+  });
+
+  it("names a draft without a trigger first, and every read of the trigger's data as a warning", () => {
+    expect(checkDefinition(withTriggers([], reading, "${trigger.data.amount > 5}"), blocks, "de")).toEqual([
+      { code: "FLOW-TRIGGER-MISSING", step: "", field: "", values: {} },
+      missing("to", "mail aus dem Auslöser", "mail"),
+      missing("subject", "number aus dem Auslöser", "number"),
+      missing("when", "amount aus dem Auslöser", "amount"),
+    ]);
+  });
+
+  it("names a field a built-in trigger does not declare as a warning, by its title", () => {
+    const form = { id: "form", type: "form@1", input_schema: { type: "object", properties: { mail: { type: "string" } } } };
+    expect(checkDefinition(withTriggers([form], { to: "${trigger.data.mail}", subject: "${trigger.data.number}" }), blocks, "de")).toEqual([
+      missing("subject", "number aus dem Auslöser", "number"),
+    ]);
+  });
+
+  it("takes the fields every declaring trigger brings, as flow-api does, and blocks then", () => {
+    const one: BlockChoice = { type: "acme/one@1", kind: "trigger", name: "Eins", output: { type: "object", properties: { mail: { title: "E-Mail" }, number: {} } } };
+    const two: BlockChoice = { type: "acme/two@1", kind: "trigger", name: "Zwei", output: { anyOf: [{ properties: { mail: {}, x: {} } }, { properties: { mail: {} } }] } };
+    const open: BlockChoice = { type: "acme/open@1", kind: "trigger", name: "Offen", output: { type: "object" } };
+    const all = [...blocks, one, two, open];
+    const triggers = [
+      { id: "one", type: "acme/one@1" },
+      { id: "two", type: "acme/two@1" },
+      { id: "wide", type: "acme/open@1" },
+    ];
+    expect(checkDefinition(withTriggers(triggers, reading), all, "de")).toEqual([missing("subject", "number aus dem Auslöser", "number", false)]);
+    // Only open data: any field may be right.
+    expect(checkDefinition(withTriggers([{ id: "wide", type: "acme/open@1" }], reading), all, "de")).toEqual([]);
+  });
+
+  it("reads the trigger's data also in a step's name and in the cases of a branch", () => {
+    const base = withTriggers([], { to: "a@example.test", subject: "Hallo" });
+    const spec = base.spec as Record<string, unknown>;
+    const steps = [
+      ...(spec.steps as unknown[]),
+      { id: "kind", type: "switch@1", title: "Rechnung ${trigger.data.invoice}", cases: [{ when: "${trigger.data.type == 'pdf'}", steps: [{ id: "noop", type: "set@1" }] }] },
+    ];
+    const found = checkDefinition({ ...base, spec: { ...spec, steps } }, blocks, "de").filter((p) => p.step === "kind");
+    expect(found.map((p) => [p.field, p.values.read])).toEqual([
+      ["title", "invoice"],
+      ["cases", "type"],
+    ]);
+  });
+
+  it("takes a start by hand, over the interface or as a function without start fields as bringing no data", () => {
+    for (const type of ["manual@1", "api@1", "mcp@1"]) {
+      const found = checkDefinition(withTriggers([{ id: "start", type }], { to: "a@example.test", subject: "${trigger.data.betreff}" }), blocks, "de");
+      expect(found.map((p) => [p.code, p.values.read, p.warning])).toEqual([["FLOW-REF-MISSING", "betreff", true]]);
+    }
+  });
+
+  it("names nothing while no trigger declares data, and ignores trigger.id and trigger.started_by", () => {
+    expect(checkDefinition(withTriggers([{ id: "form", type: "form@1" }], reading), blocks, "de")).toEqual([]);
+    const form = { id: "form", type: "form@1", input_schema: { type: "object", properties: {} } };
+    expect(checkDefinition(withTriggers([form], { to: "${trigger.started_by}", subject: "${trigger.id}" }), blocks, "de")).toEqual([]);
+  });
+
+  it("names a missing value of a trigger as one of the trigger, not of a step", () => {
+    const cron: BlockChoice = {
+      type: "schedule/cron@1",
+      kind: "trigger",
+      name: "Zeitplan",
+      schema: { type: "object", required: ["cron"], properties: { cron: { type: "string", title: "Wiederholung" } } },
+      output: { type: "object", properties: {} },
+    };
+    const found = checkDefinition(withTriggers([{ id: "cron", type: "schedule/cron@1" }], { to: "a@example.test", subject: "Hallo" }), [...blocks, cron], "de");
+    expect(found).toEqual([{ code: "FLOW-REQUIRED-MISSING", step: "cron", field: "cron", values: { step: "Zeitplan", field: "Wiederholung", kind: "Auslöser" } }]);
+    expect(validationMessage("de", "FLOW-REQUIRED-MISSING", found[0]!.values).what).toBe("Im Auslöser „Zeitplan“ fehlt „Wiederholung“.");
+  });
+
+  it("names the identity a trigger needs, as flow-api's check of run_as", () => {
+    const at = (code: string, step: string, name: string) => ({ code, step, field: "", values: { step: name } });
+    const base = draft({ to: "a@example.test", subject: "Hallo" });
+    const spec = base.spec as Record<string, unknown>;
+    const as = (run_as: unknown, triggers: unknown[]) => checkDefinition({ ...base, spec: { ...spec, run_as, triggers } }, blocks, "de");
+    const caller = { mode: "caller" };
+    expect(as(caller, [{ id: "cron", type: "schedule/cron@1", title: "Morgens" }])).toEqual([at("FLOW-SCHEDULE-NO-SA", "cron", "Morgens")]);
+    expect(as(caller, [{ id: "hook", type: "webhook/receive@1", title: "Shop" }])).toEqual([at("FLOW-IDENTITY-SERVICE-REQUIRED", "hook", "Shop")]);
+    expect(as(caller, [{ id: "mail", type: "mail/received@1", title: "Post" }])).toEqual([at("FLOW-EVENT-NO-SA", "mail", "Post")]);
+    expect(as({ mode: "service", identity: "svc-flow-office" }, [{ id: "p", type: "webhook@1", title: "Person" }])).toEqual([at("FLOW-IDENTITY-WEBHOOK-PERSON", "p", "Person")]);
+    expect(as({ mode: "service", identity: "svc-flow-office" }, [{ id: "cron", type: "schedule/cron@1" }])).toEqual([]);
+    expect(as(caller, [{ id: "form", type: "form@1" }])).toEqual([]);
   });
 });

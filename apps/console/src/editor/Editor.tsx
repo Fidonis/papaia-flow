@@ -9,16 +9,17 @@ import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { takesTestData, testDataOf, withTestData } from "./testData";
 import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { Alert, Message } from "../kit";
+import { Confirm } from "../Confirm";
 import { arrowKeys, Canvas, type CanvasActions, type StepLook, type TrialMark } from "./Canvas";
 import type { Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
-import { checkDefinition, fieldsOf, outputsOf, settingsKey, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
+import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette } from "./Palette";
@@ -37,7 +38,10 @@ import {
   moveStep,
   noteOf,
   NOTE_MAX,
+  PROVIDER_TYPE_PATTERN,
   removeStep,
+  removeTrigger,
+  replaceTrigger,
   setNote,
   stepFromBlock,
   TRIGGERS,
@@ -73,6 +77,8 @@ export interface EditorProps {
   readonly remoteProblems?: readonly Problem[];
   /** Saving state of the draft, shown beside its title. */
   readonly saveState?: ReactNode;
+  /** The last save was refused (ADR 0166): the findings say the change is not saved, as the status line does. */
+  readonly unsaved?: boolean;
   /** The test run shown on the canvas (FLO-06), or null. */
   readonly trial?: TrialShown | null;
   /** Workflows of the library a subflow step may run (ADR 0064), offered by name. */
@@ -155,6 +161,7 @@ export function Editor({
   draftActions,
   remoteProblems = NO_PROBLEMS,
   saveState,
+  unsaved = false,
   trial = null,
   onCloseTrial,
   workflows = NO_WORKFLOWS,
@@ -163,6 +170,10 @@ export function Editor({
   const [history, setHistory] = useState<History<Definition>>(() => begin(initial));
   const [status, setStatus] = useState("");
   const [chooser, setChooser] = useState<InsertPoint | null>(null);
+  // The trigger the block choice replaces ("Auslöser ersetzen …").
+  const [replacing, setReplacing] = useState<string | null>(null);
+  // A removal or replacement of a trigger that waits for the person's answer.
+  const [asking, setAsking] = useState<TriggerChange | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [noting, setNoting] = useState<string | null>(null);
@@ -185,9 +196,12 @@ export function Editor({
   current.current = history;
   const definition = history.present;
   const readOnly = lockedBy !== null;
+  // The triggers of the last state that had any: after a removal the
+  // findings still name a field by its label.
+  const former = useMemo(() => [...history.past].reverse().map(triggersOf).find((t) => t.length > 0) ?? [], [history.past]);
   const problems = useMemo(
-    () => [...checkDefinition(definition, blocks, lang), ...remoteProblems],
-    [definition, blocks, lang, remoteProblems],
+    () => [...checkDefinition(definition, blocks, lang, former), ...remoteProblems],
+    [definition, blocks, lang, former, remoteProblems],
   );
 
   // The canvas draws its nodes after the definition changed: the focus waits
@@ -251,6 +265,8 @@ export function Editor({
     setChooser(null);
     setNoting(null);
     setConfiguring(null);
+    setReplacing(null);
+    setAsking(null);
     onChange(after.present);
     setStatus(text(lang, back ? "editor.undone" : "editor.redone"));
   };
@@ -270,6 +286,18 @@ export function Editor({
   const insert = (point: InsertPoint, block: BlockChoice): void => {
     const wanted = point.list === TRIGGERS ? "trigger" : "step";
     if (block.kind !== wanted || !blocks.includes(block)) {
+      return;
+    }
+    // The trigger's insert point is drawn only while there is none; a choice
+    // left open from before replaces the one trigger, never one of several.
+    const present = triggersOf(definition);
+    if (point.list === TRIGGERS && present.length > 0) {
+      setChooser(null);
+      if (present.length > 1) {
+        setStatus(text(lang, "editor.triggerWhich", { step: block.name }));
+      } else {
+        askTrigger({ id: String(present[0]?.id ?? ""), block });
+      }
       return;
     }
     const step = stepFromBlock(definition, block);
@@ -292,6 +320,109 @@ export function Editor({
       text(lang, "editor.inserted", { step: block.name }),
       point.list === TRIGGERS ? "point:/spec/steps:0" : `actions:${id}`,
     );
+  };
+
+  // Whatever shows the trigger is closed with it.
+  const forget = (id: string): void => {
+    setMenu(null);
+    setNoting(null);
+    setReplacing(null);
+    setAsking(null);
+    if (configuring?.id === id) {
+      setConfiguring(null);
+    }
+    if (previewing === id) {
+      setPreviewing(null);
+    }
+  };
+
+  /** The definition after the removal or replacement, with its status and focus; null when it cannot be done. */
+  const planTrigger = (change: TriggerChange): { next: Definition; message: string; focusOn: string } | null => {
+    const { id, block } = change;
+    const name = label(id);
+    if (block === undefined) {
+      return { next: removeTrigger(definition, id), message: text(lang, "editor.triggerRemoved", { step: name }), focusOn: `point:${TRIGGERS}:0` };
+    }
+    const old = triggersOf(definition).find((t) => t.id === id);
+    const fresh = stepFromBlock(removeTrigger(definition, id), block);
+    if (carriesFields(old, block.type) && old?.input_schema !== undefined) {
+      fresh.input_schema = structuredClone(old.input_schema);
+    }
+    try {
+      return {
+        next: replaceTrigger(definition, id, fresh),
+        message: text(lang, "editor.triggerReplaced", { old: name, step: block.name }),
+        focusOn: `actions:${String(fresh.id)}`,
+      };
+    } catch (error) {
+      if (!(error instanceof EditError)) {
+        throw error;
+      }
+      return null;
+    }
+  };
+
+  /**
+   * What the change loses: the steps whose reads of the trigger's data break
+   * (the check's own findings, so the question and the list agree), the start
+   * fields that do not move along, the trigger's own settings, and the
+   * identity of the workflow the new trigger needs.
+   */
+  const losses = (change: TriggerChange, next: Definition): Losses => {
+    const found = (def: Definition) => checkDefinition(def, blocks, lang, triggersOf(definition));
+    const key = (p: Problem) => `${p.code}:${p.step}:${p.field}:${p.values.read ?? ""}`;
+    const before = new Set(found(definition).map(key));
+    const added = found(next).filter((p) => !before.has(key(p)));
+    const reads = added.filter((p) => p.code === "FLOW-REF-MISSING" && p.values.read !== undefined);
+    const trigger = triggersOf(definition).find((t) => t.id === change.id);
+    const schema = trigger?.input_schema;
+    const own = schema !== null && typeof schema === "object" && Object.keys((schema as Record<string, unknown>).properties ?? {}).length > 0;
+    const carried = change.block !== undefined && carriesFields(trigger, change.block.type);
+    const identity = added.find((p) => IDENTITY_CODES.has(p.code))?.code;
+    const first = reads[0]?.values.read;
+    return {
+      steps: new Set(reads.map((p) => p.step)).size,
+      example: first === undefined ? "" : triggerFieldName(definition, blocks, lang, first),
+      fields: own && !carried,
+      // A removal was asked for as such; a replacement drops the settings unasked.
+      settings: change.block !== undefined && hasSettings(trigger),
+      identity: identity === undefined ? null : identity === "FLOW-IDENTITY-WEBHOOK-PERSON" ? "person" : "service",
+    };
+  };
+
+  const changeTrigger = (change: TriggerChange): void => {
+    const plan = planTrigger(change);
+    forget(change.id);
+    if (plan === null) {
+      setStatus(text(lang, "editor.insertFailed", { step: change.block?.name ?? "" }));
+      setFocus(`actions:${change.id}`);
+      return;
+    }
+    commit(plan.next, plan.message, plan.focusOn);
+  };
+
+  // The person is asked first only when something is lost (ADR 0211).
+  const askTrigger = (change: TriggerChange): void => {
+    if (change.block !== undefined && (change.block.kind !== "trigger" || !blocks.includes(change.block))) {
+      return;
+    }
+    // The same block again would only reset the trigger's settings.
+    if (change.block !== undefined && triggersOf(definition).find((t) => t.id === change.id)?.type === change.block.type) {
+      setMenu(null);
+      setReplacing(null);
+      setStatus(text(lang, "editor.triggerSame", { step: label(change.id) }));
+      setFocus(`actions:${change.id}`);
+      return;
+    }
+    const plan = planTrigger(change);
+    const lost = plan === null ? null : losses(change, plan.next);
+    if (lost !== null && (lost.steps > 0 || lost.fields || lost.settings || lost.identity !== null)) {
+      setMenu(null);
+      setReplacing(null);
+      setAsking(change);
+    } else {
+      changeTrigger(change);
+    }
   };
 
   const move = (id: string, point: InsertPoint): void => {
@@ -368,7 +499,24 @@ export function Editor({
     },
     openMenu: (id) => {
       setChooser(null);
+      setReplacing(null);
       setMenu(id);
+    },
+    replaceTrigger: (id) => {
+      setMenu(null);
+      setChooser(null);
+      setReplacing(id);
+    },
+    dropOnTrigger: (id, type) => {
+      const block = blocks.find((b) => b.type === type);
+      if (readOnly || block === undefined) {
+        return;
+      }
+      if (block.kind === "trigger") {
+        askTrigger({ id, block });
+      } else {
+        setStatus(text(lang, "editor.notATrigger", { step: block.name }));
+      }
     },
     startMove: (id) => {
       setMenu(null);
@@ -417,6 +565,10 @@ export function Editor({
       }
     },
     remove: (id) => {
+      if (triggersOf(definition).some((t) => t.id === id)) {
+        askTrigger({ id });
+        return;
+      }
       const found = findStep(definition, id);
       if (found === null) {
         return;
@@ -433,7 +585,13 @@ export function Editor({
       return;
     }
     if (event.key === "Escape") {
-      if (chooser !== null) {
+      if (asking !== null) {
+        setAsking(null);
+        setFocus(`actions:${asking.id}`);
+      } else if (replacing !== null) {
+        setReplacing(null);
+        setFocus(`actions:${replacing}`);
+      } else if (chooser !== null) {
         setChooser(null);
         setFocus(pointKey(chooser));
       } else if (menu !== null) {
@@ -661,6 +819,16 @@ export function Editor({
               hidden={hidden}
               onHide={() => togglePalette(false)}
               onPick={(block) => {
+                const present = triggersOf(definition);
+                if (block.kind === "trigger" && present.length > 1) {
+                  // Which one is meant only its card can tell: its menu or a drop on it.
+                  setStatus(text(lang, "editor.triggerWhich", { step: block.name }));
+                  return;
+                }
+                if (block.kind === "trigger" && present[0] !== undefined) {
+                  askTrigger({ id: String(present[0].id ?? ""), block });
+                  return;
+                }
                 const points = insertPoints(definition);
                 const point =
                   block.kind === "trigger"
@@ -712,6 +880,32 @@ export function Editor({
               }}
             />
           )}
+          {replacing !== null && (
+            <Chooser
+              lang={lang}
+              title={text(lang, "editor.replaceTriggerTitle", { step: label(replacing) })}
+              // The trigger in place is no choice: it would only lose its settings.
+              blocks={blocks.filter((b) => b.kind === "trigger" && b.type !== triggersOf(definition).find((t) => t.id === replacing)?.type)}
+              onChoose={(block) => askTrigger({ id: replacing, block })}
+              onClose={() => {
+                setFocus(`actions:${replacing}`);
+                setReplacing(null);
+              }}
+            />
+          )}
+          {asking !== null && (
+            <ConfirmTrigger
+              lang={lang}
+              name={label(asking.id)}
+              block={asking.block?.name ?? null}
+              lost={losses(asking, planTrigger(asking)?.next ?? definition)}
+              onConfirm={() => changeTrigger(asking)}
+              onCancel={() => {
+                setFocus(`actions:${asking.id}`);
+                setAsking(null);
+              }}
+            />
+          )}
           {noting !== null && (
             <NoteForm
               lang={lang}
@@ -729,7 +923,28 @@ export function Editor({
           )}
           </div>
           <div className="flow-editor-problems-dock">
-            <Problems lang={lang} problems={problems} onJump={(p: Problem) => setConfiguring({ id: p.step, field: p.field })} />
+            <Problems
+              lang={lang}
+              problems={problems}
+              unsaved={unsaved}
+              onJump={(p: Problem) => {
+                // Without a trigger the way out is the block choice at its insert point.
+                if (p.code === "FLOW-TRIGGER-MISSING") {
+                  setConfiguring(null);
+                  setChooser(insertPoints(definition).find((point) => point.list === TRIGGERS) ?? null);
+                } else if (IDENTITY_CODES.has(p.code)) {
+                  // The identity is a setting of the workflow, not of the trigger.
+                  setConfiguring(null);
+                  const details = root.current?.querySelector<HTMLDetailsElement>("details.flow-editor-more");
+                  if (details) {
+                    details.open = true;
+                  }
+                  root.current?.querySelector<HTMLElement>("#flow-identity")?.focus();
+                } else {
+                  setConfiguring({ id: p.step, field: p.field });
+                }
+              }}
+            />
           </div>
           {side}
         </div>
@@ -918,9 +1133,12 @@ function Configure(props: {
   const offered = new Set(decisions.map((d) => d.reference));
   const sources = before.filter((s) => !offered.has(s.reference));
   const outputs = isTrigger ? undefined : outputsOf(props.definition, id, props.blocks, props.lang);
-  // A step of an action may name a connection; a trigger never does.
+  // A step of an action may name a connection, and so may a trigger of a
+  // provider or link (its account or secret, e.g. a signed webhook). A
+  // built-in trigger and the schedule have none.
   const stored = typeof step.connection === "string" ? step.connection : "";
-  const choice = block?.kind === "trigger" || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
+  const connects = !isTrigger || (block !== undefined && PROVIDER_TYPE_PATTERN.test(block.type) && !timed);
+  const choice = !connects || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
   return (
     <StepForm
       connection={choice}
@@ -937,11 +1155,13 @@ function Configure(props: {
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       branch={isBranch ? branchDraft(step) : undefined}
       expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
+      start={isTrigger ? { when: step.when, sources: ownTriggerSources(props.definition, id, props.blocks, props.lang) } : undefined}
       testData={block?.kind === "trigger" || isTrigger || !takesTestData(step) ? undefined : { value: testDataOf(step) }}
       evaluate={ask === undefined ? undefined : (template) => ask(template, contextOf(props.definition, sources, props.input ?? null))}
       onApply={(title, values, connection, extras) => {
         const cases = extras?.branch;
         const expert = extras?.expert;
+        const start = extras?.start;
         const base = extras?.testData === undefined ? props.definition : withTestData(props.definition, id, extras.testData.value);
         const named = updateStep(base, id, (s) => {
           if (title === "") {
@@ -961,6 +1181,13 @@ function Configure(props: {
               delete s[name];
             }
             Object.assign(s, structuredClone(expert));
+          }
+          if (start !== undefined) {
+            if (start.when === undefined) {
+              delete s.when;
+            } else {
+              s.when = start.when;
+            }
           }
           // The cases keep their steps; "Sonst" keeps its steps while it stays.
           if (cases !== undefined) {
@@ -983,14 +1210,19 @@ function Configure(props: {
 
 function Chooser(props: {
   readonly lang: Language;
+  /** The name of the dialog, shown as its heading; "Baustein wählen" (not shown) by default. */
+  readonly title?: string;
   readonly blocks: readonly BlockChoice[];
   readonly onChoose: (block: BlockChoice) => void;
   readonly onClose: () => void;
 }): ReactElement {
   const box = useRef<HTMLDivElement>(null);
+  const heading = useId();
   useEffect(() => box.current?.querySelector<HTMLButtonElement>("button")?.focus(), []);
+  const named = props.title === undefined ? { "aria-label": text(props.lang, "editor.chooseBlock") } : { "aria-labelledby": heading };
   return (
-    <div ref={box} className="flow-editor-popover" role="dialog" aria-label={text(props.lang, "editor.chooseBlock")} onKeyDown={arrowKeys}>
+    <div ref={box} className="flow-editor-popover" role="dialog" {...named} onKeyDown={arrowKeys}>
+      {props.title !== undefined && <h2 id={heading}>{props.title}</h2>}
       {props.blocks.length === 0 ? (
         <p>{text(props.lang, "editor.noBlocks")}</p>
       ) : (
@@ -1048,5 +1280,83 @@ function NoteForm(props: {
         </button>
       </div>
     </form>
+  );
+}
+
+/** A removal (no block) or replacement of a trigger. */
+interface TriggerChange {
+  readonly id: string;
+  readonly block?: BlockChoice;
+}
+
+/** Triggers a person starts: their start fields mean the same in each (ADR 0202). */
+const PERSON_TRIGGERS = new Set(["manual@1", "api@1", "mcp@1", "form@1", "webhook@1"]);
+
+/** Whether the start fields of the trigger move along to a trigger of this type. */
+function carriesFields(trigger: Readonly<Record<string, unknown>> | undefined, type: string): boolean {
+  return typeof trigger?.type === "string" && PERSON_TRIGGERS.has(trigger.type) && PERSON_TRIGGERS.has(type);
+}
+
+/** What removing or replacing a trigger loses (ADR 0211). */
+interface Losses {
+  /** Steps whose reads of the trigger's data break, and the plain name of one field read. */
+  readonly steps: number;
+  readonly example: string;
+  /** Start fields that do not move along. */
+  readonly fields: boolean;
+  /** Settings of the trigger itself: its name, condition, connection, configuration. */
+  readonly settings: boolean;
+  /** The identity the workflow then needs: a service account, or the starting person. */
+  readonly identity: "service" | "person" | null;
+}
+
+/** The findings of the identity a trigger needs (flow-api's check of `run_as`). */
+const IDENTITY_CODES: ReadonlySet<string> = new Set(["FLOW-SCHEDULE-NO-SA", "FLOW-EVENT-NO-SA", "FLOW-IDENTITY-SERVICE-REQUIRED", "FLOW-IDENTITY-WEBHOOK-PERSON"]);
+
+/** The settings a trigger keeps besides its id and type; a new trigger starts without them. */
+const TRIGGER_SETTINGS = ["title", "description", "examples", "config", "when", "connection", "answer", "signal"] as const;
+
+function hasSettings(trigger: Readonly<Record<string, unknown>> | undefined): boolean {
+  return (
+    trigger !== undefined &&
+    TRIGGER_SETTINGS.some((name) => {
+      const value = trigger[name];
+      return typeof value === "string" ? value.trim() !== "" : Array.isArray(value) ? value.length > 0 : value !== null && typeof value === "object" && Object.keys(value).length > 0;
+    })
+  );
+}
+
+/** The question before a trigger is removed or replaced when that loses something (ADR 0211). */
+function ConfirmTrigger(props: {
+  readonly lang: Language;
+  readonly name: string;
+  readonly block: string | null;
+  readonly lost: Losses;
+  readonly onConfirm: () => void;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const { lang, name, block, lost } = props;
+  const many = lost.steps !== 1;
+  const reads =
+    block === null
+      ? text(lang, many ? "editor.triggerReadsMany" : "editor.triggerReadsOne", { n: String(lost.steps), field: lost.example })
+      : text(lang, many ? "editor.replaceReadsMany" : "editor.replaceReadsOne", { n: String(lost.steps), field: lost.example, name: block });
+  return (
+    <Confirm
+      lang={lang}
+      action={block !== null ? "editor.replaceTrigger" : "editor.removeTrigger"}
+      title={block !== null ? text(lang, "editor.replaceTriggerAsk", { step: name, name: block }) : text(lang, "editor.removeTriggerAsk", { step: name })}
+      confirm={text(lang, block !== null ? "editor.replaceTriggerConfirm" : "editor.removeTriggerConfirm")}
+      onConfirm={props.onConfirm}
+      onCancel={props.onCancel}
+    >
+      {lost.steps > 0 && <p>{reads}</p>}
+      {lost.fields && <p>{text(lang, "editor.triggerFieldsLost")}</p>}
+      {lost.settings && <p>{text(lang, "editor.triggerSettingsLost")}</p>}
+      {lost.identity !== null && block !== null && (
+        <p>{text(lang, lost.identity === "person" ? "editor.triggerNeedsPerson" : "editor.triggerNeedsAccount", { name: block })}</p>
+      )}
+      <p>{text(lang, "editor.undoPossible")}</p>
+    </Confirm>
   );
 }

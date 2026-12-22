@@ -9,11 +9,15 @@ import {
   insertTrigger,
   moveStep,
   PROVIDER_TYPE_PATTERN,
+  noteOf,
   removeStep,
+  removeTrigger,
+  replaceTrigger,
   setNote,
   stepFromBlock,
   stepIds,
 } from "../../src/editor/structure";
+import type { Definition } from "../../src/editor/structure";
 import { BLOCKS, emptyDraft, fiveSteps, keys, withoutUi } from "./fixtures";
 
 const approval = BLOCKS[1]!;
@@ -113,10 +117,62 @@ describe("insert and delete", () => {
     }
   });
 
-  it("sets the first trigger once", () => {
+  it("sets the first trigger once; another one replaces it instead (ADR 0211)", () => {
     const after = insertTrigger(emptyDraft(), stepFromBlock(emptyDraft(), BLOCKS[0]!));
     expect(after.spec).toMatchObject({ triggers: [{ id: "form", type: "form@1" }] });
+    // insertTrigger stays strict; a second trigger goes in through replaceTrigger.
     expect(() => insertTrigger(after, { id: "other", type: "form@1" })).toThrow(EditError);
+    expect(replaceTrigger(after, "form", { id: "manual", type: "manual@1" }).spec).toMatchObject({ triggers: [{ id: "manual", type: "manual@1" }] });
+  });
+});
+
+describe("triggers", () => {
+  const twoTriggers = (): Definition => ({
+    ...fiveSteps(),
+    spec: {
+      ...(fiveSteps().spec as Record<string, unknown>),
+      triggers: [
+        { id: "request", type: "form@1", title: "Bestellantrag" },
+        { id: "nightly", type: "schedule/cron@1" },
+      ],
+    },
+  });
+
+  it("removes a trigger with its note and leaves the input untouched", () => {
+    const before = setNote(fiveSteps(), "request", "Kommt aus dem Intranet");
+    const frozen = JSON.stringify(before);
+    const after = removeTrigger(before, "request");
+    expect(JSON.stringify(before)).toBe(frozen);
+    expect(after.spec).toMatchObject({ triggers: [] });
+    expect(noteOf(after, "request")).toBe("");
+    expect(stepIds(after)).toEqual(stepIds(before));
+    expect(insertPoints(after)[0]).toEqual({ list: "/spec/triggers", index: 0, after: null, owner: null, branch: 0 });
+    expect(() => removeTrigger(after, "request")).toThrow(EditError);
+    expect(() => removeTrigger(before, "check")).toThrow(EditError);
+  });
+
+  it("replaces a trigger at its index, moves its note and checks the new id", () => {
+    const before = setNote(twoTriggers(), "request", "Kommt aus dem Intranet");
+    const after = replaceTrigger(before, "request", { id: "manual", type: "manual@1" });
+    expect((after.spec as { triggers: unknown[] }).triggers).toEqual([{ id: "manual", type: "manual@1" }, { id: "nightly", type: "schedule/cron@1" }]);
+    expect(noteOf(after, "manual")).toBe("Kommt aus dem Intranet");
+    expect(noteOf(after, "request")).toBe("");
+    // The old id is free again; a taken one or a bad type is refused.
+    expect(replaceTrigger(before, "request", { id: "request", type: "api@1" }).spec).toMatchObject({ triggers: [{ id: "request", type: "api@1" }, {}] });
+    expect(() => replaceTrigger(before, "request", { id: "check", type: "api@1" })).toThrow(EditError);
+    expect(() => replaceTrigger(before, "request", { id: "x", type: "Bad" })).toThrow(EditError);
+    expect(() => replaceTrigger(before, "gone", { id: "x", type: "api@1" })).toThrow(EditError);
+  });
+
+  it("lets a trigger of the same block keep the id it replaces", () => {
+    const formed = insertTrigger(emptyDraft(), stepFromBlock(emptyDraft(), BLOCKS[0]!));
+    expect(stepFromBlock(formed, BLOCKS[0]!).id).toBe("form-2");
+    expect(stepFromBlock(removeTrigger(formed, "form"), BLOCKS[0]!).id).toBe("form");
+  });
+
+  it("keeps a note on a trigger", () => {
+    expect(noteOf(setNote(fiveSteps(), "request", " Start "), "request")).toBe("Start");
+    expect(() => setNote(fiveSteps(), "nobody", "x")).toThrow(EditError);
   });
 });
 

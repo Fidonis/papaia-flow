@@ -170,6 +170,156 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.replaceTrigger",
+    "text": "Auslöser ersetzen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTrigger",
+    "text": "Auslöser entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerRemoved",
+    "text": "„{step}“ entfernt. Wählen Sie einen neuen Auslöser.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReplaced",
+    "text": "„{old}“ durch „{step}“ ersetzt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerTitle",
+    "text": "Auslöser „{step}“ ersetzen: neuen Auslöser wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerAsk",
+    "text": "Auslöser „{step}“ entfernen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerAsk",
+    "text": "Auslöser „{step}“ durch „{name}“ ersetzen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerConfirm",
+    "text": "Entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerConfirm",
+    "text": "Ersetzen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsOne",
+    "text": "1 Schritt verwendet einen Wert dieses Auslösers (z. B. „{field}“). Er zeigt danach einen Fehler, bis Sie ihn anpassen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsMany",
+    "text": "{n} Schritte verwenden Werte dieses Auslösers (z. B. „{field}“). Sie zeigen danach einen Fehler, bis Sie sie anpassen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerFieldsLost",
+    "text": "Die Startfelder des Auslösers gehen verloren.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.undoPossible",
+    "text": "Sie können das rückgängig machen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.notSavedYet",
+    "text": "Noch nicht gespeichert – wenn Sie die Seite jetzt verlassen, geht die Änderung verloren.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindStep",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.newWorkflow",
+    "text": "Neuer Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.editWorkflow",
+    "text": "Ablauf bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceReadsOne",
+    "text": "1 Schritt verwendet einen Wert, den „{name}“ nicht liefert (z. B. „{field}“). Er zeigt danach einen Fehler, bis Sie ihn anpassen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceReadsMany",
+    "text": "{n} Schritte verwenden Werte, die „{name}“ nicht liefert (z. B. „{field}“). Sie zeigen danach einen Fehler, bis Sie sie anpassen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerSettingsLost",
+    "text": "Die Einstellungen des Auslösers (z. B. Bedingung, Verbindung, Adresse) gehen verloren.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerNeedsAccount",
+    "text": "„{name}“ startet ohne Person; stellen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerNeedsPerson",
+    "text": "„{name}“ läuft als die aufrufende Person; stellen Sie unter „Weitere Einstellungen › Identität“ die Person ein, die den Lauf startet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerSame",
+    "text": "„{step}“ ist bereits der Auslöser.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerWhich",
+    "text": "Der Ablauf hat mehrere Auslöser. Ziehen Sie „{step}“ auf den Auslöser, den er ersetzen soll, oder wählen Sie dort „Auslöser ersetzen …“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.notATrigger",
+    "text": "„{step}“ ist kein Auslöser und lässt sich hier nicht ablegen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.chooseTrigger",
+    "text": "Auslöser wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startWhen",
+    "text": "Nur starten, wenn …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startMode",
+    "text": "Wann startet der Ablauf?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startAlways",
+    "text": "Immer starten",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.moved",
     "text": "„{step}“ verschoben.",
     "kind": "text"
@@ -5097,11 +5247,6 @@
   {
     "key": "console.editor.group.source",
     "text": "Aus {name}",
-    "kind": "text"
-  },
-  {
-    "key": "console.editor.kindTrigger",
-    "text": "Auslöser",
     "kind": "text"
   },
   {

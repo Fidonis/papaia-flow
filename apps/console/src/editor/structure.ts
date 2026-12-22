@@ -285,6 +285,49 @@ export function insertTrigger(definition: Definition, trigger: Readonly<Record<s
   return next;
 }
 
+/** The index of the trigger with this id, or -1. */
+function triggerIndex(definition: Definition, id: string): number {
+  const items = specOf(definition).triggers;
+  return Array.isArray(items) ? items.findIndex((item) => isRecord(item) && item.id === id) : -1;
+}
+
+/** Whether the definition has a trigger with this id. */
+export function isTrigger(definition: Definition, id: string): boolean {
+  return triggerIndex(definition, id) >= 0;
+}
+
+/**
+ * Removes a trigger and its note. A draft may be left without a trigger, as a
+ * new draft starts; the check names the gap and the insert point returns.
+ */
+export function removeTrigger(definition: Definition, id: string): Definition {
+  const index = triggerIndex(definition, id);
+  if (index < 0) {
+    throw new EditError(`no trigger ${id}`);
+  }
+  const next = copy(definition);
+  listAt(next, TRIGGERS).splice(index, 1);
+  dropNotes(next, [id]);
+  return next;
+}
+
+/**
+ * Puts another trigger in the place of one, in a single change: same index,
+ * the note moves to the new id. The new id may reuse the old one.
+ */
+export function replaceTrigger(definition: Definition, id: string, trigger: Readonly<Record<string, unknown>>): Definition {
+  const index = triggerIndex(definition, id);
+  if (index < 0) {
+    throw new EditError(`no trigger ${id}`);
+  }
+  const without = removeTrigger(definition, id);
+  checkNew(without, trigger);
+  const note = noteOf(definition, id);
+  const next = copy(without);
+  listAt(next, TRIGGERS).splice(index, 0, structuredClone(trigger));
+  return note === "" ? next : setNote(next, String(trigger.id), note);
+}
+
 function dropNotes(definition: Mutable, ids: Iterable<string>): void {
   const spec = definition.spec;
   const ui = isRecord(spec) ? spec.ui : undefined;
@@ -352,9 +395,9 @@ export function updateStep(
   return JSON.stringify(next) === JSON.stringify(definition) ? definition : next;
 }
 
-/** Sets or (with an empty text) removes the note of a step. */
+/** Sets or (with an empty text) removes the note of a step or trigger. */
 export function setNote(definition: Definition, id: string, note: string): Definition {
-  if (findStep(definition, id) === null) {
+  if (findStep(definition, id) === null && !isTrigger(definition, id)) {
     throw new EditError(`no step ${id}`);
   }
   const text = note.trim();

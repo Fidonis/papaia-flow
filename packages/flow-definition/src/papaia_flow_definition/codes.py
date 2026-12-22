@@ -24,9 +24,12 @@ plain words, so ``make check-validation-texts`` asks a text for both lists
 from __future__ import annotations
 
 # Codes of the editor's check of a block's settings against its schema in the
-# catalogue (fixed texts of FL-11): a required value left empty, and a value
-# taken from a step the workflow no longer has.
-EDITOR_CODES: frozenset[str] = frozenset({"FLOW-REQUIRED-MISSING", "FLOW-REF-MISSING"})
+# catalogue (fixed texts of FL-11): a required value left empty, a value taken
+# from a step or trigger field the workflow no longer has, and a draft without
+# a trigger (ADR 0211).
+EDITOR_CODES: frozenset[str] = frozenset(
+    {"FLOW-REQUIRED-MISSING", "FLOW-REF-MISSING", "FLOW-TRIGGER-MISSING"}
+)
 
 # Codes the API's check adds from other packages: a trigger field read that no
 # provider of the workflow's triggers supplies (flow-release, trigger_fields).

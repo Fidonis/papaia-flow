@@ -12,12 +12,12 @@
 import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { text } from "../i18n";
-import { validationMessage } from "../i18n/validation";
+import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
-import { ExpertFields, expertProblems, expertValue, type ExpertDraft, type ExpertValue } from "./ExpertFields";
+import { ConditionFields, ExpertFields, expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
 
 /** From this length on a text field has several lines. */
@@ -64,6 +64,8 @@ export interface StepFormProps {
   readonly branch?: BranchDraft | undefined;
   /** The settings every step has (condition, time limit, errors, attempts); absent for a trigger. */
   readonly expert?: ExpertDraft | undefined;
+  /** A trigger: its condition "Nur starten, wenn …" over its own data, shown in the main part. */
+  readonly start?: { readonly when: unknown; readonly sources: readonly Source[] } | undefined;
   /** Evaluates a text that takes values over the sample context of the draft (#63). */
   readonly evaluate?: ((template: string) => Promise<Evaluated | null>) | undefined;
   /** The test data the author keeps for the step (#63); absent for a trigger. */
@@ -76,6 +78,8 @@ export interface StepFormProps {
 export interface StepExtras {
   readonly branch?: BranchValue;
   readonly expert?: ExpertValue;
+  /** The condition of a trigger; value undefined removes it. */
+  readonly start?: { readonly when: string | undefined };
   /** The kept test data of the step; value undefined removes it. */
   readonly testData?: { readonly value: unknown };
 }
@@ -534,6 +538,8 @@ export function StepForm(props: StepFormProps): ReactElement {
   const [checked, setChecked] = useState(false);
   const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
   const [expert, setExpert] = useState<ExpertDraft | undefined>(props.expert);
+  const [start, setStart] = useState<When | undefined>(() => (props.start === undefined ? undefined : whenDraft(props.start.when)));
+  const startWrong = start === undefined ? null : whenProblem(start);
   const [picking, setPicking] = useState<string | null>(null);
   const [testData, setTestData] = useState(() =>
     props.testData === undefined || props.testData.value === undefined ? "" : JSON.stringify(props.testData.value, null, 2),
@@ -566,7 +572,15 @@ export function StepForm(props: StepFormProps): ReactElement {
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
   const box = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    const name = props.focus === null ? `${id}-title` : `${id}-f-${props.focus}`;
+    // A finding in the step's name, its condition or a branch's cases has no field of the block.
+    const name =
+      props.focus === null || props.focus === "title"
+        ? `${id}-title`
+        : props.focus === "when"
+          ? `${id}-x-when-mode`
+          : props.focus === "cases"
+            ? `${id}-cases-error`
+            : `${id}-f-${props.focus}`;
     box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`)?.focus();
   }, [id, props.focus]);
 
@@ -587,6 +601,12 @@ export function StepForm(props: StepFormProps): ReactElement {
     return found === null || found === undefined ? null : validationMessage(lang, found.code, found.values).what;
   };
 
+  // A finding outside the block's own fields: the name, the condition, the cases of a branch.
+  const remote = (name: "title" | "when" | "cases"): string | null => {
+    const found = props.problems.find((p) => p.field === name);
+    return found === undefined ? null : validationMessage(lang, found.code, found.values).what;
+  };
+
   // Locked (standalone) an app stored before, for example by an import, can
   // only be removed: the release check refuses it there (FLOW-REL-STUDIO-NOT-CONFIGURED).
   const removable = (field: Field) => apps?.state === "locked" && studioApp(props.values[field.name]) !== null;
@@ -596,7 +616,7 @@ export function StepForm(props: StepFormProps): ReactElement {
     setChecked(true);
     const cases = branch === undefined ? undefined : branchValue(branch);
     const expertWrong = expert !== undefined && Object.keys(expertProblems(expert)).length > 0;
-    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong || testDataWrong) {
+    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong || testDataWrong || startWrong !== null) {
       return;
     }
     const out: Record<string, Value> = {};
@@ -614,12 +634,13 @@ export function StepForm(props: StepFormProps): ReactElement {
       Object.assign(out, toConfig(schedule));
     }
     const keptData = props.testData === undefined ? undefined : { value: testData.trim() === "" ? undefined : parseJson(testData) };
-    if (cases === undefined && expert === undefined && keptData === undefined) {
+    if (cases === undefined && expert === undefined && keptData === undefined && start === undefined) {
       props.onApply(title.trim(), out, connection);
     } else {
       props.onApply(title.trim(), out, connection, {
         ...(cases === undefined ? {} : { branch: cases }),
         ...(expert === undefined ? {} : { expert: expertValue(expert) }),
+        ...(start === undefined ? {} : { start: { when: whenValue(start) } }),
         ...(keptData === undefined ? {} : { testData: keptData }),
       });
     }
@@ -880,7 +901,20 @@ export function StepForm(props: StepFormProps): ReactElement {
     <form ref={box} className="flow-editor-panel" aria-label={label} onSubmit={apply} noValidate>
       <div className={classes.field}>
         <label htmlFor={`${id}-title`}>{text(lang, "editor.stepTitle")}</label>
-        <input id={`${id}-title`} type="text" maxLength={TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          id={`${id}-title`}
+          type="text"
+          maxLength={TITLE_MAX}
+          value={title}
+          aria-invalid={remote("title") === null ? undefined : true}
+          aria-describedby={remote("title") === null ? undefined : `${id}-title-error`}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        {remote("title") !== null && (
+          <p id={`${id}-title-error`} className={classes.fieldError}>
+            {remote("title")}
+          </p>
+        )}
       </div>
       {props.connection !== undefined && props.connection !== null && (
         <div className={classes.field}>
@@ -906,8 +940,13 @@ export function StepForm(props: StepFormProps): ReactElement {
           onChange={setSchedule}
         />
       )}
+      {branch !== undefined && remote("cases") !== null && (
+        <p id={`${id}-cases-error`} className={classes.fieldError} tabIndex={-1}>
+          {remote("cases")}
+        </p>
+      )}
       {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
-      {fields.length === 0 && !props.schedule && branch === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
+      {fields.length === 0 && !props.schedule && branch === undefined && start === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
       {main.map(render)}
       {more.length > 0 && (
         <details className="flow-editor-advanced flow-editor-more" open>
@@ -915,9 +954,21 @@ export function StepForm(props: StepFormProps): ReactElement {
           {more.map(render)}
         </details>
       )}
+      {start !== undefined && (
+        <ConditionFields
+          lang={lang}
+          id={`${id}-start`}
+          legend={text(lang, "editor.startWhen")}
+          when={start}
+          sources={props.start?.sources ?? []}
+          error={checked && startWrong !== null ? text(lang, startWrong) : null}
+          modes={{ question: text(lang, "editor.startMode"), off: text(lang, "editor.startAlways"), form: text(lang, "expert.whenCondition"), text: text(lang, "expert.whenText") }}
+          onChange={setStart}
+        />
+      )}
       {props.outputs !== undefined && props.outputs.length > 0 && <Outputs lang={lang} id={id} outputs={props.outputs} />}
       {expert !== undefined && (
-        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} onChange={setExpert}>
+        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} found={remote("when")} onChange={setExpert}>
           {props.testData !== undefined && (
             <div className={classes.field}>
               <label htmlFor={`${id}-test-data`}>{text(lang, "testData.label")}</label>
@@ -1020,9 +1071,13 @@ function LivePreview(props: {
 export function Problems(props: {
   readonly lang: Language;
   readonly problems: readonly Problem[];
+  /** The last save was refused: no finding may say the change is kept. */
+  readonly unsaved?: boolean;
   readonly onJump: (problem: Problem) => void;
 }): ReactElement {
   const { lang, problems } = props;
+  const consequence = (problem: Problem, given: string): string =>
+    props.unsaved === true ? text(lang, "editor.notSavedYet") : problem.warning === true ? consequenceText(lang, "change_kept") : given;
   const summary = problems.length === 0 ? "" : text(lang, "editor.problems", { n: String(problems.length) });
   // One polite status tells a change of the count; the items stay plain list
   // entries so an edit does not read every open problem out again.
@@ -1040,12 +1095,13 @@ export function Problems(props: {
                 <li key={`${index}:${problem.code}:${problem.step}:${problem.field}:${problem.values.value ?? ""}`}>
                   <div className={classes.error}>
                     <p data-pk-part="what">
-                      {message.what} <span data-pk-part="consequence">{message.consequence}</span>
+                      {message.what}{" "}
+                      <span data-pk-part="consequence">{consequence(problem, message.consequence)}</span>
                     </p>
                     <p data-pk-part="todo">
                       {message.todo}{" "}
                       <button type="button" className={classes.btn} onClick={() => props.onJump(problem)}>
-                        {text(lang, "editor.toField")}
+                        {text(lang, problem.code === "FLOW-TRIGGER-MISSING" ? "editor.chooseTrigger" : "editor.toField")}
                       </button>
                     </p>
                   </div>

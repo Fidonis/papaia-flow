@@ -1616,8 +1616,13 @@
  },
  "FLOW-REF-MISSING": {
   "text": "A step uses a value that no longer exists in the workflow.",
-  "cause": "The step the value came from was deleted or renamed.",
+  "cause": "The step or trigger the value came from was deleted, replaced or renamed.",
   "next": "Choose the value in the step again."
+ },
+ "FLOW-TRIGGER-MISSING": {
+  "text": "The workflow has no trigger.",
+  "cause": "The trigger was removed or not chosen yet.",
+  "next": "Choose a trigger."
  },
  "FLOW-RELAY-UNAUTHENTICATED": {
   "text": "Sign-in is missing.",

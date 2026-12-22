@@ -51,8 +51,11 @@ export interface EditorPageProps {
   readonly api?: DraftApi;
   /** Submission for review (FL-06); flow-api decides. */
   readonly review?: SubmitApi;
-  /** Replaces the address once a new workflow is stored, without a reload. */
-  readonly rename?: (address: string) => void;
+  /**
+   * Replaces the address once a new workflow is stored, without a reload,
+   * and the page's title "Neuer Ablauf" by "Ablauf bearbeiten" ([from, to]).
+   */
+  readonly rename?: (address: string, title: readonly [string, string]) => void;
   /** Reloads the page (after a conflict). */
   readonly reload?: () => void;
 }
@@ -304,7 +307,7 @@ interface DraftEditorProps {
   readonly revision: string;
   readonly holder: string | null;
   readonly palette: Palette;
-  readonly rename: (address: string) => void;
+  readonly rename: (address: string, title: readonly [string, string]) => void;
   readonly reload: () => void;
   readonly trial?: string | null;
   readonly trialResult?: (id: string) => Promise<TrialOutcome | null>;
@@ -423,7 +426,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
     stored.current = saved.kind === "saved";
     if (saved.kind === "saved") {
       if (read.current === "") {
-        rename(editAddress(workflow));
+        rename(editAddress(workflow), [text(lang, "page.newWorkflow"), text(lang, "page.editWorkflow")]);
       }
       read.current = saved.revision;
       setStatus({ kind: "saved", at: saved.at });
@@ -534,6 +537,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         lockedBy={lockedBy}
         connections={usable}
         remoteProblems={remote}
+        unsaved={status.kind === "incomplete" || status.kind === "refused"}
         saveState={<StatusLine lang={lang} status={status} active={workflows.some((w) => w.workflow === workflow && w.status === "active")} />}
         trial={shown}
         onCloseTrial={() => setShown(null)}
@@ -596,8 +600,19 @@ function folderOfAddress(): string | null {
   }
 }
 
-function replaceAddress(address: string): void {
+function replaceAddress(address: string, title: readonly [string, string]): void {
   window.history.replaceState(null, "", address);
+  retitle(title[0], title[1]);
+}
+
+/** The frame's title of the page, in the tab and as its heading, now that the page is another one. */
+export function retitle(from: string, to: string): void {
+  document.title = document.title.replace(from, to);
+  for (const heading of document.querySelectorAll("h1")) {
+    if (heading.textContent?.trim() === from) {
+      heading.textContent = to;
+    }
+  }
 }
 
 function reloadPage(): void {
