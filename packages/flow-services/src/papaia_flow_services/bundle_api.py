@@ -527,6 +527,10 @@ async def clone_workflow(api: FlowApi, call: Call) -> tuple[int, Any]:
     for value in (folder, version):
         if value is not None and not isinstance(value, str):
             raise ApiError("FLOW-API-INVALID-REQUEST", "folder and version are texts")
+    # The folder as move takes it ("/sales/eu") or as metadata.folder names
+    # it ("sales/eu"); the definition carries the second (ADR 0210).
+    if isinstance(folder, str) and folder.startswith("/"):
+        folder = folder[1:]
     await _see(api, call, name)
     # The clone stays in this installation: persons a definition names go along.
     exported = await _exported(api, call, name, version, persons="kept")
@@ -544,6 +548,8 @@ async def clone_workflow(api: FlowApi, call: Call) -> tuple[int, Any]:
         "clone", exported["bundle_digest"], signer, api._actor(call), exported["source"]
     )
     draft = await _draft(api, call, text, "root", untrusted=False)
+    if folder is not None:
+        await api.require_folder(call, draft.folder, [])
     report = await _report(api, [draft], {}, document["content"]["capabilities"])
     result = {
         "workflow": new_name,

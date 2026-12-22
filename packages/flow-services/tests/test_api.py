@@ -125,6 +125,8 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "create_binding",
         "revoke_binding",
         "create_folder",
+        # The display name of a folder (ADR 0210).
+        "set_folder_title",
         "set_switch",
         "submit_release",
         "decide_release",
@@ -563,6 +565,17 @@ async def _folder(r: ApiRig) -> Any:
         return await r.api.access.folders()
 
     return "/access/folders", {"path": "/team"}, effect
+
+
+async def _folder_title(r: ApiRig) -> Any:
+    await r.api.access.create_folder("/team", actor="rig")
+
+    async def effect() -> Any:
+        return await r.env.pool.fetchval(
+            "SELECT count(*) FROM flow_gov.chain WHERE body::jsonb ->> 'action' = 'folder.titled'"
+        )
+
+    return "/access/folders/title", {"path": "/team", "title": "Team"}, effect
 
 
 async def _root_bindings(r: ApiRig) -> Any:
@@ -1441,6 +1454,7 @@ SETUPS: dict[str, Setup] = {
     "create_designation": _designate,
     "revoke_designation": _undesignate,
     "create_folder": _folder,
+    "set_folder_title": _folder_title,
     "create_binding": _bind,
     "revoke_binding": _revoke,
     "set_switch": _switch,

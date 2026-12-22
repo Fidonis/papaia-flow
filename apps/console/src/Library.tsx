@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
-import { Alert, Badge, Cluster, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { Alert, Badge, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { CopyDialog, FolderTree, MoveDialog, NewFolderDialog, RenameFolderDialog, treeNodes } from "./FolderManagement";
+import { copyWorkflow, createFolder, moveWorkflow, readFolders, renameFolder, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
 import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
@@ -54,6 +56,30 @@ export interface LibraryProps {
   readonly keepTemplate?: typeof saveTemplate;
   /** Runs and failed share per workflow for the columns (#66 study). */
   readonly figuresOf?: () => Promise<ReadonlyMap<string, RunFigures>>;
+  /** The folders the person sees, empty ones included (ADR 0210). */
+  readonly folders?: () => Promise<FolderList | null>;
+  /** The folders to move or copy a workflow into. */
+  readonly targets?: () => Promise<FolderList | null>;
+  readonly folderOps?: FolderOps;
+  /** Opens an address, e.g. the editor of a copy. */
+  readonly go?: (href: string) => void;
+}
+
+/** What the library changes about folders over flow-api (folderApi). */
+export interface FolderOps {
+  readonly create: (path: string, csrf: string) => Promise<FolderOutcome>;
+  readonly rename: (path: string, title: string, csrf: string) => Promise<FolderOutcome>;
+  readonly move: (workflow: string, folder: string, csrf: string) => Promise<FolderOutcome>;
+  readonly copy: (workflow: string, name: string, folder: string, csrf: string) => Promise<FolderOutcome>;
+}
+
+const FOLDER_OPS: FolderOps = { create: createFolder, rename: renameFolder, move: moveWorkflow, copy: copyWorkflow };
+
+const VIEWED = () => readFolders("view");
+const TARGETS = () => readFolders("create");
+
+function goTo(href: string): void {
+  window.location.assign(href);
 }
 
 const REVIEW = submitApi();
@@ -67,8 +93,9 @@ const EMPTY: Filter = { q: "", status: "", trigger: "", folder: "" };
 export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 
 // The library of workflows (FL-03): search and filters above, the folders as
-// a row of buttons, the table of the kit with the state as a badge and the
-// further actions of each row in its menu; the title opens the editor and
+// a tree with a menu for their owner (ADR 0210), the table of the kit with
+// the state as a badge and the further actions of each row in its menu
+// (moving and copying among them); the title opens the editor and
 // "Neuer Ablauf" (the frame's primary action) the editor on a new draft.
 // Every right is checked by flow-api; the page only shows what the API answers.
 export function Library({
@@ -80,7 +107,21 @@ export function Library({
   bundles = BUNDLES,
   keepTemplate = saveTemplate,
   figuresOf = readLibraryFigures,
+  folders = VIEWED,
+  targets = TARGETS,
+  folderOps = FOLDER_OPS,
+  go = goTo,
 }: LibraryProps) {
+  const [folderList, setFolderList] = useState<FolderList | null>(null);
+  const loadFolders = useCallback(() => {
+    void folders().then(setFolderList);
+  }, [folders]);
+  useEffect(loadFolders, [loadFolders]);
+  const [creatingBelow, setCreatingBelow] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<Folder | null>(null);
+  const [moving, setMoving] = useState<Item | null>(null);
+  const [copying, setCopying] = useState<Item | null>(null);
+  const unnamed = useRef(false);
   const [runFigures, setRunFigures] = useState<ReadonlyMap<string, RunFigures>>(() => new Map());
   useEffect(() => {
     let live = true;
@@ -235,6 +276,11 @@ export function Library({
             setDraft({ ...draft, folder });
             setFilter({ ...filter, folder });
           }}
+          tree={folderList}
+          createBelow={setCreatingBelow}
+          rename={setRenaming}
+          move={setMoving}
+          copy={setCopying}
           share={setSharing}
           template={setTemplating}
           submit={(item) => void startSubmit(item)}
@@ -277,8 +323,87 @@ export function Library({
       {sharing !== null && (
         <ShareDialog lang={lang} item={sharing} close={() => setSharing(null)} send={(request) => send(request, csrf)} />
       )}
+      {creatingBelow !== null && (
+        <NewFolderDialog
+          lang={lang}
+          parent={creatingBelow}
+          create={async (path, title) => {
+            const made = await folderOps.create(path, csrf);
+            if (!made.ok || title.trim() === "") {
+              return made;
+            }
+            // Two calls: the folder stands even when its name could not be set.
+            unnamed.current = !(await folderOps.rename(path, title, csrf)).ok;
+            return { ok: true };
+          }}
+          close={(created) => {
+            setCreatingBelow(null);
+            if (created !== null) {
+              const partly = unnamed.current;
+              unnamed.current = false;
+              setNotice(
+                partly
+                  ? { tone: "warning", text: text(lang, "folder.createdNoTitle", { path: created }) }
+                  : { tone: "success", text: text(lang, "folder.created", { path: created }) },
+              );
+              loadFolders();
+            }
+          }}
+        />
+      )}
+      {renaming !== null && (
+        <RenameFolderDialog
+          lang={lang}
+          folder={renaming}
+          rename={(title) => folderOps.rename(renaming.path, title, csrf)}
+          close={(renamed) => {
+            setRenaming(null);
+            if (renamed) {
+              setNotice({ tone: "success", text: text(lang, "folder.renamed") });
+              loadFolders();
+            }
+          }}
+        />
+      )}
+      {moving !== null && (
+        <MoveDialog
+          lang={lang}
+          item={moving}
+          load={targets}
+          move={(folder) => folderOps.move(moving.workflow, folder, csrf)}
+          close={(moved) => {
+            const active = moving.has_active === true;
+            setMoving(null);
+            if (moved !== null) {
+              const name = shownName(folderList, moved);
+              setNotice({ tone: "success", text: text(lang, active ? "move.doneActive" : "move.done", { folder: name }) });
+              load();
+            }
+          }}
+        />
+      )}
+      {copying !== null && (
+        <CopyDialog
+          lang={lang}
+          item={copying}
+          load={targets}
+          copy={(name, folder) => folderOps.copy(copying.workflow, name, folder, csrf)}
+          close={(copied) => {
+            setCopying(null);
+            if (copied !== null) {
+              go(`/workflows/${encodeURIComponent(copied)}/edit`);
+            }
+          }}
+        />
+      )}
     </div>
   );
+}
+
+/** The display name of a folder the tree knows, else its path. */
+function shownName(list: FolderList | null, path: string): string {
+  const found = list?.folders.find((f) => f.path === path);
+  return found === undefined ? path : folderName(found);
 }
 
 /** Favourites first, in the order flow-api gave; only them when asked. */
@@ -298,6 +423,12 @@ interface ResultsProps {
   readonly download: (item: Item) => void;
   readonly folder: string;
   readonly pick: (folder: string) => void;
+  /** The folders the person sees; null while flow-api gave none. */
+  readonly tree?: FolderList | null;
+  readonly createBelow?: (parent: string) => void;
+  readonly rename?: (folder: Folder) => void;
+  readonly move?: (item: Item) => void;
+  readonly copy?: (item: Item) => void;
   readonly share: (item: Item) => void;
   readonly template?: (item: Item) => void;
   readonly submit: (item: Item) => void;
@@ -350,7 +481,25 @@ export function sorted(lang: Language, items: readonly Item[], sort: Sort | null
   });
 }
 
-function Results({ lang, listing, figures, folder, pick, share: open, template, submit, favourites, star, tag, download }: ResultsProps) {
+function Results({
+  lang,
+  listing,
+  figures,
+  folder,
+  pick,
+  tree = null,
+  createBelow = () => undefined,
+  rename = () => undefined,
+  move,
+  copy,
+  share: open,
+  template,
+  submit,
+  favourites,
+  star,
+  tag,
+  download,
+}: ResultsProps) {
   const [sort, setSort] = useState<Sort | null>(null);
   const rows = sorted(lang, listing.workflows, sort, figures);
   const by = (column: Column) =>
@@ -403,23 +552,28 @@ function Results({ lang, listing, figures, folder, pick, share: open, template, 
       // flow-api decides: only an admin of the folder keeps a template (ADR 0189).
       items.push({ label: text(lang, "templates.save"), onSelect: () => template(item) });
     }
+    // Moving and copying need the own right in the folder, never a share (ADR 0156, 0210).
+    const noRight = item.may_edit === false ? { disabledReason: text(lang, "move.noRight") } : {};
+    if (move !== undefined) {
+      items.push({ label: text(lang, "move.action.menu"), onSelect: () => move(item), ...noRight });
+    }
+    if (copy !== undefined) {
+      items.push({ label: text(lang, "copy.action.menu"), onSelect: () => copy(item), ...noRight });
+    }
     items.push({ label: text(lang, "bundle.export"), onSelect: () => download(item) });
     return <Menu label={text(lang, "library.more", { title: item.title })} items={items} />;
   };
   return (
     <div>
-      <nav className="flow-folders" aria-label={text(lang, "library.folders")}>
-        <Cluster>
-          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === ""} onClick={() => pick("")}>
-            {text(lang, "library.all")}
-          </button>
-          {listing.folders.map((f) => (
-            <button key={f} type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === f} onClick={() => pick(f)}>
-              {f}
-            </button>
-          ))}
-        </Cluster>
-      </nav>
+      <FolderTree
+        lang={lang}
+        nodes={treeNodes(tree, listing.folders)}
+        chosen={folder}
+        pick={pick}
+        createBelow={createBelow}
+        rename={rename}
+        mayCreateTop={tree?.may_create_top === true}
+      />
       {listing.workflows.length === 0 ? (
         <Empty text={text(lang, "library.empty")} symbol="flow" />
       ) : !wide ? (

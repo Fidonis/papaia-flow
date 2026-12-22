@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
+import asyncpg
 import httpx
 from contract_support import KEY, manifest, reset_contract
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -19,7 +20,13 @@ from engine_support import Env, engine
 from test_oidc import ISSUER, token
 from test_oidc import KEY as SIGNING_KEY
 
-from papaia_flow_access.model import FolderRole, SubjectKind
+from papaia_flow_access.model import (
+    FolderError,
+    FolderRole,
+    SubjectKind,
+    definition_folder,
+    in_check_folder,
+)
 from papaia_flow_contract.admin import Catalog
 from papaia_flow_contract.ingress import PgIngress
 from papaia_flow_contract.registry import Binding, Registry
@@ -152,6 +159,39 @@ async def open_root(access: AccessStore, environment: str = "dev") -> None:
     await access.bind(SubjectKind.PERSON, "P-adm2", "/", FolderRole.OWNER, environment, "rig")
     for role in (FolderRole.OWNER, FolderRole.REVIEWER):
         await access.bind(SubjectKind.GROUP, ALL, "/", role, environment, "rig")
+
+
+async def add_folders(pool: asyncpg.Pool, folders: tuple[str, ...]) -> None:
+    """Rows for ``folders``, parents first, without an entry of the
+    governance chain, so the chains the tests read start as before."""
+    for path in folders:
+        await pool.execute(
+            "INSERT INTO flow_access.folders (path, parent, created_by) VALUES ($1, $2, 'rig')"
+            " ON CONFLICT (path) DO NOTHING",
+            path,
+            path.rsplit("/", 1)[0] or "/",
+        )
+
+
+def folders_on_demand(api: FlowApi, pool: asyncpg.Pool) -> None:
+    """Most tests save their workflows into folders their setup never
+    created. The rig creates such a folder with its parents just before
+    flow-api checks that it exists (ADR 0210); the tests of that check
+    switch this off (``api_rig(..., folders=False)``)."""
+    check = api.require_folder
+
+    async def require(call: Any, folder: str, history: list[dict[str, Any]]) -> None:
+        try:
+            path = definition_folder(folder)
+        except FolderError:
+            path = "/"
+        if path != "/" and not in_check_folder(folder):
+            parts = path.strip("/").split("/")
+            chain = tuple("/" + "/".join(parts[: i + 1]) for i in range(len(parts)))
+            await add_folders(pool, chain)
+        await check(call, folder, history)
+
+    api.require_folder = require  # type: ignore[method-assign]
 
 
 def verifier() -> OidcVerifier:
@@ -360,10 +400,12 @@ async def api_rig(
     dsn: str,
     environment: Environment | None = None,
     shipped: tuple[str, ...] = (),
+    folders: bool = True,
 ) -> AsyncIterator[ApiRig]:
     """The API over ASGI on ``dsn`` in ``environment`` (``dev`` without
     connections by default), with provider ``demo`` and the ``shipped``
-    providers registered."""
+    providers registered. ``folders``: create the folders of the test
+    workflows on demand (:func:`folders_on_demand`)."""
     environment = environment or Environment("dev")
     evaluator = Evaluator()
     # flow-control loads with the rules of the installation (addendum to ADR 0137).
@@ -407,6 +449,8 @@ async def api_rig(
                 connections=ConnectionStore(env.pool),
             )
             await open_root(api.access, environment.name)
+            if folders:
+                folders_on_demand(api, env.pool)
             await api.access.designate("data_owner", "P-dob", "/", actor="rig")
             await api.access.designate("dpo", "P-dpo", "/", actor="rig")
             rights = ServiceAccountRights(env.pool)

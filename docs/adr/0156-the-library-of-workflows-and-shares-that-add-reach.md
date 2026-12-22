@@ -132,3 +132,6 @@ everyday "share with Cem" of an author.
 - Open: a share whose grantor lost the right stays until it is revoked; a
   report of such shares belongs to the recertification (SE-37). Export and
   import of a workflow file (FLO-15, SOLL) follow with their own ticket.
+- The library shows the folders as a tree with display names and offers
+  moving and copying in each row's menu; a target folder must exist. See
+  ADR 0210.

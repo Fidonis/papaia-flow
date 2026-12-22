@@ -11,6 +11,14 @@ import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
 import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
 import { EditWorkflowPage, NewWorkflowPage, workflowFolder } from "../src/EditorPage";
+import type { FolderList } from "../src/folderApi";
+
+// The folders the person may create workflows in (ADR 0210).
+const FOLDERS = async (): Promise<FolderList> => ({
+  folders: ["/office", "/personal"].map((path) => ({ path, title: null, parent: "/", depth: 1, may_create: true, may_manage: false, private: false })),
+  default_folder: null,
+  may_create_top: false,
+});
 
 afterEach(() => {
   cleanup();
@@ -180,10 +188,10 @@ describe("RA1 in the editor", () => {
     const user = userEvent.setup();
     const server = new StandIn("anna");
     const rename = vi.fn();
-    render(<NewWorkflowPage lang="de" csrf="c" api={server} rename={rename} />);
+    render(<NewWorkflowPage lang="de" csrf="c" api={server} rename={rename} folders={FOLDERS} folderQuery={null} />);
     await user.type(await screen.findByLabelText("Titel"), "Urlaubsantrag");
     expect(screen.getByLabelText("Kurzname")).toHaveProperty("value", "urlaubsantrag");
-    await user.type(screen.getByLabelText("Ordner"), "personal");
+    await user.selectOptions(await screen.findByLabelText("Ordner"), "/personal");
     await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
 
     await drop("Auslöser einfügen", "form@1");
@@ -223,22 +231,36 @@ describe("RA1 in the editor", () => {
 
   it("checks title, short name and folder before the editor opens", async () => {
     const user = userEvent.setup();
-    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} />);
+    const none = async () => ({ folders: [], default_folder: null, may_create_top: false });
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={none} folderQuery={null} />);
     await user.click(await screen.findByRole("button", { name: "Ablauf anlegen" }));
     expect(screen.getByText("Geben Sie einen Titel mit höchstens 120 Zeichen an.")).toBeTruthy();
     await user.type(screen.getByLabelText("Titel"), "Bestellung");
-    await user.type(screen.getByLabelText("Ordner"), "Einkauf EU");
+    // No folder to create in: the hint instead of a free text field (ADR 0210).
+    expect(await screen.findByText(/Sie dürfen in keinem Ordner Abläufe anlegen/)).toBeTruthy();
+    expect(screen.queryByLabelText("Ordner")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
-    expect(screen.getByText("Geben Sie einen Ordner wie „personal“ oder „personal/urlaub“ an.")).toBeTruthy();
+    expect(screen.getByText("Wählen Sie einen Ordner.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Auslöser einfügen" })).toBeNull();
+  });
+
+  it("starts in the folder of the address and remembers the folder chosen", async () => {
+    const user = userEvent.setup();
+    const server = new StandIn("anna");
+    render(<NewWorkflowPage lang="de" csrf="c" api={server} folders={FOLDERS} folderQuery="/office" />);
+    await user.type(await screen.findByLabelText("Titel"), "Rechnungen");
+    await waitFor(() => expect((screen.getByLabelText("Ordner") as HTMLSelectElement).value).toBe("/office"));
+    await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
+    expect(await screen.findByRole("button", { name: "Auslöser einfügen" })).toBeTruthy();
+    expect(window.localStorage.getItem("flow.folder.last")).toBe("/office");
   });
 
   it("runs a new workflow under a chosen service account (FLO-05-A2)", async () => {
     const user = userEvent.setup();
     const server = new StandIn("anna");
-    render(<NewWorkflowPage lang="de" csrf="c" api={server} accountsOf={async () => ["svc-flow-office"]} />);
+    render(<NewWorkflowPage lang="de" csrf="c" api={server} accountsOf={async () => ["svc-flow-office"]} folders={FOLDERS} folderQuery={null} />);
     await user.type(await screen.findByLabelText("Titel"), "Rechnungen");
-    await user.type(screen.getByLabelText("Ordner"), "office");
+    await user.selectOptions(await screen.findByLabelText("Ordner"), "/office");
     await user.selectOptions(await screen.findByLabelText("Dienstkonto"), "svc-flow-office");
     await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
     await drop("Auslöser einfügen", "form@1");

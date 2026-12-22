@@ -23,7 +23,7 @@ from typing import Any
 import asyncpg
 import httpx
 import pytest
-from api_support import RIG_DEPUTY, ApiRig, api_rig, auth
+from api_support import RIG_DEPUTY, ApiRig, api_rig, auth, folders_on_demand
 from engine_support import dsn, run  # noqa: F401 - fixture
 from test_oidc import ISSUER, KEY, jwk
 
@@ -182,6 +182,7 @@ async def wired(dsn: str, tmp_path: Path) -> AsyncIterator[Wired]:  # noqa: F811
                 evaluator=evaluator,
                 refused=lambda _: None,
             )
+            folders_on_demand(api, owner.env.pool)
             http = await stack.enter_async_context(
                 httpx.AsyncClient(transport=httpx.ASGITransport(app=api.app()), base_url="http://f")
             )

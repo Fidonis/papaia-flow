@@ -15,7 +15,7 @@ test("Anna names the identity of a workflow in the editor", async ({ page }) => 
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, "/workflows/new");
   await page.getByLabel("Titel").fill("Rechnungseingang");
-  await page.getByLabel("Ordner").fill("finanzen");
+  await page.getByLabel("Ordner").selectOption("/finanzen");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
   await page.getByRole("button", { name: "Auslöser einfügen" }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Formular" }).click();

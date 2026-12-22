@@ -91,6 +91,7 @@ from papaia_flow_services import (
     drafts,
     figures,
     find,
+    folders_api,
     forms,
     four_eyes,
     governance,
@@ -1868,7 +1869,11 @@ OPERATIONS += (
         body=_obj(
             ["new_name"],
             new_name=_TEXT,
-            folder=_TEXT,
+            folder={
+                "type": "string",
+                "description": "an existing folder, /sales/eu (as move takes it) or sales/eu;"
+                " default: the folder of the workflow",
+            },
             version={"type": "string", "description": "major.minor; default: the active one"},
         ),
         status=201,
@@ -1884,6 +1889,7 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **me_delegations.HANDLERS,
     **person_settings.HANDLERS,
     **library_api.HANDLERS,
+    **folders_api.HANDLERS,
     **inventory_api.HANDLERS,
     **responsibility_api.HANDLERS,
     **trial.HANDLERS,
@@ -1902,6 +1908,7 @@ OPERATIONS += tuple(Op(**spec) for spec in me_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in me_delegations.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in person_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in library_api.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in folders_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in inventory_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in responsibility_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in start_api.OPERATIONS)
@@ -2632,6 +2639,23 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if call.guard.allows(Action.VIEW_WORKFLOW, self._wf(str(history[0]["folder"]), name)):
             raise ApiError(code("check_folder"))
 
+    async def require_folder(self, call: Call, folder: str, history: list[dict[str, Any]]) -> None:
+        """``metadata.folder`` names a folder that exists (ADR 0210): no typo
+        creates a folder without a row, a binding or a display name. A
+        folder the workflow lives in already stays valid, and the check
+        folder exists by migration. Only who may edit drafts there learns
+        that it is missing; anybody else gets the refusal of the rights."""
+        if folder in {str(h["folder"]) for h in history} or in_check_folder(folder):
+            return
+        try:
+            path = definition_folder(folder)
+        except FolderError:
+            return  # the definition check names it
+        if not call.guard.allows(Action.EDIT_DRAFT, self._wf(folder)):
+            return
+        if not await self.access.exists(path):
+            raise ApiError("FLOW-API-FOLDER-UNKNOWN", path)
+
     async def apply_workflow(self, call: Call, *, force_draft: bool = False) -> tuple[int, Any]:
         text = str(_str(call.body, "definition"))
         state = "draft" if force_draft else call.body.get("state", "active")
@@ -2646,6 +2670,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         # before: a name cannot be taken over from a folder out of reach.
         history = await self.deployments.history(meta["name"])
         self.keep_check_folder(call, meta["name"], meta["folder"], history)
+        await self.require_folder(call, meta["folder"], history)
         if state == "active":
             await self._require_assignees(text)
             folders = {meta["folder"]} | {h["folder"] for h in history}
@@ -2789,11 +2814,11 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if meta is None:
             planned = workflows.plan(text, await self._registry(), await self._plan_env(text))
             raise ApiError("FLOW-API-DEFINITION-INVALID", "see issues", issues=planned["issues"])
-        folders = {meta["folder"]} | {
-            h["folder"] for h in await self.deployments.history(meta["name"])
-        }
+        history = await self.deployments.history(meta["name"])
+        folders = {meta["folder"]} | {h["folder"] for h in history}
         for folder in sorted(folders):
             call.guard.require(Action.EDIT_DRAFT, self._wf(folder))
+        await self.require_folder(call, meta["folder"], history)
         prepared = await self._prepare(call, text)  # a definition that does not plan is a 422 here
         await self._require_assignees(text)
         # GV-20 and GV-18 (ADR 0167): the class within a build role of the

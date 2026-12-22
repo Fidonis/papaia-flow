@@ -175,6 +175,8 @@ STATUS.update(
         "FLOW-BUNDLE-PERSONS": 409,
         "FLOW-IMPORT-REQUIREMENTS-UNMET": 409,
         "FLOW-CLONE-NAME-TAKEN": 409,
+        # metadata.folder names no folder (ADR 0210).
+        "FLOW-API-FOLDER-UNKNOWN": 422,
         "FLOW-PUBLISHER-NOT-PROPOSED": 409,
         "FLOW-PUBLISHER-SAME-PERSON": 403,
     }

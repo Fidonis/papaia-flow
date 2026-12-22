@@ -530,9 +530,9 @@ def _folder_options(folders: list[str]) -> list[dict[str, Any]]:
     return [{"value": f, "title": {"de": f, "en": f}} for f in folders if OPTION_VALUE.fullmatch(f)]
 
 
-async def _workflows_group(api: FlowApi, person: str) -> dict[str, Any]:
+async def _workflows_group(api: FlowApi, call: Call, person: str) -> dict[str, Any]:
     values, revision = await person_settings.read(api.access.pool, person)
-    folders = await person_settings.offered_folders(api, person)
+    folders = await person_settings.offered_folders(api, call)
     return {
         "values": values,
         "etag": person_settings.etag_of(revision, values),
@@ -549,7 +549,7 @@ async def _put_workflows(api: FlowApi, call: Call, person: str) -> dict[str, Any
     current = person_settings.etag_of(revision, before)
     if not _matches(if_match, current):
         raise _stale(current)
-    folders = await person_settings.offered_folders(api, person)
+    folders = await person_settings.offered_folders(api, call)
     errors = person_settings.check(call.body, folders, whole=True)
     if errors:
         raise _invalid(errors)
@@ -875,7 +875,7 @@ async def get_my_settings(api: FlowApi, call: Call) -> tuple[int, Any]:
                 else {"notifications": await _notifications_group(api, person)}
             ),
             "deputies": await _deputies_group(api, person),
-            "workflows": await _workflows_group(api, person),
+            "workflows": await _workflows_group(api, call, person),
         },
     }
 

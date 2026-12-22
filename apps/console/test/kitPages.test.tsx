@@ -130,13 +130,15 @@ describe("overview and guided start", () => {
     expect(screen.getByRole("button", { name: "Zurück" }).getAttribute("data-pk-variant")).toBe("secondary");
   });
 
-  it("puts every text field of the placement in a kit field with its label", () => {
-    render(<GuidedStartPage lang="de" csrf="c" fetcher={api({})} />);
+  it("puts every text field of the placement in a kit field with its label", async () => {
+    const folders = { folders: [{ path: "/team", title: null, parent: "/", depth: 1, may_create: true, may_manage: false, private: false }], default_folder: null, may_create_top: false };
+    render(<GuidedStartPage lang="de" csrf="c" fetcher={api({ "GET /api/v1/folders?for=create": { status: 200, body: folders } })} />);
     fireEvent.click(screen.getByLabelText("Wenn ich ihn starte"));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    await screen.findByLabelText("Ordner");
     for (const label of ["Titel", "Kurzname", "Ordner"]) {
       expect(screen.getByLabelText(label).closest(".pk-field")).not.toBeNull();
     }
@@ -282,7 +284,7 @@ const LISTING: Listing = {
 };
 
 describe("library", () => {
-  it("shows the state as a badge, the folders as a row and the share in the menu of the row", async () => {
+  it("shows the state as a badge, the folders as a tree and the share in the menu of the row", async () => {
     render(<Library lang="de" csrf="c" read={async () => LISTING} send={vi.fn()} />);
     await screen.findByText("Auftrag X");
     const badges = [...document.querySelectorAll("td .pk-badge")].map((b) => [b.textContent, b.getAttribute("data-pk-tone")]);
@@ -290,7 +292,7 @@ describe("library", () => {
       ["Aktiv", "success"],
       ["Entwurf", "neutral"],
     ]);
-    expect(screen.getByRole("button", { name: "/a" }).closest(".pk-cluster")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "/a" }).closest("nav ul.flow-folder-tree")).not.toBeNull();
     expect(screen.getByRole("table").closest(".pk-table-scroll")).not.toBeNull();
     const menus = [...document.querySelectorAll("td details.pk-menu")];
     expect(menus).toHaveLength(2);

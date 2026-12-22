@@ -178,6 +178,20 @@ class Drafts:
 # Service accounts a person may name in a workflow (GET /service-accounts).
 USABLE = {"u-anna": ("svc-flow-forms", "svc-flow-office")}
 
+# The folders a person may create workflows in (GET /folders, ADR 0210).
+FOLDERS = [
+    {
+        "path": path,
+        "title": title,
+        "parent": "/",
+        "depth": 1,
+        "may_create": True,
+        "may_manage": False,
+        "private": False,
+    }
+    for path, title in (("/finanzen", "Finanzen"), ("/personal", "Personal"))
+]
+
 DECIDE = "flow:approval.decide"
 STARTER = "u-anna"
 APPROVAL = {
@@ -978,6 +992,12 @@ def stand_in_api(verifier: OidcVerifier, trials: TrialStack) -> Starlette:  # no
             return found
         return JSONResponse({"service_accounts": sorted(USABLE.get(found.subject, ()))})
 
+    async def folders(request: Request) -> Response:
+        found = await person(request)
+        if isinstance(found, Response):
+            return found
+        return JSONResponse({"folders": FOLDERS, "default_folder": None, "may_create_top": False})
+
     async def lock(request: Request) -> Response:
         found = await person(request)
         name = request.path_params["name"]
@@ -1007,6 +1027,7 @@ def stand_in_api(verifier: OidcVerifier, trials: TrialStack) -> Starlette:  # no
             *trials.routes(person),
             Route("/api/v1/catalogue", catalogue),
             Route("/api/v1/service-accounts", accounts),
+            Route("/api/v1/folders", folders),
             Route("/api/v1/workflows/{name}/draft", draft, methods=["GET", "PUT"]),
             Route("/api/v1/workflows/{name}/edit-lock", lock, methods=["POST"]),
             Route("/api/v1/workflows/{name}/edit-lock/release", release, methods=["POST"]),

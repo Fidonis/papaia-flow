@@ -139,6 +139,61 @@ class AccessStore:
         rows = await self.pool.fetch("SELECT path FROM flow_access.folders ORDER BY path")
         return [r["path"] for r in rows]
 
+    async def folder_rows(self) -> list[dict[str, Any]]:
+        """Every regular folder below the root with its parent and display
+        name (ADR 0210); the root and the check folder are left out."""
+        rows = await self.pool.fetch(
+            "SELECT path, parent, title FROM flow_access.folders"
+            " WHERE path <> '/' AND kind = 'regular' ORDER BY path"
+        )
+        return [dict(r) for r in rows]
+
+    async def exists(self, path: str) -> bool:
+        return bool(
+            await self.pool.fetchval("SELECT 1 FROM flow_access.folders WHERE path = $1", path)
+        )
+
+    async def set_title(self, path: str, title: str | None, *, actor: str) -> str | None:
+        """Change the display name of a folder, never its path (ADR 0210);
+        ``None`` goes back to the last segment. Returns the name before."""
+        if path == "/" or in_check_folder(path):
+            raise AccessStoreError("check_folder" if path != "/" else "folder_root")
+        async with self.pool.acquire() as con, con.transaction():
+            row = await con.fetchrow(
+                "SELECT title FROM flow_access.folders WHERE path = $1 FOR UPDATE", path
+            )
+            if row is None:
+                raise AccessStoreError("folder_unknown")
+            before: str | None = row["title"]
+            if before == title:
+                return before
+            await con.execute(
+                "UPDATE flow_access.folders SET title = $2 WHERE path = $1", path, title
+            )
+            await governance.append(
+                con,
+                "folder.titled",
+                object_kind="folder",
+                object_id=path,
+                actor=actor,
+                detail={"before": before, "after": title},
+            )
+        return before
+
+    async def private_folders(self, folders: list[str], environment: str) -> set[str]:
+        """Of ``folders``, those :meth:`private` calls private, with one read."""
+        rows = await self.pool.fetch(
+            "SELECT kind, subject, folder FROM flow_access.bindings"
+            " WHERE environment = $1 AND revoked_at IS NULL AND folder <> '/'",
+            environment,
+        )
+        out: set[str] = set()
+        for folder in folders:
+            reaching = {(r["kind"], r["subject"]) for r in rows if within(folder, r["folder"])}
+            if len(reaching) == 1 and next(iter(reaching))[0] == "person":
+                out.add(folder)
+        return out
+
     async def create_folder(self, path: str, *, actor: str) -> None:
         try:
             parts = folder_path(path)

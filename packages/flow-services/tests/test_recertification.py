@@ -80,8 +80,7 @@ def test_states_and_the_lock_after_the_grace(dsn: str) -> None:  # noqa: F811
 def test_overdue_recertification_locks_changes_until_confirmed(dsn: str) -> None:  # noqa: F811
     async def body() -> None:  # noqa: PLR0915
         async with api_rig(dsn) as r:
-            await r.apply()
-            await r.api.access.create_folder("/demo", actor="t")
+            await r.apply()  # creates /demo on demand (ADR 0210)
             for owner in ("P-own", "P-own2"):
                 await r.api.access.bind(
                     SubjectKind.PERSON, owner, "/demo", FolderRole.OWNER, "dev", "t"

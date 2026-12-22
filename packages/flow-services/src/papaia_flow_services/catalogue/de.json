@@ -1114,6 +1114,11 @@
   "cause": "Eine Kopie beginnt einen neuen Ablauf; der Name wird schon von einem Ablauf oder Entwurf verwendet.",
   "next": "Anderen Namen wählen."
  },
+ "FLOW-API-FOLDER-UNKNOWN": {
+  "text": "Diesen Ordner gibt es nicht.",
+  "cause": "Ein Ablauf liegt immer in einem angelegten Ordner; an ihm hängen Rechte, Freigaben und Verlauf. Der genannte Ordner ist nicht angelegt, zum Beispiel wegen eines Tippfehlers.",
+  "next": "Einen vorhandenen Ordner wählen oder die Verwaltung bitten, den Ordner anzulegen."
+ },
  "FLOW-PUBLISHER-NOT-PROPOSED": {
   "text": "Der Herausgeberschlüssel wartet nicht auf eine Entscheidung.",
   "cause": "Nur ein vorgeschlagener Schlüssel kann angenommen werden; ein angenommener kann nur abgelehnt werden.",

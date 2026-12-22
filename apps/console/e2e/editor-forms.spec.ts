@@ -19,7 +19,7 @@ async function create(page: Page, title: string): Promise<void> {
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
   await page.getByLabel("Titel").fill(title);
-  await page.getByLabel("Ordner").fill("personal");
+  await page.getByLabel("Ordner").selectOption("/personal");
   // Started by itself or waiting for a decision: under a service account.
   await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
