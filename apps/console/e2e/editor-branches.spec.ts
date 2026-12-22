@@ -52,8 +52,9 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   let saved = savedWith(page, (s) => s[0]?.type === "switch@1" && Array.isArray(s[0].default));
   await insertAt(page, "Schritt nach Von Hand starten einfügen", "Verzweigung");
   await saved;
-  await expect(page.getByText("Fall 1: Bedingung fehlt")).toBeVisible();
-  await expect(page.getByText("Sonst", { exact: true })).toBeVisible();
+  const lanes = page.locator(".flow-editor-lane-name");
+  await expect(lanes.filter({ hasText: "Fall 1: Bedingung fehlt" })).toBeVisible();
+  await expect(lanes.filter({ hasText: /^Sonst$/ })).toBeVisible();
   const settings = page.locator(".flow-editor-side");
   await settings.getByRole("button", { name: "Als Text bearbeiten" }).click();
   await settings.getByLabel("Bedingung als Text").fill(PDF);
@@ -73,7 +74,7 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   await saved;
 
   // Every way ends visibly: the main line with its end.
-  await expect(page.getByText("Ende · erfolgreich")).toBeVisible();
+  await expect(page.locator(".flow-editor-end")).toHaveText("Ende · erfolgreich");
 
   // The end of the PDF lane is dragged onto the place after "Benachrichtigen":
   // the lane rejoins there, and "Benachrichtigen" runs only in "Sonst".
@@ -81,14 +82,14 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   saved = savedWith(page, (s) => s.length === 2 && ((s[0]?.default as Steps | undefined)?.[0]?.type ?? "") === "notify@1");
   await caseEnd.dragTo(page.locator('[data-focus="point:/spec/steps:2"]'));
   await saved;
-  await expect(page.getByRole("status")).toHaveText("„Benachrichtigen“ läuft jetzt nur noch im Zweig „Sonst“.");
+  await expect(page.getByRole("status").filter({ hasText: "läuft jetzt nur noch" })).toHaveText("„Benachrichtigen“ läuft jetzt nur noch im Zweig „Sonst“.");
 
   // "Sonst" ends the run with an error, through the menu at its end.
   saved = savedWith(page, (s) => ((s[0]?.default as Steps | undefined)?.at(-1)?.type ?? "") === "end@1");
   await page.getByRole("button", { name: "Wie geht es nach Zweig „Sonst“ weiter?" }).click();
   await page.getByRole("menuitem", { name: "Ablauf hier mit Fehler beenden" }).click();
   await saved;
-  await expect(page.getByText("Ablauf endet mit Fehler")).toBeVisible();
+  await expect(page.locator(".flow-editor-step[data-end='failed']")).toContainText("Ablauf endet mit Fehler");
   // An ended lane has no end to drag any more, and the PDF lane cannot skip
   // steps that "Sonst" would then never run.
   await expect(page.getByRole("button", { name: "Wie geht es nach Zweig „Sonst“ weiter?" })).toHaveCount(0);
@@ -105,6 +106,6 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   expect(branch.cases[0]?.steps.map((s) => s.type)).toEqual(["docs/pdf_text@1"]);
   expect(branch.default.map((s) => s.type)).toEqual(["notify@1", "end@1"]);
   expect(branch.default[1]).toMatchObject({ type: "end@1", outcome: "failed" });
-  await expect(page.getByText("Ablauf endet mit Fehler")).toBeVisible();
-  await expect(page.getByText("Ende · erfolgreich")).toBeVisible();
+  await expect(page.locator(".flow-editor-step[data-end='failed']")).toContainText("Ablauf endet mit Fehler");
+  await expect(page.locator(".flow-editor-end")).toHaveText("Ende · erfolgreich");
 });

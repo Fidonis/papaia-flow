@@ -1550,10 +1550,10 @@
   tab-size: 2;
 }
 
-/* An end (end@1): a rounded card in the colour of its outcome, with no line
-   below it. A step no run reaches is drawn faint. */
+/* An end (end@1): a card in the colour of its outcome, with no line below
+   it. A step no run reaches is drawn faint. */
 .flow-editor-step[data-end] {
-  border-radius: 999px;
+  border-width: 2px;
   box-shadow: var(--pk-shadow-sm);
 }
 
@@ -1590,7 +1590,6 @@
   width: 100%;
   height: 100%;
   border: 1.5px solid var(--pk-color-success);
-  border-radius: 999px;
   background: var(--pk-color-surface-raised);
   color: var(--pk-color-text);
   font-size: var(--pk-text-sm);
@@ -1630,7 +1629,6 @@
   min-height: 0;
   padding: 0 var(--pk-space-2);
   border: 1px solid var(--pk-color-border);
-  border-radius: 999px;
   background: var(--pk-color-surface-raised);
   font-size: var(--pk-text-xs);
   cursor: grab;
@@ -1677,7 +1675,6 @@
   width: 100%;
   height: 100%;
   border: 1px dashed var(--pk-color-text-muted);
-  border-radius: 999px;
   background: var(--pk-color-surface-page);
   color: var(--pk-color-text-muted);
   font-size: var(--pk-text-xs);
