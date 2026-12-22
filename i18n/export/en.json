@@ -3251,7 +3251,7 @@
   },
   {
     "key": "console.editor.picker.none",
-    "text": "The trigger brings no values.",
+    "text": "There are no values before this step yet.",
     "kind": "text"
   },
   {
@@ -4911,12 +4911,12 @@
   },
   {
     "key": "console.editor.noStandard",
-    "text": "This building block needs nothing more. Fine settings are under “Expert settings”.",
+    "text": "This building block needs nothing more.",
     "kind": "text"
   },
   {
     "key": "console.expert.title",
-    "text": "Expert settings",
+    "text": "Condition, time limit and failures",
     "kind": "text"
   },
   {
@@ -5827,6 +5827,116 @@
   {
     "key": "console.folder.createdNoTitle",
     "text": "The folder {path} has been created, but its name could not be set. Set it with “Rename …”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.oneOf",
+    "text": "One of these is enough: {fields}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.origin",
+    "text": "Comes from: {origin}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outputs",
+    "text": "Outputs",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outputsHelp",
+    "text": "This step passes these on to later steps.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.usedIn",
+    "text": "used in {steps}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unused",
+    "text": "not used in any step yet",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.file",
+    "text": "Choose a file from an earlier step …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.typed",
+    "text": "Enter a fixed value for “{field}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.mayBeMissing",
+    "text": "may be empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.valueHelp",
+    "text": "Type a text or choose a value. Structured data goes in curly or square brackets.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listHelp",
+    "text": "Separate several values with commas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.field.file",
+    "text": "File",
+    "kind": "text"
+  },
+  {
+    "key": "console.field.base64",
+    "text": "Give the content directly (Base64)",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupTrigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupStep",
+    "text": "Step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupLoop",
+    "text": "Loop “{loop}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.fromTrigger",
+    "text": "{field} from the trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.fromStep",
+    "text": "{field} from step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.result",
+    "text": "Result",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.error",
+    "text": "What went wrong in step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.item",
+    "text": "Current item of the loop “{loop}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.itemField",
+    "text": "{field} of the current item (“{loop}”)",
     "kind": "text"
   },
   {
