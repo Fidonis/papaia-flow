@@ -1344,7 +1344,6 @@
   "inspector.noTimeout": "no time limit of its own",
   "inspector.timeout": "time limit {amount} {unit}",
   "inspector.guardedTakesOver": "The step is guarded: if it fails, its failure path takes over.",
-  "inspector.noRetry": "Another attempt is not offered here: the step could otherwise have its effect twice.",
   "inspector.example": "Example",
   "inspector.noExample": "There is no example for this building block yet.",
   "inspector.exampleIn": "What goes in",
@@ -1358,5 +1357,12 @@
   "inspector.leaveDiscard": "Discard",
   "inspector.leaveBack": "Back",
   "draft.incompleteIdentity": "Not saved yet: the workflow still needs the right identity, such as a service account. Set it under “More settings › Identity”.",
-  "draft.incompleteOne": "Not saved yet: {what}"
+  "draft.incompleteOne": "Not saved yet: {what}",
+  "inspector.noEffect": "This setting has no effect for this building block; it stays stored.",
+  "inspector.retryNeedsKey": "Further attempts work only with a key: without it the workflow tries this step once.",
+  "inspector.oneAttemptOnly": "This step always runs with one attempt.",
+  "inspector.keyForAttempts": "Key that lets attempts work",
+  "inspector.keyForAttemptsHelp": "With a key the workflow may try the step again, for example with the number of the request.",
+  "draft.incompleteTooLong": "Not saved yet: the workflow takes too long for a person. Give steps shorter time limits, or let it run with a service account under “More settings › Identity”.",
+  "expert.unit.ms": "Milliseconds"
 }

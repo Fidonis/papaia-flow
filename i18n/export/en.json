@@ -6725,11 +6725,6 @@
     "kind": "text"
   },
   {
-    "key": "console.inspector.noRetry",
-    "text": "Another attempt is not offered here: the step could otherwise have its effect twice.",
-    "kind": "text"
-  },
-  {
     "key": "console.inspector.example",
     "text": "Example",
     "kind": "text"
@@ -6797,6 +6792,41 @@
   {
     "key": "console.draft.incompleteOne",
     "text": "Not saved yet: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noEffect",
+    "text": "This setting has no effect for this building block; it stays stored.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.retryNeedsKey",
+    "text": "Further attempts work only with a key: without it the workflow tries this step once.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttemptOnly",
+    "text": "This step always runs with one attempt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttempts",
+    "text": "Key that lets attempts work",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttemptsHelp",
+    "text": "With a key the workflow may try the step again, for example with the number of the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteTooLong",
+    "text": "Not saved yet: the workflow takes too long for a person. Give steps shorter time limits, or let it run with a service account under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.ms",
+    "text": "Milliseconds",
     "kind": "text"
   },
   {

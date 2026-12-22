@@ -6725,11 +6725,6 @@
     "kind": "text"
   },
   {
-    "key": "console.inspector.noRetry",
-    "text": "Ein erneuter Versuch ist hier nicht vorgesehen: Der Schritt könnte seine Wirkung sonst doppelt haben.",
-    "kind": "text"
-  },
-  {
     "key": "console.inspector.example",
     "text": "Beispiel",
     "kind": "text"
@@ -6797,6 +6792,41 @@
   {
     "key": "console.draft.incompleteOne",
     "text": "Noch nicht gespeichert: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noEffect",
+    "text": "Diese Angabe wirkt bei diesem Baustein nicht; sie bleibt gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.retryNeedsKey",
+    "text": "Weitere Versuche wirken erst mit einem Schlüssel: Ohne ihn versucht der Ablauf diesen Schritt nur einmal.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttemptOnly",
+    "text": "Dieser Schritt läuft immer mit einem Versuch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttempts",
+    "text": "Schlüssel, damit Versuche wirken",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttemptsHelp",
+    "text": "Mit einem Schlüssel darf der Ablauf den Schritt erneut versuchen, zum Beispiel mit der Nummer des Antrags.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteTooLong",
+    "text": "Noch nicht gespeichert: Der Ablauf dauert für eine Person zu lange. Geben Sie Schritten kürzere Zeitlimits, oder lassen Sie ihn unter „Weitere Einstellungen › Identität“ mit einem Dienstkonto laufen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.ms",
+    "text": "Millisekunden",
     "kind": "text"
   },
   {

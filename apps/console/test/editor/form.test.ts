@@ -192,23 +192,10 @@ describe("check of the trigger (ADR 0211)", () => {
 });
 
 describe("the time a person's run may take (FLOW-IDENTITY-SECTION-TOO-LONG)", () => {
-  const set = (id: string, timeout?: string) => ({ id, type: "set@1", ...(timeout === undefined ? {} : { timeout }) });
-  const flow = (runAs: Record<string, unknown>, steps: unknown[]): Definition => ({
-    apiVersion: "flow.papaia/v1beta1",
-    kind: "Workflow",
-    metadata: { name: "long" },
-    spec: { run_as: runAs, triggers: [{ id: "start", type: "manual@1" }], steps },
-  });
-  const long = (definition: Definition) => checkDefinition(definition, blocks, "de").filter((p) => p.code === "FLOW-IDENTITY-SECTION-TOO-LONG");
-
-  it("warns past 600 s, counting a step without a time limit with 300 s, as flow-api adds them up", () => {
-    expect(long(flow({ mode: "caller" }, [set("a"), set("b")]))).toEqual([]);
-    expect(long(flow({ mode: "caller" }, [set("a"), set("b"), set("c")]))).toEqual([{ code: "FLOW-IDENTITY-SECTION-TOO-LONG", step: "", field: "", values: {}, warning: true }]);
-    expect(long(flow({ mode: "caller" }, [set("a", "1m"), set("b", "2m"), set("c", "5m")]))).toEqual([]);
-    // The steps of a top-level block that runs as the service account do not count.
-    const served = { id: "svc", type: "block@1", as: "service", steps: [set("b"), set("c")] };
-    expect(long(flow({ mode: "caller", identity: "svc-flow-office" }, [set("a"), served]))).toEqual([]);
-    expect(long(flow({ mode: "service", identity: "svc-flow-office" }, [set("a"), set("b"), set("c")]))).toEqual([]);
+  it("is not named by the editor's own check: flow-api checks it only on some installations", () => {
+    const steps = ["a", "b", "c"].map((id) => ({ id, type: "set@1" }));
+    const flow: Definition = { apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "long" }, spec: { run_as: { mode: "caller" }, triggers: [{ id: "start", type: "manual@1" }], steps } };
+    expect(checkDefinition(flow, blocks, "de").filter((p) => p.code === "FLOW-IDENTITY-SECTION-TOO-LONG")).toEqual([]);
   });
 
   it("says in plain words what is too long and what to do", () => {

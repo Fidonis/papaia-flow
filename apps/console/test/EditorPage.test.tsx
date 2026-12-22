@@ -11,7 +11,7 @@ import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
 import type { SubmitApi } from "../src/submitApi";
 import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
-import { EditWorkflowPage, NewWorkflowPage, retitle, workflowFolder } from "../src/EditorPage";
+import { EditWorkflowPage, incompleteLine, NewWorkflowPage, retitle, workflowFolder } from "../src/EditorPage";
 import type { FolderList } from "../src/folderApi";
 
 // The folders the person may create workflows in (ADR 0210).
@@ -395,6 +395,13 @@ describe("saving safely", () => {
     expect(item?.textContent).toContain("Noch nicht gespeichert – wenn Sie die Seite jetzt verlassen, geht die Änderung verloren.");
     expect(screen.queryByText(/Ihre Änderung bleibt gespeichert/)).toBeNull();
     expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
+  });
+
+  it("names a person's run that takes too long as its own reason, not as a missing account", () => {
+    const line = incompleteLine("de", ["FLOW-IDENTITY-SECTION-TOO-LONG"]);
+    expect(line).toContain("dauert für eine Person zu lange");
+    expect(line).not.toContain("braucht noch");
+    expect(incompleteLine("de", ["FLOW-SCHEDULE-NO-SA"])).toContain("passende Identität");
   });
 
   it("names the account the run needs as the reason it is not saved, not that it is incomplete", async () => {

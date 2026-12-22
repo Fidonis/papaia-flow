@@ -1344,7 +1344,6 @@
   "inspector.noTimeout": "kein eigenes Zeitlimit",
   "inspector.timeout": "Zeitlimit {amount} {unit}",
   "inspector.guardedTakesOver": "Der Schritt ist abgesichert: Scheitert er, übernimmt sein Fehlerweg.",
-  "inspector.noRetry": "Ein erneuter Versuch ist hier nicht vorgesehen: Der Schritt könnte seine Wirkung sonst doppelt haben.",
   "inspector.example": "Beispiel",
   "inspector.noExample": "Für diesen Baustein gibt es noch kein Beispiel.",
   "inspector.exampleIn": "Das geht hinein",
@@ -1358,5 +1357,12 @@
   "inspector.leaveDiscard": "Verwerfen",
   "inspector.leaveBack": "Zurück",
   "draft.incompleteIdentity": "Noch nicht gespeichert: Der Ablauf braucht noch die passende Identität, etwa ein Dienstkonto. Sie stellen sie unter „Weitere Einstellungen › Identität“ ein.",
-  "draft.incompleteOne": "Noch nicht gespeichert: {what}"
+  "draft.incompleteOne": "Noch nicht gespeichert: {what}",
+  "inspector.noEffect": "Diese Angabe wirkt bei diesem Baustein nicht; sie bleibt gespeichert.",
+  "inspector.retryNeedsKey": "Weitere Versuche wirken erst mit einem Schlüssel: Ohne ihn versucht der Ablauf diesen Schritt nur einmal.",
+  "inspector.oneAttemptOnly": "Dieser Schritt läuft immer mit einem Versuch.",
+  "inspector.keyForAttempts": "Schlüssel, damit Versuche wirken",
+  "inspector.keyForAttemptsHelp": "Mit einem Schlüssel darf der Ablauf den Schritt erneut versuchen, zum Beispiel mit der Nummer des Antrags.",
+  "draft.incompleteTooLong": "Noch nicht gespeichert: Der Ablauf dauert für eine Person zu lange. Geben Sie Schritten kürzere Zeitlimits, oder lassen Sie ihn unter „Weitere Einstellungen › Identität“ mit einem Dienstkonto laufen.",
+  "expert.unit.ms": "Millisekunden"
 }

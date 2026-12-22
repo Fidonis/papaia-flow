@@ -598,13 +598,18 @@ const NO_CODES: readonly string[] = [];
 
 /** Findings about who the run runs as: settled under "Weitere Einstellungen › Identität". */
 const IDENTITY = /^FLOW-(IDENTITY-|SCHEDULE-NO-SA$|EVENT-NO-SA$)/;
+const SECTION_TOO_LONG = "FLOW-IDENTITY-SECTION-TOO-LONG";
 
 /**
  * Why a draft is not saved yet, in the words of the reason: only the account
  * the run needs, one named finding, or what is still missing.
  */
 export function incompleteLine(lang: Language, codes: readonly string[]): string {
-  if (codes.length > 0 && codes.every((c) => IDENTITY.test(c))) {
+  // The length of a person's run is no matter of a missing account: its own reason.
+  if (codes.length > 0 && codes.every((c) => c === SECTION_TOO_LONG)) {
+    return text(lang, "draft.incompleteTooLong");
+  }
+  if (codes.length > 0 && codes.every((c) => IDENTITY.test(c) && c !== SECTION_TOO_LONG)) {
     return text(lang, "draft.incompleteIdentity");
   }
   if (codes.length === 1 && codes[0] !== undefined) {
