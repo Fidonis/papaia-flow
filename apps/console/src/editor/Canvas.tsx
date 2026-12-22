@@ -34,11 +34,12 @@ import {
   type Edge,
   type EdgeProps,
   type Node,
+  type NodeHandle,
   type NodeProps,
 } from "@xyflow/react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
-import { layout, type LaneName } from "./layout";
+import { layout, type LaneName, type LayoutNode } from "./layout";
 import { laneText } from "./lanes";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
@@ -665,6 +666,20 @@ function LaneEdge({ id, source, sourceX, sourceY, targetX, targetY, data }: Edge
   return <BaseEdge id={id} path={path} style={style} />;
 }
 
+/**
+ * Where the edges of a node meet it: the middle of its top and of its bottom
+ * edge, as its <Handle>s are drawn. Given with the node, an edge does not
+ * depend on the node being measured again: the nodes are built anew with
+ * every change, and React Flow forgets the measured handles of a node object
+ * it has not seen, while a node of the same size is not measured again; the
+ * edges between such nodes were then not drawn at all.
+ */
+function handlesOf(n: LayoutNode): NodeHandle[] {
+  const x = n.width / 2 - 0.5;
+  const target: NodeHandle = { type: "target", position: Position.Top, x, y: 0, width: 1, height: 1 };
+  return n.kind === "end" ? [target] : [target, { type: "source", position: Position.Bottom, x, y: n.height - 1, width: 1, height: 1 }];
+}
+
 const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode, end: EndNode, laneEnd: LaneEndNode, bypass: BypassNode };
 const EDGE_TYPES = { lane: LaneEdge };
 
@@ -699,6 +714,7 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       position: { x: n.x, y: n.y },
       width: n.width,
       height: n.height,
+      handles: handlesOf(n),
       draggable: false,
       selectable: false,
       connectable: false,
