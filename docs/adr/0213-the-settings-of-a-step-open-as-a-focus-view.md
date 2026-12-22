@@ -151,6 +151,8 @@ comes out.
 - A form that holds changes is not applied by a move on the canvas: the
   person decides each time.
 - Saving a note does not reset an open form; undo and redo ask first (point 5).
-- The step-time limits of `set`, `transform` and `data` are not offered,
-  although flow-api's check of a person's run (point 12) counts every step
-  with 300 s without one; such a limit can still be set in the source view.
+- The step-time limits of `set`, `transform` and `data` are not offered.
+  flow-api's check of a person's run (point 12) counted every step without
+  one with 300 s; with #106 it counts only the steps the planner plans, so
+  value steps, ends and containers (and a guard made of them) no longer make
+  such a run too long.
