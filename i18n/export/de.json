@@ -191,7 +191,7 @@
   },
   {
     "key": "console.editor.replaceTriggerTitle",
-    "text": "Auslöser „{step}“ ersetzen",
+    "text": "Auslöser „{step}“ ersetzen: neuen Auslöser wählen",
     "kind": "text"
   },
   {
@@ -232,6 +232,31 @@
   {
     "key": "console.editor.undoPossible",
     "text": "Sie können das rückgängig machen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.notSavedYet",
+    "text": "Noch nicht gespeichert – wenn Sie die Seite jetzt verlassen, geht die Änderung verloren.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindStep",
+    "text": "Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.newWorkflow",
+    "text": "Neuer Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.editWorkflow",
+    "text": "Ablauf bearbeiten",
     "kind": "text"
   },
   {
@@ -5222,11 +5247,6 @@
   {
     "key": "console.editor.group.source",
     "text": "Aus {name}",
-    "kind": "text"
-  },
-  {
-    "key": "console.editor.kindTrigger",
-    "text": "Auslöser",
     "kind": "text"
   },
   {

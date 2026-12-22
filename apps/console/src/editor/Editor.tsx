@@ -9,7 +9,7 @@ import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { takesTestData, testDataOf, withTestData } from "./testData";
 import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { Alert, Message } from "../kit";
@@ -77,6 +77,8 @@ export interface EditorProps {
   readonly remoteProblems?: readonly Problem[];
   /** Saving state of the draft, shown beside its title. */
   readonly saveState?: ReactNode;
+  /** The last save was refused (ADR 0166): the findings say the change is not saved, as the status line does. */
+  readonly unsaved?: boolean;
   /** The test run shown on the canvas (FLO-06), or null. */
   readonly trial?: TrialShown | null;
   /** Workflows of the library a subflow step may run (ADR 0064), offered by name. */
@@ -159,6 +161,7 @@ export function Editor({
   draftActions,
   remoteProblems = NO_PROBLEMS,
   saveState,
+  unsaved = false,
   trial = null,
   onCloseTrial,
   workflows = NO_WORKFLOWS,
@@ -193,9 +196,12 @@ export function Editor({
   current.current = history;
   const definition = history.present;
   const readOnly = lockedBy !== null;
+  // The triggers of the last state that had any: after a removal the
+  // findings still name a field by its label.
+  const former = useMemo(() => [...history.past].reverse().map(triggersOf).find((t) => t.length > 0) ?? [], [history.past]);
   const problems = useMemo(
-    () => [...checkDefinition(definition, blocks, lang), ...remoteProblems],
-    [definition, blocks, lang, remoteProblems],
+    () => [...checkDefinition(definition, blocks, lang, former), ...remoteProblems],
+    [definition, blocks, lang, former, remoteProblems],
   );
 
   // The canvas draws its nodes after the definition changed: the focus waits
@@ -363,7 +369,7 @@ export function Editor({
    * identity of the workflow the new trigger needs.
    */
   const losses = (change: TriggerChange, next: Definition): Losses => {
-    const found = (def: Definition) => checkDefinition(def, blocks, lang);
+    const found = (def: Definition) => checkDefinition(def, blocks, lang, triggersOf(definition));
     const key = (p: Problem) => `${p.code}:${p.step}:${p.field}:${p.values.read ?? ""}`;
     const before = new Set(found(definition).map(key));
     const added = found(next).filter((p) => !before.has(key(p)));
@@ -878,7 +884,8 @@ export function Editor({
             <Chooser
               lang={lang}
               title={text(lang, "editor.replaceTriggerTitle", { step: label(replacing) })}
-              blocks={blocks.filter((b) => b.kind === "trigger")}
+              // The trigger in place is no choice: it would only lose its settings.
+              blocks={blocks.filter((b) => b.kind === "trigger" && b.type !== triggersOf(definition).find((t) => t.id === replacing)?.type)}
               onChoose={(block) => askTrigger({ id: replacing, block })}
               onClose={() => {
                 setFocus(`actions:${replacing}`);
@@ -919,6 +926,7 @@ export function Editor({
             <Problems
               lang={lang}
               problems={problems}
+              unsaved={unsaved}
               onJump={(p: Problem) => {
                 // Without a trigger the way out is the block choice at its insert point.
                 if (p.code === "FLOW-TRIGGER-MISSING") {
@@ -1202,16 +1210,19 @@ function Configure(props: {
 
 function Chooser(props: {
   readonly lang: Language;
-  /** The name of the dialog; "Baustein wählen" by default. */
+  /** The name of the dialog, shown as its heading; "Baustein wählen" (not shown) by default. */
   readonly title?: string;
   readonly blocks: readonly BlockChoice[];
   readonly onChoose: (block: BlockChoice) => void;
   readonly onClose: () => void;
 }): ReactElement {
   const box = useRef<HTMLDivElement>(null);
+  const heading = useId();
   useEffect(() => box.current?.querySelector<HTMLButtonElement>("button")?.focus(), []);
+  const named = props.title === undefined ? { "aria-label": text(props.lang, "editor.chooseBlock") } : { "aria-labelledby": heading };
   return (
-    <div ref={box} className="flow-editor-popover" role="dialog" aria-label={props.title ?? text(props.lang, "editor.chooseBlock")} onKeyDown={arrowKeys}>
+    <div ref={box} className="flow-editor-popover" role="dialog" {...named} onKeyDown={arrowKeys}>
+      {props.title !== undefined && <h2 id={heading}>{props.title}</h2>}
       {props.blocks.length === 0 ? (
         <p>{text(props.lang, "editor.noBlocks")}</p>
       ) : (

@@ -447,6 +447,9 @@ function triggerReads(definition: Definition, blocks: readonly BlockChoice[], la
   return out;
 }
 
+/** Built-in triggers whose data are their start fields only. */
+const NO_DATA_WITHOUT_FIELDS: ReadonlySet<string> = new Set(["manual@1", "api@1", "mcp@1"]);
+
 function intersect(a: ReadonlySet<string>, b: ReadonlySet<string>): Set<string> {
   return new Set([...a].filter((k) => b.has(k)));
 }
@@ -489,7 +492,12 @@ function triggerFields(definition: Definition, blocks: readonly BlockChoice[]): 
     if (block?.kind !== "trigger" || typeof trigger.type !== "string" || !PROVIDER_TYPE_PATTERN.test(trigger.type)) {
       server = false;
     }
-    const declared = declaredFields(triggerData(trigger, block));
+    // A start by hand, over the interface or as a function brings only the
+    // start fields it declares: none without them (not open data).
+    const declared =
+      trigger.input_schema === undefined && typeof trigger.type === "string" && NO_DATA_WITHOUT_FIELDS.has(trigger.type)
+        ? new Set<string>()
+        : declaredFields(triggerData(trigger, block));
     if (declared !== null) {
       fields = fields === null ? declared : intersect(fields, declared);
     }
@@ -499,12 +507,18 @@ function triggerFields(definition: Definition, blocks: readonly BlockChoice[]): 
 
 /**
  * The plain name of a field of the trigger's data: its title in the schema of
- * a trigger of the workflow, else of a trigger block that brings it (the one
- * just replaced, as a rule), else its name.
+ * a trigger of the workflow, else of a trigger it had before, else of a
+ * trigger block that brings it, else its name.
  */
-export function triggerFieldName(definition: Definition, blocks: readonly BlockChoice[], lang: Language, name: string): string {
+export function triggerFieldName(
+  definition: Definition,
+  blocks: readonly BlockChoice[],
+  lang: Language,
+  name: string,
+  former: readonly Schema[] = [],
+): string {
   const schemas = [
-    ...triggersOf(definition).map((trigger) => triggerData(trigger, blocks.find((b) => b.type === trigger.type))),
+    ...[...triggersOf(definition), ...former].map((trigger) => triggerData(trigger, blocks.find((b) => b.type === trigger.type))),
     ...blocks.filter((b) => b.kind === "trigger").map((b) => b.output),
   ];
   for (const schema of schemas) {
@@ -554,7 +568,13 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
 }
 
 /** Missing required values and values taken from steps that are not there. */
-export function checkDefinition(definition: Definition, blocks: readonly BlockChoice[], lang: Language): Problem[] {
+export function checkDefinition(
+  definition: Definition,
+  blocks: readonly BlockChoice[],
+  lang: Language,
+  /** The triggers the workflow had last, e.g. before a removal: they still name their fields. */
+  former: readonly Schema[] = [],
+): Problem[] {
   const ids = new Set([...stepIds(definition), ...triggersOf(definition).map((t) => String(t.id ?? ""))]);
   const items = [
     ...triggersOf(definition),
@@ -568,6 +588,7 @@ export function checkDefinition(definition: Definition, blocks: readonly BlockCh
     }
     const id = String(step.id ?? "");
     const name = stepName(step, block);
+    const kind = text(lang, triggersOf(definition).includes(step) ? "editor.kindTrigger" : "editor.kindStep");
     const values = settingsOf(step, settingsKey(block));
     // Per step the missing values come first, then the broken references.
     const references: Problem[] = [];
@@ -575,11 +596,11 @@ export function checkDefinition(definition: Definition, blocks: readonly BlockCh
     for (const field of fields) {
       const value = values[field.name];
       if (field.required && isEmpty(value)) {
-        out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label } });
+        out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label, kind } });
       }
       // Of a group one member is needed; the finding stands at the preferred one.
       if (field.group?.preferred === field.name && field.group.members.every((m) => isEmpty(values[m]))) {
-        out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label } });
+        out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label, kind } });
       }
       for (const part of strings(value)) {
         for (const match of part.matchAll(REFERENCE)) {
@@ -608,7 +629,7 @@ export function checkDefinition(definition: Definition, blocks: readonly BlockCh
   if (fields !== null) {
     for (const read of triggerReads(definition, blocks, lang)) {
       if (!fields.has(read.data)) {
-        const field = text(lang, "origin.fromTrigger", { field: triggerFieldName(definition, blocks, lang, read.data) });
+        const field = text(lang, "origin.fromTrigger", { field: triggerFieldName(definition, blocks, lang, read.data, former) });
         out.push({
           code: "FLOW-REF-MISSING",
           step: read.step,

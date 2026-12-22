@@ -188,7 +188,7 @@
     "FLOW-EVENT-NO-SA": {
       "what": "Workflows that start on an event need a service account.",
       "consequence": "not_submitted",
-      "todo": "Choose a service account under ‘More settings’ or ask {contact} for one."
+      "todo": "Choose a service account under “More settings › Identity” or ask {contact} for one."
     },
     "FLOW-EXPR-EMPTY": {
       "what": "An empty expression.",
@@ -338,7 +338,7 @@
     "FLOW-KNOWLEDGE-NEEDS-PERSON": {
       "what": "“Find a knowledge source” only works with the identity of a person.",
       "consequence": "not_submitted",
-      "todo": "Under ‘More settings’, set the identity to “Person who starts the run”."
+      "todo": "Under “More settings › Identity”, set the identity to “Person who starts the run”."
     },
     "FLOW-KNOWLEDGE-NO-FEEDBACK": {
       "what": "A run reports no outcomes to the knowledge map.",
@@ -361,7 +361,7 @@
       "todo": "Write the target into the definition."
     },
     "FLOW-REF-MISSING": {
-      "what": "The step “{step}” uses “{value}”, which no longer exists in the workflow.",
+      "what": "The step “{step}” uses a value (“{value}”) that no longer exists in the workflow.",
       "consequence": "submit_blocked",
       "todo": "Choose the value in the step again."
     },
@@ -466,14 +466,14 @@
       "todo": "Ask the operator to set the setting, or remove the reference."
     },
     "FLOW-REQUIRED-MISSING": {
-      "what": "“{field}” is missing in the step “{step}”.",
+      "what": "“{field}” is missing in the {kind} “{step}”.",
       "consequence": "submit_blocked",
-      "todo": "Open the step and fill in the field."
+      "todo": "Open the {kind} and fill in the field."
     },
     "FLOW-SCHEDULE-NO-SA": {
       "what": "Scheduled workflows need a service account.",
       "consequence": "not_submitted",
-      "todo": "Choose a service account under ‘More settings’ or ask {contact} for one."
+      "todo": "Choose a service account under “More settings › Identity” or ask {contact} for one."
     },
     "FLOW-SCHEMA-INVALID": {
       "what": "The definition breaks the format.",

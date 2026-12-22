@@ -67,7 +67,7 @@ test("Anna removes the trigger of a workflow and replaces another one", async ({
   await page.getByRole("button", { name: "Aktionen für Von Hand starten" }).click();
   await page.getByRole("menuitem", { name: "Auslöser ersetzen …" }).click();
   await page
-    .getByRole("dialog", { name: "Auslöser „Von Hand starten“ ersetzen" })
+    .getByRole("dialog", { name: "Auslöser „Von Hand starten“ ersetzen: neuen Auslöser wählen" })
     .getByRole("button", { name: "Start über die Schnittstelle", exact: true })
     .click();
   await saved;
@@ -105,10 +105,10 @@ test("Anna replaces a trigger whose data a step reads, cancels once, undoes it a
   const replace = async (): Promise<void> => {
     await page.getByRole("button", { name: "Aktionen für Dokument hinzugefügt" }).click();
     await page.getByRole("menuitem", { name: "Auslöser ersetzen …" }).click();
-    await page.getByRole("dialog", { name: "Auslöser „Dokument hinzugefügt“ ersetzen" }).getByRole("button", { name: "Zeitplan", exact: true }).click();
+    await page.getByRole("dialog", { name: "Auslöser „Dokument hinzugefügt“ ersetzen: neuen Auslöser wählen" }).getByRole("button", { name: "Zeitplan", exact: true }).click();
   };
   const question = page.getByRole("dialog", { name: "Auslöser „Dokument hinzugefügt“ durch „Zeitplan“ ersetzen?" });
-  const finding = page.getByText("Der Schritt „Dokument lesen“ verwendet „Dokumentnummer aus dem Auslöser“, den es im Ablauf nicht mehr gibt.");
+  const finding = page.getByText("Der Schritt „Dokument lesen“ verwendet einen Wert („Dokumentnummer aus dem Auslöser“), den es im Ablauf nicht mehr gibt.");
 
   // Asked first; cancelled, nothing changes.
   await replace();

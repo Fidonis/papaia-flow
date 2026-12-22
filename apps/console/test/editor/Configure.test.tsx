@@ -34,7 +34,7 @@ describe("configuration by form", () => {
     const texts = within(list).getAllByRole("listitem").map((a) => a.textContent ?? "");
     expect(texts).toEqual([
       expect.stringContaining("Im Schritt „Bestätigung“ fehlt „Betreff“. Einreichen ist gesperrt."),
-      expect.stringContaining("Der Schritt „Bestätigung“ verwendet „steps.gone.output.mail“, den es im Ablauf nicht mehr gibt. Einreichen ist gesperrt."),
+      expect.stringContaining("Der Schritt „Bestätigung“ verwendet einen Wert („steps.gone.output.mail“), den es im Ablauf nicht mehr gibt. Einreichen ist gesperrt."),
     ]);
     for (const message of texts) {
       expect(message).not.toMatch(/FLOW-|required|missing/i);

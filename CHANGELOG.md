@@ -23,7 +23,9 @@ file mirrors the published releases.
   Auslöser" (new editor code `FLOW-TRIGGER-MISSING`); a read of
   `trigger.data` the triggers do not bring is named by its label, with the
   rule of flow-api's trigger field check. The identity a trigger needs
-  (service account for a schedule or event) is named while editing. The
+  (service account for a schedule or event) is named while editing. While a
+  save is refused, the findings say the change is not saved yet, as the
+  status line does. The
   trigger's form sets its condition "Nur starten, wenn …" over its own data,
   and a trigger of a provider names its connection (ADR 0211).
 - New workflows go into a folder chosen from a list of the existing folders

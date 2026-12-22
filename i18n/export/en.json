@@ -191,7 +191,7 @@
   },
   {
     "key": "console.editor.replaceTriggerTitle",
-    "text": "Replace trigger “{step}”",
+    "text": "Replace trigger “{step}”: choose a new trigger",
     "kind": "text"
   },
   {
@@ -232,6 +232,31 @@
   {
     "key": "console.editor.undoPossible",
     "text": "You can undo this.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.notSavedYet",
+    "text": "Not saved yet – if you leave the page now, the change is lost.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindStep",
+    "text": "step",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.newWorkflow",
+    "text": "New workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.editWorkflow",
+    "text": "Edit workflow",
     "kind": "text"
   },
   {
@@ -5222,11 +5247,6 @@
   {
     "key": "console.editor.group.source",
     "text": "From {name}",
-    "kind": "text"
-  },
-  {
-    "key": "console.editor.kindTrigger",
-    "text": "Trigger",
     "kind": "text"
   },
   {

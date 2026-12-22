@@ -10,7 +10,7 @@ import { BLOCK_TYPE } from "../src/editor/Canvas";
 import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
 import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
-import { EditWorkflowPage, NewWorkflowPage, workflowFolder } from "../src/EditorPage";
+import { EditWorkflowPage, NewWorkflowPage, retitle, workflowFolder } from "../src/EditorPage";
 import type { FolderList } from "../src/folderApi";
 
 // The folders the person may create workflows in (ADR 0210).
@@ -201,7 +201,7 @@ describe("RA1 in the editor", () => {
     // One save a second after the last change: the first one creates it.
     await savedOnce(server, 1);
     expect(server.saves[0]).toEqual({ workflow: "urlaubsantrag", revision: "" });
-    expect(rename).toHaveBeenCalledWith("/workflows/urlaubsantrag/edit");
+    expect(rename).toHaveBeenCalledWith("/workflows/urlaubsantrag/edit", ["Neuer Ablauf", "Ablauf bearbeiten"]);
 
     // A further change goes under the revision just stored.
     await user.click(screen.getByRole("button", { name: "Rückgängig" }));
@@ -379,9 +379,36 @@ describe("saving safely", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("says in the findings what the status line says when the save is refused, never that the change is kept", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    server.refuse = { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1 };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Aktionen für Formular ausgefüllt" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Auslöser entfernen" }));
+    expect(await screen.findByText(/^Noch nicht gespeichert: Der Ablauf ist noch unvollständig/, undefined, { timeout: 4000 })).toBeTruthy();
+    const item = screen.getAllByRole("listitem").find((li) => li.textContent?.startsWith("Kein Auslöser") === true);
+    expect(item?.textContent).toContain("Noch nicht gespeichert – wenn Sie die Seite jetzt verlassen, geht die Änderung verloren.");
+    expect(screen.queryByText(/Ihre Änderung bleibt gespeichert/)).toBeNull();
+    expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
+  });
+
   it("says when the workflow is not there", async () => {
     render(<EditWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} workflow="gone" />);
     expect(await screen.findByText("Diesen Ablauf gibt es nicht, oder Sie dürfen ihn nicht sehen.")).toBeTruthy();
+  });
+});
+
+describe("title of the page", () => {
+  it("turns „Neuer Ablauf“ into „Ablauf bearbeiten“ in the tab and the heading of the frame", () => {
+    document.title = "Neuer Ablauf · Flow";
+    const heading = document.createElement("h1");
+    heading.textContent = "Neuer Ablauf";
+    document.body.append(heading);
+    retitle("Neuer Ablauf", "Ablauf bearbeiten");
+    expect(document.title).toBe("Ablauf bearbeiten · Flow");
+    expect(heading.textContent).toBe("Ablauf bearbeiten");
+    heading.remove();
   });
 });
 

@@ -40,7 +40,7 @@ import { layout, type LaneName } from "./layout";
 import { readCondition, subjectName } from "./branch";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
-import type { Definition, InsertPoint } from "./structure";
+import { TRIGGERS, type Definition, type InsertPoint } from "./structure";
 
 /** Drag data of a catalog block (its type) and of a step on the canvas (its id). */
 export const BLOCK_TYPE = "application/x-papaia-flow-block";
@@ -384,11 +384,18 @@ function PointNode({ data }: NodeProps<Node<PointData>>): ReactElement {
   const actions = useActions();
   // Without an insert point (read only, a test run shown) the joint stays, so
   // the line through it is still drawn.
-  const open = actions.pointLabel(data.point) !== null;
+  const name = actions.pointLabel(data.point);
+  const open = name !== null;
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} />
       {open ? <PointButton point={data.point} compact /> : <span className="flow-editor-joint" aria-hidden="true" />}
+      {/* The trigger's point is the first thing of an empty canvas: its name stands beside it. */}
+      {open && data.point.list === TRIGGERS && (
+        <span className="flow-editor-point-name" aria-hidden="true">
+          {name}
+        </span>
+      )}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </>
   );

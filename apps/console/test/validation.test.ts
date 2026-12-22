@@ -17,7 +17,7 @@ describe("plain texts of the check codes", () => {
   });
 
   it("fills step and field into the sentence of the table", () => {
-    expect(validationMessage("de", "FLOW-REQUIRED-MISSING", { step: "Mail", field: "Betreff" })).toEqual({
+    expect(validationMessage("de", "FLOW-REQUIRED-MISSING", { step: "Mail", field: "Betreff", kind: "Schritt" })).toEqual({
       what: "Im Schritt „Mail“ fehlt „Betreff“.",
       consequence: "Einreichen ist gesperrt.",
       todo: "Öffnen Sie den Schritt und füllen Sie das Feld aus.",

@@ -577,7 +577,7 @@ export function StepForm(props: StepFormProps): ReactElement {
       props.focus === null || props.focus === "title"
         ? `${id}-title`
         : props.focus === "when"
-          ? `${id}-when-mode`
+          ? `${id}-x-when-mode`
           : props.focus === "cases"
             ? `${id}-cases-error`
             : `${id}-f-${props.focus}`;
@@ -1071,9 +1071,13 @@ function LivePreview(props: {
 export function Problems(props: {
   readonly lang: Language;
   readonly problems: readonly Problem[];
+  /** The last save was refused: no finding may say the change is kept. */
+  readonly unsaved?: boolean;
   readonly onJump: (problem: Problem) => void;
 }): ReactElement {
   const { lang, problems } = props;
+  const consequence = (problem: Problem, given: string): string =>
+    props.unsaved === true ? text(lang, "editor.notSavedYet") : problem.warning === true ? consequenceText(lang, "change_kept") : given;
   const summary = problems.length === 0 ? "" : text(lang, "editor.problems", { n: String(problems.length) });
   // One polite status tells a change of the count; the items stay plain list
   // entries so an edit does not read every open problem out again.
@@ -1092,7 +1096,7 @@ export function Problems(props: {
                   <div className={classes.error}>
                     <p data-pk-part="what">
                       {message.what}{" "}
-                      <span data-pk-part="consequence">{problem.warning === true ? consequenceText(lang, "change_kept") : message.consequence}</span>
+                      <span data-pk-part="consequence">{consequence(problem, message.consequence)}</span>
                     </p>
                     <p data-pk-part="todo">
                       {message.todo}{" "}

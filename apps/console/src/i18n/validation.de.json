@@ -188,7 +188,7 @@
     "FLOW-EVENT-NO-SA": {
       "what": "Abläufe, die bei einem Ereignis starten, brauchen ein Dienstkonto.",
       "consequence": "not_submitted",
-      "todo": "Wählen Sie unter ‚Weitere Einstellungen‘ ein Dienstkonto oder bitten Sie {contact} um eines."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto oder bitten Sie {contact} um eines."
     },
     "FLOW-EXPR-EMPTY": {
       "what": "Ein leerer Ausdruck.",
@@ -338,7 +338,7 @@
     "FLOW-KNOWLEDGE-NEEDS-PERSON": {
       "what": "„Wissensquelle finden“ geht nur mit der Identität einer Person.",
       "consequence": "not_submitted",
-      "todo": "Stellen Sie unter ‚Weitere Einstellungen‘ die Identität auf „Person, die den Lauf startet“."
+      "todo": "Stellen Sie unter „Weitere Einstellungen › Identität“ die Identität auf „Person, die den Lauf startet“."
     },
     "FLOW-KNOWLEDGE-NO-FEEDBACK": {
       "what": "Ein Lauf meldet keine Ergebnisse an die Wissenslandkarte.",
@@ -361,7 +361,7 @@
       "todo": "Das Ziel fest in die Definition schreiben."
     },
     "FLOW-REF-MISSING": {
-      "what": "Der Schritt „{step}“ verwendet „{value}“, den es im Ablauf nicht mehr gibt.",
+      "what": "Der Schritt „{step}“ verwendet einen Wert („{value}“), den es im Ablauf nicht mehr gibt.",
       "consequence": "submit_blocked",
       "todo": "Wählen Sie den Wert im Schritt neu aus."
     },
@@ -466,14 +466,14 @@
       "todo": "Bitten Sie den Betrieb, die Einstellung zu setzen, oder entfernen Sie den Bezug."
     },
     "FLOW-REQUIRED-MISSING": {
-      "what": "Im Schritt „{step}“ fehlt „{field}“.",
+      "what": "Im {kind} „{step}“ fehlt „{field}“.",
       "consequence": "submit_blocked",
-      "todo": "Öffnen Sie den Schritt und füllen Sie das Feld aus."
+      "todo": "Öffnen Sie den {kind} und füllen Sie das Feld aus."
     },
     "FLOW-SCHEDULE-NO-SA": {
       "what": "Zeitgesteuerte Abläufe brauchen ein Dienstkonto.",
       "consequence": "not_submitted",
-      "todo": "Wählen Sie unter ‚Weitere Einstellungen‘ ein Dienstkonto oder bitten Sie {contact} um eines."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto oder bitten Sie {contact} um eines."
     },
     "FLOW-SCHEMA-INVALID": {
       "what": "Die Definition verletzt das Format.",

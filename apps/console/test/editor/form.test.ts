@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { choicesOf, readCatalogue } from "../../src/editor/catalog";
 import { checkDefinition, fieldsOf, missingTexts, withValues } from "../../src/editor/form";
 import type { BlockChoice, Definition } from "../../src/editor/structure";
+import { validationMessage } from "../../src/i18n/validation";
 import { ENTRIES } from "./catalog.fixtures";
 
 const { blocks } = choicesOf(readCatalogue({ entries: ENTRIES }), "de");
@@ -68,7 +69,7 @@ describe("form from the block schema", () => {
 describe("plain check of the configuration", () => {
   it("reports a missing required value at its step and field", () => {
     expect(checkDefinition(draft({ to: "a@example.test" }), blocks, "de")).toEqual([
-      { code: "FLOW-REQUIRED-MISSING", step: "mail-send", field: "subject", values: { step: "Bestätigung", field: "Betreff" } },
+      { code: "FLOW-REQUIRED-MISSING", step: "mail-send", field: "subject", values: { step: "Bestätigung", field: "Betreff", kind: "Schritt" } },
     ]);
   });
 
@@ -145,10 +146,30 @@ describe("check of the trigger (ADR 0211)", () => {
     ]);
   });
 
+  it("takes a start by hand, over the interface or as a function without start fields as bringing no data", () => {
+    for (const type of ["manual@1", "api@1", "mcp@1"]) {
+      const found = checkDefinition(withTriggers([{ id: "start", type }], { to: "a@example.test", subject: "${trigger.data.betreff}" }), blocks, "de");
+      expect(found.map((p) => [p.code, p.values.read, p.warning])).toEqual([["FLOW-REF-MISSING", "betreff", true]]);
+    }
+  });
+
   it("names nothing while no trigger declares data, and ignores trigger.id and trigger.started_by", () => {
     expect(checkDefinition(withTriggers([{ id: "form", type: "form@1" }], reading), blocks, "de")).toEqual([]);
     const form = { id: "form", type: "form@1", input_schema: { type: "object", properties: {} } };
     expect(checkDefinition(withTriggers([form], { to: "${trigger.started_by}", subject: "${trigger.id}" }), blocks, "de")).toEqual([]);
+  });
+
+  it("names a missing value of a trigger as one of the trigger, not of a step", () => {
+    const cron: BlockChoice = {
+      type: "schedule/cron@1",
+      kind: "trigger",
+      name: "Zeitplan",
+      schema: { type: "object", required: ["cron"], properties: { cron: { type: "string", title: "Wiederholung" } } },
+      output: { type: "object", properties: {} },
+    };
+    const found = checkDefinition(withTriggers([{ id: "cron", type: "schedule/cron@1" }], { to: "a@example.test", subject: "Hallo" }), [...blocks, cron], "de");
+    expect(found).toEqual([{ code: "FLOW-REQUIRED-MISSING", step: "cron", field: "cron", values: { step: "Zeitplan", field: "Wiederholung", kind: "Auslöser" } }]);
+    expect(validationMessage("de", "FLOW-REQUIRED-MISSING", found[0]!.values).what).toBe("Im Auslöser „Zeitplan“ fehlt „Wiederholung“.");
   });
 
   it("names the identity a trigger needs, as flow-api's check of run_as", () => {

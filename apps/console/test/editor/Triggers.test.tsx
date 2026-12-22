@@ -87,6 +87,8 @@ describe("trigger on the canvas (ADR 0211)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(triggersIn(last())).toEqual([]);
     expect(screen.getByRole("status").textContent).toBe("„Bestellantrag“ entfernt. Wählen Sie einen neuen Auslöser.");
+    // The insert point of the trigger names itself on the canvas, not only to a screen reader.
+    expect(document.querySelector(".flow-editor-point-name")?.textContent).toBe("Auslöser einfügen");
     await vi.waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Auslöser einfügen"));
     expect(screen.getByText("Kein Auslöser: Der Ablauf hat nichts, womit er startet.")).toBeTruthy();
 
@@ -117,8 +119,12 @@ describe("trigger on the canvas (ADR 0211)", () => {
     await user.click(screen.getByRole("menuitem", { name: "Auslöser entfernen" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Entfernen" }));
     expect(triggersIn(last())).toEqual([]);
-    // Without a trigger no label is known any more: the field is named as it is read.
-    expect(screen.getByText("Der Schritt „Buchen“ verwendet „amount aus dem Auslöser“, den es im Ablauf nicht mehr gibt.")).toBeTruthy();
+    // The removed trigger still names the field by its label.
+    expect(screen.getByText("Der Schritt „Buchen“ verwendet einen Wert („Betrag aus dem Auslöser“), den es im Ablauf nicht mehr gibt.")).toBeTruthy();
+    // "Zum Feld" of the finding in the step's condition goes to that condition.
+    const item = screen.getAllByRole("listitem").find((li) => li.textContent?.startsWith("Der Schritt „Buchen“") === true);
+    await user.click(within(item!).getByRole("button", { name: "Zum Feld" }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Wann läuft dieser Schritt?")));
   });
 
   it("removes a trigger with the keyboard only, the question opening on its cancel button", async () => {
@@ -162,8 +168,10 @@ describe("trigger on the canvas (ADR 0211)", () => {
     const { onChange, last } = open(reading());
     await menu(user, "Bestellantrag");
     await user.click(screen.getByRole("menuitem", { name: "Auslöser ersetzen …" }));
-    const chooser = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ ersetzen" });
-    expect(within(chooser).getAllByRole("button").map((b) => b.textContent)).toEqual(["Formular ausgefüllt", "Von Hand starten", "Mail eingegangen", "Schließen"]);
+    const chooser = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ ersetzen: neuen Auslöser wählen" });
+    expect(within(chooser).getByRole("heading", { level: 2 }).textContent).toBe("Auslöser „Bestellantrag“ ersetzen: neuen Auslöser wählen");
+    // The trigger in place is no choice.
+    expect(within(chooser).getAllByRole("button").map((b) => b.textContent)).toEqual(["Von Hand starten", "Mail eingegangen", "Schließen"]);
     await user.click(within(chooser).getByRole("button", { name: "Von Hand starten" }));
     // The fields move along and the step still reads "amount"; only the name is lost.
     const dialog = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ durch „Von Hand starten“ ersetzen?" });
@@ -231,9 +239,8 @@ describe("trigger on the canvas (ADR 0211)", () => {
   it("leaves a trigger as it is when the same block is chosen again", async () => {
     const user = userEvent.setup();
     const { onChange } = open(reading());
-    await menu(user, "Bestellantrag");
-    await user.click(screen.getByRole("menuitem", { name: "Auslöser ersetzen …" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Formular ausgefüllt" }));
+    const palette = screen.getByRole("complementary", { name: "Bausteine" });
+    await user.click(within(palette).getByRole("button", { name: "Formular ausgefüllt" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toBe("„Bestellantrag“ ist bereits der Auslöser.");
