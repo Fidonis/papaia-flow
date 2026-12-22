@@ -4931,7 +4931,7 @@
   },
   {
     "key": "console.branch.help",
-    "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”.",
+    "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”. Afterwards the branches come together again; to end the run in a branch, add “End” there.",
     "kind": "text"
   },
   {
@@ -6082,6 +6082,206 @@
   {
     "key": "console.origin.itemField",
     "text": "{field} of the current item (“{loop}”)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guard",
+    "text": "Guard against errors …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguard",
+    "text": "Remove the error path",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.succeeded",
+    "text": "Run ends · succeeded",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.skipped",
+    "text": "Run ends · skipped",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.failed",
+    "text": "Run ends with an error",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.main",
+    "text": "End · succeeded",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unreachable",
+    "text": "Never reached",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEnd",
+    "text": "Where does {lane} go on?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEndHint",
+    "text": "Drag the handle to the place where the branch goes on, or choose in the menu.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEndShort",
+    "text": "Goes on …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneGoesOn",
+    "text": "Now: goes on right after the branch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneNamed",
+    "text": "branch “{lane}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinAfter",
+    "text": "Join only after “{step}” (skips {steps})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinRefused",
+    "text": "The branch cannot join there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinedOne",
+    "text": "{steps} now runs only in the branch “{lane}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinedMany",
+    "text": "{steps} now run only in the branch “{lane}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinOtherEnds",
+    "text": "Joining later is not possible: the other branch ends the run, so the skipped steps would never run.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinNothingAfter",
+    "text": "No step follows the branch that this branch could skip.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endHereSucceeded",
+    "text": "End the run here (succeeded)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endHereFailed",
+    "text": "End the run here with an error",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endedSucceeded",
+    "text": "The {lane} now ends the run as succeeded.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endedFailed",
+    "text": "The {lane} now ends the run with an error. Enter a message.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.join",
+    "text": "The branches come together here",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.bypass",
+    "text": "No case applies",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.caseOpen",
+    "text": "Case {n}: condition missing",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catchOn",
+    "text": "On error (then goes on)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneStep",
+    "text": "step in the branch {lane}",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.conditionOf",
+    "text": "condition of case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardAsk",
+    "text": "Guard “{step}” against errors?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardConfirm",
+    "text": "Guard",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardWhat",
+    "text": "What should happen on an error?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardEnds",
+    "text": "End the run with an error",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardOn",
+    "text": "Go on; add the steps for the error case yourself",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardHint",
+    "text": "After the branch “On error” the run goes on, unless it ends there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedEnds",
+    "text": "“{step}” is guarded: on an error the run ends with an error.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedOn",
+    "text": "“{step}” is guarded. Add the steps for the error case.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardAsk",
+    "text": "Remove the error path of “{step}”?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardConfirm",
+    "text": "Remove the error path",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardLoses",
+    "text": "The {n} steps in “On error” and “Finally” are removed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguarded",
+    "text": "Error path “{step}” removed.",
     "kind": "text"
   },
   {
