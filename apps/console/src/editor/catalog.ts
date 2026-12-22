@@ -4,7 +4,7 @@
 // offers what the catalogue lists and counts what it locks.
 
 import type { Language } from "@papaia/kit";
-import { isBlockType, type BlockChoice } from "./structure";
+import { isBlockType, type BlockChoice, type BlockError, type BlockExample } from "./structure";
 
 export class CatalogueError extends Error {}
 
@@ -26,6 +26,12 @@ export interface CatalogEntry {
   readonly locked: Readonly<Record<Language, string>> | null;
   /** An action of a link that stores knowledge in its system (ADR 0194). */
   readonly knowledge?: boolean;
+  /** An example of the block per language; absent when the catalogue has none or it is malformed. */
+  readonly example?: Readonly<Record<Language, BlockExample>>;
+  readonly effect?: "read" | "write" | "send";
+  readonly repeatability?: "safe" | "idempotent" | "at_most_once";
+  /** Errors of the block per language. */
+  readonly errors?: Readonly<Record<Language, readonly BlockError[]>>;
 }
 
 /** The tag of a link action that stores knowledge (ADR 0194). */
@@ -43,6 +49,11 @@ export interface Hidden {
 const MAX_ENTRIES = 2000;
 const MAX_TEXT = 200;
 const MAX_DESCRIPTION = 500;
+// An example is shown as a table of names and values: small and plain JSON only.
+const MAX_EXAMPLE = 4000;
+const MAX_ERRORS = 20;
+const EFFECTS = new Set(["read", "write", "send"]);
+const REPEATABILITY = new Set(["safe", "idempotent", "at_most_once"]);
 const NAME = /^[a-z][a-z0-9_.-]{0,62}$/;
 const DECISIONS = new Set(["approval", "switch", "validate"]);
 // Built-in blocks that work through the papaia platform: its language models,
@@ -96,6 +107,53 @@ function bothLanguages(value: Partial<Record<Language, string>>): Partial<Record
   return { ...(de === undefined ? {} : { de }), ...(en === undefined ? {} : { en }) };
 }
 
+/** A plain JSON object of at most MAX_EXAMPLE characters, else undefined. */
+function plainObject(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  try {
+    const written = JSON.stringify(value);
+    return written.length <= MAX_EXAMPLE ? (JSON.parse(written) as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The example of an entry per language; undefined when absent or malformed in any part. */
+function exampleOf(value: unknown): Readonly<Record<Language, BlockExample>> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const title = languages(value.title, MAX_DESCRIPTION);
+  const input = value.input === undefined ? undefined : plainObject(value.input);
+  const output = value.output === undefined ? undefined : plainObject(value.output);
+  if (title === null || title.en === undefined || (value.input !== undefined && input === undefined) || (value.output !== undefined && output === undefined)) {
+    return undefined;
+  }
+  const make = (text: string): BlockExample => ({ title: text, ...(input === undefined ? {} : { input }), ...(output === undefined ? {} : { output }) });
+  return { de: make(title.de ?? title.en), en: make(title.en) };
+}
+
+/** The errors of an entry per language; entries that are not plain are left out. */
+function errorsOf(value: unknown): Readonly<Record<Language, readonly BlockError[]>> | undefined {
+  if (!Array.isArray(value) || value.length === 0) {
+    return undefined;
+  }
+  const out: Record<Language, BlockError[]> = { de: [], en: [] };
+  for (const raw of value.slice(0, MAX_ERRORS)) {
+    const code = isRecord(raw) ? line(raw.code, 100) : null;
+    const title = isRecord(raw) ? languages(raw.title, MAX_DESCRIPTION) : null;
+    const next = isRecord(raw) ? languages(raw.next, MAX_DESCRIPTION) : null;
+    if (code === null || title?.en === undefined || next?.en === undefined) {
+      continue;
+    }
+    out.de.push({ code, title: title.de ?? title.en, next: next.de ?? next.en });
+    out.en.push({ code, title: title.en, next: next.en });
+  }
+  return out.en.length === 0 ? undefined : out;
+}
+
 function entry(raw: unknown): CatalogEntry | null {
   if (!isRecord(raw) || !isBlockType(raw.type)) {
     return null;
@@ -114,7 +172,13 @@ function entry(raw: unknown): CatalogEntry | null {
   }
   const link = [raw.addon, raw.provider].find((name) => typeof name === "string" && NAME.test(name));
   const schema = kind === "trigger" ? raw.config_schema : raw.input_schema;
+  const example = exampleOf(raw.example);
+  const errors = errorsOf(raw.errors);
   return {
+    ...(example === undefined ? {} : { example }),
+    ...(errors === undefined ? {} : { errors }),
+    ...(typeof raw.effect === "string" && EFFECTS.has(raw.effect) ? { effect: raw.effect as NonNullable<CatalogEntry["effect"]> } : {}),
+    ...(typeof raw.repeatability === "string" && REPEATABILITY.has(raw.repeatability) ? { repeatability: raw.repeatability as NonNullable<CatalogEntry["repeatability"]> } : {}),
     settings: raw.settings === "step" ? "step" : "own",
     // What the block hands on: the data of a trigger, the output of an action.
     output: isRecord(raw.output_schema) ? raw.output_schema : undefined,
@@ -205,6 +269,10 @@ export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { b
       ...(e.output === undefined ? {} : { output: e.output }),
       ...(template === undefined ? {} : { template }),
       ...(onPlatform(e) ? { platform: true as const } : {}),
+      ...(e.example === undefined ? {} : { example: e.example[lang] }),
+      ...(e.effect === undefined ? {} : { effect: e.effect }),
+      ...(e.repeatability === undefined ? {} : { repeatability: e.repeatability }),
+      ...(e.errors === undefined ? {} : { errors: e.errors[lang] }),
     });
   }
   return { blocks, hidden: [...hidden].map(([reason, count]) => ({ count, reason })) };
