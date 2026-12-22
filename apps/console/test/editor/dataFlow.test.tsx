@@ -9,9 +9,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { choicesOf, readCatalogue } from "../../src/editor/catalog";
 import { Editor } from "../../src/editor/Editor";
-import { checkDefinition, fieldsOf, outputsOf, preview, usagesOf, valuesBefore } from "../../src/editor/form";
+import { readCondition, writeCondition } from "../../src/editor/branch";
+import { checkDefinition, fieldsOf, outputsOf, preview, stepPath, usagesOf, valuesBefore } from "../../src/editor/form";
 import { StepForm } from "../../src/editor/StepForm";
-import type { BlockChoice, Definition } from "../../src/editor/structure";
+import { stepFromBlock, type BlockChoice, type Definition } from "../../src/editor/structure";
 import catalogue from "../fixtures/catalogue.json";
 
 afterEach(cleanup);
@@ -187,6 +188,78 @@ describe("values of earlier steps (value picker)", () => {
     expect(usagesOf(READING, "text", BLOCKS).get("${steps.text.output}")).toEqual(["Rechnung verstehen"]);
     // A control step passes nothing on.
     expect(outputsOf(workflow([{ id: "w", type: "wait@1", duration: "1h" }]), "w", BLOCKS, "de")).toEqual([]);
+  });
+});
+
+describe("steps with a dash in their id", () => {
+  // The ids the editor gives new steps: `docs-pdf_text`, `artifact-put`, `llm-2`.
+  const first = stepFromBlock(workflow([]), block("artifact.put@1"));
+  const one = workflow([first]);
+  const reader = stepFromBlock(one, block("docs/pdf_text@1"));
+  const two = workflow([first, reader]);
+  const model = stepFromBlock(workflow([first, reader, { id: "llm", type: "llm@1" }]), block("llm@1"));
+  const approval = stepFromBlock(two, block("approval@1"));
+
+  it("are read by index, as the expression language needs it", () => {
+    expect([first.id, reader.id, model.id, approval.id]).toEqual(["artifact-put", "docs-pdf_text", "llm-2", "approval"]);
+    expect(stepPath("docs-pdf_text")).toBe("steps['docs-pdf_text']");
+    expect(stepPath("approval")).toBe("steps.approval");
+    const flow = workflow([first, reader, { ...model, model: "standard", prompt: "Lies: ${steps['docs-pdf_text'].output.pages}" }]);
+    const before = valuesBefore(flow, "llm-2", BLOCKS, "de").map((s) => s.reference);
+    expect(before).toContain("${steps['docs-pdf_text'].output.pages}");
+    expect(before).toContain("${steps['artifact-put'].output}");
+    expect(before.some((r) => /steps\.[a-z0-9_]+-/.test(r))).toBe(false);
+    // Read by index, the output counts as used and the reference as present.
+    expect(outputsOf(flow, "docs-pdf_text", BLOCKS, "de").find((o) => o.reference.endsWith(".pages}"))?.usedIn).toHaveLength(1);
+    expect(checkDefinition(flow, BLOCKS, "de").filter((p) => p.code === "FLOW-REF-MISSING")).toEqual([]);
+    const missing = workflow([{ ...model, model: "standard", prompt: "${steps['gone-away'].output.text}" }]);
+    expect(checkDefinition(missing, BLOCKS, "de").find((p) => p.code === "FLOW-REF-MISSING")?.values.value).toBe("steps['gone-away'].output.text");
+    // A condition on such a step is read back as one.
+    const when = writeCondition({ subject: "steps['docs-pdf_text'].output.page_count", comparison: "gt", value: "2" });
+    expect(when).toBe("${steps['docs-pdf_text'].output.page_count > 2}");
+    expect(readCondition(when ?? "")).toEqual({ subject: "steps['docs-pdf_text'].output.page_count", comparison: "gt", value: "2" });
+  });
+});
+
+describe("the data of a model's prompt (pairs)", () => {
+  it("takes a picked value per row, names its origin and keeps fixed rows", async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    const sources = valuesBefore(READING, "ask", BLOCKS, "de");
+    const pages = sources.find((s) => s.reference === "${steps.text.output.pages}");
+    expect(pages).toBeDefined();
+    const fields = fieldsOf(block("llm@1").schema, "de");
+    expect(fields.find((f) => f.name === "input")).toMatchObject({ kind: "pairs", label: "Daten für die Anweisung" });
+    render(
+      <StepForm
+        lang="de"
+        step="Rechnung verstehen"
+        title=""
+        fields={fields}
+        values={{ model: "standard", prompt: "Lies die Rechnung." }}
+        problems={[]}
+        focus={null}
+        sources={sources}
+        onApply={onApply}
+        onCancel={vi.fn()}
+      />,
+    );
+    const box = form("Rechnung verstehen");
+    const input = box.querySelector('[id$="-f-input"]') as HTMLTextAreaElement;
+    await user.type(input, "kunde = Huber{enter}seiten =");
+    const insert = within(box).getByRole("button", { name: "Wert in „Daten für die Anweisung“ einfügen …" });
+    await user.click(insert);
+    await user.click(within(box).getByRole("button", { name: new RegExp(`^${pages!.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }));
+    expect(input.value).toBe("kunde = Huber\nseiten = ${steps.text.output.pages}");
+    expect(within(box).getByText(`Kommt aus: ${pages!.origin}`)).toBeTruthy();
+    // Without a row waiting for its value, the picked value gets a row of its own.
+    await user.click(insert);
+    await user.click(within(box).getByRole("button", { name: new RegExp(`^${pages!.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }));
+    expect(input.value).toBe("kunde = Huber\nseiten = ${steps.text.output.pages}\npages = ${steps.text.output.pages}");
+    await user.click(within(box).getByRole("button", { name: "Übernehmen" }));
+    expect(onApply.mock.calls[0]?.[1]).toMatchObject({
+      input: { kunde: "Huber", seiten: "${steps.text.output.pages}", pages: "${steps.text.output.pages}" },
+    });
   });
 });
 

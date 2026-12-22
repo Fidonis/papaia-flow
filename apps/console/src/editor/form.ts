@@ -104,7 +104,19 @@ type Schema = Readonly<Record<string, unknown>>;
 
 const MAX_FIELDS = 100;
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
-const REFERENCE = /\$\{[^}]*?\bsteps\.([a-z][a-z0-9_-]{0,62})((?:\.[A-Za-z0-9_]+)*)/g;
+// A read of a step: `steps.lead…` or, for an id with a dash, `steps['docs-pdf_text']…`.
+// A dotted id with a dash is still matched so a stored one is not named missing.
+const REFERENCE = /\$\{[^}]*?\bsteps(?:\.([a-z][a-z0-9_-]{0,62})|\[\s*['"]([a-z][a-z0-9_-]{0,62})['"]\s*\])((?:\.[A-Za-z0-9_]+)*)/g;
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * The path of a step in an expression. A step id may hold a dash
+ * (`docs-pdf_text`), which the expression language reads as a subtraction
+ * after a dot; such an id is written as an index: `steps['docs-pdf_text']`.
+ */
+export function stepPath(id: string): string {
+  return IDENTIFIER.test(id) ? `steps.${id}` : `steps['${id}']`;
+}
 const WIDGETS = new Set<FieldKind>(["principals", "pairs", "duration", "studio_app", "reference", "json", "value"]);
 const SIMPLE: Readonly<Record<string, FieldKind>> = { string: "text", number: "number", integer: "integer", boolean: "boolean" };
 
@@ -392,12 +404,13 @@ export function checkDefinition(definition: Definition, blocks: readonly BlockCh
       }
       for (const part of strings(value)) {
         for (const match of part.matchAll(REFERENCE)) {
-          if (!ids.has(match[1] ?? "")) {
+          const target = match[1] ?? match[2] ?? "";
+          if (!ids.has(target)) {
             references.push({
               code: "FLOW-REF-MISSING",
               step: id,
               field: field.name,
-              values: { step: name, value: `steps.${match[1] ?? ""}${match[2] ?? ""}` },
+              values: { step: name, value: `${stepPath(target)}${match[3] ?? ""}` },
             });
           }
         }
@@ -548,7 +561,7 @@ function stepSources(step: Step, blocks: readonly BlockChoice[], lang: Language,
   const make = (path: string, title: string, prop: Schema): Source => {
     const label = text(lang, "origin.fromStep", { field: title, step: name });
     return {
-      reference: path === "" ? `\${steps.${id}.output}` : `\${steps.${id}.output.${path}}`,
+      reference: path === "" ? `\${${stepPath(id)}.output}` : `\${${stepPath(id)}.output.${path}}`,
       label,
       sample: sampleOf(prop, lang),
       origin: label,
@@ -668,7 +681,7 @@ function errorSources(steps: readonly Step[], blocks: readonly BlockChoice[], la
     .map((s) => {
       const name = stepName(s, blockOf(s, blocks));
       const label = text(lang, "origin.error", { step: name });
-      return { reference: `\${steps.${String(s.id ?? "")}.error}`, label, sample: "{…}", group: text(lang, "origin.groupStep", { step: name }), origin: label, optional: true };
+      return { reference: `\${${stepPath(String(s.id ?? ""))}.error}`, label, sample: "{…}", group: text(lang, "origin.groupStep", { step: name }), origin: label, optional: true };
     });
 }
 
@@ -705,7 +718,9 @@ export function valuesBefore(definition: Definition, stepId: string, blocks: rea
 /** Where later steps read the outputs of a step: per reference the names of those steps. */
 export function usagesOf(definition: Definition, stepId: string, blocks: readonly BlockChoice[]): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  const pattern = new RegExp(`\\bsteps\\.${stepId.replace(/[^a-z0-9_]/g, "\\$&")}\\.output((?:\\.[A-Za-z0-9_]+)*)(?![A-Za-z0-9_-])`, "g");
+  const escaped = stepId.replace(/[^a-z0-9_]/g, "\\$&");
+  const pattern = new RegExp(`\\bsteps(?:\\.${escaped}|\\[\\s*['"]${escaped}['"]\\s*\\])\\.output((?:\\.[A-Za-z0-9_]+)*)(?![A-Za-z0-9_-])`, "g");
+  const at = stepPath(stepId);
   for (const id of stepIds(definition)) {
     const step = findStep(definition, id)?.step;
     if (step === undefined || id === stepId) {
@@ -724,7 +739,7 @@ export function usagesOf(definition: Definition, stepId: string, blocks: readonl
         // A read of a nested field counts for each field above it too.
         const parts = path.split(".").filter((p) => p !== "");
         for (let n = 0; n <= parts.length; n++) {
-          const reference = n === 0 ? `\${steps.${stepId}.output}` : `\${steps.${stepId}.output.${parts.slice(0, n).join(".")}}`;
+          const reference = n === 0 ? `\${${at}.output}` : `\${${at}.output.${parts.slice(0, n).join(".")}}`;
           const names = out.get(reference) ?? [];
           if (!names.includes(name)) {
             out.set(reference, [...names, name]);
@@ -744,7 +759,7 @@ export function outputsOf(definition: Definition, stepId: string, blocks: readon
   }
   const used = usagesOf(definition, stepId, blocks);
   // The fields of the first level; nested ones are read through them.
-  const top = /^\$\{steps\.[a-z][a-z0-9_-]*\.output(\.[A-Za-z0-9_]+)?\}$/;
+  const top = /^\$\{steps(?:\.[a-z][a-z0-9_]*|\['[a-z][a-z0-9_-]*'\])\.output(\.[A-Za-z0-9_]+)?\}$/;
   return stepSources(step, blocks, lang, false)
     .filter((s) => top.test(s.reference))
     .map((s) => ({

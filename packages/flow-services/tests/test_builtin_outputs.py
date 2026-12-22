@@ -29,7 +29,7 @@ WRITTEN: dict[str, set[str]] = {
     "artifact.put": {"ref", "sha256", "size", "media_type", "expires_at", "name"},
     "artifact.get": {"ref", "sha256", "size", "media_type", "content"},
     # state_store: the value read or written.
-    "state.get": {"value"},
+    "state.get": {"value", "folder", "version"},
     "state.set": {"value"},
     # batches: the summary a finished batch hands back.
     "batch": {"batch_id", "total", "processed", "failed", "skipped", "errors", "errors_more"},

@@ -18,7 +18,7 @@ import type { Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
-import { checkDefinition, fieldsOf, outputsOf, settingsKey, settingsOf, valuesBefore, withValues, type Problem } from "./form";
+import { checkDefinition, fieldsOf, outputsOf, settingsKey, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette } from "./Palette";
@@ -907,7 +907,7 @@ function Configure(props: {
         .map((other) => findStep(props.definition, other)?.step)
         .filter((other) => other !== undefined && typeof other.type === "string" && other.type.startsWith("approval@"))
         .map((other) => ({
-          reference: `\${steps.${String(other?.id ?? "")}.output.decision}`,
+          reference: `\${${stepPath(String(other?.id ?? ""))}.output.decision}`,
           label: text(props.lang, "branch.decision", { step: typeof other?.title === "string" && other.title !== "" ? other.title : String(other?.id ?? "") }),
           sample: Array.isArray(other?.outcomes) && typeof other.outcomes[0] === "string" ? other.outcomes[0] : "approve",
         }))

@@ -260,6 +260,28 @@ function parsePairs(raw: string, loose = false): Record<string, string> | null {
   return out;
 }
 
+/**
+ * Puts a picked value into the rows of a pairs field: after a row that still
+ * waits for its value ("kunde ="), or as a new row named after the value.
+ */
+function pairsWithPick(raw: string, reference: string): string {
+  const lines = raw.replace(/\s+$/, "").split("\n");
+  const last = lines[lines.length - 1] ?? "";
+  if (/=\s*$/.test(last)) {
+    lines[lines.length - 1] = `${last.trimEnd()} ${reference}`;
+    return lines.join("\n");
+  }
+  const taken = new Set(lines.map((l) => l.slice(0, Math.max(0, l.indexOf("="))).trim()));
+  const tail = /([A-Za-z][A-Za-z0-9_]*)[^A-Za-z0-9_]*\}$/.exec(reference.replace(/\s+/g, ""))?.[1] ?? "wert";
+  const stem = tail.slice(0, 60);
+  let name = stem;
+  for (let n = 2; taken.has(name); n += 1) {
+    name = `${stem}_${n}`;
+  }
+  const row = `${name} = ${reference}`;
+  return raw.trim() === "" ? row : `${lines.join("\n")}\n${row}`;
+}
+
 function localError(field: Field, draft: Draft, lang: Language): string | null {
   const raw = draft[field.name];
   if (typeof raw !== "string" || raw.trim() === "") {
@@ -618,7 +640,12 @@ export function StepForm(props: StepFormProps): ReactElement {
   const pick = (field: Field, source: Source) => {
     const current = values[field.name];
     const before = typeof current === "string" ? current : "";
-    const next = field.kind !== "text" || before.trim() === "" ? source.reference : `${before.trimEnd()} ${source.reference}`;
+    const next =
+      field.kind === "pairs"
+        ? pairsWithPick(before, source.reference)
+        : field.kind !== "text" || before.trim() === ""
+          ? source.reference
+          : `${before.trimEnd()} ${source.reference}`;
     setValues((old) => ({ ...old, [field.name]: next }));
     setPicking(null);
     box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(`${id}-f-${field.name}`)}"]`)?.focus();
@@ -632,7 +659,8 @@ export function StepForm(props: StepFormProps): ReactElement {
     const numeric = field.kind === "number" || field.kind === "integer";
     // Fields a fixed value can be typed into, or a value picked as a whole.
     const typedOrPicked = numeric || field.kind === "list" || field.kind === "json" || field.kind === "value";
-    const withPicker = !kept(field) && (field.kind === "text" || field.kind === "reference" || typedOrPicked);
+    // Each row of a pairs field takes a fixed value or a picked one.
+    const withPicker = !kept(field) && (field.kind === "text" || field.kind === "reference" || field.kind === "pairs" || typedOrPicked);
     const picked = typedOrPicked && WHOLE.test(typed.trim());
     const shownPreview = withPicker && takesValues(typed);
     const origins = withPicker ? originsOf(typed) : [];
@@ -802,7 +830,7 @@ export function StepForm(props: StepFormProps): ReactElement {
           >
             {field.kind === "reference" && field.accepts === "file" && typed === ""
               ? text(lang, "editor.picker.file")
-              : text(lang, field.kind === "text" ? "editor.picker.insert" : "editor.picker.choose", { field: field.label })}
+              : text(lang, field.kind === "text" || field.kind === "pairs" ? "editor.picker.insert" : "editor.picker.choose", { field: field.label })}
           </button>
         )}
         {picked && (

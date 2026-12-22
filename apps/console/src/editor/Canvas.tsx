@@ -363,7 +363,7 @@ function laneText(lang: Language, name: LaneName): string {
       if (condition === null) {
         return text(lang, "editor.lane.case", { n: String(name.n) });
       }
-      const decision = /^steps\.[^.]+\.output\.decision$/.test(condition.subject);
+      const decision = /^steps(?:\.[^.[]+|\['[^']+'\])\.output\.decision$/.test(condition.subject);
       const subject = decision ? text(lang, "branch.decisionShort") : subjectName(condition.subject);
       const known = decision && (condition.value === "approve" || condition.value === "reject");
       const value = condition.value === "" ? "" : known ? text(lang, `branch.decisionValue.${condition.value as "approve" | "reject"}`) : text(lang, "branch.quoted", { value: condition.value });

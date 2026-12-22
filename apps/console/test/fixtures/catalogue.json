@@ -2019,6 +2019,17 @@
    "origin": "builtin",
    "output_schema": {
     "properties": {
+     "folder": {
+      "type": "string",
+      "x-description": {
+       "de": "Bei einer Nachschlagetabelle: der Ordner, aus dem sie gelesen wurde.",
+       "en": "For a lookup table: the folder it was read from."
+      },
+      "x-title": {
+       "de": "Ordner der Tabelle",
+       "en": "Folder of the table"
+      }
+     },
      "value": {
       "x-description": {
        "de": "Der Wert, der unter dem Namen gespeichert ist.",
@@ -2027,6 +2038,17 @@
       "x-title": {
        "de": "Gespeicherter Wert",
        "en": "Kept value"
+      }
+     },
+     "version": {
+      "type": "integer",
+      "x-description": {
+       "de": "Bei einer Nachschlagetabelle: die freigegebene Version, die gelesen wurde.",
+       "en": "For a lookup table: the approved version that was read."
+      },
+      "x-title": {
+       "de": "Version der Tabelle",
+       "en": "Version of the table"
       }
      }
     },

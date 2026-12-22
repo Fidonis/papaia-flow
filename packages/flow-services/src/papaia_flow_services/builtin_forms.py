@@ -1317,7 +1317,32 @@ OUTPUT_FORMS: dict[str, dict[str, Any]] = {
         **{"x-kind": "file"},
         **_texts(_FILE),
     ),
-    "state.get": _outputs({"value": _STATE_VALUE}, ("value",)),
+    # A lookup table also names the folder and version it was read from
+    # (state_store._lookup); a stored value has neither.
+    "state.get": _outputs(
+        {
+            "value": _STATE_VALUE,
+            "folder": _out(
+                (
+                    "Ordner der Tabelle",
+                    "Folder of the table",
+                    "Bei einer Nachschlagetabelle: der Ordner, aus dem sie gelesen wurde.",
+                    "For a lookup table: the folder it was read from.",
+                ),
+                "string",
+            ),
+            "version": _out(
+                (
+                    "Version der Tabelle",
+                    "Version of the table",
+                    "Bei einer Nachschlagetabelle: die freigegebene Version, die gelesen wurde.",
+                    "For a lookup table: the approved version that was read.",
+                ),
+                "integer",
+            ),
+        },
+        ("value",),
+    ),
     "state.set": _outputs({"value": _STATE_VALUE}, ("value",)),
     "batch": _outputs(
         {
