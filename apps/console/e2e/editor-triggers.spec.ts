@@ -1,7 +1,9 @@
 // The trigger of a workflow in the browser (ADR 0211): Anna adds a trigger,
 // removes it, sees the insert point and the finding of a draft without a
 // trigger, picks another one and replaces that through its menu. Every change
-// is saved; the saved definition carries the trigger the canvas shows. The
+// is saved; the saved definition carries the trigger the canvas shows. Then a
+// trigger whose data a step reads: the question before the replacement, its
+// cancel, the finding after it, undo and the saved state after a reload. The
 // API behind the gateway is the stand-in of e2e/server.py.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -14,9 +16,9 @@ async function signIn(page: Page, path: string): Promise<void> {
 type Trigger = { readonly id: string; readonly type: string };
 
 /** Waits for the save of the draft whose triggers satisfy the test. */
-async function savedWith(page: Page, wanted: (triggers: readonly Trigger[]) => boolean): Promise<void> {
+async function savedWith(page: Page, wanted: (triggers: readonly Trigger[]) => boolean, workflow = "eingangspruefung"): Promise<void> {
   await page.waitForResponse((r) => {
-    if (r.request().method() !== "PUT" || !r.url().endsWith("/workflows/eingangspruefung/draft") || r.status() !== 200) {
+    if (r.request().method() !== "PUT" || !r.url().endsWith(`/workflows/${workflow}/draft`) || r.status() !== 200) {
       return false;
     }
     const body = JSON.parse(r.request().postData() ?? "{}") as { definition?: string };
@@ -75,4 +77,65 @@ test("Anna removes the trigger of a workflow and replaces another one", async ({
   // The saved draft reopens with the new trigger.
   await page.reload();
   await expect(page.getByRole("button", { name: "Aktionen für Start über die Schnittstelle" })).toBeVisible();
+});
+
+test("Anna replaces a trigger whose data a step reads, cancels once, undoes it and finds it saved", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, "/workflows/new");
+  await page.getByLabel("Titel").fill("Archiv Eingang");
+  await page.getByLabel("Ordner").selectOption("/personal");
+  await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+  await page.getByRole("button", { name: "Ablauf anlegen" }).click();
+
+  await page.getByRole("button", { name: "Auslöser einfügen" }).click();
+  await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Dokument hinzugefügt", exact: true }).click();
+  await page.getByRole("button", { name: "Schritt nach Dokument hinzugefügt einfügen" }).click();
+  await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Dokument lesen", exact: true }).click();
+
+  // The step reads the document number the trigger brings.
+  await page.getByRole("button", { name: "Aktionen für Dokument lesen" }).click();
+  await page.getByRole("menuitem", { name: "Einstellungen …" }).click();
+  const read = page.getByRole("form", { name: "Einstellungen für Dokument lesen" });
+  await read.getByRole("button", { name: "Wert für „Dokument“ wählen …" }).click();
+  await read.getByRole("button", { name: "Dokumentnummer (Beispiel: 88)" }).click();
+  let saved = savedWith(page, (t) => t[0]?.type === "paperless/document_added@1", "archiv-eingang");
+  await read.getByRole("button", { name: "Übernehmen" }).click();
+  await saved;
+
+  const replace = async (): Promise<void> => {
+    await page.getByRole("button", { name: "Aktionen für Dokument hinzugefügt" }).click();
+    await page.getByRole("menuitem", { name: "Auslöser ersetzen …" }).click();
+    await page.getByRole("dialog", { name: "Auslöser „Dokument hinzugefügt“ ersetzen" }).getByRole("button", { name: "Zeitplan", exact: true }).click();
+  };
+  const question = page.getByRole("dialog", { name: "Auslöser „Dokument hinzugefügt“ durch „Zeitplan“ ersetzen?" });
+  const finding = page.getByText("Der Schritt „Dokument lesen“ verwendet „Dokumentnummer aus dem Auslöser“, den es im Ablauf nicht mehr gibt.");
+
+  // Asked first; cancelled, nothing changes.
+  await replace();
+  await expect(question).toContainText("1 Schritt verwendet einen Wert, den „Zeitplan“ nicht liefert (z. B. „Dokumentnummer“).");
+  await expect(question.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await question.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByRole("button", { name: "Aktionen für Dokument hinzugefügt" })).toBeVisible();
+  await expect(finding).toBeHidden();
+
+  // Confirmed: the step's read is named in the problem list.
+  saved = savedWith(page, (t) => t[0]?.type === "schedule/cron@1", "archiv-eingang");
+  await replace();
+  await question.getByRole("button", { name: "Ersetzen" }).click();
+  await saved;
+  await expect(page.getByRole("button", { name: "Aktionen für Zeitplan" })).toBeVisible();
+  await expect(finding).toBeVisible();
+
+  // Undo brings the trigger back, the finding goes, and that is saved.
+  saved = savedWith(page, (t) => t[0]?.type === "paperless/document_added@1", "archiv-eingang");
+  await page.keyboard.press("Control+z");
+  await saved;
+  await expect(page.getByRole("button", { name: "Aktionen für Dokument hinzugefügt" })).toBeVisible();
+  await expect(finding).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Aktionen für Dokument hinzugefügt" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Aktionen für Zeitplan" })).toHaveCount(0);
+  await expect(finding).toBeHidden();
 });
