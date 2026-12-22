@@ -982,7 +982,7 @@
   "branch.decisionValue.reject": "rejected",
   "branch.quoted": "“{value}”",
   "editor.noStandard": "This building block needs nothing more.",
-  "expert.title": "Condition, time limit and errors",
+  "expert.title": "Condition, time limit and failures",
   "expert.description": "Description",
   "expert.when": "Run",
   "expert.whenMode": "When does this step run?",
@@ -1184,7 +1184,7 @@
   "origin.fromTrigger": "{field} from the trigger",
   "origin.fromStep": "{field} from step “{step}”",
   "origin.result": "Result",
-  "origin.error": "Error from step “{step}”",
+  "origin.error": "What went wrong in step “{step}”",
   "origin.item": "Current item of the loop “{loop}”",
   "origin.itemField": "{field} of the current item (“{loop}”)"
 }

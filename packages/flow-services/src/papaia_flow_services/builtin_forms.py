@@ -1331,7 +1331,12 @@ OUTPUT_FORMS: dict[str, dict[str, Any]] = {
                 "integer",
             ),
             "total": _out(
-                ("Zeilen", "Rows", "Wie viele Zeilen der Stapel hatte.", "How many rows the batch had."),
+                (
+                    "Zeilen",
+                    "Rows",
+                    "Wie viele Zeilen der Stapel hatte.",
+                    "How many rows the batch had.",
+                ),
                 "integer",
             ),
             "processed": _out(
@@ -1398,9 +1403,15 @@ OUTPUT_FORMS: dict[str, dict[str, Any]] = {
     "transform": _whole(
         (*_RESULT, "Der umgeformte Wert dieses Schritts.", "The reshaped value of this step.")
     ),
-    "data": _whole((*_RESULT, "Die bearbeitete Liste dieses Schritts.", "The list this step worked on.")),
+    "data": _whole(
+        (*_RESULT, "Die bearbeitete Liste dieses Schritts.", "The list this step worked on.")
+    ),
     "subflow": _whole(
-        (*_RESULT, "Was der Unterablauf am Ende weitergibt.", "What the subflow passes on at its end.")
+        (
+            *_RESULT,
+            "Was der Unterablauf am Ende weitergibt.",
+            "What the subflow passes on at its end.",
+        )
     ),
     "mcp": _whole((*_RESULT, "Was die Funktion zurückgegeben hat.", "What the function returned.")),
     "wait_signal": _whole(
