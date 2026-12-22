@@ -110,6 +110,13 @@
 # of linux/amd64 and linux/arm64 reports the same findings with a fix and no
 # other fixable finding; no rebuilt image or later release carries the fix.
 #
+# 2026-12-22: the standalone edition pins quay.io/keycloak/keycloak:26.8.4
+# (sha256:787cf57b...7504). The scan of that day on linux/amd64 and
+# linux/arm64 finds glibc (CVE-2026-146838) and sqlite-libs (CVE-2026-154739,
+# CVE-2026-154740) with a fix in 26.8.3; 26.8.4 fixes glibc and still carries
+# sqlite-libs 3.34.1-12.el9_9. Two entries of a new submission, added
+# 2026-12-22, ending 2027-01-05, waiting for the countersignature.
+#
 vulnerabilities:
   - id: CVE-2025-61726
     image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
@@ -523,3 +530,29 @@ vulnerabilities:
     added: 2026-12-19
     expires: 2027-01-02
     countersignature: signed 2026-12-20
+  - id: CVE-2026-154739
+    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
+    compose: editions/standalone/docker-compose.yml
+    package: sqlite-libs
+    statement: &idp-sqlite >-
+      Red Hat ships the fix (sqlite-libs 3.34.1-13.el9_9);
+      quay.io/keycloak/keycloak:26.8.4 is not rebuilt with it:
+      sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
+      is the current digest of the tag and carries sqlite-libs 3.34.1-12.el9_9
+      (checked 2026-12-22 by the scan of both platforms, linux/amd64 and
+      linux/arm64; no later release carries the fix, checked 2026-12-22: the
+      tag latest names the same index and no 26.8.5 exists). The bump from
+      26.8.3 fixes glibc (CVE-2026-146838). Keycloak of the standalone edition
+      keeps its data in PostgreSQL and opens no SQLite database from outside.
+      Re-pin and delete the entry when Keycloak ships an image with the fix.
+    added: 2026-12-22
+    expires: 2027-01-05
+    countersignature: pending
+  - id: CVE-2026-154740
+    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
+    compose: editions/standalone/docker-compose.yml
+    package: sqlite-libs
+    statement: *idp-sqlite
+    added: 2026-12-22
+    expires: 2027-01-05
+    countersignature: pending
