@@ -197,11 +197,13 @@ def with_models(listed: list[dict[str, Any]], aliases: list[str]) -> list[dict[s
     out = []
     for entry in listed:
         model = ((entry.get("input_schema") or {}).get("properties") or {}).get("model")
-        if entry.get("origin") == "builtin" and isinstance(model, dict) and model.get("type") == "string":
+        builtin = entry.get("origin") == "builtin"
+        if builtin and isinstance(model, dict) and model.get("type") == "string":
             schema = copy.deepcopy(entry["input_schema"])
             schema["properties"]["model"]["x-suggestions"] = sorted(aliases)
-            entry = {**entry, "input_schema": schema}
-        out.append(entry)
+            out.append({**entry, "input_schema": schema})
+        else:
+            out.append(entry)
     return out
 
 

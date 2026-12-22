@@ -1318,20 +1318,19 @@ class Console:
         try:
             cookie, session, value = await self._choice(request, name, allowed)
         except RefusalError as exc:
-            return self._back(request, notice=FRAME_UNSAVED) if browser else _problem(exc.error, lang)
+            return self._unsaved(request, exc.error, lang, browser=browser)
         set_cookie = ""
         if name != "sidebar" and self.prefs is not None:
             try:
                 await self._renew(cookie, session)
                 set_cookie = await self._write_prefs(request, session, name, value)
             except RefusalError as exc:
-                return self._back(request, notice=FRAME_UNSAVED) if browser else _problem(exc.error, lang)
+                return self._unsaved(request, exc.error, lang, browser=browser)
             except PreferencesError as exc:
                 log.info("console frame setting not stored in prefs: %s", exc.reason)
-                if browser:
-                    return self._back(request, notice=FRAME_UNSAVED)
                 code = "FLOW-API-CONTROL-UNAVAILABLE" if exc.status >= 500 else "FLOW-API-CONFLICT"  # noqa: PLR2004
-                return _problem(ApiError(code, f"prefs: {exc.reason}"), lang)
+                error = ApiError(code, f"prefs: {exc.reason}")
+                return self._unsaved(request, error, lang, browser=browser)
         elif name == "appearance":
             session.appearance = value
         elif name == "language":
@@ -1353,6 +1352,13 @@ class Console:
         # The line names no value; prefs records the field name (ADR 0148, ADR 0178).
         log.info("console frame setting changed: %s", name)
         return answer
+
+    def _unsaved(self, request: Request, error: ApiError, lang: str, *, browser: bool) -> Response:
+        """A frame choice that was not stored: a browser goes back to its page
+        with a marker, any other client gets the problem."""
+        if browser:
+            return self._back(request, notice=FRAME_UNSAVED)
+        return _problem(error, lang)
 
     async def sidebar_form(self, request: Request) -> Response:
         return await self._form_answer(request, "sidebar", console_shell.SIDEBARS)

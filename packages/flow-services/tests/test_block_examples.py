@@ -241,9 +241,9 @@ def test_rare_settings_of_sending_mail_wait_behind_more() -> None:
 def test_a_model_block_offers_the_aliases_of_the_installation() -> None:
     listed = block_catalogue.with_models(_entries(), ["local-small", "eu-large"])
     llm = next(e for e in listed if e["type"] == "llm@1")
-    assert llm["input_schema"]["properties"]["model"]["x-suggestions"] == ["eu-large", "local-small"]
+    offered = llm["input_schema"]["properties"]["model"]["x-suggestions"]
+    assert offered == ["eu-large", "local-small"]
     # The catalogue without routes and the built-in entry itself stay as they were.
-    assert "x-suggestions" not in next(e for e in _entries() if e["type"] == "llm@1")[
-        "input_schema"
-    ]["properties"]["model"]
+    plain = next(e for e in _entries() if e["type"] == "llm@1")
+    assert "x-suggestions" not in plain["input_schema"]["properties"]["model"]
     assert block_catalogue.with_models(listed, []) is listed

@@ -3968,8 +3968,8 @@
      "folder": {
       "type": "string",
       "x-description": {
-       "de": "Der Ordner des Postfachs, der beobachtet wird; leer = Posteingang.",
-       "en": "The folder of the mailbox that is watched; empty = inbox."
+       "de": "Der Ordner des Postfachs, der beobachtet wird; leer = der Eingangsordner.",
+       "en": "The folder of the mailbox that is watched; empty = the incoming folder."
       },
       "x-title": {
        "de": "Ordner",

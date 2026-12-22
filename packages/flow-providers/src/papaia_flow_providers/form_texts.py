@@ -354,8 +354,8 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
         ("received", "folder"): (
             "Ordner",
             "Folder",
-            "Der Ordner des Postfachs, der beobachtet wird; leer = Posteingang.",
-            "The folder of the mailbox that is watched; empty = inbox.",
+            "Der Ordner des Postfachs, der beobachtet wird; leer = der Eingangsordner.",
+            "The folder of the mailbox that is watched; empty = the incoming folder.",
         ),
         ("received", "start"): (
             "Beginnen mit",
@@ -625,9 +625,23 @@ RARE: dict[str, frozenset[tuple[str, str]]] = {
     "webhook": frozenset(
         ("receive", name)
         for name in (
-            "public_keys", "header", "algorithm", "encoding", "prefix", "id_header",
-            "timestamp_header", "issuer", "audience", "subjects", "actors", "jwks_url",
-            "jwks", "leeway_s", "client_names", "client_fingerprints", "headers",
+            "public_keys",
+            "header",
+            "algorithm",
+            "encoding",
+            "prefix",
+            "id_header",
+            "timestamp_header",
+            "issuer",
+            "audience",
+            "subjects",
+            "actors",
+            "jwks_url",
+            "jwks",
+            "leeway_s",
+            "client_names",
+            "client_fingerprints",
+            "headers",
             "max_body_bytes",
         )
     ),
