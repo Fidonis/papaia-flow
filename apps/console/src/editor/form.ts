@@ -656,9 +656,13 @@ export function checkDefinition(
       const value = values[field.name];
       // A present empty object is a value to flow-api ("required" asks for
       // the key; set@1 with `values: {}` goes on and sets nothing), unless
-      // its schema asks for properties. The form itself never writes one.
+      // its schema asks for properties. Who decides or is notified (the
+      // widget "principals": approval@1 `assignees`, notify@1 `to`, …) has
+      // `minProperties: 1` in the definition schema, which the catalogue
+      // does not carry. The form itself never writes an empty object.
       const prop = isRecord(block.schema) && isRecord(block.schema.properties) ? block.schema.properties[field.name] : undefined;
-      const presentObject = isRecord(value) && !(isRecord(prop) && typeof prop.minProperties === "number" && prop.minProperties > 0);
+      const needsProperties = isRecord(prop) && ((typeof prop.minProperties === "number" && prop.minProperties > 0) || prop["x-widget"] === "principals");
+      const presentObject = isRecord(value) && !needsProperties;
       if (field.required && isEmpty(value) && !presentObject) {
         out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label, kind } });
       }
@@ -702,7 +706,8 @@ export function checkDefinition(
       code: "FLOW-EXPR-FORWARD-REFERENCE",
       // A trigger is opened by "Zum Feld"; a place of the whole workflow has no field there.
       step: place === undefined ? reader : (trigger ?? ""),
-      field: "",
+      // On a trigger "Zum Feld" leads to its condition.
+      field: trigger !== null ? "when" : "",
       values: { step: reader, read },
       what: text(lang, "editor.forward.what", { who, read: named(read) }),
       ...(place !== undefined && trigger === null ? { nowhere: true as const } : {}),

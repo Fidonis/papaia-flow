@@ -435,10 +435,28 @@
   font-weight: 600;
 }
 
+.flow-editor-step-head {
+  display: flex;
+  gap: var(--pk-space-1);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.flow-editor-step-head > .flow-editor-step-name {
+  flex: 1;
+  min-width: 0;
+}
+
 .flow-editor-step-guard {
-  margin-left: var(--pk-space-1);
+  flex: none;
   color: var(--pk-color-success);
-  vertical-align: -0.15em;
+  line-height: var(--pk-text-sm-line-height);
+}
+
+/* An end keeps its name to one line, so its three lines of meaning fit the card. */
+.flow-editor-step[data-end] .flow-editor-step-name {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 
 .flow-editor-step-clip {
@@ -1474,9 +1492,9 @@
 /* The name stays in the left half of its frame: the edge into a lane enters
    its frame in the middle, so no edge crosses the name. It keeps one line,
    so it never covers the first insert point of the lane; a long name ends
-   in "…" with the full name in its tooltip. In a narrow frame the name ends
-   left of the middle and may reach out of the frame to the left, never
-   broken inside a word. */
+   in "…" with the full name in its tooltip, never broken inside a word.
+   Every lane is wide enough (LANE_MIN_W) for a short name like
+   "Sonst: weiter" in its left half; the name never leaves its frame. */
 .flow-editor-lane-name {
   position: absolute;
   top: 0;
@@ -1495,12 +1513,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: auto;
-}
-
-.flow-editor-lane-label[data-narrow] .flow-editor-lane-name {
-  right: calc(50% + 12px);
-  left: auto;
-  max-width: none;
 }
 
 .flow-editor-lane[data-lane="catch"],

@@ -1251,7 +1251,7 @@
   "editor.lane.caseOpen": "Fall {n}: Bedingung fehlt",
   "editor.lane.catchOn": "Bei Fehler (danach weiter)",
   "editor.lane.defaultOn": "Sonst: weiter",
-  "editor.lane.tryGoesOn": "Versuch · bei Fehler weiter",
+  "editor.lane.tryGoesOn": "Bei Fehler weiter",
   "editor.laneStep": "Schritt im Zweig {lane}",
   "editor.laneEmpty": "Im Zweig „{lane}“ von „{step}“ fehlt ein Schritt.",
   "editor.forward.what": "{who} verwendet „{read}“, der erst später läuft.",

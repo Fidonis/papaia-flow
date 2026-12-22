@@ -6261,7 +6261,7 @@
   },
   {
     "key": "console.editor.lane.tryGoesOn",
-    "text": "Try · go on if it fails",
+    "text": "Go on if it fails",
     "kind": "text"
   },
   {

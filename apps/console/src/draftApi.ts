@@ -78,6 +78,8 @@ export function assigneeProblems(body: Readonly<Record<string, unknown>>, lang: 
       step: issue.step,
       field: issue.field,
       values: { step: text(values.step), kind: words[kind] ?? kind, name: text(values.name, 4000) },
+      // flow-api only notes what it could not check; such a note blocks nothing.
+      ...(issue.severity === "warning" ? { warning: true as const } : {}),
     });
   }
   return out;

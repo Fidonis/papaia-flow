@@ -80,9 +80,10 @@ the whole run, `try@1` has an error path (`catch`). There is no jump edge
    `set@1` is a step like any other: it counts toward the length of a
    section of steps (for example in a workflow that calls others). On the
    canvas that error path has no lane and no card: the lane of the guarded
-   step reads "Versuch · bei Fehler weiter". The editor takes its
+   step reads "Bei Fehler weiter". The editor takes its
    `values: {}` as given, as flow-api does (a present empty object meets
-   `required` unless the schema asks for properties). The `try@1` is
+   `required` unless the schema asks for properties, as `minProperties: 1`
+   does for who decides or is notified). The `try@1` is
    named by the step it guards ("Abgesichert: PDF-Text lesen"). An error
    path that does not end reads "Bei Fehler (danach weiter)". "Absicherung
    aufheben" is in the menu of the guarded step and of its `try@1`, takes

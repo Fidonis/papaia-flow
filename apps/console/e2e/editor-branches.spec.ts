@@ -175,6 +175,37 @@ async function clippedAcross(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * The scale of the canvas and the scale a fit after a change gives: the whole
+ * width down to 0.6 (readable cards), the height down to 0.85, at most 1.
+ */
+async function scales(page: Page): Promise<{ now: number; fit: number }> {
+  return page.evaluate(() => {
+    const flow = document.querySelector<HTMLElement>(".flow-editor-flow");
+    const view = document.querySelector<HTMLElement>(".flow-editor-canvas .react-flow__viewport");
+    if (flow === null || view === null) {
+      return { now: 0, fit: -1 };
+    }
+    const now = new DOMMatrix(getComputedStyle(view).transform).a;
+    const rects = [...flow.querySelectorAll<HTMLElement>(".react-flow__node")].map((n) => n.getBoundingClientRect());
+    const width = (Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left))) / now;
+    const height = (Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top))) / now;
+    const across = flow.clientWidth / (width * 1.3);
+    const down = flow.clientHeight / (height * 1.3);
+    return { now, fit: Math.max(0.6, Math.min(1, across, Math.max(down, 0.85))) };
+  });
+}
+
+/** Waits until the canvas shows the workflow at the scale a fit gives, never below 0.6. */
+async function fitted(page: Page): Promise<void> {
+  await expect
+    .poll(async () => {
+      const { now, fit } = await scales(page);
+      return now >= 0.6 - 0.005 && Math.abs(now - fit) < 0.03;
+    })
+    .toBe(true);
+}
+
 /** Reloads the page and gives the steps of the stored draft. */
 async function reloaded(page: Page): Promise<Steps> {
   const loaded = page.waitForResponse((r: Response) => r.request().method() === "GET" && /\/workflows\/[^/]+\/draft$/.test(r.url()) && r.status() === 200);
@@ -200,7 +231,11 @@ test("Anna reads a PDF in the case, ends \"Sonst\" with a failure, and the run g
   // The message is asked for beside the canvas; the canvas, narrower now,
   // still shows every lane across its whole width.
   await expect(page.getByRole("textbox", { name: "Meldung" })).toBeFocused();
-  await expect.poll(() => clippedAcross(page)).toEqual([]);
+  await fitted(page);
+  // The whole width shows, unless it would take a scale below 0.6.
+  if ((await scales(page)).fit > 0.6) {
+    expect(await clippedAcross(page)).toEqual([]);
+  }
 
   // A step after the branch: the main line goes on there.
   saved = savedWith(page, (s) => s.length === 2);
@@ -230,6 +265,23 @@ test("Anna reads a PDF in the case, ends \"Sonst\" with a failure, and the run g
     await expect(page.getByText(/Einreichen ist gesperrt/)).toHaveCount(0);
   };
   await shown();
+
+  // Once Anna scales the view herself, a new size of the canvas keeps her
+  // scale (only a change of the structure fits the view again).
+  const scale = (): Promise<number> =>
+    page.locator(".flow-editor-canvas .react-flow__viewport").evaluate((v) => new DOMMatrix(getComputedStyle(v).transform).a);
+  const before = await scale();
+  await page.locator(".flow-editor-canvas .react-flow__controls-zoomin").click();
+  await page.locator(".flow-editor-canvas .react-flow__controls-zoomin").click();
+  await expect.poll(scale).toBeGreaterThan(before * 1.3);
+  const chosen = await scale();
+  const size = page.viewportSize();
+  if (size !== null) {
+    await page.setViewportSize({ width: size.width - 200, height: size.height });
+    await page.waitForTimeout(400);
+    expect(await scale()).toBeCloseTo(chosen, 3);
+    await page.setViewportSize(size);
+  }
 
   const steps = await reloaded(page);
   expect(steps.map((s) => s.type)).toEqual(["switch@1", "artifact.put@1"]);
@@ -336,7 +388,11 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   // runs through a lane's name.
   await expect(page.locator(".react-flow__node-step")).not.toHaveCount(0);
   await expect(page.locator(".react-flow__edge-path")).not.toHaveCount(0);
-  await expect.poll(() => clippedAcross(page)).toEqual([]);
+  await fitted(page);
+  // The whole width shows, unless it would take a scale below 0.6.
+  if ((await scales(page)).fit > 0.6) {
+    expect(await clippedAcross(page)).toEqual([]);
+  }
   await expect(page.locator(".flow-editor-lane-name").filter({ hasText: /^Sonst: weiter$/ })).toBeInViewport();
   expect(await crossedLabels(page)).toEqual([]);
 
@@ -349,6 +405,8 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   saved = savedWith(page, (s) => ((s[0]?.cases as { steps: Steps }[] | undefined)?.[0]?.steps[0]?.type ?? "") === "docs/pdf_text@1");
   await unguard.getByRole("button", { name: "Absicherung aufheben" }).click();
   await saved;
+  // Smaller again, the workflow is drawn larger again.
+  await fitted(page);
 
   // A shipped template through the source: its conditional ends end the run
   // only when their condition holds, so every step is reached.

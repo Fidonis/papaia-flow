@@ -321,6 +321,8 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
             : look !== undefined && look.block !== name
               ? look.block
               : null;
+  // The note is the visible second line unless a finding or a hint takes it.
+  const noteShown = look?.note !== undefined && second === look.note && problems === 0 && hints === 0 && !unreleased;
   return (
     <div
       className="flow-editor-step nodrag nopan"
@@ -347,13 +349,16 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
         </span>
       )}
       <span className="flow-editor-step-text">
-        <span className="flow-editor-step-name" title={name}>
-          {name}
-          {/* A guard stays visible when a finding takes the second line. */}
+        <span className="flow-editor-step-head">
+          <span className="flow-editor-step-name" title={name}>
+            {name}
+          </span>
+          {/* Beside the name, never cut off by it, and visible also when a finding takes the next line. */}
           {look?.note !== undefined && (
             <span className="flow-editor-step-guard" title={look.note} data-guard="">
-              <Icon name="flow-guard" size="sm" />
-              <span className={classes.srOnly}>{look.note}</span>
+              <Icon name="shield-check" size="sm" />
+              {/* Read out once: here only while a finding takes the line that says it. */}
+              {!noteShown && <span className={classes.srOnly}>{look.note}</span>}
             </span>
           )}
         </span>
@@ -679,7 +684,7 @@ function LaneNameNode({ data }: NodeProps): ReactElement {
   const name = (data as { name: LaneName }).name;
   const words = laneText(lang, name, actions?.subjectLabel);
   return (
-    <div className="flow-editor-lane-label" data-lane={name.kind} data-narrow={(data as { narrow?: boolean }).narrow === true ? "" : undefined}>
+    <div className="flow-editor-lane-label" data-lane={name.kind}>
       <span className="flow-editor-lane-name" title={name.kind === "case" && name.when !== "" ? `${words}\n${name.when}` : words}>
         {words}
       </span>
@@ -740,7 +745,7 @@ const MAP_FROM = 24;
 const FIT = { padding: 0.15, maxZoom: 1.15, minZoom: 0.85 } as const;
 
 export function Canvas({ definition, actions }: { readonly definition: Definition; readonly actions: CanvasActions }) {
-  const { box, onInit, reveal, refit } = useRefit<HTMLElement>(FIT);
+  const { box, onInit, reveal, refit, moved } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
     const computed = layout(definition);
     // The frames of the lanes lie behind the steps and take no pointer.
@@ -770,8 +775,7 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       focusable: false,
       zIndex: 1,
       style: { pointerEvents: "none" },
-      // A frame too narrow for its name in the left half.
-      data: { name: f.name, narrow: f.width < 220 },
+      data: { name: f.name },
     }));
     const stepNodes: Node[] = computed.nodes.map((n) => ({
       id: n.key,
@@ -860,11 +864,18 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       <section className="flow-editor-canvas" aria-label={text(actions.lang, "editor.canvas")}>
         {/* The zoom buttons have a strip of their own and never lie over a step. */}
         <div className="flow-editor-zoom">
-          <Controls showInteractive={false} position="bottom-left" aria-label={text(actions.lang, "editor.view")} />
+          <Controls
+            showInteractive={false}
+            position="bottom-left"
+            aria-label={text(actions.lang, "editor.view")}
+            onZoomIn={() => moved(true)}
+            onZoomOut={() => moved(true)}
+          />
         </div>
         <div ref={box as RefObject<HTMLDivElement>} className="flow-editor-flow">
         <ReactFlow
           onInit={onInit}
+          onMoveStart={moved}
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}

@@ -506,8 +506,8 @@ describe("draft API", () => {
     const { calls, api } = recording(200, { issues });
     expect(await api.assignees?.(STORED, "tok", "de")).toEqual([
       { code: "FLOW-APPROVAL-ASSIGNEE-UNKNOWN", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "einkauf" } },
-      { code: "FLOW-APPROVAL-GROUP-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Gruppe", name: "/sales/clerk" } },
-      { code: "FLOW-APPROVAL-ROLE-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "flow-reviewer" } },
+      { code: "FLOW-APPROVAL-GROUP-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Gruppe", name: "/sales/clerk" } , warning: true },
+      { code: "FLOW-APPROVAL-ROLE-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "flow-reviewer" } , warning: true },
     ]);
     expect(calls[0]?.[0]).toBe("/api/v1/workflows/assignees");
     expect((calls[0]?.[1].headers as Record<string, string>)["X-Flow-CSRF"]).toBe("tok");

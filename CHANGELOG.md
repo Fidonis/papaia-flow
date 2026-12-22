@@ -44,12 +44,16 @@ file mirrors the published releases.
   read any step. "Bei Fehler absichern …"
   can also let the run go on: `on_error: continue` where the planner
   evaluates it, marked on the card, else a try step whose error path only
-  goes on, shown as the lane "Versuch · bei Fehler weiter" without a card
+  goes on, shown as the lane "Bei Fehler weiter" without a card
   of its own. The submission is blocked exactly while the list of findings
-  shows one that blocks; a present empty object (`values: {}`) counts as
-  given, as in flow-api. After a change of the structure the view fits the
-  whole width, down to half the scale; ends with a condition show it on up
-  to three lines. And the guard is taken back from the guarded step itself. Lane names use
+  shows one that blocks (flow-api's notes about assignees it could not
+  check block nothing); a present empty object (`values: {}`) counts as
+  given, as in flow-api, except for who decides or is notified. After a change of the structure the view fits the
+  whole width, never below a readable scale (0.6; wider, it centres on the
+  step being worked on), draws a workflow that became smaller larger again
+  (up to 1), and a new size of the canvas keeps a view the person moved or
+  scaled; ends with a condition show it on up
+  to three lines, every lane is wide enough for its name. And the guard is taken back from the guarded step itself. Lane names use
   the label of a trigger field and quote a value with ‚…‘; lane names are
   drawn above the edges; the canvas fits again when a change lets steps
   fall out of view; lane names stay in the left half of their frame, so no

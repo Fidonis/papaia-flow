@@ -1251,7 +1251,7 @@
   "editor.lane.caseOpen": "Case {n}: condition missing",
   "editor.lane.catchOn": "If it fails (then goes on)",
   "editor.lane.defaultOn": "Otherwise: go on",
-  "editor.lane.tryGoesOn": "Try · go on if it fails",
+  "editor.lane.tryGoesOn": "Go on if it fails",
   "editor.laneStep": "step in the branch {lane}",
   "editor.laneEmpty": "The branch “{lane}” of “{step}” has no step yet.",
   "editor.forward.what": "{who} uses “{read}”, which runs only later.",

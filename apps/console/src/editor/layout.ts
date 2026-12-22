@@ -26,6 +26,8 @@ export const LANE_END_W = 136;
 export const LANE_END_H = 28;
 export const BYPASS_W = 136;
 export const BYPASS_H = 28;
+/** The least width of a lane: its frame holds a name like "Sonst: weiter" left of its middle. */
+export const LANE_MIN_W = 232;
 
 export interface LayoutNode {
   /**
@@ -163,7 +165,8 @@ function columns(step: Item, pointer: string): { items: readonly unknown[]; at: 
   return lists.map(([items, at]) => ({
     items,
     at,
-    width: Math.max(listWidth(items, at), hasLaneEnd(step, at) ? LANE_END_W : 0),
+    // Each lane is wide enough for its name in the left half of its frame.
+    width: Math.max(listWidth(items, at), hasLaneEnd(step, at) ? LANE_END_W : 0, LANE_MIN_W),
   }));
 }
 

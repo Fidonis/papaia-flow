@@ -191,6 +191,16 @@ describe("if/else on the canvas", () => {
     expect(within(finding.closest("li") as HTMLElement).queryByRole("button", { name: "Zum Feld" })).toBeNull();
   });
 
+  it("leads from a later read in a trigger's condition to that condition", async () => {
+    const user = userEvent.setup();
+    const early = pdf();
+    (early.spec as { triggers: Record<string, unknown>[] }).triggers[0]!.when = "${steps.read.output.text == 'x'}";
+    open(early);
+    const finding = screen.getByText(/^Der Auslöser „Neue Datei“ verwendet „PDF-Text lesen“, der erst später läuft\./);
+    await user.click(within(finding.closest("li") as HTMLElement).getByRole("button", { name: "Zum Feld" }));
+    expect((document.activeElement as HTMLElement | null)?.id ?? "").toMatch(/-start-mode$/);
+  });
+
   it("names an end with a condition and draws the way on after it", () => {
     const gated = pdf();
     (gated.spec as { steps: Record<string, unknown>[] }).steps.splice(1, 0, { id: "stop", type: "end@1", outcome: "skipped", when: "${trigger.data.size == 0}" });
@@ -214,6 +224,22 @@ describe("the submission follows the findings", () => {
     const source = screen.getByRole("textbox", { name: "Definition als Text" }) as HTMLTextAreaElement;
     fireEvent.change(source, { target: { value: JSON.stringify(pdf(), null, 2) } });
     await user.click(screen.getByRole("button", { name: "Übernehmen" }));
+    expect(blocking).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("region", { name: /^Probleme/ })).toBeNull();
+  });
+});
+
+describe("a note of flow-api about the assignees", () => {
+  it("is listed as a hint and does not block the submission", () => {
+    const blocking = vi.fn<(blocked: boolean) => void>();
+    const note = {
+      code: "FLOW-APPROVAL-GROUP-UNCHECKED" as const,
+      step: "read",
+      field: "assignees",
+      values: { step: "PDF-Text lesen", kind: "Gruppe", name: "/sales/clerk" },
+      warning: true as const,
+    };
+    render(<Editor lang="de" initial={pdf()} blocks={BLOCKS} onChange={() => undefined} lockedBy={null} remoteProblems={[note]} onBlocking={blocking} />);
     expect(blocking).toHaveBeenLastCalledWith(false);
     expect(screen.queryByRole("region", { name: /^Probleme/ })).toBeNull();
   });
@@ -294,6 +320,8 @@ describe("an error path around a step", () => {
     expect((last()[0]?.cases as { steps: unknown[] }[])[0]?.steps[0]).toEqual({ id: "read", type: "docs/pdf_text@1", on_error: "continue" });
     const card = screen.getByRole("button", { name: "Aktionen für PDF-Text lesen" }).closest(".flow-editor-step") as HTMLElement;
     expect(card.querySelector('[data-guard][title="Abgesichert: weiter bei Fehler"]')).not.toBeNull();
+    // A symbol the kit's sprite has (a test of the console checks every symbol against it).
+    expect(card.querySelector("[data-guard] use")?.getAttribute("href")).toMatch(/sprite\.svg#pk-icon-shield-check$/);
   });
 
   it("lets a value step (set@1) go on only in a try step, and does not count its on_error as a guard", async () => {
@@ -313,7 +341,12 @@ describe("an error path around a step", () => {
     // the lane of the guarded step says it.
     expect(screen.queryByRole("button", { name: "Aktionen für Weitermachen" })).toBeNull();
     expect(screen.queryByText(/fehlt „Werte“/)).toBeNull();
-    expect(screen.getByText("Versuch · bei Fehler weiter")).toBeTruthy();
+    expect(screen.getByText("Bei Fehler weiter")).toBeTruthy();
+    // A lane name cut off on the canvas keeps its full text, read out and as its tooltip.
+    for (const lane of document.querySelectorAll<HTMLElement>(".flow-editor-lane-name")) {
+      expect(lane.textContent).not.toMatch(/…$/);
+      expect(lane.title.startsWith(lane.textContent ?? "-")).toBe(true);
+    }
   });
 
   it("says that an error path of its own needs a step", async () => {

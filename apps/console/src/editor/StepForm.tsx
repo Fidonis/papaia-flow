@@ -580,7 +580,7 @@ export function StepForm(props: StepFormProps): ReactElement {
       props.focus === null || props.focus === "title"
         ? [`${id}-title`]
         : props.focus === "when"
-          ? [`${id}-x-when-mode`]
+          ? [`${id}-x-when-mode`, `${id}-start-mode`]
           : props.focus === "cases"
             ? [`${id}-cases-error`]
             : kase !== null
