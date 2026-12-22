@@ -50,6 +50,14 @@ _TOPIC: Texts = (
 
 TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
     "docs": {
+        ("csv_read", "delimiter"): (
+            "Trennzeichen",
+            "Delimiter",
+            "Leer = erkennen (; vor , vor Tab vor |). Eine Komma-Datei mit gleich vielen ; "
+            "in jeder Zeile wird dabei falsch geteilt; für bekannte Quellen angeben.",
+            "Empty = detect (; before , before tab before |). A comma file with the same "
+            "number of ; in every row is split wrongly then; set it for known sources.",
+        ),
         ("csv_write", "rows"): (
             "Zeilen",
             "Rows",

@@ -1005,7 +1005,11 @@ setzt `allow_empty: true`.
 
 „CSV lesen“ (`docs/csv_read@1`) erkennt das Trennzeichen selbst, wenn keines
 angegeben ist: `;` (Excel-Exporte mit deutschen Einstellungen), `,`,
-Tabulator oder `|`. Ein angegebenes `delimiter` gilt immer.
+Tabulator oder `|`. Ein angegebenes `delimiter` gilt immer. Die Erkennung
+probiert `;` zuerst: Eine mit Komma getrennte Datei, deren Zellen in jeder
+Zeile gleich viele `;` enthalten, wird deshalb falsch an `;` geteilt. Für
+eine bekannte Quelle (Bankexport, ERP-Ausgabe) das Trennzeichen daher immer
+angeben.
 
 ### E-Mail-Postfach anbinden
 

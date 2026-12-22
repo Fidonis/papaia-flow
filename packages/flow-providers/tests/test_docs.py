@@ -63,6 +63,18 @@ def test_csv_read_detects_the_delimiter_when_none_is_given(
     assert docs.csv_read({"text": text, "header": header})["rows"] == rows
 
 
+def test_csv_read_detection_prefers_semicolon_which_a_given_delimiter_overrides() -> None:
+    # The documented limit: ``;`` is tried first, so a comma file with the
+    # same number of ``;`` in every row is split at ``;``.
+    text = "A,x;y\nB,u;v\n"
+    assert docs.csv_read({"text": text, "header": False})["rows"] == [["A,x", "y"], ["B,u", "v"]]
+    given = docs.csv_read({"text": text, "header": False, "delimiter": ","})
+    assert given["rows"] == [["A", "x;y"], ["B", "u;v"]]
+    # A header without ``;`` breaks the steady split, and ``,`` is found.
+    headed = docs.csv_read({"text": "name,note\n" + text})
+    assert headed["rows"][0] == {"name": "A", "note": "x;y"}
+
+
 def test_csv_read_takes_a_given_delimiter_as_given() -> None:
     text = "a;b\n1;2\n"
     assert docs.csv_read({"text": text, "delimiter": ","})["rows"] == [{"a;b": "1;2"}]

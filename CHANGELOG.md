@@ -105,13 +105,15 @@ file mirrors the published releases.
 
 ### Changed
 
-- `docs/pdf_text@1` fails with `invalid_input` and the reason
-  `no_text_layer` when no page read holds text (a scanned PDF without a text
-  layer) instead of succeeding with empty pages; `allow_empty: true` accepts
-  empty pages as before.
-- `files/write_file@1` refuses a call without `text` and without
-  `content_base64` (`invalid_input`, reason `content_missing`) instead of
-  writing an empty file; `text: ""` still writes one.
+- **Behaviour change for existing workflows:** `docs/pdf_text@1` now fails
+  with `invalid_input` and the reason `no_text_layer` when no page read holds
+  text (a scanned PDF without a text layer); before, the step succeeded with
+  empty pages. A workflow that relies on empty pages sets
+  `allow_empty: true`.
+- **Behaviour change for existing workflows:** `files/write_file@1` without
+  `text` and without `content_base64` now fails (`invalid_input`, reason
+  `content_missing`); before, it wrote an empty file. `text: ""` still
+  writes one.
 - `files/new_file@1` matches `pattern` and `exclude` without regard to case:
   `*.pdf` also finds `RECHNUNG.PDF`.
 - The `docs` readers take documents up to the artifact limit of 25 MiB, the
@@ -121,6 +123,9 @@ file mirrors the published releases.
 - `docs/csv_read@1` without `delimiter` detects it among `;`, `,`, tab and
   `|` (German spreadsheet exports use `;`); a text without a steady split is
   read with `,` as before, and a given `delimiter` is used as given.
+  Limitation: `;` is tried first, so a comma-separated file whose cells hold
+  the same number of `;` in every row is read with `;`; for a known source,
+  set `delimiter`.
 - Blocks that shared or nearly shared a name are told apart in the
   catalogue: `artifact.get@1` „Zwischenergebnis lesen“ and `artifact.put@1`
   „Zwischenergebnis ablegen“ (were „Datei lesen“, „Datei ablegen“),

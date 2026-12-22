@@ -1725,7 +1725,15 @@
      },
      "delimiter": {
       "maxLength": 1,
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Leer = erkennen (; vor , vor Tab vor |). Eine Komma-Datei mit gleich vielen ; in jeder Zeile wird dabei falsch geteilt; für bekannte Quellen angeben.",
+       "en": "Empty = detect (; before , before tab before |). A comma file with the same number of ; in every row is split wrongly then; set it for known sources."
+      },
+      "x-title": {
+       "de": "Trennzeichen",
+       "en": "Delimiter"
+      }
      },
      "encoding": {
       "enum": [
