@@ -1037,7 +1037,7 @@ export function StepForm(props: StepFormProps): ReactElement {
           <h2 id={`${id}-heading`} className={classes.srOnly}>
             {label}
           </h2>
-          {head !== undefined && <p className="flow-focus-kind">{text(lang, trigger ? "inspector.kindTrigger" : "inspector.kindStep", { block: head.block })}</p>}
+          {head !== undefined && <p className="flow-focus-kind">{text(lang, trigger ? "inspector.kindTrigger" : "inspector.kindStep", { name: head.block })}</p>}
           <input
             id={`${id}-title`}
             form={`${id}-form`}

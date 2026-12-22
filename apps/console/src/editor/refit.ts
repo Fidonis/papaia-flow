@@ -190,7 +190,10 @@ export function useRefit<T extends HTMLElement>(
     instance.current = given;
     // The first placement, once the steps are measured.
     requestAnimationFrame(() => {
-      if (box.current !== null) {
+      const view = box.current === null || focused.current === null ? null : focusView(given, box.current, focused.current);
+      if (view !== null) {
+        void given.setViewport(view);
+      } else if (box.current !== null) {
         place(given, box.current, fit.current);
       }
     });
@@ -219,7 +222,8 @@ export function useRefit<T extends HTMLElement>(
           });
         } else if (!first && !own.current) {
           requestAnimationFrame(() => {
-            if (instance.current !== null && refitWide(instance.current, element, fit.current, false)) {
+            // The focus view may have opened meanwhile: it places the view itself.
+            if (focused.current === null && instance.current !== null && refitWide(instance.current, element, fit.current, false)) {
               // The step being worked on stays in view after the new fit,
               // moved only when the fit hid it: the rest stays where the fit put it.
               requestAnimationFrame(() => show(element, instance.current, true));
@@ -266,16 +270,24 @@ export function useRefit<T extends HTMLElement>(
   }, []);
   const focusOn = useCallback((ids: readonly string[] | null) => {
     const was = focused.current;
+    // Set at once, so no fit of the whole workflow runs in between.
     focused.current = ids;
     const element = box.current;
     if (element === null || instance.current === null) {
       return;
     }
     if (ids !== null) {
-      const view = focusView(instance.current, element, ids);
-      if (view !== null) {
-        void instance.current.setViewport(view);
-      }
+      // Once the column has its new size and the nodes are measured.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (instance.current !== null && focused.current === ids) {
+            const view = focusView(instance.current, element, ids);
+            if (view !== null) {
+              void instance.current.setViewport(view);
+            }
+          }
+        }),
+      );
     } else if (was !== null) {
       // Back from the focus view: the whole workflow as before, unless the person's own view.
       own.current = false;

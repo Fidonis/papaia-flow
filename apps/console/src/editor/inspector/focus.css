@@ -76,7 +76,8 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--pk-color-primary);
+  /* The text colour reads in both themes; the underline marks the link. */
+  color: var(--pk-color-text);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;

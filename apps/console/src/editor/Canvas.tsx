@@ -13,6 +13,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -871,14 +872,10 @@ export function Canvas({ definition, actions, focus = null }: { readonly definit
     [nodes],
   );
   const focusKey = focus === null ? "" : [focus.id, ...focus.around].map(nodeOf).join("|");
-  useEffect(() => {
-    if (focusKey === "") {
-      focusOn(null);
-      return undefined;
-    }
-    const ids = focusKey.split("|");
-    const frame = requestAnimationFrame(() => requestAnimationFrame(() => focusOn(ids)));
-    return () => cancelAnimationFrame(frame);
+  // Before the browser reports the new size of the column, so the size change
+  // fits the focus and not the whole workflow.
+  useLayoutEffect(() => {
+    focusOn(focusKey === "" ? null : focusKey.split("|"));
   }, [focusKey, focusOn]);
 
   const selected = actions.selected ?? null;
@@ -932,7 +929,8 @@ export function Canvas({ definition, actions, focus = null }: { readonly definit
           proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
-          {nodes.filter((n) => n.type !== "frame").length > MAP_FROM && (
+          {/* The narrow column of the focus view has no room for the map. */}
+          {focus === null && nodes.filter((n) => n.type !== "frame").length > MAP_FROM && (
             <MiniMap position="top-right" pannable zoomable ariaLabel={text(actions.lang, "editor.map")} nodeBorderRadius={6} />
           )}
         </ReactFlow>
