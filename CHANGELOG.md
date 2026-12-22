@@ -287,6 +287,13 @@ file mirrors the published releases.
   2027-01-02): the upstream check of that day finds every excepted tag at its
   pinned digest, and the scan of both platforms reports the same findings with
   a fix and no other fixable finding. No entry is pending any more.
+- Images: the standalone edition pins quay.io/keycloak/keycloak:26.8.4
+  (`sha256:787cf57b...7504`, was 26.8.3 at `sha256:d4b6ba7b...c222`). The scan
+  of 2026-12-22 on linux/amd64 and linux/arm64 finds glibc (CVE-2026-146838)
+  and sqlite-libs (CVE-2026-154739, CVE-2026-154740) with a fix in 26.8.3;
+  26.8.4 fixes glibc. Its sqlite-libs 3.34.1-12.el9_9 is not rebuilt with the
+  fix (3.34.1-13.el9_9) yet: two exception entries of a new submission, added
+  2026-12-22, ending 2027-01-05, waiting for the countersignature.
 
 ## [0.1.0] - 2026-12-05
 
