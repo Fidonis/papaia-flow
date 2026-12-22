@@ -12,7 +12,7 @@
 import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { text } from "../i18n";
-import { validationMessage } from "../i18n/validation";
+import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
@@ -572,7 +572,15 @@ export function StepForm(props: StepFormProps): ReactElement {
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
   const box = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    const name = props.focus === null ? `${id}-title` : `${id}-f-${props.focus}`;
+    // A finding in the step's name, its condition or a branch's cases has no field of the block.
+    const name =
+      props.focus === null || props.focus === "title"
+        ? `${id}-title`
+        : props.focus === "when"
+          ? `${id}-when-mode`
+          : props.focus === "cases"
+            ? `${id}-cases-error`
+            : `${id}-f-${props.focus}`;
     box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`)?.focus();
   }, [id, props.focus]);
 
@@ -591,6 +599,12 @@ export function StepForm(props: StepFormProps): ReactElement {
     }
     const found = props.problems.find((p) => p.field === field.name);
     return found === null || found === undefined ? null : validationMessage(lang, found.code, found.values).what;
+  };
+
+  // A finding outside the block's own fields: the name, the condition, the cases of a branch.
+  const remote = (name: "title" | "when" | "cases"): string | null => {
+    const found = props.problems.find((p) => p.field === name);
+    return found === undefined ? null : validationMessage(lang, found.code, found.values).what;
   };
 
   // Locked (standalone) an app stored before, for example by an import, can
@@ -887,7 +901,20 @@ export function StepForm(props: StepFormProps): ReactElement {
     <form ref={box} className="flow-editor-panel" aria-label={label} onSubmit={apply} noValidate>
       <div className={classes.field}>
         <label htmlFor={`${id}-title`}>{text(lang, "editor.stepTitle")}</label>
-        <input id={`${id}-title`} type="text" maxLength={TITLE_MAX} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          id={`${id}-title`}
+          type="text"
+          maxLength={TITLE_MAX}
+          value={title}
+          aria-invalid={remote("title") === null ? undefined : true}
+          aria-describedby={remote("title") === null ? undefined : `${id}-title-error`}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        {remote("title") !== null && (
+          <p id={`${id}-title-error`} className={classes.fieldError}>
+            {remote("title")}
+          </p>
+        )}
       </div>
       {props.connection !== undefined && props.connection !== null && (
         <div className={classes.field}>
@@ -913,6 +940,11 @@ export function StepForm(props: StepFormProps): ReactElement {
           onChange={setSchedule}
         />
       )}
+      {branch !== undefined && remote("cases") !== null && (
+        <p id={`${id}-cases-error`} className={classes.fieldError} tabIndex={-1}>
+          {remote("cases")}
+        </p>
+      )}
       {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
       {fields.length === 0 && !props.schedule && branch === undefined && start === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
       {main.map(render)}
@@ -936,7 +968,7 @@ export function StepForm(props: StepFormProps): ReactElement {
       )}
       {props.outputs !== undefined && props.outputs.length > 0 && <Outputs lang={lang} id={id} outputs={props.outputs} />}
       {expert !== undefined && (
-        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} onChange={setExpert}>
+        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} found={remote("when")} onChange={setExpert}>
           {props.testData !== undefined && (
             <div className={classes.field}>
               <label htmlFor={`${id}-test-data`}>{text(lang, "testData.label")}</label>
@@ -1059,12 +1091,13 @@ export function Problems(props: {
                 <li key={`${index}:${problem.code}:${problem.step}:${problem.field}:${problem.values.value ?? ""}`}>
                   <div className={classes.error}>
                     <p data-pk-part="what">
-                      {message.what} <span data-pk-part="consequence">{message.consequence}</span>
+                      {message.what}{" "}
+                      <span data-pk-part="consequence">{problem.warning === true ? consequenceText(lang, "change_kept") : message.consequence}</span>
                     </p>
                     <p data-pk-part="todo">
                       {message.todo}{" "}
                       <button type="button" className={classes.btn} onClick={() => props.onJump(problem)}>
-                        {text(lang, "editor.toField")}
+                        {text(lang, problem.code === "FLOW-TRIGGER-MISSING" ? "editor.chooseTrigger" : "editor.toField")}
                       </button>
                     </p>
                   </div>

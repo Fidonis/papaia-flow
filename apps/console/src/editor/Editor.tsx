@@ -19,7 +19,7 @@ import type { Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
-import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, settingsKey, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
+import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette } from "./Palette";
@@ -352,22 +352,29 @@ export function Editor({
 
   /**
    * What the change loses: the steps whose reads of the trigger's data break
-   * (the check's own finding, so the question and the list agree) and the
-   * start fields of a form that do not move along.
+   * (the check's own findings, so the question and the list agree), the start
+   * fields that do not move along, the trigger's own settings, and the
+   * identity of the workflow the new trigger needs.
    */
-  const losses = (change: TriggerChange, next: Definition): { steps: number; example: string; fields: boolean } => {
-    const broken = (def: Definition) =>
-      checkDefinition(def, blocks, lang).filter((p) => p.code === "FLOW-REF-MISSING" && (p.values.value ?? "").startsWith("trigger.data."));
-    const before = new Set(broken(definition).map((p) => `${p.step}:${p.field}:${p.values.value ?? ""}`));
-    const added = broken(next).filter((p) => !before.has(`${p.step}:${p.field}:${p.values.value ?? ""}`));
+  const losses = (change: TriggerChange, next: Definition): Losses => {
+    const found = (def: Definition) => checkDefinition(def, blocks, lang);
+    const key = (p: Problem) => `${p.code}:${p.step}:${p.field}:${p.values.read ?? ""}`;
+    const before = new Set(found(definition).map(key));
+    const added = found(next).filter((p) => !before.has(key(p)));
+    const reads = added.filter((p) => p.code === "FLOW-REF-MISSING" && p.values.read !== undefined);
     const trigger = triggersOf(definition).find((t) => t.id === change.id);
     const schema = trigger?.input_schema;
     const own = schema !== null && typeof schema === "object" && Object.keys((schema as Record<string, unknown>).properties ?? {}).length > 0;
     const carried = change.block !== undefined && carriesFields(trigger, change.block.type);
+    const identity = added.find((p) => IDENTITY_CODES.has(p.code))?.code;
+    const first = reads[0]?.values.read;
     return {
-      steps: new Set(added.map((p) => p.step)).size,
-      example: (added[0]?.values.value ?? "").replace(/^trigger\.data\./, ""),
+      steps: new Set(reads.map((p) => p.step)).size,
+      example: first === undefined ? "" : triggerFieldName(definition, blocks, lang, first),
       fields: own && !carried,
+      // A removal was asked for as such; a replacement drops the settings unasked.
+      settings: change.block !== undefined && hasSettings(trigger),
+      identity: identity === undefined ? null : identity === "FLOW-IDENTITY-WEBHOOK-PERSON" ? "person" : "service",
     };
   };
 
@@ -387,9 +394,17 @@ export function Editor({
     if (change.block !== undefined && (change.block.kind !== "trigger" || !blocks.includes(change.block))) {
       return;
     }
+    // The same block again would only reset the trigger's settings.
+    if (change.block !== undefined && triggersOf(definition).find((t) => t.id === change.id)?.type === change.block.type) {
+      setMenu(null);
+      setReplacing(null);
+      setStatus(text(lang, "editor.triggerSame", { step: label(change.id) }));
+      setFocus(`actions:${change.id}`);
+      return;
+    }
     const plan = planTrigger(change);
     const lost = plan === null ? null : losses(change, plan.next);
-    if (lost !== null && (lost.steps > 0 || lost.fields)) {
+    if (lost !== null && (lost.steps > 0 || lost.fields || lost.settings || lost.identity !== null)) {
       setMenu(null);
       setReplacing(null);
       setAsking(change);
@@ -482,8 +497,13 @@ export function Editor({
     },
     dropOnTrigger: (id, type) => {
       const block = blocks.find((b) => b.type === type);
-      if (!readOnly && block?.kind === "trigger") {
+      if (readOnly || block === undefined) {
+        return;
+      }
+      if (block.kind === "trigger") {
         askTrigger({ id, block });
+      } else {
+        setStatus(text(lang, "editor.notATrigger", { step: block.name }));
       }
     },
     startMove: (id) => {
@@ -787,9 +807,14 @@ export function Editor({
               hidden={hidden}
               onHide={() => togglePalette(false)}
               onPick={(block) => {
-                const present = triggersOf(definition)[0];
-                if (block.kind === "trigger" && present !== undefined) {
-                  askTrigger({ id: String(present.id ?? ""), block });
+                const present = triggersOf(definition);
+                if (block.kind === "trigger" && present.length > 1) {
+                  // Which one is meant only its card can tell: its menu or a drop on it.
+                  setStatus(text(lang, "editor.triggerWhich", { step: block.name }));
+                  return;
+                }
+                if (block.kind === "trigger" && present[0] !== undefined) {
+                  askTrigger({ id: String(present[0].id ?? ""), block });
                   return;
                 }
                 const points = insertPoints(definition);
@@ -1247,32 +1272,65 @@ function carriesFields(trigger: Readonly<Record<string, unknown>> | undefined, t
   return typeof trigger?.type === "string" && PERSON_TRIGGERS.has(trigger.type) && PERSON_TRIGGERS.has(type);
 }
 
+/** What removing or replacing a trigger loses (ADR 0211). */
+interface Losses {
+  /** Steps whose reads of the trigger's data break, and the plain name of one field read. */
+  readonly steps: number;
+  readonly example: string;
+  /** Start fields that do not move along. */
+  readonly fields: boolean;
+  /** Settings of the trigger itself: its name, condition, connection, configuration. */
+  readonly settings: boolean;
+  /** The identity the workflow then needs: a service account, or the starting person. */
+  readonly identity: "service" | "person" | null;
+}
+
+/** The findings of the identity a trigger needs (flow-api's check of `run_as`). */
+const IDENTITY_CODES: ReadonlySet<string> = new Set(["FLOW-SCHEDULE-NO-SA", "FLOW-EVENT-NO-SA", "FLOW-IDENTITY-SERVICE-REQUIRED", "FLOW-IDENTITY-WEBHOOK-PERSON"]);
+
+/** The settings a trigger keeps besides its id and type; a new trigger starts without them. */
+const TRIGGER_SETTINGS = ["title", "description", "examples", "config", "when", "connection", "answer", "signal"] as const;
+
+function hasSettings(trigger: Readonly<Record<string, unknown>> | undefined): boolean {
+  return (
+    trigger !== undefined &&
+    TRIGGER_SETTINGS.some((name) => {
+      const value = trigger[name];
+      return typeof value === "string" ? value.trim() !== "" : Array.isArray(value) ? value.length > 0 : value !== null && typeof value === "object" && Object.keys(value).length > 0;
+    })
+  );
+}
+
 /** The question before a trigger is removed or replaced when that loses something (ADR 0211). */
 function ConfirmTrigger(props: {
   readonly lang: Language;
   readonly name: string;
   readonly block: string | null;
-  readonly lost: { readonly steps: number; readonly example: string; readonly fields: boolean };
+  readonly lost: Losses;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const { lang, name, block, lost } = props;
-  const replace = block !== null;
+  const many = lost.steps !== 1;
+  const reads =
+    block === null
+      ? text(lang, many ? "editor.triggerReadsMany" : "editor.triggerReadsOne", { n: String(lost.steps), field: lost.example })
+      : text(lang, many ? "editor.replaceReadsMany" : "editor.replaceReadsOne", { n: String(lost.steps), field: lost.example, name: block });
   return (
     <Confirm
       lang={lang}
-      action={replace ? "editor.replaceTrigger" : "editor.removeTrigger"}
-      title={replace ? text(lang, "editor.replaceTriggerAsk", { step: name, name: block }) : text(lang, "editor.removeTriggerAsk", { step: name })}
-      confirm={text(lang, replace ? "editor.replaceTriggerConfirm" : "editor.removeTriggerConfirm")}
+      action={block !== null ? "editor.replaceTrigger" : "editor.removeTrigger"}
+      title={block !== null ? text(lang, "editor.replaceTriggerAsk", { step: name, name: block }) : text(lang, "editor.removeTriggerAsk", { step: name })}
+      confirm={text(lang, block !== null ? "editor.replaceTriggerConfirm" : "editor.removeTriggerConfirm")}
       onConfirm={props.onConfirm}
       onCancel={props.onCancel}
     >
-      {lost.steps > 0 && (
-        <p>
-          {text(lang, lost.steps === 1 ? "editor.triggerReadsOne" : "editor.triggerReadsMany", { n: String(lost.steps), field: lost.example })}
-        </p>
-      )}
+      {lost.steps > 0 && <p>{reads}</p>}
       {lost.fields && <p>{text(lang, "editor.triggerFieldsLost")}</p>}
+      {lost.settings && <p>{text(lang, "editor.triggerSettingsLost")}</p>}
+      {lost.identity !== null && block !== null && (
+        <p>{text(lang, lost.identity === "person" ? "editor.triggerNeedsPerson" : "editor.triggerNeedsAccount", { name: block })}</p>
+      )}
       <p>{text(lang, "editor.undoPossible")}</p>
     </Confirm>
   );

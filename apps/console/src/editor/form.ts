@@ -15,7 +15,7 @@
 
 import type { Language } from "@papaia/kit";
 import { text } from "../i18n";
-import { findStep, nestedLists, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
+import { findStep, nestedLists, PROVIDER_TYPE_PATTERN, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
 
 export type FieldKind =
   | "text"
@@ -64,13 +64,23 @@ export interface Field {
 export type AssigneeCode = "FLOW-APPROVAL-ASSIGNEE-UNKNOWN" | "FLOW-APPROVAL-GROUP-UNCHECKED" | "FLOW-APPROVAL-ROLE-UNCHECKED" | "FLOW-APPROVAL-ASSIGNEE-NOBODY";
 export const ASSIGNEE_CODES: readonly AssigneeCode[] = ["FLOW-APPROVAL-ASSIGNEE-UNKNOWN", "FLOW-APPROVAL-GROUP-UNCHECKED", "FLOW-APPROVAL-ROLE-UNCHECKED", "FLOW-APPROVAL-ASSIGNEE-NOBODY"];
 
-export type ProblemCode = "FLOW-REQUIRED-MISSING" | "FLOW-REF-MISSING" | "FLOW-TRIGGER-MISSING" | AssigneeCode;
+export type ProblemCode =
+  | "FLOW-REQUIRED-MISSING"
+  | "FLOW-REF-MISSING"
+  | "FLOW-TRIGGER-MISSING"
+  | "FLOW-SCHEDULE-NO-SA"
+  | "FLOW-EVENT-NO-SA"
+  | "FLOW-IDENTITY-SERVICE-REQUIRED"
+  | "FLOW-IDENTITY-WEBHOOK-PERSON"
+  | AssigneeCode;
 
 export interface Problem {
   readonly code: ProblemCode;
   readonly step: string;
   readonly field: string;
   readonly values: Readonly<Record<string, string>>;
+  /** Shown, but flow-api does not refuse the draft for it: submitting stays possible. */
+  readonly warning?: true;
 }
 
 /** A value the picker offers: where it comes from, its name and a sample. */
@@ -437,19 +447,106 @@ function triggerReads(definition: Definition, blocks: readonly BlockChoice[], la
   return out;
 }
 
-/**
- * The fields the triggers bring, or null when one of them declares none, so
- * a read of any field may be right (a built-in trigger without start fields).
- */
-function triggerFields(definition: Definition, blocks: readonly BlockChoice[]): Set<string> | null {
-  const out = new Set<string>();
-  for (const trigger of triggersOf(definition)) {
-    const schema = triggerData(trigger, blocks.find((b) => b.type === trigger.type));
-    if (schema === undefined || !isRecord(schema.properties)) {
+function intersect(a: ReadonlySet<string>, b: ReadonlySet<string>): Set<string> {
+  return new Set([...a].filter((k) => b.has(k)));
+}
+
+/** The declared fields of a data schema, of every variant of an `anyOf`; null when it is open. */
+function declaredFields(schema: Schema | undefined): Set<string> | null {
+  if (schema === undefined) {
+    return null;
+  }
+  const variants: unknown[] = Array.isArray(schema.anyOf) ? schema.anyOf : [schema];
+  let out: Set<string> | null = null;
+  for (const variant of variants) {
+    const props = isRecord(variant) ? variant.properties : undefined;
+    if (!isRecord(props)) {
       return null;
     }
-    for (const name of Object.keys(schema.properties)) {
-      out.add(name);
+    const keys = new Set(Object.keys(props));
+    out = out === null ? keys : intersect(out, keys);
+  }
+  return out;
+}
+
+/**
+ * The fields of the trigger's data a step may read, as flow-api's check of
+ * the trigger fields takes them (FLOW-TRIGGER-FIELD-UNKNOWN): those every
+ * trigger that declares its data brings; a trigger with open data is left
+ * out, and with none declaring any field may be right (null). `server` tells
+ * whether flow-api checks them too: only when every trigger is a provider's.
+ * Without a trigger no field is there.
+ */
+function triggerFields(definition: Definition, blocks: readonly BlockChoice[]): { fields: Set<string> | null; server: boolean } {
+  const triggers = triggersOf(definition);
+  if (triggers.length === 0) {
+    return { fields: new Set(), server: false };
+  }
+  let fields: Set<string> | null = null;
+  let server = true;
+  for (const trigger of triggers) {
+    const block = blocks.find((b) => b.type === trigger.type);
+    if (block?.kind !== "trigger" || typeof trigger.type !== "string" || !PROVIDER_TYPE_PATTERN.test(trigger.type)) {
+      server = false;
+    }
+    const declared = declaredFields(triggerData(trigger, block));
+    if (declared !== null) {
+      fields = fields === null ? declared : intersect(fields, declared);
+    }
+  }
+  return { fields, server };
+}
+
+/**
+ * The plain name of a field of the trigger's data: its title in the schema of
+ * a trigger of the workflow, else of a trigger block that brings it (the one
+ * just replaced, as a rule), else its name.
+ */
+export function triggerFieldName(definition: Definition, blocks: readonly BlockChoice[], lang: Language, name: string): string {
+  const schemas = [
+    ...triggersOf(definition).map((trigger) => triggerData(trigger, blocks.find((b) => b.type === trigger.type))),
+    ...blocks.filter((b) => b.kind === "trigger").map((b) => b.output),
+  ];
+  for (const schema of schemas) {
+    const prop = isRecord(schema) && isRecord(schema.properties) ? schema.properties[name] : undefined;
+    if (isRecord(prop)) {
+      return fieldTitle(name, prop, lang);
+    }
+  }
+  return name;
+}
+
+/**
+ * The identity a trigger needs, as flow-api's check of `run_as` asks it: a
+ * schedule or an event of a provider starts without a person and needs a
+ * service account; a provider's webhook and the failure of another workflow
+ * need the mode `service`; a person's webhook runs as that person.
+ */
+function identityProblems(definition: Definition, blocks: readonly BlockChoice[]): Problem[] {
+  const spec = definition.spec;
+  const runAs = isRecord(spec) && isRecord(spec.run_as) ? spec.run_as : null;
+  if (runAs === null) {
+    return [];
+  }
+  const service = runAs.mode === "service";
+  const account = service && typeof runAs.identity === "string" && runAs.identity !== "";
+  const out: Problem[] = [];
+  for (const trigger of triggersOf(definition)) {
+    const type = typeof trigger.type === "string" ? trigger.type : "";
+    const id = String(trigger.id ?? "");
+    const at = { step: id, field: "", values: { step: stepName(trigger, blocks.find((b) => b.type === type)) } };
+    if (!account && PROVIDER_TYPE_PATTERN.test(type)) {
+      if (type.startsWith("schedule/")) {
+        out.push({ code: "FLOW-SCHEDULE-NO-SA", ...at });
+      } else if (!type.startsWith("webhook/")) {
+        out.push({ code: "FLOW-EVENT-NO-SA", ...at });
+      }
+    }
+    if (runAs.mode === "caller" && (type.startsWith("webhook/") || type === "workflow@1")) {
+      out.push({ code: "FLOW-IDENTITY-SERVICE-REQUIRED", ...at });
+    }
+    if (service && type === "webhook@1") {
+      out.push({ code: "FLOW-IDENTITY-WEBHOOK-PERSON", ...at });
     }
   }
   return out;
@@ -500,19 +597,28 @@ export function checkDefinition(definition: Definition, blocks: readonly BlockCh
     out.push(...references);
   }
   // A draft without a trigger: one finding, and every read of the trigger's
-  // data names its field; with triggers only a field none of them brings.
+  // data names its field; with triggers a field the triggers do not bring.
+  // A read flow-api does not check itself (a built-in trigger) is a warning.
   const triggers = triggersOf(definition);
   if (triggers.length === 0) {
     out.unshift({ code: "FLOW-TRIGGER-MISSING", step: "", field: "", values: {} });
   }
-  const known = triggers.length === 0 ? new Set<string>() : triggerFields(definition, blocks);
-  if (known !== null) {
+  const { fields, server } = triggerFields(definition, blocks);
+  if (fields !== null) {
     for (const read of triggerReads(definition, blocks, lang)) {
-      if (!known.has(read.data)) {
-        out.push({ code: "FLOW-REF-MISSING", step: read.step, field: read.field, values: { step: read.name, value: `trigger.data.${read.data}` } });
+      if (!fields.has(read.data)) {
+        const field = text(lang, "origin.fromTrigger", { field: triggerFieldName(definition, blocks, lang, read.data) });
+        out.push({
+          code: "FLOW-REF-MISSING",
+          step: read.step,
+          field: read.field,
+          values: { step: read.name, value: field, read: read.data },
+          ...(server ? {} : { warning: true as const }),
+        });
       }
     }
   }
+  out.push(...identityProblems(definition, blocks));
   return out;
 }
 

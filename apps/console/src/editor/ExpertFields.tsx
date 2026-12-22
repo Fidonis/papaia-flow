@@ -292,9 +292,12 @@ export function ExpertFields(props: {
   readonly open?: boolean;
   /** Shown first, e.g. the test data of the step. */
   readonly children?: ReactNode;
+  /** A finding of the check in the condition, e.g. a value the trigger no longer brings. */
+  readonly found?: string | null;
   readonly onChange: (draft: ExpertDraft) => void;
 }): ReactElement {
   const { lang, draft, sources } = props;
+  const found = props.found ?? null;
   const id = `${props.id}-x`;
   const problems = props.checked ? expertProblems(draft) : {};
   const error = (name: string): string | null => (problems[name] === undefined ? null : text(lang, problems[name] as "expert.wholeNumber"));
@@ -302,7 +305,7 @@ export function ExpertFields(props: {
   const retrying = draft.attempts.trim() !== "";
 
   return (
-    <details className="flow-editor-advanced flow-editor-expert" open={(props.checked && Object.keys(problems).length > 0) || props.open === true || hasExpert(draft) || undefined}>
+    <details className="flow-editor-advanced flow-editor-expert" open={(props.checked && Object.keys(problems).length > 0) || props.open === true || found !== null || hasExpert(draft) || undefined}>
       <summary>{text(lang, "expert.title")}</summary>
       {props.children}
       <div className="flow-expert">
@@ -311,7 +314,7 @@ export function ExpertFields(props: {
           <textarea id={`${id}-description`} rows={2} maxLength={2000} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
         </div>
 
-        <ConditionFields lang={lang} id={`${id}-when`} legend={text(lang, "expert.when")} when={draft.when} sources={sources} error={error("when")} onChange={(when) => set({ when })} />
+        <ConditionFields lang={lang} id={`${id}-when`} legend={text(lang, "expert.when")} when={draft.when} sources={sources} error={error("when") ?? found} onChange={(when) => set({ when })} />
 
         <Duration
           lang={lang}

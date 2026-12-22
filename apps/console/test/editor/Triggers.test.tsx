@@ -37,7 +37,7 @@ function reading(): Definition {
     ...base,
     spec: {
       ...spec,
-      triggers: [{ id: "request", type: "form@1", title: "Bestellantrag", input_schema: { type: "object", properties: { amount: { type: "number" } } } }],
+      triggers: [{ id: "request", type: "form@1", title: "Bestellantrag", input_schema: { type: "object", properties: { amount: { type: "number", title: "Betrag" } } } }],
       steps: (spec.steps as Record<string, unknown>[]).map((s) => (s.id === "book" ? { ...s, when: "${trigger.data.amount > 500}" } : s)),
     },
   };
@@ -48,6 +48,17 @@ function inbox(): Definition {
   const base = fiveSteps();
   const spec = base.spec as Record<string, unknown>;
   return { ...base, spec: { ...spec, triggers: [{ id: "inbox", type: "mail/received@1" }] } };
+}
+
+const API: BlockChoice = { type: "api@1", kind: "trigger", name: "Über die Schnittstelle starten", settings: "step" };
+const WEBHOOK: BlockChoice = { type: "webhook@1", kind: "trigger", name: "Webhook", settings: "step" };
+const SCHEDULE: BlockChoice = { type: "schedule/cron@1", kind: "trigger", name: "Zeitplan", output: { type: "object", properties: {} } };
+
+/** The five steps after other triggers, optionally with the identity of the workflow. */
+function withTriggers(triggers: unknown[], runAs?: unknown): Definition {
+  const base = fiveSteps();
+  const spec = base.spec as Record<string, unknown>;
+  return { ...base, spec: { ...spec, triggers, ...(runAs === undefined ? {} : { run_as: runAs }) } };
 }
 
 function triggersIn(definition: Definition): unknown {
@@ -80,7 +91,7 @@ describe("trigger on the canvas (ADR 0211)", () => {
     expect(screen.getByText("Kein Auslöser: Der Ablauf hat nichts, womit er startet.")).toBeTruthy();
 
     // The finding leads to the block choice at the trigger's insert point.
-    await user.click(screen.getByRole("button", { name: "Zum Feld" }));
+    await user.click(screen.getByRole("button", { name: "Auslöser wählen" }));
     expect(screen.getByRole("dialog", { name: "Baustein wählen" })).toBeTruthy();
     await user.keyboard("{Escape}");
 
@@ -95,8 +106,9 @@ describe("trigger on the canvas (ADR 0211)", () => {
     await menu(user, "Bestellantrag");
     await user.click(screen.getByRole("menuitem", { name: "Auslöser entfernen" }));
     const dialog = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ entfernen?" });
-    expect(dialog.textContent).toContain("1 Schritt verwendet Werte dieses Auslösers (z. B. „amount“).");
-    expect(dialog.textContent).toContain("Felder des Formulars gehen verloren.");
+    expect(dialog.textContent).toContain("1 Schritt verwendet einen Wert dieses Auslösers (z. B. „Betrag“). Er zeigt danach einen Fehler, bis Sie ihn anpassen.");
+    expect(dialog.textContent).toContain("Die Startfelder des Auslösers gehen verloren.");
+    expect(dialog.textContent).not.toContain("Einstellungen des Auslösers");
     expect(within(dialog).getByRole("button", { name: "Abbrechen" })).toBe(document.activeElement);
     await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
     expect(onChange).not.toHaveBeenCalled();
@@ -105,7 +117,8 @@ describe("trigger on the canvas (ADR 0211)", () => {
     await user.click(screen.getByRole("menuitem", { name: "Auslöser entfernen" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Entfernen" }));
     expect(triggersIn(last())).toEqual([]);
-    expect(screen.getByText(/verwendet „trigger\.data\.amount“/)).toBeTruthy();
+    // Without a trigger no label is known any more: the field is named as it is read.
+    expect(screen.getByText("Der Schritt „Buchen“ verwendet „amount aus dem Auslöser“, den es im Ablauf nicht mehr gibt.")).toBeTruthy();
   });
 
   it("removes a trigger with the keyboard only, the question opening on its cancel button", async () => {
@@ -141,7 +154,7 @@ describe("trigger on the canvas (ADR 0211)", () => {
     open(branched);
     await menu(user, "Bestellantrag");
     await user.click(screen.getByRole("menuitem", { name: "Auslöser entfernen" }));
-    expect(screen.getByRole("dialog").textContent).toContain("1 Schritt verwendet Werte dieses Auslösers (z. B. „type“).");
+    expect(screen.getByRole("dialog").textContent).toContain("1 Schritt verwendet einen Wert dieses Auslösers (z. B. „type“).");
   });
 
   it("replaces a trigger from its menu in one change; start fields of a person's trigger move along", async () => {
@@ -152,10 +165,14 @@ describe("trigger on the canvas (ADR 0211)", () => {
     const chooser = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ ersetzen" });
     expect(within(chooser).getAllByRole("button").map((b) => b.textContent)).toEqual(["Formular ausgefüllt", "Von Hand starten", "Mail eingegangen", "Schließen"]);
     await user.click(within(chooser).getByRole("button", { name: "Von Hand starten" }));
-    // Nothing is lost: the fields move along and the step still reads "amount".
-    expect(screen.queryByRole("dialog")).toBeNull();
+    // The fields move along and the step still reads "amount"; only the name is lost.
+    const dialog = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ durch „Von Hand starten“ ersetzen?" });
+    expect(dialog.textContent).toContain("Die Einstellungen des Auslösers (z. B. Bedingung, Verbindung, Adresse) gehen verloren.");
+    expect(dialog.textContent).not.toContain("Schritt");
+    expect(dialog.textContent).not.toContain("Startfelder");
+    await user.click(within(dialog).getByRole("button", { name: "Ersetzen" }));
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(triggersIn(last())).toEqual([{ id: "manual", type: "manual@1", input_schema: { type: "object", properties: { amount: { type: "number" } } } }]);
+    expect(triggersIn(last())).toEqual([{ id: "manual", type: "manual@1", input_schema: { type: "object", properties: { amount: { type: "number", title: "Betrag" } } } }]);
     expect(screen.getByRole("status").textContent).toBe("„Bestellantrag“ durch „Von Hand starten“ ersetzt.");
   });
 
@@ -165,7 +182,7 @@ describe("trigger on the canvas (ADR 0211)", () => {
     const palette = screen.getByRole("complementary", { name: "Bausteine" });
     await user.click(within(palette).getByRole("button", { name: "Mail eingegangen" }));
     const dialog = screen.getByRole("dialog", { name: "Auslöser „Bestellantrag“ durch „Mail eingegangen“ ersetzen?" });
-    expect(dialog.textContent).toContain("1 Schritt verwendet");
+    expect(dialog.textContent).toContain("1 Schritt verwendet einen Wert, den „Mail eingegangen“ nicht liefert (z. B. „Betrag“).");
     await user.click(within(dialog).getByRole("button", { name: "Ersetzen" }));
     expect(triggersIn(last())).toEqual([{ id: "mail-received", type: "mail/received@1" }]);
 
@@ -174,9 +191,58 @@ describe("trigger on the canvas (ADR 0211)", () => {
     fireEvent.dragOver(card, data);
     fireEvent.drop(card, data);
     expect(triggersIn(last())).toEqual([{ id: "manual", type: "manual@1" }]);
-    // A step block dropped on the card changes nothing.
-    fireEvent.drop(card, { dataTransfer: { ...data.dataTransfer, getData: () => "set@1" } });
+    // A step block dropped on the card changes nothing, and says so.
+    const manual = screen.getByRole("button", { name: "Aktionen für Von Hand starten" }).closest(".flow-editor-step")!;
+    fireEvent.drop(manual, { dataTransfer: { ...data.dataTransfer, getData: () => "set@1" } });
     expect(triggersIn(last())).toEqual([{ id: "manual", type: "manual@1" }]);
+    expect(screen.getByRole("status").textContent).toBe("„Werte setzen“ ist kein Auslöser und lässt sich hier nicht ablegen.");
+  });
+
+  it("asks before a replacement drops the trigger's condition (an API start with a condition)", async () => {
+    const user = userEvent.setup();
+    const { onChange } = open(withTriggers([{ id: "api", type: "api@1", when: "${trigger.data.amount > 5}" }]), [...ALL, API]);
+    await menu(user, "Über die Schnittstelle starten");
+    await user.click(screen.getByRole("menuitem", { name: "Auslöser ersetzen …" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Von Hand starten" }));
+    const dialog = screen.getByRole("dialog", { name: "Auslöser „Über die Schnittstelle starten“ durch „Von Hand starten“ ersetzen?" });
+    expect(dialog.textContent).toContain("Die Einstellungen des Auslösers (z. B. Bedingung, Verbindung, Adresse) gehen verloren.");
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("asks before the palette drops a webhook's address and answer, and names the identity the new trigger needs", async () => {
+    const user = userEvent.setup();
+    const hook = { id: "hook", type: "webhook@1", config: { path: "orders", profile: "plain" }, answer: { mode: "step" } };
+    const { last } = open(withTriggers([hook], { mode: "caller" }), [...ALL, WEBHOOK, SCHEDULE]);
+    const palette = screen.getByRole("complementary", { name: "Bausteine" });
+    await user.click(within(palette).getByRole("button", { name: "Zeitplan" }));
+    const dialog = screen.getByRole("dialog", { name: "Auslöser „Webhook“ durch „Zeitplan“ ersetzen?" });
+    expect(dialog.textContent).toContain("Die Einstellungen des Auslösers (z. B. Bedingung, Verbindung, Adresse) gehen verloren.");
+    expect(dialog.textContent).toContain("„Zeitplan“ startet ohne Person; stellen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto ein.");
+    await user.click(within(dialog).getByRole("button", { name: "Ersetzen" }));
+    expect(triggersIn(last())).toEqual([{ id: "schedule-cron", type: "schedule/cron@1" }]);
+    expect(screen.getByText("Zeitgesteuerte Abläufe brauchen ein Dienstkonto.")).toBeTruthy();
+  });
+
+  it("leaves a trigger as it is when the same block is chosen again", async () => {
+    const user = userEvent.setup();
+    const { onChange } = open(reading());
+    await menu(user, "Bestellantrag");
+    await user.click(screen.getByRole("menuitem", { name: "Auslöser ersetzen …" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Formular ausgefüllt" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toBe("„Bestellantrag“ ist bereits der Auslöser.");
+  });
+
+  it("does not guess which of several triggers the palette replaces", async () => {
+    const user = userEvent.setup();
+    const { onChange } = open(withTriggers([{ id: "request", type: "form@1", title: "Bestellantrag" }, { id: "inbox", type: "mail/received@1" }]));
+    const palette = screen.getByRole("complementary", { name: "Bausteine" });
+    await user.click(within(palette).getByRole("button", { name: "Von Hand starten" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain("Der Ablauf hat mehrere Auslöser. Ziehen Sie „Von Hand starten“ auf den Auslöser");
   });
 
   it("keeps a note on a trigger", async () => {

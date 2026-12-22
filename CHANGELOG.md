@@ -14,13 +14,16 @@ file mirrors the published releases.
 
 - Editor: a trigger can be removed and replaced. Its menu offers
   "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
-  entfernen"; a click on a trigger in the palette or a drop on the trigger's
-  card replaces it in one change, start fields move along between triggers a
-  person starts. The editor asks first only when steps read a field that
-  would be gone or form fields would be lost; undo takes the change back.
-  Without a trigger the insert point returns and the check says "Kein
+  entfernen"; a drop on the trigger's card (and, with one trigger, a click
+  in the palette) replaces it in one change, start fields move along between
+  triggers a person starts. The editor asks first only when steps read a
+  field that would be gone, start fields or the trigger's own settings would
+  be lost, or the new trigger needs another identity; undo takes the change
+  back. Without a trigger the insert point returns and the check says "Kein
   Auslöser" (new editor code `FLOW-TRIGGER-MISSING`); a read of
-  `trigger.data` no trigger brings is named like a missing step value. The
+  `trigger.data` the triggers do not bring is named by its label, with the
+  rule of flow-api's trigger field check. The identity a trigger needs
+  (service account for a schedule or event) is named while editing. The
   trigger's form sets its condition "Nur starten, wenn …" over its own data,
   and a trigger of a provider names its connection (ADR 0211).
 - New workflows go into a folder chosen from a list of the existing folders
