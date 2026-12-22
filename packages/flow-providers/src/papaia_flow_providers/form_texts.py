@@ -271,3 +271,257 @@ def with_texts(manifest: dict[str, Any]) -> dict[str, Any]:
         prop["x-title"] = {"de": label_de, "en": label_en}
         prop["x-description"] = {"de": help_de, "en": help_en}
     return out
+
+
+# -- what a block does, with an example ------------------------------------------------
+#
+# Per shipped block a sentence of what it does (``description``) and an
+# example (``example``): a sentence, the settings of a step or trigger of the
+# block (``input``) and what it passes on (``output``; for a trigger the data
+# a run starts with). The values are sample data of a fictitious company.
+# The catalogue serves both beside the block's schemas (the manifest has no
+# place for them); a test checks every example against those schemas.
+
+Words = tuple[str, str]
+
+
+def _block(description: Words, title: Words, input: Any, output: Any) -> dict[str, Any]:
+    return {
+        "description": {"de": description[0], "en": description[1]},
+        "example": {"title": {"de": title[0], "en": title[1]}, "input": input, "output": output},
+    }
+
+
+_INVOICE_MAIL = {
+    "ref": "INBOX/4711",
+    "message_id": "<4711@lieferant.example>",
+    "from": "rechnung@lieferant.example",
+    "from_name": "Lieferant GmbH",
+    "subject": "Rechnung 4711",
+    "text": "Anbei unsere Rechnung 4711.",
+    "attachments": [{"index": 0, "name": "rechnung-4711.pdf", "content_type": "application/pdf"}],
+}
+
+BLOCK_TEXTS: dict[str, dict[str, dict[str, Any]]] = {
+    "mail": {
+        "received": _block(
+            (
+                "Startet den Ablauf, wenn im Postfach eine Mail eingeht, auf Wunsch nur mit "
+                "Anhang oder von bestimmten Absendern.",
+                "Starts the workflow when a mail comes into the mailbox, if wanted only with "
+                "an attachment or from given senders.",
+            ),
+            (
+                "Eine Rechnung kommt als Mail mit PDF-Anhang.",
+                "An invoice comes as a mail with a PDF attachment.",
+            ),
+            {"folder": "INBOX", "with_attachment": True},
+            _INVOICE_MAIL,
+        ),
+        "send": _block(
+            (
+                "Schickt eine Mail, auf Wunsch mit Anhängen.",
+                "Sends a mail, with attachments if wanted.",
+            ),
+            (
+                "Der Lieferant bekommt eine Eingangsbestätigung.",
+                "The supplier gets a receipt.",
+            ),
+            {
+                "to": ["rechnung@lieferant.example"],
+                "subject": "Ihre Rechnung 4711 ist eingegangen",
+                "text": "Vielen Dank, wir bearbeiten die Rechnung.",
+            },
+            {"message_id": "<a1b2@muster.example>", "accepted": ["rechnung@lieferant.example"]},
+        ),
+        "move": _block(
+            (
+                "Verschiebt eine Mail in einen anderen Ordner des Postfachs.",
+                "Moves a mail into another folder of the mailbox.",
+            ),
+            (
+                "Die bearbeitete Rechnungsmail kommt in den Ordner „Erledigt“.",
+                "The handled invoice mail goes into the folder “Done”.",
+            ),
+            {"message": "${trigger.data.ref}", "folder": "Erledigt"},
+            {"moved": True, "folder": "Erledigt"},
+        ),
+        "attachment": _block(
+            (
+                "Ruft einen Anhang einer Mail als Datei ab, für spätere Schritte.",
+                "Fetches an attachment of a mail as a file, for later steps.",
+            ),
+            (
+                "Der erste Anhang der Rechnungsmail wird abgerufen.",
+                "The first attachment of the invoice mail is fetched.",
+            ),
+            {"message": "${trigger.data.ref}", "index": 0},
+            {
+                "name": "rechnung-4711.pdf",
+                "content_type": "application/pdf",
+                "artifact": {
+                    "ref": "art-4711",
+                    "sha256": "5e884898da280471",
+                    "size": 48213,
+                    "media_type": "application/pdf",
+                },
+            },
+        ),
+    },
+    "sql": {
+        "query": _block(
+            (
+                "Liest Zeilen aus einer Datenbank mit einer SQL-Abfrage.",
+                "Reads rows from a database with an SQL query.",
+            ),
+            (
+                "Die offenen Bestellungen eines Lieferanten werden gelesen.",
+                "The open orders of a supplier are read.",
+            ),
+            {
+                "statement": "SELECT nummer, betrag FROM bestellungen WHERE lieferant = :lieferant",
+                "params": {"lieferant": "${trigger.data.from}"},
+            },
+            {"rows": [{"nummer": "B-17", "betrag": 1250}], "row_count": 1, "truncated": False},
+        ),
+        "execute": _block(
+            (
+                "Ändert Daten in einer Datenbank mit einer SQL-Anweisung.",
+                "Changes data in a database with an SQL statement.",
+            ),
+            (
+                "Die Rechnung wird in der Buchhaltungstabelle eingetragen.",
+                "The invoice is entered into the accounting table.",
+            ),
+            {
+                "statement": "INSERT INTO rechnungen (nummer, betrag) VALUES (:nummer, :betrag)",
+                "params": {"nummer": "4711", "betrag": 1250},
+            },
+            {"row_count": 1},
+        ),
+    },
+    "schedule": {
+        "cron": _block(
+            (
+                "Startet den Ablauf zu festen Zeiten, etwa jeden Werktag um 8 Uhr.",
+                "Starts the workflow at fixed times, for example every working day at 8.",
+            ),
+            (
+                "Jeden Werktag um 8 Uhr wird der Tagesbericht erstellt.",
+                "Every working day at 8 the daily report is made.",
+            ),
+            {"cron": "0 8 * * 1-5", "timezone": "Europe/Berlin"},
+            {"scheduled": "2027-01-04T07:00:00Z", "local": "2027-01-04T08:00:00+01:00"},
+        ),
+    },
+    "webhook": {
+        "receive": _block(
+            (
+                "Startet den Ablauf, wenn ein anderes System Daten an eine eigene Adresse schickt.",
+                "Starts the workflow when another system sends data to an address of its own.",
+            ),
+            (
+                "Der Webshop meldet eine neue Bestellung.",
+                "The web shop reports a new order.",
+            ),
+            {"path": "shop-orders", "profile": "hmac"},
+            {
+                "content_type": "application/json",
+                "body": {"type": "order.created", "order_id": "B-2026-0815"},
+            },
+        ),
+    },
+    "files": {
+        "new_file": _block(
+            (
+                "Startet den Ablauf, wenn in einem freigegebenen Verzeichnis eine neue Datei "
+                "liegt.",
+                "Starts the workflow when a new file lies in a shared directory.",
+            ),
+            (
+                "Eine gescannte Rechnung landet im Eingangsordner.",
+                "A scanned invoice lands in the incoming folder.",
+            ),
+            {"directory": "eingang", "pattern": "*.pdf"},
+            {"path": "eingang/scan-0815.pdf", "size": 48213, "mtime_ns": 1798012800000000000},
+        ),
+        "move_file": _block(
+            (
+                "Verschiebt eine Datei im freigegebenen Verzeichnis.",
+                "Moves a file in the shared directory.",
+            ),
+            (
+                "Die bearbeitete Rechnung kommt ins Archiv.",
+                "The handled invoice goes into the archive.",
+            ),
+            {"from": "${trigger.data.path}", "to": "archiv/scan-0815.pdf"},
+            {"from": "eingang/scan-0815.pdf", "path": "archiv/scan-0815.pdf", "size": 48213},
+        ),
+        "write_file": _block(
+            (
+                "Schreibt einen Text oder Inhalt als Datei ins freigegebene Verzeichnis.",
+                "Writes a text or content as a file into the shared directory.",
+            ),
+            (
+                "Der Tagesbericht wird als Textdatei abgelegt.",
+                "The daily report is stored as a text file.",
+            ),
+            {"path": "berichte/2027-01-04.txt", "text": "3 Rechnungen gebucht."},
+            {"path": "berichte/2027-01-04.txt", "size": 21},
+        ),
+    },
+    "docs": {
+        "csv_write": _block(
+            (
+                "Macht aus Zeilen eine CSV-Datei, etwa für eine Tabellenkalkulation.",
+                "Turns rows into a CSV file, for example for a spreadsheet.",
+            ),
+            (
+                "Die gebuchten Rechnungen werden als CSV ausgegeben.",
+                "The booked invoices are put out as CSV.",
+            ),
+            {"rows": [{"nummer": "4711", "betrag": 1250}], "delimiter": ";"},
+            {"text": "nummer;betrag\r\n4711;1250\r\n", "row_count": 1},
+        ),
+        "pdf_text": _block(
+            (
+                "Liest den Text einer PDF-Datei, Seite für Seite.",
+                "Reads the text of a PDF file, page by page.",
+            ),
+            (
+                "Aus einer PDF-Rechnung mit drei Seiten wird der Text je Seite.",
+                "A PDF invoice with three pages becomes the text of each page.",
+            ),
+            {"artifact": {"ref": "art-4711"}, "max_pages": 10},
+            {
+                "pages": ["Rechnung Nr. 4711 …", "Positionen …", "Summe 1.250,00 EUR"],
+                "page_count": 3,
+                "truncated": False,
+            },
+        ),
+    },
+    "soap": {
+        "call": _block(
+            (
+                "Ruft eine Operation eines SOAP-Dienstes auf, etwa eines älteren Fachsystems.",
+                "Calls an operation of a SOAP service, for example of an older business system.",
+            ),
+            (
+                "Im Altsystem wird der Stand eines Auftrags abgefragt.",
+                "The state of an order is asked in the legacy system.",
+            ),
+            {
+                "operation": "GetOrderStatus",
+                "namespace": "urn:muster:orders",
+                "params": {"orderId": "B-2026-0815"},
+            },
+            {"operation": "GetOrderStatus", "result": {"status": "shipped"}},
+        ),
+    },
+}
+
+
+def block_texts(provider: str, block: str) -> dict[str, Any]:
+    """Description and example of the shipped block ``block`` of ``provider``;
+    empty where there are none. A copy: the catalogue may change it."""
+    return copy.deepcopy(BLOCK_TEXTS.get(provider, {}).get(block, {}))
