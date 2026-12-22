@@ -115,7 +115,8 @@
 # linux/arm64 finds glibc (CVE-2026-146838) and sqlite-libs (CVE-2026-154739,
 # CVE-2026-154740) with a fix in 26.8.3; 26.8.4 fixes glibc and still carries
 # sqlite-libs 3.34.1-12.el9_9. Two entries of a new submission, added
-# 2026-12-22, ending 2027-01-05, waiting for the countersignature.
+# 2026-12-22, ending 2027-01-05, countersigned by the security officer on
+# 2026-12-22 with their statement and term.
 #
 vulnerabilities:
   - id: CVE-2025-61726
@@ -547,7 +548,7 @@ vulnerabilities:
       Re-pin and delete the entry when Keycloak ships an image with the fix.
     added: 2026-12-22
     expires: 2027-01-05
-    countersignature: pending
+    countersignature: signed 2026-12-22
   - id: CVE-2026-154740
     image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
     compose: editions/standalone/docker-compose.yml
@@ -555,4 +556,4 @@ vulnerabilities:
     statement: *idp-sqlite
     added: 2026-12-22
     expires: 2027-01-05
-    countersignature: pending
+    countersignature: signed 2026-12-22

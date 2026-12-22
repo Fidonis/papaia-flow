@@ -328,6 +328,10 @@ file mirrors the published releases.
   26.8.4 fixes glibc. Its sqlite-libs 3.34.1-12.el9_9 is not rebuilt with the
   fix (3.34.1-13.el9_9) yet: two exception entries of a new submission, added
   2026-12-22, ending 2027-01-05, waiting for the countersignature.
+- Exceptions: the two sqlite-libs entries of Keycloak 26.8.4
+  (CVE-2026-154739, CVE-2026-154740) are countersigned by the security
+  officer on 2026-12-22 with their statement and term (ending 2027-01-05).
+  No entry is pending any more.
 
 ## [0.1.0] - 2026-12-05
 
