@@ -64,27 +64,72 @@ describe("configuration by form", () => {
     expect(screen.getByRole("region", { name: "Probleme (2)" })).toBeTruthy();
   });
 
-  it("enlarges the settings over the canvas and remembers it for the next step", async () => {
-    window.localStorage.removeItem("flow.editor.settingsLarge");
+  it("opens the focus view: the settings take the window, the palette folds to its rail and keeps its choice", async () => {
+    window.localStorage.removeItem("flow.editor.palette");
     const user = userEvent.setup();
     open();
-    await user.click(within(screen.getByRole("region", { name: "Probleme (2)" })).getAllByRole("button", { name: "Zum Feld" })[0]!);
+    const body = () => document.querySelector(".flow-editor-body");
     const stage = () => document.querySelector(".flow-editor-stage");
-    expect(stage()?.getAttribute("data-side")).toBe("open");
-    await user.click(screen.getByRole("button", { name: "Vergrößern" }));
-    expect(stage()?.getAttribute("data-side")).toBe("large");
-    // The button keeps the focus and now makes the settings small again.
-    expect(screen.getByRole("button", { name: "Verkleinern" })).toBe(document.activeElement);
-    expect(window.localStorage.getItem("flow.editor.settingsLarge")).toBe("1");
+    expect(body()?.getAttribute("data-palette")).toBe("open");
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    expect(stage()?.getAttribute("data-side")).toBe("focus");
+    expect(body()?.getAttribute("data-palette")).toBe("closed");
+    // No switch for the size any more: the focus view is the size.
+    expect(screen.queryByRole("button", { name: /Vergrößern|Verkleinern/ })).toBeNull();
+    // The head names the kind of step and its block; the name is edited in place.
+    const form = screen.getByRole("form", { name: "Einstellungen für Bestätigung" });
+    expect(within(form).getByText(/^Schritt · /)).toBeTruthy();
+    expect((within(form).getByRole("textbox", { name: "Bezeichnung" }) as HTMLInputElement).value).toBe("Bestätigung");
+    // The palette lies over the context column on demand, without changing the folding chosen.
+    await user.click(screen.getByRole("button", { name: "Bausteine zeigen" }));
+    expect(document.querySelector(".flow-editor-palette-over")).not.toBeNull();
+    expect(window.localStorage.getItem("flow.editor.palette")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(document.querySelector(".flow-editor-palette-over")).toBeNull();
     await user.keyboard("{Escape}");
     expect(stage()?.getAttribute("data-side")).toBeNull();
-    cleanup();
-    open();
-    await user.click(within(screen.getByRole("region", { name: "Probleme (2)" })).getAllByRole("button", { name: "Zum Feld" })[0]!);
-    expect(stage()?.getAttribute("data-side")).toBe("large");
-    await user.click(screen.getByRole("button", { name: "Verkleinern" }));
-    expect(stage()?.getAttribute("data-side")).toBe("open");
-    window.localStorage.removeItem("flow.editor.settingsLarge");
+    expect(body()?.getAttribute("data-palette")).toBe("open");
+    // Escape gives the focus back to the step's card.
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Aktionen für Bestätigung" })));
+  });
+
+  it("walks to the step before and after, and asks before it leaves changes", async () => {
+    const user = userEvent.setup();
+    const { onChange } = open();
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    let form = screen.getByRole("form", { name: "Einstellungen für Bestätigung" });
+    expect((within(form).getByRole("button", { name: "Nächster ›" }) as HTMLButtonElement).disabled).toBe(true);
+    // Without changes the walk goes on at once.
+    await user.click(within(form).getByRole("button", { name: "‹ Voriger" }));
+    expect(screen.getByRole("form", { name: /^Einstellungen für / }).textContent).toContain("Auslöser · ");
+    await user.click(screen.getByRole("button", { name: "Nächster ›" }));
+    form = screen.getByRole("form", { name: "Einstellungen für Bestätigung" });
+    await user.type(within(form).getByRole("textbox", { name: "Betreff" }), "Ihr Antrag");
+    // With changes: "Änderungen übernehmen?", "Zurück" first.
+    await user.click(within(form).getByRole("button", { name: "‹ Voriger" }));
+    let dialog = screen.getByRole("dialog", { name: "Änderungen übernehmen?" });
+    expect(within(dialog).getByRole("button", { name: "Zurück" })).toBe(document.activeElement);
+    await user.click(within(dialog).getByRole("button", { name: "Zurück" }));
+    expect((within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("textbox", { name: "Betreff" }) as HTMLInputElement).value).toBe("Ihr Antrag");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    dialog = screen.getByRole("dialog", { name: "Änderungen übernehmen?" });
+    await user.click(within(dialog).getByRole("button", { name: "Übernehmen" }));
+    const saved = onChange.mock.calls.at(-1)?.[0] as { spec: { steps: { input: Record<string, unknown> }[] } };
+    expect(saved.spec.steps[0]?.input.subject).toBe("Ihr Antrag");
+    expect(document.querySelector(".flow-editor-stage")?.getAttribute("data-side")).toBeNull();
+    // "Verwerfen" leaves without a change.
+    onChange.mockClear();
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    form = screen.getByRole("form", { name: "Einstellungen für Bestätigung" });
+    await user.type(within(form).getByRole("textbox", { name: "Betreff" }), " neu");
+    await user.click(within(form).getByRole("button", { name: "‹ Voriger" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).getByRole("button", { name: "Verwerfen" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("form", { name: /^Einstellungen für / }).textContent).toContain("Auslöser · ");
   });
 
   it("opens the form from the menu of a step", async () => {

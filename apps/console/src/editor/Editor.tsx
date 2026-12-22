@@ -12,9 +12,13 @@ import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
-import { Alert, Message } from "../kit";
+import { Alert, Dialog, Message } from "../kit";
 import { Confirm } from "../Confirm";
 import { arrowKeys, Canvas, type CanvasActions, type LaneChoice, type LaneEndActions, type StepLook, type TrialMark } from "./Canvas";
+import { FOCUS_ZOOM } from "./refit";
+import { STEP_W } from "./layout";
+import { flowNeighbours, walkOrder } from "./inspector/neighbours";
+import { conditionRule, failureRule, onlySteers } from "./inspector/rules";
 import { laneText } from "./lanes";
 import { subjectName } from "./branch";
 import { laneName } from "./layout";
@@ -26,7 +30,7 @@ import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, settingsKey, t
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette } from "./Palette";
-import { Problems, StepForm } from "./StepForm";
+import { Problems, StepForm, type FormHandle, type Neighbour } from "./StepForm";
 import { formOf, FormPreview } from "./FormPreview";
 import { Outline } from "./Outline";
 import { SourceView } from "./SourceView";
@@ -130,7 +134,6 @@ function callsOf(step: Readonly<Record<string, unknown>> | undefined, workflows:
 const NO_WORKFLOWS: readonly Workflow[] = [];
 
 const PALETTE_KEY = "flow.editor.palette";
-const LARGE_KEY = "flow.editor.settingsLarge";
 
 function remembered(key: string, fallback: boolean): boolean {
   try {
@@ -150,6 +153,8 @@ function remember(key: string, value: boolean): void {
 }
 
 const FOCUS_TRIES = 20;
+/** The least width of the context column that shows a card at the readable scale of the focus view. */
+const CONTEXT_MIN = Math.ceil(STEP_W * FOCUS_ZOOM) + 8;
 const NO_PROBLEMS: readonly Problem[] = [];
 
 function isTyping(target: EventTarget | null): boolean {
@@ -201,14 +206,17 @@ export function Editor({
   const [moving, setMoving] = useState<string | null>(null);
   const [noting, setNoting] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
+  // The step whose settings fill the focus view (ADR 0213), and the field to go to.
   const [configuring, setConfiguring] = useState<{ id: string; field: string | null } | null>(null);
-  // The form trigger whose preview is open beside the canvas (FLO-10-A1).
-  const [previewing, setPreviewing] = useState<string | null>(null);
+  // Asked before the focus view leaves a form with changes: where to, and what then.
+  const [leaving, setLeaving] = useState<Leave | null>(null);
+  const formHandle = useRef<FormHandle | null>(null);
+  const afterApply = useRef<Leave | null>(null);
+  // The palette over the context column while the focus view is open.
+  const [paletteOver, setPaletteOver] = useState(false);
   const [outline, setOutline] = useState(false);
   // The definition as text (JSON, which is YAML too), for those who write it.
   const [source, setSource] = useState(false);
-  // The settings of a step in a column beside the canvas, or over it at full size.
-  const [large, setLarge] = useState(() => remembered(LARGE_KEY, false));
   const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
   // The step whose result of the test run is open, and the replay's position.
   const [inspected, setInspected] = useState<string | null>(null);
@@ -294,6 +302,47 @@ export function Editor({
     setFocus(focusOn);
   };
 
+  /** Goes where a leave of the focus view leads: another step, or back to the canvas. */
+  const arrive = (target: Leave): void => {
+    setLeaving(null);
+    setPaletteOver(false);
+    if (target.to === null) {
+      const from = configuring?.id;
+      setConfiguring(null);
+      if (from !== undefined) {
+        setFocus(`actions:${from}`);
+      }
+    } else {
+      setConfiguring({ id: target.to, field: null });
+    }
+    target.then?.();
+  };
+
+  /**
+   * Leaves the open step for another one or for the canvas; with changes
+   * not applied yet the person is asked first: "Änderungen übernehmen?".
+   */
+  const leave = (target: Leave): void => {
+    if (configuring !== null && formHandle.current?.dirty() === true) {
+      setLeaving(target);
+      return;
+    }
+    arrive(target);
+  };
+
+  /** Opens a step in the focus view, asking first when the open one holds changes. */
+  const openStep = (id: string): void => {
+    if (configuring?.id === id) {
+      return;
+    }
+    if (configuring === null) {
+      setSource(false);
+      setConfiguring({ id, field: null });
+      return;
+    }
+    leave({ to: id });
+  };
+
   const travel = (back: boolean): void => {
     const before = current.current;
     const after = back ? undo(before) : redo(before);
@@ -313,6 +362,8 @@ export function Editor({
     setLaneDrag(null);
     setGuarding(null);
     setUnguarding(null);
+    setLeaving(null);
+    setPaletteOver(false);
     onChange(after.present);
     setStatus(text(lang, back ? "editor.undone" : "editor.redone"));
   };
@@ -329,7 +380,7 @@ export function Editor({
 
   const pointKey = (point: InsertPoint): string => `point:${point.list}:${point.index}`;
 
-  const insert = (point: InsertPoint, block: BlockChoice): void => {
+  const insert = (point: InsertPoint, block: BlockChoice, open = false): void => {
     const wanted = point.list === TRIGGERS ? "trigger" : "step";
     if (block.kind !== wanted || !blocks.includes(block)) {
       return;
@@ -368,10 +419,12 @@ export function Editor({
       // A new branch hands the focus to its condition in the settings.
       point.list === TRIGGERS ? "point:/spec/steps:0" : branch ? null : `actions:${id}`,
     );
-    // A new branch asks for its condition at once ("Wenn …").
+    // A new branch asks for its condition at once ("Wenn …"); a block picked
+    // in the focus view opens there.
     if (branch) {
-      setPreviewing(null);
       setConfiguring({ id, field: "case-0" });
+    } else if (open && point.list !== TRIGGERS) {
+      setConfiguring({ id, field: null });
     }
   };
 
@@ -470,7 +523,6 @@ export function Editor({
     commit(next, text(lang, outcome === "failed" ? "editor.endedFailed" : "editor.endedSucceeded", { lane: laneTitle(list) }), outcome === "failed" ? null : `actions:${added}`);
     // A failure says why: its message is asked for at once.
     if (outcome === "failed") {
-      setPreviewing(null);
       setConfiguring({ id: added, field: "message" });
     }
   };
@@ -551,9 +603,6 @@ export function Editor({
     setAsking(null);
     if (configuring?.id === id) {
       setConfiguring(null);
-    }
-    if (previewing === id) {
-      setPreviewing(null);
     }
   };
 
@@ -802,14 +851,17 @@ export function Editor({
     selected: configuring?.id ?? null,
     configure: (id) => {
       setMenu(null);
-      setPreviewing(null);
-      setConfiguring({ id, field: null });
+      openStep(id);
     },
     hasForm: (id) => formOf(definition, id) !== null,
+    // The preview of a form is a part of its focus view; a second press closes it again.
     preview: (id) => {
       setMenu(null);
-      setConfiguring(null);
-      setPreviewing(previewing === id ? null : id);
+      if (configuring?.id === id) {
+        leave({ to: null });
+      } else {
+        openStep(id);
+      }
     },
     problems: (id) => problems.filter((p) => p.step === id && p.warning !== true).length,
     hints: (id) => problems.filter((p) => p.step === id && p.warning === true).length,
@@ -867,8 +919,7 @@ export function Editor({
         setReplay(null);
       } else if (!readOnly) {
         setMenu(null);
-        setPreviewing(null);
-        setConfiguring({ id, field: null });
+        openStep(id);
       }
     },
     remove: (id) => {
@@ -892,7 +943,11 @@ export function Editor({
       return;
     }
     if (event.key === "Escape") {
-      if (laneMenu !== null) {
+      if (leaving !== null) {
+        setLeaving(null);
+      } else if (paletteOver) {
+        setPaletteOver(false);
+      } else if (laneMenu !== null) {
         setLaneMenu(null);
         setFocus(`lane-end:${laneMenu}`);
       } else if (asking !== null) {
@@ -910,12 +965,12 @@ export function Editor({
       } else if (moving !== null) {
         setMoving(null);
         setFocus(`actions:${moving}`);
-      } else if (configuring !== null) {
-        setConfiguring(null);
-        setFocus(`actions:${configuring.id}`);
       } else if (noting !== null) {
         setNoting(null);
         setFocus(`actions:${noting}`);
+      } else if (configuring !== null) {
+        // The focus view closes; the focus goes back to the step's card.
+        leave({ to: null });
       }
       return;
     }
@@ -929,6 +984,76 @@ export function Editor({
     document.addEventListener("keydown", listener);
     return () => document.removeEventListener("keydown", listener);
   }, []);
+
+  /**
+   * A block picked in the palette: a step goes to the end of the main list,
+   * in the focus view right after the open step, which then opens the new
+   * one; a trigger replaces the one trigger.
+   */
+  const pickNow = (block: BlockChoice, after: string | null): void => {
+    const present = triggersOf(definition);
+    if (block.kind === "trigger" && present.length > 1) {
+      // Which one is meant only its card can tell: its menu or a drop on it.
+      setStatus(text(lang, "editor.triggerWhich", { step: block.name }));
+      return;
+    }
+    if (block.kind === "trigger" && present[0] !== undefined) {
+      askTrigger({ id: String(present[0].id ?? ""), block });
+      return;
+    }
+    const points = insertPoints(definition);
+    const own = after === null ? null : findStep(definition, after);
+    const point =
+      block.kind === "trigger"
+        ? points.find((p) => p.list === TRIGGERS)
+        : after !== null && own !== null
+          ? points.find((p) => p.list === own.list && p.index === own.index + 1)
+          : after !== null && present.some((t) => t.id === after)
+            ? points.find((p) => p.list === MAIN && p.index === 0)
+            : points.filter((p) => p.list === MAIN).at(-1);
+    if (point === undefined) {
+      setStatus(text(lang, "editor.insertFailed", { step: block.name }));
+    } else {
+      insert(point, block, after !== null);
+    }
+  };
+  // A pick that waited for the open step to be left runs on the definition after it.
+  const [pending, setPending] = useState<{ readonly block: BlockChoice; readonly after: string } | null>(null);
+  useEffect(() => {
+    if (pending !== null) {
+      setPending(null);
+      pickNow(pending.block, pending.after);
+    }
+    // pickNow reads the definition of this render, which is the one after the leave.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending]);
+  const pickBlock = (block: BlockChoice): void => {
+    if (configuring !== null && !readOnly && trial === null) {
+      const after = configuring.id;
+      leave({ to: null, then: () => setPending({ block, after }) });
+      return;
+    }
+    pickNow(block, null);
+  };
+
+  // The width of the canvas's box: in the focus view a column too narrow for
+  // cards at a readable scale shows the steps as a list instead.
+  const view = useRef<HTMLDivElement>(null);
+  const [viewWidth, setViewWidth] = useState(0);
+  useEffect(() => {
+    const element = view.current;
+    if (element === null || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new ResizeObserver(([entry]) => setViewWidth(Math.round(entry?.contentRect.width ?? 0)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [wide]);
+  const narrowContext = viewWidth > 0 && viewWidth < CONTEXT_MIN;
+  const aroundOf = (id: string): string[] => {
+    const around = flowNeighbours(definition, id);
+    return [around.before, around.after].filter((x): x is string => x !== null);
+  };
 
   const meta = (definition.metadata ?? {}) as Record<string, unknown>;
   const title = typeof meta.title === "string" && meta.title.trim() !== "" ? meta.title : String(meta.name ?? "");
@@ -1022,8 +1147,16 @@ export function Editor({
             title={text(lang, "editor.source")}
             aria-pressed={source}
             onClick={() => {
-              setSource(!source);
-              setOutline(false);
+              // The source shows the whole definition: an open step is left first.
+              const show = () => {
+                setSource(!source);
+                setOutline(false);
+              };
+              if (configuring !== null) {
+                leave({ to: null, then: show });
+              } else {
+                show();
+              }
             }}
           >
             <Icon name="code" />
@@ -1061,54 +1194,65 @@ export function Editor({
     );
   }
 
-  const side =
-    configuring !== null && !readOnly ? (
-      <div className="flow-editor-side">
-        <SideHead
-          lang={lang}
-          name={label(configuring.id)}
-          look={actions.look?.(configuring.id)}
-          large={large}
-          onLarge={(next) => {
-            setLarge(next);
-            remember(LARGE_KEY, next);
-          }}
-        />
-        <Configure
-          key={`${configuring.id}:${configuring.field ?? ""}:${history.past.length}`}
-          lang={lang}
-          definition={definition}
-          blocks={blocks}
-          connections={connections}
-          problems={problems}
-          workflows={workflows.filter((w) => w.workflow !== meta.name)}
-          target={configuring}
-          label={label(configuring.id)}
-          evaluate={evaluate}
-          input={trial?.input ?? null}
-          onApply={(next) => {
-            const id = configuring.id;
+  // The focus view (ADR 0213): the settings of one step take most of the
+  // window; the canvas narrows to a column of context beside them and the
+  // palette folds to its rail, without changing the folding the person chose.
+  const focusing = configuring !== null && !readOnly;
+  const order = walkOrder(definition);
+  const near = (id: string | null): Neighbour | null => (id === null || id === "" ? null : { id, label: label(id) });
+  const side = focusing ? (
+    <div className="flow-editor-side">
+      <Configure
+        // A change of the step itself (an undo) starts the form afresh; a note does not.
+        key={`${configuring.id}:${configuring.field ?? ""}:${JSON.stringify(findStep(definition, configuring.id)?.step ?? triggersOf(definition).find((t) => t.id === configuring.id) ?? null)}`}
+        lang={lang}
+        definition={definition}
+        blocks={blocks}
+        connections={connections}
+        problems={problems}
+        workflows={workflows.filter((w) => w.workflow !== meta.name)}
+        target={configuring}
+        label={label(configuring.id)}
+        look={actions.look?.(configuring.id)}
+        neighbours={(() => {
+          const around = flowNeighbours(definition, configuring.id);
+          return { before: near(around.before), after: near(around.after) };
+        })()}
+        nav={(() => {
+          const at = order.indexOf(configuring.id);
+          return { prev: near(at > 0 ? (order[at - 1] ?? null) : null), next: near(at >= 0 ? (order[at + 1] ?? null) : null) };
+        })()}
+        subjectLabel={subjectLabel}
+        caseName={(() => {
+          const list = findStep(definition, configuring.id)?.list ?? "";
+          return ifElseLane(definition, list) !== null || /\/(cases\/\d+\/steps|default)$/.test(list) ? laneTitle(list) || undefined : undefined;
+        })()}
+        handle={formHandle}
+        evaluate={evaluate}
+        input={trial?.input ?? null}
+        onGo={(id) => leave({ to: id })}
+        onNote={() => setNoting(configuring.id)}
+        onApply={(next) => {
+          const id = configuring.id;
+          const then = afterApply.current;
+          afterApply.current = null;
+          commit(next, text(lang, "editor.settingsSaved", { step: label(id) }), then === null ? `actions:${id}` : null);
+          if (then === null) {
             setConfiguring(null);
-            commit(next, text(lang, "editor.settingsSaved", { step: label(id) }), `actions:${id}`);
             if (next === definition) {
               setFocus(`actions:${id}`);
             }
-          }}
-          onCancel={() => {
-            setFocus(`actions:${configuring.id}`);
-            setConfiguring(null);
-          }}
-        />
-        <Preview lang={lang} definition={definition} id={configuring.id} />
-      </div>
-    ) : previewing !== null ? (
-      <div className="flow-editor-side">
-        <Preview lang={lang} definition={definition} id={previewing} />
-        <button type="button" className={classes.btn} onClick={() => setPreviewing(null)}>
-          {text(lang, "editor.close")}
-        </button>
-      </div>
-    ) : null;
+          } else {
+            arrive(then);
+          }
+        }}
+        onCancel={() => {
+          setFocus(`actions:${configuring.id}`);
+          setConfiguring(null);
+        }}
+      />
+    </div>
+  ) : null;
 
   return (
     <div className="flow-editor" ref={root} data-trial={trial === null ? undefined : ""}>
@@ -1119,38 +1263,11 @@ export function Editor({
       )}
       {toolbar}
       <p role="status" className={classes.srOnly}>{status}</p>
-      <div className="flow-editor-body" data-palette={!readOnly && paletteOpen ? "open" : "closed"}>
+      <div className="flow-editor-body" data-palette={!readOnly && paletteOpen && !focusing ? "open" : "closed"} data-focus={focusing ? "" : undefined}>
         {!readOnly &&
           trial === null &&
-          (paletteOpen ? (
-            <Palette
-              lang={lang}
-              blocks={blocks}
-              hidden={hidden}
-              onHide={() => togglePalette(false)}
-              onPick={(block) => {
-                const present = triggersOf(definition);
-                if (block.kind === "trigger" && present.length > 1) {
-                  // Which one is meant only its card can tell: its menu or a drop on it.
-                  setStatus(text(lang, "editor.triggerWhich", { step: block.name }));
-                  return;
-                }
-                if (block.kind === "trigger" && present[0] !== undefined) {
-                  askTrigger({ id: String(present[0].id ?? ""), block });
-                  return;
-                }
-                const points = insertPoints(definition);
-                const point =
-                  block.kind === "trigger"
-                    ? points.find((p) => p.list === TRIGGERS)
-                    : points.filter((p) => p.list === MAIN).at(-1);
-                if (point === undefined) {
-                  setStatus(text(lang, "editor.insertFailed", { step: block.name }));
-                } else {
-                  insert(point, block);
-                }
-              }}
-            />
+          (paletteOpen && !focusing ? (
+            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={() => togglePalette(false)} onPick={pickBlock} />
           ) : (
             <div className="flow-editor-rail">
               <button
@@ -1159,14 +1276,22 @@ export function Editor({
                 data-pk-variant="primary"
                 aria-label={text(lang, "editor.paletteShow")}
                 title={text(lang, "editor.paletteShow")}
-                onClick={() => togglePalette(true)}
+                aria-expanded={focusing ? paletteOver : undefined}
+                // In the focus view the palette lies over the context column
+                // for a while; the folding the person chose stays as it is.
+                onClick={() => (focusing ? setPaletteOver(!paletteOver) : togglePalette(true))}
               >
                 <Icon name="plus" />
               </button>
             </div>
           ))}
-        <div className="flow-editor-stage" data-side={side === null ? undefined : configuring !== null && large ? "large" : "open"}>
-          <div className="flow-editor-view">
+        {focusing && paletteOver && (
+          <div className="flow-editor-palette-over">
+            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={() => setPaletteOver(false)} onPick={pickBlock} />
+          </div>
+        )}
+        <div className="flow-editor-stage" data-side={side === null ? undefined : "focus"}>
+          <div className="flow-editor-view" ref={view}>
           {source ? (
             <SourceView
               lang={lang}
@@ -1174,10 +1299,11 @@ export function Editor({
               name={nameOf(definition)}
               onApply={readOnly || trial !== null ? undefined : (next) => commit(withElse(next), text(lang, "source.applied"), null)}
             />
-          ) : outline ? (
+          ) : outline || (focusing && narrowContext) ? (
+            // A context column too narrow for readable cards shows the steps as a list.
             <Outline definition={definition} actions={actions} />
           ) : (
-            <Canvas definition={definition} actions={actions} />
+            <Canvas definition={definition} actions={actions} focus={focusing ? { id: configuring.id, around: aroundOf(configuring.id) } : null} />
           )}
           {chooser !== null && (
             <Chooser
@@ -1244,6 +1370,22 @@ export function Editor({
               <p>{text(lang, "editor.undoPossible")}</p>
             </Confirm>
           )}
+          {leaving !== null && configuring !== null && (
+            <LeaveDialog
+              lang={lang}
+              step={label(configuring.id)}
+              onApply={() => {
+                // The form applies its changes and the editor then goes on; a form that refuses stays.
+                afterApply.current = leaving;
+                setLeaving(null);
+                if (formHandle.current?.apply() !== true) {
+                  afterApply.current = null;
+                }
+              }}
+              onDiscard={() => arrive(leaving)}
+              onBack={() => setLeaving(null)}
+            />
+          )}
           {noting !== null && (
             <NoteForm
               lang={lang}
@@ -1309,38 +1451,6 @@ export function Editor({
           }}
         />
       )}
-    </div>
-  );
-}
-
-/** The head of the settings panel: the step's symbol, its name and its block. */
-function SideHead({
-  lang,
-  name,
-  look,
-  large,
-  onLarge,
-}: {
-  readonly lang: Language;
-  readonly name: string;
-  readonly look: StepLook | undefined;
-  readonly large: boolean;
-  readonly onLarge: (large: boolean) => void;
-}): ReactElement {
-  return (
-    <div className="flow-editor-side-head" data-group={look?.group}>
-      {look !== undefined && (
-        <span className="flow-editor-step-symbol">
-          <Icon name={look.symbol} />
-        </span>
-      )}
-      <div>
-        <p className="flow-editor-side-kind">{look?.block !== undefined && look.block !== "" ? look.block : text(lang, "editor.configure")}</p>
-        <p className="flow-editor-side-name">{name}</p>
-      </div>
-      <button type="button" className={`${classes.btn} flow-editor-side-size`} data-pk-variant="ghost" onClick={() => onLarge(!large)}>
-        {text(lang, large ? "editor.settingsSmall" : "editor.settingsLarge")}
-      </button>
     </div>
   );
 }
@@ -1431,6 +1541,12 @@ function Preview(props: { readonly lang: Language; readonly definition: Definiti
   return form === null ? null : <FormPreview key={`${props.id}:${JSON.stringify(form.schema)}`} lang={props.lang} form={form} />;
 }
 
+/** Where the focus view goes when the open step is left: another step, or the canvas; then what follows. */
+interface Leave {
+  readonly to: string | null;
+  readonly then?: () => void;
+}
+
 function Configure(props: {
   readonly lang: Language;
   readonly definition: Definition;
@@ -1443,6 +1559,14 @@ function Configure(props: {
   readonly evaluate?: Evaluate | undefined;
   /** The input of the last trial run, the trigger data of the preview. */
   readonly input?: Readonly<Record<string, unknown>> | null;
+  readonly look?: StepLook | undefined;
+  readonly neighbours: { readonly before: Neighbour | null; readonly after: Neighbour | null };
+  readonly nav: { readonly prev: Neighbour | null; readonly next: Neighbour | null };
+  readonly subjectLabel: (subject: string) => string;
+  readonly caseName?: string | undefined;
+  readonly handle: { current: FormHandle | null };
+  readonly onGo: (id: string) => void;
+  readonly onNote: () => void;
   readonly onApply: (next: Definition) => void;
   readonly onCancel: () => void;
 }): ReactElement | null {
@@ -1481,8 +1605,34 @@ function Configure(props: {
   const stored = typeof step.connection === "string" ? step.connection : "";
   const connects = !isTrigger || (block !== undefined && PROVIDER_TYPE_PATTERN.test(block.type) && !timed);
   const choice = !connects || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
+  const located = findStep(props.definition, id);
+  const condition = conditionRule({ type: String(step.type ?? ""), stored: step.when !== undefined, trigger: isTrigger, list: located?.list ?? TRIGGERS });
+  const failure = failureRule({ type: String(step.type ?? ""), trigger: isTrigger, effect: block?.effect, repeatability: block?.repeatability });
+  const look = props.look;
+  // Who may start a trigger a person starts names the fields the start asks for (spec E Q1).
+  const asksStart = isTrigger && typeof step.type === "string" && /^(manual|api|mcp)@\d+$/.test(step.type);
   return (
     <StepForm
+      handle={props.handle}
+      head={{
+        symbol: look?.symbol ?? symbolOf(block),
+        group: look?.group ?? groupOf(block),
+        block: block?.name ?? (look?.block !== undefined && look.block !== "" ? look.block : String(step.type ?? "")),
+        description: block?.description,
+        neighbours: props.neighbours,
+      }}
+      nav={props.nav}
+      onGo={props.onGo}
+      onNote={props.onNote}
+      condition={condition}
+      caseName={condition.inCase === true ? props.caseName : undefined}
+      failure={failure}
+      guarded={look?.guarded === true && step.on_error !== "continue"}
+      example={block?.example}
+      steers={typeof step.type === "string" && onlySteers(step.type)}
+      subjectLabel={props.subjectLabel}
+      preview={<Preview lang={props.lang} definition={props.definition} id={id} />}
+      startFields={asksStart ? { schema: step.input_schema } : undefined}
       connection={choice}
       lang={props.lang}
       step={props.label}
@@ -1504,6 +1654,7 @@ function Configure(props: {
         const cases = extras?.branch;
         const expert = extras?.expert;
         const start = extras?.start;
+        const starting = extras?.startFields;
         const base = extras?.testData === undefined ? props.definition : withTestData(props.definition, id, extras.testData.value);
         const named = updateStep(base, id, (s) => {
           if (title === "") {
@@ -1523,6 +1674,13 @@ function Configure(props: {
               delete s[name];
             }
             Object.assign(s, structuredClone(expert));
+          }
+          if (starting !== undefined) {
+            if (starting.schema === undefined) {
+              delete s.input_schema;
+            } else {
+              s.input_schema = structuredClone(starting.schema);
+            }
           }
           if (start !== undefined) {
             if (start.when === undefined) {
@@ -1582,6 +1740,38 @@ function Chooser(props: {
         {text(props.lang, "editor.close")}
       </button>
     </div>
+  );
+}
+
+// "Änderungen übernehmen?" (ADR 0213): the focus view is left with changes
+// not applied yet. Nothing is lost without the person's choice; "Zurück"
+// has the default focus and Escape means it too.
+function LeaveDialog(props: {
+  readonly lang: Language;
+  readonly step: string;
+  readonly onApply: () => void;
+  readonly onDiscard: () => void;
+  readonly onBack: () => void;
+}): ReactElement {
+  const back = useRef<HTMLButtonElement>(null);
+  const heading = useId();
+  useEffect(() => back.current?.focus(), []);
+  return (
+    <Dialog labelledBy={heading} onCancel={props.onBack} testId="leave-backdrop">
+      <h2 id={heading}>{text(props.lang, "inspector.leaveTitle")}</h2>
+      <p>{text(props.lang, "inspector.leaveText", { step: props.step })}</p>
+      <div className={classes.dialogActions}>
+        <button ref={back} type="button" className={classes.btn} data-pk-variant="secondary" onClick={props.onBack}>
+          {text(props.lang, "inspector.leaveBack")}
+        </button>
+        <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={props.onDiscard}>
+          {text(props.lang, "inspector.leaveDiscard")}
+        </button>
+        <button type="button" className={classes.btn} data-pk-variant="primary" onClick={props.onApply}>
+          {text(props.lang, "inspector.leaveApply")}
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

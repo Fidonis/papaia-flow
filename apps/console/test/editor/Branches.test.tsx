@@ -198,7 +198,8 @@ describe("if/else on the canvas", () => {
     open(early);
     const finding = screen.getByText(/^Der Auslöser „Neue Datei“ verwendet „PDF-Text lesen“, der erst später läuft\./);
     await user.click(within(finding.closest("li") as HTMLElement).getByRole("button", { name: "Zum Feld" }));
-    expect((document.activeElement as HTMLElement | null)?.id ?? "").toMatch(/-start-mode$/);
+    // The value the condition reads, not the choice of its mode (backlog #11).
+    expect((document.activeElement as HTMLElement | null)?.id ?? "").toMatch(/-start-subject$/);
   });
 
   it("names an end with a condition and draws the way on after it", () => {
@@ -341,7 +342,7 @@ describe("an error path around a step", () => {
     // the lane of the guarded step says it.
     expect(screen.queryByRole("button", { name: "Aktionen für Weitermachen" })).toBeNull();
     expect(screen.queryByText(/fehlt „Werte“/)).toBeNull();
-    expect(screen.getByText("Bei Fehler weiter")).toBeTruthy();
+    expect(screen.getAllByText("Bei Fehler: weiter")[0]).toBeTruthy();
     // A lane name cut off on the canvas keeps its full text, read out and as its tooltip.
     for (const lane of document.querySelectorAll<HTMLElement>(".flow-editor-lane-name")) {
       expect(lane.textContent).not.toMatch(/…$/);

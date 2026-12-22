@@ -895,83 +895,58 @@
   font-weight: 600;
 }
 
-/* The settings of a step take a column at the right of the canvas; the
-   canvas narrows beside them, so palette, canvas and settings can be used at
-   once (FLO-13-A3). */
-.flow-editor-stage[data-side] > .flow-editor-view,
-.flow-editor-stage[data-side] > .flow-editor-problems-dock {
-  margin-right: var(--flow-side-width);
+/* The focus view (ADR 0213): the settings of the open step take most of the
+   window; the canvas narrows to a column of context at the left of them,
+   with the problems below it, and the palette folds to its rail. */
+.flow-editor-stage[data-side="focus"] {
+  --flow-context-width: clamp(17rem, 22vw, 20rem);
+  display: grid;
+  grid-template-columns: var(--flow-context-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
-.flow-editor-stage {
-  --flow-side-width: min(28rem, 45%);
+.flow-editor-stage[data-side="focus"] > .flow-editor-view {
+  grid-column: 1;
+  grid-row: 1;
+  border-right: 1px solid var(--pk-color-border);
+}
+
+.flow-editor-stage[data-side="focus"] > .flow-editor-problems-dock {
+  grid-column: 1;
+  grid-row: 2;
+  max-height: 40vh;
+  border-right: 1px solid var(--pk-color-border);
+}
+
+.flow-editor-stage[data-side="focus"] > :not(.flow-editor-view, .flow-editor-problems-dock, .flow-editor-side) {
+  grid-column: 1;
 }
 
 .flow-editor-side {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 25;
-  display: grid;
-  align-content: start;
-  gap: var(--pk-space-3);
-  box-sizing: border-box;
-  grid-template-columns: minmax(0, 1fr);
-  width: var(--flow-side-width);
+  grid-column: 2;
+  grid-row: 1 / -1;
+  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--pk-space-4);
-  border-left: 1px solid var(--pk-color-border);
+  container-type: inline-size;
   background: var(--pk-color-surface-raised);
 }
 
-.flow-editor-side-head {
+/* The palette lies over the context column for a while (the rail's "+"). */
+.flow-editor-palette-over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3.75rem;
+  z-index: 30;
   display: flex;
-  gap: var(--pk-space-3);
-  align-items: center;
-  padding-bottom: var(--pk-space-3);
-  border-bottom: 1px solid var(--pk-color-border);
+  width: 19rem;
+  max-width: calc(100% - 3.75rem);
+  box-shadow: var(--pk-shadow-md);
 }
 
-/* Enlarged, the settings cover the canvas, which keeps its size below them
-   and so does not move when they shrink again. The fields stay at a length
-   that reads well. */
-.flow-editor-stage[data-side="large"] > .flow-editor-side {
-  width: 100%;
-  grid-template-columns: minmax(0, 60rem);
-  justify-content: center;
-}
-
-/* Over the whole width of the editor, palette included. */
-.flow-editor-stage[data-side="large"] {
-  position: static;
-}
-
-.flow-editor-stage[data-side="large"] > .flow-editor-side :is(input, select, textarea) {
-  max-width: none;
-}
-
-.flow-editor-stage[data-side="large"] .flow-editor-long {
-  min-height: 16rem;
-}
-
-.flow-editor-side-size {
-  margin-left: auto;
-}
-
-.flow-editor-side-kind,
-.flow-editor-side-name {
-  margin: 0;
-}
-
-.flow-editor-side-kind {
-  color: var(--pk-color-text-muted);
-  font-size: var(--pk-text-xs);
-}
-
-.flow-editor-side-name {
-  font-size: var(--pk-text-lg);
-  font-weight: 700;
+.flow-editor-palette-over > .flow-editor-palette {
+  flex: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {

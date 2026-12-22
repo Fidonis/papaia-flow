@@ -94,11 +94,14 @@ describe("check of the trigger (ADR 0211)", () => {
   };
   const reading = { to: "${trigger.data.mail}", subject: "Antrag ${trigger.data['number']}" };
   // A field no trigger of the workflow ever brought: "den der Auslöser nicht liefert".
+  const LABELS: Record<string, string> = { to: "Empfänger", subject: "Betreff", when: "Bedingung" };
+  // A value without a name of its trigger is named by the field that reads it, never by its key alone.
   const missing = (field: string, value: string, read: string, warning = true) => ({
     code: "FLOW-TRIGGER-FIELD-UNKNOWN",
     step: "mail-send",
     field,
     values: { step: "Bestätigung", value, read },
+    ...(value === `${read} aus dem Auslöser` ? { what: `Der Schritt „Bestätigung“ liest im Feld „${LABELS[field] ?? field}“ einen Wert, den der Auslöser nicht liefert.` } : {}),
     ...(warning ? { warning: true } : {}),
   });
 

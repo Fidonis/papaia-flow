@@ -74,11 +74,10 @@ describe("fields the form used to leave out", () => {
       expect(fields.find((f) => f.name === name), `${type} ${name}`).toMatchObject({ kind, level: "more" });
       render(<StepForm lang="de" step={type} title="" fields={fields} values={{}} problems={[]} focus={null} onApply={vi.fn()} onCancel={vi.fn()} />);
       const box = form(type);
-      const control = box.querySelector(`[id$="-f-${name}"]`);
-      const more = control?.closest("details");
-      expect(more, `${type} ${name}`).not.toBeNull();
-      expect(more?.open).toBe(true);
-      expect(within(more as HTMLElement).getByText("Weitere Einstellungen")).toBeTruthy();
+      const control = box.querySelector<HTMLElement>(`[id$="-f-${name}"]`);
+      // Optional and without a value of the block's own: shown with the inputs, never folded away.
+      expect(control, `${type} ${name}`).not.toBeNull();
+      expect(control?.closest("[hidden]") ?? null, `${type} ${name}`).toBeNull();
       cleanup();
     }
   });

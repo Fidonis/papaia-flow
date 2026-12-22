@@ -1,13 +1,15 @@
-// The settings of one step as a form (pattern 2) generated from the block's
-// schema, with the check's messages at their fields; and the problem list
-// below the canvas (pattern 8, parts 1 and 2). Required fields, fields marked
-// main and fields with a value stand first, the others under "Weitere
-// Einstellungen", open from the start. Values of the trigger and of earlier
-// steps come in with the value picker, show where they come from and their
-// example in a preview (FLO-05-A5); the outputs of the step are listed with
-// the later steps that read them. A timed trigger has the schedule form
-// (FLO-05-A6). Findings of the editor's own check have no correlation id: no
-// request was made.
+// The settings of one step as the focus view (ADR 0213; pattern 2), generated
+// from the block's schema, with the check's messages at their fields; and the
+// problem list beside the canvas (pattern 8, parts 1 and 2). The name is
+// edited in the head; the inputs come first (required fields, fields marked
+// main and fields with a value, then the other optional ones; those the block
+// fills itself behind "n weitere Angaben, wie vorgegeben"), then the
+// condition where it means something, "Wenn etwas schiefgeht", what the step
+// passes on and an example. Values of the trigger and of earlier steps come
+// in with the value picker, show where they come from and their example in a
+// preview (FLO-05-A5). A timed trigger has the schedule form (FLO-05-A6), a
+// trigger a person starts its start fields. Findings of the editor's own
+// check have no correlation id: no request was made.
 
 import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
@@ -18,8 +20,16 @@ import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, t
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { Icon } from "./Icon";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
-import { ConditionFields, ExpertFields, expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
+import { expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
+import type { SubjectLabel } from "./lanes";
+import { StartFields } from "./StartFields";
+import { ConditionRow } from "./inspector/ConditionRow";
+import { ExampleSection, type BlockExample } from "./inspector/ExampleSection";
+import { FailureSection } from "./inspector/FailureSection";
+import { OutputsSection } from "./inspector/OutputsSection";
+import type { ConditionRule, FailureRule } from "./inspector/rules";
+import "./inspector/focus.css";
 
 /** From this length on a text field has several lines. */
 const LONG_TEXT = 4000;
@@ -73,6 +83,42 @@ export interface StepFormProps {
   readonly testData?: { readonly value: unknown } | undefined;
   readonly onApply: (title: string, values: Readonly<Record<string, Value>>, connection: string, extras?: StepExtras) => void;
   readonly onCancel: () => void;
+  /** Filled by the form: the editor asks it for changes before it moves on. */
+  readonly handle?: { current: FormHandle | null } | undefined;
+  /** The head of the focus view: symbol, block, its sentence and the steps before and after. */
+  readonly head?:
+    | {
+        readonly symbol: string;
+        readonly group?: string | undefined;
+        readonly block: string;
+        readonly description?: string | undefined;
+        readonly neighbours?: { readonly before: Neighbour | null; readonly after: Neighbour | null } | undefined;
+      }
+    | undefined;
+  /** "‹ voriger / nächster ›": the steps the foot walks to. */
+  readonly nav?: { readonly prev: Neighbour | null; readonly next: Neighbour | null } | undefined;
+  /** Moves the focus view to another step; the editor asks first when the form holds changes. */
+  readonly onGo?: ((id: string) => void) | undefined;
+  /** Opens the note of the step. */
+  readonly onNote?: (() => void) | undefined;
+  /** When the condition is offered (rules.ts); collapsed without it. */
+  readonly condition?: ConditionRule | undefined;
+  /** The case the step lies in, for the note that it runs only there. */
+  readonly caseName?: string | undefined;
+  /** What the section "Wenn etwas schiefgeht" offers (rules.ts); all without it. */
+  readonly failure?: FailureRule | undefined;
+  /** The step is guarded by an error path. */
+  readonly guarded?: boolean | undefined;
+  /** The block's example from the catalogue. */
+  readonly example?: BlockExample | undefined;
+  /** The block only steers the run. */
+  readonly steers?: boolean | undefined;
+  /** Shown at the end of the inputs, e.g. how the form of a form trigger looks. */
+  readonly preview?: ReactNode;
+  /** The name of a value a condition reads, as the canvas says it. */
+  readonly subjectLabel?: SubjectLabel | undefined;
+  /** A trigger a person starts: its start fields, built here (`input_schema`). */
+  readonly startFields?: { readonly schema: unknown } | undefined;
 }
 
 /** What the form sets besides the block's own fields. */
@@ -83,6 +129,8 @@ export interface StepExtras {
   readonly start?: { readonly when: string | undefined };
   /** The kept test data of the step; value undefined removes it. */
   readonly testData?: { readonly value: unknown };
+  /** The start fields of a trigger; schema undefined removes them. */
+  readonly startFields?: { readonly schema: Readonly<Record<string, unknown>> | undefined };
 }
 
 type Draft = Record<string, string | boolean>;
@@ -529,6 +577,19 @@ function Picker(props: {
   );
 }
 
+/** What the editor asks of an open focus view: whether it holds changes, and to apply them. */
+export interface FormHandle {
+  readonly dirty: () => boolean;
+  /** Applies the changes like "Übernehmen"; false when the form refused them (its problems show). */
+  readonly apply: () => boolean;
+}
+
+/** A step next to this one in the focus view, for the line of origin and "‹ ›". */
+export interface Neighbour {
+  readonly id: string;
+  readonly label: string;
+}
+
 export function StepForm(props: StepFormProps): ReactElement {
   const { lang } = props;
   const sources = props.sources ?? [];
@@ -550,6 +611,7 @@ export function StepForm(props: StepFormProps): ReactElement {
     props.schedule ? (fromConfig(props.values) ?? (props.values.cron === undefined ? { repeat: "weekdays", time: "08:00", timezone: defaultZone() } : null)) : null,
   );
   const [connection, setConnection] = useState(props.connection?.value ?? "");
+  const [startFields, setStartFields] = useState<{ readonly schema: Readonly<Record<string, unknown>> | undefined; readonly valid: boolean } | null>(null);
   // The apps of the block "Studio-App", asked once when the form has the field.
   const [apps, setApps] = useState<StudioApps | null>(null);
   const asksApps = fields.some((f) => f.kind === "studio_app");
@@ -572,6 +634,11 @@ export function StepForm(props: StepFormProps): ReactElement {
   // number field, a list or object) are shown read-only and left as they are.
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
   const box = useRef<HTMLFormElement>(null);
+  // Optional fields the block fills itself when they stay empty wait behind
+  // "n weitere Angaben, wie vorgegeben"; a field with a value never does.
+  const isPreset = (f: Field): boolean => !f.required && f.level !== "main" && f.preset === true && isEmpty(props.values[f.name]);
+  const presetNames = new Set(fields.filter(isPreset).map((f) => f.name));
+  const [presetsOpen, setPresetsOpen] = useState(() => props.focus !== null && presetNames.has(props.focus));
   useEffect(() => {
     // A finding in the step's name, its condition or a branch's cases has no
     // field of the block; a case is named "case-<n>" and its condition gets the focus.
@@ -580,12 +647,13 @@ export function StepForm(props: StepFormProps): ReactElement {
       props.focus === null || props.focus === "title"
         ? [`${id}-title`]
         : props.focus === "when"
-          ? [`${id}-x-when-mode`, `${id}-start-mode`]
+          ? // The field the condition lacks: its value in the form, else its text, else its mode.
+            [`${id}-x-when-subject`, `${id}-x-when-raw`, `${id}-start-subject`, `${id}-start-raw`, `${id}-x-when-mode`, `${id}-start-mode`, `${id}-x-when-open`, `${id}-start-open`]
           : props.focus === "cases"
             ? [`${id}-cases-error`]
             : kase !== null
               ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
-              : [`${id}-f-${props.focus}`];
+              : [`${id}-f-${props.focus}`, `${id}-x-${props.focus}`];
     for (const name of names) {
       const target = box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`);
       if (target) {
@@ -622,13 +690,28 @@ export function StepForm(props: StepFormProps): ReactElement {
   // only be removed: the release check refuses it there (FLOW-REL-STUDIO-NOT-CONFIGURED).
   const removable = (field: Field) => apps?.state === "locked" && studioApp(props.values[field.name]) !== null;
 
-  const apply = (event: FormEvent) => {
-    event.preventDefault();
+  // Every change the form holds; "Änderungen übernehmen?" asks when it differs from the start.
+  const snapshot = JSON.stringify([title, values, branch, expert, start, testData, schedule, connection, startFields?.schema]);
+  const opened = useRef(snapshot);
+
+  const run = (): boolean => {
     setChecked(true);
     const cases = branch === undefined ? undefined : branchValue(branch);
     const expertWrong = expert !== undefined && Object.keys(expertProblems(expert)).length > 0;
-    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong || testDataWrong || startWrong !== null) {
-      return;
+    if (
+      fields.some((f) => local(f) !== null) ||
+      scheduleError() !== null ||
+      cases === null ||
+      expertWrong ||
+      testDataWrong ||
+      startWrong !== null ||
+      startFields?.valid === false
+    ) {
+      // A problem in a closed part opens it, so its message is seen.
+      if (fields.some((f) => presetNames.has(f.name) && local(f) !== null)) {
+        setPresetsOpen(true);
+      }
+      return false;
     }
     const out: Record<string, Value> = {};
     for (const field of fields) {
@@ -645,7 +728,7 @@ export function StepForm(props: StepFormProps): ReactElement {
       Object.assign(out, toConfig(schedule));
     }
     const keptData = props.testData === undefined ? undefined : { value: testData.trim() === "" ? undefined : parseJson(testData) };
-    if (cases === undefined && expert === undefined && keptData === undefined && start === undefined) {
+    if (cases === undefined && expert === undefined && keptData === undefined && start === undefined && startFields === null) {
       props.onApply(title.trim(), out, connection);
     } else {
       props.onApply(title.trim(), out, connection, {
@@ -653,9 +736,25 @@ export function StepForm(props: StepFormProps): ReactElement {
         ...(expert === undefined ? {} : { expert: expertValue(expert) }),
         ...(start === undefined ? {} : { start: { when: whenValue(start) } }),
         ...(keptData === undefined ? {} : { testData: keptData }),
+        ...(startFields === null ? {} : { startFields: { schema: startFields.schema } }),
       });
     }
+    return true;
   };
+  const apply = (event: FormEvent) => {
+    event.preventDefault();
+    run();
+  };
+  const handle = props.handle;
+  useEffect(() => {
+    if (handle === undefined) {
+      return undefined;
+    }
+    handle.current = { dirty: () => snapshot !== opened.current, apply: run };
+    return () => {
+      handle.current = null;
+    };
+  });
 
   // Where the values a field takes come from, in plain words.
   const originsOf = (typed: string): string[] => {
@@ -903,133 +1002,236 @@ export function StepForm(props: StepFormProps): ReactElement {
     );
   };
 
-  // A field with a value stays in the first part, wherever the block puts it.
-  const isMain = (f: Field): boolean => f.required || f.level === "main" || !isEmpty(props.values[f.name]);
-  const main = fields.filter(isMain);
-  const more = fields.filter((f) => !isMain(f));
+  // Required fields, fields the block marks main and fields with a value
+  // stand first; the other optional fields follow; those the block fills
+  // itself wait behind "n weitere Angaben, wie vorgegeben" (ADR 0213).
+  const first = (f: Field): boolean => f.required || f.level === "main" || !isEmpty(props.values[f.name]);
+  const visible = fields.filter((f) => !presetNames.has(f.name));
+  const main = [...visible.filter(first), ...visible.filter((f) => !first(f))];
+  const presets = fields.filter((f) => presetNames.has(f.name));
+  const changedPresets = presets.filter((f) => {
+    const now = values[f.name];
+    return now !== undefined && now !== "" && now !== false;
+  }).length;
   const label = text(lang, "editor.settingsTitle", { step: props.step });
+  const head = props.head;
+  const trigger = props.start !== undefined;
+  const failureRule = props.failure ?? { section: expert !== undefined, retry: true, key: true };
+  const conditionRule = props.condition ?? { show: "collapsed" as const };
+  const describedStored = props.expert !== undefined && props.expert.description.trim() !== "";
+  const inputLabel = (name: string): string => fields.find((f) => f.name === name)?.label ?? name;
+  const outputLabel = (name: string): string => props.outputs?.find((o) => o.reference.endsWith(`.${name}}`))?.label ?? name;
+  const neighbours = head?.neighbours;
   return (
-    <form ref={box} className="flow-editor-panel" aria-label={label} onSubmit={apply} noValidate>
-      <div className={classes.field}>
-        <label htmlFor={`${id}-title`}>{text(lang, "editor.stepTitle")}</label>
-        <input
-          id={`${id}-title`}
-          type="text"
-          maxLength={TITLE_MAX}
-          value={title}
-          aria-invalid={remote("title") === null ? undefined : true}
-          aria-describedby={remote("title") === null ? undefined : `${id}-title-error`}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        {remote("title") !== null && (
-          <p id={`${id}-title-error`} className={classes.fieldError}>
-            {remote("title")}
-          </p>
+    <form ref={box} className="flow-focus" aria-labelledby={`${id}-heading`} onSubmit={apply} noValidate data-group={head?.group}>
+      <header className="flow-focus-head">
+        {head !== undefined && (
+          <span className="flow-editor-step-symbol" aria-hidden="true">
+            <Icon name={head.symbol} />
+          </span>
         )}
-      </div>
-      {props.connection !== undefined && props.connection !== null && (
-        <div className={classes.field}>
-          <label htmlFor={`${id}-connection`}>{text(lang, "editor.connection")}</label>
-          <select id={`${id}-connection`} aria-describedby={`${id}-connection-help`} value={connection} onChange={(e) => setConnection(e.target.value)}>
-            <option value="">{text(lang, "editor.noConnection")}</option>
-            {[...new Set([...props.connection.options, ...(props.connection.value === "" ? [] : [props.connection.value])])].map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <p id={`${id}-connection-help`}>{text(lang, "editor.connectionHelp")}</p>
-        </div>
-      )}
-      {props.schedule && (
-        <ScheduleFields
-          lang={lang}
-          id={id}
-          answers={schedule}
-          kept={typeof props.values.cron === "string" ? props.values.cron : ""}
-          error={checked ? scheduleError() : null}
-          onChange={setSchedule}
-        />
-      )}
-      {branch !== undefined && remote("cases") !== null && (
-        <p id={`${id}-cases-error`} className={classes.fieldError} tabIndex={-1}>
-          {remote("cases")}
-        </p>
-      )}
-      {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
-      {fields.length === 0 && !props.schedule && branch === undefined && start === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
-      {main.map(render)}
-      {more.length > 0 && (
-        <details className="flow-editor-advanced flow-editor-more" open>
-          <summary>{text(lang, "editor.more")}</summary>
-          {more.map(render)}
-        </details>
-      )}
-      {start !== undefined && (
-        <ConditionFields
-          lang={lang}
-          id={`${id}-start`}
-          legend={text(lang, "editor.startWhen")}
-          when={start}
-          sources={props.start?.sources ?? []}
-          error={checked && startWrong !== null ? text(lang, startWrong) : null}
-          modes={{ question: text(lang, "editor.startMode"), off: text(lang, "editor.startAlways"), form: text(lang, "expert.whenCondition"), text: text(lang, "expert.whenText") }}
-          onChange={setStart}
-        />
-      )}
-      {props.outputs !== undefined && props.outputs.length > 0 && <Outputs lang={lang} id={id} outputs={props.outputs} />}
-      {expert !== undefined && (
-        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} found={remote("when")} onChange={setExpert}>
-          {props.testData !== undefined && (
-            <div className={classes.field}>
-              <label htmlFor={`${id}-test-data`}>{text(lang, "testData.label")}</label>
-              <textarea
-                id={`${id}-test-data`}
-                className="flow-editor-json"
-                rows={5}
-                maxLength={20000}
-                spellCheck={false}
-                aria-describedby={`${id}-test-data-help`}
-                aria-invalid={checked && testDataWrong ? true : undefined}
-                value={testData}
-                onChange={(e) => setTestData(e.target.value)}
-              />
-              <p id={`${id}-test-data-help`}>{text(lang, "testData.help")}</p>
-              {checked && testDataWrong && <p className={classes.fieldError}>{text(lang, "editor.jsonInvalid")}</p>}
-            </div>
+        <div className="flow-focus-names">
+          <h2 id={`${id}-heading`} className={classes.srOnly}>
+            {label}
+          </h2>
+          {head !== undefined && <p className="flow-focus-kind">{text(lang, trigger ? "inspector.kindTrigger" : "inspector.kindStep", { block: head.block })}</p>}
+          <input
+            id={`${id}-title`}
+            className="flow-focus-name"
+            type="text"
+            maxLength={TITLE_MAX}
+            value={title}
+            aria-label={text(lang, "editor.stepTitle")}
+            placeholder={head?.block}
+            aria-invalid={remote("title") === null ? undefined : true}
+            aria-describedby={remote("title") === null ? undefined : `${id}-title-error`}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          {remote("title") !== null && (
+            <p id={`${id}-title-error`} className={classes.fieldError}>
+              {remote("title")}
+            </p>
           )}
-        </ExpertFields>
-      )}
-      <div className={`${classes.formActions} flow-editor-side-actions`}>
+          {head?.description !== undefined && head.description !== "" && <p className="flow-focus-about">{head.description}</p>}
+          {neighbours !== undefined && (neighbours.before !== null || neighbours.after !== null) && (
+            <p className="flow-focus-origin">
+              {neighbours.before !== null && (
+                <span>
+                  {text(lang, "inspector.before")}{" "}
+                  <button type="button" className="flow-focus-link" onClick={() => props.onGo?.(neighbours.before?.id ?? "")}>
+                    {neighbours.before.label}
+                  </button>
+                </span>
+              )}
+              {neighbours.after !== null && (
+                <span>
+                  {text(lang, "inspector.after")}{" "}
+                  <button type="button" className="flow-focus-link" onClick={() => props.onGo?.(neighbours.after?.id ?? "")}>
+                    {neighbours.after.label}
+                  </button>
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+        {props.onNote !== undefined && (
+          <button type="button" className={`${classes.btn} flow-focus-note`} data-pk-variant="ghost" onClick={props.onNote}>
+            {text(lang, "inspector.note")}
+          </button>
+        )}
+      </header>
+      <div className="flow-focus-body">
+        <div className="flow-focus-main">
+          <section className="flow-focus-section" aria-labelledby={`${id}-inputs`}>
+            <h3 id={`${id}-inputs`}>{text(lang, "inspector.inputs")}</h3>
+            {describedStored && expert !== undefined && (
+              <div className={classes.field}>
+                <label htmlFor={`${id}-x-description`}>{text(lang, "expert.description")}</label>
+                <textarea
+                  id={`${id}-x-description`}
+                  rows={2}
+                  maxLength={2000}
+                  aria-describedby={`${id}-x-description-help`}
+                  value={expert.description}
+                  onChange={(e) => setExpert({ ...expert, description: e.target.value })}
+                />
+                <p id={`${id}-x-description-help`}>{text(lang, "inspector.descriptionHelp")}</p>
+              </div>
+            )}
+            {props.connection !== undefined && props.connection !== null && (
+              <div className={classes.field}>
+                <label htmlFor={`${id}-connection`}>{text(lang, "editor.connection")}</label>
+                <select id={`${id}-connection`} aria-describedby={`${id}-connection-help`} value={connection} onChange={(e) => setConnection(e.target.value)}>
+                  <option value="">{text(lang, "editor.noConnection")}</option>
+                  {[...new Set([...props.connection.options, ...(props.connection.value === "" ? [] : [props.connection.value])])].map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <p id={`${id}-connection-help`}>{text(lang, "editor.connectionHelp")}</p>
+              </div>
+            )}
+            {props.schedule && (
+              <ScheduleFields
+                lang={lang}
+                id={id}
+                answers={schedule}
+                kept={typeof props.values.cron === "string" ? props.values.cron : ""}
+                error={checked ? scheduleError() : null}
+                onChange={setSchedule}
+              />
+            )}
+            {props.startFields !== undefined && (
+              <StartFields
+                lang={lang}
+                id={`${id}-start-fields`}
+                schema={props.startFields.schema}
+                checked={checked}
+                onChange={(next) => setStartFields(next)}
+              />
+            )}
+            {branch !== undefined && remote("cases") !== null && (
+              <p id={`${id}-cases-error`} className={classes.fieldError} tabIndex={-1}>
+                {remote("cases")}
+              </p>
+            )}
+            {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
+            {fields.length === 0 && !props.schedule && branch === undefined && props.startFields === undefined && start === undefined && !describedStored && (
+              <p>{text(lang, "editor.noSettings")}</p>
+            )}
+            {main.map(render)}
+            {presets.length > 0 && (
+              <div className="flow-focus-presets">
+                <button
+                  type="button"
+                  className="flow-focus-toggle"
+                  aria-expanded={presetsOpen}
+                  aria-controls={`${id}-presets`}
+                  onClick={() => setPresetsOpen(!presetsOpen)}
+                >
+                  {changedPresets > 0
+                    ? text(lang, presets.length === 1 ? "inspector.presetOneChanged" : "inspector.presetsChanged", { n: String(presets.length), m: String(changedPresets) })
+                    : text(lang, presets.length === 1 ? "inspector.presetOne" : "inspector.presets", { n: String(presets.length) })}
+                </button>
+                <div id={`${id}-presets`} hidden={!presetsOpen}>
+                  {presets.map(render)}
+                </div>
+              </div>
+            )}
+            {props.preview}
+            {start !== undefined && (
+              <ConditionRow
+                lang={lang}
+                id={`${id}-start`}
+                rule={conditionRule}
+                trigger
+                when={start}
+                sources={props.start?.sources ?? []}
+                error={checked && startWrong !== null ? text(lang, startWrong) : remote("when")}
+                subjectLabel={props.subjectLabel}
+                onChange={setStart}
+              />
+            )}
+            {expert !== undefined && (
+              <ConditionRow
+                lang={lang}
+                id={`${id}-x-when`}
+                rule={conditionRule}
+                trigger={false}
+                when={expert.when}
+                sources={sources}
+                error={(checked ? (whenProblem(expert.when) === null ? null : text(lang, whenProblem(expert.when) ?? "branch.incomplete")) : null) ?? remote("when")}
+                caseName={props.caseName}
+                subjectLabel={props.subjectLabel}
+                onChange={(when) => setExpert({ ...expert, when })}
+              />
+            )}
+          </section>
+          {expert !== undefined && (
+            <FailureSection
+              lang={lang}
+              id={id}
+              draft={expert}
+              rule={failureRule}
+              checked={checked}
+              guarded={props.guarded}
+              open={props.focus !== null && ["timeout", "on_error", "retry", "idempotency_key"].includes(props.focus)}
+              onChange={setExpert}
+            />
+          )}
+        </div>
+        <div className="flow-focus-aside">
+          {props.outputs !== undefined && <OutputsSection lang={lang} outputs={props.outputs} steers={props.steers === true} />}
+          <ExampleSection
+            lang={lang}
+            id={id}
+            example={props.example}
+            inputLabel={inputLabel}
+            outputLabel={outputLabel}
+            testData={props.testData === undefined ? undefined : { value: testData, wrong: checked && testDataWrong, onChange: setTestData }}
+          />
+        </div>
+      </div>
+      <div className={`${classes.formActions} flow-focus-foot`}>
         <button type="submit" className={classes.btn} data-pk-variant="primary">
           {text(lang, "editor.apply")}
         </button>
         <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={props.onCancel}>
           {text(lang, "editor.cancel")}
         </button>
+        {props.nav !== undefined && (
+          <span className="flow-focus-walk">
+            <button type="button" className={classes.btn} data-pk-variant="ghost" disabled={props.nav.prev === null} title={props.nav.prev?.label} onClick={() => props.onGo?.(props.nav?.prev?.id ?? "")}>
+              {text(lang, "inspector.previous")}
+            </button>
+            <button type="button" className={classes.btn} data-pk-variant="ghost" disabled={props.nav.next === null} title={props.nav.next?.label} onClick={() => props.onGo?.(props.nav?.next?.id ?? "")}>
+              {text(lang, "inspector.next")}
+            </button>
+          </span>
+        )}
       </div>
     </form>
-  );
-}
-
-/** What the step passes on, read only: each output with its example and the later steps that read it. */
-function Outputs(props: { readonly lang: Language; readonly id: string; readonly outputs: readonly Output[] }): ReactElement {
-  const { lang, id } = props;
-  return (
-    <section className="flow-editor-outputs" aria-labelledby={`${id}-outputs`}>
-      <h3 id={`${id}-outputs`}>{text(lang, "editor.outputs")}</h3>
-      <p>{text(lang, "editor.outputsHelp")}</p>
-      <ul>
-        {props.outputs.map((o) => (
-          <li key={o.reference} className="flow-editor-output" title={o.help === "" ? undefined : o.help}>
-            <span className="flow-editor-output-name">{text(lang, "editor.picker.item", { label: o.label, sample: o.sample })}</span>
-            <span className="flow-editor-output-use">
-              {o.usedIn.length === 0 ? text(lang, "editor.unused") : text(lang, "editor.usedIn", { steps: o.usedIn.map((s) => text(lang, "branch.quoted", { value: s })).join(", ") })}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

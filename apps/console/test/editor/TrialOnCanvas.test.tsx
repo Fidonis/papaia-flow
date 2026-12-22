@@ -323,20 +323,20 @@ describe("test data and partial trial runs (#63)", () => {
     expect(screen.getByText("Festgehaltene Testdaten")).toBeTruthy();
   });
 
-  it("edits the test data in the expert settings of a step", async () => {
+  it("edits the test data in the example of a step", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={onChange} lockedBy={null} />);
     await user.click(screen.getByRole("button", { name: "Aktionen für Prüfen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const inline = screen.getByRole("form", { name: "Einstellungen für Prüfen" });
-    await user.click(within(inline).getByText("Bedingung, Zeitlimit und Fehler"));
     expect(within(inline).queryByLabelText("Testdaten")).toBeNull();
     await user.click(within(inline).getByRole("button", { name: "Abbrechen" }));
     await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: "Einstellungen für Bestätigen" });
-    await user.click(within(form).getByText("Bedingung, Zeitlimit und Fehler"));
+    // The test data stand in the example, open, beside what the step passes on.
+    expect(within(form).getByRole("heading", { name: "Beispiel" })).toBeTruthy();
     const field = within(form).getByLabelText("Testdaten");
     await user.click(field);
     await user.paste('{"ok": false');

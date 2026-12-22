@@ -121,10 +121,11 @@ describe("trigger on the canvas (ADR 0211)", () => {
     expect(triggersIn(last())).toEqual([]);
     // The removed trigger still names the field by its label.
     expect(screen.getByText("Der Schritt „Buchen“ verwendet einen Wert („Betrag aus dem Auslöser“), den es im Ablauf nicht mehr gibt.")).toBeTruthy();
-    // "Zum Feld" of the finding in the step's condition goes to that condition.
+    // "Zum Feld" of the finding in the step's condition goes to the value the condition reads (backlog #11).
     const item = screen.getAllByRole("listitem").find((li) => li.textContent?.startsWith("Der Schritt „Buchen“") === true);
     await user.click(within(item!).getByRole("button", { name: "Zum Feld" }));
-    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Wann läuft dieser Schritt?")));
+    const group = screen.getByRole("group", { name: "Nur ausführen, wenn …" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(group).getByLabelText("Wenn")));
   });
 
   it("removes a trigger with the keyboard only, the question opening on its cancel button", async () => {
@@ -268,7 +269,7 @@ describe("trigger on the canvas (ADR 0211)", () => {
 });
 
 describe("settings of a trigger (ADR 0211)", () => {
-  it("sets the condition to start over the trigger's own data, not hidden behind the expert settings", async () => {
+  it("sets the condition to start over the trigger's own data from its own row, not behind expert settings", async () => {
     const user = userEvent.setup();
     const { last } = open(inbox(), ALL, ["imap-office"]);
     await menu(user, "Mail eingegangen");
@@ -276,6 +277,9 @@ describe("settings of a trigger (ADR 0211)", () => {
     const form = screen.getByRole("form", { name: /Mail eingegangen/ });
     expect(within(form).queryByText("Dieser Baustein hat keine weiteren Einstellungen im Formular.")).toBeNull();
     expect(within(form).queryByText("Bedingung, Zeitlimit und Fehler")).toBeNull();
+    // Optional and empty: a closed row at the end of the settings (ADR 0213, rule of interface spec C 3.2).
+    expect(within(form).queryByRole("group", { name: "Nur starten, wenn …" })).toBeNull();
+    await user.click(within(form).getByRole("button", { name: "Nur starten, wenn …" }));
     const group = within(form).getByRole("group", { name: "Nur starten, wenn …" });
     await user.selectOptions(within(group).getByLabelText("Wann startet der Ablauf?"), "form");
     expect(within(within(group).getByLabelText("Wenn")).getAllByRole("option").map((o) => o.textContent)).toEqual(["Bitte wählen", "Betreff"]);
@@ -294,6 +298,6 @@ describe("settings of a trigger (ADR 0211)", () => {
     await menu(user, "Bestellantrag");
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     expect(screen.queryByLabelText("Verbindung")).toBeNull();
-    expect(screen.getByRole("group", { name: "Nur starten, wenn …" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Nur starten, wenn …" })).toBeTruthy();
   });
 });
