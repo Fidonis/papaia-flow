@@ -9,6 +9,7 @@ import { App } from "../src/App";
 import { BLOCK_TYPE } from "../src/editor/Canvas";
 import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
+import type { SubmitApi } from "../src/submitApi";
 import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
 import { EditWorkflowPage, NewWorkflowPage, retitle, workflowFolder } from "../src/EditorPage";
 import type { FolderList } from "../src/folderApi";
@@ -408,15 +409,32 @@ describe("saving safely", () => {
     };
     const branch = { id: "check", type: "switch@1", cases: [{ when: "${trigger.data.ok}", steps: [{ id: "set", type: "set@1" }] }] };
     server.versions.set("leave", [{ revision: "4", document: { ...STORED, spec: { ...(STORED.spec as object), steps: [branch] } } }]);
-    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    // The submission asks flow-api about the stored form of the draft too.
+    const previews: string[] = [];
+    const review: SubmitApi = {
+      preview: async (definition) => {
+        previews.push(definition);
+        return null;
+      },
+      submit: async () => ({ kind: "refused", status: 500, problem: "" }) as never,
+      latest: async () => null,
+      stored: async () => null,
+    };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} review={review} workflow="leave" />);
     // The stored if/else has no "Sonst"; the editor shows it, empty.
     expect(await screen.findByText("Sonst: weiter")).toBeTruthy();
+    // A stored draft opens as saved.
+    expect(screen.getAllByRole("status").some((s) => s.textContent === "Gespeichert")).toBe(true);
 
     await drop("Schritt nach Verzweigung einfügen", "mail/send@1");
     await savedOnce(server, 1);
     const stored = server.versions.get("leave")?.at(-1)?.document.spec as { steps: Record<string, unknown>[] };
     expect(stored.steps.map((s) => s.type)).toEqual(["switch@1", "mail/send@1"]);
     expect(stored.steps[0]).not.toHaveProperty("default");
+    await waitFor(() => expect(previews.length).toBeGreaterThan(0));
+    for (const definition of previews) {
+      expect(JSON.stringify((JSON.parse(definition) as { spec: unknown }).spec)).not.toContain('"default":[]');
+    }
 
     // A fresh branch has a case without a step: flow-api refuses it, and the page says so.
     await drop("Schritt nach E-Mail senden einfügen", "switch@1");

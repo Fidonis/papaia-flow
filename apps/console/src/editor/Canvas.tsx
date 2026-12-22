@@ -40,7 +40,7 @@ import {
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { layout, type LaneName, type LayoutNode } from "./layout";
-import { laneText } from "./lanes";
+import { conditionShort, laneText, type SubjectLabel } from "./lanes";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
 import { TRIGGERS, type Definition, type InsertPoint } from "./structure";
@@ -81,6 +81,8 @@ export interface LaneEndActions {
 
 export interface CanvasActions {
   readonly lang: Language;
+  /** The name of a value a condition reads, e.g. the label of a trigger field. */
+  readonly subjectLabel?: SubjectLabel;
   readonly readOnly: boolean;
   readonly menu: string | null;
   readonly label: (id: string) => string;
@@ -106,6 +108,8 @@ export interface CanvasActions {
   readonly preview: (id: string) => void;
   /** Number of problems the check found in the step. */
   readonly problems: (id: string) => number;
+  /** The open hints of a step: findings that do not block (warnings). */
+  readonly hints?: (id: string) => number;
   /** Group, symbol and block name of a step, for its colour and its second line. */
   readonly look?: (id: string) => StepLook;
   /** What the shown test run did at the step, or null without a test run. */
@@ -132,8 +136,10 @@ export interface StepLook {
   readonly calls?: { readonly workflow: string; readonly title: string; readonly status?: string };
   /** The block's type, e.g. `try@1`. */
   readonly type?: string;
-  /** An end (end@1): its outcome and its message. */
-  readonly end?: { readonly outcome: string; readonly message: string };
+  /** The step is guarded against its failure (a try step, the step in one, or on_error: continue). */
+  readonly guarded?: boolean;
+  /** An end (end@1): its outcome, its message and its condition ("" without one). */
+  readonly end?: { readonly outcome: string; readonly message: string; readonly when?: string };
 }
 
 /** The symbol of an end by its outcome. */
@@ -196,7 +202,7 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
   const t = (key: "editor.move" | "editor.note" | "editor.delete" | "editor.configure" | "editor.replaceTrigger" | "editor.removeTrigger" | "editor.guard" | "editor.unguard") => text(actions.lang, key);
   const look = actions.look?.(id);
   const calls = look?.calls;
-  const guarded = look?.type?.startsWith("try@") === true;
+  const guarded = look?.guarded === true;
   const guards = !trigger && look?.end === undefined && (guarded ? actions.unguard : actions.guard) !== undefined;
   return (
     <div className="flow-editor-menu nodrag nopan" role="menu" aria-label={text(actions.lang, "editor.actions", { step: actions.label(id) })} onKeyDown={arrowKeys}>
@@ -259,6 +265,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
   const name = actions.label(stepId);
   const note = actions.note(stepId);
   const problems = actions.problems(stepId);
+  const hints = actions.hints?.(stepId) ?? 0;
   const look = actions.look?.(stepId);
   const mark = actions.trial?.(stepId) ?? null;
   const editable = !actions.readOnly && !trigger && mark === null;
@@ -296,11 +303,14 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
   // An end says how the run ends, a step after it that no run gets there.
   const endsText =
     end === undefined ? null : text(actions.lang, end.outcome === "failed" ? "editor.end.failed" : end.outcome === "skipped" ? "editor.end.skipped" : "editor.end.succeeded");
+  // An end with a condition ends the run only when it holds; else the run goes on.
+  const endWhen = end?.when ?? "";
+  const endsFully = endsText === null ? null : endWhen === "" ? endsText : text(actions.lang, "editor.endWhen", { end: endsText, condition: conditionShort(actions.lang, endWhen, actions.subjectLabel) });
   const second =
     unreachable
       ? text(actions.lang, "editor.unreachable")
-      : endsText !== null
-        ? end?.outcome === "failed" && end.message !== "" ? `${endsText}: ${end.message}` : endsText
+      : endsFully !== null
+        ? end?.outcome === "failed" && end.message !== "" ? `${endsFully}: ${end.message}` : endsFully
         : look?.calls !== undefined
           ? text(actions.lang, "editor.calls", { title: look.calls.title })
           : look !== undefined && look.block !== name
@@ -316,6 +326,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       data-selected={actions.selected === stepId ? "" : undefined}
       data-problem={problems > 0 ? "" : undefined}
       data-end={end === undefined ? undefined : (["succeeded", "skipped", "failed"].includes(end.outcome) ? end.outcome : "open")}
+      data-end-when={endWhen === "" ? undefined : ""}
       data-unreachable={unreachable ? "" : undefined}
       draggable={editable}
       onDragStart={editable ? start : undefined}
@@ -338,6 +349,11 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
           <span className="flow-editor-step-problem">
             <Icon name="warning" size="sm" />
             {problems === 1 ? text(actions.lang, "editor.problemOne") : text(actions.lang, "editor.problemMany", { n: String(problems) })}
+          </span>
+        ) : hints > 0 ? (
+          <span className="flow-editor-step-problem" data-tone="warning">
+            <Icon name="warning" size="sm" />
+            {hints === 1 ? text(actions.lang, "editor.hintOne") : text(actions.lang, "editor.hintMany", { n: String(hints) })}
           </span>
         ) : unreleased ? (
           <span className="flow-editor-step-problem" data-tone="warning" title={text(actions.lang, "editor.subflowUnreleasedHint")}>
@@ -388,7 +404,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
         </button>
       )}
       {note !== "" && <p className="flow-editor-note">{note}</p>}
-      {handles && end === undefined && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
+      {handles && (end === undefined || endWhen !== "") && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
     </div>
   );
 }
@@ -626,12 +642,23 @@ export function EditorActions({ value, children }: { readonly value: CanvasActio
 
 /** A frame behind the steps of one lane: a branch, a loop's body, an error path. */
 function FrameNode({ data }: NodeProps): ReactElement {
-  const lang = useContext(Actions)?.lang ?? "de";
+  const name = (data as { name: LaneName }).name;
+  return <div className="flow-editor-lane" data-lane={name.kind} />;
+}
+
+/**
+ * The name of a lane on the top edge of its frame. It is a node of its own
+ * above the edges, so an edge into the lane passes behind it and never
+ * through its words.
+ */
+function LaneNameNode({ data }: NodeProps): ReactElement {
+  const actions = useContext(Actions);
+  const lang = actions?.lang ?? "de";
   const name = (data as { name: LaneName }).name;
   return (
-    <div className="flow-editor-lane" data-lane={name.kind}>
+    <div className="flow-editor-lane-label" data-lane={name.kind}>
       <span className="flow-editor-lane-name" title={name.kind === "case" && name.when !== "" ? name.when : undefined}>
-        {laneText(lang, name)}
+        {laneText(lang, name, actions?.subjectLabel)}
       </span>
     </div>
   );
@@ -680,7 +707,7 @@ function handlesOf(n: LayoutNode): NodeHandle[] {
   return n.kind === "end" ? [target] : [target, { type: "source", position: Position.Bottom, x, y: n.height - 1, width: 1, height: 1 }];
 }
 
-const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode, end: EndNode, laneEnd: LaneEndNode, bypass: BypassNode };
+const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode, laneName: LaneNameNode, end: EndNode, laneEnd: LaneEndNode, bypass: BypassNode };
 const EDGE_TYPES = { lane: LaneEdge };
 
 /** The overview map shows from this many nodes (steps and insert points) on. */
@@ -690,7 +717,7 @@ const MAP_FROM = 24;
 const FIT = { padding: 0.15, maxZoom: 1.15, minZoom: 0.85 } as const;
 
 export function Canvas({ definition, actions }: { readonly definition: Definition; readonly actions: CanvasActions }) {
-  const { box, onInit, reveal } = useRefit<HTMLElement>(FIT);
+  const { box, onInit, reveal, refit } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
     const computed = layout(definition);
     // The frames of the lanes lie behind the steps and take no pointer.
@@ -705,6 +732,20 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       connectable: false,
       focusable: false,
       zIndex: -1,
+      style: { pointerEvents: "none" },
+      data: { name: f.name },
+    }));
+    const nameNodes: Node[] = computed.frames.map((f) => ({
+      id: `name:${f.key}`,
+      type: "laneName",
+      position: { x: f.x, y: f.y },
+      width: f.width,
+      height: 1,
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      focusable: false,
+      zIndex: 1,
       style: { pointerEvents: "none" },
       data: { name: f.name },
     }));
@@ -752,11 +793,28 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
         ...(passed(from) ? { className: "flow-edge-passed" } : {}),
       };
     });
-    return { nodes: [...frameNodes, ...stepNodes], edges: flowEdges };
+    return { nodes: [...frameNodes, ...stepNodes, ...nameNodes], edges: flowEdges };
   }, [definition, actions]);
   // The step a test run's list or replay stands at is moved into view, never shrunk.
   const current =
     nodes.map((n) => (n.data as { stepId?: string }).stepId).find((id) => id !== undefined && actions.trial?.(id)?.current === true) ?? null;
+
+  // A change of the structure (a guard, a branch, a rejoin) can grow the
+  // canvas past its box: the view fits again, after the new nodes are drawn.
+  const shape = nodes.map((n) => n.id).join("|");
+  const drawn = useRef("");
+  useEffect(() => {
+    if (drawn.current === "") {
+      drawn.current = shape;
+      return undefined;
+    }
+    if (drawn.current === shape) {
+      return undefined;
+    }
+    drawn.current = shape;
+    const frame = requestAnimationFrame(() => requestAnimationFrame(refit));
+    return () => cancelAnimationFrame(frame);
+  }, [shape, refit]);
 
   const selected = actions.selected ?? null;
   useEffect(() => {

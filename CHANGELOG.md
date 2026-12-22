@@ -33,8 +33,22 @@ file mirrors the published releases.
   aufheben". A case without a condition and an empty lane are named by the
   check as a missing value; an empty "Sonst" is not: it reads "Sonst:
   weiter", and the editor leaves it out of what it stores, since flow-api
-  refuses an empty step list. No change of the definition schema or the
-  validator (ADR 0212).
+  refuses an empty step list; the source view and the submission work on
+  that stored form too. A step that ends the run under a condition (`when`)
+  ends it only when the condition holds: its card says "…, wenn …", the way
+  goes on after it and nothing after it is marked unreachable. A lane does
+  not rejoin where that would break a read of another step; the menu says
+  which step reads which. The editor's check names a read of a later step
+  (FLOW-EXPR-FORWARD-REFERENCE) as flow-api does. "Bei Fehler absichern …"
+  can also let the run go on (`on_error: continue`) without an error path,
+  and the guard is taken back from the guarded step itself. Lane names use
+  the label of a trigger field and quote a value with ‚…‘; lane names are
+  drawn above the edges; the canvas fits again when a change lets steps
+  fall out of view. A finding that does not block is shown as a hint
+  (amber, "1 Hinweis"), and a read of a trigger field the trigger never
+  brought says "den der Auslöser nicht liefert". An opened stored draft
+  reads "Gespeichert". No change of the definition schema or the validator
+  (ADR 0212).
 - Editor: a trigger can be removed and replaced. Its menu offers
   "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
   entfernen"; a drop on the trigger's card (and, with one trigger, a click

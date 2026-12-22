@@ -7,6 +7,8 @@ import {
   endLane,
   endsRun,
   forStorage,
+  forwardReads,
+  stepReads,
   ifElseLane,
   insertPoints,
   insideBatch,
@@ -21,6 +23,7 @@ import {
   type Definition,
 } from "../../src/editor/structure";
 import { BLOCKS } from "./fixtures";
+import shipped from "../fixtures/templates.json";
 
 const END: BlockChoice = { type: "end@1", kind: "step", name: "Ende", template: { outcome: "succeeded" } };
 const SWITCH = "/spec/steps/0";
@@ -63,6 +66,38 @@ describe("ends of the run", () => {
     expect(endsRun({ type: "try@1", steps: ends, catch: [] })).toBe(false);
     expect(endsRun({ type: "try@1", steps: ends, catch: ends })).toBe(true);
     expect(endsRun({ type: "for@1", steps: ends })).toBe(false);
+  });
+
+  it("ends the run with a condition only when it holds", () => {
+    const ends = [{ id: "x", type: "end@1" }];
+    expect(endsRun({ type: "end@1", outcome: "skipped", when: "${steps.contract.output.status != 'signed'}" })).toBe(false);
+    expect(endsRun({ type: "end@1", outcome: "skipped", when: "  " })).toBe(true);
+    expect(endsRun({ type: "switch@1", when: "${a}", cases: [{ when: "${b}", steps: ends }], default: ends })).toBe(false);
+    expect(endsRun({ type: "block@1", when: "${a}", steps: ends })).toBe(false);
+    // A step after a conditional end is reached, with an insert point and a line to it.
+    const raw = { ...pdf(), spec: { ...(pdf().spec as object), steps: [{ id: "stop", type: "end@1", outcome: "skipped", when: "${trigger.data.x == 1}" }, { id: "late", type: "set@1" }] } };
+    expect([...unreachableSteps(raw)]).toEqual([]);
+    expect(insertPoints(raw).filter((p) => p.list === "/spec/steps").map((p) => p.index)).toEqual([0, 1, 2]);
+    const { nodes, edges } = layout(raw);
+    expect(node(nodes, "step:late")?.unreachable).toBeFalsy();
+    expect(edges.map((e) => e.from)).toContain("step:stop");
+    expect(node(nodes, "end:main")?.kind).toBe("end");
+    // A branch that only ends, under a condition, keeps its way out too.
+    const branch = {
+      ...pdf(),
+      spec: { ...(pdf().spec as object), steps: [{ id: "gate", type: "switch@1", when: "${trigger.data.x == 1}", cases: [{ when: "${b}", steps: ends }], default: [{ id: "y", type: "end@1" }] }, { id: "late", type: "set@1" }] },
+    };
+    expect([...unreachableSteps(branch)]).toEqual([]);
+    expect(layout(branch).edges.map((e) => e.from)).toContain("step:gate");
+  });
+
+  it("ends the run in parallel lanes as they run: any lane with join all, every lane with join any", () => {
+    const ends = [{ id: "x", type: "end@1" }];
+    const lanes = [{ id: "a", steps: ends }, { id: "b", steps: [{ id: "y", type: "set@1" }] }];
+    expect(endsRun({ type: "parallel@1", branches: lanes })).toBe(true);
+    expect(endsRun({ type: "parallel@1", join: "all", branches: lanes })).toBe(true);
+    expect(endsRun({ type: "parallel@1", join: "any", branches: lanes })).toBe(false);
+    expect(endsRun({ type: "parallel@1", join: "any", branches: [{ id: "a", steps: ends }, { id: "b", steps: [{ id: "z", type: "end@1" }] }] })).toBe(true);
   });
 
   it("offers no insert point after an end and marks the steps after it", () => {
@@ -130,7 +165,7 @@ describe("an if/else lane that rejoins later", () => {
 
   it("offers nothing when the other way ends the run", () => {
     const ended = endLane(pdf(), OTHERWISE, "failed", END);
-    expect(rejoinTargets(ended, CASE)).toEqual({ points: [], blocked: "otherEnds" });
+    expect(rejoinTargets(ended, CASE)).toEqual({ points: [], blocked: "otherEnds", reads: null });
     expect(() => rejoinLater(ended, CASE, 2)).toThrow();
   });
 
@@ -222,5 +257,109 @@ describe("an empty \"Sonst\"", () => {
     expect(withElse(stored)).toEqual(nested);
     // The input is left untouched (the undo history keeps it).
     expect((nested.spec as { steps: { steps: Record<string, unknown>[] }[] }).steps[0]!.steps[0]).toHaveProperty("default");
+  });
+});
+
+describe("the shipped templates", () => {
+  const templates = Object.entries(shipped as unknown as Record<string, Definition>);
+
+  it("are all there", () => {
+    expect(templates.length).toBe(25);
+  });
+
+  it.each(templates)("%s: every step is reached and reads only steps that ran before", (_, definition) => {
+    expect([...unreachableSteps(definition)]).toEqual([]);
+    expect(layout(definition).nodes.filter((n) => n.unreachable === true).map((n) => n.key)).toEqual([]);
+    // flow-api accepts every template: the console's check of forward reads agrees.
+    expect(forwardReads(definition)).toEqual([]);
+  });
+
+  it("draws the way on after a conditional end (a2: withdrawn unless signed)", () => {
+    const a2 = (shipped as unknown as Record<string, Definition>)["a2-onboarding"]!;
+    const { nodes, edges } = layout(a2);
+    expect(node(nodes, "step:withdrawn")?.kind).toBe("step");
+    const out = edges.filter((e) => e.from === "step:withdrawn");
+    expect(out.length).toBe(1);
+    expect(node(nodes, "end:main")?.kind).toBe("end");
+  });
+});
+
+describe("reads of other steps", () => {
+  it("finds the steps a step reads in its own fields, not in the steps inside it", () => {
+    expect([...stepReads({ id: "a", type: "set@1", input: { x: "${steps.read.output.text} ${steps['other'].output}" }, when: "${steps.gate.output.ok}" })].sort()).toEqual(["gate", "other", "read"]);
+    expect([...stepReads({ id: "b", type: "switch@1", cases: [{ when: "${steps.c.output.x}", steps: [{ id: "d", type: "set@1", input: { y: "${steps.e.output}" } }] }] })]).toEqual(["c"]);
+    expect([...stepReads({ id: "f", type: "set@1", input: { z: "steps.read.output.text" } })]).toEqual([]);
+  });
+
+  it("names a read of a later step, as flow-api does", () => {
+    const later = {
+      ...pdf(),
+      spec: {
+        ...(pdf().spec as object),
+        steps: [
+          { id: "early", type: "set@1", input: { x: "${steps.late.output.x}" } },
+          { id: "late", type: "set@1" },
+          { id: "box", type: "block@1", steps: [{ id: "inner", type: "set@1", input: { y: "${steps.box.output}" } }] },
+          { id: "own", type: "block@1", when: "${steps.child.output.ok}", steps: [{ id: "child", type: "set@1" }] },
+        ],
+      },
+    };
+    expect(forwardReads(later)).toEqual([
+      { reader: "early", read: "late" },
+      { reader: "inner", read: "box" },
+    ]);
+    const found = checkDefinition(later, BLOCKS, "de").filter((p) => p.code === "FLOW-EXPR-FORWARD-REFERENCE");
+    expect(found.map((p) => p.step)).toEqual(["early", "inner"]);
+  });
+});
+
+describe("a rejoin that would break a read", () => {
+  /** "PDF lesen" in the case; "Ablegen" after the branch reads its text. */
+  function reading(): Definition {
+    const definition = pdf();
+    const steps = (definition.spec as { steps: Record<string, unknown>[] }).steps;
+    steps[1] = { id: "notify", type: "notify@1", input: { text: "${steps.read.output.text}" } };
+    return definition;
+  }
+
+  it("refuses to move a step into \"Sonst\" that reads a step of the case", () => {
+    const found = rejoinTargets(reading(), CASE);
+    // Rejoining after "Benachrichtigen" moves it into "Sonst", where "PDF lesen" does not run.
+    expect(found.points.map((p) => p.index)).toEqual([]);
+    expect(found.blocked).toBe("reads");
+    expect(found.reads).toEqual({ reader: "notify", read: "read", missing: OTHERWISE });
+  });
+
+  it("refuses a rejoin of \"Sonst\" whose skipped step a later step reads", () => {
+    const definition = pdf([{ id: "fetch", type: "set@1" }]);
+    const steps = (definition.spec as { steps: Record<string, unknown>[] }).steps;
+    steps[1] = { id: "notify", type: "notify@1" };
+    steps[2] = { id: "archive", type: "artifact.put@1", input: { text: "${steps.notify.output.id}" } };
+    // After "Benachrichtigen": "Archivieren" reads it, but it does not run when "Sonst" is taken.
+    const found = rejoinTargets(definition, OTHERWISE);
+    expect(found.points.map((p) => p.index)).toEqual([3]);
+    expect(found.blocked).toBeNull();
+    expect(found.reads).toEqual({ reader: "archive", read: "notify", missing: OTHERWISE });
+    const reads = { ...definition, spec: { ...(definition.spec as object), steps: [steps[0], steps[1], steps[2], { id: "last", type: "set@1", input: { x: "${steps.notify.output.id}" } }] } };
+    const blocked = rejoinTargets(reads, OTHERWISE);
+    // Only after "last": everything that reads "Benachrichtigen" then runs in the case with it.
+    expect(blocked.points.map((p) => p.index)).toEqual([4]);
+    expect(blocked.reads).toEqual({ reader: "archive", read: "notify", missing: OTHERWISE });
+  });
+
+  it("refuses to move a step into the case that reads a step of \"Sonst\" (a forward read flow-api refuses)", () => {
+    const definition = pdf([{ id: "fetch", type: "set@1" }]);
+    const steps = (definition.spec as { steps: Record<string, unknown>[] }).steps;
+    steps[1] = { id: "notify", type: "notify@1", input: { text: "${steps.fetch.output.x}" } };
+    const found = rejoinTargets(definition, OTHERWISE);
+    expect(found.points).toEqual([]);
+    expect(found.reads).toEqual({ reader: "notify", read: "fetch", missing: CASE });
+    expect(() => rejoinLater(definition, OTHERWISE, 2)).toThrow();
+    // Moved anyway (e.g. in the source), the check names the forward read, as flow-api would.
+    const moved = pdf([{ id: "fetch", type: "set@1" }]);
+    const branch = (moved.spec as { steps: { cases: { steps: unknown[] }[] }[] }).steps[0]!;
+    branch.cases[0]!.steps.push({ id: "notify", type: "notify@1", input: { text: "${steps.fetch.output.x}" } });
+    (moved.spec as { steps: unknown[] }).steps.splice(1, 1);
+    expect(forwardReads(moved)).toEqual([{ reader: "notify", read: "fetch" }]);
   });
 });

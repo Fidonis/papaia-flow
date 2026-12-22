@@ -454,6 +454,7 @@
 
 .flow-editor-step-problem[data-tone="warning"] {
   color: var(--pk-color-warning-text, var(--pk-color-text));
+  font-weight: 500;
 }
 
 .flow-editor-step[data-problem] {
@@ -767,6 +768,24 @@
 }
 
 .flow-editor-palette ul,
+/* A finding that does not block: amber, with its own mark, not in the colour of an error. */
+.flow-editor-hint {
+  padding: var(--pk-space-2) var(--pk-space-3);
+  border-left: 3px solid var(--pk-color-warning-text, var(--pk-color-text-muted));
+  background: var(--pk-color-warning-surface, var(--pk-color-surface-raised));
+  color: var(--pk-color-text);
+}
+
+.flow-editor-hint [data-pk-part="what"] svg {
+  margin-right: var(--pk-space-1);
+  color: var(--pk-color-warning-text, var(--pk-color-text));
+  vertical-align: -0.15em;
+}
+
+.flow-editor-hint [data-pk-part] {
+  margin: 0;
+}
+
 .flow-editor-problems ul {
   display: grid;
   gap: var(--pk-space-1);
@@ -1420,6 +1439,13 @@
   height: 100%;
   border: 1px dashed color-mix(in srgb, var(--pk-color-text-muted) 45%, transparent);
   background: color-mix(in srgb, var(--pk-color-surface-raised) 55%, transparent);
+}
+
+/* The name sits on the top edge of its frame, above the edges. */
+.flow-editor-lane-label {
+  position: relative;
+  width: 100%;
+  height: 1px;
 }
 
 .flow-editor-lane-name {

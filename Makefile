@@ -41,7 +41,7 @@ bootstrap: ## Install the Python tool chain and the pre-commit hooks
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-words check-static check-code-step check-root-markdown check-traceability check-release check-foreign-marks check-edition-boundary check-licenses check-connect-client check-error-catalogue check-validation-texts check-catalogue-fixture check-names check-manifest check-catalog-consumer check-images check-bundle check-ci-surfaces check-console-ui lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-words check-static check-code-step check-root-markdown check-traceability check-release check-foreign-marks check-edition-boundary check-licenses check-connect-client check-error-catalogue check-validation-texts check-catalogue-fixture check-template-fixture check-names check-manifest check-catalog-consumer check-images check-bundle check-ci-surfaces check-console-ui lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-words
 # words-baseline.toml lists the few places where a denied term is the file name
@@ -124,6 +124,10 @@ check-validation-texts: ## Every check and plan code with a plain text in German
 .PHONY: check-catalogue-fixture
 check-catalogue-fixture: ## The console's catalogue fixture is the catalogue flow-api serves (FLO-05-A1)
 	$(UV_RUN) python scripts/catalogue_fixture.py --check
+
+.PHONY: check-template-fixture
+check-template-fixture: ## The console's template fixture holds the shipped templates (FL-04)
+	$(UV_RUN) python scripts/template_fixture.py --check
 
 .PHONY: check-names
 check-names: ## Flow's clients, scopes and roles follow the naming register of the platform (PLT-12, FLO-35)

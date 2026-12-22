@@ -48,6 +48,8 @@ export function useRefit<T extends HTMLElement>(
   readonly onInit: (instance: ReactFlowInstance) => void;
   /** Moves the view, at its scale, so the step marked current is inside the box. */
   readonly reveal: () => void;
+  /** Fits the view again when a step lies outside of it. */
+  readonly refit: () => void;
 } {
   const box = useRef<T>(null);
   const instance = useRef<ReactFlowInstance | null>(null);
@@ -90,13 +92,23 @@ export function useRefit<T extends HTMLElement>(
     return () => observer.disconnect();
   }, []);
   const reveal = useCallback(() => show(box.current, instance.current), []);
-  return { box, onInit, reveal };
+  // After a change of the structure the view fits again when steps fell out of
+  // it; the step being worked on stays in view.
+  const refit = useCallback(() => {
+    const element = box.current;
+    if (element !== null && instance.current !== null && clipped(element)) {
+      place(instance.current, element, fit.current);
+      requestAnimationFrame(() => show(element, instance.current));
+    }
+  }, []);
+  return { box, onInit, reveal, refit };
 }
 
 /** Moves the view, at its scale, so the step marked current or open is inside the box. */
 function show(element: HTMLElement | null, given: ReactFlowInstance | null): void {
   {
-    const marked = element?.querySelector<HTMLElement>("[data-current], [data-selected]") ?? null;
+    const marked =
+      element?.querySelector<HTMLElement>("[data-current], [data-selected]") ?? element?.querySelector<HTMLElement>(".react-flow__node:focus-within") ?? null;
     const node = marked?.closest<HTMLElement>(".react-flow__node") ?? marked;
     if (element === null || given === null || node === null) {
       return;

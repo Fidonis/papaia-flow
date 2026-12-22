@@ -551,7 +551,7 @@
       "todo": "Fix the type or register the provider."
     },
     "FLOW-TRIGGER-FIELD-UNKNOWN": {
-      "what": "The workflow reads a field its trigger does not supply.",
+      "what": "The step “{step}” uses a value (“{value}”) that its trigger does not supply.",
       "consequence": "submit_blocked",
       "todo": "Use a field from the trigger's event or remove the reference."
     },

@@ -1745,6 +1745,26 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.hintOne",
+    "text": "1 note",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hintMany",
+    "text": "{n} notes",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hints",
+    "text": "Notes ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemsAndHints",
+    "text": "Problems ({n}), notes ({m})",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.toField",
     "text": "Go to the field",
     "kind": "text"
@@ -5060,6 +5080,11 @@
     "kind": "text"
   },
   {
+    "key": "console.branch.valueQuoted",
+    "text": "‘{value}’",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.noStandard",
     "text": "This building block needs nothing more.",
     "kind": "text"
@@ -6115,6 +6140,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.endWhen",
+    "text": "{end} if {condition}",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.unreachable",
     "text": "Never reached",
     "kind": "text"
@@ -6172,6 +6202,16 @@
   {
     "key": "console.editor.rejoinNothingAfter",
     "text": "No step follows the branch that this branch could skip.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReads",
+    "text": "Joining later is not possible: “{reader}” uses “{read}”, which does not run in the branch “{lane}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReadsFurther",
+    "text": "Not at every place: “{reader}” uses “{read}”, which does not run in the branch “{lane}”.",
     "kind": "text"
   },
   {
@@ -6251,7 +6291,7 @@
   },
   {
     "key": "console.editor.guardOn",
-    "text": "Go on; add the steps for that case yourself",
+    "text": "Add the steps for that case yourself",
     "kind": "text"
   },
   {
@@ -6287,6 +6327,31 @@
   {
     "key": "console.editor.unguarded",
     "text": "Failure path “{step}” removed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardContinue",
+    "text": "Go on as if nothing happened",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardOwnHint",
+    "text": "Then add at least one step to “If it fails”; until then the run is incomplete and is not saved.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedContinue",
+    "text": "“{step}” is guarded: when it fails, the run goes on.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedName",
+    "text": "Guarded: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardLosesOne",
+    "text": "The step in “If it fails” or “At the end” is removed.",
     "kind": "text"
   },
   {

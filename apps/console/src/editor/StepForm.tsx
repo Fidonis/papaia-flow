@@ -16,6 +16,7 @@ import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
+import { Icon } from "./Icon";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
 import { ConditionFields, ExpertFields, expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
@@ -1088,7 +1089,17 @@ export function Problems(props: {
   const { lang, problems } = props;
   const consequence = (problem: Problem, given: string): string =>
     props.unsaved === true ? text(lang, "editor.notSavedYet") : problem.warning === true ? consequenceText(lang, "change_kept") : given;
-  const summary = problems.length === 0 ? "" : text(lang, "editor.problems", { n: String(problems.length) });
+  // Findings that block are problems; the others (warnings) are hints.
+  const hints = problems.filter((p) => p.warning === true).length;
+  const blocking = problems.length - hints;
+  const summary =
+    problems.length === 0
+      ? ""
+      : hints === 0
+        ? text(lang, "editor.problems", { n: String(blocking) })
+        : blocking === 0
+          ? text(lang, "editor.hints", { n: String(hints) })
+          : text(lang, "editor.problemsAndHints", { n: String(blocking), m: String(hints) });
   // One polite status tells a change of the count; the items stay plain list
   // entries so an edit does not read every open problem out again.
   return (
@@ -1103,8 +1114,9 @@ export function Problems(props: {
               const message = validationMessage(lang, problem.code, problem.values);
               return (
                 <li key={`${index}:${problem.code}:${problem.step}:${problem.field}:${problem.values.value ?? ""}`}>
-                  <div className={classes.error}>
+                  <div className={problem.warning === true ? "flow-editor-hint" : classes.error} data-tone={problem.warning === true ? "warning" : undefined}>
                     <p data-pk-part="what">
+                      {problem.warning === true && <Icon name="warning" size="sm" />}
                       {message.what}{" "}
                       <span data-pk-part="consequence">{consequence(problem, message.consequence)}</span>
                     </p>

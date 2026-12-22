@@ -1,0 +1,4003 @@
+{
+  "a1-invoice-mail": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "A1: PDF attachments of the invoice mailbox are read, checked and entered as incoming invoices.",
+      "folder": "accounting",
+      "name": "invoice-mail-intake",
+      "title": "Invoice by mail"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "suppliers"
+        ],
+        "legal_basis": "legal_obligation",
+        "legal_reference": "Section 147 AO",
+        "purpose": "Enter incoming invoices received by mail",
+        "retention": {
+          "class": "buchungsbeleg"
+        }
+      },
+      "data_class": "confidential",
+      "run_as": {
+        "identity": "svc-flow-accounting",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "id": "each",
+          "items": "${trigger.data.attachments}",
+          "steps": [
+            {
+              "catch": [
+                {
+                  "id": "manual",
+                  "text": "Attachment ${item.name} of the mail '${trigger.data.subject}' from ${trigger.data.from} needs manual entry.",
+                  "to": {
+                    "groups": [
+                      "accounting"
+                    ]
+                  },
+                  "type": "notify@1"
+                }
+              ],
+              "id": "invoice",
+              "steps": [
+                {
+                  "connection": "invoice-mailbox",
+                  "id": "fetch",
+                  "input": {
+                    "index": "${item.index}",
+                    "message": "${trigger.data.ref}"
+                  },
+                  "type": "mail/attachment@1"
+                },
+                {
+                  "id": "text",
+                  "input": {
+                    "artifact": "${steps.fetch.output.artifact}",
+                    "max_pages": 10
+                  },
+                  "type": "docs/pdf_text@1"
+                },
+                {
+                  "id": "fields",
+                  "input": {
+                    "pages": "${steps.text.output.pages}"
+                  },
+                  "server": "InvoiceReader",
+                  "tool": "extract_invoice",
+                  "type": "mcp@1"
+                },
+                {
+                  "connection": "erp-db",
+                  "id": "supplier",
+                  "input": {
+                    "params": {
+                      "v": "${steps.fields.output.vat_id}"
+                    },
+                    "statement": "SELECT id FROM suppliers WHERE vat_id = :v AND blocked = false"
+                  },
+                  "type": "sql/query@1"
+                },
+                {
+                  "id": "check",
+                  "input": {
+                    "currency": "${steps.fields.output.currency}",
+                    "invoice_date": "${steps.fields.output.invoice_date}",
+                    "invoice_no": "${steps.fields.output.invoice_no}",
+                    "supplier_id": "${size(steps.supplier.output.rows) == 1 ? steps.supplier.output.rows[0].id : 0}",
+                    "total": "${steps.fields.output.total}"
+                  },
+                  "on_reject": "fail",
+                  "schema": {
+                    "properties": {
+                      "currency": {
+                        "enum": [
+                          "EUR"
+                        ]
+                      },
+                      "invoice_date": {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      "invoice_no": {
+                        "maxLength": 40,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "supplier_id": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "total": {
+                        "exclusiveMinimum": 0,
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "supplier_id",
+                      "invoice_no",
+                      "invoice_date",
+                      "total",
+                      "currency"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "validate@1"
+                },
+                {
+                  "connection": "erp-db",
+                  "id": "enter",
+                  "idempotency_key": "${trigger.data.message_id}/${item.name}",
+                  "input": {
+                    "params": {
+                      "d": "${steps.check.output.value.invoice_date}",
+                      "m": "${trigger.data.message_id}",
+                      "n": "${steps.check.output.value.invoice_no}",
+                      "s": "${steps.check.output.value.supplier_id}",
+                      "t": "${steps.check.output.value.total}"
+                    },
+                    "statement": "INSERT INTO incoming_invoices (supplier_id, invoice_no, invoice_date, total, source) VALUES (:s, :n, :d, :t, :m) ON CONFLICT (supplier_id, invoice_no) DO NOTHING"
+                  },
+                  "type": "sql/execute@1"
+                },
+                {
+                  "id": "duplicate",
+                  "text": "Invoice ${steps.check.output.value.invoice_no} from ${trigger.data.from} was entered before.",
+                  "to": {
+                    "groups": [
+                      "accounting"
+                    ]
+                  },
+                  "type": "notify@1",
+                  "when": "${steps.enter.output.row_count == 0}"
+                }
+              ],
+              "type": "try@1",
+              "when": "${item.content_type == 'application/pdf'}"
+            }
+          ],
+          "type": "for@1"
+        }
+      ],
+      "timeout": "30m",
+      "triggers": [
+        {
+          "config": {
+            "folder": "INBOX"
+          },
+          "connection": "invoice-mailbox",
+          "id": "mail-in",
+          "type": "mail/received@1",
+          "when": "${!trigger.data.auto_submitted && size(trigger.data.attachments) > 0}"
+        }
+      ]
+    }
+  },
+  "a10-legacy-system": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Reserve stock over SOAP and drop a delivery list for the legacy system",
+      "folder": "logistics",
+      "name": "legacy-order-handover",
+      "title": "Hand released orders to the legacy warehouse"
+    },
+    "spec": {
+      "concurrency": {
+        "key": "handover",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-logistics",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "connection": "legacy-db",
+          "id": "released",
+          "input": {
+            "max_rows": 100,
+            "params": {
+              "status": "released"
+            },
+            "statement": "SELECT order_no, article_no, quantity FROM orders WHERE status = :status ORDER BY order_no"
+          },
+          "type": "sql/query@1"
+        },
+        {
+          "id": "nothing",
+          "outcome": "skipped",
+          "type": "end@1",
+          "when": "${size(steps.released.output.rows) == 0}"
+        },
+        {
+          "id": "each",
+          "items": "${steps.released.output.rows}",
+          "steps": [
+            {
+              "compensate": [
+                {
+                  "connection": "legacy-warehouse",
+                  "id": "release",
+                  "input": {
+                    "namespace": "urn:legacy:warehouse",
+                    "operation": "ReleaseStock",
+                    "params": {
+                      "ReservationId": "${steps.reserve.output.result.ReservationId}"
+                    }
+                  },
+                  "type": "soap/call@1"
+                }
+              ],
+              "connection": "legacy-warehouse",
+              "id": "reserve",
+              "idempotency_key": "reserve-${item.order_no}",
+              "input": {
+                "namespace": "urn:legacy:warehouse",
+                "operation": "ReserveStock",
+                "params": {
+                  "ArticleNo": "${item.article_no}",
+                  "OrderNo": "${item.order_no}",
+                  "Quantity": "${item.quantity}"
+                }
+              },
+              "type": "soap/call@1"
+            },
+            {
+              "compensate": [
+                {
+                  "connection": "legacy-db",
+                  "id": "unmark",
+                  "input": {
+                    "params": {
+                      "next": "handed_over",
+                      "no": "${item.order_no}",
+                      "status": "released"
+                    },
+                    "statement": "UPDATE orders SET status = :status WHERE order_no = :no AND status = :next"
+                  },
+                  "type": "sql/execute@1"
+                }
+              ],
+              "connection": "legacy-db",
+              "id": "mark",
+              "idempotency_key": "mark-${item.order_no}",
+              "input": {
+                "params": {
+                  "next": "handed_over",
+                  "no": "${item.order_no}",
+                  "status": "released"
+                },
+                "statement": "UPDATE orders SET status = :next WHERE order_no = :no AND status = :status"
+              },
+              "type": "sql/execute@1"
+            }
+          ],
+          "type": "for@1"
+        },
+        {
+          "id": "list",
+          "input": {
+            "columns": [
+              "order_no",
+              "article_no",
+              "quantity"
+            ],
+            "delimiter": ";",
+            "rows": "${steps.released.output.rows}"
+          },
+          "type": "docs/csv_write@1"
+        },
+        {
+          "connection": "legacy-import",
+          "id": "drop",
+          "idempotency_key": "drop-${trigger.id}",
+          "input": {
+            "path": "import/delivery-${trigger.id}.csv",
+            "text": "${steps.list.output.text}"
+          },
+          "type": "files/write_file@1"
+        }
+      ],
+      "triggers": [
+        {
+          "config": {
+            "catch_up": "skip",
+            "cron": "*/15 6-20 * * 1-5",
+            "timezone": "Europe/Berlin"
+          },
+          "id": "every-quarter-hour",
+          "type": "schedule/cron@1"
+        }
+      ]
+    }
+  },
+  "a11-chat-request": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "File a purchase request from the chat and have it approved",
+      "folder": "purchasing",
+      "name": "chat-purchase-request",
+      "title": "Purchase request from the chat"
+    },
+    "spec": {
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-purchasing",
+        "mode": "caller"
+      },
+      "steps": [
+        {
+          "id": "budget",
+          "input": {},
+          "server": "erp",
+          "timeout": "30s",
+          "tool": "my_budget",
+          "type": "mcp@1"
+        },
+        {
+          "id": "check",
+          "input": {
+            "amount": "${trigger.data.amount}",
+            "available": "${steps.budget.output.structured.available}",
+            "cost_center": "${steps.budget.output.structured.cost_center}",
+            "item": "${trigger.data.item}"
+          },
+          "on_reject": "fail",
+          "rules": [
+            "${input.amount <= input.available}"
+          ],
+          "schema": {
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "available": {
+                "type": "number"
+              },
+              "cost_center": {
+                "pattern": "^[0-9]{4,8}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "amount",
+              "available",
+              "cost_center"
+            ],
+            "type": "object"
+          },
+          "timeout": "5s",
+          "type": "validate@1"
+        },
+        {
+          "as": "service",
+          "id": "file",
+          "steps": [
+            {
+              "assignees": {
+                "groups": [
+                  "purchasing-lead"
+                ]
+              },
+              "due": "3d",
+              "form": {
+                "initial": {
+                  "note": ""
+                },
+                "schema": {
+                  "properties": {
+                    "note": {
+                      "maxLength": 500,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "id": "approve",
+              "outcomes": [
+                "approved",
+                "rejected"
+              ],
+              "type": "approval@1"
+            },
+            {
+              "id": "order",
+              "idempotency_key": "purchase-${trigger.id}",
+              "input": {
+                "amount": "${steps.check.output.value.amount}",
+                "cost_center": "${steps.check.output.value.cost_center}",
+                "item": "${steps.check.output.value.item}",
+                "reason": "${trigger.data.reason}"
+              },
+              "server": "erp",
+              "tool": "create_purchase_request",
+              "type": "mcp@1",
+              "when": "${steps.approve.output.decision == 'approved'}"
+            },
+            {
+              "id": "tell",
+              "text": "Purchase request for ${steps.check.output.value.item}: ${steps.approve.output.decision}",
+              "to": {
+                "groups": [
+                  "purchasing"
+                ]
+              },
+              "type": "notify@1"
+            }
+          ],
+          "type": "block@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "chat",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "item": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "reason": {
+                "maxLength": 1000,
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "amount",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "mcp@1"
+        }
+      ]
+    }
+  },
+  "a12-llm-classification": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Classify a customer request and ask back by mail when unsure",
+      "folder": "support",
+      "name": "support-request-triage",
+      "title": "Classify support requests with a follow-up question"
+    },
+    "spec": {
+      "compliance": {
+        "ai_act": "transparency",
+        "ai_disclosure": true,
+        "data_subjects": [
+          "customers"
+        ],
+        "legal_basis": "contract",
+        "purpose": "Route customer requests to the responsible team",
+        "retention": {
+          "class": "handelsbrief"
+        }
+      },
+      "data_class": "personal",
+      "llm_budget": {
+        "run_tokens": 6000
+      },
+      "run_as": {
+        "identity": "svc-flow-support",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "id": "first",
+          "input": {
+            "subject": "${trigger.data.subject}",
+            "text": "${trigger.data.text}"
+          },
+          "max_tokens": 300,
+          "model": "${env.default_model}",
+          "output_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "enum": [
+                  "order",
+                  "invoice",
+                  "complaint",
+                  "other"
+                ]
+              },
+              "confidence": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "question": {
+                "maxLength": 500,
+                "type": "string"
+              }
+            },
+            "required": [
+              "category",
+              "confidence",
+              "question"
+            ],
+            "type": "object"
+          },
+          "prompt": "Assign the request to one category: order, invoice, complaint or other. Give your confidence between 0 and 1. When you are below 0.8, write one short, polite question to the customer that would let you decide; otherwise leave the question empty.",
+          "system": "You sort customer requests of a trading company. Answer only with JSON that matches the schema.",
+          "tests": {
+            "cases": [
+              {
+                "expect": {
+                  "fields": {
+                    "category": "invoice"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "subject": "Invoice 2026-118",
+                  "text": "The invoice shows 12 units but we received 10."
+                },
+                "name": "invoice"
+              },
+              {
+                "expect": {
+                  "fields": {
+                    "category": "order"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "subject": "New order",
+                  "text": "Please send 40 boxes of article 4711 to our usual address."
+                },
+                "name": "order"
+              },
+              {
+                "expect": {
+                  "fields": {
+                    "category": "complaint"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "subject": "Broken delivery",
+                  "text": "Half of the glasses arrived broken."
+                },
+                "name": "complaint"
+              },
+              {
+                "expect": {
+                  "schema": true
+                },
+                "input": {
+                  "subject": "Question",
+                  "text": "About last week."
+                },
+                "name": "unclear"
+              }
+            ],
+            "min_pass": 0.9
+          },
+          "type": "llm@1"
+        },
+        {
+          "catch": [
+            {
+              "id": "handover",
+              "text": "Request '${trigger.data.subject}' stays unclear after the follow-up questions; please take it over.",
+              "to": {
+                "groups": [
+                  "support-desk"
+                ]
+              },
+              "type": "notify@1"
+            },
+            {
+              "id": "stop",
+              "outcome": "skipped",
+              "type": "end@1"
+            }
+          ],
+          "id": "guard",
+          "steps": [
+            {
+              "id": "clarify",
+              "max": 2,
+              "steps": [
+                {
+                  "id": "open",
+                  "type": "set@1",
+                  "values": {
+                    "question": "${has(previous.again) ? previous.again.output.data.question : steps.first.output.data.question}"
+                  }
+                },
+                {
+                  "connection": "support-mail",
+                  "id": "ask",
+                  "input": {
+                    "subject": "Re: ${trigger.data.subject}",
+                    "text": "${steps.open.output.question}\n\nPlease reply to this mail. This question was written with the help\nof a language model; a person reads your request as well.",
+                    "to": [
+                      "${trigger.data.from}"
+                    ]
+                  },
+                  "type": "mail/send@1"
+                },
+                {
+                  "correlation": "${steps.ask.output.message_id}",
+                  "id": "reply",
+                  "signal": "mail-reply",
+                  "timeout": "5d",
+                  "type": "wait_signal@1"
+                },
+                {
+                  "id": "again",
+                  "input": {
+                    "answer": "${steps.reply.output.text}",
+                    "question": "${steps.open.output.question}",
+                    "subject": "${trigger.data.subject}",
+                    "text": "${trigger.data.text}"
+                  },
+                  "max_tokens": 300,
+                  "model": "${env.default_model}",
+                  "output_schema": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "category": {
+                        "enum": [
+                          "order",
+                          "invoice",
+                          "complaint",
+                          "other"
+                        ]
+                      },
+                      "confidence": {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "question": {
+                        "maxLength": 500,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "category",
+                      "confidence",
+                      "question"
+                    ],
+                    "type": "object"
+                  },
+                  "prompt": "Assign the request to one category: order, invoice, complaint or other, using the customer's answer to the question. Give your confidence between 0 and 1. When you are below 0.8, write one further short, polite question; otherwise leave it empty.",
+                  "system": "You sort customer requests of a trading company. Answer only with JSON that matches the schema.",
+                  "tests": {
+                    "cases": [
+                      {
+                        "expect": {
+                          "fields": {
+                            "category": "invoice"
+                          },
+                          "schema": true
+                        },
+                        "input": {
+                          "answer": "It is about invoice 2026-118, the amount is wrong.",
+                          "question": "Is your question about an order, an invoice or a delivery?",
+                          "subject": "Question",
+                          "text": "About last week."
+                        },
+                        "name": "answer-gives-invoice"
+                      },
+                      {
+                        "expect": {
+                          "fields": {
+                            "category": "complaint"
+                          },
+                          "schema": true
+                        },
+                        "input": {
+                          "answer": "The chairs you delivered on Monday are scratched.",
+                          "question": "What exactly went wrong?",
+                          "subject": "Problem",
+                          "text": "Not happy."
+                        },
+                        "name": "answer-gives-complaint"
+                      },
+                      {
+                        "expect": {
+                          "schema": true
+                        },
+                        "input": {
+                          "answer": "Just call.",
+                          "question": "How can we help you?",
+                          "subject": "Hello",
+                          "text": "Call me."
+                        },
+                        "name": "answer-stays-unclear"
+                      }
+                    ],
+                    "min_pass": 0.9
+                  },
+                  "type": "llm@1"
+                }
+              ],
+              "type": "repeat@1",
+              "until": "${steps.again.output.data.confidence >= 0.8}",
+              "when": "${steps.first.output.data.confidence < 0.8}"
+            }
+          ],
+          "type": "try@1"
+        },
+        {
+          "id": "decided",
+          "type": "set@1",
+          "values": {
+            "category": "${'again' in steps ? steps.again.output.data.category : steps.first.output.data.category}"
+          }
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "id": "to-order",
+                  "text": "New order request: ${trigger.data.subject}",
+                  "to": {
+                    "groups": [
+                      "support-order"
+                    ]
+                  },
+                  "type": "notify@1"
+                }
+              ],
+              "when": "${steps.decided.output.category == 'order'}"
+            },
+            {
+              "steps": [
+                {
+                  "id": "to-invoice",
+                  "text": "New invoice request: ${trigger.data.subject}",
+                  "to": {
+                    "groups": [
+                      "support-invoice"
+                    ]
+                  },
+                  "type": "notify@1"
+                }
+              ],
+              "when": "${steps.decided.output.category == 'invoice'}"
+            },
+            {
+              "steps": [
+                {
+                  "id": "to-complaint",
+                  "text": "New complaint request: ${trigger.data.subject}",
+                  "to": {
+                    "groups": [
+                      "support-complaint"
+                    ]
+                  },
+                  "type": "notify@1"
+                }
+              ],
+              "when": "${steps.decided.output.category == 'complaint'}"
+            }
+          ],
+          "default": [
+            {
+              "id": "to-other",
+              "text": "New other request: ${trigger.data.subject}",
+              "to": {
+                "groups": [
+                  "support-other"
+                ]
+              },
+              "type": "notify@1"
+            }
+          ],
+          "id": "route",
+          "type": "switch@1"
+        }
+      ],
+      "triggers": [
+        {
+          "config": {
+            "folder": "INBOX"
+          },
+          "connection": "support-mailbox",
+          "id": "request",
+          "type": "mail/received@1",
+          "when": "${!trigger.data.auto_submitted && trigger.data.thread_id == trigger.data.message_id}"
+        },
+        {
+          "config": {
+            "folder": "INBOX"
+          },
+          "connection": "support-mailbox",
+          "id": "replies",
+          "signal": {
+            "correlation": "${trigger.data.in_reply_to}",
+            "name": "mail-reply"
+          },
+          "type": "mail/received@1",
+          "when": "${!trigger.data.auto_submitted && trigger.data.thread_id != trigger.data.message_id}"
+        }
+      ]
+    }
+  },
+  "a2-onboarding": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "A2: form, account, badge and laptop in parallel, signed contract, payroll; compensated in reverse order.",
+      "folder": "hr",
+      "name": "employee-onboarding",
+      "title": "Onboarding of a new employee"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "employees"
+        ],
+        "legal_basis": "contract",
+        "purpose": "Set up the employment of a new employee",
+        "purpose_category": "hr.onboarding",
+        "retention": {
+          "class": "default"
+        }
+      },
+      "concurrency": {
+        "key": "${trigger.data.personnel_no}",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "employee",
+      "run_as": {
+        "identity": "svc-flow-hr",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "compensate": [
+            {
+              "connection": "hr-system",
+              "id": "drop_record",
+              "input": {
+                "employee_id": "${steps.record.output.employee_id}"
+              },
+              "type": "hr/delete_employee@1"
+            }
+          ],
+          "connection": "hr-system",
+          "id": "record",
+          "idempotency_key": "record-${trigger.data.personnel_no}",
+          "input": {
+            "department": "${trigger.data.department}",
+            "family_name": "${trigger.data.family_name}",
+            "given_name": "${trigger.data.given_name}",
+            "personnel_no": "${trigger.data.personnel_no}",
+            "start_date": "${trigger.data.start_date}"
+          },
+          "type": "hr/create_employee@1"
+        },
+        {
+          "compensate": [
+            {
+              "connection": "directory",
+              "id": "disable_account",
+              "input": {
+                "account_id": "${steps.account.output.account_id}"
+              },
+              "type": "iam/disable_account@1"
+            }
+          ],
+          "connection": "directory",
+          "id": "account",
+          "idempotency_key": "account-${trigger.data.personnel_no}",
+          "input": {
+            "employee_id": "${steps.record.output.employee_id}",
+            "enabled_from": "${trigger.data.start_date}",
+            "family_name": "${trigger.data.family_name}",
+            "given_name": "${trigger.data.given_name}"
+          },
+          "type": "iam/create_account@1"
+        },
+        {
+          "branches": [
+            {
+              "id": "building",
+              "steps": [
+                {
+                  "compensate": [
+                    {
+                      "connection": "facilities",
+                      "id": "revoke_badge",
+                      "input": {
+                        "badge_id": "${steps.badge.output.badge_id}"
+                      },
+                      "type": "facilities/revoke_badge@1"
+                    }
+                  ],
+                  "connection": "facilities",
+                  "id": "badge",
+                  "idempotency_key": "badge-${trigger.data.personnel_no}",
+                  "input": {
+                    "employee_id": "${steps.record.output.employee_id}",
+                    "valid_from": "${trigger.data.start_date}"
+                  },
+                  "type": "facilities/issue_badge@1"
+                }
+              ]
+            },
+            {
+              "id": "equipment",
+              "steps": [
+                {
+                  "compensate": [
+                    {
+                      "connection": "asset-management",
+                      "id": "cancel_order",
+                      "input": {
+                        "order_id": "${steps.laptop.output.order_id}"
+                      },
+                      "type": "assets/cancel_order@1"
+                    }
+                  ],
+                  "connection": "asset-management",
+                  "id": "laptop",
+                  "idempotency_key": "laptop-${trigger.data.personnel_no}",
+                  "input": {
+                    "deliver_by": "${trigger.data.start_date}",
+                    "employee_id": "${steps.record.output.employee_id}",
+                    "item": "laptop"
+                  },
+                  "type": "assets/order_equipment@1",
+                  "when": "${trigger.data.laptop}"
+                }
+              ]
+            }
+          ],
+          "id": "provision",
+          "join": "all",
+          "type": "parallel@1"
+        },
+        {
+          "correlation": "${trigger.data.personnel_no}",
+          "id": "contract",
+          "signal": "contract-signed",
+          "timeout": "30d",
+          "type": "wait_signal@1"
+        },
+        {
+          "id": "withdrawn",
+          "outcome": "failed",
+          "type": "end@1",
+          "when": "${steps.contract.output.status != 'signed'}"
+        },
+        {
+          "connection": "payroll",
+          "id": "payroll",
+          "idempotency_key": "payroll-${trigger.data.personnel_no}",
+          "input": {
+            "employee_id": "${steps.record.output.employee_id}",
+            "start_date": "${trigger.data.start_date}"
+          },
+          "type": "payroll/register@1"
+        },
+        {
+          "id": "welcome",
+          "text": "Onboarding of ${trigger.data.given_name} ${trigger.data.family_name} done, account ${steps.account.output.account_id}.",
+          "to": {
+            "groups": [
+              "hr-onboarding"
+            ]
+          },
+          "type": "notify@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "hire",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "department": {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              "family_name": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "given_name": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "laptop": {
+                "type": "boolean"
+              },
+              "personnel_no": {
+                "pattern": "^[0-9]{4,8}$",
+                "type": "string"
+              },
+              "start_date": {
+                "format": "date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "personnel_no",
+              "given_name",
+              "family_name",
+              "start_date",
+              "department",
+              "laptop"
+            ],
+            "type": "object"
+          },
+          "title": "New employee",
+          "type": "form@1"
+        }
+      ]
+    }
+  },
+  "a3-reconciliation": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "A3: schedule, state store mark, SQL and a batch whose error list goes to accounting.",
+      "folder": "accounting",
+      "name": "bank-reconciliation",
+      "title": "Reconciliation of bank lines"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "customers",
+          "suppliers"
+        ],
+        "legal_basis": "legal_obligation",
+        "legal_reference": "Section 147 AO",
+        "purpose": "Reconcile bank lines with open items",
+        "retention": {
+          "class": "buchungsbeleg"
+        }
+      },
+      "concurrency": {
+        "key": "bank-reconciliation",
+        "max": 1,
+        "on_conflict": "queue"
+      },
+      "data_class": "confidential",
+      "run_as": {
+        "identity": "svc-flow-accounting",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "id": "mark",
+          "key": "last-complete-run",
+          "scope": "workflow",
+          "type": "state.get@1"
+        },
+        {
+          "connection": "finance-db",
+          "id": "lines",
+          "input": {
+            "max_rows": 5000,
+            "params": {
+              "since": "${steps.mark.output.value == null ? '1970-01-01T00:00:00Z' : steps.mark.output.value}",
+              "until": "${trigger.data.scheduled}"
+            },
+            "statement": "SELECT line_id, reference, amount FROM bank_lines WHERE booked_at > :since AND booked_at <= :until ORDER BY booked_at, line_id"
+          },
+          "retry": {
+            "backoff": "exponential",
+            "max_attempts": 3
+          },
+          "type": "sql/query@1"
+        },
+        {
+          "id": "match",
+          "items": "${steps.lines.output.rows}",
+          "max_errors": 100,
+          "size": 200,
+          "steps": [
+            {
+              "connection": "finance-db",
+              "id": "settle",
+              "idempotency_key": "settle-${item.line_id}",
+              "input": {
+                "params": {
+                  "amount": "${item.amount}",
+                  "line": "${item.line_id}",
+                  "ref": "${item.reference}"
+                },
+                "statement": "UPDATE open_items SET settled_by = :line WHERE reference = :ref AND amount = :amount AND settled_by IS NULL"
+              },
+              "type": "sql/execute@1"
+            },
+            {
+              "id": "one",
+              "input": {
+                "line_id": "${item.line_id}",
+                "settled": "${steps.settle.output.row_count}"
+              },
+              "on_reject": "fail",
+              "schema": {
+                "properties": {
+                  "settled": {
+                    "const": 1
+                  }
+                },
+                "type": "object"
+              },
+              "type": "validate@1"
+            }
+          ],
+          "type": "batch@1"
+        },
+        {
+          "id": "errors",
+          "steps": [
+            {
+              "id": "table",
+              "input": {
+                "columns": [
+                  "row",
+                  "step",
+                  "error"
+                ],
+                "delimiter": ";",
+                "encoding": "utf-8-sig",
+                "rows": "${steps.match.output.errors}"
+              },
+              "type": "docs/csv_write@1"
+            },
+            {
+              "content": "${steps.table.output.text}",
+              "id": "keep",
+              "media_type": "text/csv",
+              "name": "reconciliation-errors-${trigger.data.local}.csv",
+              "type": "artifact.put@1"
+            },
+            {
+              "id": "report",
+              "text": "Reconciliation: ${steps.match.output.failed} of ${steps.match.output.total} bank lines without a matching open item; list ${steps.keep.output.ref}.",
+              "to": {
+                "groups": [
+                  "accounting"
+                ]
+              },
+              "type": "notify@1"
+            }
+          ],
+          "type": "block@1",
+          "when": "${steps.match.output.failed > 0}"
+        },
+        {
+          "expected": "${steps.mark.output.value}",
+          "id": "advance",
+          "key": "last-complete-run",
+          "scope": "workflow",
+          "type": "state.set@1",
+          "value": "${trigger.data.scheduled}"
+        }
+      ],
+      "timeout": "2h",
+      "triggers": [
+        {
+          "config": {
+            "business_days_only": true,
+            "catch_up": "latest",
+            "cron": "30 5 * * *",
+            "timezone": "Europe/Berlin"
+          },
+          "id": "nightly",
+          "type": "schedule/cron@1"
+        }
+      ]
+    }
+  },
+  "a4-approval-escalation": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "A4: approval with reminders and escalation levels in business hours and days; an overdue release is rejected.",
+      "folder": "accounting",
+      "name": "invoice-release-escalation",
+      "title": "Invoice release with escalation"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "suppliers"
+        ],
+        "legal_basis": "legal_obligation",
+        "legal_reference": "Section 147 AO",
+        "purpose": "Release incoming invoices for payment",
+        "retention": {
+          "class": "buchungsbeleg"
+        }
+      },
+      "concurrency": {
+        "key": "${trigger.data.invoice_id}",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "confidential",
+      "run_as": {
+        "identity": "svc-flow-accounting",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "assignees": {
+            "groups": [
+              "cost-center-owner"
+            ]
+          },
+          "escalation": [
+            {
+              "after": "4bh",
+              "remind": "assignees"
+            },
+            {
+              "after": "1bd",
+              "remind": "assignees"
+            },
+            {
+              "add": {
+                "groups": [
+                  "department-head"
+                ]
+              },
+              "after": "2bd"
+            },
+            {
+              "add": {
+                "groups": [
+                  "finance-director"
+                ]
+              },
+              "after": "4bd"
+            },
+            {
+              "after": "5bd",
+              "then": "reject"
+            }
+          ],
+          "form": {
+            "schema": {
+              "properties": {
+                "reason": {
+                  "maxLength": 500,
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "id": "release",
+          "outcomes": [
+            "approve",
+            "reject"
+          ],
+          "title": "Release invoice ${trigger.data.invoice_id} of ${trigger.data.supplier} (${trigger.data.total} EUR)",
+          "type": "approval@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "connection": "erp-main",
+                  "id": "pay",
+                  "idempotency_key": "release-${trigger.data.invoice_id}",
+                  "input": {
+                    "invoice": "${trigger.data.invoice_id}"
+                  },
+                  "type": "erp/release_invoice@1"
+                }
+              ],
+              "when": "${steps.release.output.decision == 'approve'}"
+            },
+            {
+              "steps": [
+                {
+                  "connection": "erp-main",
+                  "id": "overdue",
+                  "idempotency_key": "block-${trigger.data.invoice_id}",
+                  "input": {
+                    "invoice": "${trigger.data.invoice_id}",
+                    "reason": "release overdue"
+                  },
+                  "type": "erp/block_invoice@1"
+                },
+                {
+                  "id": "tell-overdue",
+                  "text": "Invoice ${trigger.data.invoice_id} was not released within five business days and is blocked.",
+                  "to": {
+                    "groups": [
+                      "accounting-lead"
+                    ]
+                  },
+                  "type": "notify@1"
+                }
+              ],
+              "when": "${size(steps.release.output.decided_by) == 0}"
+            }
+          ],
+          "default": [
+            {
+              "id": "why",
+              "type": "set@1",
+              "values": {
+                "reason": "${'reason' in steps.release.output.form ? steps.release.output.form.reason : 'no reason given'}"
+              }
+            },
+            {
+              "connection": "erp-main",
+              "id": "held",
+              "idempotency_key": "block-${trigger.data.invoice_id}",
+              "input": {
+                "invoice": "${trigger.data.invoice_id}",
+                "reason": "${steps.why.output.reason}"
+              },
+              "type": "erp/block_invoice@1"
+            },
+            {
+              "id": "tell-rejected",
+              "text": "Invoice ${trigger.data.invoice_id} was rejected: ${steps.why.output.reason}",
+              "to": {
+                "groups": [
+                  "accounting"
+                ]
+              },
+              "type": "notify@1"
+            }
+          ],
+          "id": "route",
+          "type": "switch@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "requested",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cost_center": {
+                "pattern": "^[0-9]{4}$",
+                "type": "string"
+              },
+              "invoice_id": {
+                "pattern": "^[A-Z0-9-]{1,40}$",
+                "type": "string"
+              },
+              "supplier": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "total": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "invoice_id",
+              "supplier",
+              "total",
+              "cost_center"
+            ],
+            "type": "object"
+          },
+          "title": "Invoice awaiting release",
+          "type": "api@1"
+        }
+      ]
+    }
+  },
+  "a5-file-intake": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "A5: every new PDF on the share is moved and registered.",
+      "folder": "accounting",
+      "name": "invoice-file-intake",
+      "title": "File intake on the invoice share"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "suppliers"
+        ],
+        "legal_basis": "legal_obligation",
+        "legal_reference": "Section 147 AO",
+        "purpose": "Take in invoice files from the share",
+        "retention": {
+          "class": "buchungsbeleg"
+        }
+      },
+      "data_class": "confidential",
+      "run_as": {
+        "identity": "svc-flow-accounting",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "catch": [
+            {
+              "id": "report",
+              "text": "File ${trigger.data.path} could not be taken in.",
+              "to": {
+                "groups": [
+                  "accounting-lead"
+                ]
+              },
+              "type": "notify@1"
+            }
+          ],
+          "id": "guard",
+          "steps": [
+            {
+              "connection": "invoice-share",
+              "id": "move",
+              "idempotency_key": "${trigger.id}",
+              "input": {
+                "from": "${trigger.data.path}",
+                "to": "processed/${trigger.data.path}"
+              },
+              "timeout": "2m",
+              "type": "files/move_file@1"
+            },
+            {
+              "connection": "intake-db",
+              "id": "register",
+              "idempotency_key": "${trigger.id}",
+              "input": {
+                "params": {
+                  "e": "${trigger.id}",
+                  "h": "${steps.move.output.sha256}",
+                  "p": "${steps.move.output.path}",
+                  "s": "${steps.move.output.size}"
+                },
+                "statement": "INSERT INTO file_intake (path, sha256, size, source_event) VALUES (:p, :h, :s, :e) ON CONFLICT (sha256) DO NOTHING"
+              },
+              "type": "sql/execute@1"
+            },
+            {
+              "id": "known",
+              "text": "File ${steps.move.output.path} has the same content as a file registered before.",
+              "to": {
+                "groups": [
+                  "accounting"
+                ]
+              },
+              "type": "notify@1",
+              "when": "${steps.register.output.row_count == 0}"
+            }
+          ],
+          "type": "try@1"
+        },
+        {
+          "id": "done",
+          "outcome": "succeeded",
+          "type": "end@1"
+        }
+      ],
+      "timeout": "30m",
+      "triggers": [
+        {
+          "config": {
+            "directory": "incoming",
+            "pattern": "*.pdf",
+            "settle_s": 30
+          },
+          "connection": "invoice-share",
+          "id": "new-file",
+          "type": "files/new_file@1",
+          "when": "${trigger.data.size > 0}"
+        }
+      ]
+    }
+  },
+  "a6-approval-chain": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "A6: team lead (approve, returned, reject) in a repeat loop, then the finance board with a quorum of two.",
+      "folder": "purchasing",
+      "name": "purchase-request-approval",
+      "title": "Purchase request with approval chain"
+    },
+    "spec": {
+      "concurrency": {
+        "key": "${trigger.data.request_no}",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-purchasing",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "id": "review",
+          "max": 3,
+          "steps": [
+            {
+              "assignees": {
+                "groups": [
+                  "team-lead"
+                ]
+              },
+              "escalation": [
+                {
+                  "after": "1bd",
+                  "remind": "assignees"
+                }
+              ],
+              "form": {
+                "schema": {
+                  "properties": {
+                    "note": {
+                      "maxLength": 500,
+                      "title": "Note for the requester",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "id": "lead",
+              "outcomes": [
+                "approve",
+                "returned",
+                "reject"
+              ],
+              "title": "Purchase request ${trigger.data.request_no}: ${trigger.data.subject}",
+              "type": "approval@1"
+            },
+            {
+              "correlation": "${trigger.data.request_no}",
+              "id": "fix",
+              "signal": "request-corrected",
+              "type": "wait_signal@1",
+              "when": "${steps.lead.output.decision == 'returned'}"
+            }
+          ],
+          "type": "repeat@1",
+          "until": "${steps.lead.output.decision != 'returned'}"
+        },
+        {
+          "id": "final",
+          "type": "set@1",
+          "values": {
+            "amount": "${'fix' in steps ? steps.fix.output.amount : trigger.data.amount}",
+            "cost_center": "${'fix' in steps ? steps.fix.output.cost_center : trigger.data.cost_center}"
+          }
+        },
+        {
+          "id": "declined",
+          "outcome": "skipped",
+          "type": "end@1",
+          "when": "${steps.lead.output.decision == 'reject'}"
+        },
+        {
+          "assignees": {
+            "groups": [
+              "finance-board"
+            ]
+          },
+          "escalation": [
+            {
+              "after": "2bd",
+              "remind": "assignees"
+            }
+          ],
+          "id": "board",
+          "outcomes": [
+            "approve",
+            "reject"
+          ],
+          "quorum": 2,
+          "title": "Purchase request ${trigger.data.request_no} over the limit",
+          "type": "approval@1",
+          "when": "${double(steps.final.output.amount) > 5000.0}"
+        },
+        {
+          "id": "refused",
+          "outcome": "skipped",
+          "type": "end@1",
+          "when": "${'board' in steps && steps.board.output.decision == 'reject'}"
+        },
+        {
+          "connection": "erp-main",
+          "id": "order",
+          "idempotency_key": "${trigger.data.request_no}",
+          "input": {
+            "amount": "${steps.final.output.amount}",
+            "cost_center": "${steps.final.output.cost_center}",
+            "request": "${trigger.data.request_no}",
+            "subject": "${trigger.data.subject}"
+          },
+          "type": "erp/create_purchase_order@1"
+        },
+        {
+          "id": "tell",
+          "text": "Purchase request ${trigger.data.request_no} approved, order ${steps.order.output.order_no}.",
+          "to": {
+            "groups": [
+              "purchasing"
+            ]
+          },
+          "type": "notify@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "request",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "cost_center": {
+                "pattern": "^[0-9]{4}$",
+                "type": "string"
+              },
+              "request_no": {
+                "pattern": "^PR-[0-9]{4,8}$",
+                "type": "string"
+              },
+              "subject": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "request_no",
+              "subject",
+              "amount",
+              "cost_center"
+            ],
+            "type": "object"
+          },
+          "title": "Purchase request",
+          "type": "form@1"
+        }
+      ]
+    }
+  },
+  "a7-mail-report": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Send last week's sales by region as a table in a mail",
+      "folder": "reporting",
+      "name": "weekly-sales-report",
+      "title": "Weekly sales report by mail"
+    },
+    "spec": {
+      "concurrency": {
+        "key": "weekly",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-reporting",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "connection": "sales-db",
+          "id": "figures",
+          "input": {
+            "max_rows": 200,
+            "statement": "SELECT region, order_count, revenue FROM sales_last_week ORDER BY region"
+          },
+          "type": "sql/query@1"
+        },
+        {
+          "id": "nothing",
+          "outcome": "skipped",
+          "type": "end@1",
+          "when": "${size(steps.figures.output.rows) == 0}"
+        },
+        {
+          "id": "recipients",
+          "key": "weekly-sales-recipients",
+          "scope": "folder",
+          "type": "state.get@1"
+        },
+        {
+          "connection": "reporting-mail",
+          "id": "send",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "html": "<p>Sales of last week by region:</p> ${htmlTable(steps.figures.output.rows, ['region', 'order_count', 'revenue'])} <p>${steps.figures.output.truncated == true ? 'The list is cut at 200 rows.' : 'The list is complete.'} This mail is sent automatically every Monday.</p>",
+            "subject": "Weekly sales by region: ${size(steps.figures.output.rows)} regions",
+            "text": "Sales of last week by region:\n\n${table(steps.figures.output.rows, ['region', 'order_count', 'revenue'])}\n\n${steps.figures.output.truncated == true ? 'The list is cut at 200 rows.' : 'The list is complete.'}\nThis mail is sent automatically every Monday.",
+            "to": "${steps.recipients.output.value}"
+          },
+          "type": "mail/send@1"
+        }
+      ],
+      "triggers": [
+        {
+          "config": {
+            "catch_up": "latest",
+            "cron": "0 7 * * 1",
+            "timezone": "Europe/Berlin"
+          },
+          "id": "weekly",
+          "type": "schedule/cron@1"
+        }
+      ]
+    }
+  },
+  "a8-shop-webhook": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Store new shop orders delivered by a signed webhook",
+      "folder": "sales",
+      "name": "shop-order-intake",
+      "title": "Shop orders by webhook"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "customers"
+        ],
+        "legal_basis": "contract",
+        "purpose": "Fulfil orders placed in the online shop",
+        "retention": {
+          "class": "handelsbrief"
+        }
+      },
+      "data_class": "personal",
+      "run_as": {
+        "identity": "svc-flow-sales",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "id": "order",
+          "input": {
+            "order": "${'headers' in trigger.data ? trigger.data.body : trigger.data.body.data}"
+          },
+          "on_reject": "fail",
+          "schema": {
+            "properties": {
+              "order": {
+                "properties": {
+                  "currency": {
+                    "pattern": "^[A-Z]{3}$",
+                    "type": "string"
+                  },
+                  "email": {
+                    "maxLength": 254,
+                    "type": "string"
+                  },
+                  "id": {
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                    "type": "string"
+                  },
+                  "number": {
+                    "maxLength": 32,
+                    "type": "string"
+                  },
+                  "total": {
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "id",
+                  "number",
+                  "email",
+                  "total",
+                  "currency"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "order"
+            ],
+            "type": "object"
+          },
+          "type": "validate@1"
+        },
+        {
+          "connection": "orders-db",
+          "id": "store",
+          "idempotency_key": "shop-order-${steps.order.output.value.order.id}",
+          "input": {
+            "params": {
+              "currency": "${steps.order.output.value.order.currency}",
+              "email": "${steps.order.output.value.order.email}",
+              "id": "${steps.order.output.value.order.id}",
+              "no": "${steps.order.output.value.order.number}",
+              "total": "${steps.order.output.value.order.total}"
+            },
+            "statement": "INSERT INTO shop_orders (ext_id, order_no, email, total, currency) VALUES (:id, :no, :email, :total, :currency) ON CONFLICT (ext_id) DO NOTHING"
+          },
+          "type": "sql/execute@1"
+        },
+        {
+          "id": "tell",
+          "text": "New shop order ${steps.order.output.value.order.number} (${string(steps.order.output.value.order.total)} ${steps.order.output.value.order.currency})",
+          "to": {
+            "groups": [
+              "order-desk"
+            ]
+          },
+          "type": "notify@1",
+          "when": "${steps.store.output.row_count > 0}"
+        }
+      ],
+      "triggers": [
+        {
+          "config": {
+            "path": "shop-orders-standard",
+            "profile": "standard"
+          },
+          "id": "shop-standard",
+          "type": "webhook/receive@1",
+          "when": "${trigger.data.body.type == 'order.created'}"
+        },
+        {
+          "config": {
+            "algorithm": "sha256",
+            "encoding": "base64",
+            "header": "X-Shop-Signature",
+            "headers": [
+              "x-shop-topic"
+            ],
+            "id_header": "X-Shop-Webhook-Id",
+            "path": "shop-orders-hmac",
+            "profile": "hmac"
+          },
+          "id": "shop-hmac",
+          "type": "webhook/receive@1",
+          "when": "${'headers' in trigger.data && trigger.data.headers['x-shop-topic'] == 'orders/create'}"
+        }
+      ]
+    }
+  },
+  "a9-mass-update": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Apply the imported prices to every article, row by row",
+      "folder": "pricing",
+      "name": "nightly-price-update",
+      "title": "Nightly price update"
+    },
+    "spec": {
+      "concurrency": {
+        "key": "prices",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-pricing",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "connection": "pricing-db",
+          "id": "export",
+          "input": {
+            "export": true,
+            "statement": "SELECT sku, price, currency FROM price_import ORDER BY sku"
+          },
+          "type": "sql/query@1"
+        },
+        {
+          "id": "prices",
+          "items": "${steps.export.output.pages}",
+          "max_errors": 50,
+          "parallel": 4,
+          "size": 500,
+          "steps": [
+            {
+              "id": "check",
+              "input": {
+                "currency": "${item.currency}",
+                "price": "${item.price}",
+                "sku": "${item.sku}"
+              },
+              "on_reject": "fail",
+              "schema": {
+                "properties": {
+                  "currency": {
+                    "pattern": "^[A-Z]{3}$",
+                    "type": "string"
+                  },
+                  "price": {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  "sku": {
+                    "pattern": "^[A-Z0-9-]{1,32}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sku",
+                  "price",
+                  "currency"
+                ],
+                "type": "object"
+              },
+              "type": "validate@1"
+            },
+            {
+              "connection": "shop-db",
+              "id": "apply",
+              "idempotency_key": "price-${trigger.id}-${steps.check.output.value.sku}",
+              "input": {
+                "params": {
+                  "currency": "${steps.check.output.value.currency}",
+                  "price": "${steps.check.output.value.price}",
+                  "sku": "${steps.check.output.value.sku}"
+                },
+                "statement": "UPDATE articles SET price = :price, currency = :currency WHERE sku = :sku"
+              },
+              "type": "sql/execute@1"
+            }
+          ],
+          "timeout": "6h",
+          "type": "batch@1"
+        },
+        {
+          "id": "report",
+          "text": "Price update: ${string(steps.prices.output.processed)} of ${string(steps.prices.output.total)} rows applied, ${string(steps.prices.output.failed)} on the error list.",
+          "to": {
+            "groups": [
+              "pricing-team"
+            ]
+          },
+          "type": "notify@1"
+        }
+      ],
+      "triggers": [
+        {
+          "config": {
+            "catch_up": "latest",
+            "cron": "30 1 * * *",
+            "timezone": "Europe/Berlin"
+          },
+          "id": "nightly",
+          "type": "schedule/cron@1"
+        }
+      ]
+    }
+  },
+  "r1-inbox-reply": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Classify incoming mail, draft a reply, have it approved and send it.",
+      "folder": "sales",
+      "name": "inbox-reply-draft",
+      "title": "Sales inbox: reply draft with approval"
+    },
+    "spec": {
+      "compliance": {
+        "ai_act": "minimal",
+        "data_subjects": [
+          "customers",
+          "prospects"
+        ],
+        "legal_basis": "contract",
+        "purpose": "Answer requests of customers and prospects sent to the sales inbox.",
+        "retention": {
+          "class": "handelsbrief"
+        }
+      },
+      "concurrency": {
+        "key": "${trigger.data.thread_id}",
+        "max": 1,
+        "on_conflict": "queue"
+      },
+      "data_class": "personal",
+      "run_as": {
+        "identity": "svc-flow-sales-inbox",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "id": "classify",
+          "input": {
+            "body": "${trigger.data.text}",
+            "subject": "${trigger.data.subject}"
+          },
+          "model": "${env.default_model}",
+          "output_schema": {
+            "properties": {
+              "intent": {
+                "enum": [
+                  "offer",
+                  "question",
+                  "spam"
+                ]
+              },
+              "need": {
+                "maxLength": 500,
+                "type": "string"
+              }
+            },
+            "required": [
+              "intent",
+              "need"
+            ],
+            "type": "object"
+          },
+          "retry": {
+            "backoff": "exponential",
+            "max_attempts": 3
+          },
+          "system": "Classify the request. Answer only in the schema.",
+          "type": "llm@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "connection": "sales-mailbox",
+                  "id": "archive",
+                  "input": {
+                    "folder": "Junk",
+                    "message": "${trigger.data.ref}"
+                  },
+                  "type": "mail/move@1"
+                },
+                {
+                  "id": "stop",
+                  "outcome": "skipped",
+                  "type": "end@1"
+                }
+              ],
+              "when": "${steps.classify.output.data.intent == 'spam'}"
+            }
+          ],
+          "id": "route",
+          "type": "switch@1"
+        },
+        {
+          "id": "lookup",
+          "input": {
+            "query": "${steps.classify.output.data.need}"
+          },
+          "on_error": "continue",
+          "server": "Wiki",
+          "timeout": "30s",
+          "tool": "search_pages",
+          "type": "mcp@1"
+        },
+        {
+          "id": "draft",
+          "input": {
+            "context": "${steps.lookup.output}",
+            "mail": "${trigger.data.text}"
+          },
+          "model": "${env.default_model}",
+          "system": "Write a reply draft. Use only the context.",
+          "type": "llm@1"
+        },
+        {
+          "assignees": {
+            "groups": [
+              "sales-clerk"
+            ]
+          },
+          "escalation": [
+            {
+              "after": "4bh",
+              "remind": "assignees"
+            },
+            {
+              "add": {
+                "groups": [
+                  "sales-lead"
+                ]
+              },
+              "after": "1bd"
+            },
+            {
+              "after": "3bd",
+              "then": "reject"
+            }
+          ],
+          "form": {
+            "initial": {
+              "draft": "${steps.draft.output.text}"
+            },
+            "schema": {
+              "properties": {
+                "draft": {
+                  "title": "Reply text",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "draft"
+              ],
+              "type": "object"
+            }
+          },
+          "id": "release",
+          "outcomes": [
+            "approved",
+            "rejected"
+          ],
+          "title": "Approve the reply to ${trigger.data.from}",
+          "type": "approval@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "connection": "sales-mailbox",
+                  "id": "send",
+                  "input": {
+                    "subject": "Re: ${trigger.data.subject}",
+                    "text": "${steps.release.output.form.draft}",
+                    "to": [
+                      "${trigger.data.from}"
+                    ]
+                  },
+                  "type": "mail/send@1"
+                },
+                {
+                  "connection": "crm-main",
+                  "id": "crm-note",
+                  "idempotency_key": "${trigger.id}",
+                  "input": {
+                    "contact": "${trigger.data.from}",
+                    "text": "Request answered by mail"
+                  },
+                  "on_error": "continue",
+                  "type": "crm/add_note@1"
+                }
+              ],
+              "when": "${steps.release.output.decision == 'approved'}"
+            }
+          ],
+          "default": [
+            {
+              "id": "unanswered",
+              "text": "The reply to \"${trigger.data.subject}\" was not approved; please answer by hand.",
+              "to": {
+                "groups": [
+                  "sales-lead"
+                ]
+              },
+              "type": "notify@1"
+            }
+          ],
+          "id": "answer",
+          "type": "switch@1"
+        }
+      ],
+      "timeout": "7bd",
+      "triggers": [
+        {
+          "config": {
+            "folder": "INBOX"
+          },
+          "connection": "sales-mailbox",
+          "id": "mail-in",
+          "type": "mail/received@1",
+          "when": "${!trigger.data.auto_submitted}"
+        }
+      ]
+    }
+  },
+  "r2-document-to-erp": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Extract a purchase order from the document archive and book it in the ERP.",
+      "folder": "sales",
+      "name": "document-order-intake",
+      "title": "Archived purchase orders into the ERP"
+    },
+    "spec": {
+      "compliance": {
+        "ai_act": "minimal"
+      },
+      "concurrency": {
+        "key": "${string(trigger.data.document_id)}",
+        "max": 1,
+        "on_conflict": "queue"
+      },
+      "data_class": "partner_contact",
+      "run_as": {
+        "identity": "svc-flow-order-intake",
+        "mode": "service"
+      },
+      "settings": {
+        "booked_tag": {
+          "default": 0,
+          "title": {
+            "de": "Nummer des Schlagworts „gebucht“ im Archiv",
+            "en": "Number of the tag booked in the archive"
+          },
+          "type": "integer"
+        },
+        "order_type": {
+          "default": 0,
+          "title": {
+            "de": "Nummer des Dokumenttyps Bestellung im Archiv",
+            "en": "Number of the document type purchase order in the archive"
+          },
+          "type": "integer"
+        },
+        "review_tag": {
+          "default": 0,
+          "title": {
+            "de": "Nummer des Schlagworts „prüfen“ im Archiv",
+            "en": "Number of the tag for review in the archive"
+          },
+          "type": "integer"
+        }
+      },
+      "steps": [
+        {
+          "connection": "document-archive",
+          "id": "read",
+          "input": {
+            "id": "${trigger.data.document_id}"
+          },
+          "type": "paperless_documents/get_document@1"
+        },
+        {
+          "id": "other",
+          "outcome": "skipped",
+          "type": "end@1",
+          "when": "${settings.order_type == 0 || !has(steps.read.output.structured.document_type) || steps.read.output.structured.document_type != settings.order_type}"
+        },
+        {
+          "connection": "document-archive",
+          "id": "text",
+          "input": {
+            "id": "${trigger.data.document_id}"
+          },
+          "type": "paperless_documents/get_document_content@1"
+        },
+        {
+          "id": "extract",
+          "input": {
+            "text": "${steps.text.output.structured.content}"
+          },
+          "model": "${env.default_model}",
+          "output_schema": {
+            "properties": {
+              "customer_number": {
+                "type": "string"
+              },
+              "lines": {
+                "items": {
+                  "properties": {
+                    "article": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "article",
+                    "quantity"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "order_number": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "customer_number",
+              "order_number",
+              "lines"
+            ],
+            "type": "object"
+          },
+          "retry": {
+            "backoff": "exponential",
+            "max_attempts": 3
+          },
+          "system": "Extract the purchase order. Answer only in the schema; leave unknown fields empty.",
+          "type": "llm@1"
+        },
+        {
+          "catch": [
+            {
+              "connection": "document-archive",
+              "id": "flag",
+              "idempotency_key": "${trigger.id}",
+              "input": {
+                "id": "${trigger.data.document_id}",
+                "tags": "${settings.review_tag == 0 || settings.review_tag in steps.read.output.structured.tags ? steps.read.output.structured.tags : steps.read.output.structured.tags + [settings.review_tag]}"
+              },
+              "type": "paperless_documents/update_document@1"
+            },
+            {
+              "id": "tell",
+              "text": "Purchase order document ${trigger.data.document_id} could not be read; tagged for review.",
+              "to": {
+                "groups": [
+                  "sales-backoffice"
+                ]
+              },
+              "type": "notify@1"
+            },
+            {
+              "id": "stop",
+              "outcome": "skipped",
+              "type": "end@1"
+            }
+          ],
+          "id": "check",
+          "steps": [
+            {
+              "id": "gate",
+              "input": {
+                "customer_number": "${steps.extract.output.data.customer_number}",
+                "lines": "${steps.extract.output.data.lines}",
+                "order_number": "${steps.extract.output.data.order_number}"
+              },
+              "on_reject": "fail",
+              "schema": {
+                "properties": {
+                  "customer_number": {
+                    "pattern": "^C[0-9]{5}$",
+                    "type": "string"
+                  },
+                  "lines": {
+                    "items": {
+                      "properties": {
+                        "article": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "article",
+                        "quantity"
+                      ],
+                      "type": "object"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "order_number": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "customer_number",
+                  "order_number",
+                  "lines"
+                ],
+                "type": "object"
+              },
+              "type": "validate@1"
+            }
+          ],
+          "type": "try@1"
+        },
+        {
+          "connection": "crm-main",
+          "id": "customer",
+          "input": {
+            "customer_number": "${steps.gate.output.value.customer_number}"
+          },
+          "type": "crm/find_account@1"
+        },
+        {
+          "compensate": [
+            {
+              "connection": "erp-main",
+              "id": "cancel",
+              "idempotency_key": "${trigger.id}-cancel",
+              "input": {
+                "order_id": "${steps.order.output.order_id}"
+              },
+              "type": "erp/cancel_order@1"
+            }
+          ],
+          "connection": "erp-main",
+          "id": "order",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "account": "${steps.customer.output.account_id}",
+            "lines": "${steps.gate.output.value.lines}",
+            "reference": "${steps.gate.output.value.order_number}"
+          },
+          "type": "erp/create_order@1"
+        },
+        {
+          "connection": "crm-main",
+          "id": "activity",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "account": "${steps.customer.output.account_id}",
+            "text": "Order ${steps.order.output.order_id} booked from document ${trigger.data.document_id}"
+          },
+          "type": "crm/add_activity@1"
+        },
+        {
+          "connection": "document-archive",
+          "id": "mark",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "id": "${trigger.data.document_id}",
+            "tags": "${settings.booked_tag == 0 || settings.booked_tag in steps.read.output.structured.tags ? steps.read.output.structured.tags : steps.read.output.structured.tags + [settings.booked_tag]}"
+          },
+          "type": "paperless_documents/update_document@1"
+        },
+        {
+          "connection": "document-archive",
+          "id": "note",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "id": "${trigger.data.document_id}",
+            "note": "ERP order ${steps.order.output.order_id}"
+          },
+          "type": "paperless_documents/add_note@1"
+        }
+      ],
+      "timeout": "1h",
+      "triggers": [
+        {
+          "connection": "document-archive",
+          "id": "archived",
+          "type": "paperless_documents/document_added@1"
+        }
+      ]
+    }
+  },
+  "r3-schedule-digest": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "folder": "operations",
+      "name": "weekly-ticket-digest",
+      "title": "Weekly digest of open tickets"
+    },
+    "spec": {
+      "compliance": {
+        "ai_act": "minimal"
+      },
+      "concurrency": {
+        "key": "weekly-digest",
+        "max": 1,
+        "on_conflict": "queue"
+      },
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-operations",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "connection": "helpdesk-db",
+          "id": "tickets",
+          "input": {
+            "params": {},
+            "statement": "SELECT id, title FROM tickets WHERE state = 'open'"
+          },
+          "retry": {
+            "backoff": "exponential",
+            "max_attempts": 3
+          },
+          "type": "sql/query@1"
+        },
+        {
+          "id": "summary",
+          "input": {
+            "rows": "${steps.tickets.output.rows}"
+          },
+          "model": "${env.default_model}",
+          "system": "Summarise the open tickets in five bullet points.",
+          "title": "Summarise",
+          "type": "llm@1"
+        },
+        {
+          "id": "deliver",
+          "text": "Open tickets (${size(steps.tickets.output.rows)}): ${steps.summary.output.text}",
+          "to": {
+            "groups": [
+              "operations-lead"
+            ]
+          },
+          "type": "notify@1",
+          "when": "${size(steps.tickets.output.rows) > 0}"
+        }
+      ],
+      "timeout": "1h",
+      "triggers": [
+        {
+          "config": {
+            "business_days_only": true,
+            "catch_up": "latest",
+            "cron": "0 7 * * 1",
+            "timezone": "Europe/Berlin"
+          },
+          "id": "every-monday",
+          "type": "schedule/cron@1"
+        }
+      ]
+    }
+  },
+  "r4-studio-approval": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Request a purchase in Studio; the team lead and, above the limit, finance approve it.",
+      "folder": "purchasing",
+      "name": "purchase-approval",
+      "title": "Purchase request with approval"
+    },
+    "spec": {
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-purchasing",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "assignees": {
+            "groups": [
+              "team-lead"
+            ]
+          },
+          "escalation": [
+            {
+              "after": "1bd",
+              "remind": "assignees"
+            },
+            {
+              "add": {
+                "groups": [
+                  "department-lead"
+                ]
+              },
+              "after": "3bd"
+            },
+            {
+              "after": "5bd",
+              "then": "reject"
+            }
+          ],
+          "id": "team",
+          "outcomes": [
+            "approved",
+            "rejected"
+          ],
+          "title": "Purchase: ${trigger.data.item} (${trigger.data.amount} EUR)",
+          "type": "approval@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "id": "refused",
+                  "text": "The purchase of ${trigger.data.item} was not approved by the team lead.",
+                  "to": {
+                    "persons": [
+                      "${trigger.started_by}"
+                    ]
+                  },
+                  "type": "notify@1"
+                },
+                {
+                  "id": "stop",
+                  "outcome": "skipped",
+                  "type": "end@1"
+                }
+              ],
+              "when": "${steps.team.output.decision != 'approved'}"
+            },
+            {
+              "steps": [
+                {
+                  "assignees": {
+                    "groups": [
+                      "finance-lead"
+                    ]
+                  },
+                  "escalation": [
+                    {
+                      "after": "2bd",
+                      "remind": "assignees"
+                    },
+                    {
+                      "after": "5bd",
+                      "then": "reject"
+                    }
+                  ],
+                  "id": "finance",
+                  "outcomes": [
+                    "approved",
+                    "rejected"
+                  ],
+                  "title": "Purchase above the limit: ${trigger.data.item} (${trigger.data.amount} EUR)",
+                  "type": "approval@1"
+                },
+                {
+                  "cases": [
+                    {
+                      "steps": [
+                        {
+                          "id": "refused-finance",
+                          "text": "The purchase of ${trigger.data.item} was not approved by finance.",
+                          "to": {
+                            "persons": [
+                              "${trigger.started_by}"
+                            ]
+                          },
+                          "type": "notify@1"
+                        },
+                        {
+                          "id": "stop-finance",
+                          "outcome": "skipped",
+                          "type": "end@1"
+                        }
+                      ],
+                      "when": "${steps.finance.output.decision != 'approved'}"
+                    }
+                  ],
+                  "id": "finance-check",
+                  "type": "switch@1"
+                }
+              ],
+              "when": "${trigger.data.amount > 5000}"
+            }
+          ],
+          "id": "decide",
+          "type": "switch@1"
+        },
+        {
+          "connection": "erp-main",
+          "id": "order",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "amount": "${trigger.data.amount}",
+            "cost_center": "${trigger.data.cost_center}",
+            "item": "${trigger.data.item}"
+          },
+          "type": "erp/create_purchase_order@1"
+        },
+        {
+          "id": "done",
+          "text": "Purchase order ${steps.order.output.order_id} for ${trigger.data.item} was placed.",
+          "to": {
+            "persons": [
+              "${trigger.started_by}"
+            ]
+          },
+          "type": "notify@1"
+        }
+      ],
+      "timeout": "10bd",
+      "triggers": [
+        {
+          "id": "studio",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "exclusiveMinimum": 0,
+                "title": "Amount (EUR)",
+                "type": "number"
+              },
+              "cost_center": {
+                "pattern": "^[0-9]{4}$",
+                "title": "Cost center",
+                "type": "string"
+              },
+              "item": {
+                "maxLength": 200,
+                "title": "Item",
+                "type": "string"
+              },
+              "reason": {
+                "maxLength": 1000,
+                "title": "Reason",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "amount",
+              "cost_center",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "title": "Request a purchase",
+          "type": "manual@1"
+        }
+      ]
+    }
+  },
+  "r5-chat-credit-note": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Request a credit note for an invoice from the chat; accounting approves it.",
+      "folder": "accounting",
+      "name": "chat-credit-note",
+      "title": "Credit note request from the chat"
+    },
+    "spec": {
+      "data_class": "partner_contact",
+      "run_as": {
+        "identity": "svc-flow-accounting",
+        "mode": "caller"
+      },
+      "steps": [
+        {
+          "id": "invoice",
+          "input": {
+            "number": "${trigger.data.invoice_number}"
+          },
+          "server": "erp",
+          "timeout": "60s",
+          "tool": "get_invoice",
+          "type": "mcp@1"
+        },
+        {
+          "as": "service",
+          "id": "later",
+          "steps": [
+            {
+              "id": "gate",
+              "input": {
+                "amount": "${trigger.data.amount}",
+                "open_total": "${steps.invoice.output.total}",
+                "status": "${steps.invoice.output.status}"
+              },
+              "on_reject": "fail",
+              "rules": [
+                "${input.amount <= input.open_total}"
+              ],
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "open_total": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "enum": [
+                      "paid",
+                      "open"
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "open_total",
+                  "status"
+                ],
+                "type": "object"
+              },
+              "type": "validate@1"
+            },
+            {
+              "assignees": {
+                "groups": [
+                  "accounting-lead"
+                ]
+              },
+              "escalation": [
+                {
+                  "after": "1bd",
+                  "remind": "assignees"
+                },
+                {
+                  "after": "3bd",
+                  "then": "reject"
+                }
+              ],
+              "id": "approve",
+              "outcomes": [
+                "approved",
+                "rejected"
+              ],
+              "title": "Credit note of ${trigger.data.amount} EUR on ${trigger.data.invoice_number}",
+              "type": "approval@1"
+            },
+            {
+              "connection": "erp-main",
+              "id": "book",
+              "idempotency_key": "${trigger.id}",
+              "input": {
+                "amount": "${steps.gate.output.value.amount}",
+                "invoice": "${trigger.data.invoice_number}",
+                "reason": "${trigger.data.reason}"
+              },
+              "type": "erp/create_credit_note@1",
+              "when": "${steps.approve.output.decision == 'approved'}"
+            },
+            {
+              "id": "record",
+              "type": "set@1",
+              "values": {
+                "credit_note": "${steps.approve.output.decision == 'approved' ? steps.book.output.credit_note_id : ''}",
+                "decision": "${steps.approve.output.decision}",
+                "invoice": "${trigger.data.invoice_number}"
+              }
+            }
+          ],
+          "type": "block@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "chat",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "invoice_number": {
+                "pattern": "^INV-[0-9]{4,10}$",
+                "type": "string"
+              },
+              "reason": {
+                "maxLength": 500,
+                "type": "string"
+              }
+            },
+            "required": [
+              "invoice_number",
+              "amount",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "title": "Request a credit note",
+          "type": "mcp@1"
+        }
+      ]
+    }
+  },
+  "r6-deadline-watch": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Remind before a deadline and escalate when it passes with the case still open.",
+      "folder": "legal",
+      "name": "deadline-watch",
+      "title": "Deadline watch"
+    },
+    "spec": {
+      "concurrency": {
+        "key": "${trigger.data.case_id}",
+        "max": 1,
+        "on_conflict": "cancel_oldest"
+      },
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-legal",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "id": "before",
+          "type": "wait@1",
+          "until": "${string(timestamp(trigger.data.deadline) - duration('72h'))}"
+        },
+        {
+          "connection": "case-register",
+          "id": "early",
+          "input": {
+            "case_id": "${trigger.data.case_id}"
+          },
+          "type": "cases/get_status@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "id": "stop-early",
+                  "outcome": "succeeded",
+                  "type": "end@1"
+                }
+              ],
+              "when": "${steps.early.output.state == 'closed'}"
+            }
+          ],
+          "id": "closed-early",
+          "type": "switch@1"
+        },
+        {
+          "id": "remind",
+          "text": "Case ${trigger.data.case_id} is due on ${trigger.data.deadline} and still open.",
+          "to": {
+            "groups": [
+              "case-owner"
+            ]
+          },
+          "type": "notify@1"
+        },
+        {
+          "id": "due",
+          "type": "wait@1",
+          "until": "${trigger.data.deadline}"
+        },
+        {
+          "connection": "case-register",
+          "id": "final",
+          "input": {
+            "case_id": "${trigger.data.case_id}"
+          },
+          "type": "cases/get_status@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "id": "stop-final",
+                  "outcome": "succeeded",
+                  "type": "end@1"
+                }
+              ],
+              "when": "${steps.final.output.state == 'closed'}"
+            }
+          ],
+          "id": "closed-final",
+          "type": "switch@1"
+        },
+        {
+          "id": "escalate",
+          "text": "Deadline of case ${trigger.data.case_id} passed on ${trigger.data.deadline}; the case is still open.",
+          "to": {
+            "groups": [
+              "legal-lead"
+            ]
+          },
+          "type": "notify@1"
+        },
+        {
+          "connection": "case-register",
+          "id": "mark",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "case_id": "${trigger.data.case_id}",
+            "flag": "deadline-missed"
+          },
+          "type": "cases/flag@1"
+        },
+        {
+          "id": "missed",
+          "outcome": "failed",
+          "type": "end@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "filed",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "case_id": {
+                "pattern": "^CASE-[0-9]{1,10}$",
+                "type": "string"
+              },
+              "deadline": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "case_id",
+              "deadline"
+            ],
+            "type": "object"
+          },
+          "type": "api@1",
+          "when": "${timestamp(trigger.data.deadline) > now}"
+        }
+      ]
+    }
+  },
+  "r7-onboarding": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Prepare account and equipment, approve privileged access and tell the team.",
+      "folder": "hr",
+      "name": "employee-onboarding",
+      "title": "Onboarding of a new employee"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "employees"
+        ],
+        "legal_basis": "contract",
+        "purpose": "Prepare the workplace and the accounts of a new employee.",
+        "purpose_category": "onboarding",
+        "retention": {
+          "class": "default"
+        }
+      },
+      "concurrency": {
+        "key": "${trigger.data.employee_id}",
+        "max": 1,
+        "on_conflict": "queue"
+      },
+      "data_class": "employee",
+      "run_as": {
+        "identity": "svc-flow-onboarding",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "branches": [
+            {
+              "id": "identity",
+              "steps": [
+                {
+                  "compensate": [
+                    {
+                      "connection": "directory-main",
+                      "id": "disable",
+                      "idempotency_key": "${trigger.id}-disable",
+                      "input": {
+                        "user_id": "${steps.account.output.user_id}"
+                      },
+                      "type": "directory/disable_user@1"
+                    }
+                  ],
+                  "connection": "directory-main",
+                  "id": "account",
+                  "idempotency_key": "${trigger.id}",
+                  "input": {
+                    "department": "${trigger.data.department}",
+                    "employee_id": "${trigger.data.employee_id}",
+                    "start_date": "${trigger.data.start_date}"
+                  },
+                  "type": "directory/create_user@1"
+                }
+              ]
+            },
+            {
+              "id": "workplace",
+              "steps": [
+                {
+                  "compensate": [
+                    {
+                      "connection": "asset-management",
+                      "id": "withdraw",
+                      "idempotency_key": "${trigger.id}-withdraw",
+                      "input": {
+                        "request_id": "${steps.equipment.output.request_id}"
+                      },
+                      "type": "assets/cancel_request@1"
+                    }
+                  ],
+                  "connection": "asset-management",
+                  "id": "equipment",
+                  "idempotency_key": "${trigger.id}",
+                  "input": {
+                    "employee_id": "${trigger.data.employee_id}",
+                    "kit": "${trigger.data.equipment_kit}"
+                  },
+                  "type": "assets/request@1"
+                }
+              ]
+            }
+          ],
+          "id": "prepare",
+          "join": "all",
+          "type": "parallel@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "assignees": {
+                    "groups": [
+                      "it-security"
+                    ]
+                  },
+                  "escalation": [
+                    {
+                      "after": "1bd",
+                      "remind": "assignees"
+                    },
+                    {
+                      "after": "3bd",
+                      "then": "reject"
+                    }
+                  ],
+                  "id": "security",
+                  "outcomes": [
+                    "approved",
+                    "rejected"
+                  ],
+                  "title": "Privileged access for new employee ${trigger.data.employee_id}",
+                  "type": "approval@1"
+                },
+                {
+                  "compensate": [
+                    {
+                      "connection": "directory-main",
+                      "id": "revoke",
+                      "idempotency_key": "${trigger.id}-revoke",
+                      "input": {
+                        "group": "privileged-users",
+                        "user_id": "${steps.account.output.user_id}"
+                      },
+                      "type": "directory/remove_group@1"
+                    }
+                  ],
+                  "connection": "directory-main",
+                  "id": "grant",
+                  "idempotency_key": "${trigger.id}",
+                  "input": {
+                    "group": "privileged-users",
+                    "user_id": "${steps.account.output.user_id}"
+                  },
+                  "type": "directory/add_group@1",
+                  "when": "${steps.security.output.decision == 'approved'}"
+                }
+              ],
+              "when": "${trigger.data.privileged_access == true}"
+            }
+          ],
+          "id": "privileged",
+          "type": "switch@1"
+        },
+        {
+          "id": "eve",
+          "type": "wait@1",
+          "until": "${string(timestamp(trigger.data.start_date) - duration('24h'))}"
+        },
+        {
+          "id": "welcome",
+          "text": "New colleague in ${trigger.data.department} starts tomorrow; account and equipment are ready.",
+          "to": {
+            "groups": [
+              "team-lead"
+            ]
+          },
+          "type": "notify@1"
+        },
+        {
+          "connection": "hr-main",
+          "id": "report",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "employee_id": "${trigger.data.employee_id}",
+            "status": "ready",
+            "user_id": "${steps.account.output.user_id}"
+          },
+          "type": "hr/update_onboarding@1"
+        }
+      ],
+      "triggers": [
+        {
+          "connection": "hr-main",
+          "id": "hired",
+          "type": "hr/employee_hired@1",
+          "when": "${trigger.data.contract_signed == true}"
+        }
+      ]
+    }
+  },
+  "r8-incoming-invoice": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Extract, match against the purchase order, approve deviations and book incoming invoices.",
+      "folder": "accounting",
+      "name": "incoming-invoice",
+      "title": "Incoming invoice"
+    },
+    "spec": {
+      "compliance": {
+        "ai_act": "minimal",
+        "data_subjects": [
+          "suppliers"
+        ],
+        "legal_basis": "legal_obligation",
+        "legal_reference": "§ 257 HGB, § 147 AO",
+        "purpose": "Check and book supplier invoices.",
+        "retention": {
+          "class": "buchungsbeleg"
+        }
+      },
+      "concurrency": {
+        "key": "${trigger.data.path}",
+        "max": 1,
+        "on_conflict": "queue"
+      },
+      "data_class": "confidential",
+      "run_as": {
+        "identity": "svc-flow-accounting",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "connection": "document-archive",
+          "id": "import",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "document_type": "invoice",
+            "path": "${trigger.data.path}",
+            "share": "invoice-share"
+          },
+          "type": "archive/import_file@1"
+        },
+        {
+          "id": "extract",
+          "input": {
+            "text": "${steps.import.output.text}"
+          },
+          "model": "${env.default_model}",
+          "output_schema": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "invoice_number": {
+                "type": "string"
+              },
+              "net": {
+                "type": "number"
+              },
+              "order_number": {
+                "type": "string"
+              },
+              "supplier_number": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "supplier_number",
+              "invoice_number",
+              "order_number",
+              "net",
+              "currency"
+            ],
+            "type": "object"
+          },
+          "retry": {
+            "backoff": "exponential",
+            "max_attempts": 3
+          },
+          "system": "Extract the invoice. Answer only in the schema; leave unknown fields empty.",
+          "type": "llm@1"
+        },
+        {
+          "catch": [
+            {
+              "id": "unreadable",
+              "text": "Invoice ${trigger.data.path} could not be read; archive document ${steps.import.output.document_id}.",
+              "to": {
+                "groups": [
+                  "accounts-payable"
+                ]
+              },
+              "type": "notify@1"
+            },
+            {
+              "id": "stop",
+              "outcome": "skipped",
+              "type": "end@1"
+            }
+          ],
+          "id": "check",
+          "steps": [
+            {
+              "id": "gate",
+              "input": {
+                "currency": "${steps.extract.output.data.currency}",
+                "invoice_number": "${steps.extract.output.data.invoice_number}",
+                "net": "${steps.extract.output.data.net}",
+                "order_number": "${steps.extract.output.data.order_number}",
+                "supplier_number": "${steps.extract.output.data.supplier_number}"
+              },
+              "on_reject": "fail",
+              "schema": {
+                "properties": {
+                  "currency": {
+                    "const": "EUR"
+                  },
+                  "invoice_number": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "net": {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  "order_number": {
+                    "pattern": "^PO-[0-9]{1,10}$",
+                    "type": "string"
+                  },
+                  "supplier_number": {
+                    "pattern": "^S[0-9]{5}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "supplier_number",
+                  "invoice_number",
+                  "order_number",
+                  "net",
+                  "currency"
+                ],
+                "type": "object"
+              },
+              "type": "validate@1"
+            }
+          ],
+          "type": "try@1"
+        },
+        {
+          "connection": "erp-main",
+          "id": "order",
+          "input": {
+            "order_number": "${steps.gate.output.value.order_number}"
+          },
+          "type": "erp/get_purchase_order@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "assignees": {
+                    "groups": [
+                      "accounting-lead"
+                    ]
+                  },
+                  "escalation": [
+                    {
+                      "after": "1bd",
+                      "remind": "assignees"
+                    },
+                    {
+                      "add": {
+                        "groups": [
+                          "finance-lead"
+                        ]
+                      },
+                      "after": "2bd"
+                    },
+                    {
+                      "after": "5bd",
+                      "then": "reject"
+                    }
+                  ],
+                  "id": "deviation",
+                  "outcomes": [
+                    "approved",
+                    "rejected"
+                  ],
+                  "title": "Invoice ${steps.gate.output.value.invoice_number} deviates from ${steps.gate.output.value.order_number}",
+                  "type": "approval@1"
+                },
+                {
+                  "cases": [
+                    {
+                      "steps": [
+                        {
+                          "connection": "document-archive",
+                          "id": "dispute",
+                          "idempotency_key": "${trigger.id}",
+                          "input": {
+                            "document_id": "${steps.import.output.document_id}",
+                            "tag": "disputed"
+                          },
+                          "type": "archive/add_tag@1"
+                        },
+                        {
+                          "id": "stop-disputed",
+                          "outcome": "skipped",
+                          "type": "end@1"
+                        }
+                      ],
+                      "when": "${steps.deviation.output.decision != 'approved'}"
+                    }
+                  ],
+                  "id": "refuse",
+                  "type": "switch@1"
+                }
+              ],
+              "when": "${steps.order.output.supplier_number != steps.gate.output.value.supplier_number || steps.gate.output.value.net > steps.order.output.open_net * 1.02}"
+            }
+          ],
+          "id": "match",
+          "type": "switch@1"
+        },
+        {
+          "compensate": [
+            {
+              "connection": "erp-main",
+              "id": "reverse",
+              "idempotency_key": "${trigger.id}-reverse",
+              "input": {
+                "booking_id": "${steps.book.output.booking_id}"
+              },
+              "type": "erp/reverse_invoice@1"
+            }
+          ],
+          "connection": "erp-main",
+          "id": "book",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "document": "${steps.import.output.document_id}",
+            "invoice": "${steps.gate.output.value.invoice_number}",
+            "net": "${steps.gate.output.value.net}",
+            "order": "${steps.gate.output.value.order_number}",
+            "supplier": "${steps.gate.output.value.supplier_number}"
+          },
+          "type": "erp/book_invoice@1"
+        },
+        {
+          "connection": "invoice-share",
+          "id": "file",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "from": "${trigger.data.path}",
+            "to": "processed/${steps.gate.output.value.supplier_number}-${steps.gate.output.value.invoice_number}.pdf"
+          },
+          "type": "files/move_file@1"
+        }
+      ],
+      "timeout": "10bd",
+      "triggers": [
+        {
+          "config": {
+            "directory": "incoming",
+            "pattern": "*.pdf",
+            "settle_s": 30
+          },
+          "connection": "invoice-share",
+          "id": "new-file",
+          "type": "files/new_file@1",
+          "when": "${trigger.data.size > 0}"
+        }
+      ]
+    }
+  },
+  "s1-failure-notice": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Failure handler: notify a role and the person who started the run.",
+      "folder": "operations",
+      "name": "failure-notice",
+      "title": "Tell the owner when a run fails"
+    },
+    "spec": {
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-operations",
+        "mode": "service"
+      },
+      "settings": {
+        "owner_role": {
+          "default": "flow-operator",
+          "title": {
+            "de": "Rolle, die Fehler erfährt",
+            "en": "Role that is told about failures"
+          },
+          "type": "role"
+        },
+        "tell_starter": {
+          "default": true,
+          "title": {
+            "de": "Auch die startende Person informieren",
+            "en": "Tell the person who started the run, too"
+          },
+          "type": "boolean"
+        }
+      },
+      "steps": [
+        {
+          "id": "owner",
+          "subject": "Run ${trigger.data.run_id} of ${trigger.data.workflow} ${trigger.data.state == 'timed_out' ? 'timed out' : 'failed'}",
+          "text": "Workflow: ${trigger.data.workflow} (folder ${trigger.data.folder})\nRun: ${trigger.data.run_id}\nStep: ${trigger.data.failed_step != null ? trigger.data.failed_step : 'none'}\nError class: ${trigger.data.error_class != null ? trigger.data.error_class : 'unknown'}\n${trigger.data.link}",
+          "to": {
+            "roles": [
+              "${settings.owner_role}"
+            ]
+          },
+          "type": "notify@1",
+          "urgency": "action"
+        },
+        {
+          "channel": "tasklist",
+          "id": "starter",
+          "text": "Your run ${trigger.data.run_id} of ${trigger.data.workflow} did not finish. The owners of the workflow were told.",
+          "to": {
+            "persons": [
+              "${trigger.data.started_by}"
+            ]
+          },
+          "type": "notify@1",
+          "when": "${settings.tell_starter && trigger.data.started_by != null && trigger.data.started_by != ''}"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "failed",
+          "type": "workflow@1"
+        }
+      ]
+    }
+  },
+  "s2-archive-note-in-crm": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Add a note to the customer a newly archived document belongs to.",
+      "folder": "office",
+      "name": "archive-note-in-crm",
+      "title": "Document in the archive, note in the CRM"
+    },
+    "spec": {
+      "compliance": {
+        "data_subjects": [
+          "customers"
+        ],
+        "legal_basis": "contract",
+        "purpose": "Keep the customer record complete",
+        "retention": {
+          "class": "default"
+        }
+      },
+      "concurrency": {
+        "key": "${string(trigger.data.document_id)}",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "personal",
+      "on_failure": {
+        "workflow": "failure-notice"
+      },
+      "run_as": {
+        "identity": "svc-flow-events",
+        "mode": "service"
+      },
+      "settings": {
+        "archive_url": {
+          "default": "",
+          "title": {
+            "de": "Adresse des Archivs (für den Link)",
+            "en": "Address of the archive (for the link)"
+          },
+          "type": "string"
+        },
+        "clerk_role": {
+          "default": "office-clerks",
+          "title": {
+            "de": "Rolle für nicht zuordenbare Dokumente",
+            "en": "Role for documents without a customer"
+          },
+          "type": "role"
+        },
+        "note_prefix": {
+          "default": "Archive",
+          "title": {
+            "de": "Beginn der Notiz",
+            "en": "Start of the note"
+          },
+          "type": "string"
+        }
+      },
+      "steps": [
+        {
+          "id": "read",
+          "input": {
+            "id": "${trigger.data.document_id}"
+          },
+          "type": "paperless_documents/get_document@1"
+        },
+        {
+          "connection": "crm",
+          "id": "customer",
+          "input": {
+            "limit": 2,
+            "q": "${has(steps.read.output.structured.title) ? string(steps.read.output.structured.title) : ''}"
+          },
+          "type": "crm/find_customer@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "id": "ask",
+                  "text": "Document ${string(trigger.data.document_id)} in the archive fits ${string(steps.customer.output.count)} customers. Please add the note by hand.",
+                  "to": {
+                    "roles": [
+                      "${settings.clerk_role}"
+                    ]
+                  },
+                  "type": "notify@1",
+                  "urgency": "action"
+                },
+                {
+                  "id": "unmatched",
+                  "outcome": "skipped",
+                  "type": "end@1"
+                }
+              ],
+              "when": "${steps.customer.output.count != 1}"
+            }
+          ],
+          "id": "match",
+          "type": "switch@1"
+        },
+        {
+          "connection": "crm",
+          "id": "note",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "customer": "${steps.customer.output.customer_id}",
+            "text": "${settings.note_prefix}: document ${string(trigger.data.document_id)} was added to the archive.${settings.archive_url == '' || !settings.archive_url.matches('^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*$') ? '' : ' ' + settings.archive_url + '/documents/' + string(trigger.data.document_id) + '/'}"
+          },
+          "type": "crm/add_note@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "added",
+          "type": "paperless_documents/document_added@1"
+        }
+      ]
+    }
+  },
+  "s3-form-reference": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Store a fault report posted by a terminal and answer with its reference number",
+      "folder": "production",
+      "name": "fault-report-intake",
+      "title": "Fault reports from hall terminals"
+    },
+    "spec": {
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-production",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "body": {
+                    "missing": "machine and text are required",
+                    "status": "incomplete"
+                  },
+                  "id": "refuse",
+                  "status": 422,
+                  "type": "answer@1"
+                },
+                {
+                  "id": "stop",
+                  "outcome": "skipped",
+                  "type": "end@1"
+                }
+              ],
+              "when": "${!('machine' in trigger.data.body) || !('text' in trigger.data.body)}"
+            }
+          ],
+          "id": "check",
+          "type": "switch@1"
+        },
+        {
+          "connection": "maintenance-db",
+          "id": "store",
+          "idempotency_key": "fault-report-${trigger.id}",
+          "input": {
+            "params": {
+              "event": "${trigger.id}",
+              "machine": "${trigger.data.body.machine}",
+              "text": "${trigger.data.body.text}"
+            },
+            "statement": "INSERT INTO fault_reports (event_id, machine, text) VALUES (:event, :machine, :text) ON CONFLICT (event_id) DO UPDATE SET event_id = EXCLUDED.event_id RETURNING ref"
+          },
+          "type": "sql/execute@1"
+        },
+        {
+          "body": {
+            "reference": "${steps.store.output.rows[0].ref}",
+            "status": "recorded"
+          },
+          "headers": {
+            "content-language": "en"
+          },
+          "id": "reply",
+          "status": 201,
+          "type": "answer@1"
+        }
+      ],
+      "triggers": [
+        {
+          "answer": {
+            "data_class": "internal",
+            "fallback": {
+              "body": {
+                "status": "received"
+              },
+              "status": 202
+            },
+            "mode": "step",
+            "timeout_s": 8
+          },
+          "config": {
+            "path": "hall-fault-reports",
+            "profile": "standard"
+          },
+          "id": "terminal",
+          "type": "webhook/receive@1"
+        }
+      ]
+    }
+  },
+  "s4-archive-page-in-wiki": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Create a wiki page that refers to a newly archived document.",
+      "folder": "office",
+      "name": "archive-page-in-wiki",
+      "title": "Document in the archive, page in the wiki"
+    },
+    "spec": {
+      "concurrency": {
+        "key": "${string(trigger.data.document_id)}",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "internal",
+      "on_failure": {
+        "workflow": "failure-notice"
+      },
+      "run_as": {
+        "identity": "svc-flow-events",
+        "mode": "service"
+      },
+      "settings": {
+        "archive_url": {
+          "default": "",
+          "title": {
+            "de": "Adresse des Archivs (für den Link)",
+            "en": "Address of the archive (for the link)"
+          },
+          "type": "string"
+        },
+        "page_prefix": {
+          "default": "Archive",
+          "title": {
+            "de": "Beginn des Seitentitels",
+            "en": "Start of the page title"
+          },
+          "type": "string"
+        },
+        "wiki_tag": {
+          "default": 0,
+          "title": {
+            "de": "Nummer des Schlagworts für das Wiki im Archiv",
+            "en": "Number of the wiki tag in the archive"
+          },
+          "type": "integer"
+        }
+      },
+      "steps": [
+        {
+          "id": "read",
+          "input": {
+            "id": "${trigger.data.document_id}"
+          },
+          "type": "paperless_documents/get_document@1"
+        },
+        {
+          "id": "untagged",
+          "outcome": "skipped",
+          "type": "end@1",
+          "when": "${!has(steps.read.output.structured.tags) || !(settings.wiki_tag in steps.read.output.structured.tags)}"
+        },
+        {
+          "connection": "wiki",
+          "id": "page",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "comment": "Archive document ${string(trigger.data.document_id)}",
+            "source": "Document ${string(trigger.data.document_id)} in the archive${!has(steps.read.output.structured.title) || string(steps.read.output.structured.title) == '' ? '' : ': <nowiki>' + htmlEscape(string(steps.read.output.structured.title)) + '</nowiki>'}${!has(steps.read.output.structured.added) || string(steps.read.output.structured.added) == '' ? '' : ', added <nowiki>' + htmlEscape(string(steps.read.output.structured.added)) + '</nowiki>'}. ${settings.archive_url == '' ? 'No link: the archive address is not set.' : !settings.archive_url.matches('^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*$') ? 'No link: the archive address has another shape.' : '[' + settings.archive_url + '/documents/' + string(trigger.data.document_id) + '/ Open in the archive]'}",
+            "title": "${settings.page_prefix} ${string(trigger.data.document_id)}"
+          },
+          "type": "mediawiki/create_page@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "added",
+          "type": "paperless_documents/document_added@1"
+        }
+      ]
+    }
+  },
+  "x1-machine-signal": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "folder": "maintenance",
+      "name": "press-alarm-ticket"
+    },
+    "spec": {
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-maintenance",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "connection": "cmms-db",
+          "id": "machine",
+          "input": {
+            "params": {
+              "n": "${trigger.subject}"
+            },
+            "statement": "SELECT id FROM machines WHERE opc_node = :n"
+          },
+          "type": "sql/query@1"
+        },
+        {
+          "id": "gate",
+          "input": {
+            "hits": "${size(steps.machine.output.rows)}",
+            "key": "${trigger.id}",
+            "machine_id": "${size(steps.machine.output.rows) > 0 ? steps.machine.output.rows[0].id : 0}",
+            "node": "${trigger.subject}",
+            "raised_at": "${trigger.time}"
+          },
+          "on_reject": "approval",
+          "review": {
+            "assignees": {
+              "groups": [
+                "maintenance-lead"
+              ]
+            },
+            "due": "4bh"
+          },
+          "rules": [
+            "${timestamp(input.raised_at) > now - duration('1h')}"
+          ],
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "hits": {
+                "const": 1
+              },
+              "key": {
+                "pattern": "^[a-z0-9-]{1,64}$",
+                "type": "string"
+              },
+              "machine_id": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "node": {
+                "pattern": "^ns=2;s=Press[0-9]{1,2}\\.Alarm$",
+                "type": "string"
+              },
+              "raised_at": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "node",
+              "raised_at",
+              "key",
+              "machine_id",
+              "hits"
+            ],
+            "type": "object"
+          },
+          "type": "validate@1"
+        },
+        {
+          "connection": "cmms-db",
+          "id": "ticket",
+          "idempotency_key": "${trigger.id}",
+          "input": {
+            "params": {
+              "k": "${steps.gate.output.value.key}",
+              "m": "${steps.gate.output.value.machine_id}",
+              "t": "${steps.gate.output.value.raised_at}"
+            },
+            "statement": "INSERT INTO faults(machine_id, raised_at, ext_key) VALUES (:m, :t, :k)"
+          },
+          "type": "sql/execute@1"
+        },
+        {
+          "id": "tell",
+          "text": "Press 4 fault, record ${steps.ticket.output.row_count > 0 ? 'created' : 'exists'}",
+          "to": {
+            "groups": [
+              "maintenance-shift"
+            ]
+          },
+          "type": "notify@1"
+        }
+      ],
+      "triggers": [
+        {
+          "config": {
+            "node": "ns=2;s=Press4.Alarm"
+          },
+          "connection": "plc-halle2",
+          "id": "alarm",
+          "type": "opcua/datachange@1",
+          "when": "${trigger.data.value == true && trigger.data.status == 'Good'}"
+        }
+      ]
+    }
+  }
+}

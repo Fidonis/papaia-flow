@@ -4,7 +4,7 @@
 // structure always gives the same layout, so inserting and deleting a step
 // brings back the layout from before.
 
-import { endIndex, insertPoints, isIfElse, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
+import { conditional, endIndex, insertPoints, isIfElse, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
 
 export const STEP_W = 280;
 export const STEP_H = 68;
@@ -234,8 +234,8 @@ export function layout(definition: Definition): Layout {
         ...(unreachable ? { unreachable: true as const } : {}),
       });
       connect(unreachable ? [] : exits, key);
-      // An end has no way out.
-      exits = typeof item.type === "string" && item.type.startsWith("end@") ? [] : [key];
+      // An end has no way out, unless it ends the run only under a condition.
+      exits = typeof item.type === "string" && item.type.startsWith("end@") && !conditional(item) ? [] : [key];
       y += STEP_H + GAP_Y;
       const nested = columns(item, `${list}/${index}`);
       if (nested.length > 0) {
@@ -273,7 +273,9 @@ export function layout(definition: Definition): Layout {
           bottom = Math.max(bottom, y + BYPASS_H + GAP_Y);
         }
         y = bottom + LANE_BOTTOM;
-        exits = unreachable ? [] : joined;
+        // A step with a condition is skipped when it does not hold: when no
+        // lane goes on, the way on starts at the step itself.
+        exits = unreachable ? [] : joined.length === 0 && conditional(item) ? [key] : joined;
       }
       if (end >= 0 && index >= end) {
         exits = [];

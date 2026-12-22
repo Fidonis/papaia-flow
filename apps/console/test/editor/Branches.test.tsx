@@ -13,7 +13,15 @@ afterEach(cleanup);
 const BLOCKS: readonly BlockChoice[] = [
   { type: "files/new_file@1", kind: "trigger", name: "Neue Datei" },
   { type: "switch@1", kind: "step", name: "Verzweigung", group: "decisions", settings: "step", template: { cases: [{ when: "", steps: [] }], default: [] } },
-  { type: "end@1", kind: "step", name: "Ende", group: "control", settings: "step", template: { outcome: "succeeded" } },
+  {
+    type: "end@1",
+    kind: "step",
+    name: "Ende",
+    group: "control",
+    settings: "step",
+    template: { outcome: "succeeded" },
+    schema: { type: "object", required: ["outcome"], properties: { outcome: { enum: ["succeeded", "skipped", "failed"] }, message: { type: "string", "x-title": { de: "Meldung", en: "Message" } } } },
+  },
   { type: "try@1", kind: "step", name: "Versuch mit Fehlerpfad", group: "control", settings: "step", template: { steps: [], catch: [] } },
   { type: "docs/pdf_text@1", kind: "step", name: "PDF-Text lesen" },
   { type: "notify@1", kind: "step", name: "Benachrichtigen", settings: "step" },
@@ -54,7 +62,8 @@ function open(initial: Definition) {
   return { onChange, last };
 }
 
-const CASE_END = "Wie geht es nach Zweig „content_type ist gleich „application/pdf““ weiter?";
+// A value in the name of a lane is quoted inside the quotes of the sentence: ‚…‘.
+const CASE_END = "Wie geht es nach Zweig „content_type ist gleich ‚application/pdf‘“ weiter?";
 
 describe("if/else on the canvas", () => {
   it("inserts a branch with \"Wenn\" and \"Sonst\" and asks for its condition", async () => {
@@ -128,6 +137,45 @@ describe("if/else on the canvas", () => {
     await user.click(screen.getByRole("menuitem", { name: "Ablauf hier mit Fehler beenden" }));
     expect(last()[0]?.default).toEqual([{ id: "end", type: "end@1", outcome: "failed" }]);
     expect(screen.getByText("Ablauf endet mit Fehler")).toBeTruthy();
+    // The message is asked for where it is written: the field has the focus.
+    expect(document.activeElement?.id).toMatch(/-f-message$/);
+  });
+
+  it("refuses a rejoin that moves a step away from a step it reads, and says why", async () => {
+    const user = userEvent.setup();
+    const reading = pdf();
+    (reading.spec as { steps: Record<string, unknown>[] }).steps[1] = { id: "notify", type: "notify@1", input: { text: "${steps.read.output.text}" } };
+    open(reading);
+    await user.click(screen.getByRole("button", { name: CASE_END }));
+    const menu = screen.getByRole("menu", { name: CASE_END });
+    expect(within(menu).queryByRole("menuitem", { name: /einmünden/ })).toBeNull();
+    expect(within(menu).getByText("Später einmünden geht nicht: „Benachrichtigen“ verwendet „PDF-Text lesen“, das im Zweig „Sonst“ nicht läuft.")).toBeTruthy();
+  });
+
+  it("offers only the places where a rejoin of \"Sonst\" keeps every read, and names the others", async () => {
+    const user = userEvent.setup();
+    const reading = pdf();
+    const steps = (reading.spec as { steps: Record<string, unknown>[] }).steps;
+    (steps[0] as { default: unknown[] }).default = [{ id: "fetch", type: "notify@1" }];
+    steps[2] = { id: "archive", type: "artifact.put@1", input: { text: "${steps.notify.output.id}" } };
+    const { last } = open(reading);
+    const otherwise = "Wie geht es nach Zweig „Sonst“ weiter?";
+    await user.click(screen.getByRole("button", { name: otherwise }));
+    const menu = screen.getByRole("menu", { name: otherwise });
+    expect(within(menu).getAllByRole("menuitem", { name: /einmünden/ }).map((b) => b.textContent)).toEqual([
+      "Erst nach „Archivieren“ einmünden (überspringt „Benachrichtigen“, „Archivieren“)",
+    ]);
+    expect(within(menu).getByText("Nicht an jeder Stelle: „Archivieren“ verwendet „Benachrichtigen“, das im Zweig „Sonst“ nicht läuft.")).toBeTruthy();
+    await user.click(within(menu).getByRole("menuitem", { name: /einmünden/ }));
+    expect((last()[0]?.cases as { steps: { id: string }[] }[])[0]?.steps.map((s) => s.id)).toEqual(["read", "notify", "archive"]);
+  });
+
+  it("names an end with a condition and draws the way on after it", () => {
+    const gated = pdf();
+    (gated.spec as { steps: Record<string, unknown>[] }).steps.splice(1, 0, { id: "stop", type: "end@1", outcome: "skipped", when: "${trigger.data.size == 0}" });
+    open(gated);
+    expect(screen.getByText(/^Ablauf endet · übersprungen, wenn size ist gleich ‚?0‘?$/)).toBeTruthy();
+    expect(screen.queryByText("Wird nie erreicht")).toBeNull();
   });
 });
 
@@ -146,10 +194,40 @@ describe("an error path around a step", () => {
       steps: [{ id: "notify", type: "notify@1" }],
       catch: [{ id: "end", type: "end@1", outcome: "failed" }],
     });
-    // Taking it out again asks first, as the error path has a step.
-    await user.click(screen.getByRole("button", { name: "Aktionen für Versuch mit Fehlerpfad" }));
+    // The try step is named by the step it guards.
+    expect(screen.getByRole("button", { name: "Aktionen für Abgesichert: Benachrichtigen" })).toBeTruthy();
+    // Taking it out again from the guarded step itself asks first, as the error path has a step.
+    await user.click(screen.getByRole("button", { name: "Aktionen für Benachrichtigen" }));
+    expect(screen.queryByRole("menuitem", { name: "Bei Fehler absichern …" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Absicherung aufheben" }));
+    expect(screen.getByText("Der Schritt in „Bei Fehler“ oder „Zum Schluss“ wird entfernt.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Absicherung aufheben" }));
     expect(last()[1]).toEqual({ id: "notify", type: "notify@1" });
+  });
+
+  it("lets the run go on after a failure without an error path, and takes that back", async () => {
+    const user = userEvent.setup();
+    const { last } = open(pdf());
+    await user.click(screen.getByRole("button", { name: "Aktionen für Benachrichtigen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Bei Fehler absichern …" }));
+    const dialog = screen.getByRole("dialog", { name: "„Benachrichtigen“ bei Fehler absichern?" });
+    await user.click(within(dialog).getByLabelText("Weitermachen, als wäre nichts passiert"));
+    await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
+    // No try step with an empty error path, which could not be saved.
+    expect(last()[1]).toEqual({ id: "notify", type: "notify@1", on_error: "continue" });
+    await user.click(screen.getByRole("button", { name: "Aktionen für Benachrichtigen" }));
+    expect(screen.queryByRole("menuitem", { name: "Bei Fehler absichern …" })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "Absicherung aufheben" }));
+    expect(last()[1]).toEqual({ id: "notify", type: "notify@1" });
+  });
+
+  it("says that an error path of its own needs a step", async () => {
+    const user = userEvent.setup();
+    open(pdf());
+    await user.click(screen.getByRole("button", { name: "Aktionen für Benachrichtigen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Bei Fehler absichern …" }));
+    const dialog = screen.getByRole("dialog", { name: "„Benachrichtigen“ bei Fehler absichern?" });
+    await user.click(within(dialog).getByLabelText("Schritte für den Fehlerfall selbst einfügen"));
+    expect(within(dialog).getByText(/mindestens einen Schritt in „Bei Fehler“/)).toBeTruthy();
   });
 });

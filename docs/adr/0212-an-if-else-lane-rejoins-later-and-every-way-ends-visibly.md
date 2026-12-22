@@ -52,14 +52,36 @@ the whole run, `try@1` has an error path (`catch`). There is no jump edge
    the run (succeeded or failed, as `end@1`). The same choices are a menu
    of the handle, for the keyboard and in the outline. A rejoin is refused
    when either lane ends the run, since the moved steps would then never
-   run. Only if/else lanes have the handle; a switch of several cases, a
+   run. A place is also not offered when the rejoin would break a read
+   (`steps.<id>`): a moved step that reads a step of the lane that rejoins
+   later, or a step from the place on that reads a moved step. The menu
+   names the first such read ("„Ablegen“ verwendet „PDF lesen“, das im
+   Zweig „Sonst“ nicht läuft"). The editor's own check also names a read of
+   a later step in document order (`FLOW-EXPR-FORWARD-REFERENCE`), as
+   flow-api's validator does, so a draft the editor shows as fine is not
+   refused on submission. Only if/else lanes have the handle; a switch of several cases, a
    `parallel` and a loop do not. HTML5 drag and drop on buttons, as in ADR
    0154; edges are not connectable.
-5. **"Bei Fehler absichern …"** in the menu of a step wraps the step in a
-   `try@1`, with an empty error path or one that ends the run with a
-   failure. An error path that does not end reads "Bei Fehler (danach
-   weiter)". "Absicherung aufheben" takes the step out again and asks only
-   when steps of the error path would be lost.
+5. **"Bei Fehler absichern …"** in the menu of a step offers three ways:
+   end the run with a failure (a `try@1` whose error path is an `end@1`),
+   go on as if nothing happened (`on_error: continue` on the step, no
+   `try@1`, as an empty error path cannot be stored), or add the steps of
+   the error path oneself (a `try@1` with an empty error path; the dialog
+   says that it needs a step before the draft is stored). The `try@1` is
+   named by the step it guards ("Abgesichert: PDF-Text lesen"). An error
+   path that does not end reads "Bei Fehler (danach weiter)". "Absicherung
+   aufheben" is in the menu of the guarded step and of its `try@1`, takes
+   the step out again and asks only when steps of the error path would be
+   lost.
+6. **A condition makes an end conditional.** A step that ends the run
+   (`end@1`, or a branch, try or block in which every way ends) with a
+   non-empty `when` ends it only when the condition holds. Its card says
+   so ("Ablauf endet · übersprungen, wenn …", the condition in words when
+   the form can read it), it keeps its edge to the next step and the
+   insert point after it, and the steps after it are reached. With
+   `parallel` and `join: all` an end in any lane ends the run (the lanes
+   run one after the other); with `join: any` only an end in every lane
+   does.
 
 ## Consequences
 

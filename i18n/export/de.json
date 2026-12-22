@@ -1745,6 +1745,26 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.hintOne",
+    "text": "1 Hinweis",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hintMany",
+    "text": "{n} Hinweise",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hints",
+    "text": "Hinweise ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemsAndHints",
+    "text": "Probleme ({n}), Hinweise ({m})",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.toField",
     "text": "Zum Feld",
     "kind": "text"
@@ -5060,6 +5080,11 @@
     "kind": "text"
   },
   {
+    "key": "console.branch.valueQuoted",
+    "text": "‚{value}‘",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.noStandard",
     "text": "Für diesen Baustein ist nichts weiter nötig.",
     "kind": "text"
@@ -6115,6 +6140,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.endWhen",
+    "text": "{end}, wenn {condition}",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.unreachable",
     "text": "Wird nie erreicht",
     "kind": "text"
@@ -6172,6 +6202,16 @@
   {
     "key": "console.editor.rejoinNothingAfter",
     "text": "Nach der Verzweigung folgt kein Schritt, den der Zweig überspringen könnte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReads",
+    "text": "Später einmünden geht nicht: „{reader}“ verwendet „{read}“, das im Zweig „{lane}“ nicht läuft.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReadsFurther",
+    "text": "Nicht an jeder Stelle: „{reader}“ verwendet „{read}“, das im Zweig „{lane}“ nicht läuft.",
     "kind": "text"
   },
   {
@@ -6251,7 +6291,7 @@
   },
   {
     "key": "console.editor.guardOn",
-    "text": "Weitermachen; Schritte für den Fehlerfall selbst einfügen",
+    "text": "Schritte für den Fehlerfall selbst einfügen",
     "kind": "text"
   },
   {
@@ -6287,6 +6327,31 @@
   {
     "key": "console.editor.unguarded",
     "text": "Absicherung „{step}“ aufgehoben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardContinue",
+    "text": "Weitermachen, als wäre nichts passiert",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardOwnHint",
+    "text": "Fügen Sie danach mindestens einen Schritt in „Bei Fehler“ ein; bis dahin ist der Ablauf unvollständig und wird nicht gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedContinue",
+    "text": "„{step}“ ist abgesichert: Bei einem Fehler läuft der Ablauf weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedName",
+    "text": "Abgesichert: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardLosesOne",
+    "text": "Der Schritt in „Bei Fehler“ oder „Zum Schluss“ wird entfernt.",
     "kind": "text"
   },
   {

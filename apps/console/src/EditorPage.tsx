@@ -335,7 +335,8 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
       live = false;
     };
   }, [trial, trialResult]);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // A stored draft opens as saved; a new one has not been saved yet.
+  const [status, setStatus] = useState<Status>(revision === "" ? { kind: "idle" } : { kind: "saved", at: "" });
   // The definition as the editor holds it, and the saves so far (a stored
   // version counts as one): the submission works on the stored draft.
   const current = useRef<Definition>(initial);
@@ -551,7 +552,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
             csrf={csrf}
             workflow={workflow}
             api={review}
-            current={() => JSON.stringify(current.current, null, 2)}
+            current={() => JSON.stringify(forStorage(current.current), null, 2)}
             prepare={prepare}
             saves={saves}
             blocked={status.kind === "incomplete" ? "definition_invalid" : null}
@@ -567,6 +568,9 @@ function StatusLine({ lang, status, active }: { readonly lang: Language; readonl
   let shown = "";
   if (status.kind === "saving") {
     shown = text(lang, "draft.saving");
+  } else if (status.kind === "saved" && status.at === "") {
+    // As opened: saved before; an active workflow says that its version stays active.
+    shown = active ? "" : text(lang, "draft.saved", { time: "" }).trim();
   } else if (status.kind === "saved") {
     const at = new Date(status.at);
     const time = Number.isNaN(at.getTime()) ? "" : at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });

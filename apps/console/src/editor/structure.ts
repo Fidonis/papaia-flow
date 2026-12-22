@@ -444,12 +444,24 @@ function itemsOf(value: unknown): unknown[] | null {
   return Array.isArray(value) ? value : null;
 }
 
+/** Whether the step runs only when its condition (`when`) holds. */
+export function conditional(step: Readonly<Record<string, unknown>>): boolean {
+  return typeof step.when === "string" && step.when.trim() !== "";
+}
+
 /**
  * Whether no path through the step goes on after it: an end, or a branch,
- * error path or section all of whose ways end. A loop may run no time, so it
- * never ends the run by itself.
+ * error path or section all of whose ways end. A step with a condition is
+ * skipped when it does not hold, so it never ends the run for sure. A loop
+ * may run no time, so it never ends the run by itself. Parallel lanes run
+ * one after the other (ADR 0030): with `join: all` an end in any lane ends
+ * the run; with `join: any` the next lane runs only after a failure, so only
+ * an end in every lane does for sure.
  */
 export function endsRun(step: Readonly<Record<string, unknown>>): boolean {
+  if (conditional(step)) {
+    return false;
+  }
   switch (typeName(step)) {
     case "end":
       return true;
@@ -466,6 +478,10 @@ export function endsRun(step: Readonly<Record<string, unknown>>): boolean {
     }
     case "block":
       return listEnds(itemsOf(step.steps) ?? []);
+    case "parallel": {
+      const lanes = (Array.isArray(step.branches) ? step.branches.filter(isRecord) : []).map((b) => itemsOf(b.steps) ?? []);
+      return step.join === "any" ? lanes.length > 0 && lanes.every(listEnds) : lanes.some(listEnds);
+    }
     default:
       return false;
   }
@@ -561,8 +577,72 @@ export function ifElseLane(definition: Definition, list: string): IfElseLane | n
   return { list, owner: String(step.id ?? ""), parent, index, lane: match[3] === "default" ? "default" : "case" };
 }
 
-/** Why a lane cannot rejoin later: it ends itself, or the other way ends. */
-export type RejoinBlock = "ends" | "otherEnds" | "nothingAfter" | null;
+// -- reads of steps --------------------------------------------------------------
+
+// A read of another step's output in an expression: `steps.<id>` or `steps['<id>']`.
+const EXPRESSION = /\$\{[^}]*\}/g;
+const STEP_READ = /\bsteps(?:\.([a-z][a-z0-9_-]{0,62})|\[\s*['"]([a-z][a-z0-9_-]{0,62})['"]\s*\])/g;
+// The keys of a step that hold other steps; their expressions are those steps' own.
+const NESTED_KEYS = new Set(["steps", "default", "catch", "finally", "compensate", "branches"]);
+
+function textsOf(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(textsOf);
+  }
+  return isRecord(value) ? Object.values(value).flatMap(textsOf) : [];
+}
+
+/** The steps a step reads in its own fields, its condition and its cases' conditions. */
+export function stepReads(step: Readonly<Record<string, unknown>>): Set<string> {
+  const texts: string[] = [];
+  for (const [key, value] of Object.entries(step)) {
+    if (key === "cases") {
+      for (const c of Array.isArray(value) ? value.filter(isRecord) : []) {
+        texts.push(...textsOf(c.when));
+      }
+    } else if (!NESTED_KEYS.has(key)) {
+      texts.push(...textsOf(value));
+    }
+  }
+  const out = new Set<string>();
+  for (const part of texts) {
+    for (const expression of part.match(EXPRESSION) ?? []) {
+      for (const read of expression.matchAll(STEP_READ)) {
+        out.add(read[1] ?? read[2] ?? "");
+      }
+    }
+  }
+  out.delete("");
+  return out;
+}
+
+/** Every step of the items with the steps inside them, in document order. */
+function stepsIn(items: readonly unknown[]): Readonly<Record<string, unknown>>[] {
+  const out: Readonly<Record<string, unknown>>[] = [];
+  const visit = (list: readonly unknown[]): void => {
+    for (const item of list) {
+      if (isRecord(item)) {
+        out.push(item);
+        nestedLists(item, "").forEach(([nested]) => visit(nested));
+      }
+    }
+  };
+  visit(items);
+  return out;
+}
+
+/** A read that a change would break: `reader` reads `read`, which does not run in the lane `missing`. */
+export interface BrokenRead {
+  readonly reader: string;
+  readonly read: string;
+  readonly missing: string;
+}
+
+/** Why a lane cannot rejoin later: it ends itself, the other way ends, or a read would break. */
+export type RejoinBlock = "ends" | "otherEnds" | "nothingAfter" | "reads" | null;
 
 /**
  * The insert points further down the branch's own list where an if/else lane
@@ -570,27 +650,68 @@ export type RejoinBlock = "ends" | "otherEnds" | "nothingAfter" | null;
  * the steps between the branch and the point run only on the other way; so
  * neither way may end the run (the steps would never run).
  */
-export function rejoinTargets(definition: Definition, list: string): { points: InsertPoint[]; blocked: RejoinBlock } {
+export function rejoinTargets(definition: Definition, list: string): { points: InsertPoint[]; blocked: RejoinBlock; reads: BrokenRead | null } {
   const lane = ifElseLane(definition, list);
   if (lane === null) {
-    return { points: [], blocked: null };
+    return { points: [], blocked: null, reads: null };
   }
   const own = itemsOf(at(definition, list)) ?? [];
   if (listEnds(own)) {
-    return { points: [], blocked: "ends" };
+    return { points: [], blocked: "ends", reads: null };
   }
   const step = at(definition, `${lane.parent}/${lane.index}`) as Record<string, unknown>;
   const cases = step.cases as unknown[];
   const first = cases[0];
   const other = lane.lane === "case" ? itemsOf(step.default) : itemsOf(isRecord(first) ? first.steps : undefined);
   if (other !== null && listEnds(other)) {
-    return { points: [], blocked: "otherEnds" };
+    return { points: [], blocked: "otherEnds", reads: null };
   }
   const parentItems = itemsOf(at(definition, lane.parent)) ?? [];
   const end = endIndex(parentItems);
   const last = end >= 0 ? end : parentItems.length;
-  const points = insertPoints(definition).filter((p) => p.list === lane.parent && p.index >= lane.index + 2 && p.index <= last);
-  return { points, blocked: points.length === 0 ? "nothingAfter" : null };
+  const candidates = insertPoints(definition).filter((p) => p.list === lane.parent && p.index >= lane.index + 2 && p.index <= last);
+  if (candidates.length === 0) {
+    return { points: [], blocked: "nothingAfter", reads: null };
+  }
+  const otherList = lane.lane === "case" ? `${lane.parent}/${lane.index}/default` : `${lane.parent}/${lane.index}/cases/0/steps`;
+  const points: InsertPoint[] = [];
+  let reads: BrokenRead | null = null;
+  for (const point of candidates) {
+    const broken = brokenByRejoin(parentItems, lane.index, point.index, own, list, otherList);
+    if (broken === null) {
+      points.push(point);
+    } else {
+      reads ??= broken;
+    }
+  }
+  return { points, blocked: points.length === 0 ? "reads" : null, reads };
+}
+
+/**
+ * The first read a rejoin at `index` would break. The skipped steps then run
+ * only on the other way: a skipped step that reads a step of the lane that
+ * rejoins later would read a step that did not run (and, moved into the case,
+ * one that comes after it in the document: FLOW-EXPR-FORWARD-REFERENCE); a
+ * step from the rejoin on that reads a skipped step would read one that did
+ * not run when the lane was taken.
+ */
+function brokenByRejoin(parent: readonly unknown[], branch: number, index: number, own: readonly unknown[], list: string, otherList: string): BrokenRead | null {
+  const moved = stepsIn(parent.slice(branch + 1, index));
+  const inLane = new Set(stepsIn(own).map((s) => String(s.id ?? "")));
+  for (const step of moved) {
+    const read = [...stepReads(step)].find((id) => inLane.has(id));
+    if (read !== undefined) {
+      return { reader: String(step.id ?? ""), read, missing: otherList };
+    }
+  }
+  const movedIds = new Set(moved.map((s) => String(s.id ?? "")));
+  for (const step of stepsIn(parent.slice(index))) {
+    const read = [...stepReads(step)].find((id) => movedIds.has(id));
+    if (read !== undefined) {
+      return { reader: String(step.id ?? ""), read, missing: list };
+    }
+  }
+  return null;
 }
 
 /**
@@ -723,4 +844,101 @@ export function forStorage(definition: Definition): Definition {
     }
   });
   return changed ? next : definition;
+}
+
+// -- reads of later steps ------------------------------------------------------------
+
+/**
+ * The reads of steps that have not run where they are read, as flow-api's
+ * check names them (FLOW-EXPR-FORWARD-REFERENCE; validator, walk.py): a step
+ * reads an earlier step in document order that is not one of its own
+ * ancestors, or a step inside it, and a compensation step also the step it
+ * compensates and the steps before that. Reads of unknown steps are left to
+ * the check of missing values.
+ */
+export function forwardReads(definition: Definition): { reader: string; read: string }[] {
+  interface Ref {
+    readonly id: string;
+    readonly step: Readonly<Record<string, unknown>>;
+    readonly order: number;
+    readonly ancestors: readonly string[];
+    readonly compensationOf: string | null;
+  }
+  const refs: Ref[] = [];
+  const visit = (items: unknown[], pointer: string, ancestors: readonly string[], compensationOf: string | null): void => {
+    items.forEach((item, index) => {
+      if (!isRecord(item)) {
+        return;
+      }
+      const id = String(item.id ?? "");
+      refs.push({ id, step: item, order: refs.length, ancestors, compensationOf });
+      for (const [nested, at] of nestedLists(item, `${pointer}/${index}`)) {
+        visit(nested, at, [...ancestors, id], at.endsWith("/compensate") ? id : compensationOf);
+      }
+    });
+  };
+  const main = specOf(definition).steps;
+  visit(Array.isArray(main) ? main : [], MAIN, [], null);
+  const byId = new Map(refs.map((r) => [r.id, r]));
+  const out: { reader: string; read: string }[] = [];
+  for (const owner of refs) {
+    for (const read of stepReads(owner.step)) {
+      const target = byId.get(read);
+      if (target === undefined) {
+        continue;
+      }
+      const visible = target.order < owner.order && !owner.ancestors.includes(target.id);
+      const ownChild = target.ancestors.includes(owner.id);
+      const compensated = owner.compensationOf === null ? undefined : byId.get(owner.compensationOf);
+      const compensation = compensated !== undefined && (target === compensated || target.order < compensated.order);
+      if (!(visible || ownChild || compensation)) {
+        out.push({ reader: owner.id, read });
+      }
+    }
+  }
+  return out;
+}
+
+// -- guards ------------------------------------------------------------------------
+
+/**
+ * How a step is guarded against its failure: by the error path of a try step
+ * (the try step itself, or the one step inside it), or by `on_error:
+ * continue`; null when it is not.
+ */
+export type Guard = { readonly kind: "try"; readonly id: string } | { readonly kind: "continue" } | null;
+
+export function guardOf(definition: Definition, id: string): Guard {
+  const found = findStep(definition, id);
+  if (found === null) {
+    return null;
+  }
+  if (typeName(found.step) === "try") {
+    return { kind: "try", id };
+  }
+  if (found.step.on_error === "continue") {
+    return { kind: "continue" };
+  }
+  const owner = /^(.*)\/steps$/.exec(found.list)?.[1];
+  const wrapper = owner === undefined ? undefined : at(definition, owner);
+  if (isRecord(wrapper) && typeName(wrapper) === "try" && Array.isArray(wrapper.steps) && wrapper.steps.length === 1) {
+    return { kind: "try", id: String(wrapper.id ?? "") };
+  }
+  return null;
+}
+
+/** Lets the run go on when the step fails (`on_error: continue`), or takes that back. */
+export function setContinue(definition: Definition, id: string, on: boolean): Definition {
+  const found = findStep(definition, id);
+  if (found === null) {
+    throw new EditError(`no step ${id}`);
+  }
+  const next = copy(definition);
+  const step = listAt(next, found.list)[found.index] as Mutable;
+  if (on) {
+    step.on_error = "continue";
+  } else {
+    delete step.on_error;
+  }
+  return next;
 }

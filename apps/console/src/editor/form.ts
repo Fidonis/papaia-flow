@@ -15,8 +15,9 @@
 
 import type { Language } from "@papaia/kit";
 import { text } from "../i18n";
-import { findStep, nestedLists, PROVIDER_TYPE_PATTERN, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
+import { findStep, forwardReads, nestedLists, PROVIDER_TYPE_PATTERN, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
 import { laneText } from "./lanes";
+import { subjectName } from "./branch";
 import { laneName } from "./layout";
 
 export type FieldKind =
@@ -70,6 +71,8 @@ export type ProblemCode =
   | "FLOW-REQUIRED-MISSING"
   | "FLOW-REF-MISSING"
   | "FLOW-TRIGGER-MISSING"
+  | "FLOW-EXPR-FORWARD-REFERENCE"
+  | "FLOW-TRIGGER-FIELD-UNKNOWN"
   | "FLOW-SCHEDULE-NO-SA"
   | "FLOW-EVENT-NO-SA"
   | "FLOW-IDENTITY-SERVICE-REQUIRED"
@@ -599,7 +602,10 @@ function structureProblems(definition: Definition, blocks: readonly BlockChoice[
     const otherwise = `${pointer}/default`;
     for (const [items, at] of nestedLists(step, pointer)) {
       if (items.length === 0 && at !== otherwise) {
-        const lane = laneText(lang, laneName(step, pointer, at));
+        const lane = laneText(lang, laneName(step, pointer, at), (subject) => {
+          const field = /^trigger\.data\.([A-Za-z0-9_]+)$/.exec(subject)?.[1];
+          return field === undefined ? subjectName(subject) : triggerFieldName(definition, blocks, lang, field);
+        });
         out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: `lane:${at}`, values: { step: name, field: text(lang, "editor.laneStep", { lane }), kind: text(lang, "editor.kindStep") } });
       }
     }
@@ -659,6 +665,10 @@ export function checkDefinition(
     out.push(...references);
   }
   out.push(...structureProblems(definition, blocks, lang));
+  // A read of a step that has not run there, in document order, as flow-api checks it.
+  for (const { reader, read } of forwardReads(definition)) {
+    out.push({ code: "FLOW-EXPR-FORWARD-REFERENCE", step: reader, field: "", values: { step: reader, read } });
+  }
   // A draft without a trigger: one finding, and every read of the trigger's
   // data names its field; with triggers a field the triggers do not bring.
   // A read flow-api does not check itself (a built-in trigger) is a warning.
@@ -671,8 +681,10 @@ export function checkDefinition(
     for (const read of triggerReads(definition, blocks, lang)) {
       if (!fields.has(read.data)) {
         const field = text(lang, "origin.fromTrigger", { field: triggerFieldName(definition, blocks, lang, read.data, former) });
+        // A field of a trigger the workflow had before is gone; any other was never there.
+        const gone = former.some((t) => declaredFields(triggerData(t, blocks.find((b) => b.type === t.type)))?.has(read.data) === true);
         out.push({
-          code: "FLOW-REF-MISSING",
+          code: gone ? "FLOW-REF-MISSING" : "FLOW-TRIGGER-FIELD-UNKNOWN",
           step: read.step,
           field: read.field,
           values: { step: read.name, value: field, read: read.data },

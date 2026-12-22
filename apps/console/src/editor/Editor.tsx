@@ -16,6 +16,7 @@ import { Alert, Message } from "../kit";
 import { Confirm } from "../Confirm";
 import { arrowKeys, Canvas, type CanvasActions, type LaneChoice, type LaneEndActions, type StepLook, type TrialMark } from "./Canvas";
 import { laneText } from "./lanes";
+import { subjectName } from "./branch";
 import { laneName } from "./layout";
 import type { Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
@@ -33,13 +34,16 @@ import {
   EditError,
   endLane,
   findStep,
+  guardOf,
   guardSteps,
+  setContinue,
   ifElseLane,
   insideBatch,
   rejoinLater,
   rejoinTargets,
   unreachableSteps,
   unwrap,
+  forStorage,
   withElse,
   wrapInTry,
   stepIds,
@@ -60,6 +64,7 @@ import {
   triggersOf,
   updateStep,
   type BlockChoice,
+  type BrokenRead,
   type Definition,
   type InsertPoint,
 } from "./structure";
@@ -256,9 +261,16 @@ export function Editor({
       if (title !== "") {
         return title;
       }
+      // A try step without a title is named by the step it guards.
+      const inner = typeof step?.type === "string" && step.type.startsWith("try@") && Array.isArray(step.steps) && step.steps.length === 1 ? step.steps[0] : undefined;
+      if (isRecordValue(inner)) {
+        const innerTitle = typeof inner.title === "string" ? inner.title.trim() : "";
+        const innerName = innerTitle !== "" ? innerTitle : (blocks.find((b) => b.type === inner.type)?.name ?? String(inner.id ?? ""));
+        return text(lang, "editor.guardedName", { step: innerName });
+      }
       return blocks.find((b) => b.type === step?.type)?.name ?? id;
     },
-    [definition, blocks],
+    [definition, blocks, lang],
   );
 
   const commit = (next: Definition, message: string, focusOn: string | null): void => {
@@ -354,6 +366,12 @@ export function Editor({
     }
   };
 
+  // A value a condition reads is named like in the value picker: a trigger field by its label.
+  const subjectLabel = (subject: string): string => {
+    const field = /^trigger\.data\.([A-Za-z0-9_]+)$/.exec(subject)?.[1];
+    return field === undefined ? subjectName(subject) : triggerFieldName(definition, blocks, lang, field);
+  };
+
   /** "Zweig „Sonst“": the name of an if/else lane in a sentence. */
   const laneTitle = (list: string): string => {
     const lane = ifElseLane(definition, list);
@@ -361,7 +379,7 @@ export function Editor({
     if (lane === null || owner === null || owner === undefined) {
       return "";
     }
-    return text(lang, "editor.laneNamed", { lane: laneText(lang, laneName(owner.step, `${owner.list}/${owner.index}`, list)) });
+    return text(lang, "editor.laneNamed", { lane: laneText(lang, laneName(owner.step, `${owner.list}/${owner.index}`, list), subjectLabel) });
   };
 
   /** The steps a rejoin at the point skips: those between the branch and the point. */
@@ -373,6 +391,14 @@ export function Editor({
     return insertPoints(definition)
       .filter((p) => p.list === lane.parent && p.index > lane.index + 1 && p.index <= index && p.after !== null)
       .map((p) => label(p.after ?? ""));
+  };
+
+  /** The words of a read a rejoin would break: who reads what, and where it does not run. */
+  const readsWords = (broken: BrokenRead): Record<string, string> => {
+    const owner = /^(.*)\/(cases\/0\/steps|default)$/.exec(broken.missing)?.[1] ?? "";
+    const found = stepIds(definition).map((id) => findStep(definition, id)).find((f) => f !== null && `${f.list}/${f.index}` === owner);
+    const lane = found === undefined || found === null ? "" : laneText(lang, laneName(found.step, owner, broken.missing), subjectLabel);
+    return { reader: label(broken.reader), read: label(broken.read), lane };
   };
 
   const rejoinText = (list: string, index: number): string => {
@@ -394,7 +420,7 @@ export function Editor({
       next,
       text(lang, steps.length === 1 ? "editor.rejoinedOne" : "editor.rejoinedMany", {
         steps: steps.map((s) => `„${s}“`).join(", "),
-        lane: laneText(lang, laneName(findStep(next, lane.owner)?.step ?? {}, `${lane.parent}/${lane.index}`, other)),
+        lane: laneText(lang, laneName(findStep(next, lane.owner)?.step ?? {}, `${lane.parent}/${lane.index}`, other), subjectLabel),
       }),
       `lane-end:${list}`,
     );
@@ -415,7 +441,8 @@ export function Editor({
     }
     const added = stepIds(next).find((id) => findStep(definition, id) === null) ?? "";
     setLaneMenu(null);
-    commit(next, text(lang, outcome === "failed" ? "editor.endedFailed" : "editor.endedSucceeded", { lane: laneTitle(list) }), `actions:${added}`);
+    // With a failure the settings take the focus, on the message; else the new end's menu.
+    commit(next, text(lang, outcome === "failed" ? "editor.endedFailed" : "editor.endedSucceeded", { lane: laneTitle(list) }), outcome === "failed" ? null : `actions:${added}`);
     // A failure says why: its message is asked for at once.
     if (outcome === "failed") {
       setPreviewing(null);
@@ -423,11 +450,18 @@ export function Editor({
     }
   };
 
-  const guard = (id: string, ends: boolean): void => {
+  const guard = (id: string, mode: GuardMode): void => {
     const found = findStep(definition, id);
     if (found === null || tryBlock === undefined) {
       return;
     }
+    // Going on after a failure needs no error path: the step lets the run go on.
+    if (mode === "continue") {
+      setGuarding(null);
+      commit(setContinue(definition, id, true), text(lang, "editor.guardedContinue", { step: label(id) }), `actions:${id}`);
+      return;
+    }
+    const ends = mode === "ends";
     const wrapper = stepFromBlock(definition, tryBlock);
     let next = wrapInTry(definition, id, { ...wrapper, catch: [] });
     const catchList = `${found.list}/${found.index}/catch`;
@@ -438,6 +472,13 @@ export function Editor({
     commit(next, text(lang, ends ? "editor.guardedEnds" : "editor.guardedOn", { step: label(id) }), ends ? `actions:${String(wrapper.id)}` : `point:${catchList}:0`);
   };
 
+  /** The name of what a try step guards: its one step, else its own name. */
+  const guardedLabel = (id: string): string => {
+    const step = findStep(definition, id)?.step;
+    const inner = Array.isArray(step?.steps) && step.steps.length === 1 && isRecordValue(step.steps[0]) ? String(step.steps[0].id ?? "") : "";
+    return inner === "" ? label(id) : label(inner);
+  };
+
   const unguard = (id: string): void => {
     const found = findStep(definition, id);
     if (found === null) {
@@ -445,8 +486,12 @@ export function Editor({
     }
     setUnguarding(null);
     setMenu(null);
+    if (found.step.on_error === "continue" && typeof found.step.type === "string" && !found.step.type.startsWith("try@")) {
+      commit(setContinue(definition, id, false), text(lang, "editor.unguarded", { step: label(id) }), `actions:${id}`);
+      return;
+    }
     const inner = Array.isArray(found.step.steps) && isRecordValue(found.step.steps[0]) ? String(found.step.steps[0].id ?? "") : null;
-    commit(unwrap(definition, id), text(lang, "editor.unguarded", { step: label(id) }), inner === null ? `point:${found.list}:${found.index}` : `actions:${inner}`);
+    commit(unwrap(definition, id), text(lang, "editor.unguarded", { step: guardedLabel(id) }), inner === null ? `point:${found.list}:${found.index}` : `actions:${inner}`);
   };
 
   // Whatever shows the trigger is closed with it.
@@ -500,7 +545,7 @@ export function Editor({
     const key = (p: Problem) => `${p.code}:${p.step}:${p.field}:${p.values.read ?? ""}`;
     const before = new Set(found(definition).map(key));
     const added = found(next).filter((p) => !before.has(key(p)));
-    const reads = added.filter((p) => p.code === "FLOW-REF-MISSING" && p.values.read !== undefined);
+    const reads = added.filter((p) => (p.code === "FLOW-REF-MISSING" || p.code === "FLOW-TRIGGER-FIELD-UNKNOWN") && p.values.read !== undefined);
     const trigger = triggersOf(definition).find((t) => t.id === change.id);
     const schema = trigger?.input_schema;
     const own = schema !== null && typeof schema === "object" && Object.keys((schema as Record<string, unknown>).properties ?? {}).length > 0;
@@ -579,7 +624,7 @@ export function Editor({
   const laneActions: LaneEndActions = {
     name: laneTitle,
     choices: (list) => {
-      const { points, blocked } = rejoinTargets(definition, list);
+      const { points, blocked, reads } = rejoinTargets(definition, list);
       const choices: LaneChoice[] = points.map((p) => ({ key: `rejoin:${p.index}`, label: rejoinText(list, p.index), choose: () => rejoin(list, p.index) }));
       if (endBlock !== undefined && !insideBatch(definition, list)) {
         choices.push(
@@ -587,7 +632,14 @@ export function Editor({
           { key: "end:failed", label: text(lang, "editor.endHereFailed"), choose: () => endHere(list, "failed") },
         );
       }
-      const note = blocked === "otherEnds" ? text(lang, "editor.rejoinOtherEnds") : blocked === "nothingAfter" ? text(lang, "editor.rejoinNothingAfter") : null;
+      const note =
+        blocked === "otherEnds"
+          ? text(lang, "editor.rejoinOtherEnds")
+          : blocked === "nothingAfter"
+            ? text(lang, "editor.rejoinNothingAfter")
+            : reads !== null
+              ? text(lang, blocked === "reads" ? "editor.rejoinReads" : "editor.rejoinReadsFurther", readsWords(reads))
+              : null;
       return { choices, note };
     },
     dragging: readOnly || trial !== null ? null : laneDrag,
@@ -619,6 +671,7 @@ export function Editor({
 
   const actions: CanvasActions = {
     lang,
+    subjectLabel,
     // While a test run is shown the canvas shows its result and builds nothing.
     readOnly: readOnly || trial !== null,
     menu,
@@ -709,7 +762,8 @@ export function Editor({
       setConfiguring(null);
       setPreviewing(previewing === id ? null : id);
     },
-    problems: (id) => problems.filter((p) => p.step === id).length,
+    problems: (id) => problems.filter((p) => p.step === id && p.warning !== true).length,
+    hints: (id) => problems.filter((p) => p.step === id && p.warning === true).length,
     look: (id) => {
       const step = findStep(definition, id)?.step ?? triggersOf(definition).find((t) => t.id === id);
       const block = blocks.find((b) => b.type === step?.type);
@@ -720,7 +774,16 @@ export function Editor({
         symbol: symbolOf(block),
         block: block?.name ?? "",
         ...(typeof step?.type === "string" ? { type: step.type } : {}),
-        ...(ends ? { end: { outcome: typeof step?.outcome === "string" ? step.outcome : "", message: typeof step?.message === "string" ? step.message : "" } } : {}),
+        ...(step !== undefined && guardOf(definition, id) !== null ? { guarded: true } : {}),
+        ...(ends
+          ? {
+              end: {
+                outcome: typeof step?.outcome === "string" ? step.outcome : "",
+                message: typeof step?.message === "string" ? step.message : "",
+                when: typeof step?.when === "string" ? step.when.trim() : "",
+              },
+            }
+          : {}),
         ...(block?.platform === true ? { platform: true } : {}),
         ...(calls === undefined ? {} : { calls }),
       };
@@ -735,12 +798,15 @@ export function Editor({
             setGuarding(id);
           },
           unguard: (id: string) => {
-            const step = findStep(definition, id)?.step;
-            if (step !== undefined && guardSteps(step) > 0) {
+            // From the guarded step or from its try step: the guard is the same.
+            const guarded = guardOf(definition, id);
+            const target = guarded?.kind === "try" ? guarded.id : id;
+            const step = findStep(definition, target)?.step;
+            if (guarded?.kind === "try" && step !== undefined && guardSteps(step) > 0) {
               setMenu(null);
-              setUnguarding(id);
+              setUnguarding(target);
             } else {
-              unguard(id);
+              unguard(target);
             }
           },
         }),
@@ -1054,9 +1120,9 @@ export function Editor({
           {source ? (
             <SourceView
               lang={lang}
-              definition={definition}
+              definition={forStorage(definition)}
               name={nameOf(definition)}
-              onApply={readOnly || trial !== null ? undefined : (next) => commit(next, text(lang, "source.applied"), null)}
+              onApply={readOnly || trial !== null ? undefined : (next) => commit(withElse(next), text(lang, "source.applied"), null)}
             />
           ) : outline ? (
             <Outline definition={definition} actions={actions} />
@@ -1105,7 +1171,7 @@ export function Editor({
               lang={lang}
               step={label(guarding)}
               canEnd={endBlock !== undefined && !insideBatch(definition, findStep(definition, guarding)?.list ?? "")}
-              onConfirm={(ends) => guard(guarding, ends)}
+              onConfirm={(mode) => guard(guarding, mode)}
               onCancel={() => {
                 setFocus(`actions:${guarding}`);
                 setGuarding(null);
@@ -1116,7 +1182,7 @@ export function Editor({
             <Confirm
               lang={lang}
               action="editor.unguard"
-              title={text(lang, "editor.unguardAsk", { step: label(unguarding) })}
+              title={text(lang, "editor.unguardAsk", { step: guardedLabel(unguarding) })}
               confirm={text(lang, "editor.unguardConfirm")}
               onConfirm={() => unguard(unguarding)}
               onCancel={() => {
@@ -1124,7 +1190,7 @@ export function Editor({
                 setUnguarding(null);
               }}
             >
-              <p>{text(lang, "editor.unguardLoses", { n: String(guardSteps(findStep(definition, unguarding)?.step ?? {})) })}</p>
+              <p>{guardSteps(findStep(definition, unguarding)?.step ?? {}) === 1 ? text(lang, "editor.unguardLosesOne") : text(lang, "editor.unguardLoses", { n: String(guardSteps(findStep(definition, unguarding)?.step ?? {})) })}</p>
               <p>{text(lang, "editor.undoPossible")}</p>
             </Confirm>
           )}
@@ -1517,36 +1583,41 @@ function isRecordValue(value: unknown): value is Readonly<Record<string, unknown
  * "Bei Fehler absichern …": the step goes into an error path. After the error
  * path the run goes on, unless it ends there; the person chooses which.
  */
+type GuardMode = "ends" | "continue" | "own";
+
 function GuardForm(props: {
   readonly lang: Language;
   readonly step: string;
   readonly canEnd: boolean;
-  readonly onConfirm: (ends: boolean) => void;
+  readonly onConfirm: (mode: GuardMode) => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const { lang } = props;
-  const [ends, setEnds] = useState(props.canEnd);
+  const [mode, setMode] = useState<GuardMode>(props.canEnd ? "ends" : "continue");
   return (
     <Confirm
       lang={lang}
       action="editor.guard"
       title={text(lang, "editor.guardAsk", { step: props.step })}
       confirm={text(lang, "editor.guardConfirm")}
-      onConfirm={() => props.onConfirm(ends)}
+      onConfirm={() => props.onConfirm(mode)}
       onCancel={props.onCancel}
     >
       <fieldset className="flow-editor-guard">
         <legend>{text(lang, "editor.guardWhat")}</legend>
         {props.canEnd && (
           <label>
-            <input type="radio" name="flow-guard" checked={ends} onChange={() => setEnds(true)} /> {text(lang, "editor.guardEnds")}
+            <input type="radio" name="flow-guard" checked={mode === "ends"} onChange={() => setMode("ends")} /> {text(lang, "editor.guardEnds")}
           </label>
         )}
         <label>
-          <input type="radio" name="flow-guard" checked={!ends} onChange={() => setEnds(false)} /> {text(lang, "editor.guardOn")}
+          <input type="radio" name="flow-guard" checked={mode === "continue"} onChange={() => setMode("continue")} /> {text(lang, "editor.guardContinue")}
+        </label>
+        <label>
+          <input type="radio" name="flow-guard" checked={mode === "own"} onChange={() => setMode("own")} /> {text(lang, "editor.guardOn")}
         </label>
       </fieldset>
-      <p>{text(lang, "editor.guardHint")}</p>
+      <p>{text(lang, mode === "own" ? "editor.guardOwnHint" : "editor.guardHint")}</p>
     </Confirm>
   );
 }

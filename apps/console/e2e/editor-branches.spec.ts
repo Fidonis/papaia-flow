@@ -2,10 +2,13 @@
 // PDF? Dann den Text lesen, sonst mit Fehler abbrechen", and after the branch
 // the run goes on in the main line. The first test builds exactly that from
 // the defaults; the second lets the PDF lane rejoin the main line only at a
-// later step by dragging the end of the lane onto that place. Every change is
-// saved; an empty "Sonst" is left out of what is stored (a step list has at
-// least one step), and every save passes flow-api's own check, which the
+// later step by dragging the end of the lane onto that place; the third does
+// it by keyboard and takes it back, guards a step and takes that back, and
+// opens a shipped template with conditional ends. Every change is saved; an
+// empty "Sonst" is left out of what is stored (a step list has at least one
+// step), and the saves of complete drafts pass flow-api's own check, which the
 // stand-in of e2e/server.py runs and reports as `test_issues`.
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
 
 async function signIn(page: Page, path: string): Promise<void> {
@@ -95,17 +98,17 @@ async function pdfBranch(page: Page, title: string): Promise<void> {
 
   // A new branch comes with "Wenn" and "Sonst"; its settings ask for the
   // condition. The empty "Sonst" goes on after the branch and is not stored.
-  let saved = savedWith(page, (s) => s[0]?.type === "switch@1" && !("default" in s[0]));
+  // Still incomplete: the case lacks its condition and a step. flow-api
+  // refuses to store an empty step list (422, "Noch nicht gespeichert"); the
+  // stand-in stores it, so this save is not waited for.
   await insertAt(page, "Schritt nach Von Hand starten einfügen", "Verzweigung");
-  // Still incomplete: the case lacks its condition and a step (flow-api keeps it as incomplete).
-  expect((await saved).empty).toEqual(["/spec/steps/0/cases/0/steps"]);
   const lanes = page.locator(".flow-editor-lane-name");
   await expect(lanes.filter({ hasText: "Fall 1: Bedingung fehlt" })).toBeVisible();
   await expect(lanes.filter({ hasText: /^Sonst: weiter$/ })).toBeVisible();
   const settings = page.locator(".flow-editor-side");
   await settings.getByRole("button", { name: "Als Text bearbeiten" }).click();
   await settings.getByLabel("Bedingung als Text").fill(PDF);
-  saved = savedWith(page, (s) => (s[0]?.cases as { when: string }[] | undefined)?.[0]?.when === PDF);
+  let saved = savedWith(page, (s) => (s[0]?.cases as { when: string }[] | undefined)?.[0]?.when === PDF);
   await settings.getByRole("button", { name: "Übernehmen" }).click();
   await saved;
 
@@ -118,6 +121,20 @@ async function pdfBranch(page: Page, title: string): Promise<void> {
   });
 }
 
+/** Waits until a node keeps its place on the screen: a fit of the view has ended. */
+async function steady(page: Page, node: Locator): Promise<void> {
+  let last = "";
+  await expect
+    .poll(async () => {
+      await page.waitForTimeout(150);
+      const box = JSON.stringify(await node.boundingBox());
+      const same = box === last;
+      last = box;
+      return same;
+    })
+    .toBe(true);
+}
+
 /** Reloads the page and gives the steps of the stored draft. */
 async function reloaded(page: Page): Promise<Steps> {
   const loaded = page.waitForResponse((r: Response) => r.request().method() === "GET" && /\/workflows\/[^/]+\/draft$/.test(r.url()) && r.status() === 200);
@@ -128,6 +145,7 @@ async function reloaded(page: Page): Promise<Steps> {
 
 const PDF = "${trigger.data.content_type == 'application/pdf'}";
 const CASE_END = "lane-end:/spec/steps/0/cases/0/steps";
+const CASE_MENU = "Wie geht es nach Zweig „content_type ist gleich ‚application/pdf‘“ weiter?";
 const AFTER_BRANCH = "insert:/spec/steps:1";
 
 test("Anna reads a PDF in the case, ends \"Sonst\" with a failure, and the run goes on after the branch", async ({ page }) => {
@@ -203,6 +221,8 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   // the lane rejoins there, and "Benachrichtigen" runs only in "Sonst".
   const caseEnd = page.locator(`[data-focus="${CASE_END}"]`);
   saved = savedWith(page, (s) => s.length === 2 && ((s[0]?.default as Steps | undefined)?.[0]?.type ?? "") === "notify@1");
+  // The view settles first (it fits again when the settings column closes).
+  await steady(page, caseEnd);
   await caseEnd.dragTo(page.locator('[data-focus="point:/spec/steps:2"]'));
   await saved;
   await expect(page.getByRole("status").filter({ hasText: "läuft jetzt nur noch" })).toHaveText("„Benachrichtigen“ läuft jetzt nur noch im Zweig „Sonst“.");
@@ -227,5 +247,74 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   expect(branch.default.map((s) => s.type)).toEqual(["notify@1", "end@1"]);
   expect(branch.default[1]).toMatchObject({ type: "end@1", outcome: "failed" });
   await expect(page.locator(".flow-editor-step[data-end='failed']")).toContainText("Ablauf endet mit Fehler");
+  await expect(page.locator(".flow-editor-end")).toHaveText("Ende · erfolgreich");
+});
+
+test("Anna rejoins by keyboard and takes it back, guards a step and takes that back, and opens a template with conditional ends", async ({ page }) => {
+  await pdfBranch(page, "PDF-Eingang Tastatur");
+  let saved = savedWith(page, (s) => s.length === 2);
+  await insertAt(page, "Schritt nach Verzweigung einfügen", "Benachrichtigen");
+  await saved;
+  saved = savedWith(page, (s) => s.length === 3);
+  await insertAt(page, "Schritt nach Benachrichtigen einfügen", "Zwischenergebnis ablegen");
+  await saved;
+
+  // By keyboard: the menu at the end of the PDF lane, the first place to rejoin.
+  await page.getByRole("button", { name: CASE_MENU }).focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: CASE_MENU });
+  await expect(menu.getByRole("menuitem").first()).toBeFocused();
+  saved = savedWith(page, (s) => s.length === 2 && ((s[0]?.default as Steps | undefined)?.[0]?.type ?? "") === "notify@1");
+  await page.keyboard.press("Enter");
+  await saved;
+  await expect(page.getByRole("status").filter({ hasText: "läuft jetzt nur noch" })).toHaveText("„Benachrichtigen“ läuft jetzt nur noch im Zweig „Sonst“.");
+
+  // Undone, "Benachrichtigen" is back in the main line, and "Sonst" is empty again.
+  saved = savedWith(page, (s) => s.length === 3 && !("default" in (s[0] ?? {})));
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await saved;
+  await expect(page.locator(".flow-editor-lane-name").filter({ hasText: /^Sonst: weiter$/ })).toBeVisible();
+
+  // "PDF-Text lesen" is guarded: on a failure the run ends with a failure.
+  await page.getByRole("button", { name: "Aktionen für PDF-Text lesen" }).click();
+  await page.getByRole("menuitem", { name: "Bei Fehler absichern …" }).click();
+  const guard = page.getByRole("dialog", { name: "„PDF-Text lesen“ bei Fehler absichern?" });
+  await expect(guard.getByLabel("Ablauf mit Fehler beenden")).toBeChecked();
+  saved = savedWith(page, (s) => ((s[0]?.cases as { steps: Steps }[] | undefined)?.[0]?.steps[0]?.type ?? "") === "try@1");
+  await guard.getByRole("button", { name: "Absichern" }).click();
+  // Stored without an empty list ("Benachrichtigen" still lacks its settings).
+  expect((await saved).empty).toEqual([]);
+  await expect(page.getByRole("button", { name: "Aktionen für Abgesichert: PDF-Text lesen" })).toBeVisible();
+  // The canvas grew; the lanes stay in view.
+  await expect(page.locator(".flow-editor-lane-name").filter({ hasText: /^Sonst: weiter$/ })).toBeInViewport();
+
+  // Taken back from the guarded step itself.
+  await page.getByRole("button", { name: "Aktionen für PDF-Text lesen" }).click();
+  await expect(page.getByRole("menuitem", { name: "Bei Fehler absichern …" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Absicherung aufheben" }).click();
+  const unguard = page.getByRole("dialog", { name: "Absicherung von „PDF-Text lesen“ aufheben?" });
+  await expect(unguard).toContainText("Der Schritt in „Bei Fehler“ oder „Zum Schluss“ wird entfernt.");
+  saved = savedWith(page, (s) => ((s[0]?.cases as { steps: Steps }[] | undefined)?.[0]?.steps[0]?.type ?? "") === "docs/pdf_text@1");
+  await unguard.getByRole("button", { name: "Absicherung aufheben" }).click();
+  await saved;
+
+  // A shipped template through the source: its conditional ends end the run
+  // only when their condition holds, so every step is reached.
+  const shipped = JSON.parse(readFileSync(new URL("../test/fixtures/templates.json", import.meta.url), "utf8")) as Record<string, { spec: Record<string, unknown> }>;
+  const onboarding = shipped["a2-onboarding"]!;
+  await page.getByRole("button", { name: "Quelltext" }).click();
+  const source = page.getByRole("textbox", { name: "Definition als Text" });
+  // What the source shows is what is stored: no empty "Sonst".
+  expect(await source.inputValue()).not.toContain('"default": []');
+  const current = JSON.parse(await source.inputValue()) as { spec: Record<string, unknown> };
+  await source.fill(JSON.stringify({ ...current, spec: { ...onboarding.spec, run_as: current.spec.run_as } }, null, 2));
+  saved = savedWith(page, (s) => s.some((step) => step.id === "withdrawn"));
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await saved;
+  await page.getByRole("button", { name: "Quelltext" }).click();
+  await expect(page.locator(".flow-editor-step[data-unreachable]")).toHaveCount(0);
+  await expect(page.getByText("Wird nie erreicht")).toHaveCount(0);
+  await expect(page.locator(".flow-editor-step[data-end-when]").first()).toContainText(", wenn ");
+  await expect(page.locator(`[data-testid^="rf__edge-step:withdrawn>"]`)).toHaveCount(1);
   await expect(page.locator(".flow-editor-end")).toHaveText("Ende · erfolgreich");
 });
