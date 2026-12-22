@@ -43,6 +43,13 @@ function reading(): Definition {
   };
 }
 
+/** The steps after a trigger of a provider, the mail inbox. */
+function inbox(): Definition {
+  const base = fiveSteps();
+  const spec = base.spec as Record<string, unknown>;
+  return { ...base, spec: { ...spec, triggers: [{ id: "inbox", type: "mail/received@1" }] } };
+}
+
 function triggersIn(definition: Definition): unknown {
   return (definition.spec as Record<string, unknown>).triggers;
 }
@@ -150,15 +157,7 @@ describe("trigger on the canvas (A §1)", () => {
 describe("settings of a trigger (E Q3, Q4)", () => {
   it("sets the condition to start over the trigger's own data, not hidden behind the expert settings", async () => {
     const user = userEvent.setup();
-    const base = fiveSteps();
-    const initial = {
-      ...base,
-      spec: {
-        ...(base.spec as Record<string, unknown>),
-        triggers: [{ id: "inbox", type: "mail/received@1" }],
-      },
-    };
-    const { last } = open(initial, ALL, ["imap-office"]);
+    const { last } = open(inbox(), ALL, ["imap-office"]);
     await menu(user, "Mail eingegangen");
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: /Mail eingegangen/ });
