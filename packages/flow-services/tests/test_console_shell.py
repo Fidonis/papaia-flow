@@ -703,29 +703,86 @@ def test_bundle_refuses_stylesheets_it_cannot_serve(tmp_path: Path, css: Any) ->
 _ICON_IN_JSX = re.compile(r"<Icon\b[^>]*?\bname=(\{[^}]*\}|\"[^\"]*\")")
 _SYMBOL_MAP = re.compile(r"\b[A-Z_]*SYMBOLS?\b[^=]*=\s*\{(?P<body>[^}]*)\}")
 _QUOTED = re.compile(r"\"([a-z0-9-]+)\"")
+# `<Icon name={symbol} />`, `name={look.symbol}`: a name handed through a prop.
+_FORWARDED = re.compile(r"^\{\s*(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*)\s*\}$")
+# An alias of kit.tsx, its key quoted where it has a dash ("arrow-left": "...").
+_ALIAS = re.compile(r"\"?([\w-]+)\"?\s*:\s*\"([a-z0-9-]+)\"")
+# A literal a value is compared with (`d.decision === "approve"`) is no symbol.
+_COMPARED = re.compile(r"[!=]==?\s*\"[^\"]*\"")
+
+
+def _literals(given: str) -> list[str]:
+    return list(_QUOTED.findall(_COMPARED.sub("", given)))
+
+
+def _given(code: str, prop: str) -> set[str]:
+    """Names given to the prop `prop`: as a JSX attribute (`symbol="x"`,
+    `symbol={a ? "x" : "y"}`) or an object entry (`symbol: "x"`)."""
+    names: set[str] = set()
+    attribute = re.compile(rf"\b{prop}=(\{{[^}}]*\}}|\"[^\"]*\")")
+    for given in attribute.findall(code):
+        names.update(_literals(given))
+    names.update(re.findall(rf"\b{prop}\s*:\s*\"([a-z0-9-]+)\"", code))
+    return names
+
+
+def _symbols_of(codes: list[str]) -> set[str]:
+    """Every symbol name the sources give to `Icon`: literally, through a
+    symbol map, or through a prop a component hands on to `Icon`."""
+    names: set[str] = set()
+    forwarded: set[str] = set()
+    for code in codes:
+        for given in _ICON_IN_JSX.findall(code):
+            names.update(_literals(given))
+            handed = _FORWARDED.match(given)
+            if handed is not None:
+                forwarded.add(handed.group(1))
+        for found in _SYMBOL_MAP.finditer(code):
+            names.update(re.findall(r":\s*\"([a-z0-9-]+)\"", found.group("body")))
+    for code in codes:
+        for prop in forwarded:
+            names.update(_given(code, prop))
+    return names
 
 
 def _console_symbols() -> set[str]:
-    """Every symbol name the console sources give to `Icon`, literally or through a symbol map."""
-    names: set[str] = set()
-    for source in sorted((REPO / "apps/console/src").rglob("*.ts*")):
-        code = source.read_text("utf-8")
-        for given in _ICON_IN_JSX.findall(code):
-            names.update(_QUOTED.findall(given))
-        for found in _SYMBOL_MAP.finditer(code):
-            names.update(re.findall(r":\s*\"([a-z0-9-]+)\"", found.group("body")))
-    return names
+    """Every symbol name the console sources give to `Icon`."""
+    sources = sorted((REPO / "apps/console/src").rglob("*.ts*"))
+    return _symbols_of([source.read_text("utf-8") for source in sources])
+
+
+def _aliases() -> dict[str, str]:
+    kit = (REPO / "apps/console/src/kit.tsx").read_text("utf-8")
+    body = re.search(r"ALIASES[^=]*=\s*\{([^}]*)\}", kit)
+    assert body is not None
+    return dict(_ALIAS.findall(body.group(1)))
 
 
 def test_every_symbol_the_console_draws_is_in_the_kit_sprite() -> None:
     """A symbol missing from the sprite draws nothing: an empty spot on the page."""
     sprite = (ui_dist_dir() / "icons" / "sprite.svg").read_text("utf-8")
     drawn = set(re.findall(r"id=\"pk-icon-([a-z0-9-]+)\"", sprite))
-    kit = (REPO / "apps/console/src/kit.tsx").read_text("utf-8")
-    aliases_body = re.search(r"ALIASES[^=]*=\s*\{([^}]*)\}", kit)
-    assert aliases_body is not None
-    aliases = dict(re.findall(r"(\w+):\s*\"([a-z0-9-]+)\"", aliases_body.group(1)))
+    aliases = _aliases()
     used = _console_symbols()
     assert {"shield-check", "circle-check", "warning"} <= used
     missing = sorted(n for n in used if aliases.get(n, n) not in drawn)
     assert missing == []
+
+
+def test_the_symbol_check_sees_names_handed_through_props_and_dashed_aliases() -> None:
+    """The check above would miss a name it cannot find: it finds one given
+    to a prop that a component hands on to `Icon`, in a JSX attribute or an
+    object entry, and an alias whose key has a dash."""
+    kit = "function Lead({ symbol }) { return <Icon name={symbol} />; }"
+    page = (
+        'const a = <Lead symbol="no-such-a" />;'
+        ' const b = <Lead symbol={x === "on" ? "no-such-b" : "c"} />;'
+    )
+    look = 'const l = { symbol: "no-such-d" }; const m = <Icon name={l.symbol} />;'
+    found = _symbols_of([kit, page, look])
+    assert {"no-such-a", "no-such-b", "c", "no-such-d"} <= found
+    assert "on" not in found
+    assert dict(_ALIAS.findall('go: "chevron-down", "arrow-back": "arrow-left"')) == {
+        "go": "chevron-down",
+        "arrow-back": "arrow-left",
+    }
