@@ -633,7 +633,7 @@ export function StepForm(props: StepFormProps): ReactElement {
   // Fields whose stored value the form cannot show (an expression in a box or a
   // number field, a list or object) are shown read-only and left as they are.
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
-  const box = useRef<HTMLFormElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   // Optional fields the block fills itself when they stay empty wait behind
   // "n weitere Angaben, wie vorgegeben"; a field with a value never does.
   const isPreset = (f: Field): boolean => !f.required && f.level !== "main" && f.preset === true && isEmpty(props.values[f.name]);
@@ -1023,7 +1023,10 @@ export function StepForm(props: StepFormProps): ReactElement {
   const outputLabel = (name: string): string => props.outputs?.find((o) => o.reference.endsWith(`.${name}}`))?.label ?? name;
   const neighbours = head?.neighbours;
   return (
-    <form ref={box} className="flow-focus" aria-labelledby={`${id}-heading`} onSubmit={apply} noValidate data-group={head?.group}>
+    // The settings as one form for assistive technology; the <form> element
+    // holds the inputs only, so a form of the step's own (the preview of a
+    // form) can stand beside it without nesting forms.
+    <div ref={box} className="flow-focus" role="form" aria-labelledby={`${id}-heading`} data-group={head?.group}>
       <header className="flow-focus-head">
         {head !== undefined && (
           <span className="flow-editor-step-symbol" aria-hidden="true">
@@ -1037,6 +1040,7 @@ export function StepForm(props: StepFormProps): ReactElement {
           {head !== undefined && <p className="flow-focus-kind">{text(lang, trigger ? "inspector.kindTrigger" : "inspector.kindStep", { block: head.block })}</p>}
           <input
             id={`${id}-title`}
+            form={`${id}-form`}
             className="flow-focus-name"
             type="text"
             maxLength={TITLE_MAX}
@@ -1081,7 +1085,7 @@ export function StepForm(props: StepFormProps): ReactElement {
         )}
       </header>
       <div className="flow-focus-body">
-        <div className="flow-focus-main">
+        <form id={`${id}-form`} className="flow-focus-main" onSubmit={apply} noValidate>
           <section className="flow-focus-section" aria-labelledby={`${id}-inputs`}>
             <h3 id={`${id}-inputs`}>{text(lang, "inspector.inputs")}</h3>
             {describedStored && expert !== undefined && (
@@ -1159,7 +1163,6 @@ export function StepForm(props: StepFormProps): ReactElement {
                 </div>
               </div>
             )}
-            {props.preview}
             {start !== undefined && (
               <ConditionRow
                 lang={lang}
@@ -1200,8 +1203,9 @@ export function StepForm(props: StepFormProps): ReactElement {
               onChange={setExpert}
             />
           )}
-        </div>
+        </form>
         <div className="flow-focus-aside">
+          {props.preview}
           {props.outputs !== undefined && <OutputsSection lang={lang} outputs={props.outputs} steers={props.steers === true} />}
           <ExampleSection
             lang={lang}
@@ -1214,7 +1218,7 @@ export function StepForm(props: StepFormProps): ReactElement {
         </div>
       </div>
       <div className={`${classes.formActions} flow-focus-foot`}>
-        <button type="submit" className={classes.btn} data-pk-variant="primary">
+        <button type="submit" form={`${id}-form`} className={classes.btn} data-pk-variant="primary">
           {text(lang, "editor.apply")}
         </button>
         <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={props.onCancel}>
@@ -1231,7 +1235,7 @@ export function StepForm(props: StepFormProps): ReactElement {
           </span>
         )}
       </div>
-    </form>
+    </div>
   );
 }
 

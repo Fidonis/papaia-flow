@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
+import { validationMessage } from "./i18n/validation";
 import { Alert, ErrorBlock, Loading, Message } from "./kit";
 import { Editor } from "./editor/Editor";
 import { choicesOf, type Hidden } from "./editor/catalog";
@@ -41,7 +42,7 @@ type Status =
   | { readonly kind: "idle" }
   | { readonly kind: "saving" }
   | { readonly kind: "saved"; readonly at: string }
-  | { readonly kind: "incomplete" }
+  | { readonly kind: "incomplete"; readonly codes: readonly string[] }
   | { readonly kind: "conflict"; readonly by: string }
   | { readonly kind: "refused"; readonly problem: string };
 
@@ -446,7 +447,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
       setStatus({ kind: "idle" });
     } else if (saved.status === 422 && saved.issues > 0) {
       // Not yet a valid definition: the problems show under the canvas.
-      setStatus({ kind: "incomplete" });
+      setStatus({ kind: "incomplete", codes: saved.codes ?? [] });
     } else {
       setStatus({ kind: "refused", problem: saved.problem });
     }
@@ -541,6 +542,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         lockedBy={lockedBy}
         connections={usable}
         remoteProblems={remote}
+        refusedCodes={status.kind === "incomplete" ? status.codes : NO_CODES}
         onBlocking={setBlocking}
         unsaved={status.kind === "incomplete" || status.kind === "refused"}
         saveState={<StatusLine lang={lang} status={status} active={workflows.some((w) => w.workflow === workflow && w.status === "active")} />}
@@ -579,7 +581,7 @@ function StatusLine({ lang, status, active }: { readonly lang: Language; readonl
     const time = Number.isNaN(at.getTime()) ? "" : at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
     shown = text(lang, "draft.saved", { time });
   } else if (status.kind === "incomplete") {
-    shown = text(lang, "draft.incomplete");
+    shown = incompleteLine(lang, status.codes);
   }
   return (
     <>
@@ -590,6 +592,29 @@ function StatusLine({ lang, status, active }: { readonly lang: Language; readonl
       {shown === "" && active && <p className="flow-draft-status">{text(lang, "draft.activeStays")}</p>}
     </>
   );
+}
+
+const NO_CODES: readonly string[] = [];
+
+/** Findings about who the run runs as: settled under "Weitere Einstellungen › Identität". */
+const IDENTITY = /^FLOW-(IDENTITY-|SCHEDULE-NO-SA$|EVENT-NO-SA$)/;
+
+/**
+ * Why a draft is not saved yet, in the words of the reason: only the account
+ * the run needs, one named finding, or what is still missing.
+ */
+export function incompleteLine(lang: Language, codes: readonly string[]): string {
+  if (codes.length > 0 && codes.every((c) => IDENTITY.test(c))) {
+    return text(lang, "draft.incompleteIdentity");
+  }
+  if (codes.length === 1 && codes[0] !== undefined) {
+    const what = validationMessage(lang, codes[0], {}).what;
+    // A sentence that needs the place of the finding, or an unknown code, says too little here.
+    if (what !== "" && !what.includes("{") && what !== text(lang, "validation.unknown")) {
+      return text(lang, "draft.incompleteOne", { what });
+    }
+  }
+  return text(lang, "draft.incomplete");
 }
 
 /** The folder of a definition as an access path "/a/b", or null without one. */

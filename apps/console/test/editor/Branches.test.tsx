@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
 import { LANE_END_TYPE } from "../../src/editor/Canvas";
+import { text } from "../../src/i18n";
 import type { BlockChoice, Definition } from "../../src/editor/structure";
 
 afterEach(cleanup);
@@ -361,5 +362,39 @@ describe("an error path around a step", () => {
     await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
     // The finding names the empty lane and the guard as the canvas does.
     expect(screen.getByText(/^Im Zweig „Bei Fehler[^“]*“ von „Abgesichert: Benachrichtigen“ fehlt ein Schritt\./)).toBeTruthy();
+  });
+});
+
+describe("names on the canvas (focus PR backlog)", () => {
+  it("names both insert points of an empty canvas beside them", () => {
+    open({ apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "e" }, spec: { triggers: [], steps: [] } });
+    const names = [...document.querySelectorAll(".flow-editor-point-name")].map((n) => n.textContent ?? "");
+    expect(names).toHaveLength(2);
+    for (const name of names) {
+      expect(name.trim()).not.toBe("");
+    }
+  });
+
+  it("gives a lane name its full text as its accessible name, even where it is cut off", () => {
+    const long = pdf();
+    const branch = (long.spec as { steps: Record<string, unknown>[] }).steps[0]!;
+    branch.cases = [{ when: "${size(trigger.data.items.filter(i, i.price > 100 && i.vendor != 'Muster GmbH')) > 3}", steps: [{ id: "read", type: "docs/pdf_text@1" }] }];
+    open(long);
+    const names = [...document.querySelectorAll<HTMLElement>(".flow-editor-lane-name")];
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      expect(name.getAttribute("role")).toBe("note");
+      expect(name.getAttribute("aria-label")).toBe(name.getAttribute("title"));
+      expect(name.getAttribute("aria-label")?.startsWith(name.textContent ?? "")).toBe(true);
+    }
+    // A condition the canvas cannot say in words keeps its text in the accessible name.
+    expect(names.some((n) => n.getAttribute("aria-label")?.includes("i.price > 100") === true)).toBe(true);
+  });
+
+  it("names the lanes of an error path alike", () => {
+    for (const lang of ["de", "en"] as const) {
+      const [catchOn, tryGoesOn] = [text(lang, "editor.lane.catchOn"), text(lang, "editor.lane.tryGoesOn")];
+      expect(catchOn.split(":")[0], lang).toBe(tryGoesOn.split(":")[0]);
+    }
   });
 });

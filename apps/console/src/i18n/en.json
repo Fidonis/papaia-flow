@@ -1359,5 +1359,7 @@
   "inspector.leaveText": "The step “{step}” has changes that are not applied yet.",
   "inspector.leaveApply": "Apply",
   "inspector.leaveDiscard": "Discard",
-  "inspector.leaveBack": "Back"
+  "inspector.leaveBack": "Back",
+  "draft.incompleteIdentity": "Not saved yet: the workflow still needs the right identity, such as a service account. Set it under “More settings › Identity”.",
+  "draft.incompleteOne": "Not saved yet: {what}"
 }

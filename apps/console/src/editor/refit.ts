@@ -138,6 +138,17 @@ export function place(instance: ReactFlowInstance, box: HTMLElement, options: Pl
   void instance.setViewport({ x, y, zoom });
 }
 
+/**
+ * Whether a move of the view was the person's: an event of theirs that really
+ * moved or scaled the view. A bare click on free space moves nothing.
+ */
+export function personMoved(event: unknown, from: Viewport | null, to: Viewport): boolean {
+  if (event === null || event === undefined || from === null) {
+    return false;
+  }
+  return Math.abs(from.x - to.x) > 0.5 || Math.abs(from.y - to.y) > 0.5 || Math.abs(from.zoom - to.zoom) > 0.001;
+}
+
 export function useRefit<T extends HTMLElement>(
   options: Placement,
 ): {
@@ -246,10 +257,7 @@ export function useRefit<T extends HTMLElement>(
   const moveEnd = useCallback((event: unknown, viewport: Viewport) => {
     const from = began.current;
     began.current = null;
-    if (event === null || event === undefined || from === null) {
-      return;
-    }
-    if (Math.abs(from.x - viewport.x) > 0.5 || Math.abs(from.y - viewport.y) > 0.5 || Math.abs(from.zoom - viewport.zoom) > 0.001) {
+    if (personMoved(event, from, viewport)) {
       own.current = true;
     }
   }, []);

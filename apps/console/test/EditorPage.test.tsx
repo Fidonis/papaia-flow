@@ -397,6 +397,22 @@ describe("saving safely", () => {
     expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
   });
 
+  it("names the account the run needs as the reason it is not saved, not that it is incomplete", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    server.refuse = { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1, codes: ["FLOW-SCHEDULE-NO-SA"] };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    await drop("Schritt nach Werte setzen einfügen", "approval@1");
+    expect(
+      await screen.findByText(
+        "Noch nicht gespeichert: Der Ablauf braucht noch die passende Identität, etwa ein Dienstkonto. Sie stellen sie unter „Weitere Einstellungen › Identität“ ein.",
+        undefined,
+        { timeout: 4000 },
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/unvollständig/)).toBeNull();
+  });
+
   // flow-api's draft check as far as the shape goes: a step list has at least one step.
   function ifElseServer(): StandIn {
     const empty = (node: unknown): boolean =>
@@ -553,8 +569,12 @@ describe("draft API", () => {
       status: 403,
       problem: "Kein Recht.",
       issues: 0,
+      codes: [],
     });
     expect(savedOf({ status: 200, body: { revision: "x" } }).kind).toBe("refused");
+    // The codes of the findings, once each and only well-formed ones.
+    const issues = [{ code: "FLOW-SCHEDULE-NO-SA" }, { code: "FLOW-SCHEDULE-NO-SA" }, { code: "<b>" }, "x", { code: "FLOW-IDENTITY-SECTION-TOO-LONG" }];
+    expect(savedOf({ status: 422, body: { title: "Ungültig.", issues } })).toMatchObject({ issues: 5, codes: ["FLOW-SCHEDULE-NO-SA", "FLOW-IDENTITY-SECTION-TOO-LONG"] });
   });
 
   it("reads the lock of another person when taking it is refused", async () => {

@@ -55,11 +55,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
-  // Neither the condition/time limit/failure section nor the text view was
-  // opened. "Weitere Einstellungen" is open by design and not counted.
-  for (const details of await page.locator("details.flow-editor-advanced:not(.flow-editor-more)").all()) {
-    expect(await details.getAttribute("open")).toBeNull();
-  }
+  // Built with the forms alone: the text view was never opened and no finding is left.
+  await expect(page.locator(".flow-source")).toHaveCount(0);
   await expect(page.getByRole("region", { name: /Probleme/ })).toHaveCount(0);
 });
 

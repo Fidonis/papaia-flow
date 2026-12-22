@@ -123,7 +123,7 @@
 }
 
 .flow-editor-tools .pk-icon,
-.flow-editor-more summary .pk-icon,
+.flow-editor-more > button .pk-icon,
 .flow-test-launcher .pk-icon,
 .flow-trial-actions .pk-icon,
 .flow-editor-step-preview .pk-icon {
@@ -137,15 +137,6 @@
 /* "Weitere Einstellungen" opens as a panel below its button. */
 .flow-editor-more {
   position: relative;
-}
-
-.flow-editor-more summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.flow-editor-more summary::-webkit-details-marker {
-  display: none;
 }
 
 .flow-editor-more-body {
@@ -252,6 +243,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   /* Its box changes at once when the settings take their column. */
   transition-property: none;
+}
+
+/* The focus view keeps its scale: without the strip the drawing takes the whole column. */
+.flow-editor-canvas:has(> .flow-editor-zoom[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The strip of the zoom buttons left of the drawing area. */
@@ -914,7 +910,7 @@
 .flow-editor-stage[data-side="focus"] > .flow-editor-problems-dock {
   grid-column: 1;
   grid-row: 2;
-  max-height: 40vh;
+  max-height: 30vh;
   border-right: 1px solid var(--pk-color-border);
 }
 

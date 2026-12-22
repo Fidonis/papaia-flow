@@ -175,3 +175,24 @@ describe("a nested setting written as JSON", () => {
     expect((last.spec as { steps: Record<string, unknown>[] }).steps[0]?.output_schema).toEqual({ type: "object" });
   });
 });
+
+describe("a person's run that takes too long (FLOW-IDENTITY-SECTION-TOO-LONG)", () => {
+  const SET: BlockChoice = { type: "set@1", kind: "step", name: "Werte setzen", group: "data", settings: "step" };
+  const initial: Definition = {
+    apiVersion: "flow.papaia/v1beta1",
+    kind: "Workflow",
+    metadata: { name: "x", title: "X" },
+    spec: {
+      run_as: { mode: "caller" },
+      triggers: [{ id: "start", type: "manual@1", title: "Start" }],
+      steps: ["a", "b", "c"].map((id) => ({ id, type: "set@1", title: id })),
+    },
+  };
+
+  it("is a hint while flow-api has not refused it, and blocks once a save was refused for it", () => {
+    const { rerender } = render(<Editor lang="de" initial={initial} blocks={[SET]} onChange={vi.fn()} lockedBy={null} />);
+    expect(screen.getByRole("region", { name: "Hinweise (1)" }).textContent).toContain("höchstens 10 Minuten");
+    rerender(<Editor lang="de" initial={initial} blocks={[SET]} onChange={vi.fn()} lockedBy={null} refusedCodes={["FLOW-IDENTITY-SECTION-TOO-LONG"]} />);
+    expect(screen.getByRole("region", { name: "Probleme (1)" })).toBeTruthy();
+  });
+});

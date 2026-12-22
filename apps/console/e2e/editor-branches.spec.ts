@@ -228,9 +228,13 @@ test("Anna reads a PDF in the case, ends \"Sonst\" with a failure, and the run g
   await page.getByRole("menuitem", { name: "Ablauf hier mit Fehler beenden" }).click();
   await saved;
   await expect(page.locator(".flow-editor-step[data-end='failed']")).toContainText("Ablauf endet mit Fehler");
-  // The message is asked for beside the canvas; the canvas, narrower now,
-  // still shows every lane across its whole width.
+  // The message is asked for in the focus view; the canvas beside it is a
+  // column of context at a readable scale (ADR 0213). Closed again, the
+  // canvas shows every lane across its whole width.
   await expect(page.getByRole("textbox", { name: "Meldung" })).toBeFocused();
+  await expect.poll(async () => (await scales(page)).now).toBeGreaterThanOrEqual(0.92 - 0.005);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Meldung" })).toHaveCount(0);
   await fitted(page);
   // The whole width shows, unless it would take a scale below 0.6.
   if ((await scales(page)).fit > 0.6) {

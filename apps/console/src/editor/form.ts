@@ -79,6 +79,7 @@ export type ProblemCode =
   | "FLOW-EVENT-NO-SA"
   | "FLOW-IDENTITY-SERVICE-REQUIRED"
   | "FLOW-IDENTITY-WEBHOOK-PERSON"
+  | "FLOW-IDENTITY-SECTION-TOO-LONG"
   | AssigneeCode;
 
 export interface Problem {
@@ -578,7 +579,42 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
       out.push({ code: "FLOW-IDENTITY-WEBHOOK-PERSON", ...at });
     }
   }
+  if (runAs.mode === "caller" && callerSeconds(definition) > CALLER_SECTION_MAX_S) {
+    // flow-api refuses it unless the installation lets a person's runs be
+    // continued (delegated_person_runs), which the editor cannot know: a
+    // warning here, blocking once a save is refused for it.
+    out.push({ code: "FLOW-IDENTITY-SECTION-TOO-LONG", step: "", field: "", values: {}, warning: true });
+  }
   return out;
+}
+
+/** The person's token carries one section of at most this many seconds (P-05, as flow-api checks). */
+const CALLER_SECTION_MAX_S = 600;
+/** A step without its own time limit counts with the engine's default. */
+const DEFAULT_STEP_TIMEOUT_S = 300;
+const UNIT_SECONDS: Readonly<Record<string, number>> = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400, bh: 3600, bd: 86400 };
+
+/** The seconds of a duration as flow-api reads them ("30m"), or null. */
+function durationSeconds(value: unknown): number | null {
+  const found = typeof value === "string" ? /^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$/.exec(value) : null;
+  return found === null ? null : Number(found[1]) * (UNIT_SECONDS[found[2] ?? ""] ?? 0);
+}
+
+/** The time limits of the steps that run as the starting person, added up as flow-api does. */
+export function callerSeconds(definition: Definition): number {
+  const spec = isRecord(definition.spec) ? definition.spec : {};
+  const top = Array.isArray(spec.steps) ? spec.steps : [];
+  let total = 0;
+  for (const id of stepIds(definition)) {
+    const found = findStep(definition, id);
+    const root = found === null ? undefined : top[Number(/^\/spec\/steps\/(\d+)/.exec(`${found.list}/${found.index}`)?.[1] ?? -1)];
+    // The steps of a top-level block that runs as the service account do not count.
+    if (found === null || (isRecord(root) && typeof root.type === "string" && root.type.split("@")[0] === "block" && root.as === "service")) {
+      continue;
+    }
+    total += durationSeconds(found.step.timeout) || DEFAULT_STEP_TIMEOUT_S;
+  }
+  return total;
 }
 
 /**

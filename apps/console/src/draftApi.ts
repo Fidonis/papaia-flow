@@ -34,7 +34,14 @@ export type Saved =
   | { readonly kind: "saved"; readonly revision: string; readonly at: string }
   | { readonly kind: "conflict"; readonly by: string; readonly revision: string }
   | { readonly kind: "locked"; readonly holder: string }
-  | { readonly kind: "refused"; readonly status: number; readonly problem: string; readonly issues: number };
+  | {
+      readonly kind: "refused";
+      readonly status: number;
+      readonly problem: string;
+      readonly issues: number;
+      /** The codes of flow-api's findings, so the editor can name the real reason. */
+      readonly codes?: readonly string[];
+    };
 
 export interface DraftApi {
   readonly catalogue: (lang: string) => Promise<CatalogEntry[] | null>;
@@ -152,6 +159,9 @@ export function savedOf(answer: Answer): Saved {
     status,
     problem: text(body.title, 500),
     issues: Array.isArray(body.issues) ? body.issues.length : 0,
+    codes: Array.isArray(body.issues)
+      ? [...new Set(body.issues.map((i: unknown) => (isRecord(i) ? text(i.code, 80) : "")).filter((c: string) => /^FLOW-[A-Z0-9-]+$/.test(c)))].slice(0, 50)
+      : [],
   };
 }
 

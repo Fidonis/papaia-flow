@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { classes } from "@papaia/kit";
 import { choicesOf, readCatalogue } from "../../src/editor/catalog";
 import { Editor } from "../../src/editor/Editor";
 import type { Definition } from "../../src/editor/structure";
@@ -130,6 +131,19 @@ describe("configuration by form", () => {
     await user.click(within(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).getByRole("button", { name: "Verwerfen" }));
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole("form", { name: /^Einstellungen für / }).textContent).toContain("Auslöser · ");
+  });
+
+  it("shows a finding that does not block as a hint, in amber, never as a problem", () => {
+    const form = { id: "form", type: "form@1", input_schema: { type: "object", properties: { mail: { type: "string", title: "E-Mail" } } } };
+    const initial = draft({ to: "${trigger.data.number}", subject: "Hallo" });
+    (initial.spec as { triggers: unknown[] }).triggers = [form];
+    open(initial);
+    const list = screen.getByRole("region", { name: "Hinweise (1)" });
+    expect(list.getAttribute("data-tone")).toBe("hint");
+    expect(list.querySelector(".flow-editor-hint")).not.toBeNull();
+    expect(list.querySelector(`.${classes.error.split(" ")[0]}`)).toBeNull();
+    expect(screen.getByText("1 Hinweis").closest("[data-tone]")?.getAttribute("data-tone")).toBe("warning");
+    expect(screen.queryByText(/\d Problem/)).toBeNull();
   });
 
   it("opens the form from the menu of a step", async () => {

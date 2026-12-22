@@ -2,6 +2,11 @@
    inputs, then what goes wrong; beside them, once the view is wide enough,
    what the step passes on and an example; the actions at the foot. */
 
+/* A closed part stays closed whatever display its class gives it. */
+.flow-focus [hidden][hidden] {
+  display: none;
+}
+
 .flow-focus {
   display: flex;
   flex-direction: column;

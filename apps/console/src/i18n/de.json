@@ -1359,5 +1359,7 @@
   "inspector.leaveText": "Im Schritt „{step}“ gibt es Änderungen, die noch nicht übernommen sind.",
   "inspector.leaveApply": "Übernehmen",
   "inspector.leaveDiscard": "Verwerfen",
-  "inspector.leaveBack": "Zurück"
+  "inspector.leaveBack": "Zurück",
+  "draft.incompleteIdentity": "Noch nicht gespeichert: Der Ablauf braucht noch die passende Identität, etwa ein Dienstkonto. Sie stellen sie unter „Weitere Einstellungen › Identität“ ein.",
+  "draft.incompleteOne": "Noch nicht gespeichert: {what}"
 }

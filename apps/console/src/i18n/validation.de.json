@@ -301,9 +301,9 @@
       "todo": "Für Schritte, die nach einer Freigabe Rechte brauchen, Modus 'service' mit einem Dienstkonto svc-flow-<zweck> verwenden."
     },
     "FLOW-IDENTITY-SECTION-LONG": {
-      "what": "Der 'caller'-Abschnitt ist lang.",
+      "what": "Der Ablauf läuft mit den Rechten der Person, die ihn startet, und seine Schritte dauern zusammen über 5 Minuten. Wurde die Person nicht kurz vorher angemeldet, kann der Lauf eine neue Anmeldung brauchen.",
       "consequence": "submit_blocked",
-      "todo": "Zeitlimits kürzen oder den Lauf direkt nach der Anmeldung starten."
+      "todo": "Geben Sie Schritten unter „Wenn etwas schiefgeht“ ein kürzeres Zeitlimit, oder starten Sie den Lauf direkt nach der Anmeldung."
     },
     "FLOW-IDENTITY-SECTION-ORDER": {
       "what": "Die Abschnitte des Laufs stehen nicht in der erlaubten Reihenfolge.",
@@ -311,9 +311,9 @@
       "todo": "Stellen Sie die Schritte der Person an den Anfang und den Rest in Blöcke 'as: service' auf oberster Ebene."
     },
     "FLOW-IDENTITY-SECTION-TOO-LONG": {
-      "what": "Der 'caller'-Abschnitt ist zu lang.",
+      "what": "Der Ablauf läuft mit den Rechten der Person, die ihn startet; dafür dürfen seine Schritte zusammen höchstens 10 Minuten dauern. Ein Schritt ohne eigenes Zeitlimit zählt mit 5 Minuten.",
       "consequence": "submit_blocked",
-      "todo": "Zeitlimits kürzen oder run_as mit Modus 'service' verwenden."
+      "todo": "Geben Sie Schritten unter „Wenn etwas schiefgeht“ ein kürzeres Zeitlimit, oder lassen Sie den Ablauf unter „Weitere Einstellungen › Identität“ mit einem Dienstkonto laufen."
     },
     "FLOW-IDENTITY-SERVICE-IDENTITY": {
       "what": "Modus 'service' braucht eine Identität.",

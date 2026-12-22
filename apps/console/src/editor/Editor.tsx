@@ -10,6 +10,7 @@ import { takesTestData, testDataOf, withTestData } from "./testData";
 import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { Alert, Dialog, Message } from "../kit";
@@ -99,6 +100,12 @@ export interface EditorProps {
   /** Findings of flow-api about the draft the editor cannot see itself: who
       decides an approval, checked against the installation (FLO-30). */
   readonly remoteProblems?: readonly Problem[];
+  /**
+   * The codes of the findings for which flow-api refused the last save: a
+   * finding the editor shows as a warning (it cannot know the installation's
+   * settings) blocks then, as flow-api says.
+   */
+  readonly refusedCodes?: readonly string[];
   /** Told whether a finding that blocks the submission is open: the submission follows the list. */
   readonly onBlocking?: (blocking: boolean) => void;
   /** Saving state of the draft, shown beside its title. */
@@ -187,6 +194,7 @@ export function Editor({
   connections = [],
   draftActions,
   remoteProblems = NO_PROBLEMS,
+  refusedCodes = NO_CODES,
   onBlocking,
   saveState,
   unsaved = false,
@@ -218,6 +226,7 @@ export function Editor({
   // The definition as text (JSON, which is YAML too), for those who write it.
   const [source, setSource] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
+  const [moreOpen, setMoreOpen] = useState(false);
   // The step whose result of the test run is open, and the replay's position.
   const [inspected, setInspected] = useState<string | null>(null);
   const [replay, setReplay] = useState<number | null>(null);
@@ -237,8 +246,15 @@ export function Editor({
   // findings still name a field by its label.
   const former = useMemo(() => [...history.past].reverse().map(triggersOf).find((t) => t.length > 0) ?? [], [history.past]);
   const problems = useMemo(
-    () => [...checkDefinition(definition, blocks, lang, former), ...remoteProblems],
-    [definition, blocks, lang, former, remoteProblems],
+    () =>
+      [...checkDefinition(definition, blocks, lang, former), ...remoteProblems].map((p): Problem => {
+        if (p.warning === true && refusedCodes.includes(p.code)) {
+          const { warning: _warning, ...refused } = p;
+          return refused;
+        }
+        return p;
+      }),
+    [definition, blocks, lang, former, remoteProblems, refusedCodes],
   );
   // The submission is blocked exactly while the list shows a finding that blocks.
   const blocking = problems.some((p) => p.warning !== true);
@@ -947,6 +963,9 @@ export function Editor({
         setLeaving(null);
       } else if (paletteOver) {
         setPaletteOver(false);
+      } else if (moreOpen) {
+        setMoreOpen(false);
+        root.current?.querySelector<HTMLElement>('[aria-controls="flow-editor-more-body"]')?.focus();
       } else if (laneMenu !== null) {
         setLaneMenu(null);
         setFocus(`lane-end:${laneMenu}`);
@@ -1062,13 +1081,22 @@ export function Editor({
     remember(PALETTE_KEY, open);
   };
   const spec = (definition.spec ?? {}) as Record<string, unknown>;
+  // "Weitere Einstellungen" of the workflow: a real button whose name is its
+  // visible text, and the panel it opens below it.
   const more = (
-    <details className="flow-editor-more">
-      <summary className={classes.btn} data-pk-variant="ghost">
+    <div className="flow-editor-more">
+      <button
+        type="button"
+        className={classes.btn}
+        data-pk-variant="ghost"
+        aria-expanded={moreOpen}
+        aria-controls="flow-editor-more-body"
+        onClick={() => setMoreOpen(!moreOpen)}
+      >
         <Icon name="user" size="sm" />
         {text(lang, "editor.more")}
-      </summary>
-      <div className="flow-editor-more-body">
+      </button>
+      <div id="flow-editor-more-body" className="flow-editor-more-body" hidden={!moreOpen}>
         <IdentityField
           lang={lang}
           definition={definition}
@@ -1085,7 +1113,7 @@ export function Editor({
           onApply={(next) => commit(next, text(lang, "settings.changed"), null)}
         />
       </div>
-    </details>
+    </div>
   );
 
   // The toolbar holds the actions of the draft in both layouts at the same
@@ -1415,10 +1443,8 @@ export function Editor({
                 } else if (IDENTITY_CODES.has(p.code)) {
                   // The identity is a setting of the workflow, not of the trigger.
                   setConfiguring(null);
-                  const details = root.current?.querySelector<HTMLDetailsElement>("details.flow-editor-more");
-                  if (details) {
-                    details.open = true;
-                  }
+                  // The panel shows at once, so its field can take the focus.
+                  flushSync(() => setMoreOpen(true));
                   root.current?.querySelector<HTMLElement>("#flow-identity")?.focus();
                 } else if (p.field.startsWith("lane:")) {
                   // An empty lane: the way out is its insert point.
@@ -1890,7 +1916,14 @@ interface Losses {
 }
 
 /** The findings of the identity a trigger needs (flow-api's check of `run_as`). */
-const IDENTITY_CODES: ReadonlySet<string> = new Set(["FLOW-SCHEDULE-NO-SA", "FLOW-EVENT-NO-SA", "FLOW-IDENTITY-SERVICE-REQUIRED", "FLOW-IDENTITY-WEBHOOK-PERSON"]);
+const IDENTITY_CODES: ReadonlySet<string> = new Set([
+  "FLOW-SCHEDULE-NO-SA",
+  "FLOW-EVENT-NO-SA",
+  "FLOW-IDENTITY-SERVICE-REQUIRED",
+  "FLOW-IDENTITY-WEBHOOK-PERSON",
+  "FLOW-IDENTITY-SECTION-TOO-LONG",
+]);
+const NO_CODES: readonly string[] = [];
 
 /** The settings a trigger keeps besides its id and type; a new trigger starts without them. */
 const TRIGGER_SETTINGS = ["title", "description", "examples", "config", "when", "connection", "answer", "signal"] as const;
