@@ -21,5 +21,5 @@ redistributed. Only permissive licenses are used.
 | Image | Version | License | Reason |
 |---|---|---|---|
 | `postgres` | 18.7 | PostgreSQL License | database of Flow and of the identity provider |
-| `quay.io/keycloak/keycloak` | 26.8.3 | Apache-2.0 | bundled identity provider |
+| `quay.io/keycloak/keycloak` | 26.8.4 | Apache-2.0 | bundled identity provider |
 | `nginx` | 1.31.11 | BSD-2-Clause | TLS edge |
