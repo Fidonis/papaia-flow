@@ -104,6 +104,8 @@ _CONTENT = {
     "artifact": {"type": "object", "required": ["ref"], "properties": {"ref": {"type": "string"}}},
 }
 _ONE_OF_CONTENT = [{"required": ["content"]}, {"required": ["artifact"]}]
+# A text format also takes the document as ``text``.
+_ONE_OF_TEXT_CONTENT = [*_ONE_OF_CONTENT, {"required": ["text"]}]
 _ROWS = {"type": "array"}
 _PAGES = {
     "type": "array",
@@ -155,6 +157,7 @@ MANIFEST: dict[str, Any] = {
                 "Read CSV",
                 "CSV lesen",
                 {
+                    "anyOf": _ONE_OF_TEXT_CONTENT,
                     "properties": {
                         **_CONTENT,
                         "text": {"type": "string"},
@@ -162,7 +165,7 @@ MANIFEST: dict[str, Any] = {
                         "header": {"type": "boolean"},
                         "encoding": {"enum": ["utf-8", "utf-8-sig", "cp1252", "latin-1"]},
                         "export": {"type": "boolean"},
-                    }
+                    },
                 },
                 {
                     "rows": _ROWS,
@@ -194,7 +197,10 @@ MANIFEST: dict[str, Any] = {
                 "xml_read",
                 "Read XML",
                 "XML lesen",
-                {"properties": {**_CONTENT, "text": {"type": "string"}}},
+                {
+                    "anyOf": _ONE_OF_TEXT_CONTENT,
+                    "properties": {**_CONTENT, "text": {"type": "string"}},
+                },
                 {"root": {"type": "string"}, "value": {}},
             ),
             _action(

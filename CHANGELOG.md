@@ -113,7 +113,9 @@ file mirrors the published releases.
 - **Behaviour change for existing workflows:** `files/write_file@1` without
   `text` and without `content_base64` now fails (`invalid_input`, reason
   `content_missing`); before, it wrote an empty file. `text: ""` still
-  writes one.
+  writes one. Its input schema requires one of the two, as the schemas of
+  `docs/csv_read@1` and `docs/xml_read@1` now require `content`,
+  `artifact` or `text`, so the form marks the document as required.
 - `files/new_file@1` matches `pattern` and `exclude` without regard to case:
   `*.pdf` also finds `RECHNUNG.PDF`.
 - The `docs` readers take documents up to the artifact limit of 25 MiB, the

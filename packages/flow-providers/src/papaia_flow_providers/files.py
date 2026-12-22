@@ -162,6 +162,8 @@ MANIFEST: dict[str, Any] = {
                 "input_schema": {
                     "type": "object",
                     "required": ["path"],
+                    # One of them; ``text: ""`` writes an empty file.
+                    "anyOf": [{"required": ["text"]}, {"required": ["content_base64"]}],
                     "properties": {
                         "path": {"type": "string"},
                         "text": {"type": "string"},

@@ -1707,6 +1707,23 @@
    "effect": "read",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
+       "text"
+      ]
+     }
+    ],
     "properties": {
      "artifact": {
       "properties": {
@@ -1877,6 +1894,23 @@
    "effect": "read",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
+       "text"
+      ]
+     }
+    ],
     "properties": {
      "artifact": {
       "properties": {
@@ -2135,6 +2169,18 @@
    "effect": "write",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "text"
+      ]
+     },
+     {
+      "required": [
+       "content_base64"
+      ]
+     }
+    ],
     "properties": {
      "content_base64": {
       "type": "string"
