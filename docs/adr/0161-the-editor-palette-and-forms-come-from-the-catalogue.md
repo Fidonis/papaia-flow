@@ -18,6 +18,10 @@ superseded_by: null
 > interface spec 6.1 no. 1, 2, 6, 7). Builds on ADR 0154 (canvas) and
 > ADR 0115 (catalogue of usable types).
 
+> Amended by ADR 0211 on 2026-12-22: the editor's check also names a draft
+> without a trigger (`FLOW-TRIGGER-MISSING`) and reads of the trigger's data
+> (`trigger.data.<field>`) the triggers do not bring; it has three codes.
+
 ## Context
 
 People build workflows from blocks without knowing their technical types and
@@ -52,7 +56,9 @@ read as a plain sentence in German and English.
    required fields without label or help in both languages (FLO-05-A1).
 3. **Plain check while editing.** The editor reports `FLOW-REQUIRED-MISSING`
    (required value empty) and `FLOW-REF-MISSING` (a `${ steps.<id> ... }`
-   reference to a step the workflow does not have) at the step (symbol and
+   reference to a step the workflow does not have; since ADR 0211 also a
+   read of `trigger.data.<field>` the triggers do not bring) and, since
+   ADR 0211, `FLOW-TRIGGER-MISSING` (a draft without a trigger) at the step (symbol and
    text on the canvas, message at the field) and in the problem list below the
    canvas in the form of pattern 8 (part 1 with the consequence sentence,
    part 2 with "Go to the field"). The check makes no request, so the
@@ -61,7 +67,7 @@ read as a plain sentence in German and English.
    every open problem out again.
 4. **Texts of all check codes.** `papaia_flow_definition.codes` exports every
    code the check of `POST /workflows/validate` can report: those of
-   `flow-definition`, the two of the editor and `FLOW-TRIGGER-FIELD-UNKNOWN`
+   `flow-definition`, the three of the editor (ADR 0211) and `FLOW-TRIGGER-FIELD-UNKNOWN`
    of the trigger field check in `flow-release` (a test there keeps it in the
    list). The `FLOW-REL-*` codes come from planning a release against an
    environment (`plan`), not from the check of a definition, and are not in
@@ -91,7 +97,8 @@ builds.
   yet, so their form shows only the name.
 - Trigger forms (schedule, FLO-05-A6) and the value picker with sample data
   (FLO-05-A5).
-- `FLOW-REQUIRED-MISSING` and `FLOW-REF-MISSING` are found by the editor only;
+- `FLOW-REQUIRED-MISSING`, `FLOW-REF-MISSING` and `FLOW-TRIGGER-MISSING`
+  (ADR 0211) are found by the editor only;
   the submit route that blocks on them (or a server check of required inputs
   against the block schema) comes with draft save and submit.
 - The `FLOW-REL-*` codes of release planning need plain texts once the console

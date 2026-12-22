@@ -49,21 +49,39 @@ schema of a trigger but could not be set in the editor.
    change of the history; the note moves to the new id. Start fields
    (`input_schema`) move along between triggers a person starts (`manual`,
    `api`, `mcp`, `form`, `webhook`), as they mean the same there (ADR 0202).
-   The palette and a block dropped on the trigger's card replace the trigger
-   when the workflow has one. `insertTrigger` stays strict.
+   A block dropped on the trigger's card replaces that trigger; the palette
+   replaces the trigger only when the workflow has exactly one, and with
+   several it says to use the card instead of guessing. Choosing the block
+   the trigger already is changes nothing and says so. A step block dropped
+   on the card is not taken and the editor says why. `insertTrigger` stays
+   strict.
 4. **Asked only when something is lost.** Before a removal or replacement
    the editor asks only if steps read a field the workflow would no longer
-   have, or start fields would be lost. The question names the number of
-   such steps and one field; the count is taken from the check itself, so
-   the question and the problem list agree. Undo takes the change back.
+   have, or start fields would be lost, or (on a replacement) the trigger's
+   own settings would be lost: its name, description, examples,
+   configuration (address, profile, schedule), condition, connection,
+   answer or signal, since the new trigger starts without them. The question
+   names the number of such steps and the label of one field; the count is
+   taken from the check itself, so the question and the problem list agree.
+   When the new trigger needs another identity of the workflow (point 7),
+   the question says so. Undo takes the change back.
 5. **The editor's check gets a third code.** `FLOW-TRIGGER-MISSING` names a
    draft without a trigger ("Kein Auslöser"); its "Zum Feld" opens the block
-   choice at the trigger's insert point. `FLOW-REF-MISSING` also names a read
-   of `trigger.data.<field>` when the workflow has no trigger, or when every
-   trigger declares its data (start fields or the output of its block) and
-   none brings the field. A trigger that declares no data (a built-in trigger
-   without start fields) gives no finding, so existing workflows do not turn
-   red. `trigger.id` and `trigger.started_by` are not checked.
+   choice at the trigger's insert point; its button reads "Auslöser
+   wählen". `FLOW-REF-MISSING` also names a read of `trigger.data.<field>`
+   (in a step's fields, its name, its condition or a branch's cases) by the
+   label of the field, when the workflow has no trigger, or when the field
+   is not among those every declaring trigger brings. The rule is the one of
+   flow-api's trigger field check (`FLOW-TRIGGER-FIELD-UNKNOWN`,
+   `flow-release`): the intersection of the declared fields (start fields or
+   the output of the block; of every variant of an `anyOf`) over the
+   triggers that declare them; a trigger with open data is left out; when
+   none declares, no read is named, so existing workflows do not turn red.
+   Where flow-api checks the same itself (every trigger is a provider's),
+   the finding blocks the submission like the server's; where it does not
+   (a built-in trigger with start fields, or no trigger), it is shown as a
+   warning whose consequence is "Ihre Änderung bleibt gespeichert."
+   `trigger.id` and `trigger.started_by` are not checked.
    `papaia_flow_definition.codes.EDITOR_CODES` lists the three codes; the
    console and the error catalogue carry a text for each.
 6. **Settings of a trigger.** The condition "Nur starten, wenn …" is part of
@@ -72,6 +90,14 @@ schema of a trigger but could not be set in the editor.
    link (not a built-in trigger, not the schedule) offers the connections of
    the folder like a step. The expert settings of a step (time limit, errors,
    attempts, key) are not offered: the schema of a trigger does not have them.
+7. **Identity of the trigger.** The editor names what flow-api's check of
+   `run_as` refuses for a trigger, with flow-api's codes and texts: a
+   schedule (`FLOW-SCHEDULE-NO-SA`) or another event of a provider
+   (`FLOW-EVENT-NO-SA`) without a service account, a provider's webhook or
+   `workflow@1` in mode `caller` (`FLOW-IDENTITY-SERVICE-REQUIRED`), a
+   person's webhook (`webhook@1`) in mode `service`
+   (`FLOW-IDENTITY-WEBHOOK-PERSON`). Without `run_as` nothing is named, as
+   in flow-api.
 
 ## Consequences
 
@@ -80,7 +106,12 @@ schema of a trigger but could not be set in the editor.
   finding.
 - A workflow still has one trigger in the editor. Adding a second one
   ("Weiteren Auslöser hinzufügen") is open.
+- A replacement between two triggers that both declare no data (e.g.
+  `manual@1` without start fields by `api@1`) is not detected as a change
+  of the data: the reads stay unchecked before and after.
+- A step that answers a webhook (`answer@1`) after the webhook was replaced
+  is refused by flow-api (`FLOW-ANSWER-NO-WAITING-TRIGGER`); the editor does
+  not name it yet, but the question before the replacement says the
+  trigger's settings (its answer) are lost.
 - Not decided here: the start fields of built-in triggers in the editor, the
-  declared outputs of built-in triggers, the answer of a webhook trigger, the
-  check of the identity (`run_as`) when a person's trigger is replaced by a
-  system trigger or the other way round.
+  declared outputs of built-in triggers, the answer of a webhook trigger.

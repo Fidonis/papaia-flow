@@ -19,6 +19,10 @@ superseded_by: null
 > no. 3, 4, 5, 9). Builds on ADR 0003 (graph library) and ADR 0148 (frame).
 > The catalog palette and the forms per block follow with their own ticket.
 
+> Amended by ADR 0211 on 2026-12-22: a trigger has a menu on the canvas; it
+> is removed and replaced there, a block dropped on its card replaces it, and
+> the insert point of the trigger returns once it is removed.
+
 ## Context
 
 People who are not developers build workflows in the console. The interface
