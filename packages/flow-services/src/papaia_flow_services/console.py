@@ -1924,11 +1924,36 @@ class Console:
         return {**scope, "headers": headers}
 
 
+# A Keycloak user id: never a name to show.
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+# Shown in the frame when the tokens carry no name at all.
+NO_NAME = "–"
+
+
 def _name(claims: Mapping[str, Any], principal: Principal) -> str:
-    for value in (claims.get("name"), claims.get("preferred_username"), principal.name):
-        if isinstance(value, str) and value and value.isprintable():
-            return value[:NAME_MAX]
-    return principal.subject[:NAME_MAX]
+    """The display name of the person for the frame's account menu: the
+    ``name`` of the ID token, else given and family name, the account name,
+    the e-mail address. A token without the claims of the ``profile`` scope
+    has none of them; then never the subject (a user id), but ``NO_NAME``."""
+    parts = (claims.get("given_name"), claims.get("family_name"))
+    full = " ".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
+    found = (
+        claims.get("name"),
+        full,
+        claims.get("preferred_username"),
+        principal.name,
+        claims.get("email"),
+        principal.subject,
+    )
+    for value in found:
+        if (
+            isinstance(value, str)
+            and value.strip()
+            and value.isprintable()
+            and not _UUID.match(value.strip())
+        ):
+            return value.strip()[:NAME_MAX]
+    return NO_NAME
 
 
 def _account(claims: Mapping[str, Any], principal: Principal) -> str:
