@@ -741,7 +741,7 @@ services:
   # mail-demo, via 10.231.30.10:2525, security none, from flow@example.com.
   mail-demo:
     profiles: [flow-mail]
-    image: axllent/mailpit:v1.35.0
+    image: axllent/mailpit:v1.35.1
     restart: unless-stopped
     networks:
       flow-mail-demo: {ipv4_address: 10.231.31.20}
@@ -853,7 +853,7 @@ services:
   # password FLOW_DEV_IMAP_DEMO_PASSWORD.
   imap-demo:
     profiles: [flow-mail]
-    image: greenmail/standalone:2.1.17
+    image: greenmail/standalone:2.1.18
     restart: unless-stopped
     environment:
       GREENMAIL_OPTS: >-

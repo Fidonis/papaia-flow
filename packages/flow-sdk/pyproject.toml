@@ -17,7 +17,7 @@ dependencies = [
     "cryptography>=51.0.1",
     "httpx>=0.29.0",
     "starlette>=0.47",
-    "uvicorn==0.56.0",  # exact: MTLSProtocol subclasses its H11Protocol
+    "uvicorn==0.58.0",  # exact: MTLSProtocol subclasses its H11Protocol
     # The lean contract package: no database driver, no Flow side (B-02).
     "papaia-flow-contract-core",
 ]

@@ -163,7 +163,7 @@ def test_a_writing_tool_waits_for_an_approval_and_a_rejection_calls_nothing(
 
 def test_the_rounds_end_with_tools_limit_and_the_transcript(interp: Interpreter) -> None:
     again = _calls({"name": "find", "arguments": {"name": "x"}})
-    results = {f"research[{r}]/model": again for r in range(3)} | {
+    results: dict[str, dict[str, Any]] = {f"research[{r}]/model": again for r in range(3)} | {
         f"research[{r}]/call[0]": {"output": {}} for r in range(3)
     }
     result = _replay(interp, results)

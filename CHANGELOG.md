@@ -332,6 +332,13 @@ file mirrors the published releases.
   (CVE-2026-154739, CVE-2026-154740) are countersigned by the security
   officer on 2026-12-22 with their statement and term (ending 2027-01-05).
   No entry is pending any more.
+- Dependencies: uvicorn 0.58.0 (exact pin; the protocol API that the mTLS
+  server subclasses is unchanged, checked by its test), pypdf 7.4.1,
+  starlette 1.11.2 in the lock file; development tools ruff 0.17.8,
+  mypy 2.5.0, types-pyyaml; the development mail servers mailpit v1.35.1 and
+  greenmail 2.1.18. Taken over from the automated update requests #74,
+  #84, #85 and #87 to #89; release-drafter v8 (#86) needs a new template
+  and stays at v7.11.0.
 
 ## [0.1.0] - 2026-12-05
 
