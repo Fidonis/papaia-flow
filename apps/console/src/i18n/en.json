@@ -1153,7 +1153,7 @@
   "move.title": "Move “{title}” to another folder",
   "move.from": "Current folder: {path}",
   "move.draft": "The workflow is saved as a draft in the new folder. The rights of the new folder apply there.",
-  "move.activeStays": "The active version keeps running in the current folder until the moved version is released. Other rights apply in the new folder, so the moved version is reviewed like every change. A version already submitted is not released by this.",
+  "move.activeStays": "The active version keeps running in the current folder until the moved version is released. Other rights apply in the new folder, so the moved version is reviewed like every change.",
   "move.action": "Move",
   "move.done": "Moved to “{folder}”.",
   "move.doneActive": "Saved as a draft in “{folder}”. Submit it for review; until it is released the active version runs in the current folder.",
@@ -1162,5 +1162,7 @@
   "copy.title": "Copy “{title}”",
   "copy.help": "The copy is a new workflow with a short name of its own. It starts as a draft, without history and without active triggers.",
   "copy.action": "Create copy",
-  "copy.taken": "A workflow already has this short name. Choose another one."
+  "copy.taken": "A workflow already has this short name. Choose another one.",
+  "move.submitted": "A version of this workflow is waiting for its review. It stays submitted in the current folder; the moved version is a new draft and needs a submission of its own.",
+  "folder.createdNoTitle": "The folder {path} has been created, but its name could not be set. Set it with “Rename …”."
 }

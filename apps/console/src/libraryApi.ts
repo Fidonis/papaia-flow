@@ -29,6 +29,8 @@ export interface Item {
   readonly may_submit?: boolean;
   /** flow-api: whether the caller may move or copy it, by the own right on its folder (ADR 0210). */
   readonly may_edit?: boolean;
+  /** flow-api: whether a version of it runs today, also while a newer one is in review (ADR 0210). */
+  readonly has_active?: boolean;
   /** flow-api: why not, one code of the closed list of submitApi.REASONS. */
   readonly reason?: string | null;
 }

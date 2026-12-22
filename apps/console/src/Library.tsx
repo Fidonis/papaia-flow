@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
@@ -121,6 +121,7 @@ export function Library({
   const [renaming, setRenaming] = useState<Folder | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
   const [copying, setCopying] = useState<Item | null>(null);
+  const unnamed = useRef(false);
   const [runFigures, setRunFigures] = useState<ReadonlyMap<string, RunFigures>>(() => new Map());
   useEffect(() => {
     let live = true;
@@ -328,12 +329,23 @@ export function Library({
           parent={creatingBelow}
           create={async (path, title) => {
             const made = await folderOps.create(path, csrf);
-            return made.ok && title.trim() !== "" ? folderOps.rename(path, title, csrf) : made;
+            if (!made.ok || title.trim() === "") {
+              return made;
+            }
+            // Two calls: the folder stands even when its name could not be set.
+            unnamed.current = !(await folderOps.rename(path, title, csrf)).ok;
+            return { ok: true };
           }}
           close={(created) => {
             setCreatingBelow(null);
             if (created !== null) {
-              setNotice({ tone: "success", text: text(lang, "folder.created", { path: created }) });
+              const partly = unnamed.current;
+              unnamed.current = false;
+              setNotice(
+                partly
+                  ? { tone: "warning", text: text(lang, "folder.createdNoTitle", { path: created }) }
+                  : { tone: "success", text: text(lang, "folder.created", { path: created }) },
+              );
               loadFolders();
             }
           }}
@@ -360,7 +372,7 @@ export function Library({
           load={targets}
           move={(folder) => folderOps.move(moving.workflow, folder, csrf)}
           close={(moved) => {
-            const active = moving.status === "active";
+            const active = moving.has_active === true;
             setMoving(null);
             if (moved !== null) {
               const name = shownName(folderList, moved);

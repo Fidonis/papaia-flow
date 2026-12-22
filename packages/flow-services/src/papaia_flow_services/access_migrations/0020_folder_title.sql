@@ -1,9 +1,10 @@
 -- The display name of a folder (ADR 0210). The path stays the key that
 -- rights, releases, connections and the governance chain name; renaming a
 -- folder in the console changes this title only. NULL: the console shows
--- the last segment of the path.
+-- the last segment of the path. Idempotent: a test stack ran this file
+-- once as 0019, before 0019 went to the release 0.2.0.
 ALTER TABLE flow_access.folders
-    ADD COLUMN title text CHECK (title IS NULL OR char_length(title) BETWEEN 1 AND 80);
+    ADD COLUMN IF NOT EXISTS title text CHECK (title IS NULL OR char_length(title) BETWEEN 1 AND 80);
 
 -- Folders a stored workflow names but which have no row (drafts saved
 -- before the existence check of ADR 0210): each gets its row, parents

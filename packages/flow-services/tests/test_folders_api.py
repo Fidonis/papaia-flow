@@ -214,13 +214,17 @@ def test_the_title_is_set_by_the_owner_only_and_leaves_an_entry(dsn: str) -> Non
             for path, statuses in (
                 # The check folder keeps its name: refused by the rights or by the store.
                 ("/pruefordner", {403, 409}),
-                ("/nirgends", {409}),
                 ("/", {400}),
             ):
                 status, out = await _call(
                     r, "PUT", "/access/folders/title", _admin(True), {"path": path, "title": "X"}
                 )
                 assert status in statuses, (path, out)
+            # A missing folder: the code of a draft into a missing folder.
+            status, out = await _call(
+                r, "PUT", "/access/folders/title", _admin(True), {"path": "/nirgends", "title": "X"}
+            )
+            assert (status, out["code"]) == (422, "FLOW-API-FOLDER-UNKNOWN"), out
             assert (
                 await r.env.pool.fetchval(
                     "SELECT title FROM flow_access.folders WHERE path = '/pruefordner'"
@@ -302,5 +306,37 @@ def test_a_clone_takes_the_folder_in_both_spellings_and_checks_it(dsn: str) -> N
                 {"new_name": "hello-c", "folder": "/nirgends"},
             )
             assert (status, out["code"]) == (422, "FLOW-API-FOLDER-UNKNOWN"), out
+
+    run(body())
+
+
+def test_a_library_row_says_whether_a_version_runs_also_during_a_review(
+    dsn: str,  # noqa: F811
+) -> None:
+    """The note of the move dialog (ADR 0210): the active version keeps
+    running while a newer one waits for its review; the status then reads
+    in_review, so the row carries ``has_active`` of its own."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.apply()
+            await r.apply(HELLO.replace("name: hello", "name: entwurf"), state="draft")
+
+            async def rows() -> dict[str, dict[str, Any]]:
+                status, out = await _call(r, "GET", "/library", _admin())
+                assert status == 200, out  # noqa: PLR2004
+                return {row["workflow"]: row for row in out["workflows"]}
+
+            listed = await rows()
+            assert (listed["hello"]["status"], listed["hello"]["has_active"]) == ("active", True)
+            draft = listed["entwurf"]
+            assert (draft["status"], draft["has_active"]) == ("draft", False)
+            changed = HELLO.replace("duration: 1h", "duration: 2h")
+            status, out = await _call(
+                r, "POST", "/releases", _admin(write=True), {"definition": changed}
+            )
+            assert status == 201, out  # noqa: PLR2004
+            hello = (await rows())["hello"]
+            assert (hello["status"], hello["has_active"]) == ("in_review", True)
 
     run(body())

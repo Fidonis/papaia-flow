@@ -269,13 +269,14 @@ export function MoveDialog({
       <form onSubmit={(e) => void submit(e)} noValidate>
         <p>{text(lang, "move.from", { path: item.folder })}</p>
         <FolderPicker lang={lang} id="move-folder" value={folder} onChange={setFolder} exclude={item.folder} load={load} />
-        {item.status === "active" ? (
+        {item.has_active === true ? (
           <Alert tone="warning">
             <Message>{text(lang, "move.activeStays")}</Message>
           </Alert>
         ) : (
           <p>{text(lang, "move.draft")}</p>
         )}
+        {item.status === "in_review" && <p>{text(lang, "move.submitted")}</p>}
         {problem !== "" && (
           <Alert tone="error">
             <Message>{problem}</Message>

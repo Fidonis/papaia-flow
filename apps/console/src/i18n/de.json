@@ -1153,7 +1153,7 @@
   "move.title": "„{title}“ in einen anderen Ordner verschieben",
   "move.from": "Bisheriger Ordner: {path}",
   "move.draft": "Der Ablauf wird als Entwurf im neuen Ordner gespeichert. Dort gelten die Rechte des neuen Ordners.",
-  "move.activeStays": "Die aktive Version läuft im bisherigen Ordner weiter, bis die verschobene Version freigegeben ist. Im neuen Ordner gelten andere Rechte; deshalb wird die verschobene Version wie jede Änderung geprüft. Eine schon eingereichte Version wird dadurch nicht freigegeben.",
+  "move.activeStays": "Die aktive Version läuft im bisherigen Ordner weiter, bis die verschobene Version freigegeben ist. Im neuen Ordner gelten andere Rechte; deshalb wird die verschobene Version wie jede Änderung geprüft.",
   "move.action": "Verschieben",
   "move.done": "In „{folder}“ verschoben.",
   "move.doneActive": "Als Entwurf in „{folder}“ gespeichert. Reichen Sie ihn zur Prüfung ein; bis zur Freigabe läuft die aktive Version im bisherigen Ordner.",
@@ -1162,5 +1162,7 @@
   "copy.title": "„{title}“ kopieren",
   "copy.help": "Die Kopie ist ein neuer Ablauf mit eigenem Kurznamen. Sie beginnt als Entwurf, ohne Verlauf und ohne aktive Auslöser.",
   "copy.action": "Kopie anlegen",
-  "copy.taken": "Diesen Kurznamen hat schon ein Ablauf. Wählen Sie einen anderen."
+  "copy.taken": "Diesen Kurznamen hat schon ein Ablauf. Wählen Sie einen anderen.",
+  "move.submitted": "Eine Version dieses Ablaufs wartet gerade auf ihre Prüfung. Sie bleibt im bisherigen Ordner eingereicht; die verschobene Version ist ein neuer Entwurf und braucht eine eigene Einreichung.",
+  "folder.createdNoTitle": "Der Ordner {path} ist angelegt, sein Name konnte aber nicht gesetzt werden. Setzen Sie ihn mit „Umbenennen …“."
 }

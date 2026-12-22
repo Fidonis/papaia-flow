@@ -42,8 +42,9 @@ rewrite every binding, share, release and audit reference, or break them.
    the title, else the last segment of the path. `PUT
    /api/v1/access/folders/title` with `{path, title}` sets or clears it;
    it needs `manage_bindings` on the folder (an owner or `flow-admin`),
-   refuses the root and the check folder and writes one chain entry
-   `folder.titled` with the title before and after. Rights, releases and
+   refuses the root and the check folder, answers a path that does not
+   exist with `FLOW-API-FOLDER-UNKNOWN` (as in point 4) and writes one
+   chain entry `folder.titled` with the title before and after. Rights, releases and
    the audit keep the path.
 2. **One list of folders.** `GET /api/v1/folders?for=create|view` answers
    the folders the caller may create workflows in (`edit_draft`) or see,
@@ -77,8 +78,13 @@ rewrite every binding, share, release and audit reference, or break them.
    "Neuer Unterordner …" and "Umbenennen …"; every row gets "In Ordner
    verschieben …" and "Kopieren …", disabled with a reason when the
    caller lacks the own right on the workflow's folder (`may_edit` in the
-   listing). The move dialog says that an active version keeps running in
-   the old folder until the moved version is released (ADR 0156, point 8).
+   listing). A row carries `has_active`, whether a version runs today,
+   also while a newer one waits for its review and the status reads
+   `in_review` or `approved`. The move dialog says from it that the active
+   version keeps running in the old folder until the moved version is
+   released (ADR 0156, point 8), and for a row in review that the
+   submitted version stays submitted and the moved one needs a submission
+   of its own.
 
 ## Alternatives
 

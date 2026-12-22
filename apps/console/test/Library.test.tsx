@@ -376,7 +376,7 @@ describe("folders in the library", () => {
 
   it("moves an active workflow as a draft and says that the active version stays", async () => {
     const folderOps = ops();
-    const read = vi.fn(async () => ({ ...LISTING, workflows: [{ ...LISTING.workflows[0]!, may_edit: true }] }));
+    const read = vi.fn(async () => ({ ...LISTING, workflows: [{ ...LISTING.workflows[0]!, may_edit: true, has_active: true }] }));
     render(<Library lang="de" csrf="c-3" read={read} folders={tree} targets={tree} folderOps={folderOps} />);
     fireEvent.click(await screen.findByRole("button", { name: "In Ordner verschieben …" }));
     const dialog = within(screen.getByRole("dialog", { name: "„Auftrag X“ in einen anderen Ordner verschieben" }));
@@ -390,6 +390,40 @@ describe("folders in the library", () => {
     });
     expect(folderOps.move).toHaveBeenCalledWith("x", "/b/leer", "c-3");
     expect(screen.getByText(/Als Entwurf in „Leer“ gespeichert/)).toBeTruthy();
+  });
+
+  it("says that the active version runs on also while a newer one is in review", async () => {
+    // The status reads in_review, yet a version runs: has_active decides the note.
+    const row = { ...LISTING.workflows[0]!, status: "in_review" as const, may_edit: true, has_active: true };
+    render(<Library lang="de" csrf="c" read={async () => ({ ...LISTING, workflows: [row] })} folders={tree} targets={tree} />);
+    fireEvent.click(await screen.findByRole("button", { name: "In Ordner verschieben …" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/Die aktive Version läuft im bisherigen Ordner weiter/)).toBeTruthy();
+    expect(dialog.getByText(/wartet gerade auf ihre Prüfung/)).toBeTruthy();
+    cleanup();
+
+    // A draft that never ran: neither note.
+    const draft = { ...LISTING.workflows[0]!, status: "draft" as const, may_edit: true, has_active: false };
+    render(<Library lang="de" csrf="c" read={async () => ({ ...LISTING, workflows: [draft] })} folders={tree} targets={tree} />);
+    fireEvent.click(await screen.findByRole("button", { name: "In Ordner verschieben …" }));
+    const plain = within(screen.getByRole("dialog"));
+    expect(plain.getByText(/wird als Entwurf im neuen Ordner gespeichert/)).toBeTruthy();
+    expect(plain.queryByText(/Die aktive Version läuft/)).toBeNull();
+    expect(plain.queryByText(/wartet gerade auf ihre Prüfung/)).toBeNull();
+  });
+
+  it("keeps a new folder whose name could not be set and says so", async () => {
+    const folderOps = { ...ops(), rename: vi.fn(async () => ({ ok: false as const, code: "FLOW-X", text: "kaputt" })) };
+    render(<Library lang="de" csrf="c" read={async () => LISTING} folders={tree} folderOps={folderOps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Neuer Ordner …" }));
+    const create = within(screen.getByRole("dialog"));
+    fireEvent.change(create.getByLabelText("Name"), { target: { value: "Einkauf" } });
+    await act(async () => {
+      fireEvent.click(create.getByRole("button", { name: "Ordner anlegen" }));
+    });
+    expect(folderOps.create).toHaveBeenCalledWith("/einkauf", "c");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/Der Ordner \/einkauf ist angelegt, sein Name konnte aber nicht gesetzt werden/)).toBeTruthy();
   });
 
   it("copies into a folder and opens the copy; without the own right both stay disabled", async () => {

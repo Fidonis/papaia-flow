@@ -5771,7 +5771,7 @@
   },
   {
     "key": "console.move.activeStays",
-    "text": "The active version keeps running in the current folder until the moved version is released. Other rights apply in the new folder, so the moved version is reviewed like every change. A version already submitted is not released by this.",
+    "text": "The active version keeps running in the current folder until the moved version is released. Other rights apply in the new folder, so the moved version is reviewed like every change.",
     "kind": "text"
   },
   {
@@ -5817,6 +5817,16 @@
   {
     "key": "console.copy.taken",
     "text": "A workflow already has this short name. Choose another one.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.submitted",
+    "text": "A version of this workflow is waiting for its review. It stays submitted in the current folder; the moved version is a new draft and needs a submission of its own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.createdNoTitle",
+    "text": "The folder {path} has been created, but its name could not be set. Set it with “Rename …”.",
     "kind": "text"
   },
   {

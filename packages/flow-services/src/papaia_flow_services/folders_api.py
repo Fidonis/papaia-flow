@@ -147,6 +147,10 @@ async def set_folder_title(api: FlowApi, call: Call) -> tuple[int, Any]:
     try:
         await api.access.set_title(path, title, actor=api._actor(call))  # noqa: SLF001
     except AccessStoreError as exc:
+        # The same code as a draft into a missing folder (ADR 0210); only who
+        # may manage the folder's place in the tree gets this far.
+        if exc.code == "folder_unknown":
+            raise ApiError("FLOW-API-FOLDER-UNKNOWN", path) from exc
         raise ApiError("FLOW-API-ACCESS-CHANGE-REFUSED", exc.code) from exc
     return 200, {"path": path, "title": title}
 

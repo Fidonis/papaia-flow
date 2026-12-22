@@ -5771,7 +5771,7 @@
   },
   {
     "key": "console.move.activeStays",
-    "text": "Die aktive Version läuft im bisherigen Ordner weiter, bis die verschobene Version freigegeben ist. Im neuen Ordner gelten andere Rechte; deshalb wird die verschobene Version wie jede Änderung geprüft. Eine schon eingereichte Version wird dadurch nicht freigegeben.",
+    "text": "Die aktive Version läuft im bisherigen Ordner weiter, bis die verschobene Version freigegeben ist. Im neuen Ordner gelten andere Rechte; deshalb wird die verschobene Version wie jede Änderung geprüft.",
     "kind": "text"
   },
   {
@@ -5817,6 +5817,16 @@
   {
     "key": "console.copy.taken",
     "text": "Diesen Kurznamen hat schon ein Ablauf. Wählen Sie einen anderen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.submitted",
+    "text": "Eine Version dieses Ablaufs wartet gerade auf ihre Prüfung. Sie bleibt im bisherigen Ordner eingereicht; die verschobene Version ist ein neuer Entwurf und braucht eine eigene Einreichung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.createdNoTitle",
+    "text": "Der Ordner {path} ist angelegt, sein Name konnte aber nicht gesetzt werden. Setzen Sie ihn mit „Umbenennen …“.",
     "kind": "text"
   },
   {
