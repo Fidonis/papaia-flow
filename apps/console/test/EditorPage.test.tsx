@@ -394,8 +394,8 @@ describe("saving safely", () => {
     expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
   });
 
-  it("stores an if/else without its empty \"Sonst\", and says a fresh branch is not saved yet", async () => {
-    // flow-api's draft check as far as the shape goes: a step list has at least one step.
+  // flow-api's draft check as far as the shape goes: a step list has at least one step.
+  function ifElseServer(): StandIn {
     const empty = (node: unknown): boolean =>
       Array.isArray(node) ? node.length === 0 || node.some(empty) : node !== null && typeof node === "object" && Object.values(node).some(empty);
     const server = new StandIn("anna");
@@ -409,6 +409,13 @@ describe("saving safely", () => {
     };
     const branch = { id: "check", type: "switch@1", cases: [{ when: "${trigger.data.ok}", steps: [{ id: "set", type: "set@1" }] }] };
     server.versions.set("leave", [{ revision: "4", document: { ...STORED, spec: { ...(STORED.spec as object), steps: [branch] } } }]);
+    return server;
+  }
+
+  // Each of the two waits for one save after the editor's delay of a second;
+  // together they came close to the time a test has on a slow runner.
+  it("stores an if/else without its empty \"Sonst\"", async () => {
+    const server = ifElseServer();
     // The submission asks flow-api about the stored form of the draft too.
     const previews: string[] = [];
     const review: SubmitApi = {
@@ -435,11 +442,16 @@ describe("saving safely", () => {
     for (const definition of previews) {
       expect(JSON.stringify((JSON.parse(definition) as { spec: unknown }).spec)).not.toContain('"default":[]');
     }
+  });
 
+  it("says a fresh branch is not saved yet", async () => {
+    const server = ifElseServer();
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    expect(await screen.findByText("Sonst: weiter")).toBeTruthy();
     // A fresh branch has a case without a step: flow-api refuses it, and the page says so.
-    await drop("Schritt nach E-Mail senden einfügen", "switch@1");
+    await drop("Schritt nach Verzweigung einfügen", "switch@1");
     expect(await screen.findByText(/^Noch nicht gespeichert: Der Ablauf ist noch unvollständig/, undefined, { timeout: 4000 })).toBeTruthy();
-    expect(server.versions.get("leave")).toHaveLength(2);
+    expect(server.versions.get("leave")).toHaveLength(1);
   });
 
   it("says when the workflow is not there", async () => {
