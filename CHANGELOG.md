@@ -12,6 +12,17 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: a trigger can be removed and replaced. Its menu offers
+  "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
+  entfernen"; a click on a trigger in the palette or a drop on the trigger's
+  card replaces it in one change, start fields move along between triggers a
+  person starts. The editor asks first only when steps read a field that
+  would be gone or form fields would be lost; undo takes the change back.
+  Without a trigger the insert point returns and the check says "Kein
+  Auslöser" (new editor code `FLOW-TRIGGER-MISSING`); a read of
+  `trigger.data` no trigger brings is named like a missing step value. The
+  trigger's form sets its condition "Nur starten, wenn …" over its own data,
+  and a trigger of a provider names its connection (ADR 0211).
 - New workflows go into a folder chosen from a list of the existing folders
   the person may create workflows in, with a folder chosen ahead (address,
   default, last used); the library shows the folders as a tree with display

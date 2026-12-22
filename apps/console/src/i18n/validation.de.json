@@ -365,6 +365,11 @@
       "consequence": "submit_blocked",
       "todo": "Wählen Sie den Wert im Schritt neu aus."
     },
+    "FLOW-TRIGGER-MISSING": {
+      "what": "Kein Auslöser: Der Ablauf hat nichts, womit er startet.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie einen Auslöser."
+    },
     "FLOW-REL-ANSWER-SOURCE-CLASS": {
       "what": "Die Antwort an den Absender nutzt eine Quelle mit höherer Datenklasse als die Antwort.",
       "consequence": "submit_blocked",

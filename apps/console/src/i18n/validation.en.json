@@ -365,6 +365,11 @@
       "consequence": "submit_blocked",
       "todo": "Choose the value in the step again."
     },
+    "FLOW-TRIGGER-MISSING": {
+      "what": "No trigger: nothing starts the workflow.",
+      "consequence": "submit_blocked",
+      "todo": "Choose a trigger."
+    },
     "FLOW-REL-ANSWER-SOURCE-CLASS": {
       "what": "The answer to the caller uses a source with a higher data class than the answer.",
       "consequence": "submit_blocked",

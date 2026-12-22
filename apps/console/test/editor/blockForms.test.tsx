@@ -350,13 +350,14 @@ describe("schedule form (FLO-05-A6)", () => {
     expect(onApply).toHaveBeenCalledWith("", expect.objectContaining(weekdays.config), "");
   });
 
-  it("opens the schedule of a trigger from its menu, which offers nothing else", async () => {
+  it("opens the schedule of a trigger from its menu, which starts with the settings (A §1)", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn<(definition: Definition) => void>();
     const timed = workflow([{ id: "schedule-cron", type: "schedule/cron@1" }], [{ id: "notify", type: "notify@1", to: { roles: ["office"] }, text: "x" }]);
     render(<Editor lang="de" initial={timed} blocks={BLOCKS} onChange={onChange} lockedBy={null} />);
     await user.click(screen.getByRole("button", { name: "Aktionen für Zeitplan" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Einstellungen …"]);
+    // A trigger is replaced, noted and removed from here too, never moved.
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Einstellungen …", "Auslöser ersetzen …", "Notiz …", "Auslöser entfernen"]);
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: "Einstellungen für Zeitplan" });
     await user.selectOptions(within(form).getByRole("combobox", { name: "Wiederholung" }), "werktags (Montag bis Freitag)");

@@ -170,6 +170,86 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.replaceTrigger",
+    "text": "Replace trigger …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTrigger",
+    "text": "Remove trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerRemoved",
+    "text": "“{step}” removed. Choose a new trigger.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReplaced",
+    "text": "“{old}” replaced by “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerTitle",
+    "text": "Replace trigger “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerAsk",
+    "text": "Remove trigger “{step}”?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerAsk",
+    "text": "Replace trigger “{step}” by “{block}”?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerConfirm",
+    "text": "Remove",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerConfirm",
+    "text": "Replace",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsOne",
+    "text": "1 step uses values of this trigger (for example “{field}”). It shows an error afterwards until you adjust it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsMany",
+    "text": "{n} steps use values of this trigger (for example “{field}”). They show an error afterwards until you adjust them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerFieldsLost",
+    "text": "The fields of the form are lost.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.undoPossible",
+    "text": "You can undo this at any time.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startWhen",
+    "text": "Only start if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startMode",
+    "text": "When does the workflow start?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startAlways",
+    "text": "Always start",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.moved",
     "text": "“{step}” moved.",
     "kind": "text"

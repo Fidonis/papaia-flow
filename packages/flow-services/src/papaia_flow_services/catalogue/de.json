@@ -1616,8 +1616,13 @@
  },
  "FLOW-REF-MISSING": {
   "text": "Ein Schritt verwendet einen Wert, den es im Ablauf nicht mehr gibt.",
-  "cause": "Der Schritt, aus dem der Wert stammt, wurde gelöscht oder umbenannt.",
+  "cause": "Der Schritt oder Auslöser, aus dem der Wert stammt, wurde gelöscht, ersetzt oder umbenannt.",
   "next": "Den Wert im Schritt neu auswählen."
+ },
+ "FLOW-TRIGGER-MISSING": {
+  "text": "Der Ablauf hat keinen Auslöser.",
+  "cause": "Der Auslöser wurde entfernt oder noch nicht gewählt.",
+  "next": "Einen Auslöser wählen."
  },
  "FLOW-RELAY-UNAUTHENTICATED": {
   "text": "Die Anmeldung fehlt.",

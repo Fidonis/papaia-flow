@@ -32,5 +32,9 @@ def test_the_codes_of_other_packages_are_not_reported_here() -> None:
 
 
 def test_the_editor_codes_of_the_fixed_texts_are_part_of_it() -> None:
-    assert {"FLOW-REQUIRED-MISSING", "FLOW-REF-MISSING"} == codes.EDITOR_CODES
+    assert {
+        "FLOW-REQUIRED-MISSING",
+        "FLOW-REF-MISSING",
+        "FLOW-TRIGGER-MISSING",
+    } == codes.EDITOR_CODES
     assert all(isinstance(code, str) for code in sorted(codes.VALIDATION_CODES))

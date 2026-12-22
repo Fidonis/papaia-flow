@@ -17,7 +17,7 @@ import { isEmpty, preview, takesValues, type Field, type Output, type Problem, t
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
-import { ExpertFields, expertProblems, expertValue, type ExpertDraft, type ExpertValue } from "./ExpertFields";
+import { ConditionFields, ExpertFields, expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
 
 /** From this length on a text field has several lines. */
@@ -64,6 +64,8 @@ export interface StepFormProps {
   readonly branch?: BranchDraft | undefined;
   /** The settings every step has (condition, time limit, errors, attempts); absent for a trigger. */
   readonly expert?: ExpertDraft | undefined;
+  /** A trigger: its condition "Nur starten, wenn …" over its own data, shown in the main part. */
+  readonly start?: { readonly when: unknown; readonly sources: readonly Source[] } | undefined;
   /** Evaluates a text that takes values over the sample context of the draft (#63). */
   readonly evaluate?: ((template: string) => Promise<Evaluated | null>) | undefined;
   /** The test data the author keeps for the step (#63); absent for a trigger. */
@@ -76,6 +78,8 @@ export interface StepFormProps {
 export interface StepExtras {
   readonly branch?: BranchValue;
   readonly expert?: ExpertValue;
+  /** The condition of a trigger; value undefined removes it. */
+  readonly start?: { readonly when: string | undefined };
   /** The kept test data of the step; value undefined removes it. */
   readonly testData?: { readonly value: unknown };
 }
@@ -534,6 +538,8 @@ export function StepForm(props: StepFormProps): ReactElement {
   const [checked, setChecked] = useState(false);
   const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
   const [expert, setExpert] = useState<ExpertDraft | undefined>(props.expert);
+  const [start, setStart] = useState<When | undefined>(() => (props.start === undefined ? undefined : whenDraft(props.start.when)));
+  const startWrong = start === undefined ? null : whenProblem(start);
   const [picking, setPicking] = useState<string | null>(null);
   const [testData, setTestData] = useState(() =>
     props.testData === undefined || props.testData.value === undefined ? "" : JSON.stringify(props.testData.value, null, 2),
@@ -596,7 +602,7 @@ export function StepForm(props: StepFormProps): ReactElement {
     setChecked(true);
     const cases = branch === undefined ? undefined : branchValue(branch);
     const expertWrong = expert !== undefined && Object.keys(expertProblems(expert)).length > 0;
-    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong || testDataWrong) {
+    if (fields.some((f) => local(f) !== null) || scheduleError() !== null || cases === null || expertWrong || testDataWrong || startWrong !== null) {
       return;
     }
     const out: Record<string, Value> = {};
@@ -614,12 +620,13 @@ export function StepForm(props: StepFormProps): ReactElement {
       Object.assign(out, toConfig(schedule));
     }
     const keptData = props.testData === undefined ? undefined : { value: testData.trim() === "" ? undefined : parseJson(testData) };
-    if (cases === undefined && expert === undefined && keptData === undefined) {
+    if (cases === undefined && expert === undefined && keptData === undefined && start === undefined) {
       props.onApply(title.trim(), out, connection);
     } else {
       props.onApply(title.trim(), out, connection, {
         ...(cases === undefined ? {} : { branch: cases }),
         ...(expert === undefined ? {} : { expert: expertValue(expert) }),
+        ...(start === undefined ? {} : { start: { when: whenValue(start) } }),
         ...(keptData === undefined ? {} : { testData: keptData }),
       });
     }
@@ -907,13 +914,25 @@ export function StepForm(props: StepFormProps): ReactElement {
         />
       )}
       {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
-      {fields.length === 0 && !props.schedule && branch === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
+      {fields.length === 0 && !props.schedule && branch === undefined && start === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
       {main.map(render)}
       {more.length > 0 && (
         <details className="flow-editor-advanced flow-editor-more" open>
           <summary>{text(lang, "editor.more")}</summary>
           {more.map(render)}
         </details>
+      )}
+      {start !== undefined && (
+        <ConditionFields
+          lang={lang}
+          id={`${id}-start`}
+          legend={text(lang, "editor.startWhen")}
+          when={start}
+          sources={props.start?.sources ?? []}
+          error={checked && startWrong !== null ? text(lang, startWrong) : null}
+          modes={{ question: text(lang, "editor.startMode"), off: text(lang, "editor.startAlways"), form: text(lang, "expert.whenCondition"), text: text(lang, "expert.whenText") }}
+          onChange={setStart}
+        />
       )}
       {props.outputs !== undefined && props.outputs.length > 0 && <Outputs lang={lang} id={id} outputs={props.outputs} />}
       {expert !== undefined && (

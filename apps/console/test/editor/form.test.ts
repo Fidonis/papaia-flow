@@ -83,3 +83,35 @@ describe("plain check of the configuration", () => {
     expect(checkDefinition(draft({ to: "a@example.test", subject: "Hallo" }), blocks, "de")).toEqual([]);
   });
 });
+
+describe("check of the trigger (A §1)", () => {
+  const withTriggers = (triggers: unknown[], input: Record<string, unknown>, when?: string): Definition => {
+    const base = draft(input);
+    const spec = base.spec as Record<string, unknown>;
+    const steps = (spec.steps as Record<string, unknown>[]).map((s) => (s.id === "mail-send" && when !== undefined ? { ...s, when } : s));
+    return { ...base, spec: { ...spec, triggers, steps } };
+  };
+  const reading = { to: "${trigger.data.mail}", subject: "Antrag ${trigger.data['number']}" };
+
+  it("names a draft without a trigger first, and every read of the trigger's data", () => {
+    expect(checkDefinition(withTriggers([], reading, "${trigger.data.amount > 5}"), blocks, "de")).toEqual([
+      { code: "FLOW-TRIGGER-MISSING", step: "", field: "", values: {} },
+      { code: "FLOW-REF-MISSING", step: "mail-send", field: "to", values: { step: "Bestätigung", value: "trigger.data.mail" } },
+      { code: "FLOW-REF-MISSING", step: "mail-send", field: "subject", values: { step: "Bestätigung", value: "trigger.data.number" } },
+      { code: "FLOW-REF-MISSING", step: "mail-send", field: "when", values: { step: "Bestätigung", value: "trigger.data.amount" } },
+    ]);
+  });
+
+  it("names a field none of the triggers brings when all of them declare their data", () => {
+    const form = { id: "form", type: "form@1", input_schema: { type: "object", properties: { mail: { type: "string" } } } };
+    expect(checkDefinition(withTriggers([form], reading), blocks, "de")).toEqual([
+      { code: "FLOW-REF-MISSING", step: "mail-send", field: "subject", values: { step: "Bestätigung", value: "trigger.data.number" } },
+    ]);
+  });
+
+  it("names nothing while a trigger declares no data, and ignores trigger.id and trigger.started_by", () => {
+    expect(checkDefinition(withTriggers([{ id: "form", type: "form@1" }], reading), blocks, "de")).toEqual([]);
+    const form = { id: "form", type: "form@1", input_schema: { type: "object", properties: {} } };
+    expect(checkDefinition(withTriggers([form], { to: "${trigger.started_by}", subject: "${trigger.id}" }), blocks, "de")).toEqual([]);
+  });
+});

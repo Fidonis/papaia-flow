@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { laneName, layout, type LayoutNode } from "../../src/editor/layout";
-import { insertPoints, insertStep, moveStep, removeStep, stepFromBlock } from "../../src/editor/structure";
+import { insertPoints, insertStep, moveStep, removeStep, removeTrigger, stepFromBlock } from "../../src/editor/structure";
 import { BLOCKS, emptyDraft, fiveSteps } from "./fixtures";
 
 const approval = BLOCKS[1]!;
@@ -18,6 +18,12 @@ function overlap(a: LayoutNode, b: LayoutNode): boolean {
 }
 
 describe("computed layout", () => {
+  it("draws the trigger's insert point again after the trigger is removed (A §1)", () => {
+    const keysOf = layout(removeTrigger(fiveSteps(), "request")).nodes.map((n) => n.key);
+    expect(keysOf[0]).toBe("insert:/spec/triggers:0");
+    expect(keysOf).not.toContain("trigger:request");
+  });
+
   it("is the same for the same structure", () => {
     expect(layout(fiveSteps())).toEqual(layout(fiveSteps()));
   });

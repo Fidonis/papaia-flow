@@ -170,6 +170,86 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.replaceTrigger",
+    "text": "Auslöser ersetzen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTrigger",
+    "text": "Auslöser entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerRemoved",
+    "text": "„{step}“ entfernt. Wählen Sie einen neuen Auslöser.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReplaced",
+    "text": "„{old}“ durch „{step}“ ersetzt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerTitle",
+    "text": "Auslöser „{step}“ ersetzen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerAsk",
+    "text": "Auslöser „{step}“ entfernen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerAsk",
+    "text": "Auslöser „{step}“ durch „{block}“ ersetzen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerConfirm",
+    "text": "Entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerConfirm",
+    "text": "Ersetzen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsOne",
+    "text": "1 Schritt verwendet Werte dieses Auslösers (z. B. „{field}“). Diese Angabe zeigt danach einen Fehler, bis Sie sie anpassen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsMany",
+    "text": "{n} Schritte verwenden Werte dieses Auslösers (z. B. „{field}“). Diese Angaben zeigen danach einen Fehler, bis Sie sie anpassen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerFieldsLost",
+    "text": "Felder des Formulars gehen verloren.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.undoPossible",
+    "text": "Rückgängig ist jederzeit möglich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startWhen",
+    "text": "Nur starten, wenn …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startMode",
+    "text": "Wann startet der Ablauf?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startAlways",
+    "text": "Immer starten",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.moved",
     "text": "„{step}“ verschoben.",
     "kind": "text"
