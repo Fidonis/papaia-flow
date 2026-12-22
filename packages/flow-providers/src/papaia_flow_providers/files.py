@@ -209,7 +209,7 @@ MANIFEST: dict[str, Any] = {
             {
                 "name": "read_file",
                 "version": 1,
-                "title": {"en": "Read file", "de": "Datei lesen"},
+                "title": {"en": "Read a file from a folder", "de": "Datei aus Ordner lesen"},
                 "effect": "read",
                 "retry": "safe",
                 "timeout": "60s",

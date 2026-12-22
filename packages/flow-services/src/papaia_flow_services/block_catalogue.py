@@ -39,8 +39,8 @@ NO_BRIDGE = {
 
 # Triggers whose name is also a step's: German and English title.
 TRIGGER_TITLES: dict[str, tuple[str, str]] = {
-    "mcp": ("Aufruf als Funktion", "Call as a function"),
-    "webhook": ("Webhook", "Webhook"),
+    "mcp": ("Start als Funktion (MCP)", "Start as a function (MCP)"),
+    "webhook": ("Aufruf durch eine Person (Webhook)", "Call by a person (webhook)"),
     "workflow": ("Fehler eines anderen Ablaufs", "Failure of another workflow"),
 }
 
@@ -70,8 +70,8 @@ TITLES: dict[str, tuple[str, str]] = {
     "llm": ("Modell befragen", "Ask a model"),
     "approval": ("Freigabe", "Approval"),
     "notify": ("Benachrichtigen", "Notify"),
-    "artifact.put": ("Datei ablegen", "Store a file"),
-    "artifact.get": ("Datei lesen", "Read a file"),
+    "artifact.put": ("Zwischenergebnis ablegen", "Store an intermediate result"),
+    "artifact.get": ("Zwischenergebnis lesen", "Read an intermediate result"),
     "state.get": ("Zustand lesen", "Read state"),
     "state.set": ("Zustand schreiben", "Write state"),
     "emit": ("Ereignis melden", "Emit an event"),

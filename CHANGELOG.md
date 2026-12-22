@@ -121,6 +121,16 @@ file mirrors the published releases.
 - `docs/csv_read@1` without `delimiter` detects it among `;`, `,`, tab and
   `|` (German spreadsheet exports use `;`); a text without a steady split is
   read with `,` as before, and a given `delimiter` is used as given.
+- Blocks that shared or nearly shared a name are told apart in the
+  catalogue: `artifact.get@1` „Zwischenergebnis lesen“ and `artifact.put@1`
+  „Zwischenergebnis ablegen“ (were „Datei lesen“, „Datei ablegen“),
+  `files/read_file@1` „Datei aus Ordner lesen“, the built-in trigger
+  `webhook@1` „Aufruf durch eine Person (Webhook)“ next to
+  `webhook/receive@1` „Webhook eines Systems empfangen“, and the trigger
+  `mcp@1` „Start als Funktion (MCP)“ next to the step „Funktion aufrufen“.
+- The settings `workflow` and `type` of the trigger `workflow/event@1`
+  carry labels and help texts; the console's catalogue fixture lists the
+  trigger, which flow-control registers at its start.
 - `files/new_file@1` no longer delivers hidden files (`.name`) and the lock
   files of office programs (`~$name`, `.~lock.name#`).
 - The check of a definition refuses a `when`, `until` or `items` that is not

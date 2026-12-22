@@ -117,7 +117,7 @@ MANIFEST: dict[str, Any] = {
             {
                 "name": "receive",
                 "version": 1,
-                "title": {"en": "Receive webhook", "de": "Webhook empfangen"},
+                "title": {"en": "Receive a webhook from a system", "de": "Webhook eines Systems empfangen"},
                 "delivery": "stream",
                 "guarantee": "at_least_once",
                 "replay": "none",
