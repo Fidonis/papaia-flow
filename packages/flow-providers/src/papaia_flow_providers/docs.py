@@ -6,7 +6,11 @@ is ``read`` and ``safe``: the same input gives the same output, nothing
 outside changes. Documents arrive base64-encoded in the input (``content``)
 or, for text formats, as ``text``. In place of ``content`` a reader takes
 ``artifact``, an artifact of the run that Flow hands over with a fetch token
-(ADR 0096), at most :data:`CONTENT_MAX_BYTES` like inline content.
+(ADR 0096), at most :data:`CONTENT_MAX_BYTES` like inline content. That is
+the artifact limit (25 MiB, GW-02): a reader takes every file another step can
+hand over (``files/read_file``, a mail attachment, ``http`` with
+``as_artifact``), and a larger document is refused with its size and the
+limit in the message.
 
 Hostile documents are expected; every reader has limits:
 
@@ -17,6 +21,17 @@ Hostile documents are expected; every reader has limits:
   workbook format are read;
 * PDF: at most :data:`PDF_MAX_PAGES` pages; encrypted files are refused;
   extraction runs in a thread and is bounded by the call's deadline.
+
+``pdf_text`` fails with ``invalid_input`` and the reason ``no_text_layer``
+when no page read holds text: a scanned PDF without a text layer, which
+would otherwise reach the next step (often a language model) as empty text.
+Such a document needs OCR, for example through the document archive. With
+``allow_empty: true`` the step accepts empty pages instead.
+
+``csv_read`` without ``delimiter`` detects it from the start of the text,
+among ``,``, ``;``, tab and ``|`` (German spreadsheet exports use ``;``); a
+text that shows none of them is read with ``,``. A given ``delimiter`` is
+always used as given.
 
 ``csv_read`` with ``export: true`` hands the rows over as artifact pages
 instead of inline (A9, ADR 0080): JSON lines, each page within GW-02, bound to
@@ -43,6 +58,7 @@ import base64
 import binascii
 import csv
 import io
+import itertools
 import os
 import posixpath
 import re
@@ -53,18 +69,25 @@ import httpx
 import uvicorn
 from starlette.applications import Starlette
 
+from papaia_flow_contract import limits
 from papaia_flow_providers import safe_xml
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import PAGE_MAX_BYTES, Fetcher, PageWriter, Uploader, fetch_input
 
-CONTENT_MAX_BYTES = 10 * 1024 * 1024
+# The artifact limit (GW-02): what a step can hand over, a reader takes.
+CONTENT_MAX_BYTES = limits.ARTIFACT_MAX_BYTES
 ROWS_MAX = 100_000
 CELL_MAX_CHARS = 32_767
 XLSX_ENTRIES_MAX = 1000
 XLSX_UNPACKED_MAX = 100 * 1024 * 1024
 XLSX_RATIO_MAX = 100
 PDF_MAX_PAGES = 500
+# Delimiters csv_read tells apart without a given one, in the order tried.
+SNIFF_DELIMITERS = ";,\t|"
+SNIFF_SAMPLE_CHARS = 64 * 1024
+SNIFF_ROWS = 50
+NO_TEXT_LAYER = "no_text_layer"
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 # Encodings of csv_write; the first is the default. Text carries the first two;
 # the others only as bytes (content_base64).
@@ -194,7 +217,11 @@ MANIFEST: dict[str, Any] = {
                 "PDF-Text lesen",
                 {
                     "anyOf": _ONE_OF_CONTENT,
-                    "properties": {**_CONTENT, "max_pages": {"type": "integer", "minimum": 1}},
+                    "properties": {
+                        **_CONTENT,
+                        "max_pages": {"type": "integer", "minimum": 1},
+                        "allow_empty": {"type": "boolean"},
+                    },
                 },
                 {
                     "pages": {"type": "array"},
@@ -216,8 +243,10 @@ def _bytes(data: dict[str, Any], *, text_ok: bool = True) -> bytes:
         raise ActionFailure("invalid_input", "give content or text, not both")
     if "content" in data:
         raw = data["content"]
-        if not isinstance(raw, str) or len(raw) > CONTENT_MAX_BYTES * 4 // 3 + 4:
-            raise ActionFailure("invalid_input", "content is base64 text within the size limit")
+        if not isinstance(raw, str):
+            raise ActionFailure("invalid_input", "content is base64 text")
+        if len(raw) > CONTENT_MAX_BYTES * 4 // 3 + 4:
+            raise ActionFailure("invalid_input", _too_large(len(raw) * 3 // 4))
         try:
             out = base64.b64decode(raw, validate=True)
         except binascii.Error as exc:
@@ -229,8 +258,19 @@ def _bytes(data: dict[str, Any], *, text_ok: bool = True) -> bytes:
     else:
         raise ActionFailure("invalid_input", "content is required")
     if len(out) > CONTENT_MAX_BYTES:
-        raise ActionFailure("invalid_input", f"document larger than {CONTENT_MAX_BYTES} bytes")
+        raise ActionFailure("invalid_input", _too_large(len(out)))
     return out
+
+
+def _mib(size: int) -> str:
+    return f"{size / (1024 * 1024):.1f} MiB"
+
+
+def _too_large(size: int) -> str:
+    return (
+        f"document of about {_mib(size)} is larger than the {_mib(CONTENT_MAX_BYTES)}"
+        " a document step reads"
+    )
 
 
 def _object(data: Any) -> dict[str, Any]:
@@ -239,11 +279,37 @@ def _object(data: Any) -> dict[str, Any]:
     return data
 
 
-def _delimiter(data: dict[str, Any]) -> str:
+def _delimiter(data: dict[str, Any], sample: str | None = None) -> str:
+    """The given delimiter; without one, the one detected in ``sample``
+    (csv_read), else ``,``."""
+    if "delimiter" not in data and sample is not None:
+        return _sniff(sample)
     value = data.get("delimiter", ",")
     if not isinstance(value, str) or len(value) != 1 or value in '\r\n"':
         raise ActionFailure("invalid_input", "delimiter is one character")
     return value
+
+
+def _sniff(text: str) -> str:
+    """The first delimiter of :data:`SNIFF_DELIMITERS` that splits the first
+    lines into the same number of columns, more than one; ``,`` when none
+    does."""
+    sample = text[:SNIFF_SAMPLE_CHARS]
+    if len(text) > SNIFF_SAMPLE_CHARS and "\n" in sample:
+        # A cut line would count as a row of its own.
+        sample = sample[: sample.rindex("\n")]
+    # Quoted cells (``"1,50"``) are respected. ``;`` is tried first: in a
+    # German export a decimal comma stands in the cells it separates, and
+    # ``1,50;2,75`` splits steadily at both.
+    for candidate in SNIFF_DELIMITERS:
+        try:
+            reader = csv.reader(io.StringIO(sample, newline=""), delimiter=candidate)
+            widths = {len(row) for row in itertools.islice(reader, SNIFF_ROWS) if row}
+        except csv.Error:
+            continue
+        if len(widths) == 1 and widths.pop() > 1:
+            return candidate
+    return ","
 
 
 # -- CSV ----------------------------------------------------------------------
@@ -262,7 +328,8 @@ def csv_read(data: Any) -> dict[str, Any]:
     except UnicodeDecodeError as exc:
         raise ActionFailure("invalid_input", f"not {encoding}") from exc
     csv.field_size_limit(CELL_MAX_CHARS)
-    reader = csv.reader(io.StringIO(text, newline=""), delimiter=_delimiter(data), strict=True)
+    delimiter = _delimiter(data, sample=text)
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
     try:
         table: list[list[str]] = []
         for row in reader:
@@ -447,7 +514,7 @@ def xlsx_read(data: Any) -> dict[str, Any]:
 # -- PDF ----------------------------------------------------------------------
 
 
-def _pdf_pages(raw: bytes, max_pages: int) -> dict[str, Any]:
+def _pdf_pages(raw: bytes, max_pages: int, allow_empty: bool) -> dict[str, Any]:
     from pypdf import PdfReader  # noqa: PLC0415 - only this action needs it
     from pypdf.errors import PdfReadError  # noqa: PLC0415
 
@@ -461,6 +528,12 @@ def _pdf_pages(raw: bytes, max_pages: int) -> dict[str, Any]:
         raise
     except (PdfReadError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ActionFailure("invalid_input", "PDF not readable") from exc
+    if not allow_empty and not any(page.strip() for page in pages):
+        raise ActionFailure(
+            "invalid_input",
+            f"{NO_TEXT_LAYER}: the PDF has no text layer (a scan?); read it with OCR,"
+            " for example through the document archive, or set allow_empty",
+        )
     return {"pages": pages, "page_count": count, "truncated": count > max_pages}
 
 
@@ -472,8 +545,11 @@ async def pdf_text(data: Any) -> dict[str, Any]:
     max_pages = data.get("max_pages", PDF_MAX_PAGES)
     if not isinstance(max_pages, int) or not 1 <= max_pages <= PDF_MAX_PAGES:
         raise ActionFailure("invalid_input", f"max_pages is 1 to {PDF_MAX_PAGES}")
+    allow_empty = data.get("allow_empty", False)
+    if not isinstance(allow_empty, bool):
+        raise ActionFailure("invalid_input", "allow_empty is true or false")
     # The toolkit bounds the call by its deadline; the thread keeps the loop free.
-    return await asyncio.to_thread(_pdf_pages, raw, max_pages)
+    return await asyncio.to_thread(_pdf_pages, raw, max_pages, allow_empty)
 
 
 async def csv_export(

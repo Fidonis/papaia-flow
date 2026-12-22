@@ -20,7 +20,8 @@ A walk through subfolders visits at most :data:`SCAN_MAX` entries; a larger tree
 poll (``invalid_input``) instead of skipping files for good. A subfolder the
 provider may not read is passed over with a warning; an unreadable
 directory itself fails the poll. ``pattern`` and ``exclude`` match the file
-name; an ``exclude`` entry ending in ``/`` matches a subfolder instead (its
+name without regard to case, so ``*.pdf`` also finds ``SCAN.PDF`` as scanners
+and Windows name it; an ``exclude`` entry ending in ``/`` matches a subfolder instead (its
 name, or its path below the directory when the entry holds a ``/`` before
 the end), and the walk does not enter it. Hidden files and folders
 (``.name``) and the lock files of office programs (``~$name``,
@@ -28,7 +29,10 @@ the end), and the walk does not enter it. Hidden files and folders
 and are no document of their own.
 
 Action ``write_file`` (``idempotent``): writes a text or base64 file below the
-configured root. The file is written to a temporary name and renamed; the
+configured root, at most :data:`WRITE_MAX_BYTES`. A call without ``text`` and
+without ``content_base64`` is refused (``invalid_input``, reason
+``content_missing``) instead of writing an empty file; an empty file takes
+``text: ""``. The file is written to a temporary name and renamed; the
 answer is recorded under the idempotency key before the call returns, so a
 repeated call, also after a restart, has the same answer and no second
 effect. Paths are confined to the root (no absolute paths, no ``..``, no
@@ -258,6 +262,22 @@ def _confine(root: Path, relative: str) -> Path:
     return target
 
 
+def _mib(size: int) -> str:
+    return f"{size / (1024 * 1024):.1f} MiB"
+
+
+def _too_large(size: int) -> str:
+    return (
+        f"the file of {_mib(size)} is larger than the {_mib(limits.ARTIFACT_MAX_BYTES)}"
+        " a step hands over (GW-04)"
+    )
+
+
+def _matches(name: str, pattern: str) -> bool:
+    """A name pattern without regard to case: ``*.pdf`` takes ``A.PDF``."""
+    return fnmatch.fnmatchcase(name.casefold(), pattern.casefold())
+
+
 def _exclude(config: dict[str, Any]) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """File name patterns and folder patterns (entries ending in ``/``)."""
     value = config.get("exclude", [])
@@ -290,7 +310,7 @@ class _Walk:
 
     def _skipped(self, folder: os.DirEntry[str]) -> bool:
         rel = Path(folder.path).relative_to(self.root).as_posix()
-        return any(fnmatch.fnmatch(rel if "/" in x else folder.name, x) for x in self.skip)
+        return any(_matches(rel if "/" in x else folder.name, x) for x in self.skip)
 
     def files(self) -> Iterator[os.DirEntry[str]]:
         yield from self._below(self.root, self.depth)
@@ -365,9 +385,7 @@ class FilesProvider:
         after = _position(position)
         found: list[tuple[int, str, os.stat_result]] = []
         for entry in _Walk(base, DEPTH_MAX if subfolders else 0, folders).files():
-            if not fnmatch.fnmatch(entry.name, pattern) or any(
-                fnmatch.fnmatch(entry.name, x) for x in exclude
-            ):
+            if not _matches(entry.name, pattern) or any(_matches(entry.name, x) for x in exclude):
                 continue
             st = entry.stat(follow_symlinks=False)
             rel = Path(entry.path).relative_to(self.root).as_posix()
@@ -405,15 +423,25 @@ class FilesProvider:
         target = _confine(self.root, data["path"])
         if "text" in data and "content_base64" in data:
             raise ActionFailure("invalid_input", "give text or content_base64, not both")
+        if "text" not in data and "content_base64" not in data:
+            # A missing value is a mistake in the flow, not an empty file.
+            raise ActionFailure(
+                "invalid_input",
+                'content_missing: give text or content_base64; text "" writes an empty file',
+            )
         try:
             if "content_base64" in data:
                 content = base64.b64decode(str(data["content_base64"]), validate=True)
             else:
-                content = str(data.get("text", "")).encode("utf-8")
+                content = str(data["text"]).encode("utf-8")
         except binascii.Error as exc:
             raise ActionFailure("invalid_input", "content_base64 is not base64") from exc
         if len(content) > WRITE_MAX_BYTES:
-            raise ActionFailure("invalid_input", "content too large")
+            raise ActionFailure(
+                "invalid_input",
+                f"content of {_mib(len(content))} is larger than the {_mib(WRITE_MAX_BYTES)}"
+                " a file step writes",
+            )
         digest = hashlib.sha256(content).digest()
         same = target.is_file() and hashlib.sha256(target.read_bytes()).digest() == digest
         if target.exists() and not same and not data.get("overwrite", False):
@@ -485,10 +513,10 @@ class FilesProvider:
         if not target.is_file():
             raise ActionFailure("not_found", "no such file")
         if target.stat().st_size > limits.ARTIFACT_MAX_BYTES:
-            raise ActionFailure("permanent", "the file is larger than an artifact (GW-04)")
+            raise ActionFailure("permanent", _too_large(target.stat().st_size))
         content = target.read_bytes()
         if len(content) > limits.ARTIFACT_MAX_BYTES:
-            raise ActionFailure("permanent", "the file is larger than an artifact (GW-04)")
+            raise ActionFailure("permanent", _too_large(len(content)))
         media = mimetypes.guess_type(target.name, strict=True)[0] or "application/octet-stream"
         answer: dict[str, Any] = {
             "path": target.relative_to(self.root).as_posix(),

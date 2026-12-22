@@ -12,12 +12,12 @@ Type names are spelled as the templates write them.
 
 | provider | kind | type | SA | AO | proven | unit tests | HB | templates | gaps (one line each) |
 |---|---|---|---|---|---|---|---|---|---|
-| files | trigger | `files/new_file@1` | yes | yes | yes | test_files, test_files_flow | no name | a5, r8 | fixed G1/G3: `subfolders`, `exclude`, lock and hidden files skipped; G2 fires on change too; connection `root` ignored, `FLOW_FILES_ROOT` decides |
-| files | action | `files/write_file@1` | yes | yes | yes | test_files | :1319 | a10 | no append; conflict only overwrite yes/no |
+| files | trigger | `files/new_file@1` | yes | yes | yes | test_files, test_files_flow | no name | a5, r8 | fixed G1/G3: `subfolders`, `exclude`, lock and hidden files skipped; `pattern`/`exclude` ignore case; G2 fires on change too; connection `root` ignored, `FLOW_FILES_ROOT` decides |
+| files | action | `files/write_file@1` | yes | yes | yes | test_files | :1319 | a10 | no append; conflict only overwrite yes/no; no content fails (`content_missing`) |
 | files | action | `files/move_file@1` | yes | yes | – | test_files | no | a5, r8 | – |
 | files | action | `files/read_file@1` | yes | yes | – | test_files | no | – | fixed G4: hands the file to the run as an artifact |
-| docs | action | `docs/pdf_text@1` | yes | yes | yes | test_docs, test_exports | generic | a1 | page range, OCR |
-| docs | action | `docs/csv_read@1` | yes | yes | – | test_docs, test_exports | generic | – | – |
+| docs | action | `docs/pdf_text@1` | yes | yes | yes | test_docs, test_exports | generic | a1 | page range, OCR; no text layer fails (`no_text_layer`) unless `allow_empty` |
+| docs | action | `docs/csv_read@1` | yes | yes | – | test_docs, test_exports | generic | – | delimiter detected (`;`, `,`, tab, pipe) when none is given |
 | docs | action | `docs/csv_write@1` | yes | yes | – | test_docs | generic | a10, a3 | `encoding`: `utf-8-sig` for Excel, `cp1252`/`latin-1` as bytes |
 | docs | action | `docs/xml_read@1`, `docs/xlsx_read@1` | yes | yes | – | test_docs | generic | – | – |
 | http | action | `http/get@1` | yes | yes | yes | test_http_provider | :995 | – | fixed G5: `as_artifact` keeps the answer as an artifact; answer headers not returned |

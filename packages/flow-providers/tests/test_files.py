@@ -116,6 +116,21 @@ def test_subfolders_are_seen_only_when_asked_and_lock_files_never(tmp_path: Path
     assert paths(subfolders=True, pattern="b*") == ["in/2026/12/b.docx"]
 
 
+def test_patterns_match_without_regard_to_case(tmp_path: Path) -> None:
+    # Scanners and Windows name files RECHNUNG.PDF; *.pdf finds them.
+    for rel in ("in/a.pdf", "in/RECHNUNG.PDF", "in/b.Pdf", "in/c.txt", "in/TEMP.TMP"):
+        _touch(tmp_path / rel, rel, age_s=100)
+    p = FilesProvider(tmp_path, clock=_later)
+
+    def paths(**cfg: Any) -> list[str]:
+        events = p.poll("s", SRC, {"directory": "in", **cfg}, None, 100)["events"]
+        return sorted(e["data"]["path"] for e in events)
+
+    assert paths(pattern="*.pdf") == ["in/RECHNUNG.PDF", "in/a.pdf", "in/b.Pdf"]
+    assert paths(pattern="*.PDF") == ["in/RECHNUNG.PDF", "in/a.pdf", "in/b.Pdf"]
+    assert paths(exclude=["*.tmp", "*.pdf"]) == ["in/c.txt"]
+
+
 def test_a_folder_entry_leaves_out_a_subfolder_and_its_tree(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -360,8 +375,22 @@ def test_symlink_out_of_the_root_is_refused(tmp_path: Path) -> None:
 
 def test_write_size_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(files, "WRITE_MAX_BYTES", 3)
-    with pytest.raises(ActionFailure):
+    with pytest.raises(ActionFailure, match="MiB"):
         FilesProvider(tmp_path).write_file({"path": "x", "text": "four"}, "k")
+
+
+def test_write_file_without_content_is_refused_and_empty_text_is_written(
+    tmp_path: Path,
+) -> None:
+    # A step whose content did not arrive does not write an empty file.
+    p = FilesProvider(tmp_path)
+    with pytest.raises(ActionFailure, match="content_missing") as caught:
+        p.write_file({"path": "out/report.csv"}, "k1")
+    assert caught.value.error_class == "invalid_input"
+    assert not (tmp_path / "out" / "report.csv").exists()
+    out = p.write_file({"path": "out/empty.txt", "text": ""}, "k2")
+    assert out["size"] == 0
+    assert (tmp_path / "out" / "empty.txt").read_bytes() == b""
 
 
 # -- move_file ------------------------------------------------------------------
@@ -500,6 +529,16 @@ def test_read_file_gives_small_text_inline_on_request(tmp_path: Path) -> None:
     assert "text" not in _read(app, {"path": "note.txt"})["output"]
     binary = _read(app, {"path": "data.bin", "as_text": True})
     assert binary["error"]["class"] == "invalid_input", binary
+
+
+def test_read_file_names_size_and_limit_of_a_file_too_large(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "big.pdf").write_bytes(b"x" * 64)
+    monkeypatch.setattr(limits, "ARTIFACT_MAX_BYTES", 10)
+    answer = _read(files.create_app(tmp_path, artifacts=_Flow()), {"path": "big.pdf"})
+    assert answer["error"]["class"] == "permanent"
+    assert "MiB" in answer["error"]["message"]
 
 
 def test_read_file_refusals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

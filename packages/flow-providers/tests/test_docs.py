@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
+from papaia_flow_contract import limits
 from papaia_flow_providers import docs
 from papaia_flow_sdk import ActionFailure
 from papaia_flow_sdk.conformance import Target, run_suite
@@ -31,6 +32,42 @@ def test_csv_read_with_header_and_semicolon() -> None:
     }
     plain = docs.csv_read({"text": "a,b\n1,2\n", "header": False})
     assert plain["rows"] == [["a", "b"], ["1", "2"]]
+
+
+@pytest.mark.parametrize(
+    ("text", "header", "rows"),
+    [
+        # A German export: ``;`` between cells, a decimal comma inside them.
+        (
+            "Betrag;Datum\r\n1,50;2026-01-01\r\n2,75;2026-01-02\r\n",
+            True,
+            [{"Betrag": "1,50", "Datum": "2026-01-01"}, {"Betrag": "2,75", "Datum": "2026-01-02"}],
+        ),
+        ("1,50;2,75\r\n3,10;4,20\r\n", False, [["1,50", "2,75"], ["3,10", "4,20"]]),
+        (
+            "name,amount\nA,1\nB,2\n",
+            True,
+            [{"name": "A", "amount": "1"}, {"name": "B", "amount": "2"}],
+        ),
+        ('name,note\nA,"x; y"\n', True, [{"name": "A", "note": "x; y"}]),
+        ("a\tb\n1\t2\n", True, [{"a": "1", "b": "2"}]),
+        ("a|b\n1|2\n", True, [{"a": "1", "b": "2"}]),
+        # One column, or no steady split: read with ``,`` as before.
+        ("name\nA\nB\n", True, [{"name": "A"}, {"name": "B"}]),
+        ("", True, []),
+    ],
+)
+def test_csv_read_detects_the_delimiter_when_none_is_given(
+    text: str, header: bool, rows: list[Any]
+) -> None:
+    assert docs.csv_read({"text": text, "header": header})["rows"] == rows
+
+
+def test_csv_read_takes_a_given_delimiter_as_given() -> None:
+    text = "a;b\n1;2\n"
+    assert docs.csv_read({"text": text, "delimiter": ","})["rows"] == [{"a;b": "1;2"}]
+    sniffed = docs.csv_read({"content": _b64(text.encode()), "header": False})
+    assert sniffed["rows"] == [["a", "b"], ["1", "2"]]
 
 
 def test_csv_read_errors() -> None:
@@ -200,6 +237,19 @@ def test_pdf_errors() -> None:
         asyncio.run(docs.pdf_text({"content": _b64(_pdf("x")), "max_pages": 0}))
 
 
+def test_a_pdf_without_a_text_layer_fails_unless_empty_text_is_allowed() -> None:
+    # A scan: pages without text. The step says so instead of handing empty
+    # text to the next step.
+    scan = _b64(_pdf(""))
+    with pytest.raises(ActionFailure, match="no_text_layer") as caught:
+        asyncio.run(docs.pdf_text({"content": scan}))
+    assert caught.value.error_class == "invalid_input"
+    out = asyncio.run(docs.pdf_text({"content": scan, "allow_empty": True}))
+    assert out == {"pages": [""], "page_count": 1, "truncated": False}
+    with pytest.raises(ActionFailure, match="allow_empty"):
+        asyncio.run(docs.pdf_text({"content": scan, "allow_empty": "yes"}))
+
+
 def test_an_encrypted_pdf_is_not_read() -> None:
     from pypdf import PdfReader, PdfWriter  # noqa: PLC0415 - only this test builds one
 
@@ -213,9 +263,13 @@ def test_an_encrypted_pdf_is_not_read() -> None:
 
 
 def test_size_limit() -> None:
+    # A reader takes what a step can hand over as an artifact, no less.
+    assert docs.CONTENT_MAX_BYTES == limits.ARTIFACT_MAX_BYTES
     big = _b64(b"a" * (docs.CONTENT_MAX_BYTES + 1))
-    with pytest.raises(ActionFailure, match="size limit|larger"):
+    with pytest.raises(ActionFailure, match=r"larger than the 25\.0 MiB"):
         docs.csv_read({"content": big})
+    with pytest.raises(ActionFailure, match=r"larger than the 25\.0 MiB"):
+        docs.csv_read({"text": "a" * (docs.CONTENT_MAX_BYTES + 1)})
 
 
 @pytest.mark.parametrize(
