@@ -435,9 +435,22 @@ interface ResultsProps {
 }
 
 // The columns of the table; each sorts the rows by its header (#66 study, 10 of 100).
-/** The owner as a person reads it: the name flow-api gives, else the id. */
-function ownerOf(item: Item): string {
-  return item.owner_name !== undefined && item.owner_name !== "" ? item.owner_name : item.owner;
+/**
+ * The owner as a person reads it: the display name flow-api gives; without
+ * one "Unbekannte Person", never the id or a mail address.
+ */
+function ownerOf(lang: Language, item: Item): string {
+  if (item.owner === "") {
+    return "";
+  }
+  return item.owner_name !== undefined && item.owner_name !== "" ? item.owner_name : text(lang, "library.ownerUnknown");
+}
+
+/** The owner with the start of the id as its title when the directory names nobody. */
+function Owner({ lang, item }: { readonly lang: Language; readonly item: Item }) {
+  const shown = ownerOf(lang, item);
+  const unknown = item.owner !== "" && (item.owner_name === undefined || item.owner_name === "");
+  return unknown ? <span title={text(lang, "library.ownerId", { id: item.owner.slice(0, 8) })}>{shown}</span> : <>{shown}</>;
 }
 
 const COLUMNS = ["title", "status", "trigger", "lastRun", "owner", "folder", "runs", "failureRate"] as const;
@@ -465,7 +478,7 @@ export function sorted(lang: Language, items: readonly Item[], sort: Sort | null
       case "lastRun":
         return item.last_run === null ? null : Date.parse(item.last_run.started_at);
       case "owner":
-        return ownerOf(item) || null;
+        return ownerOf(lang, item) || null;
       case "folder":
         return item.folder || null;
       case "runs":
@@ -598,7 +611,7 @@ function Results({
                   {" · "}
                   {text(lang, "library.lastRun", { when: lastRun(item) })}
                   {" · "}
-                  {ownerOf(item)}
+                  <Owner lang={lang} item={item} />
                   {" · "}
                   {text(lang, "library.folder", { folder: folderText(item.folder) })}
                   {figures.has(item.workflow) && (
@@ -655,7 +668,9 @@ function Results({
                   </td>
                   <td>{triggerLabels(lang, item.triggers) || "–"}</td>
                   <td>{lastRun(item)}</td>
-                  <td>{ownerOf(item)}</td>
+                  <td>
+                    <Owner lang={lang} item={item} />
+                  </td>
                   <td>{folderText(item.folder)}</td>
                   <td className={classes.num}>{runs(item)}</td>
                   <td className={classes.num}>{rate(item)}</td>

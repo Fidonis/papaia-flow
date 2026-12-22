@@ -6990,6 +6990,16 @@
     "kind": "text"
   },
   {
+    "key": "console.library.ownerUnknown",
+    "text": "Unknown person",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.ownerId",
+    "text": "Id starts with {id}",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

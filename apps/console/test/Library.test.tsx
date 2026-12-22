@@ -79,6 +79,17 @@ describe("sorting and the run columns (study, 10 of 100)", () => {
     expect(await screen.findByRole("cell", { name: "Anna Huber" })).toBeTruthy();
     expect(screen.queryByText("4f1c2d3e-0000-4000-8000-000000000001")).toBeNull();
   });
+
+  it("says „Unbekannte Person“ for an owner the directory names nobody, never the id", async () => {
+    const nameless: Listing = {
+      workflows: [{ ...LISTING.workflows[0]!, workflow: "a", title: "Beta", owner: "4f1c2d3e-0000-4000-8000-000000000001", owner_name: "" }],
+      folders: [],
+    };
+    render(<Library lang="de" csrf="c" read={async () => nameless} figuresOf={async () => figures} />);
+    const cell = await screen.findByRole("cell", { name: "Unbekannte Person" });
+    expect(cell.querySelector("[title]")?.getAttribute("title")).toBe("Kennung beginnt mit 4f1c2d3e");
+    expect(screen.queryByText(/4f1c2d3e-0000/)).toBeNull();
+  });
 });
 
 describe("library client", () => {

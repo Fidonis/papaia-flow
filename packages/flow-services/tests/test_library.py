@@ -272,15 +272,18 @@ def test_library_shows_only_the_folders_of_the_person(dsn: str) -> None:  # noqa
                 "triggers": ["manual@1"],
             }
             assert "last_run" in item
-            # Unknown to the directory: the id; known: its display name, else the user name.
-            assert item["owner_name"] == "P-adm"
+            # The owner by the display name of the directory only: never the user
+            # name, never a display name holding a mail address.
+            assert item["owner_name"] == ""
             await r.env.pool.execute(
                 "INSERT INTO flow_directory.persons (person_id, external_id, user_name, active,"
-                " source) VALUES ('P-adm', 'P-adm', 'admin@example.test', true, 'idp')"
+                " source, display_name) VALUES ('P-adm', 'P-adm', 'admin@example.test', true,"
+                " 'idp', 'admin@example.test')"
             )
             status, out = await _call(r, "GET", "/library", _headers(ANNA, "flow-author"))
             item = next(w for w in out["workflows"] if w["workflow"] == "x")
-            assert item["owner_name"] == "admin@example.test"
+            assert item["owner_name"] == ""
+            assert "admin@example.test" not in json.dumps(out)
             await r.env.pool.execute(
                 "UPDATE flow_directory.persons SET display_name = 'Ada Admin'"
                 " WHERE person_id = 'P-adm'"

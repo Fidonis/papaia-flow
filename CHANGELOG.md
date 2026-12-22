@@ -352,8 +352,12 @@ file mirrors the published releases.
   example of a block reads as words: a value of the workflow is named
   ("Wert aus Auslöser › amount") instead of shown as an expression, and
   durations, decisions, lists and yes or no are written out.
-- Library: the owner column shows the person's name of the directory, else
-  the user name, instead of the id.
+- Library: the owner column shows the person's display name of the
+  directory instead of the id, as a release names its submitter; without one
+  it says "Unbekannte Person". A user name or a display name holding a mail
+  address is never shown, here and for submitters and deciders.
+- Catalogue: the model aliases at a language-model block are listed for
+  authors and administrators only.
 - Console: a choice in the frame (appearance, language) the platform's
   settings did not store sends the browser back to its page with a sentence,
   never to an error document; a client that asks for JSON still gets the

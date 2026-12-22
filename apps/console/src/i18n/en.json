@@ -1396,5 +1396,7 @@
   "example.minutesOne": "1 minute",
   "example.minutes": "{n} minutes",
   "example.secondsOne": "1 second",
-  "example.seconds": "{n} seconds"
+  "example.seconds": "{n} seconds",
+  "library.ownerUnknown": "Unknown person",
+  "library.ownerId": "Id starts with {id}"
 }

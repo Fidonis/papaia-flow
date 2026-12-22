@@ -179,24 +179,13 @@ async def list_library(api: FlowApi, call: Call) -> tuple[int, Any]:
         items.append(item)
         if len(items) >= query.limit:
             break
-    names = await _owner_names(api, {str(i["owner"]) for i in items} - {""})
+    # The owner by the display name of the directory, as a release names its
+    # submitter; never the user name or a mail address. Without one the field
+    # is empty and the console says "Unbekannte Person".
+    names = await api._display_names({str(i["owner"]) for i in items} - {""})  # noqa: SLF001
     for item in items:
-        item["owner_name"] = names.get(str(item["owner"]), str(item["owner"]))
+        item["owner_name"] = names.get(str(item["owner"]), "")
     return 200, {"workflows": items, "folders": sorted({i["folder"] for i in items})}
-
-
-async def _owner_names(api: FlowApi, persons: set[str]) -> dict[str, str]:
-    """The name the library shows for an owner: the display name of the
-    directory, else its user name (the mail address); an owner the
-    directory does not know is shown by the id."""
-    if not persons:
-        return {}
-    rows = await api.access.pool.fetch(
-        "SELECT person_id, coalesce(display_name, user_name) AS name FROM flow_directory.persons"
-        " WHERE person_id = ANY($1::text[])",
-        sorted(persons),
-    )
-    return {str(r["person_id"]): str(r["name"]) for r in rows if r["name"]}
 
 
 def _lists_check_folder(call: Call, query: library.Query) -> bool:
