@@ -19,6 +19,7 @@ import httpx
 import pytest
 from api_support import ApiRig, api_rig, auth, folders_on_demand, verifier
 from contract_support import manifest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from engine_support import dsn, run  # noqa: F401 - fixture
 from tls_support import Files, Pki, aserve
 
@@ -169,6 +170,62 @@ def test_api_role_cannot_write_state_or_read_key_material(dsn: str, tmp_path: Pa
                     )
                     > 0
                 )
+
+    run(body())
+
+
+def test_own_templates_are_served_with_the_api_role(dsn: str, tmp_path: Path) -> None:  # noqa: F811
+    """The gallery of the console lists and removes own templates (ADR 0189)
+    with the role of flow-api, not with the owner of the schema."""
+
+    async def body() -> None:
+        async with separate(dsn, tmp_path) as s:
+            local = s.owner.api.control
+            assert isinstance(local, LocalControl)  # noqa: S101
+            local.export_key = Ed25519PrivateKey.generate()
+            await s.owner.apply()
+            saved = await s.owner.http.post(
+                PREFIX + "/workflows/hello/template",
+                json={"title": "Hallo"},
+                headers=auth("flow-admin", key="template-1"),
+            )
+            assert saved.status_code == 201, saved.text  # noqa: PLR2004
+            ident = saved.json()["own_template"]
+            listed = await s.api.http.get(
+                PREFIX + "/start/templates", headers=auth("flow-author", sub="anna")
+            )
+            assert listed.status_code == 200, listed.text  # noqa: PLR2004
+            assert [own["own_template"] for own in listed.json()["own"]] == [ident]
+            gone = await s.api.http.delete(
+                f"{PREFIX}/start/templates/{ident}",
+                headers=auth("flow-admin", sub="adm", key="template-2"),
+            )
+            assert gone.status_code == 200, gone.text  # noqa: PLR2004
+            assert await s.owner.env.val("SELECT count(*) FROM flow_api.templates") == 0
+
+    run(body())
+
+
+def test_figures_and_batch_errors_are_read_with_the_api_role(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """The figures of a workflow read the model usage, the error list of a
+    batch step reads the batch: both with the role of flow-api."""
+
+    async def body() -> None:
+        async with separate(dsn, tmp_path) as s:
+            await s.owner.apply()
+            run_id = await s.owner.start()
+            admin = auth("flow-admin", sub="adm")
+            figures = await s.api.http.get(PREFIX + "/workflows/hello/figures", headers=admin)
+            assert figures.status_code == 200, figures.text  # noqa: PLR2004
+            assert "usage" in figures.json()
+            # No batch at this step: not found, not a refused read.
+            errors = await s.api.http.get(
+                f"{PREFIX}/runs/{run_id}/batch-errors", params={"step": "rows"}, headers=admin
+            )
+            assert errors.status_code == 404, errors.text  # noqa: PLR2004
 
     run(body())
 
