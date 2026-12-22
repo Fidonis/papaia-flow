@@ -1645,16 +1645,6 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.settingsLarge",
-    "text": "Enlarge",
-    "kind": "text"
-  },
-  {
-    "key": "console.editor.settingsSmall",
-    "text": "Make smaller",
-    "kind": "text"
-  },
-  {
     "key": "console.editor.settingsTitle",
     "text": "Settings for {step}",
     "kind": "text"
@@ -5090,11 +5080,6 @@
     "kind": "text"
   },
   {
-    "key": "console.expert.title",
-    "text": "Condition, time limit and failures",
-    "kind": "text"
-  },
-  {
     "key": "console.expert.description",
     "text": "Description",
     "kind": "text"
@@ -6251,7 +6236,7 @@
   },
   {
     "key": "console.editor.lane.catchOn",
-    "text": "If it fails (then goes on)",
+    "text": "If it fails: then go on",
     "kind": "text"
   },
   {
@@ -6261,7 +6246,7 @@
   },
   {
     "key": "console.editor.lane.tryGoesOn",
-    "text": "Go on if it fails",
+    "text": "If it fails: go on",
     "kind": "text"
   },
   {
@@ -6602,6 +6587,216 @@
   {
     "key": "console.startFields.invalid",
     "text": "Please check the marked start fields.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.condition",
+    "text": "Condition",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueGone",
+    "text": "The step “{step}” reads in the field “{field}” a value of the trigger that the workflow no longer has.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueUnknown",
+    "text": "The step “{step}” reads in the field “{field}” a value the trigger does not bring.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindStep",
+    "text": "Step · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindTrigger",
+    "text": "Trigger · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.before",
+    "text": "Before:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.after",
+    "text": "After:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.note",
+    "text": "Note",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inputs",
+    "text": "What this step needs",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.descriptionHelp",
+    "text": "Stored like this in the definition. Your own explanations belong in the step's note.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOne",
+    "text": "1 more setting, as preset",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presets",
+    "text": "{n} more settings, as preset",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOneChanged",
+    "text": "1 more setting, changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetsChanged",
+    "text": "{n} more settings, {m} of them changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenLegend",
+    "text": "Only run if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpen",
+    "text": "Only run if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpenTrigger",
+    "text": "Only start if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.runsOnlyIf",
+    "text": "This step only runs if {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.startsOnlyIf",
+    "text": "The workflow only starts if {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inCase",
+    "text": "The step lies in the path “{lane}” and already runs only there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOrBranch",
+    "text": "Do you need another path as well? Then use a branch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.failure",
+    "text": "If something goes wrong",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttempt",
+    "text": "one attempt",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.attempts",
+    "text": "{n} attempts",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noTimeout",
+    "text": "no time limit of its own",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.timeout",
+    "text": "time limit {amount} {unit}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.guardedTakesOver",
+    "text": "The step is guarded: if it fails, its failure path takes over.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noRetry",
+    "text": "Another attempt is not offered here: the step could otherwise have its effect twice.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.example",
+    "text": "Example",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noExample",
+    "text": "There is no example for this building block yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleIn",
+    "text": "What goes in",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleOut",
+    "text": "What comes out",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.steers",
+    "text": "This step steers the workflow and passes on no values of its own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.previous",
+    "text": "‹ Previous",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.next",
+    "text": "Next ›",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveTitle",
+    "text": "Apply changes?",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveText",
+    "text": "The step “{step}” has changes that are not applied yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveApply",
+    "text": "Apply",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveDiscard",
+    "text": "Discard",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveBack",
+    "text": "Back",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteIdentity",
+    "text": "Not saved yet: the workflow still needs the right identity, such as a service account. Set it under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOne",
+    "text": "Not saved yet: {what}",
     "kind": "text"
   },
   {

@@ -12,6 +12,30 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: the settings of a step open as a focus view (ADR 0213). They take
+  most of the window; the canvas narrows to a column of context with the
+  open step and the steps before and after it at a readable scale (the
+  outline when the column is too narrow), and the palette folds to its rail
+  and opens over that column on demand. The name is edited in the head,
+  with the kind of step, the block's sentence and the steps before and
+  after it as links; "‹ Voriger" and "Nächster ›" walk the triggers and
+  steps. Leaving a form with changes asks "Änderungen übernehmen?". The
+  settings are grouped by meaning instead of an expert switch: "Das braucht
+  dieser Schritt" with the condition at its end where it means something,
+  "Wenn etwas schiefgeht" as the block's effect allows, "Das liefert dieser
+  Schritt" and "Beispiel" with the block's example and the test data. Only
+  optional fields the block fills itself wait behind "n weitere Angaben,
+  wie vorgegeben".
+- Editor: a trigger a person starts (`manual@1`, `api@1`, `mcp@1`) has a
+  builder of its start fields: add, name, type, order and remove them
+  without the source view; what the builder does not cover stays as stored.
+- Catalogue: every built-in block and the provided blocks of the templates
+  have a sentence and an example of their settings and output; built-in
+  actions say their `effect` and `repeatability` (FLO-05-A1).
+- Editor: a run as the starting person whose step time limits add up past
+  600 s is named as a hint in plain words, and blocks once flow-api refused
+  a save for it (`FLOW-IDENTITY-SECTION-TOO-LONG`).
+
 - Editor: if/else, ends and error paths on the canvas. A new "Verzweigung"
   comes with the lanes "Wenn …" (its condition is asked for at once) and
   "Sonst". Every way ends visibly: the main line ends in "Ende ·
@@ -44,7 +68,7 @@ file mirrors the published releases.
   read any step. "Bei Fehler absichern …"
   can also let the run go on: `on_error: continue` where the planner
   evaluates it, marked on the card, else a try step whose error path only
-  goes on, shown as the lane "Bei Fehler weiter" without a card
+  goes on, shown as the lane "Bei Fehler: weiter" without a card
   of its own. The submission is blocked exactly while the list of findings
   shows one that blocks (flow-api's notes about assignees it could not
   check block nothing); a present empty object (`values: {}`) counts as
@@ -198,6 +222,13 @@ file mirrors the published releases.
 
 ### Changed
 
+- Editor: the narrow settings column and its "Vergrößern" switch are gone;
+  the preview of a form is part of the focus view of its trigger or step.
+  The lanes of an error path read "Bei Fehler: weiter" and "Bei Fehler:
+  danach weiter". The condition of a step is hidden where it means nothing
+  (a branch, steering blocks, a step in a case) and a closed row elsewhere;
+  a stored one is always shown.
+
 - **Behaviour change for existing workflows:** `docs/pdf_text@1` now fails
   with `invalid_input` and the reason `no_text_layer` when no page read holds
   text (a scanned PDF without a text layer); before, the step succeeded with
@@ -299,6 +330,17 @@ file mirrors the published releases.
   the kit's new quarantine option, as before, so no migration is needed.
 
 ### Fixed
+
+- Editor: "Noch nicht gespeichert" names the real reason (only the identity
+  the run needs, or the one finding) instead of "unvollständig". A read of
+  the trigger's data whose name is unknown after a reload is named by the
+  field that reads it, not by its key. Hints look like hints. "Weitere
+  Einstellungen" is a button whose name is its text; the second "+" of an
+  empty canvas is named; a cut-off lane name carries its full text; "Zum
+  Feld" for a condition goes to the value it reads; a view the person did
+  not really move is fitted again.
+- Console: the account menu never names the person by the user id when the
+  token carries no name.
 
 - flow-api had no privilege on the tables of own templates (ADR 0189), of
   the model usage and of batches, so the console's "Vorlagen" page, the
