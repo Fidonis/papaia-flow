@@ -16,6 +16,8 @@ import { choicesOf, type Hidden } from "./editor/catalog";
 import type { Problem } from "./editor/form";
 import type { BlockChoice, Definition } from "./editor/structure";
 import { draftApi, FOLDER, NAME, type DraftApi, type Saved } from "./draftApi";
+import { FolderPicker } from "./FolderPicker";
+import { rememberFolder, toMetadata, toPath, type FolderList } from "./folderApi";
 import { AccountChoice, slug } from "./Start";
 import { usableAccounts } from "./startApi";
 import { EditorSubmit } from "./EditorSubmit";
@@ -97,7 +99,15 @@ export function NewWorkflowPage({
   rename = replaceAddress,
   reload = reloadPage,
   accountsOf = usableAccounts,
-}: EditorPageProps & { readonly accountsOf?: () => Promise<string[]> }): ReactElement {
+  folders,
+  folderQuery = folderOfAddress(),
+}: EditorPageProps & {
+  readonly accountsOf?: () => Promise<string[]>;
+  /** The folders to choose from (`GET /folders?for=create`). */
+  readonly folders?: () => Promise<FolderList | null>;
+  /** `?folder=` of the address: the folder the library showed. */
+  readonly folderQuery?: string | null;
+}): ReactElement {
   const palette = usePalette(api, lang);
   const [place, setPlace] = useState({ title: "", name: "", folder: "", account: "" });
   // A workflow that starts by itself or waits for a decision runs under a
@@ -146,6 +156,7 @@ export function NewWorkflowPage({
             : null;
     setProblem(found);
     if (found === null) {
+      rememberFolder(toPath(place.folder));
       setDraft({
         apiVersion: "flow.papaia/v1beta1",
         kind: "Workflow",
@@ -159,6 +170,7 @@ export function NewWorkflowPage({
       });
     }
   };
+  const pickFolder = (path: string) => setPlace((now) => ({ ...now, folder: toMetadata(path) }));
   const field = (id: string, label: TextKey, value: string, max: number, change: (v: string) => void) => (
     <div className={classes.field}>
       <label htmlFor={id}>{text(lang, label)}</label>
@@ -170,7 +182,7 @@ export function NewWorkflowPage({
       <p>{text(lang, "draft.newLead")}</p>
       {field("new-title", "start.titleField", place.title, 120, (title) => setPlace({ ...place, title, name: slug(title) }))}
       {field("new-name", "start.nameField", place.name, 63, (name) => setPlace({ ...place, name }))}
-      {field("new-folder", "start.folderField", place.folder, 255, (folder) => setPlace({ ...place, folder }))}
+      <FolderPicker lang={lang} id="new-folder" value={toPath(place.folder)} onChange={pickFolder} query={folderQuery} load={folders} />
       {accounts.length > 0 && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
       {problem !== null && (
         <Alert tone="error">
@@ -573,6 +585,15 @@ export function workflowFolder(definition: Definition): string | null {
   const meta = definition.metadata;
   const folder = meta !== null && typeof meta === "object" && !Array.isArray(meta) ? (meta as Record<string, unknown>).folder : undefined;
   return typeof folder === "string" && FOLDER.test(folder) ? `/${folder}` : null;
+}
+
+/** `?folder=` of the page's address, if any. */
+function folderOfAddress(): string | null {
+  try {
+    return new URLSearchParams(window.location.search).get("folder");
+  } catch {
+    return null;
+  }
 }
 
 function replaceAddress(address: string): void {

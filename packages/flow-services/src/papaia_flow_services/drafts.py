@@ -319,6 +319,7 @@ async def save_draft(api: FlowApi, call: Call) -> tuple[int, Any]:
     meta = workflows.metadata(text)
     history = await api.deployments.history(name)
     api.require_draft_rights(call, name, meta["folder"], history)
+    await api.require_folder(call, meta["folder"], history)
     require_block_rights(api, call, meta["folder"], planned)
     api._account_selectable(call, text)  # noqa: SLF001
     if await Recertification(api.access.pool).blocked(meta["folder"]):

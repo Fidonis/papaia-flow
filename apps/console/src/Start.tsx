@@ -4,7 +4,7 @@
 // without the right of an author gets no offer of a new workflow but the
 // tasks and the workflows they may start. Every draft is stored by flow-api,
 // which checks the answers, the folder and the service account again.
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
 import { OverallFigures, readOverallFigures, type Figures } from "./Figures";
@@ -18,6 +18,8 @@ import { runStateText, StateBadge } from "./runState";
 import type { CatalogEntry } from "./editor/catalog";
 import { fieldsOf, type Field as SettingField } from "./editor/form";
 import { Confirm } from "./Confirm";
+import { FolderPicker } from "./FolderPicker";
+import { readFolders, rememberFolder, toMetadata, toPath } from "./folderApi";
 import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type Template } from "./startApi";
 import { byDue, readTasks, TaskRows, type TaskList } from "./Tasks";
 
@@ -310,17 +312,23 @@ function PlacementFields({
   lang,
   value,
   onChange,
+  fetcher,
 }: {
   readonly lang: Language;
   readonly value: Placement;
   readonly onChange: (p: Placement) => void;
+  readonly fetcher: Fetch | undefined;
 }) {
+  // The folder is a choice among those flow-api offers (ADR 0210); the
+  // definition names it without the leading "/".
+  const load = useCallback(() => readFolders("create", fetcher), [fetcher]);
+  const pick = useCallback((path: string) => onChange({ ...value, folder: toMetadata(path) }), [onChange, value]);
   // A stack: the kit's fields carry no gap of their own inside a card or section.
   return (
     <div className={classes.stack}>
       <TextField id="start-title" label={text(lang, "start.titleField")} value={value.title} max={120} onChange={(title) => onChange({ ...value, title, name: slug(title) })} />
       <TextField id="start-name" label={text(lang, "start.nameField")} value={value.name} max={63} onChange={(name) => onChange({ ...value, name })} />
-      <TextField id="start-folder" label={text(lang, "start.folderField")} value={value.folder} max={255} onChange={(folder) => onChange({ ...value, folder })} />
+      <FolderPicker lang={lang} id="start-folder" value={toPath(value.folder)} onChange={pick} load={load} />
     </div>
   );
 }
@@ -489,6 +497,7 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
     const answer = await createDraft(request, csrf, key, lang, fetcher);
     setBusy(false);
     if (answer.ok) {
+      rememberFolder(toPath(place.folder));
       setCreated(answer.workflow);
     } else {
       setProblem(answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
@@ -663,7 +672,7 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
       )}
       {step === 4 && (
         <>
-          <PlacementFields lang={lang} value={place} onChange={setPlace} />
+          <PlacementFields lang={lang} value={place} onChange={setPlace} fetcher={fetcher} />
           {needsAccount && (
             <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />
           )}
@@ -775,6 +784,7 @@ export function TemplatesPage({
     const request = chosen.own === null ? { template: chosen.id, ...where, service_account: place.account } : { own_template: chosen.own, ...where };
     const answer = await createDraft(request, csrf, key, lang, fetcher);
     if (answer.ok) {
+      rememberFolder(toPath(place.folder));
       setCreated(answer.workflow);
     } else {
       setProblem(answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
@@ -856,7 +866,7 @@ export function TemplatesPage({
       )}
       {chosen !== null && (
         <Card title={text(lang, "templates.from", { name: chosen.title })} id="templates-chosen">
-          <PlacementFields lang={lang} value={place} onChange={setPlace} />
+          <PlacementFields lang={lang} value={place} onChange={setPlace} fetcher={fetcher} />
           {chosen.own === null && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
           {problem !== "" && (
             <Alert tone="error">

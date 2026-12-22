@@ -117,10 +117,13 @@ def check(body: Mapping[str, Any], offered: list[str], *, whole: bool) -> Errors
     return errors
 
 
-async def offered_folders(api: FlowApi, person: str) -> list[str]:
-    """Folders a person may choose: those of their own bindings in the environment."""
-    bindings = await api.access.person_bindings(person, api.environment.name)
-    return sorted({b.folder for b in bindings})
+async def offered_folders(api: FlowApi, call: Call) -> list[str]:
+    """Folders a person may choose: those they may create workflows in, by
+    a binding of their own or of a group, also inherited (ADR 0210). Never
+    the root, where no workflow can lie, nor the check folder."""
+    from papaia_flow_services import folders_api  # noqa: PLC0415 - imports this module
+
+    return [f["path"] for f in await folders_api.folders_of(api, call, "create")]
 
 
 async def replaced(
@@ -173,7 +176,7 @@ async def get_workflow_settings(api: FlowApi, call: Call) -> tuple[int, Any]:
 async def set_workflow_settings(api: FlowApi, call: Call) -> tuple[int, Any]:
     """Change some keys of the caller's group; the others stay."""
     person = _person(call)
-    errors = check(call.body, await offered_folders(api, person), whole=False)
+    errors = check(call.body, await offered_folders(api, call), whole=False)
     if errors:
         raise _invalid(errors)
     before, _ = await read(api.access.pool, person)
@@ -221,8 +224,8 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
         "path": "/me/workflow-settings",
         "name": "set_workflow_settings",
         "resource": "tasks",
-        "summary": "Change the caller's start page greeting or default folder (a folder of"
-        " an own binding); the personal area shows the change",
+        "summary": "Change the caller's start page greeting or default folder (a folder"
+        " the caller may create workflows in, ADR 0210); the personal area shows the change",
         "writes": True,
         "body": {
             "type": "object",

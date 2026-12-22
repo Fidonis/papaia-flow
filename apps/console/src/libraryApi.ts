@@ -27,6 +27,8 @@ export interface Item {
   readonly tags?: readonly string[];
   /** flow-api: whether the caller may submit the draft for review now (FLOW-092). */
   readonly may_submit?: boolean;
+  /** flow-api: whether the caller may move or copy it, by the own right on its folder (ADR 0210). */
+  readonly may_edit?: boolean;
   /** flow-api: why not, one code of the closed list of submitApi.REASONS. */
   readonly reason?: string | null;
 }

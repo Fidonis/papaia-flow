@@ -31,7 +31,15 @@ class MemoryStorage {
   }
 }
 
-const ACCOUNTS = { "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr"] } } };
+// The folders the person may create workflows in (ADR 0210).
+const folder = (path: string) => ({ path, title: null, parent: "/", depth: 1, may_create: true, may_manage: false, private: false });
+const FOLDERS = {
+  "GET /api/v1/folders?for=create": {
+    status: 200,
+    body: { folders: ["/office", "/personal", "/sales", "/team"].map(folder), default_folder: null, may_create_top: false },
+  },
+};
+const ACCOUNTS = { "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr"] } }, ...FOLDERS };
 const CREATED = { "POST /api/v1/start/drafts": { status: 201, body: { workflow: "urlaubsantrag", state: "draft", start: "guided" } } };
 
 describe("Overview", () => {
@@ -132,7 +140,7 @@ describe("GuidedStartPage", () => {
     expect(screen.getByRole("heading", { name: "Wie heißt der Ablauf?" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Urlaubsantrag" } });
     expect((screen.getByLabelText("Kurzname") as HTMLInputElement).value).toBe("urlaubsantrag");
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "personal" } });
+    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/personal" } });
     expect(screen.getByText(/laufen unter einem Dienstkonto/)).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
     await act(async () => {
@@ -176,11 +184,8 @@ describe("GuidedStartPage", () => {
     fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Bericht" } });
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
-    expect(screen.getByRole("alert").textContent).toContain("Geben Sie einen Ordner");
     expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "team" } });
+    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/team" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     });
@@ -227,7 +232,7 @@ describe("GuidedStartPage", () => {
     fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Rechnungen" } });
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "office" } });
+    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/office" } });
     // Starting by itself, the workflow runs under a service account.
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
     await act(async () => {
@@ -285,7 +290,7 @@ describe("TemplatesPage", () => {
     expect(items[1]!.textContent).toContain("Gesperrt Nicht verfügbar: Zu festen Zeiten ist in dieser Installation nicht vorhanden.");
     fireEvent.click(screen.getByRole("button", { name: "Urlaubsantrag übernehmen" }));
     expect((screen.getByLabelText("Titel") as HTMLInputElement).value).toBe("Urlaubsantrag");
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "personal" } });
+    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/personal" } });
     fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     expect(screen.getByRole("alert").textContent).toBe("Wählen Sie ein Dienstkonto.");
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
@@ -327,7 +332,7 @@ describe("TemplatesPage", () => {
     expect(section.getAllByRole("listitem")).toHaveLength(1);
     fireEvent.click(section.getByRole("button", { name: "Angebot übernehmen" }));
     expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "sales" } });
+    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/sales" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     });

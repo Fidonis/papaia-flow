@@ -33,6 +33,9 @@ async def store(url: str) -> AsyncIterator[AccessStore]:
             " DROP TABLE IF EXISTS public.flow_access_migrations"
         )
         await migrate_access(con)
+        # Workflows other tests left in flow_api give folders by migration
+        # (ADR 0210); these tests start from the root and the check folder.
+        await con.execute("DELETE FROM flow_access.folders WHERE created_by = 'migration'")
         await con.execute(
             "DROP SCHEMA IF EXISTS flow_gov CASCADE;"
             " DROP TABLE IF EXISTS public.flow_gov_migrations"

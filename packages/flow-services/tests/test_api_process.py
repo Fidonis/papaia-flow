@@ -17,7 +17,7 @@ from pathlib import Path
 import asyncpg
 import httpx
 import pytest
-from api_support import ApiRig, api_rig, auth, verifier
+from api_support import ApiRig, api_rig, auth, folders_on_demand, verifier
 from contract_support import manifest
 from engine_support import dsn, run  # noqa: F401 - fixture
 from tls_support import Files, Pki, aserve
@@ -107,6 +107,7 @@ async def separate(dsn: str, tmp_path: Path) -> AsyncIterator[Separate]:  # noqa
                 AccessStore(pool),
                 control,
             )
+            folders_on_demand(api, owner.env.pool)
             transport = httpx.ASGITransport(app=api.app())
             front = await stack.enter_async_context(
                 httpx.AsyncClient(transport=transport, base_url="http://flow")

@@ -12,6 +12,13 @@ file mirrors the published releases.
 
 ### Added
 
+- New workflows go into a folder chosen from a list of the existing folders
+  the person may create workflows in, with a folder chosen ahead (address,
+  default, last used); the library shows the folders as a tree with display
+  names, lets the owner of a folder create a subfolder and rename it, and
+  offers "In Ordner verschieben …" and "Kopieren …" per workflow.
+  New routes `GET /api/v1/folders` and `PUT /api/v1/access/folders/title`;
+  renaming changes only the display name, never the path (ADR 0210).
 - `docs/csv_write@1` takes `encoding`: `utf-8-sig` writes the byte order
   mark a German Excel needs for umlauts, `cp1252` and `latin-1` give the
   bytes as `content_base64`; `utf-8` without the mark stays the default.
@@ -145,6 +152,10 @@ file mirrors the published releases.
   person). On main the second person stays enforced in code
   (`emergency.py`, `second_person`), but the safeguard in the database is
   gone until the four-eyes switch (#64) comes back from the release branch.
+- Saving, applying, submitting or cloning into a folder that does not exist
+  is refused with `FLOW-API-FOLDER-UNKNOWN`; the default folder of a person
+  is chosen from the folders they may create workflows in, group bindings
+  included; the clone takes `/sales/eu` as well as `sales/eu` (ADR 0210).
 - `files/new_file@1` no longer delivers hidden files (`.name`) and the lock
   files of office programs (`~$name`, `.~lock.name#`).
 - The check of a definition refuses a `when`, `until` or `items` that is not

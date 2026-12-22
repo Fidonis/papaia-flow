@@ -1114,6 +1114,11 @@
   "cause": "A clone starts a new workflow; the name is already used by a workflow or a draft.",
   "next": "Choose another name."
  },
+ "FLOW-API-FOLDER-UNKNOWN": {
+  "text": "This folder does not exist.",
+  "cause": "A workflow always lies in a folder that was created; rights, releases and history refer to it. The folder named was not created, for example because of a typo.",
+  "next": "Choose an existing folder or ask the administration to create the folder."
+ },
  "FLOW-PUBLISHER-NOT-PROPOSED": {
   "text": "The publisher key is not waiting for a decision.",
   "cause": "Only a proposed key can be accepted; an accepted key can only be rejected.",

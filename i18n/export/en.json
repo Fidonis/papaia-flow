@@ -2521,7 +2521,7 @@
   },
   {
     "key": "console.start.problem.folder",
-    "text": "Give a folder such as “hr” or “hr/leave”.",
+    "text": "Choose a folder.",
     "kind": "text"
   },
   {
@@ -5622,6 +5622,201 @@
   {
     "key": "console.bundle.done",
     "text": "Done",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.help",
+    "text": "The folder decides who may see, start and edit the workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.loading",
+    "text": "Loading folders …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.unreachable",
+    "text": "The folders could not be loaded.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneYet",
+    "text": "There is no folder for workflows yet. Create one first in the library with “New folder …”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneAllowed",
+    "text": "You may not create workflows in any folder. Ask your administration to give you a folder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.private",
+    "text": "only you",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.shared",
+    "text": "shared",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.default",
+    "text": "default",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.more",
+    "text": "Folder “{name}”: more actions",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newBelow",
+    "text": "New subfolder …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newTop",
+    "text": "New folder …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.rename",
+    "text": "Rename …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newWorkflowHere",
+    "text": "New workflow in this folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.below",
+    "text": "The new folder lies in {path} and takes over its rights.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.title",
+    "text": "Name",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.segment",
+    "text": "Short name in the path",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.segmentHelp",
+    "text": "Path: {path}. Lower-case letters, digits and hyphens; the path stays the same later on.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.create",
+    "text": "Create folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.created",
+    "text": "The folder {path} has been created.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.problem.segment",
+    "text": "Give a short name of lower-case letters, digits and hyphens that starts with a letter, and a name of at most 80 characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.problem.title",
+    "text": "The name has at most 80 characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameTitle",
+    "text": "Rename folder “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameHelp",
+    "text": "The name changes everywhere in the interface. The path {path}, the rights, the releases and the history stay unchanged. An empty name shows the short name again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameSave",
+    "text": "Save name",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renamed",
+    "text": "The name of the folder has been changed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.action.menu",
+    "text": "Move to folder …",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.title",
+    "text": "Move “{title}” to another folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.from",
+    "text": "Current folder: {path}",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.draft",
+    "text": "The workflow is saved as a draft in the new folder. The rights of the new folder apply there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.activeStays",
+    "text": "The active version keeps running in the current folder until the moved version is released. Other rights apply in the new folder, so the moved version is reviewed like every change. A version already submitted is not released by this.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.action",
+    "text": "Move",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.done",
+    "text": "Moved to “{folder}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.doneActive",
+    "text": "Saved as a draft in “{folder}”. Submit it for review; until it is released the active version runs in the current folder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.noRight",
+    "text": "This needs your own right to edit in the folder of the workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.action.menu",
+    "text": "Copy …",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.title",
+    "text": "Copy “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.help",
+    "text": "The copy is a new workflow with a short name of its own. It starts as a draft, without history and without active triggers.",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.action",
+    "text": "Create copy",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.taken",
+    "text": "A workflow already has this short name. Choose another one.",
     "kind": "text"
   },
   {

@@ -2521,7 +2521,7 @@
   },
   {
     "key": "console.start.problem.folder",
-    "text": "Geben Sie einen Ordner wie „personal“ oder „personal/urlaub“ an.",
+    "text": "Wählen Sie einen Ordner.",
     "kind": "text"
   },
   {
@@ -5622,6 +5622,201 @@
   {
     "key": "console.bundle.done",
     "text": "Fertig",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.help",
+    "text": "Der Ordner bestimmt, wer den Ablauf sehen, starten und bearbeiten darf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.loading",
+    "text": "Ordner werden geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.unreachable",
+    "text": "Die Ordner konnten nicht geladen werden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneYet",
+    "text": "Es gibt noch keinen Ordner für Abläufe. Legen Sie in der Bibliothek mit „Neuer Ordner …“ zuerst einen an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneAllowed",
+    "text": "Sie dürfen in keinem Ordner Abläufe anlegen. Bitten Sie Ihre Verwaltung, Ihnen einen Ordner freizugeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.private",
+    "text": "nur für Sie",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.shared",
+    "text": "gemeinsam",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.default",
+    "text": "Standard",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.more",
+    "text": "Ordner „{name}“: weitere Aktionen",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newBelow",
+    "text": "Neuer Unterordner …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newTop",
+    "text": "Neuer Ordner …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.rename",
+    "text": "Umbenennen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newWorkflowHere",
+    "text": "Neuer Ablauf in diesem Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.below",
+    "text": "Der neue Ordner liegt in {path} und übernimmt dessen Rechte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.title",
+    "text": "Name",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.segment",
+    "text": "Kurzname im Pfad",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.segmentHelp",
+    "text": "Pfad: {path}. Kleinbuchstaben, Ziffern und Bindestrich; der Pfad bleibt später gleich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.create",
+    "text": "Ordner anlegen",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.created",
+    "text": "Der Ordner {path} ist angelegt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.problem.segment",
+    "text": "Geben Sie einen Kurznamen aus Kleinbuchstaben, Ziffern und Bindestrich an, der mit einem Buchstaben beginnt, und einen Namen mit höchstens 80 Zeichen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.problem.title",
+    "text": "Der Name hat höchstens 80 Zeichen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameTitle",
+    "text": "Ordner „{name}“ umbenennen",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameHelp",
+    "text": "Der Name ändert sich überall in der Oberfläche. Der Pfad {path}, die Rechte, die Freigaben und der Verlauf bleiben unverändert. Ein leerer Name zeigt wieder den Kurznamen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameSave",
+    "text": "Namen speichern",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renamed",
+    "text": "Der Name des Ordners ist geändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.action.menu",
+    "text": "In Ordner verschieben …",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.title",
+    "text": "„{title}“ in einen anderen Ordner verschieben",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.from",
+    "text": "Bisheriger Ordner: {path}",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.draft",
+    "text": "Der Ablauf wird als Entwurf im neuen Ordner gespeichert. Dort gelten die Rechte des neuen Ordners.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.activeStays",
+    "text": "Die aktive Version läuft im bisherigen Ordner weiter, bis die verschobene Version freigegeben ist. Im neuen Ordner gelten andere Rechte; deshalb wird die verschobene Version wie jede Änderung geprüft. Eine schon eingereichte Version wird dadurch nicht freigegeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.action",
+    "text": "Verschieben",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.done",
+    "text": "In „{folder}“ verschoben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.doneActive",
+    "text": "Als Entwurf in „{folder}“ gespeichert. Reichen Sie ihn zur Prüfung ein; bis zur Freigabe läuft die aktive Version im bisherigen Ordner.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.noRight",
+    "text": "Dafür brauchen Sie selbst das Recht, im Ordner des Ablaufs zu bearbeiten.",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.action.menu",
+    "text": "Kopieren …",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.title",
+    "text": "„{title}“ kopieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.help",
+    "text": "Die Kopie ist ein neuer Ablauf mit eigenem Kurznamen. Sie beginnt als Entwurf, ohne Verlauf und ohne aktive Auslöser.",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.action",
+    "text": "Kopie anlegen",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.taken",
+    "text": "Diesen Kurznamen hat schon ein Ablauf. Wählen Sie einen anderen.",
     "kind": "text"
   },
   {

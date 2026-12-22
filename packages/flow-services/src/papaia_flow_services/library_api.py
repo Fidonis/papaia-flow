@@ -166,6 +166,10 @@ async def list_library(api: FlowApi, call: Call) -> tuple[int, Any]:
         item["last_run"] = await _last_run(api, call, dep["workflow"])
         # Whether the caller may submit its draft for review (FLOW-092).
         item |= await submission_preview.row_state(api, call, str(dep["workflow"]))
+        # Whether the caller may move or copy it out of its folder: the own
+        # right on the folder, never a share of the workflow (ADR 0156, 0210).
+        own = api._wf(str(dep["folder"]))  # noqa: SLF001
+        item["may_edit"] = not check and call.guard.allows(Action.EDIT_DRAFT, own)
         if query.include_check:
             item["check"] = check
         items.append(item)
