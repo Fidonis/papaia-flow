@@ -5,6 +5,20 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Eine Person startet den Ablauf in der Konsole und gibt die Startfelder ein.",
+    "en": "A person starts the workflow in the console and fills in the start fields."
+   },
+   "example": {
+    "output": {
+     "amount": 1250,
+     "customer": "Muster GmbH"
+    },
+    "title": {
+     "de": "Eine Person startet die Prüfung für einen Kunden.",
+     "en": "A person starts the check for a customer."
+    }
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
@@ -19,6 +33,20 @@
    "config_schema": {
     "properties": {},
     "type": "object"
+   },
+   "description": {
+    "de": "Ein anderes Programm startet den Ablauf über die Schnittstelle, mit den Startfeldern.",
+    "en": "Another program starts the workflow over the interface, with the start fields."
+   },
+   "example": {
+    "output": {
+     "amount": 89.9,
+     "order_id": "B-2026-0815"
+    },
+    "title": {
+     "de": "Der Webshop startet den Ablauf für eine neue Bestellung.",
+     "en": "The web shop starts the workflow for a new order."
+    }
    },
    "group": "trigger",
    "kind": "trigger",
@@ -35,6 +63,19 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Der Ablauf steht im Chat als Funktion bereit und wird dort mit den Startfeldern aufgerufen.",
+    "en": "The workflow is offered in the chat as a function and is called there with the start fields."
+   },
+   "example": {
+    "output": {
+     "order_id": "B-2026-0815"
+    },
+    "title": {
+     "de": "Im Chat fragt jemand nach dem Stand einer Bestellung.",
+     "en": "Someone in the chat asks for the state of an order."
+    }
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
@@ -49,6 +90,21 @@
    "config_schema": {
     "properties": {},
     "type": "object"
+   },
+   "description": {
+    "de": "Eine Person füllt ein Formular aus; das Absenden startet den Ablauf.",
+    "en": "A person fills in a form; sending it starts the workflow."
+   },
+   "example": {
+    "output": {
+     "first_name": "Erika",
+     "last_name": "Muster",
+     "start_date": "2027-01-04"
+    },
+    "title": {
+     "de": "Die Personalabteilung meldet eine neue Mitarbeiterin an.",
+     "en": "The personnel department registers a new employee."
+    }
    },
    "group": "trigger",
    "kind": "trigger",
@@ -65,6 +121,22 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Der Ablauf startet, wenn ein anderer Ablauf fehlgeschlagen ist, und bekommt die Angaben zum Fehler.",
+    "en": "The workflow starts when another workflow failed and gets the details of the failure."
+   },
+   "example": {
+    "output": {
+     "error_class": "unavailable",
+     "failed_step": "book",
+     "state": "failed",
+     "workflow": "rechnung-pruefen"
+    },
+    "title": {
+     "de": "Die Rechnungsprüfung ist fehlgeschlagen; die Buchhaltung wird benachrichtigt.",
+     "en": "The invoice check failed; accounting is notified."
+    }
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
@@ -80,6 +152,10 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Eine Person ruft eine Adresse mit ihrer Anmeldung auf und startet so den Ablauf.",
+    "en": "A person calls an address with their sign-in and so starts the workflow."
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
@@ -91,6 +167,16 @@
    "type": "webhook@1"
   },
   {
+   "description": {
+    "de": "Wählt je nach Bedingung einen Weg; passt keine, gilt „Sonst“.",
+    "en": "Takes one way depending on a condition; if none fits, “Otherwise” applies."
+   },
+   "example": {
+    "title": {
+     "de": "Rechnungen ab 5.000 EUR gehen zur Freigabe, alle anderen direkt zur Buchung.",
+     "en": "Invoices from 5,000 EUR go to approval, all others straight to booking."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {},
@@ -106,6 +192,19 @@
    "type": "switch@1"
   },
   {
+   "description": {
+    "de": "Führt die Schritte darin für jedes Element einer Liste aus.",
+    "en": "Runs the steps inside it for every item of a list."
+   },
+   "example": {
+    "input": {
+     "items": "${trigger.data.attachments}"
+    },
+    "title": {
+     "de": "Für jeden Anhang einer Mail wird der Text gelesen.",
+     "en": "The text is read for every attachment of a mail."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -148,6 +247,20 @@
    "type": "for@1"
   },
   {
+   "description": {
+    "de": "Wiederholt die Schritte darin, bis eine Bedingung zutrifft, höchstens so oft wie angegeben.",
+    "en": "Repeats the steps inside it until a condition holds, at most as often as given."
+   },
+   "example": {
+    "input": {
+     "max": 10,
+     "until": "${steps.status.output.shipped}"
+    },
+    "title": {
+     "de": "Der Stand einer Bestellung wird abgefragt, bis sie versandt ist.",
+     "en": "The state of an order is asked until it has shipped."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -192,6 +305,19 @@
    "type": "repeat@1"
   },
   {
+   "description": {
+    "de": "Führt mehrere Wege gleichzeitig aus und wartet auf alle oder auf den ersten.",
+    "en": "Runs several ways at the same time and waits for all of them or for the first."
+   },
+   "example": {
+    "input": {
+     "join": "all"
+    },
+    "title": {
+     "de": "Kundenkonto und Zugang werden gleichzeitig angelegt.",
+     "en": "The customer account and the access are created at the same time."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -232,6 +358,16 @@
    "type": "parallel@1"
   },
   {
+   "description": {
+    "de": "Führt Schritte aus; scheitert einer, übernimmt der Weg „Bei Fehler“.",
+    "en": "Runs steps; if one fails, the “On error” way takes over."
+   },
+   "example": {
+    "title": {
+     "de": "Scheitert die Buchung, bekommt die Buchhaltung eine Aufgabe.",
+     "en": "If the booking fails, accounting gets a task."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {},
@@ -247,6 +383,19 @@
    "type": "try@1"
   },
   {
+   "description": {
+    "de": "Fasst Schritte zu einem Abschnitt zusammen, etwa um sie mit einem Dienstkonto auszuführen.",
+    "en": "Groups steps into a section, for example to run them with a service account."
+   },
+   "example": {
+    "input": {
+     "as": "service"
+    },
+    "title": {
+     "de": "Die Buchung läuft mit dem Dienstkonto der Buchhaltung.",
+     "en": "The booking runs with the service account of accounting."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -305,6 +454,29 @@
    "type": "block@1"
   },
   {
+   "description": {
+    "de": "Bearbeitet eine lange Liste in Stapeln, jede Zeile mit den Schritten darin.",
+    "en": "Works through a long list in batches, every row with the steps inside it."
+   },
+   "example": {
+    "input": {
+     "items": "${steps.rows.output.rows}",
+     "size": 100
+    },
+    "output": {
+     "batch_id": 1,
+     "errors": [],
+     "errors_more": false,
+     "failed": 2,
+     "processed": 248,
+     "skipped": 0,
+     "total": 250
+    },
+    "title": {
+     "de": "250 Preisänderungen werden in Stapeln zu 100 Zeilen eingetragen.",
+     "en": "250 price changes are entered in batches of 100 rows."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -464,6 +636,19 @@
    "type": "batch@1"
   },
   {
+   "description": {
+    "de": "Wartet eine Zeit lang oder bis zu einem Zeitpunkt, dann geht es weiter.",
+    "en": "Waits for a while or until a point in time, then goes on."
+   },
+   "example": {
+    "input": {
+     "duration": "2h"
+    },
+    "title": {
+     "de": "Zwei Stunden nach der Bestellung wird nachgefragt.",
+     "en": "Two hours after the order a follow-up is sent."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -504,6 +689,23 @@
    "type": "wait@1"
   },
   {
+   "description": {
+    "de": "Wartet, bis ein anderes System ein Signal zu diesem Lauf schickt.",
+    "en": "Waits until another system sends a signal for this run."
+   },
+   "example": {
+    "input": {
+     "correlation": "${trigger.data.order_id}",
+     "signal": "payment-received"
+    },
+    "output": {
+     "amount": 89.9
+    },
+    "title": {
+     "de": "Der Ablauf wartet, bis die Zahlung zur Bestellung eingegangen ist.",
+     "en": "The workflow waits until the payment for the order has come in."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -572,6 +774,10 @@
    "type": "wait_signal@1"
   },
   {
+   "description": {
+    "de": "Startet einen anderen freigegebenen Ablauf und arbeitet mit seinem Ergebnis weiter.",
+    "en": "Starts another approved workflow and goes on with its result."
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -650,6 +856,33 @@
    "type": "subflow@1"
   },
   {
+   "description": {
+    "de": "Prüft einen Wert gegen Regeln; bei Abweichung scheitert der Lauf oder eine Person entscheidet.",
+    "en": "Checks a value against rules; if it does not match, the run fails or a person decides."
+   },
+   "example": {
+    "input": {
+     "input": "${steps.extract.output.data}",
+     "on_reject": "fail",
+     "schema": {
+      "required": [
+       "number"
+      ],
+      "type": "object"
+     }
+    },
+    "output": {
+     "valid": true,
+     "value": {
+      "amount": 1250,
+      "number": "4711"
+     }
+    },
+    "title": {
+     "de": "Die gelesenen Rechnungsdaten müssen eine Rechnungsnummer haben.",
+     "en": "The invoice data read must have an invoice number."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -784,6 +1017,20 @@
    "type": "validate@1"
   },
   {
+   "description": {
+    "de": "Beendet den Lauf hier, als erfolgreich, übersprungen oder fehlgeschlagen.",
+    "en": "Ends the run here, as succeeded, skipped or failed."
+   },
+   "example": {
+    "input": {
+     "message": "Rechnung 4711 wurde abgelehnt.",
+     "outcome": "failed"
+    },
+    "title": {
+     "de": "Eine abgelehnte Rechnung beendet den Lauf mit einer Meldung.",
+     "en": "A rejected invoice ends the run with a message."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -842,6 +1089,27 @@
    "type": "end@1"
   },
   {
+   "description": {
+    "de": "Legt Werte unter Namen fest, die spätere Schritte lesen.",
+    "en": "Sets values under names that later steps read."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "values": {
+      "amount": "${trigger.data.amount}",
+      "status": "geprüft"
+     }
+    },
+    "output": {
+     "amount": 1250,
+     "status": "geprüft"
+    },
+    "title": {
+     "de": "Status und Betrag werden für die folgenden Schritte festgehalten.",
+     "en": "State and amount are kept for the following steps."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -877,6 +1145,7 @@
      "en": "Values set"
     }
    },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Werte setzen",
@@ -885,6 +1154,11 @@
    "type": "set@1"
   },
   {
+   "description": {
+    "de": "Formt einen Wert in eine andere Gestalt um, etwa für ein anderes System.",
+    "en": "Reshapes a value, for example for another system."
+   },
+   "effect": "read",
    "group": "control",
    "input_schema": {
     "properties": {
@@ -928,6 +1202,7 @@
      "en": "Result"
     }
    },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Umformen",
@@ -936,6 +1211,11 @@
    "type": "transform@1"
   },
   {
+   "description": {
+    "de": "Filtert, sortiert oder fasst Listen zusammen.",
+    "en": "Filters, sorts or sums up lists."
+   },
+   "effect": "read",
    "group": "control",
    "input_schema": {
     "properties": {
@@ -981,6 +1261,7 @@
      "en": "Result"
     }
    },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Listen bearbeiten",
@@ -989,6 +1270,10 @@
    "type": "data@1"
   },
   {
+   "description": {
+    "de": "Ein Modell bearbeitet einen Auftrag und darf dabei freigegebene Funktionen aufrufen.",
+    "en": "A model works on a task and may call approved functions for it."
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -1175,6 +1460,27 @@
    "type": "llm.tools@1"
   },
   {
+   "description": {
+    "de": "Ruft eine Funktion eines angemeldeten MCP-Servers auf.",
+    "en": "Calls a function of a registered MCP server."
+   },
+   "example": {
+    "input": {
+     "input": {
+      "name": "Muster GmbH"
+     },
+     "server": "crm",
+     "tool": "find_customer"
+    },
+    "output": {
+     "customer_id": "K-1001",
+     "name": "Muster GmbH"
+    },
+    "title": {
+     "de": "Im Kundensystem wird der Kunde zur Mail gesucht.",
+     "en": "The customer of the mail is looked up in the customer system."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1262,6 +1568,25 @@
    "type": "mcp@1"
   },
   {
+   "description": {
+    "de": "Ein Modell bearbeitet einen Auftrag, etwa zusammenfassen, einordnen oder Angaben herauslesen.",
+    "en": "A model works on a task, for example summing up, sorting or picking out details."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "model": "standard",
+     "prompt": "Fasse die Mail in zwei Sätzen zusammen: ${trigger.data.text}"
+    },
+    "output": {
+     "model": "standard",
+     "text": "Die Muster GmbH fragt nach dem Liefertermin. Sie bittet um Antwort bis Freitag."
+    },
+    "title": {
+     "de": "Das Modell fasst eine Kundenmail in zwei Sätzen zusammen.",
+     "en": "The model sums up a customer mail in two sentences."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1410,6 +1735,7 @@
     },
     "type": "object"
    },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Modell befragen",
@@ -1418,6 +1744,34 @@
    "type": "llm@1"
   },
   {
+   "description": {
+    "de": "Personen entscheiden in ihrer Aufgabenliste; der Ablauf wartet auf die Entscheidung.",
+    "en": "Persons decide in their task list; the workflow waits for the decision."
+   },
+   "example": {
+    "input": {
+     "assignees": {
+      "groups": [
+       "kostenstelle-1200"
+      ]
+     },
+     "due": "3bd",
+     "outcomes": [
+      "approve",
+      "reject"
+     ]
+    },
+    "output": {
+     "decided_by": [
+      "e.muster"
+     ],
+     "decision": "approve"
+    },
+    "title": {
+     "de": "Die Kostenstelle gibt eine Rechnung innerhalb von drei Arbeitstagen frei.",
+     "en": "The cost centre approves an invoice within three working days."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1577,6 +1931,26 @@
    "type": "approval@1"
   },
   {
+   "description": {
+    "de": "Schickt Personen, Gruppen oder Rollen eine Nachricht; der Ablauf wartet nicht.",
+    "en": "Sends persons, groups or roles a message; the workflow does not wait."
+   },
+   "effect": "send",
+   "example": {
+    "input": {
+     "subject": "Neue Rechnung",
+     "text": "Rechnung ${trigger.data.number} ist eingegangen.",
+     "to": {
+      "groups": [
+       "buchhaltung"
+      ]
+     }
+    },
+    "title": {
+     "de": "Die Buchhaltung erfährt, dass eine Rechnung eingegangen ist.",
+     "en": "Accounting learns that an invoice has come in."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1688,6 +2062,7 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Benachrichtigen",
@@ -1696,6 +2071,30 @@
    "type": "notify@1"
   },
   {
+   "description": {
+    "de": "Legt einen Text oder Daten als Datei des Laufs ab, für spätere Schritte.",
+    "en": "Stores a text or data as a file of the run, for later steps."
+   },
+   "effect": "write",
+   "example": {
+    "input": {
+     "content": "Nummer;Betrag\n4711;1250,00",
+     "media_type": "text/plain",
+     "name": "rechnungen.csv"
+    },
+    "output": {
+     "expires_at": "2026-12-29T08:00:00Z",
+     "media_type": "text/plain",
+     "name": "rechnungen.csv",
+     "ref": "art-7f3c",
+     "sha256": "9f86d081884c7d65",
+     "size": 28
+    },
+    "title": {
+     "de": "Eine Liste der Rechnungen wird als Datei abgelegt.",
+     "en": "A list of the invoices is stored as a file."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1849,6 +2248,7 @@
      "en": "File"
     }
    },
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Zwischenergebnis ablegen",
@@ -1857,6 +2257,11 @@
    "type": "artifact.put@1"
   },
   {
+   "description": {
+    "de": "Liest eine Datei, die ein früherer Schritt abgelegt hat.",
+    "en": "Reads a file an earlier step stored."
+   },
+   "effect": "read",
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1961,6 +2366,7 @@
      "en": "File"
     }
    },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Zwischenergebnis lesen",
@@ -1969,6 +2375,24 @@
    "type": "artifact.get@1"
   },
   {
+   "description": {
+    "de": "Liest einen Wert, den dieser Ablauf oder der Ordner gespeichert hat.",
+    "en": "Reads a value this workflow or the folder has kept."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "key": "last_invoice",
+     "scope": "workflow"
+    },
+    "output": {
+     "value": "4711"
+    },
+    "title": {
+     "de": "Die zuletzt bearbeitete Rechnungsnummer wird gelesen.",
+     "en": "The invoice number handled last is read."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -2057,6 +2481,7 @@
     ],
     "type": "object"
    },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Zustand lesen",
@@ -2065,6 +2490,25 @@
    "type": "state.get@1"
   },
   {
+   "description": {
+    "de": "Speichert einen Wert unter einem Namen, damit spätere Läufe ihn lesen.",
+    "en": "Keeps a value under a name so later runs read it."
+   },
+   "effect": "write",
+   "example": {
+    "input": {
+     "key": "last_invoice",
+     "scope": "workflow",
+     "value": "${trigger.data.number}"
+    },
+    "output": {
+     "value": "4712"
+    },
+    "title": {
+     "de": "Die bearbeitete Rechnungsnummer wird für den nächsten Lauf gespeichert.",
+     "en": "The invoice number handled is kept for the next run."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -2155,6 +2599,7 @@
     ],
     "type": "object"
    },
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Zustand schreiben",
@@ -2163,6 +2608,11 @@
    "type": "state.set@1"
   },
   {
+   "description": {
+    "de": "Meldet ein Ereignis, auf das andere Abläufe warten können.",
+    "en": "Reports an event that other workflows can wait for."
+   },
+   "effect": "send",
    "group": "action",
    "input_schema": {
     "properties": {
@@ -2211,6 +2661,7 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Ereignis melden",
@@ -2219,6 +2670,24 @@
    "type": "emit@1"
   },
   {
+   "description": {
+    "de": "Antwortet dem System, das den Ablauf gestartet hat, noch während er läuft.",
+    "en": "Answers the system that started the workflow while it is still running."
+   },
+   "effect": "send",
+   "example": {
+    "input": {
+     "body": {
+      "received": true
+     },
+     "media_type": "application/json",
+     "status": 200
+    },
+    "title": {
+     "de": "Der Webshop bekommt sofort eine Bestätigung der Bestellung.",
+     "en": "The web shop gets a confirmation of the order at once."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -2287,6 +2756,7 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Dem Absender antworten",
@@ -2417,7 +2887,30 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Macht aus Zeilen eine CSV-Datei, etwa für eine Tabellenkalkulation.",
+    "en": "Turns rows into a CSV file, for example for a spreadsheet."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "delimiter": ";",
+     "rows": [
+      {
+       "betrag": 1250,
+       "nummer": "4711"
+      }
+     ]
+    },
+    "output": {
+     "row_count": 1,
+     "text": "nummer;betrag\r\n4711;1250\r\n"
+    },
+    "title": {
+     "de": "Die gebuchten Rechnungen werden als CSV ausgegeben.",
+     "en": "The booked invoices are put out as CSV."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -2614,7 +3107,32 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Liest den Text einer PDF-Datei, Seite für Seite.",
+    "en": "Reads the text of a PDF file, page by page."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "artifact": {
+      "ref": "art-4711"
+     },
+     "max_pages": 10
+    },
+    "output": {
+     "page_count": 3,
+     "pages": [
+      "Rechnung Nr. 4711 …",
+      "Positionen …",
+      "Summe 1.250,00 EUR"
+     ],
+     "truncated": false
+    },
+    "title": {
+     "de": "Aus einer PDF-Rechnung mit drei Seiten wird der Text je Seite.",
+     "en": "A PDF invoice with three pages becomes the text of each page."
+    }
+   },
    "identity": null,
    "input_schema": {
     "anyOf": [
@@ -2726,7 +3244,26 @@
    },
    "data_class_hint": "internal",
    "delivery": "pull",
+   "description": {
+    "de": "Startet den Ablauf, wenn in einem freigegebenen Verzeichnis eine neue Datei liegt.",
+    "en": "Starts the workflow when a new file lies in a shared directory."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "directory": "eingang",
+     "pattern": "*.pdf"
+    },
+    "output": {
+     "mtime_ns": 1798012800000000000,
+     "path": "eingang/scan-0815.pdf",
+     "size": 48213
+    },
+    "title": {
+     "de": "Eine gescannte Rechnung landet im Eingangsordner.",
+     "en": "A scanned invoice lands in the incoming folder."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
@@ -2758,7 +3295,25 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Schreibt einen Text oder Inhalt als Datei ins freigegebene Verzeichnis.",
+    "en": "Writes a text or content as a file into the shared directory."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "path": "berichte/2027-01-04.txt",
+     "text": "3 Rechnungen gebucht."
+    },
+    "output": {
+     "path": "berichte/2027-01-04.txt",
+     "size": 21
+    },
+    "title": {
+     "de": "Der Tagesbericht wird als Textdatei abgelegt.",
+     "en": "The daily report is stored as a text file."
+    }
+   },
    "identity": null,
    "input_schema": {
     "anyOf": [
@@ -2827,7 +3382,26 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Verschiebt eine Datei im freigegebenen Verzeichnis.",
+    "en": "Moves a file in the shared directory."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "from": "${trigger.data.path}",
+     "to": "archiv/scan-0815.pdf"
+    },
+    "output": {
+     "from": "eingang/scan-0815.pdf",
+     "path": "archiv/scan-0815.pdf",
+     "size": 48213
+    },
+    "title": {
+     "de": "Die bearbeitete Rechnung kommt ins Archiv.",
+     "en": "The handled invoice goes into the archive."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -3318,7 +3892,36 @@
    },
    "data_class_hint": "personal",
    "delivery": "pull",
+   "description": {
+    "de": "Startet den Ablauf, wenn im Postfach eine Mail eingeht, auf Wunsch nur mit Anhang oder von bestimmten Absendern.",
+    "en": "Starts the workflow when a mail comes into the mailbox, if wanted only with an attachment or from given senders."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "folder": "INBOX",
+     "with_attachment": true
+    },
+    "output": {
+     "attachments": [
+      {
+       "content_type": "application/pdf",
+       "index": 0,
+       "name": "rechnung-4711.pdf"
+      }
+     ],
+     "from": "rechnung@lieferant.example",
+     "from_name": "Lieferant GmbH",
+     "message_id": "<4711@lieferant.example>",
+     "ref": "INBOX/4711",
+     "subject": "Rechnung 4711",
+     "text": "Anbei unsere Rechnung 4711."
+    },
+    "title": {
+     "de": "Eine Rechnung kommt als Mail mit PDF-Anhang.",
+     "en": "An invoice comes as a mail with a PDF attachment."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
@@ -3384,7 +3987,30 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Schickt eine Mail, auf Wunsch mit Anhängen.",
+    "en": "Sends a mail, with attachments if wanted."
+   },
    "effect": "send",
+   "example": {
+    "input": {
+     "subject": "Ihre Rechnung 4711 ist eingegangen",
+     "text": "Vielen Dank, wir bearbeiten die Rechnung.",
+     "to": [
+      "rechnung@lieferant.example"
+     ]
+    },
+    "output": {
+     "accepted": [
+      "rechnung@lieferant.example"
+     ],
+     "message_id": "<a1b2@muster.example>"
+    },
+    "title": {
+     "de": "Der Lieferant bekommt eine Eingangsbestätigung.",
+     "en": "The supplier gets a receipt."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -3498,7 +4124,25 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Verschiebt eine Mail in einen anderen Ordner des Postfachs.",
+    "en": "Moves a mail into another folder of the mailbox."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "folder": "Erledigt",
+     "message": "${trigger.data.ref}"
+    },
+    "output": {
+     "folder": "Erledigt",
+     "moved": true
+    },
+    "title": {
+     "de": "Die bearbeitete Rechnungsmail kommt in den Ordner „Erledigt“.",
+     "en": "The handled invoice mail goes into the folder “Done”."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -3555,7 +4199,31 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Ruft einen Anhang einer Mail als Datei ab, für spätere Schritte.",
+    "en": "Fetches an attachment of a mail as a file, for later steps."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "index": 0,
+     "message": "${trigger.data.ref}"
+    },
+    "output": {
+     "artifact": {
+      "media_type": "application/pdf",
+      "ref": "art-4711",
+      "sha256": "5e884898da280471",
+      "size": 48213
+     },
+     "content_type": "application/pdf",
+     "name": "rechnung-4711.pdf"
+    },
+    "title": {
+     "de": "Der erste Anhang der Rechnungsmail wird abgerufen.",
+     "en": "The first attachment of the invoice mail is fetched."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -4519,7 +5187,25 @@
    },
    "data_class_hint": "public",
    "delivery": "stream",
+   "description": {
+    "de": "Startet den Ablauf zu festen Zeiten, etwa jeden Werktag um 8 Uhr.",
+    "en": "Starts the workflow at fixed times, for example every working day at 8."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "cron": "0 8 * * 1-5",
+     "timezone": "Europe/Berlin"
+    },
+    "output": {
+     "local": "2027-01-04T08:00:00+01:00",
+     "scheduled": "2027-01-04T07:00:00Z"
+    },
+    "title": {
+     "de": "Jeden Werktag um 8 Uhr wird der Tagesbericht erstellt.",
+     "en": "Every working day at 8 the daily report is made."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
@@ -4547,7 +5233,30 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Ruft eine Operation eines SOAP-Dienstes auf, etwa eines älteren Fachsystems.",
+    "en": "Calls an operation of a SOAP service, for example of an older business system."
+   },
    "effect": "send",
+   "example": {
+    "input": {
+     "namespace": "urn:muster:orders",
+     "operation": "GetOrderStatus",
+     "params": {
+      "orderId": "B-2026-0815"
+     }
+    },
+    "output": {
+     "operation": "GetOrderStatus",
+     "result": {
+      "status": "shipped"
+     }
+    },
+    "title": {
+     "de": "Im Altsystem wird der Stand eines Auftrags abgefragt.",
+     "en": "The state of an order is asked in the legacy system."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -4669,7 +5378,33 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Liest Zeilen aus einer Datenbank mit einer SQL-Abfrage.",
+    "en": "Reads rows from a database with an SQL query."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "params": {
+      "lieferant": "${trigger.data.from}"
+     },
+     "statement": "SELECT nummer, betrag FROM bestellungen WHERE lieferant = :lieferant"
+    },
+    "output": {
+     "row_count": 1,
+     "rows": [
+      {
+       "betrag": 1250,
+       "nummer": "B-17"
+      }
+     ],
+     "truncated": false
+    },
+    "title": {
+     "de": "Die offenen Bestellungen eines Lieferanten werden gelesen.",
+     "en": "The open orders of a supplier are read."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -4753,7 +5488,27 @@
   },
   {
    "data_class_max": null,
+   "description": {
+    "de": "Ändert Daten in einer Datenbank mit einer SQL-Anweisung.",
+    "en": "Changes data in a database with an SQL statement."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "params": {
+      "betrag": 1250,
+      "nummer": "4711"
+     },
+     "statement": "INSERT INTO rechnungen (nummer, betrag) VALUES (:nummer, :betrag)"
+    },
+    "output": {
+     "row_count": 1
+    },
+    "title": {
+     "de": "Die Rechnung wird in der Buchhaltungstabelle eingetragen.",
+     "en": "The invoice is entered into the accounting table."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -4928,7 +5683,28 @@
    },
    "data_class_hint": "internal",
    "delivery": "stream",
+   "description": {
+    "de": "Startet den Ablauf, wenn ein anderes System Daten an eine eigene Adresse schickt.",
+    "en": "Starts the workflow when another system sends data to an address of its own."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "path": "shop-orders",
+     "profile": "hmac"
+    },
+    "output": {
+     "body": {
+      "order_id": "B-2026-0815",
+      "type": "order.created"
+     },
+     "content_type": "application/json"
+    },
+    "title": {
+     "de": "Der Webshop meldet eine neue Bestellung.",
+     "en": "The web shop reports a new order."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
