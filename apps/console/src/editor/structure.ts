@@ -188,13 +188,17 @@ export function insertPoints(definition: Definition): InsertPoint[] {
   const lead = triggers.length > 0 ? String(triggers[0]?.id ?? "") : null;
   const visit = (items: unknown[], list: string, owner: string | null, branch: number): void => {
     out.push({ list, index: 0, after: owner === null ? lead : null, owner, branch });
+    // Nothing is inserted after a step that ends the run: it would never run.
+    const end = endIndex(items);
     items.forEach((item, index) => {
       if (!isRecord(item)) {
         return;
       }
       const id = String(item.id ?? "");
       nestedLists(item, `${list}/${index}`).forEach(([nested, pointer], n) => visit(nested, pointer, id, n + 1));
-      out.push({ list, index: index + 1, after: id, owner, branch });
+      if (end < 0 || index < end) {
+        out.push({ list, index: index + 1, after: id, owner, branch });
+      }
     });
   };
   const main = specOf(definition).steps;
@@ -424,4 +428,623 @@ export function noteOf(definition: Definition, id: string): string {
   const notes = isRecord(ui) ? ui.notes : undefined;
   const note = isRecord(notes) ? notes[id] : undefined;
   return typeof note === "string" ? note : "";
+}
+
+// -- ends, branches that rejoin, error paths ---------------------------------------
+
+/** The outcomes of an end (end@1). */
+export type Outcome = "succeeded" | "skipped" | "failed";
+export const OUTCOMES: readonly Outcome[] = ["succeeded", "skipped", "failed"];
+
+function typeName(step: Readonly<Record<string, unknown>>): string {
+  return typeof step.type === "string" ? (step.type.split("@")[0] ?? "") : "";
+}
+
+function itemsOf(value: unknown): unknown[] | null {
+  return Array.isArray(value) ? value : null;
+}
+
+/** Whether the step runs only when its condition (`when`) holds. */
+export function conditional(step: Readonly<Record<string, unknown>>): boolean {
+  return typeof step.when === "string" && step.when.trim() !== "";
+}
+
+/**
+ * Whether no path through the step goes on after it: an end, or a branch,
+ * error path or section all of whose ways end. A step with a condition is
+ * skipped when it does not hold, so it never ends the run for sure. A loop
+ * may run no time, so it never ends the run by itself. Parallel lanes run
+ * one after the other (ADR 0030): with `join: all` an end in any lane ends
+ * the run; with `join: any` the next lane runs only after a failure, so only
+ * an end in every lane does for sure.
+ */
+export function endsRun(step: Readonly<Record<string, unknown>>): boolean {
+  if (conditional(step)) {
+    return false;
+  }
+  switch (typeName(step)) {
+    case "end":
+      return true;
+    case "switch": {
+      const cases = Array.isArray(step.cases) ? step.cases.filter(isRecord) : [];
+      const other = itemsOf(step.default);
+      return cases.length > 0 && other !== null && listEnds(other) && cases.every((c) => listEnds(itemsOf(c.steps) ?? []));
+    }
+    case "try": {
+      const tried = itemsOf(step.steps) ?? [];
+      const caught = itemsOf(step.catch);
+      const last = itemsOf(step.finally);
+      return (last !== null && listEnds(last)) || (listEnds(tried) && (caught === null || listEnds(caught)));
+    }
+    case "block":
+      return listEnds(itemsOf(step.steps) ?? []);
+    case "parallel": {
+      const lanes = (Array.isArray(step.branches) ? step.branches.filter(isRecord) : []).map((b) => itemsOf(b.steps) ?? []);
+      return step.join === "any" ? lanes.length > 0 && lanes.every(listEnds) : lanes.some(listEnds);
+    }
+    default:
+      return false;
+  }
+}
+
+/** The index of the first step of the list after which the run never goes on, or -1. */
+export function endIndex(items: readonly unknown[]): number {
+  return items.findIndex((item) => isRecord(item) && endsRun(item));
+}
+
+export function listEnds(items: readonly unknown[]): boolean {
+  return endIndex(items) >= 0;
+}
+
+/** Ids of the steps no run reaches, because a step before them ends the run. */
+export function unreachableSteps(definition: Definition): Set<string> {
+  const out = new Set<string>();
+  for (const { items } of stepLists(definition)) {
+    const end = endIndex(items);
+    if (end < 0) {
+      continue;
+    }
+    for (const item of items.slice(end + 1)) {
+      if (isRecord(item)) {
+        for (const id of order({ spec: { steps: [item] } })) {
+          out.add(id);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** The value at a JSON Pointer of the definition, or undefined. */
+function at(definition: Definition, pointer: string): unknown {
+  let node: unknown = definition;
+  for (const part of pointer.split("/").slice(1)) {
+    if (Array.isArray(node)) {
+      node = node[Number(part)];
+    } else if (isRecord(node)) {
+      node = node[part];
+    } else {
+      return undefined;
+    }
+  }
+  return node;
+}
+
+/** Whether the list lies inside a batch, where an end is not allowed (FLOW-BATCH-END). */
+export function insideBatch(definition: Definition, list: string): boolean {
+  const parts = list.split("/");
+  for (let n = 3; n < parts.length; n += 1) {
+    const step = at(definition, parts.slice(0, n + 1).join("/"));
+    if (/^\d+$/.test(parts[n] ?? "") && isRecord(step) && typeName(step) === "batch" && n + 1 < parts.length) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A lane of an if/else branch: a switch with exactly one case, and "Sonst" or none. */
+export interface IfElseLane {
+  /** The list of the lane itself. */
+  readonly list: string;
+  /** Id of the branch step. */
+  readonly owner: string;
+  /** The list the branch stands in, and its index there. */
+  readonly parent: string;
+  readonly index: number;
+  /** "case" for the lane of the condition ("Wenn"), "default" for "Sonst". */
+  readonly lane: "case" | "default";
+}
+
+const LANE = /^(.*)\/(\d+)\/(cases\/0\/steps|default)$/;
+
+/** Whether the step is an if/else branch: a switch with one case. */
+export function isIfElse(step: Readonly<Record<string, unknown>>): boolean {
+  return typeName(step) === "switch" && Array.isArray(step.cases) && step.cases.length === 1;
+}
+
+/** The if/else lane at this list, or null for any other list. */
+export function ifElseLane(definition: Definition, list: string): IfElseLane | null {
+  const match = LANE.exec(list);
+  if (match === null) {
+    return null;
+  }
+  const parent = match[1] ?? "";
+  const index = Number(match[2]);
+  const step = at(definition, `${parent}/${index}`);
+  if (!isRecord(step) || !isIfElse(step) || !Array.isArray(at(definition, list))) {
+    return null;
+  }
+  return { list, owner: String(step.id ?? ""), parent, index, lane: match[3] === "default" ? "default" : "case" };
+}
+
+// -- reads of steps --------------------------------------------------------------
+
+// A read of another step's output in an expression: `steps.<id>` or `steps['<id>']`.
+const EXPRESSION = /\$\{[^}]*\}/g;
+const STEP_READ = /\bsteps(?:\.([a-z][a-z0-9_-]{0,62})|\[\s*['"]([a-z][a-z0-9_-]{0,62})['"]\s*\])/g;
+// The keys of a step that hold other steps; their expressions are those steps' own.
+const NESTED_KEYS = new Set(["steps", "default", "catch", "finally", "compensate", "branches"]);
+
+function textsOf(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(textsOf);
+  }
+  return isRecord(value) ? Object.values(value).flatMap(textsOf) : [];
+}
+
+/** The steps a step reads in its own fields, its condition and its cases' conditions. */
+export function stepReads(step: Readonly<Record<string, unknown>>): Set<string> {
+  const texts: string[] = [];
+  for (const [key, value] of Object.entries(step)) {
+    if (key === "cases") {
+      for (const c of Array.isArray(value) ? value.filter(isRecord) : []) {
+        texts.push(...textsOf(c.when));
+      }
+    } else if (!NESTED_KEYS.has(key)) {
+      texts.push(...textsOf(value));
+    }
+  }
+  const out = new Set<string>();
+  for (const part of texts) {
+    for (const expression of part.match(EXPRESSION) ?? []) {
+      for (const read of expression.matchAll(STEP_READ)) {
+        out.add(read[1] ?? read[2] ?? "");
+      }
+    }
+  }
+  out.delete("");
+  return out;
+}
+
+/** Every step of the items with the steps inside them, in document order. */
+function stepsIn(items: readonly unknown[]): Readonly<Record<string, unknown>>[] {
+  const out: Readonly<Record<string, unknown>>[] = [];
+  const visit = (list: readonly unknown[]): void => {
+    for (const item of list) {
+      if (isRecord(item)) {
+        out.push(item);
+        nestedLists(item, "").forEach(([nested]) => visit(nested));
+      }
+    }
+  };
+  visit(items);
+  return out;
+}
+
+/** A read that a change would break: `reader` reads `read`, which does not run in the lane `missing`. */
+export interface BrokenRead {
+  readonly reader: string;
+  readonly read: string;
+  readonly missing: string;
+}
+
+/** Why a lane cannot rejoin later: it ends itself, the other way ends, or a read would break. */
+export type RejoinBlock = "ends" | "otherEnds" | "nothingAfter" | "reads" | null;
+
+/**
+ * The insert points further down the branch's own list where an if/else lane
+ * may rejoin, with the reason when there are none. Rejoining at a point means
+ * the steps between the branch and the point run only on the other way; so
+ * neither way may end the run (the steps would never run).
+ */
+export function rejoinTargets(definition: Definition, list: string): { points: InsertPoint[]; blocked: RejoinBlock; reads: BrokenRead | null } {
+  const lane = ifElseLane(definition, list);
+  if (lane === null) {
+    return { points: [], blocked: null, reads: null };
+  }
+  const own = itemsOf(at(definition, list)) ?? [];
+  if (listEnds(own)) {
+    return { points: [], blocked: "ends", reads: null };
+  }
+  const step = at(definition, `${lane.parent}/${lane.index}`) as Record<string, unknown>;
+  const cases = step.cases as unknown[];
+  const first = cases[0];
+  const other = lane.lane === "case" ? itemsOf(step.default) : itemsOf(isRecord(first) ? first.steps : undefined);
+  if (other !== null && listEnds(other)) {
+    return { points: [], blocked: "otherEnds", reads: null };
+  }
+  const parentItems = itemsOf(at(definition, lane.parent)) ?? [];
+  const end = endIndex(parentItems);
+  const last = end >= 0 ? end : parentItems.length;
+  const candidates = insertPoints(definition).filter((p) => p.list === lane.parent && p.index >= lane.index + 2 && p.index <= last);
+  if (candidates.length === 0) {
+    return { points: [], blocked: "nothingAfter", reads: null };
+  }
+  const otherList = lane.lane === "case" ? `${lane.parent}/${lane.index}/default` : `${lane.parent}/${lane.index}/cases/0/steps`;
+  const points: InsertPoint[] = [];
+  let reads: BrokenRead | null = null;
+  for (const point of candidates) {
+    const broken = brokenByRejoin(definition, lane.parent, parentItems, lane.index, point.index, own, list, otherList);
+    if (broken === null) {
+      points.push(point);
+    } else {
+      reads ??= broken;
+    }
+  }
+  return { points, blocked: points.length === 0 ? "reads" : null, reads };
+}
+
+/**
+ * The steps that run after a list's container, up to the main line: those
+ * after the container in its own list, then after that list's container, and
+ * so on (a branch inside a block or a loop is followed by the steps after it).
+ */
+function after(definition: Definition, list: string): unknown[] {
+  const out: unknown[] = [];
+  let here = list;
+  while (here !== MAIN) {
+    const owner = /^(.*)\/(\d+)\/(?:steps|cases\/\d+\/steps|default|catch|finally|branches\/\d+\/steps|compensate)$/.exec(here);
+    if (owner === null) {
+      break;
+    }
+    const [, outer = MAIN, position = "0"] = owner;
+    out.push(...(itemsOf(at(definition, outer)) ?? []).slice(Number(position) + 1));
+    here = outer;
+  }
+  return out;
+}
+
+/**
+ * The first read a rejoin at `index` would break. The skipped steps then run
+ * only on the other way: a skipped step that reads a step of the lane that
+ * rejoins later would read a step that did not run (and, moved into the case,
+ * one that comes after it in the document: FLOW-EXPR-FORWARD-REFERENCE); a
+ * step from the rejoin on that reads a skipped step would read one that did
+ * not run when the lane was taken.
+ */
+function brokenByRejoin(
+  definition: Definition,
+  parentList: string,
+  parent: readonly unknown[],
+  branch: number,
+  index: number,
+  own: readonly unknown[],
+  list: string,
+  otherList: string,
+): BrokenRead | null {
+  const moved = stepsIn(parent.slice(branch + 1, index));
+  const inLane = new Set(stepsIn(own).map((s) => String(s.id ?? "")));
+  for (const step of moved) {
+    const read = [...stepReads(step)].find((id) => inLane.has(id));
+    if (read !== undefined) {
+      return { reader: String(step.id ?? ""), read, missing: otherList };
+    }
+  }
+  const movedIds = new Set(moved.map((s) => String(s.id ?? "")));
+  for (const step of stepsIn([...parent.slice(index), ...after(definition, parentList)])) {
+    const read = [...stepReads(step)].find((id) => movedIds.has(id));
+    if (read !== undefined) {
+      return { reader: String(step.id ?? ""), read, missing: list };
+    }
+  }
+  return null;
+}
+
+/**
+ * Lets an if/else lane rejoin its list at the insert point `index`: the steps
+ * between the branch and that point move to the end of the other way ("Sonst"
+ * is created when it is missing), ids and notes unchanged.
+ */
+export function rejoinLater(definition: Definition, list: string, index: number): Definition {
+  const lane = ifElseLane(definition, list);
+  if (lane === null || !rejoinTargets(definition, list).points.some((p) => p.index === index)) {
+    throw new EditError(`the lane ${list} cannot rejoin at ${index}`);
+  }
+  const next = copy(definition);
+  const parent = listAt(next, lane.parent);
+  const moved = parent.splice(lane.index + 1, index - lane.index - 1);
+  const step = parent[lane.index] as Mutable;
+  if (lane.lane === "case") {
+    if (!Array.isArray(step.default)) {
+      step.default = [];
+    }
+    (step.default as unknown[]).push(...moved);
+  } else {
+    const first = (step.cases as Mutable[])[0] as Mutable;
+    (first.steps as unknown[]).push(...moved);
+  }
+  return next;
+}
+
+/** Ends a lane: an end with this outcome at its end, from the catalog's end block. */
+export function endLane(definition: Definition, list: string, outcome: Outcome, block: BlockChoice): Definition {
+  if (insideBatch(definition, list)) {
+    throw new EditError("a batch has no end");
+  }
+  const items = itemsOf(at(definition, list));
+  if (items === null || listEnds(items)) {
+    throw new EditError(`the lane ${list} ends already`);
+  }
+  const end = { ...stepFromBlock(definition, block), outcome };
+  return insertStep(definition, list, items.length, end);
+}
+
+/**
+ * Puts a step into an error path ("Bei Fehler absichern"): the given try step
+ * takes the step's place and holds it in its steps; its catch stays as given.
+ */
+export function wrapInTry(definition: Definition, id: string, guard: Readonly<Record<string, unknown>>): Definition {
+  const found = findStep(definition, id);
+  if (found === null) {
+    throw new EditError(`no step ${id}`);
+  }
+  if (typeName(guard) !== "try") {
+    throw new EditError("a step is guarded by a try step");
+  }
+  checkNew(definition, guard);
+  const next = copy(definition);
+  const items = listAt(next, found.list);
+  const [step] = items.splice(found.index, 1);
+  items.splice(found.index, 0, { ...structuredClone(guard), steps: [step] });
+  return next;
+}
+
+/**
+ * Takes the steps out of an error path again ("Absicherung aufheben"): they
+ * take the try step's place; its error path and final steps go with their notes.
+ */
+export function unwrap(definition: Definition, id: string): Definition {
+  const found = findStep(definition, id);
+  if (found === null || typeName(found.step) !== "try") {
+    throw new EditError(`no try step ${id}`);
+  }
+  const next = copy(definition);
+  const items = listAt(next, found.list);
+  const [guard] = items.splice(found.index, 1) as Mutable[];
+  const kept = itemsOf(guard?.steps) ?? [];
+  items.splice(found.index, 0, ...kept);
+  const gone = [id, ...order({ spec: { steps: [...(itemsOf(guard?.catch) ?? []), ...(itemsOf(guard?.finally) ?? [])] } })];
+  dropNotes(next, gone);
+  return next;
+}
+
+/** Steps in the error path and the final steps of a try step, which `unwrap` removes. */
+export function guardSteps(step: Readonly<Record<string, unknown>>): number {
+  return order({ spec: { steps: [...(itemsOf(step.catch) ?? []), ...(itemsOf(step.finally) ?? [])] } }).length;
+}
+
+// -- an empty "Sonst" ----------------------------------------------------------------
+
+// The editor keeps an empty "Sonst" of an if/else: there the person adds steps,
+// and on the canvas it reads "Sonst: weiter". The definition does not hold it,
+// because a step list has at least one step; an if/else without "Sonst" goes on
+// after the branch when its condition does not apply, which is the same thing.
+
+function eachSwitch(node: unknown, act: (step: Mutable) => void): void {
+  if (Array.isArray(node)) {
+    node.forEach((item) => eachSwitch(item, act));
+    return;
+  }
+  if (!isRecord(node)) {
+    return;
+  }
+  if (typeName(node) === "switch") {
+    act(node);
+  }
+  for (const [items] of nestedLists(node, "")) {
+    eachSwitch(items, act);
+  }
+}
+
+/** The definition as the editor shows it: every if/else has its "Sonst", empty or not. */
+export function withElse(definition: Definition): Definition {
+  const next = copy(definition);
+  let changed = false;
+  eachSwitch(specOf(next).steps, (step) => {
+    if (isIfElse(step) && !("default" in step)) {
+      step.default = [];
+      changed = true;
+    }
+  });
+  return changed ? next : definition;
+}
+
+/** The definition as it is stored: an empty "Sonst" is left out. */
+export function forStorage(definition: Definition): Definition {
+  const next = copy(definition);
+  let changed = false;
+  eachSwitch(specOf(next).steps, (step) => {
+    if (Array.isArray(step.default) && step.default.length === 0) {
+      delete step.default;
+      changed = true;
+    }
+  });
+  return changed ? next : definition;
+}
+
+// -- reads of later steps ------------------------------------------------------------
+
+/** A read of a step that has not run there: by a step, or at a place outside the steps. */
+export interface ForwardRead {
+  readonly reader: string;
+  readonly read: string;
+  /** Outside the steps: "trigger:<id>", "concurrency", "on_failure" or "spec". */
+  readonly place?: string;
+}
+
+/**
+ * The reads of steps that have not run where they are read, as flow-api's
+ * check names them (FLOW-EXPR-FORWARD-REFERENCE; validator, walk.py): a step
+ * reads an earlier step in document order that is not one of its own
+ * ancestors, or a step inside it, and a compensation step also the step it
+ * compensates and the steps before that. Reads of unknown steps are left to
+ * the check of missing values.
+ */
+export function forwardReads(definition: Definition): ForwardRead[] {
+  interface Ref {
+    readonly id: string;
+    readonly step: Readonly<Record<string, unknown>>;
+    readonly order: number;
+    readonly ancestors: readonly string[];
+    readonly compensationOf: string | null;
+  }
+  const refs: Ref[] = [];
+  const visit = (items: unknown[], pointer: string, ancestors: readonly string[], compensationOf: string | null): void => {
+    items.forEach((item, index) => {
+      if (!isRecord(item)) {
+        return;
+      }
+      const id = String(item.id ?? "");
+      refs.push({ id, step: item, order: refs.length, ancestors, compensationOf });
+      for (const [nested, at] of nestedLists(item, `${pointer}/${index}`)) {
+        visit(nested, at, [...ancestors, id], at.endsWith("/compensate") ? id : compensationOf);
+      }
+    });
+  };
+  const main = specOf(definition).steps;
+  visit(Array.isArray(main) ? main : [], MAIN, [], null);
+  const byId = new Map(refs.map((r) => [r.id, r]));
+  const out: ForwardRead[] = [];
+  // An expression outside the steps belongs to no step: every read of a
+  // step there is a forward reference, as in flow-api, with two exceptions
+  // it renders after the last step and checks on their own (validator.py,
+  // REPLY_POINTER and NOTES_POINTER): spec.conversation.reply (ADR 0150)
+  // and spec.notes (ADR 0187). The place is named: a trigger by its id,
+  // "concurrency", "on_failure", or "spec" for any other.
+  const spec = specOf(definition);
+  const places: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(spec)) {
+    if (key === "steps" || key === "notes") {
+      continue;
+    }
+    if (key === "triggers" && Array.isArray(value)) {
+      value.filter(isRecord).forEach((trigger) => places.push([`trigger:${String(trigger.id ?? "")}`, trigger]));
+    } else if (key === "conversation" && isRecord(value)) {
+      const { reply: _reply, ...rest } = value;
+      places.push(["spec", rest]);
+    } else {
+      places.push([key === "concurrency" || key === "on_failure" ? key : "spec", value]);
+    }
+  }
+  places.push(["spec", definition.metadata]);
+  for (const [place, value] of places) {
+    for (const read of stepReads({ value })) {
+      if (byId.has(read)) {
+        out.push({ reader: "", read, place });
+      }
+    }
+  }
+  for (const owner of refs) {
+    for (const read of stepReads(owner.step)) {
+      const target = byId.get(read);
+      if (target === undefined) {
+        continue;
+      }
+      const visible = target.order < owner.order && !owner.ancestors.includes(target.id);
+      const ownChild = target.ancestors.includes(owner.id);
+      const compensated = owner.compensationOf === null ? undefined : byId.get(owner.compensationOf);
+      const compensation = compensated !== undefined && (target === compensated || target.order < compensated.order);
+      if (!(visible || ownChild || compensation)) {
+        out.push({ reader: owner.id, read });
+      }
+    }
+  }
+  return out;
+}
+
+// -- guards ------------------------------------------------------------------------
+
+/**
+ * How a step is guarded against its failure: by the error path of a try step
+ * (the try step itself, or the one step inside it), or by `on_error:
+ * continue`; null when it is not.
+ */
+export type Guard = { readonly kind: "try"; readonly id: string } | { readonly kind: "continue" } | null;
+
+/**
+ * The steps whose `on_error` the planner does not evaluate: it walks them
+ * (`_step_body` of planner.py) without a failure of their own, so a failure
+ * inside them ends the run whatever their `on_error` says. `on_error` is read
+ * only for effects and waits (`_effect`, `plan_step`), `validate`, `batch`
+ * and `llm.tools` (planner.py, `_on_failure` and the checks of
+ * `step.get("on_error")`). A step of these kinds goes on after a failure only
+ * inside a try step.
+ */
+const ON_ERROR_IGNORED = new Set(["switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "subflow", "end"]);
+
+/** True when `on_error: continue` on the step lets the run go on after its failure. */
+export function honoursOnError(step: Readonly<Record<string, unknown>>): boolean {
+  return !ON_ERROR_IGNORED.has(typeName(step));
+}
+
+/** The one step of an error path that only goes on: `set@1` without values. */
+export function goOnStep(definition: Definition, title: string): Mutable {
+  const taken = allIds(definition);
+  let id = "go-on";
+  for (let n = 2; taken.has(id); n += 1) {
+    id = `go-on-${n}`;
+  }
+  return { id, type: "set@1", title, values: {} };
+}
+
+/** True when the error path of a try step only goes on (and nothing runs at its end). */
+export function onlyGoesOn(step: Readonly<Record<string, unknown>>): boolean {
+  const caught = itemsOf(step.catch) ?? [];
+  const only = caught[0];
+  return (
+    step.finally === undefined &&
+    caught.length === 1 &&
+    isRecord(only) &&
+    only.type === "set@1" &&
+    isRecord(only.values) &&
+    Object.keys(only.values).length === 0
+  );
+}
+
+export function guardOf(definition: Definition, id: string): Guard {
+  const found = findStep(definition, id);
+  if (found === null) {
+    return null;
+  }
+  if (typeName(found.step) === "try") {
+    return { kind: "try", id };
+  }
+  if (found.step.on_error === "continue" && honoursOnError(found.step)) {
+    return { kind: "continue" };
+  }
+  const owner = /^(.*)\/steps$/.exec(found.list)?.[1];
+  const wrapper = owner === undefined ? undefined : at(definition, owner);
+  if (isRecord(wrapper) && typeName(wrapper) === "try" && Array.isArray(wrapper.steps) && wrapper.steps.length === 1) {
+    return { kind: "try", id: String(wrapper.id ?? "") };
+  }
+  return null;
+}
+
+/** Lets the run go on when the step fails (`on_error: continue`), or takes that back. */
+export function setContinue(definition: Definition, id: string, on: boolean): Definition {
+  const found = findStep(definition, id);
+  if (found === null) {
+    throw new EditError(`no step ${id}`);
+  }
+  const next = copy(definition);
+  const step = listAt(next, found.list)[found.index] as Mutable;
+  if (on) {
+    step.on_error = "continue";
+  } else {
+    delete step.on_error;
+  }
+  return next;
 }

@@ -16,6 +16,7 @@ import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
+import { Icon } from "./Icon";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
 import { ConditionFields, ExpertFields, expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
@@ -572,16 +573,26 @@ export function StepForm(props: StepFormProps): ReactElement {
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
   const box = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    // A finding in the step's name, its condition or a branch's cases has no field of the block.
-    const name =
+    // A finding in the step's name, its condition or a branch's cases has no
+    // field of the block; a case is named "case-<n>" and its condition gets the focus.
+    const kase = /^case-(\d+)$/.exec(props.focus ?? "");
+    const names =
       props.focus === null || props.focus === "title"
-        ? `${id}-title`
+        ? [`${id}-title`]
         : props.focus === "when"
-          ? `${id}-x-when-mode`
+          ? [`${id}-x-when-mode`, `${id}-start-mode`]
           : props.focus === "cases"
-            ? `${id}-cases-error`
-            : `${id}-f-${props.focus}`;
-    box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`)?.focus();
+            ? [`${id}-cases-error`]
+            : kase !== null
+              ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
+              : [`${id}-f-${props.focus}`];
+    for (const name of names) {
+      const target = box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`);
+      if (target) {
+        target.focus();
+        break;
+      }
+    }
   }, [id, props.focus]);
 
   const local = (field: Field): string | null => (kept(field) ? null : localError(field, values, lang));
@@ -1078,7 +1089,17 @@ export function Problems(props: {
   const { lang, problems } = props;
   const consequence = (problem: Problem, given: string): string =>
     props.unsaved === true ? text(lang, "editor.notSavedYet") : problem.warning === true ? consequenceText(lang, "change_kept") : given;
-  const summary = problems.length === 0 ? "" : text(lang, "editor.problems", { n: String(problems.length) });
+  // Findings that block are problems; the others (warnings) are hints.
+  const hints = problems.filter((p) => p.warning === true).length;
+  const blocking = problems.length - hints;
+  const summary =
+    problems.length === 0
+      ? ""
+      : hints === 0
+        ? text(lang, "editor.problems", { n: String(blocking) })
+        : blocking === 0
+          ? text(lang, "editor.hints", { n: String(hints) })
+          : text(lang, "editor.problemsAndHints", { n: String(blocking), m: String(hints) });
   // One polite status tells a change of the count; the items stay plain list
   // entries so an edit does not read every open problem out again.
   return (
@@ -1087,22 +1108,29 @@ export function Problems(props: {
         {summary}
       </p>
       {problems.length > 0 && (
-        <section className="flow-editor-problems" aria-label={summary}>
+        <section className="flow-editor-problems" aria-label={summary} data-tone={blocking === 0 ? "hint" : undefined}>
+          {/* The count, visible; the polite status above reads it out. */}
+          <p className="flow-editor-problems-title" aria-hidden="true">
+            {summary}
+          </p>
           <ul>
             {problems.map((problem, index) => {
               const message = validationMessage(lang, problem.code, problem.values);
               return (
                 <li key={`${index}:${problem.code}:${problem.step}:${problem.field}:${problem.values.value ?? ""}`}>
-                  <div className={classes.error}>
+                  <div className={problem.warning === true ? "flow-editor-hint" : classes.error} data-tone={problem.warning === true ? "warning" : undefined}>
                     <p data-pk-part="what">
-                      {message.what}{" "}
+                      {problem.warning === true && <Icon name="warning" size="sm" />}
+                      {problem.what ?? message.what}{" "}
                       <span data-pk-part="consequence">{consequence(problem, message.consequence)}</span>
                     </p>
                     <p data-pk-part="todo">
                       {message.todo}{" "}
-                      <button type="button" className={classes.btn} onClick={() => props.onJump(problem)}>
-                        {text(lang, problem.code === "FLOW-TRIGGER-MISSING" ? "editor.chooseTrigger" : "editor.toField")}
-                      </button>
+                      {problem.nowhere !== true && (
+                        <button type="button" className={classes.btn} onClick={() => props.onJump(problem)}>
+                          {text(lang, problem.code === "FLOW-TRIGGER-MISSING" ? "editor.chooseTrigger" : "editor.toField")}
+                        </button>
+                      )}
                     </p>
                   </div>
                 </li>

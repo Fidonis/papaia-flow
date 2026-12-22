@@ -93,8 +93,9 @@ describe("check of the trigger (ADR 0211)", () => {
     return { ...base, spec: { ...spec, triggers, steps, run_as: { mode: "service", identity: "svc-flow-office" } } };
   };
   const reading = { to: "${trigger.data.mail}", subject: "Antrag ${trigger.data['number']}" };
+  // A field no trigger of the workflow ever brought: "den der Auslöser nicht liefert".
   const missing = (field: string, value: string, read: string, warning = true) => ({
-    code: "FLOW-REF-MISSING",
+    code: "FLOW-TRIGGER-FIELD-UNKNOWN",
     step: "mail-send",
     field,
     values: { step: "Bestätigung", value, read },
@@ -149,7 +150,7 @@ describe("check of the trigger (ADR 0211)", () => {
   it("takes a start by hand, over the interface or as a function without start fields as bringing no data", () => {
     for (const type of ["manual@1", "api@1", "mcp@1"]) {
       const found = checkDefinition(withTriggers([{ id: "start", type }], { to: "a@example.test", subject: "${trigger.data.betreff}" }), blocks, "de");
-      expect(found.map((p) => [p.code, p.values.read, p.warning])).toEqual([["FLOW-REF-MISSING", "betreff", true]]);
+      expect(found.map((p) => [p.code, p.values.read, p.warning])).toEqual([["FLOW-TRIGGER-FIELD-UNKNOWN", "betreff", true]]);
     }
   });
 

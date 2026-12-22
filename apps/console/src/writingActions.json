@@ -10,5 +10,7 @@
   "workflow.retire": "others",
   "template.remove": "final",
   "editor.removeTrigger": "reversible",
-  "editor.replaceTrigger": "reversible"
+  "editor.replaceTrigger": "reversible",
+  "editor.guard": "reversible",
+  "editor.unguard": "reversible"
 }

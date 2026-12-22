@@ -1745,6 +1745,26 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.hintOne",
+    "text": "1 Hinweis",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hintMany",
+    "text": "{n} Hinweise",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hints",
+    "text": "Hinweise ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemsAndHints",
+    "text": "Probleme ({n}), Hinweise ({m})",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.toField",
     "text": "Zum Feld",
     "kind": "text"
@@ -4931,7 +4951,7 @@
   },
   {
     "key": "console.branch.help",
-    "text": "Der Ablauf nimmt den ersten Fall, der zutrifft. Trifft keiner zu, geht es im Zweig „Sonst“ weiter.",
+    "text": "Der Ablauf nimmt den ersten Fall, der zutrifft. Trifft keiner zu, geht es im Zweig „Sonst“ weiter. Danach laufen die Zweige wieder zusammen; soll ein Zweig den Ablauf beenden, fügen Sie dort „Ende“ ein.",
     "kind": "text"
   },
   {
@@ -5057,6 +5077,11 @@
   {
     "key": "console.branch.quoted",
     "text": "„{value}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.valueQuoted",
+    "text": "‚{value}‘",
     "kind": "text"
   },
   {
@@ -6082,6 +6107,316 @@
   {
     "key": "console.origin.itemField",
     "text": "{field} des aktuellen Elements („{loop}“)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guard",
+    "text": "Bei Fehler absichern …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguard",
+    "text": "Absicherung aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.succeeded",
+    "text": "Ablauf endet · erfolgreich",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.skipped",
+    "text": "Ablauf endet · übersprungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.failed",
+    "text": "Ablauf endet mit Fehler",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.main",
+    "text": "Ende · erfolgreich",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endWhen",
+    "text": "{end}, wenn {condition}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unreachable",
+    "text": "Wird nie erreicht",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEnd",
+    "text": "Wie geht es nach {lane} weiter?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEndHint",
+    "text": "Ziehen Sie den Griff an die Stelle, an der der Zweig weitergeht, oder wählen Sie im Menü.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEndShort",
+    "text": "Weiter …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneGoesOn",
+    "text": "Jetzt: weiter direkt nach der Verzweigung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneNamed",
+    "text": "Zweig „{lane}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinAfter",
+    "text": "Erst nach „{step}“ einmünden (überspringt {steps})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinRefused",
+    "text": "Der Zweig kann dort nicht einmünden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinedOne",
+    "text": "{steps} läuft jetzt nur noch im Zweig „{lane}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinedMany",
+    "text": "{steps} laufen jetzt nur noch im Zweig „{lane}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinOtherEnds",
+    "text": "Später einmünden geht nicht: Der andere Zweig beendet den Ablauf, die übersprungenen Schritte liefen dann nie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinNothingAfter",
+    "text": "Nach der Verzweigung folgt kein Schritt, den der Zweig überspringen könnte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReads",
+    "text": "Später einmünden geht nicht: „{reader}“ verwendet „{read}“, das im Zweig „{lane}“ nicht läuft.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReadsFurther",
+    "text": "Nicht an jeder Stelle: „{reader}“ verwendet „{read}“, das im Zweig „{lane}“ nicht läuft.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endHereSucceeded",
+    "text": "Ablauf hier beenden (erfolgreich)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endHereFailed",
+    "text": "Ablauf hier mit Fehler beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endedSucceeded",
+    "text": "{lane} beendet den Ablauf jetzt erfolgreich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endedFailed",
+    "text": "{lane} beendet den Ablauf jetzt mit Fehler. Geben Sie eine Meldung an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.join",
+    "text": "Zweige laufen hier zusammen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.bypass",
+    "text": "Kein Fall trifft zu",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.caseOpen",
+    "text": "Fall {n}: Bedingung fehlt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catchOn",
+    "text": "Bei Fehler (danach weiter)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.defaultOn",
+    "text": "Sonst: weiter",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.tryGoesOn",
+    "text": "Bei Fehler weiter",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneStep",
+    "text": "Schritt im Zweig {lane}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEmpty",
+    "text": "Im Zweig „{lane}“ von „{step}“ fehlt ein Schritt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.what",
+    "text": "{who} verwendet „{read}“, der erst später läuft.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.step",
+    "text": "Der Schritt „{step}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.trigger",
+    "text": "Der Auslöser „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.concurrency",
+    "text": "Der Schlüssel für gleichzeitige Läufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.onFailure",
+    "text": "Die Fehlerbehandlung des Ablaufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.spec",
+    "text": "Eine Angabe des Ablaufs",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.conditionOf",
+    "text": "Bedingung von Fall {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardAsk",
+    "text": "„{step}“ bei Fehler absichern?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardConfirm",
+    "text": "Absichern",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardWhat",
+    "text": "Was soll bei einem Fehler passieren?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardEnds",
+    "text": "Ablauf mit Fehler beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardOn",
+    "text": "Schritte für den Fehlerfall selbst einfügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardHint",
+    "text": "Nach dem Zweig „Bei Fehler“ läuft der Ablauf weiter, außer er endet dort.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedEnds",
+    "text": "„{step}“ ist abgesichert: Bei einem Fehler endet der Ablauf mit Fehler.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedOn",
+    "text": "„{step}“ ist abgesichert. Fügen Sie die Schritte für den Fehlerfall ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardAsk",
+    "text": "Absicherung von „{step}“ aufheben?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardConfirm",
+    "text": "Absicherung aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardLoses",
+    "text": "Die {n} Schritte in „Bei Fehler“ und „Zum Schluss“ werden entfernt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguarded",
+    "text": "Absicherung „{step}“ aufgehoben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardContinue",
+    "text": "Weitermachen, als wäre nichts passiert",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.goOn",
+    "text": "Weitermachen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.goesOn",
+    "text": "Abgesichert: weiter bei Fehler",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.ends",
+    "text": "Bei Fehler: Ablauf endet",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.path",
+    "text": "Mit Fehlerpfad",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.tryGoesOn",
+    "text": "Bei Fehler: weiter",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardOwnHint",
+    "text": "Fügen Sie danach mindestens einen Schritt in „Bei Fehler“ ein; bis dahin ist der Ablauf unvollständig und wird nicht gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedContinue",
+    "text": "„{step}“ ist abgesichert: Bei einem Fehler läuft der Ablauf weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedName",
+    "text": "Abgesichert: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardLosesOne",
+    "text": "Der Schritt in „Bei Fehler“ oder „Zum Schluss“ wird entfernt.",
     "kind": "text"
   },
   {

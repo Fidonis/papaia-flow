@@ -5,8 +5,8 @@
 
 import { useMemo, type ReactElement } from "react";
 import { text } from "../i18n";
-import { EditorActions, PointButton, StepBody, type CanvasActions } from "./Canvas";
-import { insertPoints, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
+import { EditorActions, LaneEndButton, PointButton, StepBody, type CanvasActions } from "./Canvas";
+import { ifElseLane, insertPoints, listEnds, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
 
 type Item = Readonly<Record<string, unknown>>;
 
@@ -44,6 +44,12 @@ export function Outline({ definition, actions }: { readonly definition: Definiti
           {nested.map(([nestedItems, at], n) => (
             <ol key={at} aria-label={text(lang, "editor.outlineBranch", { n: String(n + 1) })}>
               {steps(nestedItems, at)}
+              {/* Where an if/else lane goes on, with the same menu as on the canvas. */}
+              {ifElseLane(definition, at) !== null && !listEnds(nestedItems) && (
+                <li key="lane-end">
+                  <LaneEndButton list={at} compact={false} />
+                </li>
+              )}
             </ol>
           ))}
         </li>,
@@ -71,7 +77,14 @@ export function Outline({ definition, actions }: { readonly definition: Definiti
                 );
               })}
         </ol>
-        <ol aria-label={text(lang, "editor.outlineSteps")}>{steps(main, MAIN)}</ol>
+        <ol aria-label={text(lang, "editor.outlineSteps")}>
+          {steps(main, MAIN)}
+          {!listEnds(main) && (
+            <li key="end" className="flow-editor-outline-end">
+              {text(lang, "editor.end.main")}
+            </li>
+          )}
+        </ol>
       </section>
     </EditorActions>
   );

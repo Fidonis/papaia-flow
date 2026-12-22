@@ -435,6 +435,30 @@
   font-weight: 600;
 }
 
+.flow-editor-step-head {
+  display: flex;
+  gap: var(--pk-space-1);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.flow-editor-step-head > .flow-editor-step-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.flow-editor-step-guard {
+  flex: none;
+  color: var(--pk-color-success);
+  line-height: var(--pk-text-sm-line-height);
+}
+
+/* An end keeps its name to one line, so its three lines of meaning fit the card. */
+.flow-editor-step[data-end] .flow-editor-step-name {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
 .flow-editor-step-clip {
   min-width: 0;
   overflow: hidden;
@@ -452,8 +476,10 @@
   background: var(--pk-color-surface-raised);
 }
 
+/* Amber on the card's surface: 5.6:1 light, 8:1 dark (WCAG AA). */
 .flow-editor-step-problem[data-tone="warning"] {
-  color: var(--pk-color-warning-text, var(--pk-color-text));
+  color: var(--pk-color-warning);
+  font-weight: 500;
 }
 
 .flow-editor-step[data-problem] {
@@ -766,6 +792,28 @@
   font-weight: 600;
 }
 
+/* A finding that does not block: amber, with its own mark, not in the colour
+   of an error. The kit has only --pk-color-warning (and its rgb triple); the
+   surface is that colour at 12 % over the raised surface (color-mix, as the
+   console defines no rgba literal). Contrast, light: text 17:1, the amber
+   mark 4.7:1; dark: text 13:1, the mark 6.3:1 (WCAG AA). */
+.flow-editor-hint {
+  padding: var(--pk-space-2) var(--pk-space-3);
+  border-left: 3px solid var(--pk-color-warning);
+  background: color-mix(in srgb, var(--pk-color-warning) 12%, var(--pk-color-surface-raised));
+  color: var(--pk-color-text);
+}
+
+.flow-editor-hint [data-pk-part="what"] svg {
+  margin-right: var(--pk-space-1);
+  color: var(--pk-color-warning);
+  vertical-align: -0.15em;
+}
+
+.flow-editor-hint [data-pk-part] {
+  margin: 0;
+}
+
 .flow-editor-palette ul,
 .flow-editor-problems ul {
   display: grid;
@@ -833,6 +881,18 @@
   padding: var(--pk-space-3) var(--pk-space-4);
   border-top: 3px solid var(--pk-color-error);
   background: var(--pk-color-surface-raised);
+}
+
+/* Only hints: the line over the list is amber, not the colour of an error. */
+.flow-editor-problems[data-tone="hint"] {
+  border-top-color: var(--pk-color-warning);
+}
+
+.flow-editor-problems-title {
+  margin: 0 0 var(--pk-space-2);
+  color: var(--pk-color-text);
+  font-size: var(--pk-text-sm);
+  font-weight: 600;
 }
 
 /* The settings of a step take a column at the right of the canvas; the
@@ -1422,12 +1482,26 @@
   background: color-mix(in srgb, var(--pk-color-surface-raised) 55%, transparent);
 }
 
+/* The name sits on the top edge of its frame, above the edges. */
+.flow-editor-lane-label {
+  position: relative;
+  width: 100%;
+  height: 1px;
+}
+
+/* The name stays in the left half of its frame: the edge into a lane enters
+   its frame in the middle, so no edge crosses the name. It keeps one line,
+   so it never covers the first insert point of the lane; a long name ends
+   in "…" with the full name in its tooltip, never broken inside a word.
+   Every lane is wide enough (LANE_MIN_W) for a short name like
+   "Sonst: weiter" in its left half; the name never leaves its frame. */
 .flow-editor-lane-name {
   position: absolute;
   top: 0;
   left: var(--pk-space-2);
   transform: translateY(-50%);
-  max-width: calc(100% + 4rem);
+  box-sizing: border-box;
+  max-width: calc(50% - var(--pk-space-2) - 12px);
   overflow: hidden;
   padding: 0 var(--pk-space-1-5);
   border: 1px solid var(--pk-color-border);
@@ -1441,7 +1515,8 @@
   pointer-events: auto;
 }
 
-.flow-editor-lane[data-lane="catch"] {
+.flow-editor-lane[data-lane="catch"],
+.flow-editor-lane[data-lane="catchOn"] {
   border-color: color-mix(in srgb, var(--pk-color-error) 45%, var(--pk-color-border));
 }
 
@@ -1547,4 +1622,163 @@
   font-size: var(--pk-text-sm);
   white-space: pre;
   tab-size: 2;
+}
+
+/* An end (end@1): a card in the colour of its outcome, with no line below
+   it. A step no run reaches is drawn faint. */
+.flow-editor-step[data-end] {
+  border-width: 2px;
+  box-shadow: var(--pk-shadow-sm);
+}
+
+.flow-editor-step[data-end="succeeded"] {
+  border-color: var(--pk-color-success);
+}
+
+.flow-editor-step[data-end="succeeded"] .flow-editor-step-symbol {
+  color: var(--pk-color-success);
+}
+
+.flow-editor-step[data-end="failed"] {
+  border-color: var(--pk-color-error);
+  background: var(--pk-color-error-subtle);
+}
+
+.flow-editor-step[data-end="failed"] .flow-editor-step-symbol,
+.flow-editor-step[data-end="failed"] .flow-editor-step-kind {
+  color: var(--pk-color-error);
+}
+
+/* An end says how the run ends in full: up to three lines (its card is
+   taller then), the rest in its tooltip. */
+.flow-editor-step[data-end] .flow-editor-step-kind {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.flow-editor-step[data-unreachable] {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+/* The end of the main line, and the places to end a dragged lane. */
+.flow-editor-end {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pk-space-2);
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid var(--pk-color-success);
+  background: var(--pk-color-surface-raised);
+  color: var(--pk-color-text);
+  font-size: var(--pk-text-sm);
+  font-weight: 600;
+}
+
+.flow-editor-end-targets {
+  display: grid;
+  gap: var(--pk-space-1);
+  margin-top: var(--pk-space-2);
+}
+
+.flow-editor-end-target {
+  padding: var(--pk-space-2);
+  border: 1.5px dashed var(--pk-color-success);
+  background: var(--pk-color-surface-raised);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+  text-align: center;
+}
+
+.flow-editor-end-target[data-end="failed"] {
+  border-color: var(--pk-color-error);
+  color: var(--pk-color-error);
+}
+
+/* Where an if/else lane goes on: a handle to drag, and its menu. */
+.flow-editor-lane-end {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.flow-editor-lane-end-handle {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0 var(--pk-space-2);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  font-size: var(--pk-text-xs);
+  cursor: grab;
+}
+
+.flow-editor-lane-end .flow-editor-menu {
+  left: 0;
+  right: auto;
+  min-width: 18rem;
+}
+
+/* No room below inside the canvas: the menu opens above its button. */
+.flow-editor-lane-end .flow-editor-menu[data-up] {
+  top: auto;
+  bottom: calc(100% + var(--pk-space-1));
+}
+
+.flow-editor-menu-note {
+  margin: 0;
+  padding: var(--pk-space-1) var(--pk-space-2);
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+/* An insert point where a dragged lane may join. */
+.flow-editor-point[data-rejoin] {
+  border-style: solid;
+  border-color: var(--pk-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pk-color-primary) 30%, transparent);
+}
+
+/* The insert point below a step's lanes: the lanes come together there. */
+.flow-editor-join {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--pk-color-text-muted);
+  pointer-events: auto;
+}
+
+/* The way past a branch without "Sonst". */
+.flow-editor-bypass {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--pk-color-text-muted);
+  background: var(--pk-color-surface-page);
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+.flow-editor-outline-end {
+  color: var(--pk-color-text-muted);
+  font-weight: 600;
+}
+
+.flow-editor-guard {
+  display: grid;
+  gap: var(--pk-space-2);
+  border: 0;
+  padding: 0;
 }

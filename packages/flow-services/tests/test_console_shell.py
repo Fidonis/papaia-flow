@@ -696,3 +696,36 @@ def test_bundle_refuses_stylesheets_it_cannot_serve(tmp_path: Path, css: Any) ->
     folder = _manifest(tmp_path, {"file": "assets/index-abc123.js", "css": css})
     with pytest.raises(ValueError, match="css"):
         console_shell.bundle_entry(folder)
+
+
+# -- symbols of the console ------------------------------------------------------------
+
+_ICON_IN_JSX = re.compile(r"<Icon\b[^>]*?\bname=(\{[^}]*\}|\"[^\"]*\")")
+_SYMBOL_MAP = re.compile(r"\b[A-Z_]*SYMBOLS?\b[^=]*=\s*\{(?P<body>[^}]*)\}")
+_QUOTED = re.compile(r"\"([a-z0-9-]+)\"")
+
+
+def _console_symbols() -> set[str]:
+    """Every symbol name the console sources give to `Icon`, literally or through a symbol map."""
+    names: set[str] = set()
+    for source in sorted((REPO / "apps/console/src").rglob("*.ts*")):
+        code = source.read_text("utf-8")
+        for given in _ICON_IN_JSX.findall(code):
+            names.update(_QUOTED.findall(given))
+        for found in _SYMBOL_MAP.finditer(code):
+            names.update(re.findall(r":\s*\"([a-z0-9-]+)\"", found.group("body")))
+    return names
+
+
+def test_every_symbol_the_console_draws_is_in_the_kit_sprite() -> None:
+    """A symbol missing from the sprite draws nothing: an empty spot on the page."""
+    sprite = (ui_dist_dir() / "icons" / "sprite.svg").read_text("utf-8")
+    drawn = set(re.findall(r"id=\"pk-icon-([a-z0-9-]+)\"", sprite))
+    kit = (REPO / "apps/console/src/kit.tsx").read_text("utf-8")
+    aliases_body = re.search(r"ALIASES[^=]*=\s*\{([^}]*)\}", kit)
+    assert aliases_body is not None
+    aliases = dict(re.findall(r"(\w+):\s*\"([a-z0-9-]+)\"", aliases_body.group(1)))
+    used = _console_symbols()
+    assert {"shield-check", "circle-check", "warning"} <= used
+    missing = sorted(n for n in used if aliases.get(n, n) not in drawn)
+    assert missing == []

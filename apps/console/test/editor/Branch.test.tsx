@@ -59,7 +59,7 @@ describe("settings of a branch in the editor", () => {
     const onChange = vi.fn();
     render(<Editor lang="de" initial={draft()} blocks={[FORM, APPROVAL, BRANCH]} onChange={onChange} lockedBy={null} />);
     expect(screen.getByText("Entscheidung ist gleich genehmigt")).toBeTruthy();
-    expect(screen.getByText("Sonst")).toBeTruthy();
+    expect(screen.getByText("Sonst: weiter")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Aktionen für Genehmigt?" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));

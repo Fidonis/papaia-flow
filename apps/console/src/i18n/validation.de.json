@@ -551,7 +551,7 @@
       "todo": "Typ korrigieren oder Anbieter registrieren."
     },
     "FLOW-TRIGGER-FIELD-UNKNOWN": {
-      "what": "Der Ablauf liest ein Feld, das sein Auslöser nicht liefert.",
+      "what": "Der Schritt „{step}“ verwendet einen Wert („{value}“), den der Auslöser nicht liefert.",
       "consequence": "submit_blocked",
       "todo": "Verwenden Sie ein Feld aus dem Ereignis des Auslösers oder entfernen Sie den Bezug."
     },

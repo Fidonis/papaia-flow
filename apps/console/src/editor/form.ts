@@ -15,7 +15,10 @@
 
 import type { Language } from "@papaia/kit";
 import { text } from "../i18n";
-import { findStep, nestedLists, PROVIDER_TYPE_PATTERN, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
+import { findStep, forwardReads, nestedLists, PROVIDER_TYPE_PATTERN, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
+import { laneText } from "./lanes";
+import { subjectName } from "./branch";
+import { laneName } from "./layout";
 
 export type FieldKind =
   | "text"
@@ -68,6 +71,8 @@ export type ProblemCode =
   | "FLOW-REQUIRED-MISSING"
   | "FLOW-REF-MISSING"
   | "FLOW-TRIGGER-MISSING"
+  | "FLOW-EXPR-FORWARD-REFERENCE"
+  | "FLOW-TRIGGER-FIELD-UNKNOWN"
   | "FLOW-SCHEDULE-NO-SA"
   | "FLOW-EVENT-NO-SA"
   | "FLOW-IDENTITY-SERVICE-REQUIRED"
@@ -81,6 +86,10 @@ export interface Problem {
   readonly values: Readonly<Record<string, string>>;
   /** Shown, but flow-api does not refuse the draft for it: submitting stays possible. */
   readonly warning?: true;
+  /** The sentence of the finding when it says more than its code's text (an empty lane). */
+  readonly what?: string;
+  /** The finding is at a place of the whole workflow, not at a step or trigger: no "Zum Feld". */
+  readonly nowhere?: true;
 }
 
 /** A value the picker offers: where it comes from, its name and a sample. */
@@ -567,6 +576,56 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
   return out;
 }
 
+/**
+ * What the shape of the steps still lacks: a case without a condition and a
+ * lane without steps (the definition asks at least one step in each). Both
+ * are a value missing in the step that holds them; the field of an empty lane
+ * is `lane:<its list>`, so the finding leads to the lane's insert point. An
+ * empty "Sonst" is none: it is left out when the draft is stored.
+ */
+function structureProblems(definition: Definition, blocks: readonly BlockChoice[], lang: Language): Problem[] {
+  const out: Problem[] = [];
+  for (const id of stepIds(definition)) {
+    const found = findStep(definition, id);
+    if (found === null) {
+      continue;
+    }
+    const { step } = found;
+    const block = blocks.find((b) => b.type === step.type);
+    const name = block === undefined ? id : stepName(step, block);
+    const pointer = `${found.list}/${found.index}`;
+    if (typeof step.type === "string" && step.type.startsWith("switch@") && Array.isArray(step.cases)) {
+      step.cases.forEach((c: unknown, n: number) => {
+        const when = c !== null && typeof c === "object" ? (c as Record<string, unknown>).when : undefined;
+        if (typeof when !== "string" || when.trim() === "") {
+          out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: `case-${n}`, values: { step: name, field: text(lang, "branch.conditionOf", { n: String(n + 1) }), kind: text(lang, "editor.kindStep") } });
+        }
+      });
+    }
+    // An empty "Sonst" is no finding: there the run goes on after the branch.
+    const otherwise = `${pointer}/default`;
+    for (const [items, at] of nestedLists(step, pointer)) {
+      if (items.length === 0 && at !== otherwise) {
+        const lane = laneText(lang, laneName(step, pointer, at), (subject) => {
+          const field = /^trigger\.data\.([A-Za-z0-9_]+)$/.exec(subject)?.[1];
+          return field === undefined ? subjectName(subject) : triggerFieldName(definition, blocks, lang, field);
+        });
+        // Named as on the canvas: a try step around one step by that step.
+        const inner = typeof step.type === "string" && step.type.startsWith("try@") && Array.isArray(step.steps) && step.steps.length === 1 && isRecord(step.steps[0]) ? step.steps[0] : null;
+        const owner = inner === null ? name : text(lang, "editor.guardedName", { step: stepName(inner, blocks.find((b) => b.type === inner.type)) });
+        out.push({
+          code: "FLOW-REQUIRED-MISSING",
+          step: id,
+          field: `lane:${at}`,
+          values: { step: owner, field: text(lang, "editor.laneStep", { lane }), kind: text(lang, "editor.kindStep") },
+          what: text(lang, "editor.laneEmpty", { lane, step: owner }),
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /** Missing required values and values taken from steps that are not there. */
 export function checkDefinition(
   definition: Definition,
@@ -595,7 +654,16 @@ export function checkDefinition(
     const fields = fieldsOf(block.schema, lang);
     for (const field of fields) {
       const value = values[field.name];
-      if (field.required && isEmpty(value)) {
+      // A present empty object is a value to flow-api ("required" asks for
+      // the key; set@1 with `values: {}` goes on and sets nothing), unless
+      // its schema asks for properties. Who decides or is notified (the
+      // widget "principals": approval@1 `assignees`, notify@1 `to`, …) has
+      // `minProperties: 1` in the definition schema, which the catalogue
+      // does not carry. The form itself never writes an empty object.
+      const prop = isRecord(block.schema) && isRecord(block.schema.properties) ? block.schema.properties[field.name] : undefined;
+      const needsProperties = isRecord(prop) && ((typeof prop.minProperties === "number" && prop.minProperties > 0) || prop["x-widget"] === "principals");
+      const presentObject = isRecord(value) && !needsProperties;
+      if (field.required && isEmpty(value) && !presentObject) {
         out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label, kind } });
       }
       // Of a group one member is needed; the finding stands at the preferred one.
@@ -618,6 +686,33 @@ export function checkDefinition(
     }
     out.push(...references);
   }
+  out.push(...structureProblems(definition, blocks, lang));
+  // A read of a step that has not run there, in document order, as flow-api checks it.
+  // The finding names who reads which step; outside the steps the place.
+  const named = (id: string): string => {
+    const found = findStep(definition, id)?.step;
+    return found === undefined ? id : stepName(found, blocks.find((b) => b.type === found.type));
+  };
+  for (const { reader, read, place } of forwardReads(definition)) {
+    const trigger = place?.startsWith("trigger:") === true ? place.slice("trigger:".length) : null;
+    const triggerStep = trigger === null ? undefined : triggersOf(definition).find((t) => t.id === trigger);
+    const who =
+      place === undefined
+        ? text(lang, "editor.forward.step", { step: named(reader) })
+        : trigger !== null
+          ? text(lang, "editor.forward.trigger", { name: triggerStep === undefined ? trigger : stepName(triggerStep, blocks.find((b) => b.type === triggerStep.type)) })
+          : text(lang, place === "concurrency" ? "editor.forward.concurrency" : place === "on_failure" ? "editor.forward.onFailure" : "editor.forward.spec");
+    out.push({
+      code: "FLOW-EXPR-FORWARD-REFERENCE",
+      // A trigger is opened by "Zum Feld"; a place of the whole workflow has no field there.
+      step: place === undefined ? reader : (trigger ?? ""),
+      // On a trigger "Zum Feld" leads to its condition.
+      field: trigger !== null ? "when" : "",
+      values: { step: reader, read },
+      what: text(lang, "editor.forward.what", { who, read: named(read) }),
+      ...(place !== undefined && trigger === null ? { nowhere: true as const } : {}),
+    });
+  }
   // A draft without a trigger: one finding, and every read of the trigger's
   // data names its field; with triggers a field the triggers do not bring.
   // A read flow-api does not check itself (a built-in trigger) is a warning.
@@ -630,8 +725,10 @@ export function checkDefinition(
     for (const read of triggerReads(definition, blocks, lang)) {
       if (!fields.has(read.data)) {
         const field = text(lang, "origin.fromTrigger", { field: triggerFieldName(definition, blocks, lang, read.data, former) });
+        // A field of a trigger the workflow had before is gone; any other was never there.
+        const gone = former.some((t) => declaredFields(triggerData(t, blocks.find((b) => b.type === t.type)))?.has(read.data) === true);
         out.push({
-          code: "FLOW-REF-MISSING",
+          code: gone ? "FLOW-REF-MISSING" : "FLOW-TRIGGER-FIELD-UNKNOWN",
           step: read.step,
           field: read.field,
           values: { step: read.name, value: field, read: read.data },

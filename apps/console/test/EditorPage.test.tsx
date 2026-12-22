@@ -9,6 +9,7 @@ import { App } from "../src/App";
 import { BLOCK_TYPE } from "../src/editor/Canvas";
 import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
+import type { SubmitApi } from "../src/submitApi";
 import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
 import { EditWorkflowPage, NewWorkflowPage, retitle, workflowFolder } from "../src/EditorPage";
 import type { FolderList } from "../src/folderApi";
@@ -54,6 +55,9 @@ const CATALOGUE: CatalogEntry[] = [
 ];
 
 /** flow-api as far as the editor uses it: versions, revisions, one lock. */
+/** When the stand-in says a draft was saved. */
+const SAVED_AT = "2026-11-23T09:15:00Z";
+
 class StandIn implements DraftApi {
   versions = new Map<string, { revision: string; document: Definition }[]>();
   locks = new Map<string, string>();
@@ -93,7 +97,7 @@ class StandIn implements DraftApi {
     const next = String(this.next++);
     this.versions.set(workflow, [...stored, { revision: next, document: JSON.parse(JSON.stringify(definition)) as Definition }]);
     this.locks.set(workflow, this.person);
-    return { kind: "saved", revision: next, at: "2026-11-23T09:15:00Z" };
+    return { kind: "saved", revision: next, at: SAVED_AT };
   };
 
   lock = async (workflow: string): Promise<Lock> => {
@@ -122,10 +126,10 @@ async function drop(point: string, block: string): Promise<void> {
 
 async function savedOnce(server: StandIn, count: number): Promise<void> {
   await waitFor(() => expect(server.saves.length).toBe(count), { timeout: 4000 });
-  await screen.findByText("Gespeichert 10:15", undefined, { timeout: 4000 }).catch(async () => {
-    // The time is shown in the browser's time zone; any saved line will do.
-    await screen.findByText(/^Gespeichert /);
-  });
+  // The time of the stand-in's save, shown in the time zone the tests run in
+  // (a fixed "10:15" held only in Central Europe and cost a wait of seconds elsewhere).
+  const time = new Date(SAVED_AT).toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" });
+  await screen.findByText(`Gespeichert ${time}`);
 }
 
 const STORED: Definition = {
@@ -393,6 +397,64 @@ describe("saving safely", () => {
     expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
   });
 
+  // flow-api's draft check as far as the shape goes: a step list has at least one step.
+  function ifElseServer(): StandIn {
+    const empty = (node: unknown): boolean =>
+      Array.isArray(node) ? node.length === 0 || node.some(empty) : node !== null && typeof node === "object" && Object.values(node).some(empty);
+    const server = new StandIn("anna");
+    server.catalogue = async () => [...CATALOGUE, entry("switch@1", "action", "Verzweigung"), entry("end@1", "action", "Ende")];
+    const save = server.save;
+    server.save = async (workflow, definition, revision) => {
+      server.refuse = empty((definition.spec as { steps: unknown }).steps)
+        ? { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1 }
+        : null;
+      return save(workflow, definition, revision);
+    };
+    const branch = { id: "check", type: "switch@1", cases: [{ when: "${trigger.data.ok}", steps: [{ id: "set", type: "set@1" }] }] };
+    server.versions.set("leave", [{ revision: "4", document: { ...STORED, spec: { ...(STORED.spec as object), steps: [branch] } } }]);
+    return server;
+  }
+
+  it("stores an if/else without its empty \"Sonst\"", async () => {
+    const server = ifElseServer();
+    // The submission asks flow-api about the stored form of the draft too.
+    const previews: string[] = [];
+    const review: SubmitApi = {
+      preview: async (definition) => {
+        previews.push(definition);
+        return null;
+      },
+      submit: async () => ({ kind: "refused", status: 500, problem: "" }) as never,
+      latest: async () => null,
+      stored: async () => null,
+    };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} review={review} workflow="leave" />);
+    // The stored if/else has no "Sonst"; the editor shows it, empty.
+    expect(await screen.findByText("Sonst: weiter")).toBeTruthy();
+    // A stored draft opens as saved.
+    expect(screen.getAllByRole("status").some((s) => s.textContent === "Gespeichert")).toBe(true);
+
+    await drop("Schritt nach Verzweigung einfügen", "mail/send@1");
+    await savedOnce(server, 1);
+    const stored = server.versions.get("leave")?.at(-1)?.document.spec as { steps: Record<string, unknown>[] };
+    expect(stored.steps.map((s) => s.type)).toEqual(["switch@1", "mail/send@1"]);
+    expect(stored.steps[0]).not.toHaveProperty("default");
+    await waitFor(() => expect(previews.length).toBeGreaterThan(0));
+    for (const definition of previews) {
+      expect(JSON.stringify((JSON.parse(definition) as { spec: unknown }).spec)).not.toContain('"default":[]');
+    }
+  });
+
+  it("says a fresh branch is not saved yet", async () => {
+    const server = ifElseServer();
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    expect(await screen.findByText("Sonst: weiter")).toBeTruthy();
+    // A fresh branch has a case without a step: flow-api refuses it, and the page says so.
+    await drop("Schritt nach Verzweigung einfügen", "switch@1");
+    expect(await screen.findByText(/^Noch nicht gespeichert: Der Ablauf ist noch unvollständig/, undefined, { timeout: 4000 })).toBeTruthy();
+    expect(server.versions.get("leave")).toHaveLength(1);
+  });
+
   it("says when the workflow is not there", async () => {
     render(<EditWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} workflow="gone" />);
     expect(await screen.findByText("Diesen Ablauf gibt es nicht, oder Sie dürfen ihn nicht sehen.")).toBeTruthy();
@@ -457,8 +519,8 @@ describe("draft API", () => {
     const { calls, api } = recording(200, { issues });
     expect(await api.assignees?.(STORED, "tok", "de")).toEqual([
       { code: "FLOW-APPROVAL-ASSIGNEE-UNKNOWN", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "einkauf" } },
-      { code: "FLOW-APPROVAL-GROUP-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Gruppe", name: "/sales/clerk" } },
-      { code: "FLOW-APPROVAL-ROLE-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "flow-reviewer" } },
+      { code: "FLOW-APPROVAL-GROUP-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Gruppe", name: "/sales/clerk" } , warning: true },
+      { code: "FLOW-APPROVAL-ROLE-UNCHECKED", step: "approve", field: "assignees", values: { step: "Freigabe", kind: "Rolle", name: "flow-reviewer" } , warning: true },
     ]);
     expect(calls[0]?.[0]).toBe("/api/v1/workflows/assignees");
     expect((calls[0]?.[1].headers as Record<string, string>)["X-Flow-CSRF"]).toBe("tok");

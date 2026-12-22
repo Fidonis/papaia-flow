@@ -4,10 +4,12 @@
 // structure always gives the same layout, so inserting and deleting a step
 // brings back the layout from before.
 
-import { insertPoints, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
+import { conditional, endIndex, onlyGoesOn, insertPoints, isIfElse, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
 
 export const STEP_W = 280;
 export const STEP_H = 68;
+/** An end with a condition or a message says it on up to three lines. */
+export const END_CARD_H = 92;
 export const POINT_W = 28;
 export const POINT_H = 28;
 const GAP_Y = 14;
@@ -17,23 +19,48 @@ const LANE_TOP = 22;
 const LANE_BOTTOM = 14;
 /** The frame of a lane reaches this far beyond its steps. */
 const LANE_PAD = 12;
+/** The end of the main line ("Ende"), the end of an if/else lane and the way past a branch without "Sonst". */
+export const END_W = 168;
+export const END_H = 36;
+export const LANE_END_W = 136;
+export const LANE_END_H = 28;
+export const BYPASS_W = 136;
+export const BYPASS_H = 28;
+/** The least width of a lane: its frame holds a name like "Sonst: weiter" left of its middle. */
+export const LANE_MIN_W = 232;
 
 export interface LayoutNode {
-  /** `trigger:<id>`, `step:<id>` or `insert:<list>:<index>`. */
+  /**
+   * `trigger:<id>`, `step:<id>`, `insert:<list>:<index>`, `end:main` (the end
+   * of the main line), `lane-end:<list>` (where an if/else lane goes on) or
+   * `bypass:<id>` (the way past a branch when no case applies).
+   */
   readonly key: string;
-  readonly kind: "trigger" | "step" | "insert";
+  readonly kind: "trigger" | "step" | "insert" | "end" | "laneEnd" | "bypass";
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
   readonly stepId?: string;
   readonly point?: InsertPoint;
+  /** The insert point below a step's lanes, where they come together. */
+  readonly join?: true;
+  /** A step no run reaches, as a step before it ends the run. */
+  readonly unreachable?: true;
+  /** The list of the lane whose end this is. */
+  readonly lane?: string;
 }
 
 /** The name of a lane: what the steps of a nested list are to the step that holds them. */
 export type LaneName =
   | { readonly kind: "case"; readonly n: number; readonly when: string }
   | { readonly kind: "default" | "each" | "repeat" | "try" | "catch" | "finally" | "compensate" | "section" | "batch" | "steps" }
+  /** An error path that does not end the run: after it the run goes on behind the try step. */
+  | { readonly kind: "catchOn" }
+  /** An empty "Sonst": when no case applies the run goes on behind the branch. */
+  | { readonly kind: "defaultOn" }
+  /** The guarded step of a try step whose error path only goes on. */
+  | { readonly kind: "tryGoesOn" }
   | { readonly kind: "branch"; readonly n: number };
 
 /** A frame drawn behind the steps of one nested list, with the lane's name. */
@@ -77,10 +104,27 @@ export function laneName(step: Item, pointer: string, at: string): LaneName {
   return { kind: (byType[type ?? ""] ?? "steps") as "steps" };
 }
 
+/**
+ * The lane's name on the canvas: an error path says that the run goes on
+ * after it, and so does an empty "Sonst".
+ */
+export function lanePlaced(step: Item, pointer: string, at: string, items: readonly unknown[]): LaneName {
+  const name = laneName(step, pointer, at);
+  if (name.kind === "default" && items.length === 0) {
+    return { kind: "defaultOn" };
+  }
+  if (name.kind === "try" && onlyGoesOn(step)) {
+    return { kind: "tryGoesOn" };
+  }
+  return name.kind === "catch" && endIndex(items) < 0 ? { kind: "catchOn" } : name;
+}
+
 export interface LayoutEdge {
   readonly key: string;
   readonly from: string;
   readonly to: string;
+  /** The way past a branch when no case applies, drawn dashed. */
+  readonly variant?: "bypass";
 }
 
 export interface Layout {
@@ -97,6 +141,35 @@ function isItem(value: unknown): value is Item {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Whether the lane at `at` of the step ends in a node of its own (an if/else lane). */
+function hasLaneEnd(step: Item, at: string): boolean {
+  return isIfElse(step) && (at.endsWith("/cases/0/steps") || at.endsWith("/default"));
+}
+
+/** A branch without "Sonst" gets a column for the way past it. */
+function hasBypass(step: Item): boolean {
+  return typeof step.type === "string" && step.type.startsWith("switch@") && !Array.isArray(step.default);
+}
+
+/** The width of the columns of a step's lanes, the way past included. */
+function cardHeight(step: Item): number {
+  const end = typeof step.type === "string" && step.type.startsWith("end@");
+  const long = (typeof step.when === "string" && step.when.trim() !== "") || (typeof step.message === "string" && step.message !== "");
+  return end && long ? END_CARD_H : STEP_H;
+}
+
+function columns(step: Item, pointer: string): { items: readonly unknown[]; at: string; width: number }[] {
+  // An error path that only goes on ("Weitermachen") is no lane of its own:
+  // the lane of the guarded step says it.
+  const lists = nestedLists(step, pointer).filter(([, at]) => !(at === `${pointer}/catch` && onlyGoesOn(step)));
+  return lists.map(([items, at]) => ({
+    items,
+    at,
+    // Each lane is wide enough for its name in the left half of its frame.
+    width: Math.max(listWidth(items, at), hasLaneEnd(step, at) ? LANE_END_W : 0, LANE_MIN_W),
+  }));
+}
+
 function listWidth(items: readonly unknown[], pointer: string): number {
   return items.reduce<number>(
     (widest, item, index) => (isItem(item) ? Math.max(widest, stepWidth(item, `${pointer}/${index}`)) : widest),
@@ -105,12 +178,13 @@ function listWidth(items: readonly unknown[], pointer: string): number {
 }
 
 function stepWidth(step: Item, pointer: string): number {
-  const nested = nestedLists(step, pointer);
+  const nested = columns(step, pointer);
   if (nested.length === 0) {
     return STEP_W;
   }
-  const columns = nested.reduce((sum, [items, at]) => sum + listWidth(items, at), 0) + GAP_X * (nested.length - 1);
-  return Math.max(STEP_W, columns);
+  const bypass = hasBypass(step) ? GAP_X + BYPASS_W : 0;
+  const width = nested.reduce((sum, c) => sum + c.width, 0) + GAP_X * (nested.length - 1) + bypass;
+  return Math.max(STEP_W, width);
 }
 
 export function layout(definition: Definition): Layout {
@@ -130,13 +204,13 @@ export function layout(definition: Definition): Layout {
   const centres = new Map<string, number>();
   const centreOf = (list: string): number => centres.get(list) ?? centre;
 
-  const connect = (from: readonly string[], to: string): void => {
+  const connect = (from: readonly string[], to: string, variant?: "bypass"): void => {
     for (const key of from) {
-      edges.push({ key: `${key}>${to}`, from: key, to });
+      edges.push({ key: `${key}>${to}`, from: key, to, ...(variant === undefined ? {} : { variant }) });
     }
   };
 
-  const point = (list: string, index: number, y: number, from: readonly string[]): string => {
+  const point = (list: string, index: number, y: number, from: readonly string[], join = false): string => {
     const key = `insert:${list}:${index}`;
     const found = points.get(key);
     nodes.push({
@@ -147,59 +221,97 @@ export function layout(definition: Definition): Layout {
       width: POINT_W,
       height: POINT_H,
       ...(found === undefined ? {} : { point: found }),
+      ...(join ? { join: true as const } : {}),
     });
     connect(from, key);
     return key;
   };
 
-  const place = (items: readonly unknown[], list: string, x: number, top: number, from: readonly string[]) => {
+  const place = (items: readonly unknown[], list: string, x: number, top: number, from: readonly string[], laneEnd = false) => {
     centres.set(list, x);
     let y = top;
     let exits = [point(list, 0, y, from)];
     y += POINT_H + GAP_Y;
+    // After a step that ends the run the list has no insert point, and the
+    // steps after it (from the text view) have no way in.
+    const end = endIndex(items);
     items.forEach((item, index) => {
       if (!isItem(item)) {
         return;
       }
       const id = String(item.id ?? "");
       const key = `step:${id}`;
-      nodes.push({ key, kind: "step", x: Math.round(x - STEP_W / 2), y, width: STEP_W, height: STEP_H, stepId: id });
-      connect(exits, key);
-      exits = [key];
-      y += STEP_H + GAP_Y;
-      const nested = nestedLists(item, `${list}/${index}`);
+      const unreachable = end >= 0 && index > end;
+      nodes.push({
+        key,
+        kind: "step",
+        x: Math.round(x - STEP_W / 2),
+        y,
+        width: STEP_W,
+        height: cardHeight(item),
+        stepId: id,
+        ...(unreachable ? { unreachable: true as const } : {}),
+      });
+      connect(unreachable ? [] : exits, key);
+      // An end has no way out, unless it ends the run only under a condition.
+      exits = typeof item.type === "string" && item.type.startsWith("end@") && !conditional(item) ? [] : [key];
+      y += cardHeight(item) + GAP_Y;
+      const nested = columns(item, `${list}/${index}`);
       if (nested.length > 0) {
-        const widths = nested.map(([nestedItems, at]) => listWidth(nestedItems, at));
-        let left = x - (widths.reduce((a, b) => a + b, 0) + GAP_X * (nested.length - 1)) / 2;
+        const bypass = hasBypass(item);
+        const total = nested.reduce((a, c) => a + c.width, 0) + GAP_X * (nested.length - 1) + (bypass ? GAP_X + BYPASS_W : 0);
+        let left = x - total / 2;
         y += LANE_TOP;
         let bottom = y;
         const joined: string[] = [];
-        const columns: { at: string; left: number; width: number }[] = [];
-        nested.forEach(([nestedItems, at], n) => {
-          const columnWidth = widths[n] ?? POINT_W;
-          const placed = place(nestedItems, at, left + columnWidth / 2, y, [key]);
+        const placedColumns: { at: string; items: readonly unknown[]; left: number; width: number }[] = [];
+        nested.forEach((column) => {
+          const placed = place(column.items, column.at, left + column.width / 2, y, unreachable ? [] : [key], hasLaneEnd(item, column.at));
           bottom = Math.max(bottom, placed.bottom);
           joined.push(...placed.exits);
-          columns.push({ at, left, width: columnWidth });
-          left += columnWidth + GAP_X;
+          placedColumns.push({ at: column.at, items: column.items, left, width: column.width });
+          left += column.width + GAP_X;
         });
         // Every lane gets a frame of the same height, so the lanes read as one row.
-        for (const column of columns) {
+        for (const column of placedColumns) {
           frames.push({
             key: `frame:${column.at}`,
             x: Math.round(column.left - LANE_PAD),
             y: y - LANE_PAD,
             width: Math.round(column.width + 2 * LANE_PAD),
             height: bottom - GAP_Y - y + 2 * LANE_PAD,
-            name: laneName(item, `${list}/${index}`, column.at),
+            name: lanePlaced(item, `${list}/${index}`, column.at, column.items),
           });
         }
+        // Without "Sonst" the run goes on past the branch when no case applies.
+        if (bypass) {
+          const past = `bypass:${id}`;
+          nodes.push({ key: past, kind: "bypass", x: Math.round(left), y, width: BYPASS_W, height: BYPASS_H, stepId: id });
+          connect(unreachable ? [] : [key], past, "bypass");
+          joined.push(past);
+          bottom = Math.max(bottom, y + BYPASS_H + GAP_Y);
+        }
         y = bottom + LANE_BOTTOM;
-        exits = joined;
+        // A step with a condition is skipped when it does not hold: when no
+        // lane goes on, the way on starts at the step itself.
+        exits = unreachable ? [] : joined.length === 0 && conditional(item) ? [key] : joined;
       }
-      exits = [point(list, index + 1, y, exits)];
+      if (end >= 0 && index >= end) {
+        exits = [];
+        return;
+      }
+      exits = [point(list, index + 1, y, exits, nested.length > 0)];
       y += POINT_H + GAP_Y;
     });
+    // An if/else lane that goes on ends in a node of its own: there the
+    // person decides where it goes on (ADR 0154: by drag and drop or menu).
+    if (laneEnd && end < 0) {
+      const key = `lane-end:${list}`;
+      nodes.push({ key, kind: "laneEnd", x: Math.round(x - LANE_END_W / 2), y, width: LANE_END_W, height: LANE_END_H, lane: list });
+      connect(exits, key);
+      exits = [key];
+      y += LANE_END_H + GAP_Y;
+    }
     return { bottom: y, exits };
   };
 
@@ -220,6 +332,12 @@ export function layout(definition: Definition): Layout {
     }
     top = STEP_H + GAP_Y;
   }
-  const { bottom } = place(main, MAIN, centre, top, start);
-  return { nodes, edges, frames, width: Math.ceil(width), height: bottom };
+  const { bottom, exits } = place(main, MAIN, centre, top, start);
+  // The main line ends visibly, unless every way through it ends before.
+  if (exits.length === 0) {
+    return { nodes, edges, frames, width: Math.ceil(width), height: bottom };
+  }
+  nodes.push({ key: "end:main", kind: "end", x: Math.round(centre - END_W / 2), y: bottom, width: END_W, height: END_H });
+  connect(exits, "end:main");
+  return { nodes, edges, frames, width: Math.ceil(Math.max(width, END_W)), height: bottom + END_H };
 }

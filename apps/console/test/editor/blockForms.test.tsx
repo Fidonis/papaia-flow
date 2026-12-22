@@ -95,6 +95,16 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     expect(checkDefinition(start, BLOCKS, "de").map((p) => p.field)).toEqual(["assignees"]);
   });
 
+  it("takes an empty object as given, as flow-api does, unless it names who decides or is notified", () => {
+    const steps = [
+      { id: "go-on", type: "set@1", values: {} },
+      { id: "approval", type: "approval@1", outcomes: ["approve", "reject"], assignees: {} },
+      { id: "notify", type: "notify@1", to: {}, text: "Hallo" },
+    ];
+    const found = checkDefinition(workflow([{ id: "start", type: "manual@1" }], steps), BLOCKS, "de").filter((p) => p.code === "FLOW-REQUIRED-MISSING");
+    expect(found.map((p) => `${p.step}/${p.field ?? ""}`)).toEqual(["approval/assignees", "notify/to"]);
+  });
+
   it("gives the instruction of a model several lines and a short field one", async () => {
     const user = userEvent.setup();
     const start = workflow([{ id: "start", type: "manual@1" }], [{ id: "ask", type: "llm@1", input: {} }]);

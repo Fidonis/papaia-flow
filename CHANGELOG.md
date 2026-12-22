@@ -12,6 +12,60 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: if/else, ends and error paths on the canvas. A new "Verzweigung"
+  comes with the lanes "Wenn …" (its condition is asked for at once) and
+  "Sonst". Every way ends visibly: the main line ends in "Ende ·
+  erfolgreich", an end step is drawn as an end card with its outcome and
+  message and without a line out of it, no insert point follows it, and
+  steps after it are marked "Wird nie erreicht". A branch without "Sonst"
+  shows the way past it ("Kein Fall trifft zu"), the point below a step's
+  lanes is marked as the place where they come together, and an error path
+  that does not end says that the run goes on after it. The end of an
+  if/else lane is a handle: dragged onto a later insert point of the
+  branch's list the lane rejoins only there, and the steps it skips move
+  into the other lane ("Sonst" is created when missing); dropped on the end
+  of the main line it ends the run there, as succeeded or with an error. The
+  same choices are in a menu on the handle, on the canvas and in the
+  outline. Rejoining later is offered only for a branch with one case and
+  only while neither way ends the run. A step's menu offers "Bei Fehler
+  absichern …" (an error path around the step, ending the run with an error
+  or with steps of one's own) and, on the error path, "Absicherung
+  aufheben". A case without a condition and an empty lane are named by the
+  check as a missing value; an empty "Sonst" is not: it reads "Sonst:
+  weiter", and the editor leaves it out of what it stores, since flow-api
+  refuses an empty step list; the source view and the submission work on
+  that stored form too. A step that ends the run under a condition (`when`)
+  ends it only when the condition holds: its card says "…, wenn …", the way
+  goes on after it and nothing after it is marked unreachable. A lane does
+  not rejoin where that would break a read of another step; the menu says
+  which step reads which. The editor's check names a read of a later step
+  (FLOW-EXPR-FORWARD-REFERENCE) as flow-api does, naming the reader or the
+  place outside the steps; the notes and the reply into the conversation may
+  read any step. "Bei Fehler absichern …"
+  can also let the run go on: `on_error: continue` where the planner
+  evaluates it, marked on the card, else a try step whose error path only
+  goes on, shown as the lane "Bei Fehler weiter" without a card
+  of its own. The submission is blocked exactly while the list of findings
+  shows one that blocks (flow-api's notes about assignees it could not
+  check block nothing); a present empty object (`values: {}`) counts as
+  given, as in flow-api, except for who decides or is notified. After a change of the structure the view fits the
+  whole width, never below a readable scale (0.6; wider, it centres on the
+  step being worked on), draws a workflow that became smaller larger again
+  (up to 1), and a new size of the canvas keeps a view the person moved or
+  scaled; ends with a condition show it on up
+  to three lines, every lane is wide enough for its name. And the guard is taken back from the guarded step itself. Lane names use
+  the label of a trigger field and quote a value with ‚…‘; lane names are
+  drawn above the edges; the canvas fits again when a change lets steps
+  fall out of view; lane names stay in the left half of their frame, so no
+  edge crosses them, and the menu at a lane's end opens upward without room
+  below. A guarded step says so on its card ("Abgesichert: weiter bei
+  Fehler"), an end card shows its text on two lines, and an empty lane is
+  named as "Im Zweig „…“ von „…“ fehlt ein Schritt.". A finding that does
+  not block is shown as a hint (amber, "1 Hinweis", a visible count over
+  the list), and a read of a trigger field the trigger never
+  brought says "den der Auslöser nicht liefert". An opened stored draft
+  reads "Gespeichert". No change of the definition schema or the validator
+  (ADR 0212).
 - Editor: a trigger can be removed and replaced. Its menu offers
   "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
   entfernen"; a drop on the trigger's card (and, with one trigger, a click
@@ -254,6 +308,11 @@ file mirrors the published releases.
   (of a batch only its id, run and step). flow-control applies the grants
   at its next start; no migration is needed. A test now checks every table
   of `flow_api` for a grant or a recorded reason why flow-api has none.
+- Editor: after a change on the canvas most edges were no longer drawn.
+  The nodes are built anew with every change, and the graph library
+  forgets the measured connection points of a node object it has not seen
+  while it does not measure a node of unchanged size again; the nodes now
+  carry their connection points (the middle of their top and bottom edge).
 - The templates R1, R2 and R8 read the fields of a model answer at
   `output.<field>`; a model step keeps them under `output.data`, so the
   steps after it saw no values. Their regression files stubbed the wrong

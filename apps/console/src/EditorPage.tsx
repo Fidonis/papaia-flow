@@ -14,7 +14,7 @@ import { Alert, ErrorBlock, Loading, Message } from "./kit";
 import { Editor } from "./editor/Editor";
 import { choicesOf, type Hidden } from "./editor/catalog";
 import type { Problem } from "./editor/form";
-import type { BlockChoice, Definition } from "./editor/structure";
+import { forStorage, type BlockChoice, type Definition } from "./editor/structure";
 import { draftApi, FOLDER, NAME, type DraftApi, type Saved } from "./draftApi";
 import { FolderPicker } from "./FolderPicker";
 import { rememberFolder, toMetadata, toPath, type FolderList } from "./folderApi";
@@ -335,7 +335,10 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
       live = false;
     };
   }, [trial, trialResult]);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // Whether the editor's list shows a finding that blocks the submission.
+  const [blocking, setBlocking] = useState(false);
+  // A stored draft opens as saved; a new one has not been saved yet.
+  const [status, setStatus] = useState<Status>(revision === "" ? { kind: "idle" } : { kind: "saved", at: "" });
   // The definition as the editor holds it, and the saves so far (a stored
   // version counts as one): the submission works on the stored draft.
   const current = useRef<Definition>(initial);
@@ -397,7 +400,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         return;
       }
       const ask = ++asked.current;
-      void api.assignees(definition, csrf, lang).then((found) => {
+      void api.assignees(forStorage(definition), csrf, lang).then((found) => {
         if (ask === asked.current) {
           setRemote(found);
         }
@@ -421,7 +424,8 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
     pending.current = null;
     busy.current = true;
     setStatus({ kind: "saving" });
-    const saved: Saved = await api.save(workflow, definition, read.current, csrf, lang);
+    // An empty "Sonst" is not stored: flow-api refuses an empty step list.
+    const saved: Saved = await api.save(workflow, forStorage(definition), read.current, csrf, lang);
     busy.current = false;
     stored.current = saved.kind === "saved";
     if (saved.kind === "saved") {
@@ -537,6 +541,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         lockedBy={lockedBy}
         connections={usable}
         remoteProblems={remote}
+        onBlocking={setBlocking}
         unsaved={status.kind === "incomplete" || status.kind === "refused"}
         saveState={<StatusLine lang={lang} status={status} active={workflows.some((w) => w.workflow === workflow && w.status === "active")} />}
         trial={shown}
@@ -550,10 +555,10 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
             csrf={csrf}
             workflow={workflow}
             api={review}
-            current={() => JSON.stringify(current.current, null, 2)}
+            current={() => JSON.stringify(forStorage(current.current), null, 2)}
             prepare={prepare}
             saves={saves}
-            blocked={status.kind === "incomplete" ? "definition_invalid" : null}
+            blocked={status.kind === "incomplete" || blocking ? "definition_invalid" : null}
           />
           </div>
         }
@@ -566,6 +571,9 @@ function StatusLine({ lang, status, active }: { readonly lang: Language; readonl
   let shown = "";
   if (status.kind === "saving") {
     shown = text(lang, "draft.saving");
+  } else if (status.kind === "saved" && status.at === "") {
+    // As opened: saved before; an active workflow says that its version stays active.
+    shown = active ? "" : text(lang, "draft.saved", { time: "" }).trim();
   } else if (status.kind === "saved") {
     const at = new Date(status.at);
     const time = Number.isNaN(at.getTime()) ? "" : at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
