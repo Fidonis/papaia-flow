@@ -675,3 +675,52 @@ export function unwrap(definition: Definition, id: string): Definition {
 export function guardSteps(step: Readonly<Record<string, unknown>>): number {
   return order({ spec: { steps: [...(itemsOf(step.catch) ?? []), ...(itemsOf(step.finally) ?? [])] } }).length;
 }
+
+// -- an empty "Sonst" ----------------------------------------------------------------
+
+// The editor keeps an empty "Sonst" of an if/else: there the person adds steps,
+// and on the canvas it reads "Sonst: weiter". The definition does not hold it,
+// because a step list has at least one step; an if/else without "Sonst" goes on
+// after the branch when its condition does not apply, which is the same thing.
+
+function eachSwitch(node: unknown, act: (step: Mutable) => void): void {
+  if (Array.isArray(node)) {
+    node.forEach((item) => eachSwitch(item, act));
+    return;
+  }
+  if (!isRecord(node)) {
+    return;
+  }
+  if (typeName(node) === "switch") {
+    act(node);
+  }
+  for (const [items] of nestedLists(node, "")) {
+    eachSwitch(items, act);
+  }
+}
+
+/** The definition as the editor shows it: every if/else has its "Sonst", empty or not. */
+export function withElse(definition: Definition): Definition {
+  const next = copy(definition);
+  let changed = false;
+  eachSwitch(specOf(next).steps, (step) => {
+    if (isIfElse(step) && !("default" in step)) {
+      step.default = [];
+      changed = true;
+    }
+  });
+  return changed ? next : definition;
+}
+
+/** The definition as it is stored: an empty "Sonst" is left out. */
+export function forStorage(definition: Definition): Definition {
+  const next = copy(definition);
+  let changed = false;
+  eachSwitch(specOf(next).steps, (step) => {
+    if (Array.isArray(step.default) && step.default.length === 0) {
+      delete step.default;
+      changed = true;
+    }
+  });
+  return changed ? next : definition;
+}

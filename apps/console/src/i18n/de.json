@@ -1242,6 +1242,7 @@
   "editor.bypass": "Kein Fall trifft zu",
   "editor.lane.caseOpen": "Fall {n}: Bedingung fehlt",
   "editor.lane.catchOn": "Bei Fehler (danach weiter)",
+  "editor.lane.defaultOn": "Sonst: weiter",
   "editor.laneStep": "Schritt im Zweig {lane}",
   "branch.conditionOf": "Bedingung von Fall {n}",
   "editor.guardAsk": "„{step}“ bei Fehler absichern?",

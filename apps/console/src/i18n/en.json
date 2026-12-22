@@ -1242,6 +1242,7 @@
   "editor.bypass": "No case applies",
   "editor.lane.caseOpen": "Case {n}: condition missing",
   "editor.lane.catchOn": "If it fails (then goes on)",
+  "editor.lane.defaultOn": "Otherwise: go on",
   "editor.laneStep": "step in the branch {lane}",
   "branch.conditionOf": "condition of case {n}",
   "editor.guardAsk": "Guard “{step}” against failure?",

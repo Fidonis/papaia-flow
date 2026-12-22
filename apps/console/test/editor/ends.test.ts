@@ -6,6 +6,7 @@ import { checkDefinition } from "../../src/editor/form";
 import {
   endLane,
   endsRun,
+  forStorage,
   ifElseLane,
   insertPoints,
   insideBatch,
@@ -14,6 +15,7 @@ import {
   setNote,
   unreachableSteps,
   unwrap,
+  withElse,
   wrapInTry,
   type BlockChoice,
   type Definition,
@@ -172,10 +174,53 @@ describe("an error path around a step", () => {
     expect(empty.map((p) => p.field)).toEqual(["lane:/spec/steps/1/catch"]);
   });
 
-  it("names a case without a condition", () => {
+  it("names a case without a condition and an empty case, but not an empty \"Sonst\"", () => {
     const open = pdf();
-    ((open.spec as { steps: { cases: { when: string }[] }[] }).steps[0]!.cases[0]!).when = "";
-    const found = checkDefinition(open, BLOCKS, "de").filter((p) => p.step === "pdf");
-    expect(found.map((p) => p.field)).toEqual(["case-0", `lane:${OTHERWISE}`]);
+    const branch = (open.spec as { steps: { cases: { when: string; steps: unknown[] }[] }[] }).steps[0]!;
+    branch.cases[0]!.when = "";
+    expect(checkDefinition(open, BLOCKS, "de").filter((p) => p.step === "pdf").map((p) => p.field)).toEqual(["case-0"]);
+    branch.cases[0]!.steps = [];
+    expect(checkDefinition(open, BLOCKS, "de").filter((p) => p.step === "pdf").map((p) => p.field)).toEqual(["case-0", `lane:${CASE}`]);
+  });
+});
+
+describe("an empty \"Sonst\"", () => {
+  it("lets the run after an if/else whose \"Sonst\" ends come only from the case", () => {
+    const ended = layout(pdf([{ id: "stop", type: "end@1", outcome: "failed" }]));
+    expect(ended.edges.filter((e) => e.to === "insert:/spec/steps:1").map((e) => e.from)).toEqual([`lane-end:${CASE}`]);
+    expect(node(ended.nodes, "insert:/spec/steps:1")?.join).toBe(true);
+    expect(ended.nodes.filter((n) => n.unreachable === true)).toEqual([]);
+  });
+
+  it("reads \"Sonst: weiter\" on the canvas", () => {
+    expect(layout(pdf()).frames.find((f) => f.key === `frame:${OTHERWISE}`)?.name).toEqual({ kind: "defaultOn" });
+    expect(layout(pdf([{ id: "stop", type: "end@1", outcome: "failed" }])).frames.find((f) => f.key === `frame:${OTHERWISE}`)?.name).toEqual({ kind: "default" });
+  });
+
+  it("is left out when stored and comes back when the draft is opened", () => {
+    const stored = forStorage(pdf());
+    expect((stored.spec as { steps: Record<string, unknown>[] }).steps[0]).not.toHaveProperty("default");
+    expect(withElse(stored)).toEqual(pdf());
+    // A full "Sonst" stays, and a draft without an empty one is passed on as it is.
+    const full = pdf([{ id: "stop", type: "end@1", outcome: "failed" }]);
+    expect(forStorage(full)).toBe(full);
+    expect(withElse(full)).toBe(full);
+  });
+
+  it("is left out in a nested branch, and a branch of several cases gets none", () => {
+    const nested: Definition = {
+      spec: {
+        steps: [
+          { id: "guard", type: "try@1", steps: [{ id: "inner", type: "switch@1", cases: [{ when: "${a}", steps: [{ id: "x", type: "notify@1" }] }], default: [] }] },
+          { id: "many", type: "switch@1", cases: [{ when: "${a}", steps: [{ id: "y", type: "notify@1" }] }, { when: "${b}", steps: [{ id: "z", type: "notify@1" }] }] },
+        ],
+      },
+    };
+    const stored = forStorage(nested);
+    const steps = (stored.spec as { steps: { steps?: Record<string, unknown>[] }[] }).steps;
+    expect(steps[0]?.steps?.[0]).not.toHaveProperty("default");
+    expect(withElse(stored)).toEqual(nested);
+    // The input is left untouched (the undo history keeps it).
+    expect((nested.spec as { steps: { steps: Record<string, unknown>[] }[] }).steps[0]!.steps[0]).toHaveProperty("default");
   });
 });

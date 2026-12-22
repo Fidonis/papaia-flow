@@ -40,6 +40,7 @@ import {
   rejoinTargets,
   unreachableSteps,
   unwrap,
+  withElse,
   wrapInTry,
   stepIds,
   insertPoints,
@@ -178,7 +179,7 @@ export function Editor({
   workflows = NO_WORKFLOWS,
   evaluate,
 }: EditorProps): ReactElement {
-  const [history, setHistory] = useState<History<Definition>>(() => begin(initial));
+  const [history, setHistory] = useState<History<Definition>>(() => begin(withElse(initial)));
   const [status, setStatus] = useState("");
   const [chooser, setChooser] = useState<InsertPoint | null>(null);
   // The trigger the block choice replaces ("Auslöser ersetzen …").

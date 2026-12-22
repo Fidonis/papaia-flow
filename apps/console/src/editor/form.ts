@@ -573,7 +573,8 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
  * What the shape of the steps still lacks: a case without a condition and a
  * lane without steps (the definition asks at least one step in each). Both
  * are a value missing in the step that holds them; the field of an empty lane
- * is `lane:<its list>`, so the finding leads to the lane's insert point.
+ * is `lane:<its list>`, so the finding leads to the lane's insert point. An
+ * empty "Sonst" is none: it is left out when the draft is stored.
  */
 function structureProblems(definition: Definition, blocks: readonly BlockChoice[], lang: Language): Problem[] {
   const out: Problem[] = [];
@@ -594,8 +595,10 @@ function structureProblems(definition: Definition, blocks: readonly BlockChoice[
         }
       });
     }
+    // An empty "Sonst" is no finding: there the run goes on after the branch.
+    const otherwise = `${pointer}/default`;
     for (const [items, at] of nestedLists(step, pointer)) {
-      if (items.length === 0) {
+      if (items.length === 0 && at !== otherwise) {
         const lane = laneText(lang, laneName(step, pointer, at));
         out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: `lane:${at}`, values: { step: name, field: text(lang, "editor.laneStep", { lane }), kind: text(lang, "editor.kindStep") } });
       }

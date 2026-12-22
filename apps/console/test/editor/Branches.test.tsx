@@ -64,7 +64,8 @@ describe("if/else on the canvas", () => {
     await user.click(within(screen.getByRole("dialog", { name: "Baustein wählen" })).getByRole("button", { name: "Verzweigung" }));
     expect(last()).toEqual([{ id: "switch", type: "switch@1", cases: [{ when: "", steps: [] }], default: [] }]);
     expect(screen.getByText("Fall 1: Bedingung fehlt")).toBeTruthy();
-    expect(screen.getByText("Sonst")).toBeTruthy();
+    // An empty "Sonst" goes on after the branch, and is no finding.
+    expect(screen.getByText("Sonst: weiter")).toBeTruthy();
     // The settings open with the focus on the condition of the case.
     expect(document.activeElement?.id).toMatch(/-case-0-subject$/);
     expect(screen.getByText("Ende · erfolgreich")).toBeTruthy();

@@ -14,7 +14,7 @@ import { Alert, ErrorBlock, Loading, Message } from "./kit";
 import { Editor } from "./editor/Editor";
 import { choicesOf, type Hidden } from "./editor/catalog";
 import type { Problem } from "./editor/form";
-import type { BlockChoice, Definition } from "./editor/structure";
+import { forStorage, type BlockChoice, type Definition } from "./editor/structure";
 import { draftApi, FOLDER, NAME, type DraftApi, type Saved } from "./draftApi";
 import { FolderPicker } from "./FolderPicker";
 import { rememberFolder, toMetadata, toPath, type FolderList } from "./folderApi";
@@ -397,7 +397,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         return;
       }
       const ask = ++asked.current;
-      void api.assignees(definition, csrf, lang).then((found) => {
+      void api.assignees(forStorage(definition), csrf, lang).then((found) => {
         if (ask === asked.current) {
           setRemote(found);
         }
@@ -421,7 +421,8 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
     pending.current = null;
     busy.current = true;
     setStatus({ kind: "saving" });
-    const saved: Saved = await api.save(workflow, definition, read.current, csrf, lang);
+    // An empty "Sonst" is not stored: flow-api refuses an empty step list.
+    const saved: Saved = await api.save(workflow, forStorage(definition), read.current, csrf, lang);
     busy.current = false;
     stored.current = saved.kind === "saved";
     if (saved.kind === "saved") {

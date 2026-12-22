@@ -23,6 +23,11 @@ superseded_by: null
 > is removed and replaced there, a block dropped on its card replaces it, and
 > the insert point of the trigger returns once it is removed.
 
+> Amended by ADR 0212 on 2026-12-22: every way ends visibly (end node, end
+> card, "Wird nie erreicht"), the end of an if/else lane is a handle that
+> rejoins the lane later by a reorder of the steps or ends the run, and a
+> step is guarded by an error path (`try@1`).
+
 ## Context
 
 People who are not developers build workflows in the console. The interface

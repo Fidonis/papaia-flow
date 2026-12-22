@@ -31,8 +31,10 @@ file mirrors the published releases.
   absichern …" (an error path around the step, ending the run with an error
   or with steps of one's own) and, on the error path, "Absicherung
   aufheben". A case without a condition and an empty lane are named by the
-  check as a missing value. No change of the definition schema or the
-  validator.
+  check as a missing value; an empty "Sonst" is not: it reads "Sonst:
+  weiter", and the editor leaves it out of what it stores, since flow-api
+  refuses an empty step list. No change of the definition schema or the
+  validator (ADR 0212).
 - Editor: a trigger can be removed and replaced. Its menu offers
   "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
   entfernen"; a drop on the trigger's card (and, with one trigger, a click
@@ -275,6 +277,11 @@ file mirrors the published releases.
   (of a batch only its id, run and step). flow-control applies the grants
   at its next start; no migration is needed. A test now checks every table
   of `flow_api` for a grant or a recorded reason why flow-api has none.
+- Editor: after a change on the canvas most edges were no longer drawn.
+  The nodes are built anew with every change, and the graph library
+  forgets the measured connection points of a node object it has not seen
+  while it does not measure a node of unchanged size again; the nodes now
+  carry their connection points (the middle of their top and bottom edge).
 - The templates R1, R2 and R8 read the fields of a model answer at
   `output.<field>`; a model step keeps them under `output.data`, so the
   steps after it saw no values. Their regression files stubbed the wrong

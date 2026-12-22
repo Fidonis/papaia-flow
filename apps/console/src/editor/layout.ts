@@ -53,6 +53,8 @@ export type LaneName =
   | { readonly kind: "default" | "each" | "repeat" | "try" | "catch" | "finally" | "compensate" | "section" | "batch" | "steps" }
   /** An error path that does not end the run: after it the run goes on behind the try step. */
   | { readonly kind: "catchOn" }
+  /** An empty "Sonst": when no case applies the run goes on behind the branch. */
+  | { readonly kind: "defaultOn" }
   | { readonly kind: "branch"; readonly n: number };
 
 /** A frame drawn behind the steps of one nested list, with the lane's name. */
@@ -96,9 +98,15 @@ export function laneName(step: Item, pointer: string, at: string): LaneName {
   return { kind: (byType[type ?? ""] ?? "steps") as "steps" };
 }
 
-/** The lane's name on the canvas: an error path says that the run goes on after it. */
-function lanePlaced(step: Item, pointer: string, at: string, items: readonly unknown[]): LaneName {
+/**
+ * The lane's name on the canvas: an error path says that the run goes on
+ * after it, and so does an empty "Sonst".
+ */
+export function lanePlaced(step: Item, pointer: string, at: string, items: readonly unknown[]): LaneName {
   const name = laneName(step, pointer, at);
+  if (name.kind === "default" && items.length === 0) {
+    return { kind: "defaultOn" };
+  }
   return name.kind === "catch" && endIndex(items) < 0 ? { kind: "catchOn" } : name;
 }
 

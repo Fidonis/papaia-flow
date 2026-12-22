@@ -6215,6 +6215,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.lane.defaultOn",
+    "text": "Sonst: weiter",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.laneStep",
     "text": "Schritt im Zweig {lane}",
     "kind": "text"

@@ -393,6 +393,37 @@ describe("saving safely", () => {
     expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
   });
 
+  it("stores an if/else without its empty \"Sonst\", and says a fresh branch is not saved yet", async () => {
+    // flow-api's draft check as far as the shape goes: a step list has at least one step.
+    const empty = (node: unknown): boolean =>
+      Array.isArray(node) ? node.length === 0 || node.some(empty) : node !== null && typeof node === "object" && Object.values(node).some(empty);
+    const server = new StandIn("anna");
+    server.catalogue = async () => [...CATALOGUE, entry("switch@1", "action", "Verzweigung"), entry("end@1", "action", "Ende")];
+    const save = server.save;
+    server.save = async (workflow, definition, revision) => {
+      server.refuse = empty((definition.spec as { steps: unknown }).steps)
+        ? { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1 }
+        : null;
+      return save(workflow, definition, revision);
+    };
+    const branch = { id: "check", type: "switch@1", cases: [{ when: "${trigger.data.ok}", steps: [{ id: "set", type: "set@1" }] }] };
+    server.versions.set("leave", [{ revision: "4", document: { ...STORED, spec: { ...(STORED.spec as object), steps: [branch] } } }]);
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    // The stored if/else has no "Sonst"; the editor shows it, empty.
+    expect(await screen.findByText("Sonst: weiter")).toBeTruthy();
+
+    await drop("Schritt nach Verzweigung einfügen", "mail/send@1");
+    await savedOnce(server, 1);
+    const stored = server.versions.get("leave")?.at(-1)?.document.spec as { steps: Record<string, unknown>[] };
+    expect(stored.steps.map((s) => s.type)).toEqual(["switch@1", "mail/send@1"]);
+    expect(stored.steps[0]).not.toHaveProperty("default");
+
+    // A fresh branch has a case without a step: flow-api refuses it, and the page says so.
+    await drop("Schritt nach E-Mail senden einfügen", "switch@1");
+    expect(await screen.findByText(/^Noch nicht gespeichert: Der Ablauf ist noch unvollständig/, undefined, { timeout: 4000 })).toBeTruthy();
+    expect(server.versions.get("leave")).toHaveLength(2);
+  });
+
   it("says when the workflow is not there", async () => {
     render(<EditWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} workflow="gone" />);
     expect(await screen.findByText("Diesen Ablauf gibt es nicht, oder Sie dürfen ihn nicht sehen.")).toBeTruthy();
