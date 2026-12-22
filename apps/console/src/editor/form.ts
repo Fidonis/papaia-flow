@@ -530,6 +530,7 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
   }
   const service = runAs.mode === "service";
   const account = service && typeof runAs.identity === "string" && runAs.identity !== "";
+  // As in flow-api: a person's webhook is refused in every mode but `caller`.
   const out: Problem[] = [];
   for (const trigger of triggersOf(definition)) {
     const type = typeof trigger.type === "string" ? trigger.type : "";
@@ -545,7 +546,7 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
     if (runAs.mode === "caller" && (type.startsWith("webhook/") || type === "workflow@1")) {
       out.push({ code: "FLOW-IDENTITY-SERVICE-REQUIRED", ...at });
     }
-    if (service && type === "webhook@1") {
+    if (runAs.mode !== "caller" && type === "webhook@1") {
       out.push({ code: "FLOW-IDENTITY-WEBHOOK-PERSON", ...at });
     }
   }

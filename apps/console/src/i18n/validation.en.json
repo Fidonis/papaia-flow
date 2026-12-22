@@ -326,9 +326,9 @@
       "todo": "Enter a declared service account svc-flow-<purpose>."
     },
     "FLOW-IDENTITY-SERVICE-REQUIRED": {
-      "what": "This trigger needs mode 'service'.",
+      "what": "This trigger starts without a person and needs a service account.",
       "consequence": "submit_blocked",
-      "todo": "Use run_as mode 'service'."
+      "todo": "Choose a service account under “More settings › Identity”."
     },
     "FLOW-IDENTITY-WEBHOOK-PERSON": {
       "what": "A webhook with a person's token runs as that person.",

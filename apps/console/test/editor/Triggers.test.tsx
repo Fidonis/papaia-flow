@@ -221,7 +221,11 @@ describe("trigger on the canvas (ADR 0211)", () => {
     expect(dialog.textContent).toContain("„Zeitplan“ startet ohne Person; stellen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto ein.");
     await user.click(within(dialog).getByRole("button", { name: "Ersetzen" }));
     expect(triggersIn(last())).toEqual([{ id: "schedule-cron", type: "schedule/cron@1" }]);
-    expect(screen.getByText("Zeitgesteuerte Abläufe brauchen ein Dienstkonto.")).toBeTruthy();
+    // The finding leads to the identity of the workflow, not into the trigger's form.
+    const item = screen.getAllByRole("listitem").find((li) => li.textContent?.startsWith("Zeitgesteuerte Abläufe brauchen ein Dienstkonto.") === true);
+    await user.click(within(item!).getByRole("button", { name: "Zum Feld" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Identität"));
+    expect(screen.queryByRole("form")).toBeNull();
   });
 
   it("leaves a trigger as it is when the same block is chosen again", async () => {

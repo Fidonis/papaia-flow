@@ -282,10 +282,16 @@ export function Editor({
     if (block.kind !== wanted || !blocks.includes(block)) {
       return;
     }
-    const present = triggersOf(definition)[0];
-    if (point.list === TRIGGERS && present !== undefined) {
+    // The trigger's insert point is drawn only while there is none; a choice
+    // left open from before replaces the one trigger, never one of several.
+    const present = triggersOf(definition);
+    if (point.list === TRIGGERS && present.length > 0) {
       setChooser(null);
-      askTrigger({ id: String(present.id ?? ""), block });
+      if (present.length > 1) {
+        setStatus(text(lang, "editor.triggerWhich", { step: block.name }));
+      } else {
+        askTrigger({ id: String(present[0]?.id ?? ""), block });
+      }
       return;
     }
     const step = stepFromBlock(definition, block);
@@ -918,6 +924,14 @@ export function Editor({
                 if (p.code === "FLOW-TRIGGER-MISSING") {
                   setConfiguring(null);
                   setChooser(insertPoints(definition).find((point) => point.list === TRIGGERS) ?? null);
+                } else if (IDENTITY_CODES.has(p.code)) {
+                  // The identity is a setting of the workflow, not of the trigger.
+                  setConfiguring(null);
+                  const details = root.current?.querySelector<HTMLDetailsElement>("details.flow-editor-more");
+                  if (details) {
+                    details.open = true;
+                  }
+                  root.current?.querySelector<HTMLElement>("#flow-identity")?.focus();
                 } else {
                   setConfiguring({ id: p.step, field: p.field });
                 }

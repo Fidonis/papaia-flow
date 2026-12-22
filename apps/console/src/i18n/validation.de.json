@@ -326,9 +326,9 @@
       "todo": "Ein deklariertes Dienstkonto svc-flow-<zweck> eintragen."
     },
     "FLOW-IDENTITY-SERVICE-REQUIRED": {
-      "what": "Dieser Auslöser braucht Modus 'service'.",
+      "what": "Dieser Auslöser startet ohne Person und braucht ein Dienstkonto.",
       "consequence": "submit_blocked",
-      "todo": "run_as mit Modus 'service' verwenden."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto."
     },
     "FLOW-IDENTITY-WEBHOOK-PERSON": {
       "what": "Ein Webhook mit Personentoken läuft als diese Person.",

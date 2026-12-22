@@ -95,9 +95,10 @@ schema of a trigger but could not be set in the editor.
    schedule (`FLOW-SCHEDULE-NO-SA`) or another event of a provider
    (`FLOW-EVENT-NO-SA`) without a service account, a provider's webhook or
    `workflow@1` in mode `caller` (`FLOW-IDENTITY-SERVICE-REQUIRED`), a
-   person's webhook (`webhook@1`) in mode `service`
-   (`FLOW-IDENTITY-WEBHOOK-PERSON`). Without `run_as` nothing is named, as
-   in flow-api.
+   person's webhook (`webhook@1`)
+   (`FLOW-IDENTITY-WEBHOOK-PERSON`) in any mode but `caller`. Without
+   `run_as` nothing is named, as in flow-api. "Zum Feld" of these findings
+   opens "Weitere Einstellungen" at the identity of the workflow.
 
 ## Consequences
 
