@@ -365,6 +365,97 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "batch_id": {
+      "type": "integer",
+      "x-description": {
+       "de": "Unter dieser Nummer steht der Stapel beim Lauf.",
+       "en": "The batch is listed with the run under this number."
+      },
+      "x-title": {
+       "de": "Nummer des Stapels",
+       "en": "Number of the batch"
+      }
+     },
+     "errors": {
+      "type": "array",
+      "x-description": {
+       "de": "Die ersten Zeilen mit Fehler, je mit Zeile, Schritt und Fehler.",
+       "en": "The first rows with an error, each with row, step and error."
+      },
+      "x-title": {
+       "de": "Fehler",
+       "en": "Errors"
+      }
+     },
+     "errors_more": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn es mehr Fehler gab, als die Liste zeigt.",
+       "en": "Yes when there were more errors than the list shows."
+      },
+      "x-title": {
+       "de": "Weitere Fehler",
+       "en": "More errors"
+      }
+     },
+     "failed": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen einen Fehler hatten.",
+       "en": "How many rows had an error."
+      },
+      "x-title": {
+       "de": "Mit Fehler",
+       "en": "With an error"
+      }
+     },
+     "processed": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen ohne Fehler bearbeitet wurden.",
+       "en": "How many rows were handled without an error."
+      },
+      "x-title": {
+       "de": "Bearbeitet",
+       "en": "Processed"
+      }
+     },
+     "skipped": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen nicht mehr bearbeitet wurden.",
+       "en": "How many rows were no longer handled."
+      },
+      "x-title": {
+       "de": "Ausgelassen",
+       "en": "Skipped"
+      }
+     },
+     "total": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen der Stapel hatte.",
+       "en": "How many rows the batch had."
+      },
+      "x-title": {
+       "de": "Zeilen",
+       "en": "Rows"
+      }
+     }
+    },
+    "required": [
+     "batch_id",
+     "total",
+     "processed",
+     "failed",
+     "skipped",
+     "errors",
+     "errors_more"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Stapel",
@@ -463,6 +554,16 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Was mit dem Signal mitgeschickt wurde; bei mehreren Signalen auch dessen Name.",
+     "en": "What was sent with the signal; with several signals also its name."
+    },
+    "x-title": {
+     "de": "Daten des Signals",
+     "en": "Data of the signal"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Auf ein Signal warten",
@@ -531,6 +632,16 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Was der Unterablauf am Ende weitergibt.",
+     "en": "What the subflow passes on at its end."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Unterablauf",
@@ -624,6 +735,47 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "approved": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn eine Person den abweichenden Wert zugelassen hat.",
+       "en": "Yes when a person allowed the value that did not match."
+      },
+      "x-title": {
+       "de": "Von einer Person zugelassen",
+       "en": "Allowed by a person"
+      }
+     },
+     "valid": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn der Wert die Regeln erfüllt hat.",
+       "en": "Yes when the value met the rules."
+      },
+      "x-title": {
+       "de": "Erfüllt die Regeln",
+       "en": "Meets the rules"
+      }
+     },
+     "value": {
+      "x-description": {
+       "de": "Der Wert, der geprüft wurde.",
+       "en": "The value that was checked."
+      },
+      "x-title": {
+       "de": "Geprüfter Wert",
+       "en": "Checked value"
+      }
+     }
+    },
+    "required": [
+     "valid",
+     "value"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Prüfen",
@@ -713,6 +865,18 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "type": "object",
+    "x-description": {
+     "de": "Die Werte dieses Schritts unter ihren Namen.",
+     "en": "The values of this step under their names."
+    },
+    "x-properties-from": "values",
+    "x-title": {
+     "de": "Gesetzte Werte",
+     "en": "Values set"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Werte setzen",
@@ -754,6 +918,16 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Der umgeformte Wert dieses Schritts.",
+     "en": "The reshaped value of this step."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Umformen",
@@ -797,6 +971,16 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Die bearbeitete Liste dieses Schritts.",
+     "en": "The list this step worked on."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Listen bearbeiten",
@@ -878,6 +1062,7 @@
        "de": "Was das Modell mit den Funktionen erledigen soll.",
        "en": "What the model is to do with the functions."
       },
+      "x-level": "main",
       "x-title": {
        "de": "Auftrag",
        "en": "Instruction"
@@ -917,6 +1102,71 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "data": {
+      "x-description": {
+       "de": "Die Antwort in der vorgegebenen Form; leer ohne Vorgabe der Form.",
+       "en": "The answer in the shape asked for; empty without such a shape."
+      },
+      "x-title": {
+       "de": "Antwort als Daten",
+       "en": "Answer as data"
+      }
+     },
+     "rounds": {
+      "examples": [
+       2
+      ],
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Runden das Modell gebraucht hat.",
+       "en": "How many rounds the model needed."
+      },
+      "x-title": {
+       "de": "Runden",
+       "en": "Rounds"
+      }
+     },
+     "text": {
+      "examples": [
+       "Die Rechnung stammt von der Muster GmbH."
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Der Text, mit dem das Modell geantwortet hat.",
+       "en": "The text the model answered with."
+      },
+      "x-title": {
+       "de": "Antwort",
+       "en": "Answer"
+      }
+     },
+     "tokens": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Wortteile alle Runden zusammen gebraucht haben.",
+       "en": "How many tokens all rounds used together."
+      },
+      "x-title": {
+       "de": "Verbrauch",
+       "en": "Usage"
+      }
+     },
+     "transcript": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Aufrufe der Funktionen in jeder Runde.",
+       "en": "The calls of the functions in each round."
+      },
+      "x-title": {
+       "de": "Funktionsaufrufe",
+       "en": "Function calls"
+      }
+     }
+    },
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Modell mit Funktionen",
@@ -994,6 +1244,16 @@
     }
    },
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Was die Funktion zurückgegeben hat.",
+     "en": "What the function returned."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Funktion aufrufen",
@@ -1061,6 +1321,7 @@
        "de": "Was das Modell tun soll; Werte fügen Sie mit der Werteauswahl ein.",
        "en": "What the model is to do; insert values with the value picker."
       },
+      "x-level": "main",
       "x-title": {
        "de": "Auftrag",
        "en": "Instruction"
@@ -1098,6 +1359,57 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "data": {
+      "x-description": {
+       "de": "Die Antwort in der vorgegebenen Form; leer ohne Vorgabe der Form.",
+       "en": "The answer in the shape asked for; empty without such a shape."
+      },
+      "x-title": {
+       "de": "Antwort als Daten",
+       "en": "Answer as data"
+      }
+     },
+     "model": {
+      "type": "string",
+      "x-description": {
+       "de": "Das Modell, das geantwortet hat.",
+       "en": "The model that answered."
+      },
+      "x-title": {
+       "de": "Modell",
+       "en": "Model"
+      }
+     },
+     "text": {
+      "examples": [
+       "Die Rechnung stammt von der Muster GmbH."
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Der Text, mit dem das Modell geantwortet hat.",
+       "en": "The text the model answered with."
+      },
+      "x-title": {
+       "de": "Antwort",
+       "en": "Answer"
+      }
+     },
+     "usage": {
+      "type": "object",
+      "x-description": {
+       "de": "Wie viele Wortteile Auftrag und Antwort gebraucht haben.",
+       "en": "How many tokens the prompt and the answer used."
+      },
+      "x-title": {
+       "de": "Verbrauch",
+       "en": "Usage"
+      }
+     }
+    },
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Modell befragen",
@@ -1210,6 +1522,53 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "decided_by": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Die Personen, die so entschieden haben.",
+       "en": "The persons who decided so."
+      },
+      "x-title": {
+       "de": "Entschieden von",
+       "en": "Decided by"
+      }
+     },
+     "decision": {
+      "examples": [
+       "approve"
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Die Antwort, die die Personen gewählt haben.",
+       "en": "The answer the persons chose."
+      },
+      "x-title": {
+       "de": "Entscheidung",
+       "en": "Decision"
+      }
+     },
+     "form": {
+      "type": "object",
+      "x-description": {
+       "de": "Was die Person beim Entscheiden ins Formular eingetragen hat.",
+       "en": "What the person entered into the form when deciding."
+      },
+      "x-title": {
+       "de": "Angaben im Formular",
+       "en": "Entries of the form"
+      }
+     }
+    },
+    "required": [
+     "decision"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Freigabe",
@@ -1396,6 +1755,100 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "expires_at": {
+      "format": "date-time",
+      "type": "string",
+      "x-description": {
+       "de": "Bis dann bleibt die Datei erhalten, wenn kein Schritt sie weitergibt.",
+       "en": "The file is kept until then unless a step passes it on."
+      },
+      "x-title": {
+       "de": "Aufbewahrt bis",
+       "en": "Kept until"
+      }
+     },
+     "media_type": {
+      "examples": [
+       "text/plain"
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Ob die Datei Text oder strukturierte Daten enthält.",
+       "en": "Whether the file holds text or structured data."
+      },
+      "x-title": {
+       "de": "Art des Inhalts",
+       "en": "Kind of content"
+      }
+     },
+     "name": {
+      "type": "string",
+      "x-description": {
+       "de": "Der Name, unter dem die Datei abgelegt wurde.",
+       "en": "The name the file was stored under."
+      },
+      "x-title": {
+       "de": "Dateiname",
+       "en": "File name"
+      }
+     },
+     "ref": {
+      "type": "string",
+      "x-description": {
+       "de": "Unter dieser Kennung lesen spätere Schritte die Datei.",
+       "en": "Later steps read the file by this identifier."
+      },
+      "x-title": {
+       "de": "Kennung der Datei",
+       "en": "Identifier of the file"
+      }
+     },
+     "sha256": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Prüfsumme des Inhalts.",
+       "en": "The checksum of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
+     },
+     "size": {
+      "examples": [
+       2048
+      ],
+      "type": "integer",
+      "x-description": {
+       "de": "Die Größe der Datei in Byte.",
+       "en": "The size of the file in bytes."
+      },
+      "x-title": {
+       "de": "Größe",
+       "en": "Size"
+      }
+     }
+    },
+    "required": [
+     "ref",
+     "sha256",
+     "size",
+     "media_type",
+     "expires_at"
+    ],
+    "type": "object",
+    "x-description": {
+     "de": "Die Datei dieses Schritts; spätere Schritte nehmen sie als Ganzes.",
+     "en": "The file of this step; later steps take it as a whole."
+    },
+    "x-kind": "file",
+    "x-title": {
+     "de": "Datei",
+     "en": "File"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Zwischenergebnis ablegen",
@@ -1427,6 +1880,87 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "content": {
+      "x-description": {
+       "de": "Was in der Datei steht, als Text oder als Daten.",
+       "en": "What the file holds, as text or as data."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Content"
+      }
+     },
+     "media_type": {
+      "examples": [
+       "text/plain"
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Ob die Datei Text oder strukturierte Daten enthält.",
+       "en": "Whether the file holds text or structured data."
+      },
+      "x-title": {
+       "de": "Art des Inhalts",
+       "en": "Kind of content"
+      }
+     },
+     "ref": {
+      "type": "string",
+      "x-description": {
+       "de": "Unter dieser Kennung lesen spätere Schritte die Datei.",
+       "en": "Later steps read the file by this identifier."
+      },
+      "x-title": {
+       "de": "Kennung der Datei",
+       "en": "Identifier of the file"
+      }
+     },
+     "sha256": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Prüfsumme des Inhalts.",
+       "en": "The checksum of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
+     },
+     "size": {
+      "examples": [
+       2048
+      ],
+      "type": "integer",
+      "x-description": {
+       "de": "Die Größe der Datei in Byte.",
+       "en": "The size of the file in bytes."
+      },
+      "x-title": {
+       "de": "Größe",
+       "en": "Size"
+      }
+     }
+    },
+    "required": [
+     "ref",
+     "sha256",
+     "size",
+     "media_type",
+     "content"
+    ],
+    "type": "object",
+    "x-description": {
+     "de": "Die Datei dieses Schritts; spätere Schritte nehmen sie als Ganzes.",
+     "en": "The file of this step; later steps take it as a whole."
+    },
+    "x-kind": "file",
+    "x-title": {
+     "de": "Datei",
+     "en": "File"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Zwischenergebnis lesen",
@@ -1483,6 +2017,46 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "folder": {
+      "type": "string",
+      "x-description": {
+       "de": "Bei einer Nachschlagetabelle: der Ordner, aus dem sie gelesen wurde.",
+       "en": "For a lookup table: the folder it was read from."
+      },
+      "x-title": {
+       "de": "Ordner der Tabelle",
+       "en": "Folder of the table"
+      }
+     },
+     "value": {
+      "x-description": {
+       "de": "Der Wert, der unter dem Namen gespeichert ist.",
+       "en": "The value kept under the name."
+      },
+      "x-title": {
+       "de": "Gespeicherter Wert",
+       "en": "Kept value"
+      }
+     },
+     "version": {
+      "type": "integer",
+      "x-description": {
+       "de": "Bei einer Nachschlagetabelle: die freigegebene Version, die gelesen wurde.",
+       "en": "For a lookup table: the approved version that was read."
+      },
+      "x-title": {
+       "de": "Version der Tabelle",
+       "en": "Version of the table"
+      }
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Zustand lesen",
@@ -1563,6 +2137,24 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "value": {
+      "x-description": {
+       "de": "Der Wert, der unter dem Namen gespeichert ist.",
+       "en": "The value kept under the name."
+      },
+      "x-title": {
+       "de": "Gespeicherter Wert",
+       "en": "Kept value"
+      }
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Zustand schreiben",

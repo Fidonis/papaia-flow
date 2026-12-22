@@ -15,7 +15,7 @@ from typing import Any
 
 from papaia_flow_contract import link
 from papaia_flow_definition.schema import BUILTIN_STEP_TYPES, BUILTIN_TRIGGER_TYPES, CONTROL_TYPES
-from papaia_flow_services.builtin_forms import SETTINGS_ON_STEP, form_of
+from papaia_flow_services.builtin_forms import SETTINGS_ON_STEP, form_of, output_of
 from papaia_flow_services.connected_services import NOT_CONFIGURED_CODE
 from papaia_flow_services.problems import describe
 
@@ -94,17 +94,20 @@ def _builtin() -> list[dict[str, Any]]:
             # The editor's form (FLO-05-A1): the block's own fields of the
             # step, checked again by the definition schema on the server.
             schema = "config_schema" if kind == "trigger" else "input_schema"
-            out.append(
-                {
-                    "type": f"{name}@1",
-                    "kind": kind,
-                    "origin": "builtin",
-                    "group": "control" if name in CONTROL_TYPES else kind,
-                    "title": {"de": de, "en": en},
-                    "settings": SETTINGS_ON_STEP,
-                    schema: form_of(kind, name),
-                }
-            )
+            entry: dict[str, Any] = {
+                "type": f"{name}@1",
+                "kind": kind,
+                "origin": "builtin",
+                "group": "control" if name in CONTROL_TYPES else kind,
+                "title": {"de": de, "en": en},
+                "settings": SETTINGS_ON_STEP,
+                schema: form_of(kind, name),
+            }
+            # What the step passes on to later steps, for the value picker.
+            output = output_of(name) if kind == "action" else None
+            if output is not None:
+                entry["output_schema"] = output
+            out.append(entry)
     return out
 
 

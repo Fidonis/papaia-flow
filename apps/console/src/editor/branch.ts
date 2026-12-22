@@ -18,7 +18,8 @@ export interface Condition {
   readonly value: string;
 }
 
-const PATH = "[a-z][a-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_-]*)+";
+// A step whose id has a dash is read by index: `steps['docs-pdf_text'].output.x`.
+const PATH = "[a-z][a-z0-9_]*(?:\\['[a-z][a-z0-9_-]*'\\])?(?:\\.[A-Za-z_][A-Za-z0-9_-]*)+";
 const LITERAL = "'(?:[^'\\\\]|\\\\.)*'|-?\\d+(?:\\.\\d+)?|true|false";
 const BINARY = new RegExp(`^\\$\\{\\s*(${PATH})\\s*(==|!=|>|<)\\s*(${LITERAL})\\s*\\}$`);
 const CONTAINS = new RegExp(`^\\$\\{\\s*(${PATH})\\.contains\\((${LITERAL})\\)\\s*\\}$`);

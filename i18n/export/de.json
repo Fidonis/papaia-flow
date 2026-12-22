@@ -3251,7 +3251,7 @@
   },
   {
     "key": "console.editor.picker.none",
-    "text": "Der Auslöser bringt keine Werte mit.",
+    "text": "Vor diesem Schritt gibt es noch keine Werte.",
     "kind": "text"
   },
   {
@@ -4911,12 +4911,12 @@
   },
   {
     "key": "console.editor.noStandard",
-    "text": "Für diesen Baustein ist nichts weiter nötig. Feineinstellungen stehen unter „Experteneinstellungen“.",
+    "text": "Für diesen Baustein ist nichts weiter nötig.",
     "kind": "text"
   },
   {
     "key": "console.expert.title",
-    "text": "Experteneinstellungen",
+    "text": "Bedingung, Zeitlimit und Fehler",
     "kind": "text"
   },
   {
@@ -5827,6 +5827,116 @@
   {
     "key": "console.folder.createdNoTitle",
     "text": "Der Ordner {path} ist angelegt, sein Name konnte aber nicht gesetzt werden. Setzen Sie ihn mit „Umbenennen …“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.oneOf",
+    "text": "Eine dieser Angaben genügt: {fields}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.origin",
+    "text": "Kommt aus: {origin}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outputs",
+    "text": "Ausgaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outputsHelp",
+    "text": "Das gibt dieser Schritt an spätere Schritte weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.usedIn",
+    "text": "verwendet in {steps}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unused",
+    "text": "noch in keinem Schritt verwendet",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.file",
+    "text": "Datei aus einem früheren Schritt wählen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.typed",
+    "text": "Festen Wert für „{field}“ eingeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.mayBeMissing",
+    "text": "kann leer sein",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.valueHelp",
+    "text": "Einen Text eingeben oder einen Wert wählen. Strukturierte Daten stehen in geschweiften oder eckigen Klammern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listHelp",
+    "text": "Mehrere Werte durch Komma trennen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.field.file",
+    "text": "Datei",
+    "kind": "text"
+  },
+  {
+    "key": "console.field.base64",
+    "text": "Inhalt direkt angeben (Base64)",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupTrigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupStep",
+    "text": "Schritt „{step}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupLoop",
+    "text": "Schleife „{loop}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.fromTrigger",
+    "text": "{field} aus dem Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.fromStep",
+    "text": "{field} aus Schritt „{step}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.result",
+    "text": "Ergebnis",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.error",
+    "text": "Fehler aus Schritt „{step}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.item",
+    "text": "Aktuelles Element der Schleife „{loop}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.itemField",
+    "text": "{field} des aktuellen Elements („{loop}“)",
     "kind": "text"
   },
   {

@@ -146,6 +146,25 @@ def test_notes_read_the_trigger_and_steps_only() -> None:
     assert "FLOW-EXPR-UNKNOWN-STEP" in _codes(unknown)
 
 
+def test_a_step_id_with_a_dash_is_read_by_index() -> None:
+    """The editor names new steps after their block (``docs-pdf_text``). After a
+    dot the dash is a subtraction; the index form reads the step and is checked
+    like any other step reference."""
+    first = "    - {id: docs-pdf_text, type: set@1, values: {text: hallo}}\n"
+
+    def reading(ref: str) -> str:
+        return with_steps(first + f'    - {{id: b, type: set@1, values: {{x: "${{{ref}}}"}}}}\n')
+
+    assert validate_text(reading("steps['docs-pdf_text'].output.text")).ok
+    assert _codes(reading("steps.docs-pdf_text.output.text")) == ["FLOW-EXPR-UNDECLARED"]
+    assert _codes(reading("steps['docs-other'].output.text")) == ["FLOW-EXPR-UNKNOWN-STEP"]
+    later = with_steps(
+        "    - {id: b, type: set@1, values: {x: \"${steps['docs-pdf_text'].output.text}\"}}\n"
+        + first
+    )
+    assert _codes(later) == ["FLOW-EXPR-FORWARD-REFERENCE"]
+
+
 def test_container_cannot_read_its_own_children_in_its_header() -> None:
     steps = (
         "    - id: loop\n      type: repeat@1\n      max: 3\n"

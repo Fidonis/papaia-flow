@@ -55,8 +55,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
-  // Neither "Erweitert" nor the text view was opened.
-  for (const details of await page.locator("details.flow-editor-advanced").all()) {
+  // Neither the condition/time limit/failure section nor the text view was
+  // opened. "Weitere Einstellungen" is open by design and not counted.
+  for (const details of await page.locator("details.flow-editor-advanced:not(.flow-editor-more)").all()) {
     expect(await details.getAttribute("open")).toBeNull();
   }
   await expect(page.getByRole("region", { name: /Probleme/ })).toHaveCount(0);

@@ -21,7 +21,7 @@ export interface CatalogEntry {
   readonly schema: Readonly<Record<string, unknown>> | undefined;
   /** Where the settings live: on the step itself (built-in blocks) or in `input`/`config`. */
   readonly settings: "step" | "own";
-  /** Data a trigger brings (its event's schema), for the value picker. */
+  /** Data a trigger brings or an action passes on (output schema), for the value picker. */
   readonly output: Readonly<Record<string, unknown>> | undefined;
   readonly locked: Readonly<Record<Language, string>> | null;
   /** An action of a link that stores knowledge in its system (ADR 0194). */
@@ -112,7 +112,8 @@ function entry(raw: unknown): CatalogEntry | null {
   const schema = kind === "trigger" ? raw.config_schema : raw.input_schema;
   return {
     settings: raw.settings === "step" ? "step" : "own",
-    output: kind === "trigger" && isRecord(raw.output_schema) ? raw.output_schema : undefined,
+    // What the block hands on: the data of a trigger, the output of an action.
+    output: isRecord(raw.output_schema) ? raw.output_schema : undefined,
     type: raw.type,
     kind,
     origin,

@@ -18,7 +18,7 @@ import type { Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
-import { checkDefinition, fieldsOf, settingsKey, settingsOf, sourcesOf, withValues, type Problem } from "./form";
+import { checkDefinition, fieldsOf, outputsOf, settingsKey, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette } from "./Palette";
@@ -907,13 +907,17 @@ function Configure(props: {
         .map((other) => findStep(props.definition, other)?.step)
         .filter((other) => other !== undefined && typeof other.type === "string" && other.type.startsWith("approval@"))
         .map((other) => ({
-          reference: `\${steps.${String(other?.id ?? "")}.output.decision}`,
+          reference: `\${${stepPath(String(other?.id ?? ""))}.output.decision}`,
           label: text(props.lang, "branch.decision", { step: typeof other?.title === "string" && other.title !== "" ? other.title : String(other?.id ?? "") }),
           sample: Array.isArray(other?.outcomes) && typeof other.outcomes[0] === "string" ? other.outcomes[0] : "approve",
         }))
     : [];
   const isTrigger = triggersOf(props.definition).some((t) => t.id === id);
-  const sources = isTrigger ? [] : sourcesOf(props.definition, props.blocks, props.lang);
+  // The values of the trigger and of the steps that run before this one.
+  const before = isTrigger ? [] : valuesBefore(props.definition, id, props.blocks, props.lang);
+  const offered = new Set(decisions.map((d) => d.reference));
+  const sources = before.filter((s) => !offered.has(s.reference));
+  const outputs = isTrigger ? undefined : outputsOf(props.definition, id, props.blocks, props.lang);
   // A step of an action may name a connection; a trigger never does.
   const stored = typeof step.connection === "string" ? step.connection : "";
   const choice = block?.kind === "trigger" || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
@@ -928,6 +932,7 @@ function Configure(props: {
       problems={props.problems.filter((p) => p.step === id)}
       focus={props.target.field}
       sources={[...decisions, ...sources]}
+      outputs={outputs}
       schedule={timed}
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
       branch={isBranch ? branchDraft(step) : undefined}

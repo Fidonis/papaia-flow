@@ -22,7 +22,10 @@ Fields a person cannot type as plain values carry a widget for the console:
 
 :data:`EXPERT_FIELDS` adds the remaining fields of each step, so every field
 the engine reads on a step can be set; they are optional and the console
-shows them under the expert settings.
+shows them under "Weitere Einstellungen". ``x-level: main`` puts an optional
+field into the first part of the form (``llm.prompt``).
+
+:data:`OUTPUT_FORMS` is what a built-in step passes on to later steps.
 
 Nested step lists (``steps``, branches, cases) are the canvas's and have no
 field here.
@@ -459,6 +462,7 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                     "What the model is to do; insert values with the value picker.",
                 ),
                 maxLength=20000,
+                **{"x-level": "main"},
             ),
             "system": _text(
                 (
@@ -501,6 +505,7 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                     "What the model is to do with the functions.",
                 ),
                 maxLength=20000,
+                **{"x-level": "main"},
             ),
             "system": _text(
                 (
@@ -1039,3 +1044,412 @@ def form_of(kind: str, name: str) -> dict[str, Any]:
     (``trigger`` or ``action``)."""
     forms = TRIGGER_FORMS if kind == "trigger" else STEP_FORMS
     return forms[name]
+
+
+# -- outputs -------------------------------------------------------------------------
+#
+# What a built-in step hands to later steps under ``steps.<id>.output``, for the
+# editor's value picker and the list of a step's outputs. Each schema is taken
+# from the code that writes the output, never guessed:
+#
+# * ``llm``: ``language_model`` (text, data, model, usage);
+# * ``llm.tools``: ``planner.Interpreter._llm_tools`` (text, data, rounds,
+#   tokens, transcript);
+# * ``approval``: ``approvals.Approvals._deliver`` (decision, form, decided_by);
+# * ``validate``: ``planner.Interpreter._validate`` (valid, value, approved);
+# * ``artifact.put`` / ``artifact.get``: ``run_artifacts``;
+# * ``state.get`` / ``state.set``: ``state_store`` (value);
+# * ``batch``: ``batches`` (the summary of the batch).
+#
+# A step whose output has no fixed fields (``transform``, ``data``,
+# ``subflow``, ``mcp``, ``wait_signal``) is offered as one whole value. The
+# output of ``set`` holds the names of its own ``values``
+# (``x-properties-from``). A block without an output (the control blocks,
+# ``notify``, ``emit``, ``answer``, ``end``) has none here.
+
+
+def _out(texts: Text, kind: str = "", **extra: Any) -> dict[str, Any]:
+    typed = {"type": kind} if kind else {}
+    return {**typed, **extra, **_texts(texts)}
+
+
+def _outputs(
+    properties: dict[str, dict[str, Any]], required: tuple[str, ...] = (), **extra: Any
+) -> dict[str, Any]:
+    out: dict[str, Any] = {"type": "object", **extra, "properties": properties}
+    if required:
+        out["required"] = list(required)
+    return out
+
+
+def _whole(texts: Text) -> dict[str, Any]:
+    """An output without fixed fields: later steps take it as one value."""
+    return _texts(texts)
+
+
+_MODEL_TEXT = _out(
+    (
+        "Antwort",
+        "Answer",
+        "Der Text, mit dem das Modell geantwortet hat.",
+        "The text the model answered with.",
+    ),
+    "string",
+    examples=["Die Rechnung stammt von der Muster GmbH."],
+)
+_MODEL_DATA = _out(
+    (
+        "Antwort als Daten",
+        "Answer as data",
+        "Die Antwort in der vorgegebenen Form; leer ohne Vorgabe der Form.",
+        "The answer in the shape asked for; empty without such a shape.",
+    ),
+)
+_REF = _out(
+    (
+        "Kennung der Datei",
+        "Identifier of the file",
+        "Unter dieser Kennung lesen spätere Schritte die Datei.",
+        "Later steps read the file by this identifier.",
+    ),
+    "string",
+)
+_SHA = _out(
+    ("Prüfsumme", "Checksum", "Die Prüfsumme des Inhalts.", "The checksum of the content."),
+    "string",
+)
+_SIZE = _out(
+    ("Größe", "Size", "Die Größe der Datei in Byte.", "The size of the file in bytes."),
+    "integer",
+    examples=[2048],
+)
+_MEDIA = _out(
+    (
+        "Art des Inhalts",
+        "Kind of content",
+        "Ob die Datei Text oder strukturierte Daten enthält.",
+        "Whether the file holds text or structured data.",
+    ),
+    "string",
+    examples=["text/plain"],
+)
+_FILE = (
+    "Datei",
+    "File",
+    "Die Datei dieses Schritts; spätere Schritte nehmen sie als Ganzes.",
+    "The file of this step; later steps take it as a whole.",
+)
+_STATE_VALUE = _out(
+    (
+        "Gespeicherter Wert",
+        "Kept value",
+        "Der Wert, der unter dem Namen gespeichert ist.",
+        "The value kept under the name.",
+    )
+)
+_RESULT = ("Ergebnis", "Result")
+
+OUTPUT_FORMS: dict[str, dict[str, Any]] = {
+    "llm": _outputs(
+        {
+            "text": _MODEL_TEXT,
+            "data": _MODEL_DATA,
+            "model": _out(
+                ("Modell", "Model", "Das Modell, das geantwortet hat.", "The model that answered."),
+                "string",
+            ),
+            "usage": _out(
+                (
+                    "Verbrauch",
+                    "Usage",
+                    "Wie viele Wortteile Auftrag und Antwort gebraucht haben.",
+                    "How many tokens the prompt and the answer used.",
+                ),
+                "object",
+            ),
+        }
+    ),
+    "llm.tools": _outputs(
+        {
+            "text": _MODEL_TEXT,
+            "data": _MODEL_DATA,
+            "rounds": _out(
+                (
+                    "Runden",
+                    "Rounds",
+                    "Wie viele Runden das Modell gebraucht hat.",
+                    "How many rounds the model needed.",
+                ),
+                "integer",
+                examples=[2],
+            ),
+            "tokens": _out(
+                (
+                    "Verbrauch",
+                    "Usage",
+                    "Wie viele Wortteile alle Runden zusammen gebraucht haben.",
+                    "How many tokens all rounds used together.",
+                ),
+                "integer",
+            ),
+            "transcript": _out(
+                (
+                    "Funktionsaufrufe",
+                    "Function calls",
+                    "Die Aufrufe der Funktionen in jeder Runde.",
+                    "The calls of the functions in each round.",
+                ),
+                "array",
+            ),
+        }
+    ),
+    "approval": _outputs(
+        {
+            "decision": _out(
+                (
+                    "Entscheidung",
+                    "Decision",
+                    "Die Antwort, die die Personen gewählt haben.",
+                    "The answer the persons chose.",
+                ),
+                "string",
+                examples=["approve"],
+            ),
+            "form": _out(
+                (
+                    "Angaben im Formular",
+                    "Entries of the form",
+                    "Was die Person beim Entscheiden ins Formular eingetragen hat.",
+                    "What the person entered into the form when deciding.",
+                ),
+                "object",
+            ),
+            "decided_by": _out(
+                (
+                    "Entschieden von",
+                    "Decided by",
+                    "Die Personen, die so entschieden haben.",
+                    "The persons who decided so.",
+                ),
+                "array",
+                items={"type": "string"},
+            ),
+        },
+        ("decision",),
+    ),
+    "validate": _outputs(
+        {
+            "valid": _out(
+                (
+                    "Erfüllt die Regeln",
+                    "Meets the rules",
+                    "Ja, wenn der Wert die Regeln erfüllt hat.",
+                    "Yes when the value met the rules.",
+                ),
+                "boolean",
+            ),
+            "value": _out(
+                (
+                    "Geprüfter Wert",
+                    "Checked value",
+                    "Der Wert, der geprüft wurde.",
+                    "The value that was checked.",
+                )
+            ),
+            "approved": _out(
+                (
+                    "Von einer Person zugelassen",
+                    "Allowed by a person",
+                    "Ja, wenn eine Person den abweichenden Wert zugelassen hat.",
+                    "Yes when a person allowed the value that did not match.",
+                ),
+                "boolean",
+            ),
+        },
+        ("valid", "value"),
+    ),
+    "artifact.put": _outputs(
+        {
+            "ref": _REF,
+            "sha256": _SHA,
+            "size": _SIZE,
+            "media_type": _MEDIA,
+            "expires_at": _out(
+                (
+                    "Aufbewahrt bis",
+                    "Kept until",
+                    "Bis dann bleibt die Datei erhalten, wenn kein Schritt sie weitergibt.",
+                    "The file is kept until then unless a step passes it on.",
+                ),
+                "string",
+                format="date-time",
+            ),
+            "name": _out(
+                (
+                    "Dateiname",
+                    "File name",
+                    "Der Name, unter dem die Datei abgelegt wurde.",
+                    "The name the file was stored under.",
+                ),
+                "string",
+            ),
+        },
+        ("ref", "sha256", "size", "media_type", "expires_at"),
+        **{"x-kind": "file"},
+        **_texts(_FILE),
+    ),
+    "artifact.get": _outputs(
+        {
+            "ref": _REF,
+            "sha256": _SHA,
+            "size": _SIZE,
+            "media_type": _MEDIA,
+            "content": _out(
+                (
+                    "Inhalt",
+                    "Content",
+                    "Was in der Datei steht, als Text oder als Daten.",
+                    "What the file holds, as text or as data.",
+                )
+            ),
+        },
+        ("ref", "sha256", "size", "media_type", "content"),
+        **{"x-kind": "file"},
+        **_texts(_FILE),
+    ),
+    # A lookup table also names the folder and version it was read from
+    # (state_store._lookup); a stored value has neither.
+    "state.get": _outputs(
+        {
+            "value": _STATE_VALUE,
+            "folder": _out(
+                (
+                    "Ordner der Tabelle",
+                    "Folder of the table",
+                    "Bei einer Nachschlagetabelle: der Ordner, aus dem sie gelesen wurde.",
+                    "For a lookup table: the folder it was read from.",
+                ),
+                "string",
+            ),
+            "version": _out(
+                (
+                    "Version der Tabelle",
+                    "Version of the table",
+                    "Bei einer Nachschlagetabelle: die freigegebene Version, die gelesen wurde.",
+                    "For a lookup table: the approved version that was read.",
+                ),
+                "integer",
+            ),
+        },
+        ("value",),
+    ),
+    "state.set": _outputs({"value": _STATE_VALUE}, ("value",)),
+    "batch": _outputs(
+        {
+            "batch_id": _out(
+                (
+                    "Nummer des Stapels",
+                    "Number of the batch",
+                    "Unter dieser Nummer steht der Stapel beim Lauf.",
+                    "The batch is listed with the run under this number.",
+                ),
+                "integer",
+            ),
+            "total": _out(
+                (
+                    "Zeilen",
+                    "Rows",
+                    "Wie viele Zeilen der Stapel hatte.",
+                    "How many rows the batch had.",
+                ),
+                "integer",
+            ),
+            "processed": _out(
+                (
+                    "Bearbeitet",
+                    "Processed",
+                    "Wie viele Zeilen ohne Fehler bearbeitet wurden.",
+                    "How many rows were handled without an error.",
+                ),
+                "integer",
+            ),
+            "failed": _out(
+                (
+                    "Mit Fehler",
+                    "With an error",
+                    "Wie viele Zeilen einen Fehler hatten.",
+                    "How many rows had an error.",
+                ),
+                "integer",
+            ),
+            "skipped": _out(
+                (
+                    "Ausgelassen",
+                    "Skipped",
+                    "Wie viele Zeilen nicht mehr bearbeitet wurden.",
+                    "How many rows were no longer handled.",
+                ),
+                "integer",
+            ),
+            "errors": _out(
+                (
+                    "Fehler",
+                    "Errors",
+                    "Die ersten Zeilen mit Fehler, je mit Zeile, Schritt und Fehler.",
+                    "The first rows with an error, each with row, step and error.",
+                ),
+                "array",
+            ),
+            "errors_more": _out(
+                (
+                    "Weitere Fehler",
+                    "More errors",
+                    "Ja, wenn es mehr Fehler gab, als die Liste zeigt.",
+                    "Yes when there were more errors than the list shows.",
+                ),
+                "boolean",
+            ),
+        },
+        ("batch_id", "total", "processed", "failed", "skipped", "errors", "errors_more"),
+    ),
+    "set": {
+        "type": "object",
+        # The names of the step's own ``values`` (planner: ``_render(values)``).
+        "x-properties-from": "values",
+        **_texts(
+            (
+                "Gesetzte Werte",
+                "Values set",
+                "Die Werte dieses Schritts unter ihren Namen.",
+                "The values of this step under their names.",
+            )
+        ),
+    },
+    "transform": _whole(
+        (*_RESULT, "Der umgeformte Wert dieses Schritts.", "The reshaped value of this step.")
+    ),
+    "data": _whole(
+        (*_RESULT, "Die bearbeitete Liste dieses Schritts.", "The list this step worked on.")
+    ),
+    "subflow": _whole(
+        (
+            *_RESULT,
+            "Was der Unterablauf am Ende weitergibt.",
+            "What the subflow passes on at its end.",
+        )
+    ),
+    "mcp": _whole((*_RESULT, "Was die Funktion zurückgegeben hat.", "What the function returned.")),
+    "wait_signal": _whole(
+        (
+            "Daten des Signals",
+            "Data of the signal",
+            "Was mit dem Signal mitgeschickt wurde; bei mehreren Signalen auch dessen Name.",
+            "What was sent with the signal; with several signals also its name.",
+        )
+    ),
+}
+
+
+def output_of(name: str) -> dict[str, Any] | None:
+    """The output schema of the built-in step ``name``; None when it has none."""
+    return OUTPUT_FORMS.get(name)

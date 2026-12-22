@@ -330,13 +330,13 @@ describe("test data and partial trial runs (#63)", () => {
     await user.click(screen.getByRole("button", { name: "Aktionen für Prüfen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const inline = screen.getByRole("form", { name: "Einstellungen für Prüfen" });
-    await user.click(within(inline).getByText("Experteneinstellungen"));
+    await user.click(within(inline).getByText("Bedingung, Zeitlimit und Fehler"));
     expect(within(inline).queryByLabelText("Testdaten")).toBeNull();
     await user.click(within(inline).getByRole("button", { name: "Abbrechen" }));
     await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: "Einstellungen für Bestätigen" });
-    await user.click(within(form).getByText("Experteneinstellungen"));
+    await user.click(within(form).getByText("Bedingung, Zeitlimit und Fehler"));
     const field = within(form).getByLabelText("Testdaten");
     await user.click(field);
     await user.paste('{"ok": false');

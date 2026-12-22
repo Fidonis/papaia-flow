@@ -19,6 +19,22 @@ file mirrors the published releases.
   offers "In Ordner verschieben …" and "Kopieren …" per workflow.
   New routes `GET /api/v1/folders` and `PUT /api/v1/access/folders/title`;
   renaming changes only the display name, never the path (ADR 0210).
+- Editor: every step shows what it needs and where its data comes from. The
+  form shows every field of a block, also files given as one of several
+  alternatives (`anyOf`, e.g. the PDF of `docs/pdf_text@1`), parameters,
+  headers, bodies and attachments; optional fields stand under "Weitere
+  Einstellungen", open from the start (`x-level: main | more`), instead of
+  the hidden expert settings. The value picker offers the outputs of earlier
+  steps (respecting branches, loops with their `item` and the errors in an
+  error path), grouped by origin, and each field names where its value comes
+  from. The form lists the outputs of a step and the later steps that read
+  them. Fixed values can be typed where only the picker was offered
+  (`mqtt/publish@1` payload, `modbus/write@1` values, `http/event@1` data).
+- The catalogue serves an `output_schema` for the built-in steps `llm`,
+  `llm.tools`, `approval`, `validate`, `set`, `transform`, `data`,
+  `subflow`, `mcp`, `artifact.put`, `artifact.get`, `state.get`,
+  `state.set`, `wait_signal` and `batch`; the console keeps the output
+  schema of every action, not only of triggers.
 - `docs/csv_write@1` takes `encoding`: `utf-8-sig` writes the byte order
   mark a German Excel needs for umlauts, `cp1252` and `latin-1` give the
   bytes as `content_base64`; `utf-8` without the mark stays the default.

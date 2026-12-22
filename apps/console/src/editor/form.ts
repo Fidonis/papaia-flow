@@ -2,15 +2,20 @@
 // catalogue (FL-04, oberflaeche 6.1 no. 6, FLO-05) and the plain check of
 // those settings while editing (no. 7, FL-11). Labels and help come from the
 // schema's `x-title` and `x-description` ({de, en}), else from `title` and
-// `description`. Required fields are in the standard view, the others behind
-// "Erweitert". No field asks for an expression: a value of the trigger or an
-// earlier step is taken with the value picker, a person or a group, named
-// values, a duration and the app of the block "Studio-App" have fields of
-// their own (`x-widget`). The server
-// checks the same schema again (ADR 0168); the form is no control.
+// `description`. Every property of the schema gets a field: simple values a
+// box, lists and named values their rows, a file a reference taken from an
+// earlier step, any other nested value JSON. `x-level` places a field in the
+// first part of the form ("main") or under "Weitere Einstellungen" ("more");
+// without it required fields, the preferred member of an `anyOf` group and
+// fields with a value are main. No field asks for an expression: a value of
+// the trigger or an earlier step is taken with the value picker, a person or
+// a group, named values, a duration and the app of the block "Studio-App"
+// have fields of their own (`x-widget`). The server checks the same schema
+// again (ADR 0168); the form is no control.
 
 import type { Language } from "@papaia/kit";
-import { findStep, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
+import { text } from "../i18n";
+import { findStep, nestedLists, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
 
 export type FieldKind =
   | "text"
@@ -24,9 +29,12 @@ export type FieldKind =
   | "duration"
   | "studio_app"
   | "reference"
-  | "json";
+  | "json"
+  | "value";
 export type Value = string | number | boolean | readonly string[] | readonly unknown[] | Readonly<Record<string, unknown>>;
 export type SettingsKey = "input" | "config" | "step";
+/** Where a field stands: in the first part of the form or under "Weitere Einstellungen". */
+export type Level = "main" | "more";
 
 export interface Field {
   readonly name: string;
@@ -38,6 +46,18 @@ export interface Field {
   readonly min?: number;
   readonly max?: number;
   readonly maxLength?: number;
+  /** Where the field stands unless it already has a value. */
+  readonly level?: Level;
+  /** The field takes a file of an earlier step. */
+  readonly accepts?: "file";
+  /** The `anyOf` group the field belongs to: one of its members is needed. */
+  readonly group?: { readonly id: string; readonly members: readonly string[]; readonly preferred: string };
+  /** A list holds numbers (or any values, read as numbers where they are). */
+  readonly items?: "string" | "number" | "any";
+  /** The options of a choice are numbers. */
+  readonly numeric?: boolean;
+  /** Names of named values may hold dots and dashes (header names). */
+  readonly looseNames?: boolean;
 }
 
 /** Who decides an approval, checked by flow-api against the installation (FLO-30). */
@@ -58,15 +78,46 @@ export interface Source {
   readonly reference: string;
   readonly label: string;
   readonly sample: string;
+  /** The heading the picker shows it under: the trigger, a step, a loop. */
+  readonly group?: string;
+  /** Where it comes from in plain words, e.g. "Text aus Schritt „PDF-Text lesen“". */
+  readonly origin?: string;
+  /** The value may be missing: its step may not have run. */
+  readonly optional?: boolean;
+  /** The value is a file. */
+  readonly file?: boolean;
+  /** Schema of the value, e.g. to know the fields of an item of a list. */
+  readonly schema?: Readonly<Record<string, unknown>>;
+}
+
+/** An output of a step for the list of what it passes on. */
+export interface Output {
+  readonly reference: string;
+  readonly label: string;
+  readonly help: string;
+  readonly sample: string;
+  /** Names of the later steps that read it. */
+  readonly usedIn: readonly string[];
 }
 
 type Schema = Readonly<Record<string, unknown>>;
 
 const MAX_FIELDS = 100;
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
-const REFERENCE = /\$\{[^}]*?\bsteps\.([a-z][a-z0-9_-]{0,62})((?:\.[A-Za-z0-9_]+)*)/g;
-const TRIGGER_READ = /\$\{\s*trigger\.data\.([A-Za-z][A-Za-z0-9_]{0,62})\s*\}/g;
-const WIDGETS = new Set<FieldKind>(["principals", "pairs", "duration", "studio_app", "reference", "json"]);
+// A read of a step: `steps.lead…` or, for an id with a dash, `steps['docs-pdf_text']…`.
+// A dotted id with a dash is still matched so a stored one is not named missing.
+const REFERENCE = /\$\{[^}]*?\bsteps(?:\.([a-z][a-z0-9_-]{0,62})|\[\s*['"]([a-z][a-z0-9_-]{0,62})['"]\s*\])((?:\.[A-Za-z0-9_]+)*)/g;
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * The path of a step in an expression. A step id may hold a dash
+ * (`docs-pdf_text`), which the expression language reads as a subtraction
+ * after a dot; such an id is written as an index: `steps['docs-pdf_text']`.
+ */
+export function stepPath(id: string): string {
+  return IDENTIFIER.test(id) ? `steps.${id}` : `steps['${id}']`;
+}
+const WIDGETS = new Set<FieldKind>(["principals", "pairs", "duration", "studio_app", "reference", "json", "value"]);
 const SIMPLE: Readonly<Record<string, FieldKind>> = { string: "text", number: "number", integer: "integer", boolean: "boolean" };
 
 function isRecord(value: unknown): value is Schema {
@@ -97,53 +148,126 @@ function requiredOf(schema: Schema | undefined): Set<string> {
   return new Set(Array.isArray(list) ? list.filter((n): n is string => typeof n === "string") : []);
 }
 
-/** The field of a property; a value no field can hold is taken with the picker when required. */
-function kindOf(prop: Schema, required: boolean): FieldKind | null {
+/**
+ * The `anyOf` groups of a schema: each alternative names fields of which
+ * one set is needed, e.g. a file as `artifact` or as `content`.
+ */
+function groupsOf(schema: Schema | undefined): string[][] {
+  const any = schema?.anyOf ?? schema?.oneOf;
+  if (!Array.isArray(any)) {
+    return [];
+  }
+  const members = any.map((alt) => (isRecord(alt) ? [...requiredOf(alt)] : [])).filter((names) => names.length > 0);
+  return members.length > 1 ? [members.flat().filter((n, i, all) => all.indexOf(n) === i)] : [];
+}
+
+/** A file as the steps pass it on: an object with its `ref`, or one marked as a file. */
+function isFile(prop: Schema): boolean {
+  if (prop["x-kind"] === "file" || prop["x-accepts"] === "file") {
+    return true;
+  }
+  return prop.type === "object" && isRecord(prop.properties) && isRecord(prop.properties.ref) && requiredOf(prop).has("ref");
+}
+
+const SCALAR_ITEMS = new Set(["number", "integer", "boolean"]);
+
+/** The field of a property. Nested values the form has no own field for are written as JSON. */
+function kindOf(prop: Schema, required: boolean): FieldKind {
   const widget = prop["x-widget"];
   if (typeof widget === "string" && WIDGETS.has(widget as FieldKind)) {
     return widget as FieldKind;
   }
-  if (Array.isArray(prop.enum) && prop.enum.length > 0 && prop.enum.every((v) => typeof v === "string")) {
+  if (Array.isArray(prop.enum) && prop.enum.length > 0 && (prop.enum.every((v) => typeof v === "string") || prop.enum.every((v) => typeof v === "number"))) {
     return "choice";
   }
   if (typeof prop.type === "string" && SIMPLE[prop.type] !== undefined) {
-    return SIMPLE[prop.type] ?? null;
+    return SIMPLE[prop.type] ?? "text";
   }
-  if (prop.type === "array" && isRecord(prop.items) && prop.items.type === "string") {
-    return "list";
+  if (isFile(prop)) {
+    return "reference";
   }
-  return required ? "reference" : null;
+  if (prop.type === "array") {
+    const items = prop.items;
+    if (!isRecord(items) || items.type === "string" || (typeof items.type === "string" && SCALAR_ITEMS.has(items.type))) {
+      return "list";
+    }
+    return isFile(items) ? "reference" : "json";
+  }
+  if (prop.type === "object") {
+    const extra = prop.additionalProperties;
+    const named = !isRecord(prop.properties) || Object.keys(prop.properties).length === 0;
+    return named && isRecord(extra) && typeof extra.type === "string" && SIMPLE[extra.type] !== undefined ? "pairs" : "json";
+  }
+  if (prop.type === undefined) {
+    // Any value: a fixed text or structured data may be typed, or a value picked.
+    return "value";
+  }
+  return required ? "reference" : "json";
 }
 
 function bound(name: "min" | "max" | "maxLength", value: unknown): Partial<Record<typeof name, number>> {
   return typeof value === "number" && Number.isFinite(value) ? { [name]: value } : {};
 }
 
-/** One field per property of the schema the form can show, in its order. */
+/** The label of a property without a title: a file or content given directly, else its name. */
+function fallbackLabel(name: string, prop: Schema, lang: Language): string {
+  if (isFile(prop)) {
+    return text(lang, "field.file");
+  }
+  if (prop.contentEncoding === "base64") {
+    return text(lang, "field.base64");
+  }
+  return name;
+}
+
+function itemsOf(prop: Schema): NonNullable<Field["items"]> {
+  const items = isRecord(prop.items) ? prop.items : undefined;
+  if (items === undefined) {
+    return "any";
+  }
+  return items.type === "number" || items.type === "integer" ? "number" : items.type === "string" ? "string" : "any";
+}
+
+/** One field per property of the schema, in its order. */
 export function fieldsOf(schema: Schema | undefined, lang: Language): Field[] {
   const required = requiredOf(schema);
+  const props = properties(schema);
+  const kinds = new Map(props.map(([name, prop]) => [name, kindOf(prop, required.has(name))]));
+  // In a group the file is the usual way; content given directly is the other one.
+  const groups = groupsOf(schema).map((members, i) => {
+    const known = members.filter((m) => kinds.has(m));
+    const preferred = known.find((m) => kinds.get(m) === "reference") ?? known[0] ?? "";
+    // The preferred member first, so hints name the usual way first.
+    return { id: `g${i}`, members: [preferred, ...known.filter((m) => m !== preferred)], preferred };
+  });
   const out: Field[] = [];
-  for (const [name, prop] of properties(schema)) {
-    const kind = kindOf(prop, required.has(name));
-    if (kind === null) {
-      continue;
-    }
+  for (const [name, prop] of props) {
+    const kind = kinds.get(name) ?? "json";
     const titles = isRecord(prop["x-enum-titles"]) ? prop["x-enum-titles"][lang] : undefined;
     const label = localized(prop, "title", lang);
+    const group = groups.find((g) => g.members.includes(name));
+    const level = prop["x-level"] === "main" || prop["x-level"] === "more" ? prop["x-level"] : required.has(name) || group?.preferred === name ? "main" : "more";
+    const numeric = kind === "choice" && (prop.enum as unknown[]).every((v) => typeof v === "number");
     out.push({
       name,
       kind,
-      label: label === "" ? name : label,
+      label: label === "" ? fallbackLabel(name, prop, lang) : label,
       help: localized(prop, "description", lang),
       required: required.has(name),
+      level,
       ...(kind === "choice"
         ? {
-            options: (prop.enum as string[]).map((value, i) => ({
-              value,
-              label: Array.isArray(titles) && typeof titles[i] === "string" ? titles[i] : value,
+            options: (prop.enum as (string | number)[]).map((value, i) => ({
+              value: String(value),
+              label: Array.isArray(titles) && typeof titles[i] === "string" ? titles[i] : String(value),
             })),
           }
         : {}),
+      ...(numeric ? { numeric: true } : {}),
+      ...(isFile(prop) || (prop.type === "array" && isRecord(prop.items) && isFile(prop.items)) ? { accepts: "file" as const } : {}),
+      ...(group === undefined ? {} : { group }),
+      ...(kind === "list" ? { items: itemsOf(prop) } : {}),
+      ...(kind === "pairs" && prop["x-widget"] !== "pairs" ? { looseNames: true } : {}),
       ...bound("min", prop.minimum),
       ...bound("max", prop.maximum),
       ...bound("maxLength", prop.maxLength),
@@ -268,19 +392,25 @@ export function checkDefinition(definition: Definition, blocks: readonly BlockCh
     const values = settingsOf(step, settingsKey(block));
     // Per step the missing values come first, then the broken references.
     const references: Problem[] = [];
-    for (const field of fieldsOf(block.schema, lang)) {
+    const fields = fieldsOf(block.schema, lang);
+    for (const field of fields) {
       const value = values[field.name];
       if (field.required && isEmpty(value)) {
         out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label } });
       }
-      for (const text of strings(value)) {
-        for (const match of text.matchAll(REFERENCE)) {
-          if (!ids.has(match[1] ?? "")) {
+      // Of a group one member is needed; the finding stands at the preferred one.
+      if (field.group?.preferred === field.name && field.group.members.every((m) => isEmpty(values[m]))) {
+        out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: field.name, values: { step: name, field: field.label } });
+      }
+      for (const part of strings(value)) {
+        for (const match of part.matchAll(REFERENCE)) {
+          const target = match[1] ?? match[2] ?? "";
+          if (!ids.has(target)) {
             references.push({
               code: "FLOW-REF-MISSING",
               step: id,
               field: field.name,
-              values: { step: name, value: `steps.${match[1] ?? ""}${match[2] ?? ""}` },
+              values: { step: name, value: `${stepPath(target)}${match[3] ?? ""}` },
             });
           }
         }
@@ -348,12 +478,317 @@ export function sourcesOf(definition: Definition, blocks: readonly BlockChoice[]
   return [...(common?.values() ?? [])];
 }
 
-/** The text with every value of the trigger replaced by its sample, for the preview. */
-export function preview(text: string, sources: readonly Source[]): string {
-  return text.replace(TRIGGER_READ, (whole, name: string) => sources.find((s) => s.reference === `\${trigger.data.${name}}`)?.sample ?? whole);
+// -- values of earlier steps ---------------------------------------------------------------
+
+/** How deep the picker offers fields of nested objects, e.g. `trigger.data.body.order`. */
+const MAX_DEPTH = 3;
+/** Step lists that run only on compensation; their values are no one's input. */
+const COMPENSATE = "/compensate";
+/** Fields of a step that hold nested steps. */
+const NESTED_KEYS = new Set(["steps", "cases", "default", "catch", "finally", "branches", "compensate"]);
+/** Blocks that hold steps; their errors are the errors of those steps. */
+const CONTAINERS = new Set(["switch", "for", "repeat", "parallel", "try", "block"]);
+
+type Step = Readonly<Record<string, unknown>>;
+
+function fieldTitle(name: string, prop: Schema, lang: Language): string {
+  const title = localized(prop, "title", lang);
+  return title === "" ? name : title;
+}
+
+/**
+ * The fields of a schema with their path below `base`, nested objects one
+ * level per depth ("Body › Nummer"); a file stays one value.
+ */
+function fieldsBelow(schema: Schema | undefined, lang: Language, depth = 1): { path: string; title: string; prop: Schema }[] {
+  const out: { path: string; title: string; prop: Schema }[] = [];
+  for (const [name, prop] of properties(schema)) {
+    const title = fieldTitle(name, prop, lang);
+    out.push({ path: name, title, prop });
+    if (depth < MAX_DEPTH && prop.type === "object" && !isFile(prop)) {
+      for (const inner of fieldsBelow(prop, lang, depth + 1)) {
+        out.push({ path: `${name}.${inner.path}`, title: `${title} › ${inner.title}`, prop: inner.prop });
+      }
+    }
+  }
+  return out;
+}
+
+/** The trigger values every trigger brings, nested fields included, with their origin. */
+function triggerSources(definition: Definition, blocks: readonly BlockChoice[], lang: Language): Source[] {
+  let common: Map<string, Source> | undefined;
+  for (const trigger of triggersOf(definition)) {
+    const schema = triggerData(trigger, blocks.find((b) => b.type === trigger.type));
+    const found = new Map<string, Source>();
+    for (const { path, title, prop } of fieldsBelow(schema, lang)) {
+      found.set(path, {
+        reference: `\${trigger.data.${path}}`,
+        label: title,
+        sample: sampleOf(prop, lang),
+        group: text(lang, "origin.groupTrigger"),
+        origin: text(lang, "origin.fromTrigger", { field: title }),
+        ...(isFile(prop) ? { file: true } : {}),
+        schema: prop,
+      });
+    }
+    const before: Map<string, Source> = common ?? found;
+    common = new Map([...before].filter((entry) => found.has(entry[0])));
+  }
+  return [...(common?.values() ?? [])];
+}
+
+function blockOf(step: Step, blocks: readonly BlockChoice[]): BlockChoice | undefined {
+  return blocks.find((b) => b.type === step.type);
+}
+
+function baseType(step: Step): string {
+  return typeof step.type === "string" ? (step.type.split("@")[0] ?? "") : "";
+}
+
+/** Whether the output of a step may be missing at a later step: it runs only under a condition or may fail quietly. */
+function mayBeSkipped(step: Step): boolean {
+  return step.when !== undefined || step.on_error === "continue";
+}
+
+/** The values a step passes on: its output fields, else its whole output. */
+function stepSources(step: Step, blocks: readonly BlockChoice[], lang: Language, optional: boolean): Source[] {
+  const block = blockOf(step, blocks);
+  const id = String(step.id ?? "");
+  const name = stepName(step, block);
+  const output = block?.output;
+  const own = optional || mayBeSkipped(step);
+  const base = { group: text(lang, "origin.groupStep", { step: name }), ...(own ? { optional: true } : {}) };
+  const make = (path: string, title: string, prop: Schema): Source => {
+    const label = text(lang, "origin.fromStep", { field: title, step: name });
+    return {
+      reference: path === "" ? `\${${stepPath(id)}.output}` : `\${${stepPath(id)}.output.${path}}`,
+      label,
+      sample: sampleOf(prop, lang),
+      origin: label,
+      ...(isFile(prop) ? { file: true } : {}),
+      schema: prop,
+      ...base,
+    };
+  };
+  if (output === undefined) {
+    // A provider or link action without a declared output is taken whole.
+    return block !== undefined && block.settings !== "step" && block.kind === "step" ? [make("", text(lang, "origin.result"), {})] : [];
+  }
+  const from = output["x-properties-from"];
+  if (typeof from === "string") {
+    // The output holds the names of the step's own values (`set`).
+    const named = step[from];
+    return isRecord(named) ? Object.keys(named).filter((k) => NAME.test(k)).map((k) => make(k, k, {})) : [];
+  }
+  const fields = fieldsBelow(output, lang);
+  const whole = fields.length === 0 || isFile(output);
+  const title = localized(output, "title", lang);
+  return [...(whole ? [make("", title === "" ? text(lang, "origin.result") : title, output)] : []), ...fields.map((f) => make(f.path, f.title, f.prop))];
+}
+
+/** A step and every step nested in it, in walk order, compensation left out. */
+function withNested(step: Step): Step[] {
+  const out: Step[] = [step];
+  for (const [list, pointer] of nestedLists(step, "")) {
+    if (pointer.startsWith(COMPENSATE)) {
+      continue;
+    }
+    for (const inner of list) {
+      if (isRecord(inner)) {
+        out.push(...withNested(inner));
+      }
+    }
+  }
+  return out;
+}
+
+/** The values the steps of a list leave behind for a step after them. */
+function afterSteps(steps: readonly Step[], blocks: readonly BlockChoice[], lang: Language, optional: boolean): Source[] {
+  const out: Source[] = [];
+  for (const step of steps) {
+    out.push(...stepSources(step, blocks, lang, optional));
+    const kind = baseType(step);
+    if (kind === "batch") {
+      continue; // its steps run in runs of their own
+    }
+    // Inside a section a step runs when the section does; in any other
+    // container (a case, a branch, a loop, a try) it may not have run.
+    const inner = kind === "block" ? optional || mayBeSkipped(step) : true;
+    for (const [list, pointer] of nestedLists(step, "")) {
+      if (!pointer.startsWith(COMPENSATE)) {
+        out.push(...afterSteps(list.filter(isRecord), blocks, lang, inner));
+      }
+    }
+  }
+  return out;
+}
+
+interface Frame {
+  readonly items: readonly Step[];
+  readonly index: number;
+  /** The step whose nested list `items` is, and the pointer of the list below it. */
+  readonly owner: Step | null;
+  readonly list: string;
+}
+
+/** The lists from the main list down to the step, with its place in each. */
+function framesTo(definition: Definition, id: string): Frame[] | null {
+  const visit = (items: readonly Step[], owner: Step | null, list: string, above: Frame[]): Frame[] | null => {
+    for (let index = 0; index < items.length; index++) {
+      const item = items[index];
+      if (item === undefined) {
+        continue;
+      }
+      const here = [...above, { items, index, owner, list }];
+      if (item.id === id) {
+        return here;
+      }
+      for (const [nested, pointer] of nestedLists(item, "")) {
+        const found = visit(nested.filter(isRecord), item, pointer, here);
+        if (found !== null) {
+          return found;
+        }
+      }
+    }
+    return null;
+  };
+  const spec = isRecord(definition.spec) ? definition.spec : {};
+  return visit(Array.isArray(spec.steps) ? spec.steps.filter(isRecord) : [], null, "", []);
+}
+
+/** The item of a loop and, when the list it walks has known fields, those fields. */
+function itemSources(loop: Step, found: readonly Source[], blocks: readonly BlockChoice[], lang: Language): Source[] {
+  const name = stepName(loop, blockOf(loop, blocks));
+  const group = text(lang, "origin.groupLoop", { loop: name });
+  const items = typeof loop.items === "string" ? loop.items.replace(/\s+/g, "") : "";
+  const list = found.find((s) => s.reference.replace(/\s+/g, "") === items)?.schema;
+  const element = isRecord(list?.items) ? list.items : {};
+  const whole = text(lang, "origin.item", { loop: name });
+  return [
+    { reference: "${item}", label: whole, sample: sampleOf(element, lang), group, origin: whole, schema: element, ...(isFile(element) ? { file: true } : {}) },
+    ...fieldsBelow(element, lang).map(({ path, title, prop }) => {
+      const label = text(lang, "origin.itemField", { field: title, loop: name });
+      return { reference: `\${item.${path}}`, label, sample: sampleOf(prop, lang), group, origin: label, schema: prop, ...(isFile(prop) ? { file: true } : {}) };
+    }),
+  ];
+}
+
+/** The errors of the steps of a try, for its error path. */
+function errorSources(steps: readonly Step[], blocks: readonly BlockChoice[], lang: Language): Source[] {
+  return steps
+    .flatMap(withNested)
+    .filter((s) => !CONTAINERS.has(baseType(s)))
+    .map((s) => {
+      const name = stepName(s, blockOf(s, blocks));
+      const label = text(lang, "origin.error", { step: name });
+      return { reference: `\${${stepPath(String(s.id ?? ""))}.error}`, label, sample: "{…}", group: text(lang, "origin.groupStep", { step: name }), origin: label, optional: true };
+    });
+}
+
+/**
+ * The values a step can take, in the order they come about: the trigger's
+ * data (fields every trigger brings), the outputs of the steps that run
+ * before it, the item of each loop it is in and, in the error path of a
+ * try, the errors of the steps tried. Steps of another case or branch, the
+ * step itself and later steps are not offered. A value whose step may not
+ * have run (a condition, a case, a loop, a try) is marked optional.
+ */
+export function valuesBefore(definition: Definition, stepId: string, blocks: readonly BlockChoice[], lang: Language): Source[] {
+  const out: Source[] = triggerSources(definition, blocks, lang);
+  const frames = framesTo(definition, stepId) ?? [];
+  for (const frame of frames) {
+    const owner = frame.owner;
+    const kind = owner === null ? "" : baseType(owner);
+    if (owner !== null && (kind === "for" || kind === "batch") && frame.list === "/steps") {
+      out.push(...itemSources(owner, out, blocks, lang));
+    }
+    if (owner !== null && kind === "try" && (frame.list === "/catch" || frame.list === "/finally")) {
+      const tried = Array.isArray(owner.steps) ? owner.steps.filter(isRecord) : [];
+      out.push(...afterSteps(tried, blocks, lang, true), ...errorSources(tried, blocks, lang));
+      if (frame.list === "/finally" && Array.isArray(owner.catch)) {
+        out.push(...afterSteps(owner.catch.filter(isRecord), blocks, lang, true));
+      }
+    }
+    out.push(...afterSteps(frame.items.slice(0, frame.index), blocks, lang, false));
+  }
+  const seen = new Set<string>();
+  return out.filter((s) => !seen.has(s.reference) && seen.add(s.reference) !== undefined);
+}
+
+/** Where later steps read the outputs of a step: per reference the names of those steps. */
+export function usagesOf(definition: Definition, stepId: string, blocks: readonly BlockChoice[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const escaped = stepId.replace(/[^a-z0-9_]/g, "\\$&");
+  const pattern = new RegExp(`\\bsteps(?:\\.${escaped}|\\[\\s*['"]${escaped}['"]\\s*\\])\\.output((?:\\.[A-Za-z0-9_]+)*)(?![A-Za-z0-9_-])`, "g");
+  const at = stepPath(stepId);
+  for (const id of stepIds(definition)) {
+    const step = findStep(definition, id)?.step;
+    if (step === undefined || id === stepId) {
+      continue;
+    }
+    // Only the step's own settings: its nested steps are visited on their own,
+    // of the cases of a branch only their conditions.
+    const own: Record<string, unknown> = Object.fromEntries(Object.entries(step).filter(([k]) => !NESTED_KEYS.has(k)));
+    if (Array.isArray(step.cases)) {
+      own.cases = step.cases.map((c) => (isRecord(c) ? c.when : undefined));
+    }
+    const name = stepName(step, blockOf(step, blocks));
+    for (const value of strings(own)) {
+      for (const match of value.matchAll(pattern)) {
+        const path = match[1] ?? "";
+        // A read of a nested field counts for each field above it too.
+        const parts = path.split(".").filter((p) => p !== "");
+        for (let n = 0; n <= parts.length; n++) {
+          const reference = n === 0 ? `\${${at}.output}` : `\${${at}.output.${parts.slice(0, n).join(".")}}`;
+          const names = out.get(reference) ?? [];
+          if (!names.includes(name)) {
+            out.set(reference, [...names, name]);
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** What a step passes on to later steps, with the steps that read it; empty when it passes nothing on. */
+export function outputsOf(definition: Definition, stepId: string, blocks: readonly BlockChoice[], lang: Language): Output[] {
+  const step = findStep(definition, stepId)?.step;
+  if (step === undefined) {
+    return [];
+  }
+  const used = usagesOf(definition, stepId, blocks);
+  // The fields of the first level; nested ones are read through them.
+  const top = /^\$\{steps(?:\.[a-z][a-z0-9_]*|\['[a-z][a-z0-9_-]*'\])\.output(\.[A-Za-z0-9_]+)?\}$/;
+  return stepSources(step, blocks, lang, false)
+    .filter((s) => top.test(s.reference))
+    .map((s) => ({
+      reference: s.reference,
+      label: s.schema === undefined ? s.label : fieldTitleOf(s, lang),
+      help: s.schema === undefined ? "" : localized(s.schema, "description", lang),
+      sample: s.sample,
+      usedIn: used.get(s.reference) ?? [],
+    }));
+}
+
+function fieldTitleOf(source: Source, lang: Language): string {
+  const title = source.schema === undefined ? "" : localized(source.schema, "title", lang);
+  if (title !== "") {
+    return title;
+  }
+  const last = /\.([A-Za-z0-9_]+)\}$/.exec(source.reference)?.[1];
+  return last === undefined || source.reference.endsWith(".output}") ? text(lang, "origin.result") : last;
+}
+
+/** The text with every value it takes replaced by its sample, for the preview. */
+export function preview(value: string, sources: readonly Source[]): string {
+  return value.replace(/\$\{[^}]*\}/g, (whole) => {
+    const bare = whole.replace(/\s+/g, "");
+    return sources.find((s) => s.reference === bare)?.sample ?? whole;
+  });
 }
 
 /** Whether a text takes a value of the trigger or of a step. */
-export function takesValues(text: string): boolean {
-  return /\$\{/.test(text);
+export function takesValues(value: string): boolean {
+  return /\$\{/.test(value);
 }

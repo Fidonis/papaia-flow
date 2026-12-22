@@ -37,13 +37,13 @@ describe("expert settings of a step", () => {
 
     await user.click(screen.getByRole("button", { name: "Aktionen für Antrag" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
-    expect(screen.queryByText("Experteneinstellungen")).toBeNull();
+    expect(screen.queryByText("Bedingung, Zeitlimit und Fehler")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Abbrechen" }));
 
     await user.click(screen.getByRole("button", { name: "Aktionen für Buchen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: "Einstellungen für Buchen" });
-    await user.click(within(form).getByText("Experteneinstellungen"));
+    await user.click(within(form).getByText("Bedingung, Zeitlimit und Fehler"));
     await user.selectOptions(within(form).getByLabelText("Wann läuft dieser Schritt?"), "text");
     await user.type(within(form).getByLabelText("Bedingung als Text"), "${{size(trigger.data.days) > 0}");
     await user.type(within(form).getByLabelText("Zeitlimit"), "0");
@@ -99,7 +99,6 @@ describe("a nested setting written as JSON", () => {
     await user.click(screen.getByRole("button", { name: "Aktionen für Fragen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: "Einstellungen für Fragen" });
-    await user.click(within(form).getByText("Experteneinstellungen"));
     const field = within(form).getByLabelText("Form der Antwort");
     await user.click(field);
     await user.paste('{"type": "object"');
