@@ -301,3 +301,28 @@ describe("settings of a trigger (ADR 0211)", () => {
     expect(screen.getByRole("button", { name: "Nur starten, wenn …" })).toBeTruthy();
   });
 });
+
+describe("the start fields in the focus view of a person's trigger", () => {
+  it("writes the fields built there into the trigger on Übernehmen", async () => {
+    const user = userEvent.setup();
+    const { last } = open(withTriggers([{ id: "manual", type: "manual@1", title: "Start" }]));
+    await menu(user, "Start");
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const form = screen.getByRole("form", { name: "Einstellungen für Start" });
+    await user.click(within(form).getByRole("button", { name: "Feld hinzufügen" }));
+    await user.type(within(within(form).getByRole("group", { name: "Feld 1: feld" })).getByLabelText("Bezeichnung"), "Betrag");
+    await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
+    expect(triggersIn(last())).toEqual([
+      { id: "manual", type: "manual@1", title: "Start", input_schema: { type: "object", properties: { betrag: { type: "string", title: "Betrag" } } } },
+    ]);
+  });
+
+  it("is not offered for a trigger no person starts", async () => {
+    const user = userEvent.setup();
+    open(withTriggers([{ id: "tick", type: "schedule/cron@1", title: "Takt", config: { cron: "0 7 * * 1" } }], { mode: "service", identity: "svc-flow-office" }));
+    await menu(user, "Takt");
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const form = screen.getByRole("form", { name: "Einstellungen für Takt" });
+    expect(within(form).queryByRole("button", { name: "Feld hinzufügen" })).toBeNull();
+  });
+});

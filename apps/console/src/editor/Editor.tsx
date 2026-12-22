@@ -215,7 +215,9 @@ export function Editor({
   const [noting, setNoting] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   // The step whose settings fill the focus view (ADR 0213), and the field to go to.
-  const [configuring, setConfiguring] = useState<{ id: string; field: string | null } | null>(null);
+  // `seq` tells the form to go to the field again, also when it is the same one.
+  const [configuring, setConfiguring] = useState<{ id: string; field: string | null; seq?: number } | null>(null);
+  const seq = useRef(0);
   // Asked before the focus view leaves a form with changes: where to, and what then.
   const [leaving, setLeaving] = useState<Leave | null>(null);
   const formHandle = useRef<FormHandle | null>(null);
@@ -325,11 +327,14 @@ export function Editor({
     if (target.to === null) {
       const from = configuring?.id;
       setConfiguring(null);
-      if (from !== undefined) {
+      if (target.focus !== undefined) {
+        setFocus(target.focus);
+      } else if (from !== undefined) {
         setFocus(`actions:${from}`);
       }
     } else {
-      setConfiguring({ id: target.to, field: null });
+      seq.current += 1;
+      setConfiguring({ id: target.to, field: target.field ?? null, seq: seq.current });
     }
     target.then?.();
   };
@@ -346,17 +351,30 @@ export function Editor({
     arrive(target);
   };
 
-  /** Opens a step in the focus view, asking first when the open one holds changes. */
-  const openStep = (id: string): void => {
-    if (configuring?.id === id) {
+  /**
+   * The one way into the focus view and between its steps: a field of the
+   * open step is gone to without a new form; another step is opened after
+   * the question when the open one holds changes.
+   */
+  const goTo = (id: string, field: string | null = null): void => {
+    seq.current += 1;
+    if (configuring !== null && configuring.id === id) {
+      setConfiguring({ id, field, seq: seq.current });
       return;
     }
     if (configuring === null) {
       setSource(false);
-      setConfiguring({ id, field: null });
+      setConfiguring({ id, field, seq: seq.current });
       return;
     }
-    leave({ to: id });
+    leave({ to: id, field });
+  };
+
+  /** Opens a step in the focus view, asking first when the open one holds changes. */
+  const openStep = (id: string): void => {
+    if (configuring?.id !== id) {
+      goTo(id);
+    }
   };
 
   const travel = (back: boolean): void => {
@@ -371,7 +389,11 @@ export function Editor({
     setMoving(null);
     setChooser(null);
     setNoting(null);
-    setConfiguring(null);
+    // The focus view stays on its step while the step is there; a change of
+    // the step itself starts its form afresh from the restored step.
+    if (configuring !== null && findStep(after.present, configuring.id) === null && !triggersOf(after.present).some((t) => t.id === configuring.id)) {
+      setConfiguring(null);
+    }
     setReplacing(null);
     setAsking(null);
     setLaneMenu(null);
@@ -438,9 +460,9 @@ export function Editor({
     // A new branch asks for its condition at once ("Wenn …"); a block picked
     // in the focus view opens there.
     if (branch) {
-      setConfiguring({ id, field: "case-0" });
+      goTo(id, "case-0");
     } else if (open && point.list !== TRIGGERS) {
-      setConfiguring({ id, field: null });
+      goTo(id);
     }
   };
 
@@ -539,7 +561,7 @@ export function Editor({
     commit(next, text(lang, outcome === "failed" ? "editor.endedFailed" : "editor.endedSucceeded", { lane: laneTitle(list) }), outcome === "failed" ? null : `actions:${added}`);
     // A failure says why: its message is asked for at once.
     if (outcome === "failed") {
-      setConfiguring({ id: added, field: "message" });
+      goTo(added, "message");
     }
   };
 
@@ -1232,7 +1254,7 @@ export function Editor({
     <div className="flow-editor-side">
       <Configure
         // A change of the step itself (an undo) starts the form afresh; a note does not.
-        key={`${configuring.id}:${configuring.field ?? ""}:${JSON.stringify(findStep(definition, configuring.id)?.step ?? triggersOf(definition).find((t) => t.id === configuring.id) ?? null)}`}
+        key={`${configuring.id}:${JSON.stringify(findStep(definition, configuring.id)?.step ?? triggersOf(definition).find((t) => t.id === configuring.id) ?? null)}`}
         lang={lang}
         definition={definition}
         blocks={blocks}
@@ -1437,21 +1459,25 @@ export function Editor({
               unsaved={unsaved}
               onJump={(p: Problem) => {
                 // Without a trigger the way out is the block choice at its insert point.
+                // Every way out of an open step asks first when it holds changes.
                 if (p.code === "FLOW-TRIGGER-MISSING") {
-                  setConfiguring(null);
-                  setChooser(insertPoints(definition).find((point) => point.list === TRIGGERS) ?? null);
+                  leave({ to: null, focus: null, then: () => setChooser(insertPoints(definition).find((point) => point.list === TRIGGERS) ?? null) });
                 } else if (IDENTITY_CODES.has(p.code)) {
                   // The identity is a setting of the workflow, not of the trigger.
-                  setConfiguring(null);
-                  // The panel shows at once, so its field can take the focus.
-                  flushSync(() => setMoreOpen(true));
-                  root.current?.querySelector<HTMLElement>("#flow-identity")?.focus();
+                  leave({
+                    to: null,
+                    focus: null,
+                    then: () => {
+                      // The panel shows at once, so its field can take the focus.
+                      flushSync(() => setMoreOpen(true));
+                      root.current?.querySelector<HTMLElement>("#flow-identity")?.focus();
+                    },
+                  });
                 } else if (p.field.startsWith("lane:")) {
                   // An empty lane: the way out is its insert point.
-                  setConfiguring(null);
-                  setFocus(`point:${p.field.slice("lane:".length)}:0`);
+                  leave({ to: null, focus: `point:${p.field.slice("lane:".length)}:0` });
                 } else {
-                  setConfiguring({ id: p.step, field: p.field });
+                  goTo(p.step, p.field);
                 }
               }}
             />
@@ -1570,6 +1596,10 @@ function Preview(props: { readonly lang: Language; readonly definition: Definiti
 /** Where the focus view goes when the open step is left: another step, or the canvas; then what follows. */
 interface Leave {
   readonly to: string | null;
+  /** The field of the step `to` to go to. */
+  readonly field?: string | null;
+  /** Where the focus goes back on the canvas; null for none (`then` places it), else the card of the step left. */
+  readonly focus?: string | null;
   readonly then?: () => void;
 }
 
@@ -1580,7 +1610,7 @@ function Configure(props: {
   readonly connections: readonly string[];
   readonly problems: readonly Problem[];
   readonly workflows: readonly Workflow[];
-  readonly target: { readonly id: string; readonly field: string | null };
+  readonly target: { readonly id: string; readonly field: string | null; readonly seq?: number | undefined };
   readonly label: string;
   readonly evaluate?: Evaluate | undefined;
   /** The input of the last trial run, the trigger data of the preview. */
@@ -1667,6 +1697,7 @@ function Configure(props: {
       values={settingsOf(step, key)}
       problems={props.problems.filter((p) => p.step === id)}
       focus={props.target.field}
+      focusSeq={props.target.seq}
       sources={[...decisions, ...sources]}
       outputs={outputs}
       schedule={timed}

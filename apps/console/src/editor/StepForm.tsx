@@ -13,6 +13,7 @@
 
 import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { text } from "../i18n";
 import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
@@ -59,6 +60,8 @@ export interface StepFormProps {
   readonly problems: readonly Problem[];
   /** Field that gets the focus when the form opens; null for the name. */
   readonly focus: string | null;
+  /** Counts each request to go to `focus`, so the same field is gone to again. */
+  readonly focusSeq?: number | undefined;
   /** Values of the trigger and of earlier steps the value picker offers. */
   readonly sources?: readonly Source[];
   /** What the step passes on to later steps; absent when the form does not list it. */
@@ -654,14 +657,31 @@ export function StepForm(props: StepFormProps): ReactElement {
             : kase !== null
               ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
               : [`${id}-f-${props.focus}`, `${id}-x-${props.focus}`];
-    for (const name of names) {
-      const target = box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`);
-      if (target) {
-        target.focus();
-        break;
-      }
+    // A field that waits behind "n weitere Angaben" or in a closed section
+    // shows first; the section opens on the same request.
+    if (props.focus !== null && presetNames.has(props.focus)) {
+      flushSync(() => setPresetsOpen(true));
     }
-  }, [id, props.focus]);
+    const go = (): boolean => {
+      for (const name of names) {
+        const target = box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`);
+        if (target && target.closest("[hidden]") === null) {
+          target.focus();
+          return true;
+        }
+      }
+      return false;
+    };
+    if (!go()) {
+      const frame = requestAnimationFrame(() => {
+        go();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    return undefined;
+    // presetNames is read at the request, not followed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, props.focus, props.focusSeq]);
 
   const local = (field: Field): string | null => (kept(field) ? null : localError(field, values, lang));
   const scheduleError = (): string | null => {
@@ -677,13 +697,14 @@ export function StepForm(props: StepFormProps): ReactElement {
       return own;
     }
     const found = props.problems.find((p) => p.field === field.name);
-    return found === null || found === undefined ? null : validationMessage(lang, found.code, found.values).what;
+    // A finding's own sentence, when it says more than its code (a read of a field gone).
+    return found === null || found === undefined ? null : (found.what ?? validationMessage(lang, found.code, found.values).what);
   };
 
   // A finding outside the block's own fields: the name, the condition, the cases of a branch.
   const remote = (name: "title" | "when" | "cases"): string | null => {
     const found = props.problems.find((p) => p.field === name);
-    return found === undefined ? null : validationMessage(lang, found.code, found.values).what;
+    return found === undefined ? null : (found.what ?? validationMessage(lang, found.code, found.values).what);
   };
 
   // Locked (standalone) an app stored before, for example by an import, can
@@ -1200,6 +1221,7 @@ export function StepForm(props: StepFormProps): ReactElement {
               checked={checked}
               guarded={props.guarded}
               open={props.focus !== null && ["timeout", "on_error", "retry", "idempotency_key"].includes(props.focus)}
+              seq={props.focusSeq}
               onChange={setExpert}
             />
           )}

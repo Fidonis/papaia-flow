@@ -59,9 +59,14 @@ comes out.
    the foot walk the triggers, then the steps as written.
 5. **Leaving with changes asks.** Every way out of a form with changes not
    applied yet (another step, "‹ ›", the source view, Escape, a pick in the
-   palette) asks "Änderungen übernehmen?" with "Übernehmen", "Verwerfen"
-   and "Zurück"; "Zurück" has the default focus. Escape returns the focus
-   to the step's card.
+   palette, "Zum Feld" of a finding of another step or of the workflow, a
+   new branch or end) asks "Änderungen übernehmen?" with "Übernehmen",
+   "Verwerfen" and "Zurück"; "Zurück" has the default focus. "Zum Feld" of
+   a finding of the open step goes to the field and keeps what was typed.
+   "Übernehmen" applies the form and closes the view, with the focus on the
+   step's card, as Escape does. Undo and redo keep the view on its step
+   while the step is there and start its form afresh from the restored
+   step; changes not applied yet are dropped then, as undo is the way back.
 6. **The condition follows the rules of interface spec C 3.2.** Hidden for
    a branch (`switch`), `parallel`, `batch`, `for`, `repeat`, `end`, `wait`,
    `wait_signal` and for a step directly in a case or in "Sonst"; a closed
@@ -114,5 +119,4 @@ comes out.
   Fehler: danach weiter" (ADR 0212 point 5 is reworded with them).
 - A form that holds changes is not applied by a move on the canvas: the
   person decides each time.
-- Saving a note does not reset an open form; undoing a change of the step
-  does.
+- Saving a note does not reset an open form; undo and redo do (point 5).

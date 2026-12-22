@@ -146,6 +146,64 @@ describe("configuration by form", () => {
     expect(screen.queryByText(/\d Problem/)).toBeNull();
   });
 
+  it("names an unknown read of the trigger at its field by the field, never by its key", async () => {
+    const user = userEvent.setup();
+    const form = { id: "form", type: "form@1", input_schema: { type: "object", properties: { mail: { type: "string", title: "E-Mail" } } } };
+    const initial = draft({ to: "${trigger.data.number}", subject: "Hallo" });
+    (initial.spec as { triggers: unknown[] }).triggers = [form];
+    open(initial);
+    await user.click(within(screen.getByRole("region", { name: "Hinweise (1)" })).getByRole("button", { name: "Zum Feld" }));
+    const settings = screen.getByRole("form", { name: "Einstellungen für Bestätigung" });
+    expect(settings.textContent).toContain("liest im Feld „Empfänger“ einen Wert, den der Auslöser nicht liefert");
+    expect(settings.textContent).not.toContain("number aus dem Auslöser");
+  });
+
+  it("goes to another field of the open step without losing what was typed", async () => {
+    const user = userEvent.setup();
+    open();
+    const zum = () => within(screen.getByRole("region", { name: /^Probleme/ })).getAllByRole("button", { name: "Zum Feld" });
+    await user.click(zum()[0]!);
+    const form = screen.getByRole("form", { name: "Einstellungen für Bestätigung" });
+    await user.type(within(form).getByRole("textbox", { name: "Betreff" }), "Ihr Antrag");
+    await user.click(zum()[1]!);
+    expect(screen.queryByRole("dialog", { name: "Änderungen übernehmen?" })).toBeNull();
+    const again = screen.getByRole("form", { name: "Einstellungen für Bestätigung" });
+    expect((within(again).getByRole("textbox", { name: "Betreff" }) as HTMLInputElement).value).toBe("Ihr Antrag");
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(again).getByRole("textbox", { name: "Empfänger" })));
+  });
+
+  it("asks before a finding of another step leaves changes", async () => {
+    const user = userEvent.setup();
+    const initial = draft({ to: "a@example.test" });
+    const spec = initial.spec as { steps: unknown[] };
+    spec.steps = [...spec.steps, { id: "mail-two", type: "mail/send@1", title: "Erinnerung", input: { to: "b@example.test" } }];
+    open(initial);
+    const zum = () => within(screen.getByRole("region", { name: /^Probleme/ })).getAllByRole("button", { name: "Zum Feld" });
+    await user.click(zum()[0]!);
+    await user.type(within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("textbox", { name: "Betreff" }), "Ihr Antrag");
+    await user.click(zum()[1]!);
+    const dialog = screen.getByRole("dialog", { name: "Änderungen übernehmen?" });
+    await user.click(within(dialog).getByRole("button", { name: "Verwerfen" }));
+    expect(screen.getByRole("form", { name: "Einstellungen für Erinnerung" })).toBeTruthy();
+  });
+
+  it("names every button of the toolbar and the focus view by the text it shows", async () => {
+    const user = userEvent.setup();
+    open();
+    expect(screen.getByRole("button", { name: "Weitere Einstellungen" }).getAttribute("aria-expanded")).toBe("false");
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const buttons = [
+      ...document.querySelectorAll<HTMLButtonElement>(".flow-editor-toolbar button"),
+      ...screen.getByRole("form", { name: "Einstellungen für Bestätigung" }).querySelectorAll<HTMLButtonElement>("button"),
+    ];
+    expect(buttons.length).toBeGreaterThan(5);
+    const mismatched = buttons
+      .map((b) => ({ shown: (b.textContent ?? "").replace(/\s+/g, " ").trim(), label: b.getAttribute("aria-label") }))
+      .filter(({ shown, label }) => shown !== "" && label !== null && !label.includes(shown));
+    expect(mismatched).toEqual([]);
+  });
+
   it("opens the form from the menu of a step", async () => {
     const user = userEvent.setup();
     open();

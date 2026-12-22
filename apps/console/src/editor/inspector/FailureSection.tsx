@@ -3,7 +3,7 @@
 // effect. Closed it says in one line what holds. What it offers follows the
 // block's effect and repeatability (rules.ts); a stored value is always shown.
 
-import { useId, useState, type ReactElement } from "react";
+import { useEffect, useId, useState, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../../i18n";
 import { Duration, expertProblems, type ExpertDraft } from "../ExpertFields";
@@ -29,6 +29,8 @@ export function FailureSection(props: {
   readonly guarded?: boolean | undefined;
   /** Opened from outside, e.g. for a finding in one of its fields. */
   readonly open?: boolean;
+  /** Counts the requests to go to one of its settings. */
+  readonly seq?: number | undefined;
   readonly onChange: (draft: ExpertDraft) => void;
 }): ReactElement | null {
   const { lang, draft, rule } = props;
@@ -41,6 +43,12 @@ export function FailureSection(props: {
     any: draft.onError !== "" || draft.timeout.amount.trim() !== "" || draft.attempts.trim() !== "" || draft.key.trim() !== "",
   };
   const [open, setOpen] = useState(props.open === true || stored.any);
+  // "Zum Feld" for one of its settings opens the section again.
+  useEffect(() => {
+    if (props.open === true) {
+      setOpen(true);
+    }
+  }, [props.open, props.seq]);
   if (!rule.section && !stored.any) {
     return null;
   }
