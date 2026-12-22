@@ -59,11 +59,11 @@ spec:
         - id: gate
           type: validate@1
           input:
-            supplier_number: "${steps.extract.output.supplier_number}"
-            invoice_number: "${steps.extract.output.invoice_number}"
-            order_number: "${steps.extract.output.order_number}"
-            net: "${steps.extract.output.net}"
-            currency: "${steps.extract.output.currency}"
+            supplier_number: "${steps.extract.output.data.supplier_number}"
+            invoice_number: "${steps.extract.output.data.invoice_number}"
+            order_number: "${steps.extract.output.data.order_number}"
+            net: "${steps.extract.output.data.net}"
+            currency: "${steps.extract.output.data.currency}"
           schema:
             type: object
             required: [supplier_number, invoice_number, order_number, net, currency]

@@ -6,6 +6,7 @@ regression file green; the replay itself is tested on small definitions.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -14,6 +15,7 @@ from interpreter_support import definition
 
 from papaia_flow_definition.templates import Template, templates
 from papaia_flow_definition.validator import validate_text
+from papaia_flow_definition.walk import iter_steps
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_interpreter.regression import (
@@ -46,6 +48,36 @@ def test_template_validates_and_replays_green(template: Template, interp: Interp
     results = check(interp, template.workflow, template.regression)
     assert [(r.name, r.problems) for r in results if not r.ok] == []
     assert len(results) >= 2  # noqa: PLR2004 - every template shows a second path
+
+
+# What a model step returns (language_model.py, planner.py for tool rounds):
+# fields of an output schema sit under ``data``, never at the top.
+MODEL_OUTPUT = frozenset(
+    {"text", "data", "model", "usage", "tool_calls", "standin", "rounds", "tokens", "transcript"}
+)
+
+
+@pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t.directory)
+def test_template_reads_model_answers_under_data(template: Template, interp: Interpreter) -> None:
+    workflow = interp.load(template.workflow)
+    models = {r.id for r in iter_steps(workflow.data) if r.type in ("llm@1", "llm.tools@1")}
+    read = {
+        (sid, name)
+        for sid in models
+        for name in re.findall(rf"steps\.{re.escape(sid)}\.output\.(\w+)", template.workflow)
+    }
+    assert {r for r in read if r[1] not in MODEL_OUTPUT} == set()
+    # A result is one answer, or a list of answers of a repeated step.
+    stubbed = {
+        (sid, name)
+        for case in template.regression.get("cases", [])
+        for sid, results in (case.get("results") or {}).items()
+        if sid in models
+        for result in (results if isinstance(results, list) else [results])
+        if isinstance(result.get("output"), dict)
+        for name in result["output"]
+    }
+    assert {s for s in stubbed if s[1] not in MODEL_OUTPUT} == set()
 
 
 def _file(*cases: dict[str, Any]) -> dict[str, Any]:

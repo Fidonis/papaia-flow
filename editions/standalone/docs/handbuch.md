@@ -970,7 +970,8 @@ Lehnt ein Anbieter einen Aufruf ab, zeigt die Seite des Laufs unter
 Der Auslöser „Neue oder geänderte Datei“ (`files/new_file@1`) sieht die
 Dateien eines Ordners im freigegebenen Verzeichnis des Dienstes
 `provider-files`. `directory` nennt den Ordner, `pattern` ein Muster für den
-Dateinamen (etwa `*.pdf`), `settle_s` die Sekunden, die eine Datei
+Dateinamen (etwa `*.pdf`; Groß- und Kleinschreibung zählt nicht, `*.pdf`
+findet auch `RECHNUNG.PDF`), `settle_s` die Sekunden, die eine Datei
 unverändert bleiben muss, bevor sie gemeldet wird. Mit `subfolders: true`
 zählen auch Dateien in Unterordnern (bis zehn Ebenen tief), `exclude` nennt
 Muster für Dateinamen, die nicht zählen (etwa `*.tmp`); ein Eintrag mit `/`
@@ -981,8 +982,34 @@ Fehler, dann einen engeren Ordner wählen. Unterordner, die der Dienst nicht
 lesen darf, überspringt er mit einer Warnung im Protokoll. Versteckte Dateien
 und Ordner (`.name`) und die Sperrdateien von Office-Programmen (`~$name`,
 `.~lock.name#`) meldet der Auslöser nie. Den Inhalt einer gemeldeten Datei
-holt der Baustein „Datei lesen“ (`files/read_file@1`) mit
+holt der Baustein „Datei aus Ordner lesen“ (`files/read_file@1`) mit
 `path: ${trigger.data.path}`.
+
+„Datei schreiben“ (`files/write_file@1`) braucht einen Inhalt: `text` oder
+`content_base64`. Fehlen beide, schlägt der Schritt fehl (`invalid_input`,
+Grund `content_missing`), statt eine leere Datei anzulegen; eine leere Datei
+schreibt `text: ""`.
+
+### Dokumente lesen
+
+Die Bausteine des Dienstes `provider-docs` lesen Dokumente bis 25 MiB, so
+groß wie eine Datei, die ein anderer Schritt übergeben kann (Datei aus einem
+Ordner, Mail-Anhang, Antwort einer HTTP-Schnittstelle). Ein größeres
+Dokument lehnt der Schritt mit seiner Größe und der Grenze ab.
+
+„PDF-Text lesen“ (`docs/pdf_text@1`) schlägt fehl (`invalid_input`, Grund
+`no_text_layer`), wenn keine gelesene Seite Text enthält. Das ist meist ein
+eingescanntes PDF ohne Textebene; es braucht eine Texterkennung (OCR), etwa
+über das Dokumentenarchiv. Wer leere Seiten bewusst weiterreichen will,
+setzt `allow_empty: true`.
+
+„CSV lesen“ (`docs/csv_read@1`) erkennt das Trennzeichen selbst, wenn keines
+angegeben ist: `;` (Excel-Exporte mit deutschen Einstellungen), `,`,
+Tabulator oder `|`. Ein angegebenes `delimiter` gilt immer. Die Erkennung
+probiert `;` zuerst: Eine mit Komma getrennte Datei, deren Zellen in jeder
+Zeile gleich viele `;` enthalten, wird deshalb falsch an `;` geteilt. Für
+eine bekannte Quelle (Bankexport, ERP-Ausgabe) das Trennzeichen daher immer
+angeben.
 
 ### E-Mail-Postfach anbinden
 

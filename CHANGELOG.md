@@ -105,6 +105,39 @@ file mirrors the published releases.
 
 ### Changed
 
+- **Behaviour change for existing workflows:** `docs/pdf_text@1` now fails
+  with `invalid_input` and the reason `no_text_layer` when no page read holds
+  text (a scanned PDF without a text layer); before, the step succeeded with
+  empty pages. A workflow that relies on empty pages sets
+  `allow_empty: true`.
+- **Behaviour change for existing workflows:** `files/write_file@1` without
+  `text` and without `content_base64` now fails (`invalid_input`, reason
+  `content_missing`); before, it wrote an empty file. `text: ""` still
+  writes one. Its input schema requires one of the two, as the schemas of
+  `docs/csv_read@1` and `docs/xml_read@1` now require `content`,
+  `artifact` or `text`, so the form marks the document as required.
+- `files/new_file@1` matches `pattern` and `exclude` without regard to case:
+  `*.pdf` also finds `RECHNUNG.PDF`.
+- The `docs` readers take documents up to the artifact limit of 25 MiB, the
+  size `files/read_file@1`, mail attachments and `http` with `as_artifact`
+  hand over (was 10 MiB); a document or file over a limit is refused with
+  its size and the limit in MiB.
+- `docs/csv_read@1` without `delimiter` detects it among `;`, `,`, tab and
+  `|` (German spreadsheet exports use `;`); a text without a steady split is
+  read with `,` as before, and a given `delimiter` is used as given.
+  Limitation: `;` is tried first, so a comma-separated file whose cells hold
+  the same number of `;` in every row is read with `;`; for a known source,
+  set `delimiter`.
+- Blocks that shared or nearly shared a name are told apart in the
+  catalogue: `artifact.get@1` „Zwischenergebnis lesen“ and `artifact.put@1`
+  „Zwischenergebnis ablegen“ (were „Datei lesen“, „Datei ablegen“),
+  `files/read_file@1` „Datei aus Ordner lesen“, the built-in trigger
+  `webhook@1` „Aufruf durch eine Person (Webhook)“ next to
+  `webhook/receive@1` „Webhook eines Systems empfangen“, and the trigger
+  `mcp@1` „Start als Funktion (MCP)“ next to the step „Funktion aufrufen“.
+- The settings `workflow` and `type` of the trigger `workflow/event@1`
+  carry labels and help texts; the console's catalogue fixture lists the
+  trigger, which flow-control registers at its start.
 - `files/new_file@1` no longer delivers hidden files (`.name`) and the lock
   files of office programs (`~$name`, `.~lock.name#`).
 - The check of a definition refuses a `when`, `until` or `items` that is not
@@ -163,6 +196,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The templates R1, R2 and R8 read the fields of a model answer at
+  `output.<field>`; a model step keeps them under `output.data`, so the
+  steps after it saw no values. Their regression files stubbed the wrong
+  shape too; a test now checks every template against the model output.
 - A schedule with `business_days_only` never fired: nothing gave its
   subscription the operating calendar, and the provider only kept the
   error in memory. Flow now writes the work days and holidays of the

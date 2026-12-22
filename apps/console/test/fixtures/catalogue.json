@@ -40,8 +40,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Aufruf als Funktion",
-    "en": "Call as a function"
+    "de": "Start als Funktion (MCP)",
+    "en": "Start as a function (MCP)"
    },
    "type": "mcp@1"
   },
@@ -85,8 +85,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Webhook",
-    "en": "Webhook"
+    "de": "Aufruf durch eine Person (Webhook)",
+    "en": "Call by a person (webhook)"
    },
    "type": "webhook@1"
   },
@@ -1398,8 +1398,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Datei ablegen",
-    "en": "Store a file"
+    "de": "Zwischenergebnis ablegen",
+    "en": "Store an intermediate result"
    },
    "type": "artifact.put@1"
   },
@@ -1429,8 +1429,8 @@
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Datei lesen",
-    "en": "Read a file"
+    "de": "Zwischenergebnis lesen",
+    "en": "Read an intermediate result"
    },
    "type": "artifact.get@1"
   },
@@ -1707,6 +1707,23 @@
    "effect": "read",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
+       "text"
+      ]
+     }
+    ],
     "properties": {
      "artifact": {
       "properties": {
@@ -1725,7 +1742,15 @@
      },
      "delimiter": {
       "maxLength": 1,
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Leer = erkennen (; vor , vor Tab vor |). Eine Komma-Datei mit gleich vielen ; in jeder Zeile wird dabei falsch geteilt; für bekannte Quellen angeben.",
+       "en": "Empty = detect (; before , before tab before |). A comma file with the same number of ; in every row is split wrongly then; set it for known sources."
+      },
+      "x-title": {
+       "de": "Trennzeichen",
+       "en": "Delimiter"
+      }
      },
      "encoding": {
       "enum": [
@@ -1869,6 +1894,23 @@
    "effect": "read",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
+       "text"
+      ]
+     }
+    ],
     "properties": {
      "artifact": {
       "properties": {
@@ -1996,6 +2038,9 @@
      }
     ],
     "properties": {
+     "allow_empty": {
+      "type": "boolean"
+     },
      "artifact": {
       "properties": {
        "ref": {
@@ -2124,6 +2169,18 @@
    "effect": "write",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "text"
+      ]
+     },
+     {
+      "required": [
+       "content_base64"
+      ]
+     }
+    ],
     "properties": {
      "content_base64": {
       "type": "string"
@@ -2314,8 +2371,8 @@
    "repeatability": "safe",
    "tags": [],
    "title": {
-    "de": "Datei lesen",
-    "en": "Read file"
+    "de": "Datei aus Ordner lesen",
+    "en": "Read a file from a folder"
    },
    "type": "files/read_file@1"
   },
@@ -4318,11 +4375,59 @@
    },
    "provider": "webhook",
    "title": {
-    "de": "Webhook empfangen",
-    "en": "Receive webhook"
+    "de": "Webhook eines Systems empfangen",
+    "en": "Receive a webhook from a system"
    },
    "trust": "untrusted",
    "type": "webhook/receive@1"
+  },
+  {
+   "config_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "type": {
+      "minLength": 1,
+      "type": "string",
+      "x-description": {
+       "de": "Nur Ereignisse dieser Art; leer = jede Art.",
+       "en": "Only events of this type; empty = every type."
+      },
+      "x-title": {
+       "de": "Ereignisart",
+       "en": "Event type"
+      }
+     },
+     "workflow": {
+      "minLength": 1,
+      "type": "string",
+      "x-description": {
+       "de": "Name des Ablaufs, der das Ereignis meldet.",
+       "en": "Name of the workflow that emits the event."
+      },
+      "x-title": {
+       "de": "Ablauf",
+       "en": "Workflow"
+      }
+     }
+    },
+    "required": [
+     "workflow"
+    ],
+    "type": "object"
+   },
+   "data_class_hint": "internal",
+   "delivery": "push",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {},
+   "provider": "workflow",
+   "title": {
+    "de": "Ereignis eines Ablaufs",
+    "en": "Event of a workflow"
+   },
+   "trust": "untrusted",
+   "type": "workflow/event@1"
   }
  ]
 }
