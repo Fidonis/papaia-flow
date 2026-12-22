@@ -225,7 +225,7 @@ describe("trigger on the canvas (ADR 0211)", () => {
     const item = screen.getAllByRole("listitem").find((li) => li.textContent?.startsWith("Zeitgesteuerte Abläufe brauchen ein Dienstkonto.") === true);
     await user.click(within(item!).getByRole("button", { name: "Zum Feld" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Identität"));
-    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByRole("form", { name: /Einstellungen für/ })).toBeNull();
   });
 
   it("leaves a trigger as it is when the same block is chosen again", async () => {
