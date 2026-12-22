@@ -440,6 +440,30 @@ export function Editor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openStored, configuring?.id]);
 
+  /** "Absicherung aufheben" from the guarded step or from its try step: the guard is the same. */
+  const unguardFrom = (id: string): void => {
+    const guarded = guardOf(definition, id);
+    const target = guarded?.kind === "try" ? guarded.id : id;
+    const step = findStep(definition, target)?.step;
+    if (guarded?.kind === "try" && step !== undefined && guardSteps(step) > 0 && !onlyGoesOn(step)) {
+      setMenu(null);
+      setUnguarding(target);
+    } else {
+      unguard(target);
+    }
+  };
+  // Asked first while the open step held changes: runs after the editor
+  // shows the applied or discarded form, so it works on that state.
+  const [unguardLater, setUnguardLater] = useState<string | null>(null);
+  const unguardLatest = useRef(unguardFrom);
+  unguardLatest.current = unguardFrom;
+  useEffect(() => {
+    if (unguardLater !== null) {
+      setUnguardLater(null);
+      unguardLatest.current(unguardLater);
+    }
+  }, [unguardLater]);
+
   /** Undo and redo from the canvas: with changes in the open form, "Änderungen übernehmen?" first. */
   const travelAsking = (back: boolean): void => {
     if (configuring !== null && formHandle.current?.dirty() === true) {
@@ -1012,16 +1036,19 @@ export function Editor({
             askingFor(id, () => setGuarding(id));
           },
           unguard: (id: string) => {
-            // From the guarded step or from its try step: the guard is the same.
+            // Taking the guard away changes the open step itself (its
+            // on_error or its try step): with changes in its form, ask first,
+            // and take it away once the editor shows the applied state.
             const guarded = guardOf(definition, id);
             const target = guarded?.kind === "try" ? guarded.id : id;
-            const step = findStep(definition, target)?.step;
-            if (guarded?.kind === "try" && step !== undefined && guardSteps(step) > 0 && !onlyGoesOn(step)) {
+            const inner = findStep(definition, target)?.step.steps;
+            const involved = new Set([id, target, ...(Array.isArray(inner) ? inner.map((s) => String((s as Record<string, unknown>).id ?? "")) : [])]);
+            if (configuring !== null && involved.has(configuring.id) && formHandle.current?.dirty() === true) {
               setMenu(null);
-              setUnguarding(target);
-            } else {
-              unguard(target);
+              leave({ to: configuring.id, then: () => setUnguardLater(id) });
+              return;
             }
+            unguardFrom(id);
           },
         }),
     lanes: laneActions,
@@ -1833,9 +1860,10 @@ function Configure(props: {
               const steps = was !== null && typeof was === "object" && Array.isArray((was as Record<string, unknown>).steps) ? (was as Record<string, unknown>).steps : c.steps;
               return { when: c.when, steps: structuredClone(steps) };
             });
-            // "Sonst" goes only when the person took it away in the form, or
-            // when it is empty: steps moved into it on the canvas meanwhile stay.
-            const keptOtherwise = !cases.hadOtherwise && Array.isArray(s.default) && s.default.length > 0;
+            // "Sonst" goes only with the steps it had when the form opened:
+            // steps moved into it on the canvas meanwhile keep it.
+            const opened = new Set(cases.otherwiseIds ?? []);
+            const keptOtherwise = Array.isArray(s.default) && s.default.some((st) => !opened.has(String((st as Record<string, unknown> | null)?.id ?? "")));
             if (!cases.otherwise && !keptOtherwise) {
               delete s.default;
             } else if (!Array.isArray(s.default)) {

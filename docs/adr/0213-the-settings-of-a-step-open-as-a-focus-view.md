@@ -68,11 +68,13 @@ comes out.
    Strg+Umschalt+Z, the buttons) ask first as well; "Verwerfen" then undoes,
    "Übernehmen" applies the form and leaves the history as it is. Strg+Z in
    a text field keeps the browser's own undo of that field. Replacing the
-   open trigger and "Bei Fehler absichern …" on the open step ask first, as
-   they change its own settings. A change on the canvas to the steps inside
+   open trigger, "Bei Fehler absichern …" and "Absicherung aufheben" on the
+   open step ask first, as they change its own settings; the guard is taken
+   away on the state the answer leaves. A change on the canvas to the steps inside
    the open step (a step removed, a lane ended or rejoined) does not ask:
    the form keeps what was typed and, when applied, writes only its own
-   settings onto the step as it is then, so both stay; a form without
+   settings onto the step as it is then, so both stay ("Sonst" taken away
+   in the form stays when steps were moved into it meanwhile); a form without
    changes shows the changed step at once. The form is identified by the
    step and the request that opened it, never by the step's content.
 6. **The condition follows the rules of interface spec C 3.2.** Hidden for
@@ -98,10 +100,14 @@ comes out.
    the run honours `on_error` (as for the guard of ADR 0212). A time limit
    and attempts are offered only for steps the planner plans on their own
    (not for a branch, a loop, `parallel`, `try`, `block`, `set`,
-   `transform`, `data` and `end`); a wait, an approval, a review and a
-   batch always run with one attempt. The planner repeats a step only when
+   `transform`, `data` and `end`); a wait, an approval, a review, a batch
+   and a subflow (whose start the planner marks as at most once, so a key
+   does not help) always run with one attempt. A wait and a review have no
+   time limit of their own (a wait runs for its duration or until its time,
+   a review until its due time). The planner repeats a step only when
    its kind is safe (`SAFE` in planner.py, mirrored in the console and
-   compared by a test) or when it has an idempotency key; for every other
+   compared by a test, as are the kinds that bypass the step plan or always
+   run once) or when it has an idempotency key; for every other
    step, a read included, the key is offered beside the attempts ("Schlüssel,
    damit Versuche wirken" for a read), and attempts without a key are named
    as having no effect. A stored value is always shown, with a note when it

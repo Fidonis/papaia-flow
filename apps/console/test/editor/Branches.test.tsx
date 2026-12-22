@@ -418,6 +418,36 @@ describe("a change on the canvas while the open step holds changes (ADR 0213)", 
     expect(branch.default).toEqual([{ id: "end", type: "end@1", outcome: "failed" }]);
   });
 
+  it("keeps \"Sonst\" taken away in the form when steps were moved into it on the canvas meanwhile", async () => {
+    const user = userEvent.setup();
+    const { last } = open(pdf());
+    await user.click(screen.getByRole("button", { name: /^Aktionen für Verzweigung/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    await user.click(screen.getByRole("checkbox", { name: /Zweig „Sonst“/ }));
+    await user.click(screen.getByRole("button", { name: CASE_END }));
+    await user.click(within(screen.getByRole("menu", { name: CASE_END })).getAllByRole("menuitem", { name: /einmünden/ })[0]!);
+    expect((last()[0]?.default as { id: string }[]).map((s) => s.id)).toEqual(["notify"]);
+    await user.click(within(screen.getByRole("form", { name: /^Einstellungen für / })).getByRole("button", { name: "Übernehmen" }));
+    expect((last()[0]?.default as { id: string }[]).map((s) => s.id)).toEqual(["notify"]);
+  });
+
+  it("asks before the guard of the open step is taken away, and keeps it away after \"Übernehmen\"", async () => {
+    const user = userEvent.setup();
+    const going: Definition = {
+      ...pdf(),
+      spec: { triggers: [{ id: "file", type: "files/new_file@1" }], steps: [{ id: "notify", type: "notify@1", title: "Melden", on_error: "continue" }] },
+    };
+    const { last } = open(going);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Melden" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const title = within(screen.getByRole("form", { name: "Einstellungen für Melden" })).getByRole("textbox", { name: "Bezeichnung" });
+    await user.type(title, " jetzt");
+    await user.click(screen.getByRole("button", { name: "Aktionen für Melden" }));
+    await user.click(screen.getByRole("menuitem", { name: "Absicherung aufheben" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).getByRole("button", { name: "Übernehmen" }));
+    await vi.waitFor(() => expect(last()[0]).toEqual({ id: "notify", type: "notify@1", title: "Melden jetzt" }));
+  });
+
   it("keeps the changes of an open try step when a step inside it is deleted", async () => {
     const user = userEvent.setup();
     const guarded: Definition = {

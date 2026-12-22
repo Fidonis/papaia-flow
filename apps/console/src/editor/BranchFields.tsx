@@ -25,8 +25,8 @@ export interface CaseDraft {
 export interface BranchDraft {
   readonly cases: readonly CaseDraft[];
   readonly otherwise: boolean;
-  /** "Sonst" was there when the form opened. */
-  readonly hadOtherwise?: boolean;
+  /** The ids of the steps in "Sonst" when the form opened. */
+  readonly otherwiseIds?: readonly string[];
 }
 
 /** What the branch writes on its step. */
@@ -34,8 +34,8 @@ export interface BranchValue {
   /** `origin`: the index of the case in the stored step, absent for a new one. */
   readonly cases: readonly { readonly when: string; readonly steps: readonly unknown[]; readonly origin?: number }[];
   readonly otherwise: boolean;
-  /** "Sonst" was there when the form opened: without it now, the person took it away. */
-  readonly hadOtherwise?: boolean;
+  /** The ids of the steps in "Sonst" when the form opened. */
+  readonly otherwiseIds?: readonly string[];
 }
 
 const EMPTY: Condition = { subject: "", comparison: "eq", value: "" };
@@ -61,7 +61,7 @@ export function branchDraft(step: Readonly<Record<string, unknown>>): BranchDraf
   return {
     cases: cases.length > 0 ? cases : [{ mode: "form", condition: EMPTY, raw: "", steps: [] }],
     otherwise: Array.isArray(step.default),
-    hadOtherwise: Array.isArray(step.default),
+    otherwiseIds: Array.isArray(step.default) ? step.default.filter(isRecord).map((s) => String(s.id ?? "")) : [],
   };
 }
 
@@ -80,7 +80,7 @@ export function branchValue(draft: BranchDraft): BranchValue | null {
   if (cases.some((c) => c.when === null)) {
     return null;
   }
-  return { cases: cases.map((c) => ({ when: c.when ?? "", steps: c.steps, ...(c.origin === undefined ? {} : { origin: c.origin }) })), otherwise: draft.otherwise, hadOtherwise: draft.hadOtherwise === true };
+  return { cases: cases.map((c) => ({ when: c.when ?? "", steps: c.steps, ...(c.origin === undefined ? {} : { origin: c.origin }) })), otherwise: draft.otherwise, otherwiseIds: draft.otherwiseIds ?? [] };
 }
 
 export function BranchFields(props: {
