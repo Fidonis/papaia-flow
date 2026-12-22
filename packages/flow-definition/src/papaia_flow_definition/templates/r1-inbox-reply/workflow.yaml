@@ -51,7 +51,7 @@ spec:
     - id: route
       type: switch@1
       cases:
-        - when: "${steps.classify.output.intent == 'spam'}"
+        - when: "${steps.classify.output.data.intent == 'spam'}"
           steps:
             - {id: archive, type: mail/move@1, connection: sales-mailbox,
                input: {message: "${trigger.data.ref}", folder: Junk}}
@@ -60,7 +60,7 @@ spec:
       type: mcp@1
       server: Wiki
       tool: search_pages
-      input: {query: "${steps.classify.output.need}"}
+      input: {query: "${steps.classify.output.data.need}"}
       timeout: 30s
       on_error: continue
     - id: draft

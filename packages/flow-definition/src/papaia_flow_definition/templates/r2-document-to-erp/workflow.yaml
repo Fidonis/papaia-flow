@@ -79,9 +79,9 @@ spec:
         - id: gate
           type: validate@1
           input:
-            customer_number: "${steps.extract.output.customer_number}"
-            order_number: "${steps.extract.output.order_number}"
-            lines: "${steps.extract.output.lines}"
+            customer_number: "${steps.extract.output.data.customer_number}"
+            order_number: "${steps.extract.output.data.order_number}"
+            lines: "${steps.extract.output.data.lines}"
           schema:
             type: object
             required: [customer_number, order_number, lines]
