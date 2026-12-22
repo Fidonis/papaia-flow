@@ -6086,12 +6086,12 @@
   },
   {
     "key": "console.editor.guard",
-    "text": "Guard against errors …",
+    "text": "Guard against failure …",
     "kind": "text"
   },
   {
     "key": "console.editor.unguard",
-    "text": "Remove the error path",
+    "text": "Remove the failure path",
     "kind": "text"
   },
   {
@@ -6106,7 +6106,7 @@
   },
   {
     "key": "console.editor.end.failed",
-    "text": "Run ends with an error",
+    "text": "Run ends as failed",
     "kind": "text"
   },
   {
@@ -6181,7 +6181,7 @@
   },
   {
     "key": "console.editor.endHereFailed",
-    "text": "End the run here with an error",
+    "text": "End the run here as failed",
     "kind": "text"
   },
   {
@@ -6191,7 +6191,7 @@
   },
   {
     "key": "console.editor.endedFailed",
-    "text": "The {lane} now ends the run with an error. Enter a message.",
+    "text": "The {lane} now ends the run as failed. Enter a message.",
     "kind": "text"
   },
   {
@@ -6211,7 +6211,7 @@
   },
   {
     "key": "console.editor.lane.catchOn",
-    "text": "On error (then goes on)",
+    "text": "If it fails (then goes on)",
     "kind": "text"
   },
   {
@@ -6226,7 +6226,7 @@
   },
   {
     "key": "console.editor.guardAsk",
-    "text": "Guard “{step}” against errors?",
+    "text": "Guard “{step}” against failure?",
     "kind": "text"
   },
   {
@@ -6236,52 +6236,52 @@
   },
   {
     "key": "console.editor.guardWhat",
-    "text": "What should happen on an error?",
+    "text": "What should happen when it fails?",
     "kind": "text"
   },
   {
     "key": "console.editor.guardEnds",
-    "text": "End the run with an error",
+    "text": "End the run as failed",
     "kind": "text"
   },
   {
     "key": "console.editor.guardOn",
-    "text": "Go on; add the steps for the error case yourself",
+    "text": "Go on; add the steps for that case yourself",
     "kind": "text"
   },
   {
     "key": "console.editor.guardHint",
-    "text": "After the branch “On error” the run goes on, unless it ends there.",
+    "text": "After the branch “If it fails” the run goes on, unless it ends there.",
     "kind": "text"
   },
   {
     "key": "console.editor.guardedEnds",
-    "text": "“{step}” is guarded: on an error the run ends with an error.",
+    "text": "“{step}” is guarded: when it fails, the run ends as failed.",
     "kind": "text"
   },
   {
     "key": "console.editor.guardedOn",
-    "text": "“{step}” is guarded. Add the steps for the error case.",
+    "text": "“{step}” is guarded. Add the steps for the case that it fails.",
     "kind": "text"
   },
   {
     "key": "console.editor.unguardAsk",
-    "text": "Remove the error path of “{step}”?",
+    "text": "Remove the failure path of “{step}”?",
     "kind": "text"
   },
   {
     "key": "console.editor.unguardConfirm",
-    "text": "Remove the error path",
+    "text": "Remove the failure path",
     "kind": "text"
   },
   {
     "key": "console.editor.unguardLoses",
-    "text": "The {n} steps in “On error” and “Finally” are removed.",
+    "text": "The {n} steps in “If it fails” and “At the end” are removed.",
     "kind": "text"
   },
   {
     "key": "console.editor.unguarded",
-    "text": "Error path “{step}” removed.",
+    "text": "Failure path “{step}” removed.",
     "kind": "text"
   },
   {
