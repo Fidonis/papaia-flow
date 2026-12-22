@@ -56,7 +56,7 @@ them and the CycloneDX list of the image names them.
 | jsonschema-specifications | 2025.9.1 | MIT | via jsonschema |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | via Jinja2 |
 | pycparser | 3.12 | BSD-3-Clause | via cffi |
-| pypdf | 7.1.1 | BSD-3-Clause | provider `docs` (PDF text); license checked in `LICENSE` of the wheel and the PyPI metadata (`License-Expression: BSD-3-Clause`), listed as allowed in spec 4.7; pure Python, no further runtime dependency on Python 3.12 |
+| pypdf | 7.4.1 | BSD-3-Clause | provider `docs` (PDF text); license checked in `LICENSE` of the wheel and the PyPI metadata (`License-Expression: BSD-3-Clause`), listed as allowed in spec 4.7; pure Python, no further runtime dependency on Python 3.12 |
 | pymodbus | 3.16.1 | BSD-3-Clause (metadata "BSD License") | provider `modbus` (spec 4.7, FA-36); license checked in `LICENSE` at tag v3.16.1 of github.com/pymodbus-dev/pymodbus (BSD three-clause text) and the PyPI metadata; no runtime dependency for Modbus TCP (pyserial only for the serial variant, not used) |
 | paho-mqtt | 2.1.0 | EPL-2.0 OR BSD-3-Clause (EDL-1.0; BSD-3-Clause chosen) | provider `mqtt` (spec 4.7, FA-36); license checked in `LICENSE.txt`, `epl-v20` and `edl-v10` at tag v2.1.0 of github.com/eclipse-paho/paho.mqtt.python ("dual licensed under the Eclipse Public License 2.0 and the Eclipse Distribution License 1.0"; EDL-1.0 is the BSD three-clause text); no runtime dependency (PySocks optional, not used) |
 | papaia-kit | 0.4.1 | MIT | ADR 0132, ADR 0136, ADR 0148; audit writer and outbox, catalog reader of the platform, frame and macros of the console; the kit's release build, unchanged, with its `LICENSE` and `THIRD_PARTY_LICENSES.md` in the dist-info; wheel under `vendor/papaia-kit/`, kit commit and SHA-256 in `vendor/papaia-kit/kit.lock` |
@@ -65,9 +65,9 @@ them and the CycloneDX list of the image names them.
 | PyYAML | 6.0.3 | MIT | also used by the tool chain |
 | referencing | 0.37.0 | MIT | via jsonschema |
 | rpds-py | 2026.9.1 | MIT | via referencing; compiled Rust extension; the 17 crates it links (MIT OR Apache-2.0, MIT, Apache-2.0 WITH LLVM-exception, Unicode-3.0) are listed in the CycloneDX file under `sboms/` of its dist-info |
-| starlette | 1.10.0 | BSD-3-Clause | ADR 0031; HTTP binding of both contract sides |
+| starlette | 1.11.2 | BSD-3-Clause | ADR 0031; HTTP binding of both contract sides |
 | typing_extensions | 4.16.0 | PSF-2.0 | via referencing; also used by the tool chain |
-| uvicorn | 0.54.0 | BSD-3-Clause | ADR 0031; serves the shipped providers and the Flow services behind mTLS (ADR 0034) |
+| uvicorn | 0.58.0 | BSD-3-Clause | ADR 0031; serves the shipped providers and the Flow services behind mTLS (ADR 0034) |
 
 ### Console (`/opt/flow-console`)
 

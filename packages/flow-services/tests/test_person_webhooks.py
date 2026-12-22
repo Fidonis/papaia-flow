@@ -77,7 +77,7 @@ async def _runs(r: ApiRig) -> int:
 
 
 def _bearer(**claims: Any) -> dict[str, str]:
-    body = {
+    body: dict[str, Any] = {
         "sub": "u-1",
         "person_id": "P-u-1",
         "realm_access": {"roles": ["flow-user"]},
