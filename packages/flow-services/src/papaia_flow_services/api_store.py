@@ -91,6 +91,16 @@ def api_grants(role: str) -> list[str]:
         # Test-set runs are written by flow-control and the worker protocol
         # (ADR 0083); they hold no answer of a model.
         f"GRANT SELECT ON flow_api.llm_evaluations TO {role}",
+        # Tokens and cost per run for the figures of a workflow; the calls
+        # are recorded by flow-control and the worker protocol.
+        f"GRANT SELECT ON flow_api.llm_usage TO {role}",
+        # The error list of a batch step (SE-55 shapes the detail); batches
+        # are written by flow-control, and their frame stays unread.
+        f"GRANT SELECT (id, run_id, step) ON flow_api.batches TO {role}",
+        f"GRANT SELECT ON flow_api.batch_errors TO {role}",
+        # Own templates are saved, listed and deleted by flow-api alone
+        # (ADR 0189); a template is never changed.
+        f"GRANT SELECT, INSERT, DELETE ON flow_api.templates TO {role}",
         # Links of add-ons and their quarantine are written by flow-control
         # and the receiver (ADR 0115).
         f"GRANT SELECT ON flow_api.links, flow_api.link_events TO {role}",

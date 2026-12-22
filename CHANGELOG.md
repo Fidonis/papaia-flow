@@ -246,6 +246,14 @@ file mirrors the published releases.
 
 ### Fixed
 
+- flow-api had no privilege on the tables of own templates (ADR 0189), of
+  the model usage and of batches, so the console's "Vorlagen" page, the
+  figures of a workflow and the error list of a batch step failed with
+  500 wherever flow-api runs with its own database role. Its role now reads,
+  saves and deletes own templates and reads the usage and the error list
+  (of a batch only its id, run and step). flow-control applies the grants
+  at its next start; no migration is needed. A test now checks every table
+  of `flow_api` for a grant or a recorded reason why flow-api has none.
 - The templates R1, R2 and R8 read the fields of a model answer at
   `output.<field>`; a model step keeps them under `output.data`, so the
   steps after it saw no values. Their regression files stubbed the wrong
