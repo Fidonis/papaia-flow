@@ -215,8 +215,8 @@ export function Editor({
   const [noting, setNoting] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   // The step whose settings fill the focus view (ADR 0213), and the field to go to.
-  // `seq` tells the form to go to the field again, also when it is the same one.
-  const [configuring, setConfiguring] = useState<{ id: string; field: string | null; seq?: number } | null>(null);
+  // `seq` tells the form to go to the field again; `mount` opens the form afresh.
+  const [configuring, setConfiguring] = useState<{ id: string; field: string | null; seq?: number; mount?: number } | null>(null);
   const seq = useRef(0);
   // Asked before the focus view leaves a form with changes: where to, and what then.
   const [leaving, setLeaving] = useState<Leave | null>(null);
@@ -224,6 +224,18 @@ export function Editor({
   const afterApply = useRef<Leave | null>(null);
   // The palette over the context column while the focus view is open.
   const [paletteOver, setPaletteOver] = useState(false);
+  const paletteOverBox = useRef<HTMLDivElement>(null);
+  // The palette over the context column takes the focus when it opens.
+  useEffect(() => {
+    if (paletteOver) {
+      paletteOverBox.current?.querySelector<HTMLElement>("input, button, [tabindex]")?.focus();
+    }
+  }, [paletteOver]);
+  /** Closes the palette over the context column; the focus goes back to the rail's button. */
+  const closePaletteOver = (): void => {
+    setPaletteOver(false);
+    root.current?.querySelector<HTMLElement>('[aria-controls="flow-editor-palette-over"], .flow-editor-rail button')?.focus();
+  };
   const [outline, setOutline] = useState(false);
   // The definition as text (JSON, which is YAML too), for those who write it.
   const [source, setSource] = useState(false);
@@ -249,7 +261,16 @@ export function Editor({
   const former = useMemo(() => [...history.past].reverse().map(triggersOf).find((t) => t.length > 0) ?? [], [history.past]);
   const problems = useMemo(
     () =>
-      [...checkDefinition(definition, blocks, lang, former), ...remoteProblems].map((p): Problem => {
+      [
+        ...checkDefinition(definition, blocks, lang, former),
+        ...remoteProblems,
+        // flow-api checks the length of a person's run only where the
+        // installation does not continue such runs (delegated_person_runs),
+        // which the editor cannot know: named only once a save was refused for it.
+        ...(refusedCodes.includes(SECTION_TOO_LONG) && !remoteProblems.some((p) => p.code === SECTION_TOO_LONG)
+          ? [{ code: SECTION_TOO_LONG, step: "", field: "", values: {} } satisfies Problem]
+          : []),
+      ].map((p): Problem => {
         if (p.warning === true && refusedCodes.includes(p.code)) {
           const { warning: _warning, ...refused } = p;
           return refused;
@@ -334,7 +355,7 @@ export function Editor({
       }
     } else {
       seq.current += 1;
-      setConfiguring({ id: target.to, field: target.field ?? null, seq: seq.current });
+      setConfiguring({ id: target.to, field: target.field ?? null, seq: seq.current, mount: seq.current });
     }
     target.then?.();
   };
@@ -359,7 +380,8 @@ export function Editor({
   const goTo = (id: string, field: string | null = null): void => {
     seq.current += 1;
     if (configuring !== null && configuring.id === id) {
-      setConfiguring({ id, field, seq: seq.current });
+      // The same form: only the focus moves.
+      setConfiguring({ ...configuring, field, seq: seq.current });
       return;
     }
     if (configuring === null) {
@@ -370,11 +392,61 @@ export function Editor({
     leave({ to: id, field });
   };
 
+  /**
+   * Runs an action that changes settings of the open step itself (not its
+   * steps inside): with changes in its form, "Änderungen übernehmen?" first;
+   * the form then opens afresh on the changed step.
+   */
+  const askingFor = (id: string, action: () => void): void => {
+    if (configuring !== null && configuring.id === id && formHandle.current?.dirty() === true) {
+      leave({ to: id, then: action });
+      return;
+    }
+    action();
+  };
+
   /** Opens a step in the focus view, asking first when the open one holds changes. */
   const openStep = (id: string): void => {
     if (configuring?.id !== id) {
       goTo(id);
     }
+  };
+
+  // The open step as stored. A change from the canvas (a step inside it
+  // removed, a lane ended or rejoined, an undo) keeps what the form holds:
+  // a form without changes opens afresh on the changed step, a form with
+  // changes keeps them and writes only its own settings when applied.
+  const openStored =
+    configuring === null ? null : JSON.stringify(findStep(definition, configuring.id)?.step ?? triggersOf(definition).find((t) => t.id === configuring.id) ?? null);
+  const seen = useRef<{ id: string; stored: string } | null>(null);
+  useEffect(() => {
+    if (configuring === null || openStored === null) {
+      seen.current = null;
+      return;
+    }
+    if (openStored === "null") {
+      // The step is gone.
+      setConfiguring(null);
+      return;
+    }
+    const before = seen.current;
+    seen.current = { id: configuring.id, stored: openStored };
+    if (before !== null && before.id === configuring.id && before.stored !== openStored && formHandle.current?.dirty() !== true) {
+      seq.current += 1;
+      // "" opens the form without taking the focus from the canvas.
+      setConfiguring({ id: configuring.id, field: "", seq: seq.current, mount: seq.current });
+    }
+    // Only a change of the stored step matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openStored, configuring?.id]);
+
+  /** Undo and redo from the canvas: with changes in the open form, "Änderungen übernehmen?" first. */
+  const travelAsking = (back: boolean): void => {
+    if (configuring !== null && formHandle.current?.dirty() === true) {
+      leave({ to: configuring.id, discardOnly: true, then: () => travel(back) });
+      return;
+    }
+    travel(back);
   };
 
   const travel = (back: boolean): void => {
@@ -863,7 +935,8 @@ export function Editor({
     replaceTrigger: (id) => {
       setMenu(null);
       setChooser(null);
-      setReplacing(id);
+      // A new block for the open trigger: its form would no longer fit.
+      askingFor(id, () => setReplacing(id));
     },
     dropOnTrigger: (id, type) => {
       const block = blocks.find((b) => b.type === type);
@@ -935,7 +1008,8 @@ export function Editor({
       : {
           guard: (id: string) => {
             setMenu(null);
-            setGuarding(id);
+            // Going on after a failure is a setting of the open form too.
+            askingFor(id, () => setGuarding(id));
           },
           unguard: (id: string) => {
             // From the guarded step or from its try step: the guard is the same.
@@ -984,7 +1058,7 @@ export function Editor({
       if (leaving !== null) {
         setLeaving(null);
       } else if (paletteOver) {
-        setPaletteOver(false);
+        closePaletteOver();
       } else if (moreOpen) {
         setMoreOpen(false);
         root.current?.querySelector<HTMLElement>('[aria-controls="flow-editor-more-body"]')?.focus();
@@ -1017,7 +1091,7 @@ export function Editor({
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !isTyping(event.target)) {
       event.preventDefault();
-      travel(!event.shiftKey);
+      travelAsking(!event.shiftKey);
     }
   };
   useEffect(() => {
@@ -1162,7 +1236,7 @@ export function Editor({
               aria-label={text(lang, "editor.undo")}
               title={text(lang, "editor.undo")}
               disabled={history.past.length === 0}
-              onClick={() => travel(true)}
+              onClick={() => travelAsking(true)}
             >
               <Icon name="arrow-right" />
             </button>
@@ -1173,7 +1247,7 @@ export function Editor({
               aria-label={text(lang, "editor.redo")}
               title={text(lang, "editor.redo")}
               disabled={history.future.length === 0}
-              onClick={() => travel(false)}
+              onClick={() => travelAsking(false)}
             >
               <Icon name="arrow-right" />
             </button>
@@ -1254,7 +1328,7 @@ export function Editor({
     <div className="flow-editor-side">
       <Configure
         // A change of the step itself (an undo) starts the form afresh; a note does not.
-        key={`${configuring.id}:${JSON.stringify(findStep(definition, configuring.id)?.step ?? triggersOf(definition).find((t) => t.id === configuring.id) ?? null)}`}
+        key={`${configuring.id}:${configuring.mount ?? 0}`}
         lang={lang}
         definition={definition}
         blocks={blocks}
@@ -1327,6 +1401,7 @@ export function Editor({
                 aria-label={text(lang, "editor.paletteShow")}
                 title={text(lang, "editor.paletteShow")}
                 aria-expanded={focusing ? paletteOver : undefined}
+                aria-controls={focusing && paletteOver ? "flow-editor-palette-over" : undefined}
                 // In the focus view the palette lies over the context column
                 // for a while; the folding the person chose stays as it is.
                 onClick={() => (focusing ? setPaletteOver(!paletteOver) : togglePalette(true))}
@@ -1336,8 +1411,8 @@ export function Editor({
             </div>
           ))}
         {focusing && paletteOver && (
-          <div className="flow-editor-palette-over">
-            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={() => setPaletteOver(false)} onPick={pickBlock} />
+          <div id="flow-editor-palette-over" className="flow-editor-palette-over" ref={paletteOverBox}>
+            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={closePaletteOver} onPick={pickBlock} />
           </div>
         )}
         <div className="flow-editor-stage" data-side={side === null ? undefined : "focus"}>
@@ -1426,7 +1501,7 @@ export function Editor({
               step={label(configuring.id)}
               onApply={() => {
                 // The form applies its changes and the editor then goes on; a form that refuses stays.
-                afterApply.current = leaving;
+                afterApply.current = leaving.discardOnly === true ? { to: leaving.to, ...(leaving.field === undefined ? {} : { field: leaving.field }) } : leaving;
                 setLeaving(null);
                 if (formHandle.current?.apply() !== true) {
                   afterApply.current = null;
@@ -1601,6 +1676,8 @@ interface Leave {
   /** Where the focus goes back on the canvas; null for none (`then` places it), else the card of the step left. */
   readonly focus?: string | null;
   readonly then?: () => void;
+  /** `then` runs only when the changes are discarded (an undo after "Übernehmen" would take back that change). */
+  readonly discardOnly?: true;
 }
 
 function Configure(props: {
@@ -1663,7 +1740,7 @@ function Configure(props: {
   const choice = !connects || (props.connections.length === 0 && stored === "") ? null : { options: props.connections, value: stored };
   const located = findStep(props.definition, id);
   const condition = conditionRule({ type: String(step.type ?? ""), stored: step.when !== undefined, trigger: isTrigger, list: located?.list ?? TRIGGERS });
-  const failure = failureRule({ type: String(step.type ?? ""), trigger: isTrigger, effect: block?.effect, repeatability: block?.repeatability });
+  const failure = failureRule({ type: String(step.type ?? ""), trigger: isTrigger, effect: block?.effect });
   const look = props.look;
   // Who may start a trigger a person starts names the fields the start asks for (spec E Q1).
   const asksStart = isTrigger && typeof step.type === "string" && /^(manual|api|mcp)@\d+$/.test(step.type);
@@ -1748,8 +1825,18 @@ function Configure(props: {
           }
           // The cases keep their steps; "Sonst" keeps its steps while it stays.
           if (cases !== undefined) {
-            s.cases = cases.cases.map((c) => ({ when: c.when, steps: structuredClone(c.steps) }));
-            if (!cases.otherwise) {
+            // The steps of a case come from the stored step, so a change on the
+            // canvas while the form was open stays; a new case brings its own.
+            const stored = Array.isArray(s.cases) ? s.cases : [];
+            s.cases = cases.cases.map((c) => {
+              const was = c.origin === undefined ? undefined : stored[c.origin];
+              const steps = was !== null && typeof was === "object" && Array.isArray((was as Record<string, unknown>).steps) ? (was as Record<string, unknown>).steps : c.steps;
+              return { when: c.when, steps: structuredClone(steps) };
+            });
+            // "Sonst" goes only when the person took it away in the form, or
+            // when it is empty: steps moved into it on the canvas meanwhile stay.
+            const keptOtherwise = !cases.hadOtherwise && Array.isArray(s.default) && s.default.length > 0;
+            if (!cases.otherwise && !keptOtherwise) {
               delete s.default;
             } else if (!Array.isArray(s.default)) {
               s.default = [];
@@ -1947,6 +2034,8 @@ interface Losses {
 }
 
 /** The findings of the identity a trigger needs (flow-api's check of `run_as`). */
+const SECTION_TOO_LONG = "FLOW-IDENTITY-SECTION-TOO-LONG";
+
 const IDENTITY_CODES: ReadonlySet<string> = new Set([
   "FLOW-SCHEDULE-NO-SA",
   "FLOW-EVENT-NO-SA",

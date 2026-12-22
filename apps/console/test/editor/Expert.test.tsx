@@ -21,7 +21,7 @@ describe("expert settings of a step", () => {
     expect(expertValue(expertDraft({}))).toEqual({});
   });
 
-  const SET: BlockChoice = { type: "set@1", kind: "step", name: "Werte setzen", group: "data", settings: "step" };
+  const BOOK: BlockChoice = { type: "acme/book@1", kind: "step", name: "Buchen", group: "actions", settings: "step" };
   const FORM: BlockChoice = { type: "form@1", kind: "trigger", name: "Formular", group: "triggers" };
 
   it("sets a condition, a time limit and attempts on a step and offers none on a trigger", async () => {
@@ -31,9 +31,9 @@ describe("expert settings of a step", () => {
       apiVersion: "flow.papaia/v1beta1",
       kind: "Workflow",
       metadata: { name: "x", title: "X" },
-      spec: { triggers: [{ id: "form", type: "form@1", title: "Antrag" }], steps: [{ id: "book", type: "set@1", title: "Buchen" }] },
+      spec: { triggers: [{ id: "form", type: "form@1", title: "Antrag" }], steps: [{ id: "book", type: "acme/book@1", title: "Buchen" }] },
     };
-    render(<Editor lang="de" initial={initial} blocks={[FORM, SET]} onChange={onChange} lockedBy={null} />);
+    render(<Editor lang="de" initial={initial} blocks={[FORM, BOOK]} onChange={onChange} lockedBy={null} />);
 
     await user.click(screen.getByRole("button", { name: "Aktionen für Antrag" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
@@ -66,7 +66,7 @@ describe("expert settings of a step", () => {
     const last = onChange.mock.calls.at(-1)?.[0] as Definition;
     expect((last.spec as { steps: unknown[] }).steps[0]).toEqual({
       id: "book",
-      type: "set@1",
+      type: "acme/book@1",
       title: "Buchen",
       when: "${size(trigger.data.days) > 0}",
       timeout: "30m",
@@ -109,6 +109,8 @@ describe("stored settings of a step in the focus view (ADR 0213)", () => {
     // Stored values are shown, never hidden: the description, the condition and the failure settings.
     expect((within(form).getByLabelText("Beschreibung") as HTMLTextAreaElement).value).toBe("Bucht den Urlaub");
     expect(within(form).getByRole("button", { name: "Wenn etwas schiefgeht" }).getAttribute("aria-expanded")).toBe("true");
+    // A value step is worked out by the planner: what is stored stays, with a note that it has no effect.
+    expect(within(form).getAllByText("Diese Angabe wirkt bei diesem Baustein nicht; sie bleibt gespeichert.").length).toBeGreaterThanOrEqual(3);
     const name = within(form).getByRole("textbox", { name: "Bezeichnung" });
     await user.type(name, " jetzt");
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
@@ -189,10 +191,20 @@ describe("a person's run that takes too long (FLOW-IDENTITY-SECTION-TOO-LONG)", 
     },
   };
 
-  it("is a hint while flow-api has not refused it, and blocks once a save was refused for it", () => {
+  it("is named only once a save was refused for it, then as a problem in plain words", () => {
     const { rerender } = render(<Editor lang="de" initial={initial} blocks={[SET]} onChange={vi.fn()} lockedBy={null} />);
-    expect(screen.getByRole("region", { name: "Hinweise (1)" }).textContent).toContain("höchstens 10 Minuten");
+    expect(screen.queryByRole("region", { name: /Hinweise|Probleme/ })).toBeNull();
     rerender(<Editor lang="de" initial={initial} blocks={[SET]} onChange={vi.fn()} lockedBy={null} refusedCodes={["FLOW-IDENTITY-SECTION-TOO-LONG"]} />);
-    expect(screen.getByRole("region", { name: "Probleme (1)" })).toBeTruthy();
+    const list = screen.getByRole("region", { name: "Probleme (1)" });
+    expect(list.textContent).toContain("höchstens 10 Minuten");
+    expect(list.textContent).toContain("Weitere Einstellungen › Identität");
+  });
+});
+
+describe("durations in milliseconds", () => {
+  it("keep their unit through the form", () => {
+    const step = { timeout: "500ms", retry: { max_attempts: 3, initial: "250ms" } };
+    expect(expertValue(expertDraft(step))).toEqual(step);
+    expect(expertDraft(step).timeout).toEqual({ amount: "500", unit: "ms" });
   });
 });

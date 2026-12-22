@@ -18,17 +18,24 @@ export interface CaseDraft {
   readonly raw: string;
   /** The steps of the case, kept as they are. */
   readonly steps: readonly unknown[];
+  /** The index of the case in the stored step; absent for a case added in the form. */
+  readonly origin?: number;
 }
 
 export interface BranchDraft {
   readonly cases: readonly CaseDraft[];
   readonly otherwise: boolean;
+  /** "Sonst" was there when the form opened. */
+  readonly hadOtherwise?: boolean;
 }
 
 /** What the branch writes on its step. */
 export interface BranchValue {
-  readonly cases: readonly { readonly when: string; readonly steps: readonly unknown[] }[];
+  /** `origin`: the index of the case in the stored step, absent for a new one. */
+  readonly cases: readonly { readonly when: string; readonly steps: readonly unknown[]; readonly origin?: number }[];
   readonly otherwise: boolean;
+  /** "Sonst" was there when the form opened: without it now, the person took it away. */
+  readonly hadOtherwise?: boolean;
 }
 
 const EMPTY: Condition = { subject: "", comparison: "eq", value: "" };
@@ -40,7 +47,7 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 /** The draft of the branch from its step. */
 export function branchDraft(step: Readonly<Record<string, unknown>>): BranchDraft {
   const stored = Array.isArray(step.cases) ? step.cases.filter(isRecord) : [];
-  const cases = stored.map((c): CaseDraft => {
+  const cases = stored.map((c, origin): CaseDraft => {
     const when = typeof c.when === "string" ? c.when : "";
     const condition = readCondition(when);
     return {
@@ -48,11 +55,13 @@ export function branchDraft(step: Readonly<Record<string, unknown>>): BranchDraf
       condition: condition ?? EMPTY,
       raw: when,
       steps: Array.isArray(c.steps) ? c.steps : [],
+      origin,
     };
   });
   return {
     cases: cases.length > 0 ? cases : [{ mode: "form", condition: EMPTY, raw: "", steps: [] }],
     otherwise: Array.isArray(step.default),
+    hadOtherwise: Array.isArray(step.default),
   };
 }
 
@@ -67,11 +76,11 @@ function whenOf(draft: CaseDraft): string | null {
 
 /** The value to write, or null while a case is incomplete. */
 export function branchValue(draft: BranchDraft): BranchValue | null {
-  const cases = draft.cases.map((c) => ({ when: whenOf(c), steps: c.steps }));
+  const cases = draft.cases.map((c) => ({ when: whenOf(c), steps: c.steps, origin: c.origin }));
   if (cases.some((c) => c.when === null)) {
     return null;
   }
-  return { cases: cases.map((c) => ({ when: c.when ?? "", steps: c.steps })), otherwise: draft.otherwise };
+  return { cases: cases.map((c) => ({ when: c.when ?? "", steps: c.steps, ...(c.origin === undefined ? {} : { origin: c.origin }) })), otherwise: draft.otherwise, hadOtherwise: draft.hadOtherwise === true };
 }
 
 export function BranchFields(props: {

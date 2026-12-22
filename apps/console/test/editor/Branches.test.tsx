@@ -398,3 +398,61 @@ describe("names on the canvas (focus PR backlog)", () => {
     }
   });
 });
+
+describe("a change on the canvas while the open step holds changes (ADR 0213)", () => {
+  it("keeps the condition typed in an open if/else when \"Sonst\" is ended with a failure", async () => {
+    const user = userEvent.setup();
+    const { last } = open(pdf());
+    await user.click(screen.getByRole("button", { name: /^Aktionen für Verzweigung/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const value = document.querySelector<HTMLInputElement>('[id$="-case-0-value"]')!;
+    await user.clear(value);
+    await user.type(value, "application/zip");
+    await user.click(screen.getByRole("button", { name: "Wie geht es nach Zweig „Sonst“ weiter?" }));
+    await user.click(screen.getByRole("menuitem", { name: "Ablauf hier mit Fehler beenden" }));
+    expect(last()[0]?.default).toEqual([{ id: "end", type: "end@1", outcome: "failed" }]);
+    // The new end opens next: the open branch asks for its changes first.
+    await user.click(within(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).getByRole("button", { name: "Übernehmen" }));
+    const branch = last()[0] as { cases: { when: string }[]; default: unknown[] };
+    expect(branch.cases[0]?.when).toContain("application/zip");
+    expect(branch.default).toEqual([{ id: "end", type: "end@1", outcome: "failed" }]);
+  });
+
+  it("keeps the changes of an open try step when a step inside it is deleted", async () => {
+    const user = userEvent.setup();
+    const guarded: Definition = {
+      ...pdf(),
+      spec: {
+        triggers: [{ id: "file", type: "files/new_file@1" }],
+        steps: [
+          {
+            id: "guard",
+            type: "try@1",
+            title: "Absicherung",
+            steps: [
+              { id: "read", type: "docs/pdf_text@1" },
+              { id: "notify", type: "notify@1" },
+            ],
+            catch: [{ id: "archive", type: "artifact.put@1" }],
+          },
+        ],
+      },
+    };
+    const { last } = open(guarded);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Absicherung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const title = within(screen.getByRole("form", { name: "Einstellungen für Absicherung" })).getByRole("textbox", { name: "Bezeichnung" });
+    await user.clear(title);
+    await user.type(title, "PDF absichern");
+    await user.click(screen.getByRole("button", { name: "Aktionen für PDF-Text lesen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Löschen" }));
+    expect(screen.queryByRole("dialog", { name: "Änderungen übernehmen?" })).toBeNull();
+    const form = screen.getByRole("form", { name: /^Einstellungen für / });
+    expect((within(form).getByRole("textbox", { name: "Bezeichnung" }) as HTMLInputElement).value).toBe("PDF absichern");
+    await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
+    const step = last()[0] as { title: string; steps: { id: string }[]; catch: { id: string }[] };
+    expect(step.title).toBe("PDF absichern");
+    expect(step.steps.map((s) => s.id)).toEqual(["notify"]);
+    expect(step.catch.map((s) => s.id)).toEqual(["archive"]);
+  });
+});
