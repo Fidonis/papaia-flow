@@ -655,9 +655,10 @@ export function StepForm(props: StepFormProps): ReactElement {
   // number field, a list or object) are shown read-only and left as they are.
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
   const box = useRef<HTMLDivElement>(null);
-  // Optional fields the block fills itself when they stay empty wait behind
-  // "n weitere Angaben, wie vorgegeben"; a field with a value never does.
-  const isPreset = (f: Field): boolean => !f.required && f.level !== "main" && f.preset === true && isEmpty(props.values[f.name]);
+  // Optional fields the block fills itself when they stay empty, and those it
+  // names as rarely set, wait behind "n weitere Angaben"; a field with a
+  // value never does.
+  const isPreset = (f: Field): boolean => !f.required && f.level !== "main" && (f.preset === true || f.rare === true) && isEmpty(props.values[f.name]);
   const presetNames = new Set(fields.filter(isPreset).map((f) => f.name));
   const [presetsOpen, setPresetsOpen] = useState(() => props.focus !== null && presetNames.has(props.focus));
   useEffect(() => {
@@ -964,7 +965,10 @@ export function StepForm(props: StepFormProps): ReactElement {
       // lines of its own; Enter starts a new one.
       control = <textarea {...common} className="flow-editor-long" rows={6} maxLength={field.maxLength} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
     } else {
-      const offered = field.kind === "text" ? props.suggestions?.[field.name] : undefined;
+      const offered =
+        field.kind !== "text"
+          ? undefined
+          : (props.suggestions?.[field.name] ?? (field.suggestions === undefined ? undefined : field.suggestions.map((value) => ({ value, label: value }))));
       control = (
         <>
           <input
@@ -1200,7 +1204,9 @@ export function StepForm(props: StepFormProps): ReactElement {
                 >
                   {changedPresets > 0
                     ? text(lang, presets.length === 1 ? "inspector.presetOneChanged" : "inspector.presetsChanged", { n: String(presets.length), m: String(changedPresets) })
-                    : text(lang, presets.length === 1 ? "inspector.presetOne" : "inspector.presets", { n: String(presets.length) })}
+                    : presets.some((f) => f.preset !== true)
+                      ? text(lang, presets.length === 1 ? "inspector.moreOne" : "inspector.more", { n: String(presets.length) })
+                      : text(lang, presets.length === 1 ? "inspector.presetOne" : "inspector.presets", { n: String(presets.length) })}
                 </button>
                 <div id={`${id}-presets`} hidden={!presetsOpen}>
                   {presets.map(render)}
@@ -1258,6 +1264,8 @@ export function StepForm(props: StepFormProps): ReactElement {
             example={props.example}
             inputLabel={inputLabel}
             outputLabel={outputLabel}
+            inputOptions={(name) => fields.find((f) => f.name === name)?.options}
+            sources={sources}
             testData={props.testData === undefined ? undefined : { value: testData, wrong: checked && testDataWrong, onChange: setTestData }}
           />
         </div>

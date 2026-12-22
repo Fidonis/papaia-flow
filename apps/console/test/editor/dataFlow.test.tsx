@@ -306,3 +306,40 @@ describe("what a step of set values delivers", () => {
     expect(within(outputs).getByText("betrag")).toBeTruthy();
   });
 });
+
+describe("settings rarely set and the models of the installation", () => {
+  it("keeps copy, blind copy and the other rare settings of a mail behind „weitere Angaben“", async () => {
+    const user = userEvent.setup();
+    const initial = workflow([{ id: "mail", type: "mail/send@1", title: "Bestätigung", input: { to: ["a@example.test"], subject: "Hallo", text: "Danke." } }]);
+    render(<Editor lang="de" initial={initial} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const box = form("Bestätigung");
+    const more = within(box).getByRole("button", { name: /^\d+ weitere Angaben$/ });
+    expect(within(box).queryByRole("textbox", { name: "Kopie an" })).toBeNull();
+    await user.click(more);
+    expect(within(box).getByRole("textbox", { name: "Kopie an" })).toBeTruthy();
+    expect(within(box).getByRole("textbox", { name: "Antwort auf" })).toBeTruthy();
+    // No field is named by its key.
+    for (const key of ["cc", "bcc", "reply_to", "in_reply_to", "html", "attachments"]) {
+      expect(within(box).queryByText(key, { exact: true })).toBeNull();
+    }
+  });
+
+  it("offers the models of the installation at „Modell“ and keeps free text", async () => {
+    const raw = structuredClone(catalogue) as unknown as { entries: { type: string; input_schema?: { properties?: Record<string, Record<string, unknown>> } }[] };
+    const model = raw.entries.find((e) => e.type === "llm@1")?.input_schema?.properties?.model;
+    if (model !== undefined) {
+      model["x-suggestions"] = ["eu-large", "local-small"];
+    }
+    const { blocks } = choicesOf(readCatalogue(raw), "de");
+    const user = userEvent.setup();
+    render(<Editor lang="de" initial={READING} blocks={blocks} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Rechnung verstehen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const field = within(form("Rechnung verstehen")).getByRole("combobox", { name: "Modell" }) as HTMLInputElement;
+    expect(field.value).toBe("standard");
+    const offered = document.getElementById(field.getAttribute("list") ?? "");
+    expect([...(offered?.querySelectorAll("option") ?? [])].map((o) => o.getAttribute("value"))).toEqual(["eu-large", "local-small"]);
+  });
+});

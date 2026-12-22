@@ -343,6 +343,15 @@ file mirrors the published releases.
   setzen" lists the names it sets under "Das liefert dieser Schritt" as they
   are typed. "Noch nicht gespeichert" names the step and field of the first
   finding ("In „Freigabe“ fehlt „Wer entscheidet“.").
+- Editor: every setting of a block the shipped templates use has a label and
+  a help in German and English, no field shows its key (FLO-05-A1). Settings
+  a block marks as rarely set (`x-level: more`; the copy, blind copy, reply
+  address, HTML and reference of "Mail senden", the details of each check of
+  "Webhook empfangen") wait behind "n weitere Angaben". "Modell" offers the
+  model aliases of the installation while typing and keeps free text. The
+  example of a block reads as words: a value of the workflow is named
+  ("Wert aus Auslöser › amount") instead of shown as an expression, and
+  durations, decisions, lists and yes or no are written out.
 - Library: the owner column shows the person's name of the directory, else
   the user name, instead of the id.
 - Console: a choice in the frame (appearance, language) the platform's

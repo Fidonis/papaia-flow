@@ -254,6 +254,386 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
 }
 
 
+# The optional settings of the blocks the shipped templates use (FLO-05-A1):
+# no field of them is shown by its key.
+_PARAMS: Texts = (
+    "Parameter",
+    "Parameters",
+    "Die Werte für die Platzhalter der Anweisung, je Name ein Wert.",
+    "The values for the placeholders of the statement, one per name.",
+)
+_OVERWRITE: Texts = (
+    "Überschreiben",
+    "Overwrite",
+    "Eine vorhandene Datei am Ziel ersetzen; sonst schlägt der Schritt fehl.",
+    "Replace a file that is already at the target; otherwise the step fails.",
+)
+_LIST_SEP = "Je Zeile ein Eintrag."
+_LIST_SEP_EN = "One entry per line."
+
+OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
+    "docs": {
+        ("csv_write", "columns"): (
+            "Spalten",
+            "Columns",
+            f"Welche Spalten in welcher Reihenfolge; leer = alle der ersten Zeile. {_LIST_SEP}",
+            f"Which columns in which order; empty = all of the first row. {_LIST_SEP_EN}",
+        ),
+        ("csv_write", "delimiter"): (
+            "Trennzeichen",
+            "Delimiter",
+            "Das Zeichen zwischen den Spalten; leer = Semikolon.",
+            "The character between the columns; empty = semicolon.",
+        ),
+        ("csv_write", "encoding"): (
+            "Zeichensatz",
+            "Character set",
+            "Wie eine Tabellenkalkulation die Datei liest; UTF-8 passt meistens.",
+            "How a spreadsheet reads the file; UTF-8 fits in most cases.",
+        ),
+        ("pdf_text", "artifact"): (
+            "Datei",
+            "File",
+            "Die PDF-Datei, etwa der Anhang aus einem früheren Schritt.",
+            "The PDF file, such as the attachment from an earlier step.",
+        ),
+        ("pdf_text", "content"): (
+            "Inhalt direkt angeben (Base64)",
+            "Content given directly (Base64)",
+            "Die PDF-Datei als Base64-Text, wenn sie nicht als Datei vorliegt.",
+            "The PDF file as Base64 text when it is not at hand as a file.",
+        ),
+        ("pdf_text", "max_pages"): (
+            "Höchstens Seiten",
+            "Pages at most",
+            "So viele Seiten werden gelesen; der Rest bleibt aus.",
+            "This many pages are read; the rest is left out.",
+        ),
+        ("pdf_text", "allow_empty"): (
+            "Leere Seiten zulassen",
+            "Allow empty pages",
+            "Eine PDF ohne Text (etwa ein Scan) ergibt leeren Text statt eines Fehlers.",
+            "A PDF without text (such as a scan) gives empty text instead of an error.",
+        ),
+    },
+    "files": {
+        ("new_file", "directory"): (
+            "Verzeichnis",
+            "Directory",
+            "Der Ordner im freigegebenen Verzeichnis, der beobachtet wird; leer = dessen Wurzel.",
+            "The folder in the shared directory that is watched; empty = its root.",
+        ),
+        ("new_file", "pattern"): (
+            "Dateinamen",
+            "File names",
+            "Nur Dateien, deren Name zum Muster passt, etwa *.pdf; leer = alle.",
+            "Only files whose name fits the pattern, such as *.pdf; empty = all.",
+        ),
+        ("new_file", "settle_s"): (
+            "Wartezeit in Sekunden",
+            "Waiting time in seconds",
+            "So lange darf sich eine Datei nicht mehr ändern, bevor sie gemeldet wird.",
+            "How long a file must stay unchanged before it is reported.",
+        ),
+        ("write_file", "text"): (
+            "Text",
+            "Text",
+            "Der Inhalt der Datei als Text.",
+            "The content of the file as text.",
+        ),
+        ("write_file", "content_base64"): (
+            "Inhalt (Base64)",
+            "Content (Base64)",
+            "Der Inhalt einer Datei, die kein Text ist, als Base64-Text.",
+            "The content of a file that is no text, as Base64 text.",
+        ),
+        ("write_file", "overwrite"): _OVERWRITE,
+        ("move_file", "overwrite"): _OVERWRITE,
+    },
+    "mail": {
+        ("received", "folder"): (
+            "Ordner",
+            "Folder",
+            "Der Ordner des Postfachs, der beobachtet wird; leer = Posteingang.",
+            "The folder of the mailbox that is watched; empty = inbox.",
+        ),
+        ("received", "start"): (
+            "Beginnen mit",
+            "Start with",
+            "Welche Mails beim ersten Start zählen: neue ab jetzt, ungelesene oder alle.",
+            "Which mails count at the first start: new ones from now, unread or all.",
+        ),
+        ("received", "from"): (
+            "Nur von",
+            "Only from",
+            f"Absender, eine Adresse oder @domain; leer = alle. {_LIST_SEP}",
+            f"Senders, an address or @domain; empty = all. {_LIST_SEP_EN}",
+        ),
+        ("received", "subject_contains"): (
+            "Betreff enthält",
+            "Subject contains",
+            f"Nur Mails, deren Betreff einen dieser Texte enthält. {_LIST_SEP}",
+            f"Only mails whose subject holds one of these texts. {_LIST_SEP_EN}",
+        ),
+        ("received", "with_attachment"): (
+            "Nur mit Anhang",
+            "Only with attachment",
+            "Nur Mails, die einen Anhang haben.",
+            "Only mails that have an attachment.",
+        ),
+        ("received", "skip_automatic"): (
+            "Automatische Mails auslassen",
+            "Leave out automatic mails",
+            "Abwesenheitsnotizen und Zustellberichte starten keinen Lauf.",
+            "Out-of-office replies and delivery reports start no run.",
+        ),
+        ("send", "text"): (
+            "Text",
+            "Text",
+            "Der Inhalt der Mail als einfacher Text.",
+            "The content of the mail as plain text.",
+        ),
+        ("send", "body"): (
+            "Inhalt",
+            "Body",
+            "Wie Text; gilt, wenn Text leer bleibt.",
+            "Like text; used when text stays empty.",
+        ),
+        ("send", "html"): (
+            "Inhalt als HTML",
+            "Content as HTML",
+            "Eine gestaltete Fassung der Mail neben dem Text.",
+            "A formatted version of the mail beside the text.",
+        ),
+        ("send", "cc"): (
+            "Kopie an",
+            "Copy to",
+            f"Weitere Empfänger, die die Mail sichtbar in Kopie bekommen. {_LIST_SEP}",
+            f"Further recipients who get a visible copy. {_LIST_SEP_EN}",
+        ),
+        ("send", "bcc"): (
+            "Blindkopie an",
+            "Blind copy to",
+            f"Empfänger, die die anderen nicht sehen. {_LIST_SEP}",
+            f"Recipients the others do not see. {_LIST_SEP_EN}",
+        ),
+        ("send", "reply_to"): (
+            "Antwort an",
+            "Reply to",
+            "Die Adresse, an die eine Antwort geht, wenn es nicht der Absender sein soll.",
+            "The address a reply goes to when it is not to be the sender.",
+        ),
+        ("send", "in_reply_to"): (
+            "Antwort auf",
+            "In reply to",
+            "Die Kennung der Mail, auf die diese antwortet, damit sie im Verlauf steht.",
+            "The id of the mail this one answers, so it stays in the thread.",
+        ),
+        ("send", "attachments"): (
+            "Anhänge",
+            "Attachments",
+            "Dateien, die mitgeschickt werden, höchstens 20.",
+            "Files sent along, at most 20.",
+        ),
+    },
+    "schedule": {
+        ("cron", "business_days_only"): (
+            "Nur an Werktagen",
+            "Only on work days",
+            "Nur an Arbeitstagen des Betriebskalenders, nicht an Feiertagen.",
+            "Only on work days of the operating calendar, not on holidays.",
+        ),
+        ("cron", "calendar"): (
+            "Kalender",
+            "Calendar",
+            "Arbeitstage und Feiertage; Flow füllt ihn aus dem Betriebskalender.",
+            "Work days and holidays; Flow fills it from the operating calendar.",
+        ),
+        ("cron", "catch_up"): (
+            "Nach einem Ausfall",
+            "After an outage",
+            "Verpasste Termine auslassen, nur den letzten oder alle nachholen.",
+            "Leave out missed times, catch up only the last one or all.",
+        ),
+        ("cron", "catch_up_limit"): (
+            "Höchstens nachholen",
+            "Catch up at most",
+            "So viele verpasste Termine werden höchstens nachgeholt.",
+            "At most this many missed times are caught up.",
+        ),
+        ("cron", "grace_s"): (
+            "Spielraum in Sekunden",
+            "Grace in seconds",
+            "So spät darf ein Termin noch starten; danach gilt er als verpasst.",
+            "How late a time may still start; after that it counts as missed.",
+        ),
+    },
+    "soap": {
+        ("call", "params"): (
+            "Parameter",
+            "Parameters",
+            "Die Werte der Operation, je Name ein Wert.",
+            "The values of the operation, one per name.",
+        ),
+        ("call", "soap_action"): (
+            "SOAP-Action",
+            "SOAP action",
+            "Der Kopf SOAPAction, wenn der Dienst ihn verlangt.",
+            "The SOAPAction header when the service asks for it.",
+        ),
+    },
+    "sql": {
+        ("query", "params"): _PARAMS,
+        ("execute", "params"): _PARAMS,
+        ("query", "max_rows"): (
+            "Höchstens Zeilen",
+            "Rows at most",
+            "So viele Zeilen liefert die Abfrage höchstens.",
+            "The query returns at most this many rows.",
+        ),
+        ("query", "export"): (
+            "Als Datei weitergeben",
+            "Pass on as a file",
+            "Große Ergebnisse als Datei statt als Werte weitergeben.",
+            "Pass large results on as a file instead of as values.",
+        ),
+    },
+    "webhook": {
+        ("receive", "profile"): (
+            "Art der Prüfung",
+            "Kind of check",
+            "Wie Flow prüft, dass die Nachricht vom richtigen Absender kommt.",
+            "How Flow checks that the message comes from the right sender.",
+        ),
+        ("receive", "public_keys"): (
+            "Öffentliche Schlüssel",
+            "Public keys",
+            f"Schlüssel des Absenders bei der Standard-Prüfung mit Signatur. {_LIST_SEP}",
+            f"Keys of the sender for the standard check with a signature. {_LIST_SEP_EN}",
+        ),
+        ("receive", "header"): (
+            "Kopf der Signatur",
+            "Signature header",
+            "Der Kopf, in dem der Absender die Signatur schickt (Prüfung HMAC).",
+            "The header the sender puts the signature in (HMAC check).",
+        ),
+        ("receive", "algorithm"): (
+            "Verfahren",
+            "Algorithm",
+            "Das Hash-Verfahren der Signatur (Prüfung HMAC).",
+            "The hash algorithm of the signature (HMAC check).",
+        ),
+        ("receive", "encoding"): (
+            "Schreibweise",
+            "Encoding",
+            "Wie die Signatur geschrieben ist: hexadezimal oder Base64 (Prüfung HMAC).",
+            "How the signature is written: hexadecimal or Base64 (HMAC check).",
+        ),
+        ("receive", "prefix"): (
+            "Vorsatz",
+            "Prefix",
+            "Text vor der Signatur, etwa sha256= (Prüfung HMAC).",
+            "Text before the signature, such as sha256= (HMAC check).",
+        ),
+        ("receive", "id_header"): (
+            "Kopf der Kennung",
+            "Id header",
+            "Der Kopf mit der Kennung der Nachricht; leer = aus dem Inhalt gebildet.",
+            "The header with the id of the message; empty = made from the content.",
+        ),
+        ("receive", "timestamp_header"): (
+            "Kopf der Uhrzeit",
+            "Timestamp header",
+            "Der Kopf mit der Sendezeit; Nachrichten außerhalb von fünf Minuten zählen nicht.",
+            "The header with the sending time; messages outside five minutes do not count.",
+        ),
+        ("receive", "issuer"): (
+            "Aussteller",
+            "Issuer",
+            "Wer das Token ausstellt (Prüfung mit Anmeldetoken).",
+            "Who issues the token (check with a sign-in token).",
+        ),
+        ("receive", "audience"): (
+            "Empfänger des Tokens",
+            "Audience",
+            "Für wen das Token ausgestellt sein muss (Prüfung mit Anmeldetoken).",
+            "Whom the token must be issued for (check with a sign-in token).",
+        ),
+        ("receive", "subjects"): (
+            "Erlaubte Absender",
+            "Allowed senders",
+            f"Die Konten, deren Token gelten (Prüfung mit Anmeldetoken). {_LIST_SEP}",
+            f"The accounts whose tokens count (check with a sign-in token). {_LIST_SEP_EN}",
+        ),
+        ("receive", "actors"): (
+            "Erlaubte Vermittler",
+            "Allowed actors",
+            f"Dienste, die im Namen eines Absenders senden dürfen. {_LIST_SEP}",
+            f"Services that may send on behalf of a sender. {_LIST_SEP_EN}",
+        ),
+        ("receive", "jwks_url"): (
+            "Adresse der Schlüssel",
+            "Key address",
+            "Wo die Schlüssel des Ausstellers liegen; leer = aus dem Aussteller.",
+            "Where the issuer's keys are; empty = from the issuer.",
+        ),
+        ("receive", "jwks"): (
+            "Schlüssel des Ausstellers",
+            "Issuer keys",
+            "Die Schlüssel des Ausstellers selbst, wenn sie nicht abrufbar sind.",
+            "The issuer's keys themselves when they cannot be fetched.",
+        ),
+        ("receive", "leeway_s"): (
+            "Spielraum in Sekunden",
+            "Leeway in seconds",
+            "So weit dürfen die Uhren von Absender und Flow auseinandergehen.",
+            "How far the clocks of sender and Flow may differ.",
+        ),
+        ("receive", "client_names"): (
+            "Namen im Zertifikat",
+            "Names in the certificate",
+            f"Einer davon muss im Zertifikat des Absenders stehen (Prüfung mTLS). {_LIST_SEP}",
+            f"One of them must be in the sender's certificate (mTLS check). {_LIST_SEP_EN}",
+        ),
+        ("receive", "client_fingerprints"): (
+            "Fingerabdrücke",
+            "Fingerprints",
+            f"SHA-256 der erlaubten Zertifikate (Prüfung mTLS). {_LIST_SEP}",
+            f"SHA-256 of the allowed certificates (mTLS check). {_LIST_SEP_EN}",
+        ),
+        ("receive", "headers"): (
+            "Mitgenommene Köpfe",
+            "Headers kept",
+            f"Nur diese Köpfe der Nachricht kommen in den Lauf. {_LIST_SEP}",
+            f"Only these headers of the message reach the run. {_LIST_SEP_EN}",
+        ),
+        ("receive", "max_body_bytes"): (
+            "Höchstgröße in Byte",
+            "Largest size in bytes",
+            "Größere Nachrichten werden abgelehnt; höchstens 1 MiB.",
+            "Larger messages are refused; 1 MiB at most.",
+        ),
+    },
+}
+
+# Optional settings rarely set: behind "n weitere Angaben" in the editor
+# (``x-level: more``) although the block has no default for them.
+RARE: dict[str, frozenset[tuple[str, str]]] = {
+    "mail": frozenset(
+        ("send", name) for name in ("cc", "bcc", "reply_to", "in_reply_to", "html", "body")
+    ),
+    "webhook": frozenset(
+        ("receive", name)
+        for name in (
+            "public_keys", "header", "algorithm", "encoding", "prefix", "id_header",
+            "timestamp_header", "issuer", "audience", "subjects", "actors", "jwks_url",
+            "jwks", "leeway_s", "client_names", "client_fingerprints", "headers",
+            "max_body_bytes",
+        )
+    ),
+}
+
+
 def with_texts(manifest: dict[str, Any]) -> dict[str, Any]:
     """``manifest`` with label and help at the settings named in ``TEXTS``."""
     out = copy.deepcopy(manifest)
@@ -262,14 +642,22 @@ def with_texts(manifest: dict[str, Any]) -> dict[str, Any]:
     blocks = {str(t["name"]): t.get("config_schema", {}) for t in spec.get("triggers", [])} | {
         str(a["name"]): a.get("input_schema", {}) for a in spec.get("actions", [])
     }
-    for (block, setting), (label_de, label_en, help_de, help_en) in TEXTS.get(provider, {}).items():
+    optional = OPTIONAL_TEXTS.get(provider, {})
+    for (block, setting), (label_de, label_en, help_de, help_en) in (
+        TEXTS.get(provider, {}) | optional
+    ).items():
         if block not in blocks:
             continue
         props = blocks[block]["properties"]
+        # An optional setting a stand-in of the provider does not have is passed over.
+        if (block, setting) in optional and setting not in props:
+            continue
         # A copy: a manifest may share one schema between several settings.
         prop = props[setting] = dict(props[setting])
         prop["x-title"] = {"de": label_de, "en": label_en}
         prop["x-description"] = {"de": help_de, "en": help_en}
+        if (block, setting) in RARE.get(provider, frozenset()):
+            prop["x-level"] = "more"
     return out
 
 

@@ -2918,11 +2918,27 @@
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Welche Spalten in welcher Reihenfolge; leer = alle der ersten Zeile. Je Zeile ein Eintrag.",
+       "en": "Which columns in which order; empty = all of the first row. One entry per line."
+      },
+      "x-title": {
+       "de": "Spalten",
+       "en": "Columns"
+      }
      },
      "delimiter": {
       "maxLength": 1,
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Das Zeichen zwischen den Spalten; leer = Semikolon.",
+       "en": "The character between the columns; empty = semicolon."
+      },
+      "x-title": {
+       "de": "Trennzeichen",
+       "en": "Delimiter"
+      }
      },
      "encoding": {
       "enum": [
@@ -2930,7 +2946,15 @@
        "utf-8-sig",
        "cp1252",
        "latin-1"
-      ]
+      ],
+      "x-description": {
+       "de": "Wie eine Tabellenkalkulation die Datei liest; UTF-8 passt meistens.",
+       "en": "How a spreadsheet reads the file; UTF-8 fits in most cases."
+      },
+      "x-title": {
+       "de": "Zeichensatz",
+       "en": "Character set"
+      }
      },
      "rows": {
       "type": "array",
@@ -3149,7 +3173,15 @@
     ],
     "properties": {
      "allow_empty": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Eine PDF ohne Text (etwa ein Scan) ergibt leeren Text statt eines Fehlers.",
+       "en": "A PDF without text (such as a scan) gives empty text instead of an error."
+      },
+      "x-title": {
+       "de": "Leere Seiten zulassen",
+       "en": "Allow empty pages"
+      }
      },
      "artifact": {
       "properties": {
@@ -3160,15 +3192,39 @@
       "required": [
        "ref"
       ],
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die PDF-Datei, etwa der Anhang aus einem früheren Schritt.",
+       "en": "The PDF file, such as the attachment from an earlier step."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
      },
      "content": {
       "contentEncoding": "base64",
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die PDF-Datei als Base64-Text, wenn sie nicht als Datei vorliegt.",
+       "en": "The PDF file as Base64 text when it is not at hand as a file."
+      },
+      "x-title": {
+       "de": "Inhalt direkt angeben (Base64)",
+       "en": "Content given directly (Base64)"
+      }
      },
      "max_pages": {
       "minimum": 1,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "So viele Seiten werden gelesen; der Rest bleibt aus.",
+       "en": "This many pages are read; the rest is left out."
+      },
+      "x-title": {
+       "de": "Höchstens Seiten",
+       "en": "Pages at most"
+      }
      }
     },
     "type": "object"
@@ -3202,7 +3258,15 @@
    "config_schema": {
     "properties": {
      "directory": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Ordner im freigegebenen Verzeichnis, der beobachtet wird; leer = dessen Wurzel.",
+       "en": "The folder in the shared directory that is watched; empty = its root."
+      },
+      "x-title": {
+       "de": "Verzeichnis",
+       "en": "Directory"
+      }
      },
      "exclude": {
       "items": {
@@ -3222,11 +3286,27 @@
       }
      },
      "pattern": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Nur Dateien, deren Name zum Muster passt, etwa *.pdf; leer = alle.",
+       "en": "Only files whose name fits the pattern, such as *.pdf; empty = all."
+      },
+      "x-title": {
+       "de": "Dateinamen",
+       "en": "File names"
+      }
      },
      "settle_s": {
       "minimum": 0,
-      "type": "number"
+      "type": "number",
+      "x-description": {
+       "de": "So lange darf sich eine Datei nicht mehr ändern, bevor sie gemeldet wird.",
+       "en": "How long a file must stay unchanged before it is reported."
+      },
+      "x-title": {
+       "de": "Wartezeit in Sekunden",
+       "en": "Waiting time in seconds"
+      }
      },
      "subfolders": {
       "type": "boolean",
@@ -3330,10 +3410,26 @@
     ],
     "properties": {
      "content_base64": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt einer Datei, die kein Text ist, als Base64-Text.",
+       "en": "The content of a file that is no text, as Base64 text."
+      },
+      "x-title": {
+       "de": "Inhalt (Base64)",
+       "en": "Content (Base64)"
+      }
      },
      "overwrite": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Eine vorhandene Datei am Ziel ersetzen; sonst schlägt der Schritt fehl.",
+       "en": "Replace a file that is already at the target; otherwise the step fails."
+      },
+      "x-title": {
+       "de": "Überschreiben",
+       "en": "Overwrite"
+      }
      },
      "path": {
       "type": "string",
@@ -3347,7 +3443,15 @@
       }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt der Datei als Text.",
+       "en": "The content of the file as text."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
      }
     },
     "required": [
@@ -3417,7 +3521,15 @@
       }
      },
      "overwrite": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Eine vorhandene Datei am Ziel ersetzen; sonst schlägt der Schritt fehl.",
+       "en": "Replace a file that is already at the target; otherwise the step fails."
+      },
+      "x-title": {
+       "de": "Überschreiben",
+       "en": "Overwrite"
+      }
      },
      "to": {
       "type": "string",
@@ -3854,7 +3966,15 @@
    "config_schema": {
     "properties": {
      "folder": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Ordner des Postfachs, der beobachtet wird; leer = Posteingang.",
+       "en": "The folder of the mailbox that is watched; empty = inbox."
+      },
+      "x-title": {
+       "de": "Ordner",
+       "en": "Folder"
+      }
      },
      "from": {
       "items": {
@@ -3863,17 +3983,41 @@
        "type": "string"
       },
       "maxItems": 50,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Absender, eine Adresse oder @domain; leer = alle. Je Zeile ein Eintrag.",
+       "en": "Senders, an address or @domain; empty = all. One entry per line."
+      },
+      "x-title": {
+       "de": "Nur von",
+       "en": "Only from"
+      }
      },
      "skip_automatic": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Abwesenheitsnotizen und Zustellberichte starten keinen Lauf.",
+       "en": "Out-of-office replies and delivery reports start no run."
+      },
+      "x-title": {
+       "de": "Automatische Mails auslassen",
+       "en": "Leave out automatic mails"
+      }
      },
      "start": {
       "enum": [
        "new",
        "unseen",
        "all"
-      ]
+      ],
+      "x-description": {
+       "de": "Welche Mails beim ersten Start zählen: neue ab jetzt, ungelesene oder alle.",
+       "en": "Which mails count at the first start: new ones from now, unread or all."
+      },
+      "x-title": {
+       "de": "Beginnen mit",
+       "en": "Start with"
+      }
      },
      "subject_contains": {
       "items": {
@@ -3882,10 +4026,26 @@
        "type": "string"
       },
       "maxItems": 50,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Nur Mails, deren Betreff einen dieser Texte enthält. Je Zeile ein Eintrag.",
+       "en": "Only mails whose subject holds one of these texts. One entry per line."
+      },
+      "x-title": {
+       "de": "Betreff enthält",
+       "en": "Subject contains"
+      }
      },
      "with_attachment": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Nur Mails, die einen Anhang haben.",
+       "en": "Only mails that have an attachment."
+      },
+      "x-title": {
+       "de": "Nur mit Anhang",
+       "en": "Only with attachment"
+      }
      }
     },
     "type": "object"
@@ -4035,33 +4195,95 @@
        "type": "object"
       },
       "maxItems": 20,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Dateien, die mitgeschickt werden, höchstens 20.",
+       "en": "Files sent along, at most 20."
+      },
+      "x-title": {
+       "de": "Anhänge",
+       "en": "Attachments"
+      }
      },
      "bcc": {
       "items": {
        "type": "string"
       },
       "maxItems": 50,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Empfänger, die die anderen nicht sehen. Je Zeile ein Eintrag.",
+       "en": "Recipients the others do not see. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Blindkopie an",
+       "en": "Blind copy to"
+      }
      },
      "body": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wie Text; gilt, wenn Text leer bleibt.",
+       "en": "Like text; used when text stays empty."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Body"
+      }
      },
      "cc": {
       "items": {
        "type": "string"
       },
       "maxItems": 50,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Weitere Empfänger, die die Mail sichtbar in Kopie bekommen. Je Zeile ein Eintrag.",
+       "en": "Further recipients who get a visible copy. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopie an",
+       "en": "Copy to"
+      }
      },
      "html": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Eine gestaltete Fassung der Mail neben dem Text.",
+       "en": "A formatted version of the mail beside the text."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Inhalt als HTML",
+       "en": "Content as HTML"
+      }
      },
      "in_reply_to": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Kennung der Mail, auf die diese antwortet, damit sie im Verlauf steht.",
+       "en": "The id of the mail this one answers, so it stays in the thread."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Antwort auf",
+       "en": "In reply to"
+      }
      },
      "reply_to": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Adresse, an die eine Antwort geht, wenn es nicht der Absender sein soll.",
+       "en": "The address a reply goes to when it is not to be the sender."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Antwort an",
+       "en": "Reply to"
+      }
      },
      "subject": {
       "maxLength": 998,
@@ -4076,7 +4298,15 @@
       }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt der Mail als einfacher Text.",
+       "en": "The content of the mail as plain text."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
      },
      "to": {
       "items": {
@@ -5110,7 +5340,15 @@
    "config_schema": {
     "properties": {
      "business_days_only": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Nur an Arbeitstagen des Betriebskalenders, nicht an Feiertagen.",
+       "en": "Only on work days of the operating calendar, not on holidays."
+      },
+      "x-title": {
+       "de": "Nur an Werktagen",
+       "en": "Only on work days"
+      }
      },
      "calendar": {
       "properties": {
@@ -5127,18 +5365,42 @@
         "type": "array"
        }
       },
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Arbeitstage und Feiertage; Flow füllt ihn aus dem Betriebskalender.",
+       "en": "Work days and holidays; Flow fills it from the operating calendar."
+      },
+      "x-title": {
+       "de": "Kalender",
+       "en": "Calendar"
+      }
      },
      "catch_up": {
       "enum": [
        "skip",
        "latest",
        "all"
-      ]
+      ],
+      "x-description": {
+       "de": "Verpasste Termine auslassen, nur den letzten oder alle nachholen.",
+       "en": "Leave out missed times, catch up only the last one or all."
+      },
+      "x-title": {
+       "de": "Nach einem Ausfall",
+       "en": "After an outage"
+      }
      },
      "catch_up_limit": {
       "minimum": 1,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "So viele verpasste Termine werden höchstens nachgeholt.",
+       "en": "At most this many missed times are caught up."
+      },
+      "x-title": {
+       "de": "Höchstens nachholen",
+       "en": "Catch up at most"
+      }
      },
      "cron": {
       "type": "string",
@@ -5166,7 +5428,15 @@
      },
      "grace_s": {
       "minimum": 0,
-      "type": "number"
+      "type": "number",
+      "x-description": {
+       "de": "So spät darf ein Termin noch starten; danach gilt er als verpasst.",
+       "en": "How late a time may still start; after that it counts as missed."
+      },
+      "x-title": {
+       "de": "Spielraum in Sekunden",
+       "en": "Grace in seconds"
+      }
      },
      "timezone": {
       "type": "string",
@@ -5283,10 +5553,26 @@
       }
      },
      "params": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte der Operation, je Name ein Wert.",
+       "en": "The values of the operation, one per name."
+      },
+      "x-title": {
+       "de": "Parameter",
+       "en": "Parameters"
+      }
      },
      "soap_action": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf SOAPAction, wenn der Dienst ihn verlangt.",
+       "en": "The SOAPAction header when the service asks for it."
+      },
+      "x-title": {
+       "de": "SOAP-Action",
+       "en": "SOAP action"
+      }
      }
     },
     "required": [
@@ -5409,14 +5695,38 @@
    "input_schema": {
     "properties": {
      "export": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Große Ergebnisse als Datei statt als Werte weitergeben.",
+       "en": "Pass large results on as a file instead of as values."
+      },
+      "x-title": {
+       "de": "Als Datei weitergeben",
+       "en": "Pass on as a file"
+      }
      },
      "max_rows": {
       "minimum": 1,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "So viele Zeilen liefert die Abfrage höchstens.",
+       "en": "The query returns at most this many rows."
+      },
+      "x-title": {
+       "de": "Höchstens Zeilen",
+       "en": "Rows at most"
+      }
      },
      "params": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte für die Platzhalter der Anweisung, je Name ein Wert.",
+       "en": "The values for the placeholders of the statement, one per name."
+      },
+      "x-title": {
+       "de": "Parameter",
+       "en": "Parameters"
+      }
      },
      "statement": {
       "type": "string",
@@ -5513,7 +5823,15 @@
    "input_schema": {
     "properties": {
      "params": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte für die Platzhalter der Anweisung, je Name ein Wert.",
+       "en": "The values for the placeholders of the statement, one per name."
+      },
+      "x-title": {
+       "de": "Parameter",
+       "en": "Parameters"
+      }
      },
      "statement": {
       "type": "string",
@@ -5561,66 +5879,192 @@
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Dienste, die im Namen eines Absenders senden dürfen. Je Zeile ein Eintrag.",
+       "en": "Services that may send on behalf of a sender. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Erlaubte Vermittler",
+       "en": "Allowed actors"
+      }
      },
      "algorithm": {
       "enum": [
        "sha256",
        "sha512"
-      ]
+      ],
+      "x-description": {
+       "de": "Das Hash-Verfahren der Signatur (Prüfung HMAC).",
+       "en": "The hash algorithm of the signature (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Verfahren",
+       "en": "Algorithm"
+      }
      },
      "audience": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Für wen das Token ausgestellt sein muss (Prüfung mit Anmeldetoken).",
+       "en": "Whom the token must be issued for (check with a sign-in token)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Empfänger des Tokens",
+       "en": "Audience"
+      }
      },
      "client_fingerprints": {
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "SHA-256 der erlaubten Zertifikate (Prüfung mTLS). Je Zeile ein Eintrag.",
+       "en": "SHA-256 of the allowed certificates (mTLS check). One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Fingerabdrücke",
+       "en": "Fingerprints"
+      }
      },
      "client_names": {
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Einer davon muss im Zertifikat des Absenders stehen (Prüfung mTLS). Je Zeile ein Eintrag.",
+       "en": "One of them must be in the sender's certificate (mTLS check). One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Namen im Zertifikat",
+       "en": "Names in the certificate"
+      }
      },
      "encoding": {
       "enum": [
        "hex",
        "base64"
-      ]
+      ],
+      "x-description": {
+       "de": "Wie die Signatur geschrieben ist: hexadezimal oder Base64 (Prüfung HMAC).",
+       "en": "How the signature is written: hexadecimal or Base64 (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Schreibweise",
+       "en": "Encoding"
+      }
      },
      "header": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf, in dem der Absender die Signatur schickt (Prüfung HMAC).",
+       "en": "The header the sender puts the signature in (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopf der Signatur",
+       "en": "Signature header"
+      }
      },
      "headers": {
       "items": {
        "type": "string"
       },
       "maxItems": 20,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Nur diese Köpfe der Nachricht kommen in den Lauf. Je Zeile ein Eintrag.",
+       "en": "Only these headers of the message reach the run. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Mitgenommene Köpfe",
+       "en": "Headers kept"
+      }
      },
      "id_header": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf mit der Kennung der Nachricht; leer = aus dem Inhalt gebildet.",
+       "en": "The header with the id of the message; empty = made from the content."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopf der Kennung",
+       "en": "Id header"
+      }
      },
      "issuer": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wer das Token ausstellt (Prüfung mit Anmeldetoken).",
+       "en": "Who issues the token (check with a sign-in token)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Aussteller",
+       "en": "Issuer"
+      }
      },
      "jwks": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Schlüssel des Ausstellers selbst, wenn sie nicht abrufbar sind.",
+       "en": "The issuer's keys themselves when they cannot be fetched."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Schlüssel des Ausstellers",
+       "en": "Issuer keys"
+      }
      },
      "jwks_url": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wo die Schlüssel des Ausstellers liegen; leer = aus dem Aussteller.",
+       "en": "Where the issuer's keys are; empty = from the issuer."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Adresse der Schlüssel",
+       "en": "Key address"
+      }
      },
      "leeway_s": {
       "maximum": 60,
       "minimum": 0,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "So weit dürfen die Uhren von Absender und Flow auseinandergehen.",
+       "en": "How far the clocks of sender and Flow may differ."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Spielraum in Sekunden",
+       "en": "Leeway in seconds"
+      }
      },
      "max_body_bytes": {
       "maximum": 1048576,
       "minimum": 1,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Größere Nachrichten werden abgelehnt; höchstens 1 MiB.",
+       "en": "Larger messages are refused; 1 MiB at most."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Höchstgröße in Byte",
+       "en": "Largest size in bytes"
+      }
      },
      "path": {
       "pattern": "^[a-z0-9][a-z0-9-]{7,62}$",
@@ -5635,7 +6079,16 @@
       }
      },
      "prefix": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Text vor der Signatur, etwa sha256= (Prüfung HMAC).",
+       "en": "Text before the signature, such as sha256= (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Vorsatz",
+       "en": "Prefix"
+      }
      },
      "profile": {
       "enum": [
@@ -5643,13 +6096,30 @@
        "hmac",
        "oidc",
        "mtls"
-      ]
+      ],
+      "x-description": {
+       "de": "Wie Flow prüft, dass die Nachricht vom richtigen Absender kommt.",
+       "en": "How Flow checks that the message comes from the right sender."
+      },
+      "x-title": {
+       "de": "Art der Prüfung",
+       "en": "Kind of check"
+      }
      },
      "public_keys": {
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Schlüssel des Absenders bei der Standard-Prüfung mit Signatur. Je Zeile ein Eintrag.",
+       "en": "Keys of the sender for the standard check with a signature. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Öffentliche Schlüssel",
+       "en": "Public keys"
+      }
      },
      "query": {
       "items": {
@@ -5670,10 +6140,28 @@
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Konten, deren Token gelten (Prüfung mit Anmeldetoken). Je Zeile ein Eintrag.",
+       "en": "The accounts whose tokens count (check with a sign-in token). One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Erlaubte Absender",
+       "en": "Allowed senders"
+      }
      },
      "timestamp_header": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf mit der Sendezeit; Nachrichten außerhalb von fünf Minuten zählen nicht.",
+       "en": "The header with the sending time; messages outside five minutes do not count."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopf der Uhrzeit",
+       "en": "Timestamp header"
+      }
      }
     },
     "required": [

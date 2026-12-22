@@ -6855,6 +6855,141 @@
     "kind": "text"
   },
   {
+    "key": "console.inspector.moreOne",
+    "text": "1 more setting",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.more",
+    "text": "{n} more settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.valueOf",
+    "text": "value from {origin}",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.trigger",
+    "text": "trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.step",
+    "text": "step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.computed",
+    "text": "computed value",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.yes",
+    "text": "yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.no",
+    "text": "no",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.none",
+    "text": "none",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entriesOne",
+    "text": "1 entry",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entries",
+    "text": "{n} entries",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.file",
+    "text": "a file",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.groups",
+    "text": "groups",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.persons",
+    "text": "persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.roles",
+    "text": "roles",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDaysOne",
+    "text": "1 working day",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDays",
+    "text": "{n} working days",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeksOne",
+    "text": "1 week",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeks",
+    "text": "{n} weeks",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.daysOne",
+    "text": "1 day",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.days",
+    "text": "{n} days",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hoursOne",
+    "text": "1 hour",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hours",
+    "text": "{n} hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutesOne",
+    "text": "1 minute",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutes",
+    "text": "{n} minutes",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.secondsOne",
+    "text": "1 second",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.seconds",
+    "text": "{n} seconds",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

@@ -65,7 +65,7 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
       expect(control, `${entry.type} ${field.name}`).not.toBeNull();
       // Required and main fields first; only optional ones the block fills itself wait behind
       // "n weitere Angaben, wie vorgegeben" (ADR 0213).
-      expect(presets?.contains(control) ?? false, `${entry.type} ${field.name}`).toBe(!field.required && field.level !== "main" && field.preset === true);
+      expect(presets?.contains(control) ?? false, `${entry.type} ${field.name}`).toBe(!field.required && field.level !== "main" && (field.preset === true || field.rare === true));
       if (field.kind === "reference") {
         expect((control as HTMLInputElement).readOnly).toBe(true);
         const name = field.accepts === "file" ? "Datei aus einem früheren Schritt wählen …" : `Wert für „${field.label}“ wählen …`;
@@ -74,7 +74,7 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     }
     if (presets !== null) {
       // A real button whose name is its visible text.
-      const toggle = within(form).getByRole("button", { name: /^\d+ weitere Angaben?, wie vorgegeben$/ });
+      const toggle = within(form).getByRole("button", { name: /^\d+ weitere Angaben?(, wie vorgegeben)?$/ });
       expect(toggle.getAttribute("aria-expanded")).toBe("false");
       expect(toggle.getAttribute("aria-label")).toBeNull();
     }

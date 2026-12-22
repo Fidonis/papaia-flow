@@ -181,3 +181,69 @@ def test_builtin_actions_declare_their_effect_as_the_planner_runs_them() -> None
     for name, effect in block_texts.EFFECTS.items():
         if name in SAFE:
             assert effect["repeatability"] == "safe", name
+
+
+def _templates_types() -> set[str]:
+    from papaia_flow_definition.strict_yaml import load  # noqa: PLC0415
+    from papaia_flow_definition.templates import templates  # noqa: PLC0415
+
+    found: set[str] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            kind = node.get("type")
+            if isinstance(kind, str) and "@" in kind:
+                found.add(kind)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    for template in templates():
+        walk(load(template.workflow).data)
+    return found
+
+
+def test_every_setting_of_a_block_of_the_templates_has_label_and_help() -> None:
+    """No field of a block the shipped templates use is shown by its key
+    (FLO-05-A1): every setting has a label and a help in German and English."""
+    used = _templates_types()
+    missing = []
+    for entry in _entries():
+        if entry["type"] not in used or entry["origin"] not in ("builtin", "provider"):
+            continue
+        schema = entry.get("config_schema" if entry["kind"] == "trigger" else "input_schema")
+        for name, prop in ((schema or {}).get("properties") or {}).items():
+            for key in ("x-title", "x-description"):
+                words = prop.get(key) if isinstance(prop, dict) else None
+                if not isinstance(words, dict) or not all(
+                    isinstance(words.get(lang), str) and words[lang].strip()
+                    for lang in ("de", "en")
+                ):
+                    missing.append(f"{entry['type']} {name} {key}")
+    assert not missing, missing
+
+
+def test_rare_settings_of_sending_mail_wait_behind_more() -> None:
+    send = next(e for e in _entries() if e["type"] == "mail/send@1")
+    props = send["input_schema"]["properties"]
+    assert {n for n, p in props.items() if p.get("x-level") == "more"} == {
+        "cc",
+        "bcc",
+        "reply_to",
+        "in_reply_to",
+        "html",
+        "body",
+    }
+
+
+def test_a_model_block_offers_the_aliases_of_the_installation() -> None:
+    listed = block_catalogue.with_models(_entries(), ["local-small", "eu-large"])
+    llm = next(e for e in listed if e["type"] == "llm@1")
+    assert llm["input_schema"]["properties"]["model"]["x-suggestions"] == ["eu-large", "local-small"]
+    # The catalogue without routes and the built-in entry itself stay as they were.
+    assert "x-suggestions" not in next(e for e in _entries() if e["type"] == "llm@1")[
+        "input_schema"
+    ]["properties"]["model"]
+    assert block_catalogue.with_models(listed, []) is listed

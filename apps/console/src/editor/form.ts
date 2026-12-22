@@ -63,6 +63,10 @@ export interface Field {
   readonly looseNames?: boolean;
   /** The block gives the field a value of its own when it is left empty (`default` in the schema). */
   readonly preset?: boolean;
+  /** An optional field the block names as rarely set (`x-level: more`): behind "n weitere Angaben". */
+  readonly rare?: boolean;
+  /** Values the installation knows for a text field (`x-suggestions`), offered while typing. */
+  readonly suggestions?: readonly string[];
 }
 
 /** Who decides an approval, checked by flow-api against the installation (FLO-30). */
@@ -291,6 +295,10 @@ export function fieldsOf(schema: Schema | undefined, lang: Language): Field[] {
       ...(kind === "list" ? { items: itemsOf(prop) } : {}),
       ...(kind === "pairs" && prop["x-widget"] !== "pairs" ? { looseNames: true } : {}),
       ...(prop.default !== undefined ? { preset: true } : {}),
+      ...(prop["x-level"] === "more" && !required.has(name) ? { rare: true } : {}),
+      ...(Array.isArray(prop["x-suggestions"]) && prop["x-suggestions"].every((v) => typeof v === "string")
+        ? { suggestions: (prop["x-suggestions"] as string[]).slice(0, 200) }
+        : {}),
       ...bound("min", prop.minimum),
       ...bound("max", prop.maximum),
       ...bound("maxLength", prop.maxLength),

@@ -111,6 +111,7 @@ async def catalogue(api: Any, call: Any) -> tuple[int, Any]:
         for r in rows
     ]
     listed = block_catalogue.entries(providers, found, model_gateway=api.environment.model_gateway)
+    listed = block_catalogue.with_models(listed, list(api.environment.model_routes.routes))
     # Per person: blocks of an integration without a usable connection are
     # locked with their reason (FLO-04-A4); the right of use is read from
     # the store on this request.

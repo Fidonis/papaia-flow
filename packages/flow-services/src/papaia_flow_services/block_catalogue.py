@@ -10,6 +10,7 @@ it: what the catalogue shows passes the release analysis.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from typing import Any
 
@@ -184,6 +185,24 @@ def _is_mcp(provider: dict[str, Any]) -> bool:
     return provider.get("state") == "accepted" and (
         provider.get("manifest", {}).get("metadata", {}).get("vendor") == "mcp"
     )
+
+
+def with_models(listed: list[dict[str, Any]], aliases: list[str]) -> list[dict[str, Any]]:
+    """The built-in blocks of a language model offer the model aliases of the
+    installation at their ``model`` setting (``x-suggestions``): the editor
+    lists them while the person types; another name stays possible and the
+    release check decides (ADR 0083)."""
+    if not aliases:
+        return listed
+    out = []
+    for entry in listed:
+        model = ((entry.get("input_schema") or {}).get("properties") or {}).get("model")
+        if entry.get("origin") == "builtin" and isinstance(model, dict) and model.get("type") == "string":
+            schema = copy.deepcopy(entry["input_schema"])
+            schema["properties"]["model"]["x-suggestions"] = sorted(aliases)
+            entry = {**entry, "input_schema": schema}
+        out.append(entry)
+    return out
 
 
 def entries(
