@@ -129,15 +129,6 @@ describe("what a block does and an example of it", () => {
     }
   });
 
-  it("reads the errors of a block and leaves out those that are not plain", () => {
-    const errors = [
-      { code: "docs.not_pdf", title: { de: "Die Datei ist keine PDF-Datei.", en: "The file is no PDF file." }, next: { de: "Nur PDF-Anhänge weitergeben.", en: "Pass on PDF attachments only." } },
-      { code: "x", title: "plain" },
-    ];
-    const [block] = choicesOf(readCatalogue({ entries: [{ ...base, errors }] }), "de").blocks;
-    expect(block?.errors).toEqual([{ code: "docs.not_pdf", title: "Die Datei ist keine PDF-Datei.", next: "Nur PDF-Anhänge weitergeben." }]);
-  });
-
   it("has an example for the blocks the server describes, in the catalogue flow-api serves", () => {
     const blocks = choicesOf(readCatalogue(catalogue), "de").blocks;
     const named = (type: string) => blocks.find((b) => b.type === type && b.kind === "step") ?? blocks.find((b) => b.type === type);

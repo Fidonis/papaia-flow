@@ -19,10 +19,14 @@ file mirrors the published releases.
   and opens over that column on demand. The name is edited in the head,
   with the kind of step, the block's sentence and the steps before and
   after it as links; "‹ Voriger" and "Nächster ›" walk the triggers and
-  steps. Leaving a form with changes asks "Änderungen übernehmen?". The
+  steps. Leaving a form with changes asks "Änderungen übernehmen?", also
+  before an undo on the canvas; a change on the canvas to the steps inside
+  the open step keeps what the form holds. The
   settings are grouped by meaning instead of an expert switch: "Das braucht
   dieser Schritt" with the condition at its end where it means something,
-  "Wenn etwas schiefgeht" as the block's effect allows, "Das liefert dieser
+  "Wenn etwas schiefgeht" with only what the planner gives an effect (attempts
+  beside the key that lets them work, unless the step is safe to repeat),
+  "Das liefert dieser
   Schritt" and "Beispiel" with the block's example and the test data. Only
   optional fields the block fills itself wait behind "n weitere Angaben,
   wie vorgegeben".
@@ -32,9 +36,9 @@ file mirrors the published releases.
 - Catalogue: every built-in block and the provided blocks of the templates
   have a sentence and an example of their settings and output; built-in
   actions say their `effect` and `repeatability` (FLO-05-A1).
-- Editor: a run as the starting person whose step time limits add up past
-  600 s is named as a hint in plain words, and blocks once flow-api refused
-  a save for it (`FLOW-IDENTITY-SECTION-TOO-LONG`).
+- Editor: a run as the starting person that flow-api refused as too long
+  (`FLOW-IDENTITY-SECTION-TOO-LONG`) is named in plain words with what
+  helps, and the status line gives that reason.
 
 - Editor: if/else, ends and error paths on the canvas. A new "Verzweigung"
   comes with the lanes "Wenn …" (its condition is asked for at once) and

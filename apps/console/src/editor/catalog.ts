@@ -4,7 +4,7 @@
 // offers what the catalogue lists and counts what it locks.
 
 import type { Language } from "@papaia/kit";
-import { isBlockType, type BlockChoice, type BlockError, type BlockExample } from "./structure";
+import { isBlockType, type BlockChoice, type BlockExample } from "./structure";
 
 export class CatalogueError extends Error {}
 
@@ -31,7 +31,6 @@ export interface CatalogEntry {
   readonly effect?: "read" | "write" | "send";
   readonly repeatability?: "safe" | "idempotent" | "at_most_once";
   /** Errors of the block per language. */
-  readonly errors?: Readonly<Record<Language, readonly BlockError[]>>;
 }
 
 /** The tag of a link action that stores knowledge (ADR 0194). */
@@ -51,7 +50,6 @@ const MAX_TEXT = 200;
 const MAX_DESCRIPTION = 500;
 // An example is shown as a table of names and values: small and plain JSON only.
 const MAX_EXAMPLE = 4000;
-const MAX_ERRORS = 20;
 const EFFECTS = new Set(["read", "write", "send"]);
 const REPEATABILITY = new Set(["safe", "idempotent", "at_most_once"]);
 const NAME = /^[a-z][a-z0-9_.-]{0,62}$/;
@@ -135,25 +133,6 @@ function exampleOf(value: unknown): Readonly<Record<Language, BlockExample>> | u
   return { de: make(title.de ?? title.en), en: make(title.en) };
 }
 
-/** The errors of an entry per language; entries that are not plain are left out. */
-function errorsOf(value: unknown): Readonly<Record<Language, readonly BlockError[]>> | undefined {
-  if (!Array.isArray(value) || value.length === 0) {
-    return undefined;
-  }
-  const out: Record<Language, BlockError[]> = { de: [], en: [] };
-  for (const raw of value.slice(0, MAX_ERRORS)) {
-    const code = isRecord(raw) ? line(raw.code, 100) : null;
-    const title = isRecord(raw) ? languages(raw.title, MAX_DESCRIPTION) : null;
-    const next = isRecord(raw) ? languages(raw.next, MAX_DESCRIPTION) : null;
-    if (code === null || title?.en === undefined || next?.en === undefined) {
-      continue;
-    }
-    out.de.push({ code, title: title.de ?? title.en, next: next.de ?? next.en });
-    out.en.push({ code, title: title.en, next: next.en });
-  }
-  return out.en.length === 0 ? undefined : out;
-}
-
 function entry(raw: unknown): CatalogEntry | null {
   if (!isRecord(raw) || !isBlockType(raw.type)) {
     return null;
@@ -173,10 +152,8 @@ function entry(raw: unknown): CatalogEntry | null {
   const link = [raw.addon, raw.provider].find((name) => typeof name === "string" && NAME.test(name));
   const schema = kind === "trigger" ? raw.config_schema : raw.input_schema;
   const example = exampleOf(raw.example);
-  const errors = errorsOf(raw.errors);
   return {
     ...(example === undefined ? {} : { example }),
-    ...(errors === undefined ? {} : { errors }),
     ...(typeof raw.effect === "string" && EFFECTS.has(raw.effect) ? { effect: raw.effect as NonNullable<CatalogEntry["effect"]> } : {}),
     ...(typeof raw.repeatability === "string" && REPEATABILITY.has(raw.repeatability) ? { repeatability: raw.repeatability as NonNullable<CatalogEntry["repeatability"]> } : {}),
     settings: raw.settings === "step" ? "step" : "own",
@@ -272,7 +249,6 @@ export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { b
       ...(e.example === undefined ? {} : { example: e.example[lang] }),
       ...(e.effect === undefined ? {} : { effect: e.effect }),
       ...(e.repeatability === undefined ? {} : { repeatability: e.repeatability }),
-      ...(e.errors === undefined ? {} : { errors: e.errors[lang] }),
     });
   }
   return { blocks, hidden: [...hidden].map(([reason, count]) => ({ count, reason })) };

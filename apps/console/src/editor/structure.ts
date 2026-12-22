@@ -41,20 +41,12 @@ export interface BlockChoice {
   readonly effect?: "read" | "write" | "send";
   /** Whether a step of the block may run again after an interruption. */
   readonly repeatability?: "safe" | "idempotent" | "at_most_once";
-  /** Errors the block may end with, in plain words with what helps. */
-  readonly errors?: readonly BlockError[];
 }
 
 export interface BlockExample {
   readonly title: string;
   readonly input?: Readonly<Record<string, unknown>>;
   readonly output?: Readonly<Record<string, unknown>>;
-}
-
-export interface BlockError {
-  readonly code: string;
-  readonly title: string;
-  readonly next: string;
 }
 
 /** A place between two steps, at the start or at the end of a step list. */

@@ -64,9 +64,17 @@ comes out.
    "Verwerfen" and "Zurück"; "Zurück" has the default focus. "Zum Feld" of
    a finding of the open step goes to the field and keeps what was typed.
    "Übernehmen" applies the form and closes the view, with the focus on the
-   step's card, as Escape does. Undo and redo keep the view on its step
-   while the step is there and start its form afresh from the restored
-   step; changes not applied yet are dropped then, as undo is the way back.
+   step's card, as Escape does. Undo and redo on the canvas (Strg+Z,
+   Strg+Umschalt+Z, the buttons) ask first as well; "Verwerfen" then undoes,
+   "Übernehmen" applies the form and leaves the history as it is. Strg+Z in
+   a text field keeps the browser's own undo of that field. Replacing the
+   open trigger and "Bei Fehler absichern …" on the open step ask first, as
+   they change its own settings. A change on the canvas to the steps inside
+   the open step (a step removed, a lane ended or rejoined) does not ask:
+   the form keeps what was typed and, when applied, writes only its own
+   settings onto the step as it is then, so both stay; a form without
+   changes shows the changed step at once. The form is identified by the
+   step and the request that opened it, never by the step's content.
 6. **The condition follows the rules of interface spec C 3.2.** Hidden for
    a branch (`switch`), `parallel`, `batch`, `for`, `repeat`, `end`, `wait`,
    `wait_signal` and for a step directly in a case or in "Sonst"; a closed
@@ -85,13 +93,21 @@ comes out.
    block fills itself when left empty (a `default` in the block's schema)
    wait behind "n weitere Angaben, wie vorgegeben", a real button whose
    name is its text; it opens by itself for a finding inside it.
-8. **Failure settings follow the block's effect.** The catalogue says a
-   block's `effect` (`read`, `write`, `send`) and `repeatability` (`safe`,
-   `idempotent`, `at_most_once`). A second attempt is offered for what
-   reads or may run again; for what may act only once a note says why
-   not. The key against a double effect is offered for what writes or
-   sends. A block that says neither keeps everything. A trigger, an end and
-   a branch have no such section. Stored values are always shown.
+8. **Failure settings follow the planner.** They offer what has an effect
+   in a run, not what the catalogue says. "Bei Fehler" is offered only where
+   the run honours `on_error` (as for the guard of ADR 0212). A time limit
+   and attempts are offered only for steps the planner plans on their own
+   (not for a branch, a loop, `parallel`, `try`, `block`, `set`,
+   `transform`, `data` and `end`); a wait, an approval, a review and a
+   batch always run with one attempt. The planner repeats a step only when
+   its kind is safe (`SAFE` in planner.py, mirrored in the console and
+   compared by a test) or when it has an idempotency key; for every other
+   step, a read included, the key is offered beside the attempts ("Schlüssel,
+   damit Versuche wirken" for a read), and attempts without a key are named
+   as having no effect. A stored value is always shown, with a note when it
+   has no effect for the block. A trigger has no such section. Catalogue
+   errors per block are not shown: flow-api delivers none yet, and the
+   console does not read them until it does.
 9. **Examples from the catalogue.** A block has a sentence and an example
    (`title`, `input`, `output`) in the catalogue, written for the built-in
    blocks and the providers the templates use (the texts of providers
@@ -102,11 +118,20 @@ comes out.
     belongs in its note (`spec.ui.notes`), which the head opens. A stored
     `description` stays as it is (it round-trips unchanged), is shown and
     editable only when it has text, and says that explanations belong in
-    the note; the editor offers no new one.
+    the note. A step without a description gets none in the editor: there
+    is deliberately no way to add one there (the source view still can).
 11. **A person's start fields.** A trigger a person starts (`manual@1`,
     `api@1`, `mcp@1`) has a builder of its start fields (`input_schema`) in
     its focus view: add, name, type, order and remove, without the source
     view. Keywords it does not cover stay as stored.
+
+12. **A person's run that takes too long** (`FLOW-IDENTITY-SECTION-TOO-LONG`)
+    is not checked by the editor: flow-api checks it only where the
+    installation does not continue a person's runs (`delegated_person_runs`),
+    which the console does not know. Once a save is refused for it, the
+    editor names it as a problem in plain words with what helps, and the
+    status line gives it as its own reason ("dauert für eine Person zu
+    lange"), not as a missing account.
 
 ## Consequences
 
@@ -119,4 +144,7 @@ comes out.
   Fehler: danach weiter" (ADR 0212 point 5 is reworded with them).
 - A form that holds changes is not applied by a move on the canvas: the
   person decides each time.
-- Saving a note does not reset an open form; undo and redo do (point 5).
+- Saving a note does not reset an open form; undo and redo ask first (point 5).
+- The step-time limits of `set`, `transform` and `data` are not offered,
+  although flow-api's check of a person's run (point 12) counts every step
+  with 300 s without one; such a limit can still be set in the source view.
