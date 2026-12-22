@@ -6420,6 +6420,191 @@
     "kind": "text"
   },
   {
+    "key": "console.startFields.title",
+    "text": "Start fields",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.intro",
+    "text": "The start asks for these details. Later steps pick them among the values of the trigger.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.none",
+    "text": "No start fields yet: the workflow starts without details.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.add",
+    "text": "Add a field",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.fieldNamed",
+    "text": "Field {n}: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.unnamed",
+    "text": "without a label",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.label",
+    "text": "Label",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.key",
+    "text": "Name in the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyHelp",
+    "text": "Lower-case letters, digits and _. Later steps find the value under this name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyRenamed",
+    "text": "Steps that read the value as “{old}” no longer find it afterwards.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind",
+    "text": "Kind",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.text",
+    "text": "Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.long",
+    "text": "Text with several lines",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.number",
+    "text": "Number",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.integer",
+    "text": "Whole number",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.date",
+    "text": "Date",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.boolean",
+    "text": "Yes/no",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.choice",
+    "text": "Choice",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.required",
+    "text": "Required",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.options",
+    "text": "Choices",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsHelp",
+    "text": "One choice per line.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.help",
+    "text": "Help text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.example",
+    "text": "Example value",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleHelp",
+    "text": "The test run suggests it, the value picker shows it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleNone",
+    "text": "No example",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.yes",
+    "text": "Yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.no",
+    "text": "No",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.up",
+    "text": "Move up",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.down",
+    "text": "Move down",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.remove",
+    "text": "Remove",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kept",
+    "text": "The field “{key}” cannot be edited here and stays as it is. Change it in the source view.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.labelMissing",
+    "text": "Enter a label.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyInvalid",
+    "text": "The name starts with a lower-case letter and holds only lower-case letters, digits and _.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyTaken",
+    "text": "Another field already has this name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsMissing",
+    "text": "Give at least one choice.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleInvalid",
+    "text": "The example does not fit the kind of the field.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.invalid",
+    "text": "Please check the marked start fields.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

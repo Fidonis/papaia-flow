@@ -6420,6 +6420,191 @@
     "kind": "text"
   },
   {
+    "key": "console.startFields.title",
+    "text": "Startfelder",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.intro",
+    "text": "Diese Angaben fragt der Start ab. Spätere Schritte wählen sie unter den Werten des Auslösers.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.none",
+    "text": "Noch keine Startfelder: Der Ablauf startet ohne Angaben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.add",
+    "text": "Feld hinzufügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.fieldNamed",
+    "text": "Feld {n}: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.unnamed",
+    "text": "ohne Bezeichnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.label",
+    "text": "Bezeichnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.key",
+    "text": "Name in den Daten",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyHelp",
+    "text": "Kleinbuchstaben, Ziffern und _. Unter diesem Namen finden spätere Schritte den Wert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyRenamed",
+    "text": "Schritte, die den Wert unter „{old}“ lesen, finden ihn danach nicht mehr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind",
+    "text": "Art",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.text",
+    "text": "Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.long",
+    "text": "Mehrzeiliger Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.number",
+    "text": "Zahl",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.integer",
+    "text": "Ganze Zahl",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.date",
+    "text": "Datum",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.boolean",
+    "text": "Ja/Nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.choice",
+    "text": "Auswahl",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.required",
+    "text": "Pflichtangabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.options",
+    "text": "Auswahlmöglichkeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsHelp",
+    "text": "Eine Möglichkeit pro Zeile.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.help",
+    "text": "Hilfetext",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.example",
+    "text": "Beispielwert",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleHelp",
+    "text": "Der Probelauf schlägt ihn vor, die Werteauswahl zeigt ihn.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleNone",
+    "text": "Kein Beispiel",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.yes",
+    "text": "Ja",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.no",
+    "text": "Nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.up",
+    "text": "Nach oben",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.down",
+    "text": "Nach unten",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.remove",
+    "text": "Entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kept",
+    "text": "Das Feld „{key}“ lässt sich hier nicht bearbeiten und bleibt, wie es ist. Ändern Sie es in der Quelltextansicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.labelMissing",
+    "text": "Geben Sie eine Bezeichnung ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyInvalid",
+    "text": "Der Name beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und _.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyTaken",
+    "text": "Diesen Namen hat schon ein anderes Feld.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsMissing",
+    "text": "Geben Sie mindestens eine Möglichkeit an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleInvalid",
+    "text": "Das Beispiel passt nicht zur Art des Felds.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.invalid",
+    "text": "Bitte prüfen Sie die markierten Startfelder.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
