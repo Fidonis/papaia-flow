@@ -122,6 +122,9 @@ def _manifest(
     provider = str(manifest["metadata"]["name"])
     spec = manifest.get("spec", {})
     declared = link.actions(declaration)
+    # The provider acts through a connection (its account or server): the
+    # editor says so when the folder offers none (``connects``).
+    connects = "connection" in spec
     out: list[dict[str, Any]] = []
 
     def own(name: str) -> dict[str, Any]:
@@ -143,6 +146,7 @@ def _manifest(
                 # Event data is foreign content, whoever sends it.
                 "trust": "untrusted",
                 "data_class_hint": trigger.get("data_class_hint"),
+                "connects": connects,
                 "config_schema": trigger.get("config_schema", {}),
                 "output_schema": schemas[0] if len(schemas) == 1 else {"anyOf": schemas},
             }
@@ -165,6 +169,7 @@ def _manifest(
                 "data_class_max": declaration_of.get("data_class_max"),
                 # What a link says the action is for (ADR 0194).
                 "tags": sorted(declaration_of.get("tags") or []),
+                "connects": connects,
                 "input_schema": action.get("input_schema", {}),
                 "output_schema": action.get("output_schema", {}),
             }

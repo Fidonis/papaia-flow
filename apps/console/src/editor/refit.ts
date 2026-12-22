@@ -244,6 +244,12 @@ export function useRefit<T extends HTMLElement>(
   const refit = useCallback(() => {
     const element = box.current;
     if (focused.current !== null) {
+      // The focus view after a change of the steps: the open step and its
+      // neighbours again, once the new cards are measured.
+      const view = element === null || instance.current === null ? null : focusView(instance.current, element, focused.current);
+      if (view !== null && instance.current !== null) {
+        void instance.current.setViewport(view);
+      }
       return;
     }
     if (element !== null && instance.current !== null && refitWide(instance.current, element, fit.current, own.current)) {

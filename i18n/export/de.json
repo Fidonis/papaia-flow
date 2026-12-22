@@ -7000,6 +7000,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.noMatchingConnection",
+    "text": "Keine passende Verbindung in diesem Ordner. Bitten Sie die Verwaltung, eine Verbindung für diesen Baustein mit Ihnen zu teilen.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

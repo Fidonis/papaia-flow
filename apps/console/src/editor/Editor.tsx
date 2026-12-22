@@ -1775,7 +1775,8 @@ function Configure(props: {
   const connects = PROVIDER_TYPE_PATTERN.test(typeName) && !timed;
   const provider = typeName.split("/", 1)[0] ?? "";
   const options = props.connections.flatMap((c) => (typeof c === "string" ? [c] : c.provider === "" || c.provider === provider ? [c.name] : []));
-  const choice = !connects || (options.length === 0 && stored === "") ? null : { options, value: stored };
+  // A block that acts through a connection says so when the folder has none of its provider.
+  const choice = !connects || (options.length === 0 && stored === "" && block?.connects !== true) ? null : { options, value: stored };
   const located = findStep(props.definition, id);
   const condition = conditionRule({ type: String(step.type ?? ""), stored: step.when !== undefined, trigger: isTrigger, list: located?.list ?? TRIGGERS });
   const failure = failureRule({ type: String(step.type ?? ""), trigger: isTrigger, effect: block?.effect });

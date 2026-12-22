@@ -225,6 +225,26 @@ def test_every_setting_of_a_block_of_the_templates_has_label_and_help() -> None:
     assert not missing, missing
 
 
+def test_everything_a_block_of_the_templates_passes_on_has_label_and_help() -> None:
+    """What a block hands on is named in words too (FLO-05-A1): every field of
+    the output of an action and of the data of a trigger."""
+    used = _templates_types()
+    missing = []
+    for entry in _entries():
+        if entry["type"] not in used or entry["origin"] not in ("builtin", "provider"):
+            continue
+        schema = entry.get("output_schema") or {}
+        for name, prop in (schema.get("properties") or {}).items():
+            for key in ("x-title", "x-description"):
+                words = prop.get(key) if isinstance(prop, dict) else None
+                if not isinstance(words, dict) or not all(
+                    isinstance(words.get(lang), str) and words[lang].strip()
+                    for lang in ("de", "en")
+                ):
+                    missing.append(f"{entry['type']} {name} {key}")
+    assert not missing, missing
+
+
 def test_rare_settings_of_sending_mail_wait_behind_more() -> None:
     send = next(e for e in _entries() if e["type"] == "mail/send@1")
     props = send["input_schema"]["properties"]

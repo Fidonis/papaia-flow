@@ -1150,7 +1150,12 @@ export function StepForm(props: StepFormProps): ReactElement {
                 <p id={`${id}-x-description-help`}>{text(lang, "inspector.descriptionHelp")}</p>
               </div>
             )}
-            {props.connection !== undefined && props.connection !== null && (
+            {props.connection !== undefined && props.connection !== null && props.connection.options.length === 0 && props.connection.value === "" && (
+              <div className={classes.field}>
+                <p className="flow-focus-hint">{text(lang, "editor.noMatchingConnection")}</p>
+              </div>
+            )}
+            {props.connection !== undefined && props.connection !== null && (props.connection.options.length > 0 || props.connection.value !== "") && (
               <div className={classes.field}>
                 <label htmlFor={`${id}-connection`}>{text(lang, "editor.connection")}</label>
                 <select id={`${id}-connection`} aria-describedby={`${id}-connection-help`} value={connection} onChange={(e) => setConnection(e.target.value)}>
@@ -1257,7 +1262,7 @@ export function StepForm(props: StepFormProps): ReactElement {
         </form>
         <div className="flow-focus-aside">
           {props.preview}
-          {props.outputs !== undefined && <OutputsSection lang={lang} outputs={liveOutputs(props.outputs, props.outputsFrom, values)} steers={props.steers === true} />}
+          {props.outputs !== undefined && <OutputsSection lang={lang} outputs={liveOutputs(props.outputs, props.outputsFrom, values)} steers={props.steers === true} example={props.example?.output} />}
           <ExampleSection
             lang={lang}
             id={id}

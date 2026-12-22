@@ -7000,6 +7000,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.noMatchingConnection",
+    "text": "No matching connection in this folder. Ask the administration to share a connection for this building block with you.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

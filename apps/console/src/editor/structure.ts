@@ -41,6 +41,8 @@ export interface BlockChoice {
   readonly effect?: "read" | "write" | "send";
   /** Whether a step of the block may run again after an interruption. */
   readonly repeatability?: "safe" | "idempotent" | "at_most_once";
+  /** The block acts through a connection of its provider. */
+  readonly connects?: true;
 }
 
 export interface BlockExample {

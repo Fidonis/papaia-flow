@@ -358,6 +358,13 @@ file mirrors the published releases.
   address is never shown, here and for submitters and deciders.
 - Catalogue: the model aliases at a language-model block are listed for
   authors and administrators only.
+- Editor: what a block of the templates passes on has a label and a help
+  ("Anzahl Seiten" instead of `page_count`), and its example in "Das liefert
+  dieser Schritt" reads as words ("Genehmigt", no "{…}"). A block that acts
+  through a connection (catalogue: `connects`) says "Keine passende
+  Verbindung in diesem Ordner" when the folder offers none of its provider.
+  The context column fits the open step and its neighbours again after a
+  change of the steps.
 - Console: a choice in the frame (appearance, language) the platform's
   settings did not store sends the browser back to its page with a sentence,
   never to an error document; a client that asks for JSON still gets the

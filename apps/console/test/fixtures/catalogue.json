@@ -2765,6 +2765,7 @@
    "type": "answer@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -2886,6 +2887,7 @@
    "type": "docs/csv_read@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "description": {
     "de": "Macht aus Zeilen eine CSV-Datei, etwa für eine Tabellenkalkulation.",
@@ -2978,13 +2980,37 @@
    "output_schema": {
     "properties": {
      "content_base64": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Tabelle als Base64-Text, wenn der Zeichensatz kein Text ist.",
+       "en": "The table as Base64 text when the character set is no text."
+      },
+      "x-title": {
+       "de": "Inhalt (Base64)",
+       "en": "Content (Base64)"
+      }
      },
      "row_count": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen die Tabelle hat.",
+       "en": "How many rows the table has."
+      },
+      "x-title": {
+       "de": "Anzahl Zeilen",
+       "en": "Number of rows"
+      }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Tabelle als Text.",
+       "en": "The table as text."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Content"
+      }
      }
     },
     "type": "object"
@@ -2999,6 +3025,7 @@
    "type": "docs/csv_write@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -3063,6 +3090,7 @@
    "type": "docs/xml_read@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -3130,6 +3158,7 @@
    "type": "docs/xlsx_read@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "description": {
     "de": "Liest den Text einer PDF-Datei, Seite für Seite.",
@@ -3234,13 +3263,37 @@
    "output_schema": {
     "properties": {
      "page_count": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Seiten die PDF-Datei hat.",
+       "en": "How many pages the PDF file has."
+      },
+      "x-title": {
+       "de": "Anzahl Seiten",
+       "en": "Number of pages"
+      }
      },
      "pages": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Der Text jeder gelesenen Seite.",
+       "en": "The text of every page read."
+      },
+      "x-title": {
+       "de": "Text je Seite",
+       "en": "Text per page"
+      }
      },
      "truncated": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn nicht alle Seiten gelesen wurden.",
+       "en": "Yes when not all pages were read."
+      },
+      "x-title": {
+       "de": "Gekürzt",
+       "en": "Cut short"
+      }
      }
     },
     "type": "object"
@@ -3322,6 +3375,7 @@
     },
     "type": "object"
    },
+   "connects": true,
    "data_class_hint": "internal",
    "delivery": "pull",
    "description": {
@@ -3349,13 +3403,37 @@
    "output_schema": {
     "properties": {
      "mtime_ns": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wann die Datei zuletzt geändert wurde.",
+       "en": "When the file was last changed."
+      },
+      "x-title": {
+       "de": "Geändert",
+       "en": "Changed"
+      }
      },
      "path": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der neuen Datei im freigegebenen Verzeichnis.",
+       "en": "Path of the new file in the shared directory."
+      },
+      "x-title": {
+       "de": "Pfad",
+       "en": "Path"
+      }
      },
      "size": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
      }
     },
     "required": [
@@ -3374,6 +3452,7 @@
    "type": "files/new_file@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Schreibt einen Text oder Inhalt als Datei ins freigegebene Verzeichnis.",
@@ -3464,13 +3543,37 @@
    "output_schema": {
     "properties": {
      "path": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der geschriebenen Datei.",
+       "en": "Path of the file written."
+      },
+      "x-title": {
+       "de": "Pfad",
+       "en": "Path"
+      }
      },
      "sha256": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "SHA-256 des Inhalts.",
+       "en": "SHA-256 of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
      },
      "size": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
      }
     },
     "type": "object"
@@ -3485,6 +3588,7 @@
    "type": "files/write_file@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Verschiebt eine Datei im freigegebenen Verzeichnis.",
@@ -3554,16 +3658,48 @@
    "output_schema": {
     "properties": {
      "from": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wo die Datei vorher lag.",
+       "en": "Where the file was before."
+      },
+      "x-title": {
+       "de": "Bisheriger Pfad",
+       "en": "Former path"
+      }
      },
      "path": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wo die Datei jetzt liegt.",
+       "en": "Where the file is now."
+      },
+      "x-title": {
+       "de": "Neuer Pfad",
+       "en": "New path"
+      }
      },
      "sha256": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "SHA-256 des Inhalts.",
+       "en": "SHA-256 of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
      },
      "size": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
      }
     },
     "type": "object"
@@ -3578,6 +3714,7 @@
    "type": "files/move_file@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -3655,6 +3792,7 @@
    "type": "files/read_file@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -3734,6 +3872,7 @@
    "type": "http/get@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "send",
    "identity": null,
@@ -3836,6 +3975,7 @@
    "type": "http/request@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "send",
    "identity": null,
@@ -4050,6 +4190,7 @@
     },
     "type": "object"
    },
+   "connects": true,
    "data_class_hint": "personal",
    "delivery": "pull",
    "description": {
@@ -4087,46 +4228,158 @@
    "output_schema": {
     "properties": {
      "attachments": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Name, Art und Größe jedes Anhangs.",
+       "en": "Name, kind and size of every attachment."
+      },
+      "x-title": {
+       "de": "Anhänge",
+       "en": "Attachments"
+      }
      },
      "auto_submitted": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja bei Abwesenheitsnotiz oder Zustellbericht.",
+       "en": "Yes for an out-of-office reply or a delivery report."
+      },
+      "x-title": {
+       "de": "Automatische Mail",
+       "en": "Automatic mail"
+      }
      },
      "cc": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Adressen in Kopie.",
+       "en": "The addresses in copy."
+      },
+      "x-title": {
+       "de": "Kopie an",
+       "en": "Copy to"
+      }
      },
      "date": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wann die Mail gesendet wurde.",
+       "en": "When the mail was sent."
+      },
+      "x-title": {
+       "de": "Datum",
+       "en": "Date"
+      }
      },
      "from": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Adresse des Absenders.",
+       "en": "The address of the sender."
+      },
+      "x-title": {
+       "de": "Absender",
+       "en": "Sender"
+      }
      },
      "from_name": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Name, den der Absender angibt.",
+       "en": "The name the sender gives."
+      },
+      "x-title": {
+       "de": "Name des Absenders",
+       "en": "Name of the sender"
+      }
      },
      "in_reply_to": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Kennung der Mail, auf die diese antwortet.",
+       "en": "The id of the mail this one answers."
+      },
+      "x-title": {
+       "de": "Antwort auf",
+       "en": "In reply to"
+      }
      },
      "message_id": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Message-ID, wie der Absender sie vergeben hat.",
+       "en": "The message id as the sender gave it."
+      },
+      "x-title": {
+       "de": "Kennung der Mail",
+       "en": "Id of the mail"
+      }
      },
      "ref": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Damit ein späterer Schritt die Mail verschiebt oder einen Anhang holt.",
+       "en": "So a later step moves the mail or fetches an attachment."
+      },
+      "x-title": {
+       "de": "Verweis auf die Mail",
+       "en": "Reference to the mail"
+      }
      },
      "subject": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Betreff der Mail.",
+       "en": "The subject of the mail."
+      },
+      "x-title": {
+       "de": "Betreff",
+       "en": "Subject"
+      }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Text der Mail.",
+       "en": "The text of the mail."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
      },
      "text_truncated": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn der Text zu lang war und gekürzt wurde.",
+       "en": "Yes when the text was too long and cut short."
+      },
+      "x-title": {
+       "de": "Text gekürzt",
+       "en": "Text cut short"
+      }
      },
      "thread_id": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Gleich für alle Mails einer Unterhaltung.",
+       "en": "The same for all mails of a conversation."
+      },
+      "x-title": {
+       "de": "Kennung des Verlaufs",
+       "en": "Id of the thread"
+      }
      },
      "to": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Adressen, an die die Mail ging.",
+       "en": "The addresses the mail went to."
+      },
+      "x-title": {
+       "de": "Empfänger",
+       "en": "Recipients"
+      }
      }
     },
     "required": [
@@ -4146,6 +4399,7 @@
    "type": "mail/received@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Schickt eine Mail, auf Wunsch mit Anhängen.",
@@ -4335,10 +4589,26 @@
    "output_schema": {
     "properties": {
      "accepted": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Empfänger, die der Mailserver angenommen hat.",
+       "en": "The recipients the mail server accepted."
+      },
+      "x-title": {
+       "de": "Angenommen für",
+       "en": "Accepted for"
+      }
      },
      "message_id": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Message-ID der gesendeten Mail.",
+       "en": "The message id of the mail sent."
+      },
+      "x-title": {
+       "de": "Kennung der Mail",
+       "en": "Id of the mail"
+      }
      }
     },
     "type": "object"
@@ -4353,6 +4623,7 @@
    "type": "mail/send@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Verschiebt eine Mail in einen anderen Ordner des Postfachs.",
@@ -4410,10 +4681,26 @@
    "output_schema": {
     "properties": {
      "folder": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Ordner, in dem die Mail jetzt liegt.",
+       "en": "The folder the mail is in now."
+      },
+      "x-title": {
+       "de": "Ordner",
+       "en": "Folder"
+      }
      },
      "moved": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn die Mail verschoben wurde.",
+       "en": "Yes when the mail was moved."
+      },
+      "x-title": {
+       "de": "Verschoben",
+       "en": "Moved"
+      }
      }
     },
     "type": "object"
@@ -4428,6 +4715,7 @@
    "type": "mail/move@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Ruft einen Anhang einer Mail als Datei ab, für spätere Schritte.",
@@ -4513,13 +4801,37 @@
        "size",
        "media_type"
       ],
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Der Anhang als Datei für spätere Schritte.",
+       "en": "The attachment as a file for later steps."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
      },
      "content_type": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Etwa application/pdf.",
+       "en": "Such as application/pdf."
+      },
+      "x-title": {
+       "de": "Art der Datei",
+       "en": "Kind of file"
+      }
      },
      "name": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Name des Anhangs.",
+       "en": "The name of the attachment."
+      },
+      "x-title": {
+       "de": "Dateiname",
+       "en": "File name"
+      }
      }
     },
     "type": "object"
@@ -4631,6 +4943,7 @@
     ],
     "type": "object"
    },
+   "connects": true,
    "data_class_hint": "internal",
    "delivery": "pull",
    "effect": "read",
@@ -4670,6 +4983,7 @@
    "type": "modbus/registers@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -4751,6 +5065,7 @@
    "type": "modbus/read@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "write",
    "identity": null,
@@ -4908,6 +5223,7 @@
     ],
     "type": "object"
    },
+   "connects": true,
    "data_class_hint": "internal",
    "delivery": "stream",
    "effect": "read",
@@ -4939,6 +5255,7 @@
    "type": "mqtt/message@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "send",
    "identity": null,
@@ -5010,6 +5327,7 @@
     "additionalProperties": false,
     "type": "object"
    },
+   "connects": false,
    "data_class_hint": "personal",
    "delivery": "push",
    "effect": "read",
@@ -5075,6 +5393,7 @@
   },
   {
    "addon": "paperless",
+   "connects": false,
    "data_class_max": "personal",
    "effect": "write",
    "identity": "person",
@@ -5127,6 +5446,7 @@
   },
   {
    "addon": "paperless",
+   "connects": false,
    "data_class_max": "personal",
    "effect": "read",
    "identity": "person",
@@ -5166,6 +5486,7 @@
   },
   {
    "addon": "paperless",
+   "connects": false,
    "data_class_max": "personal",
    "effect": "write",
    "identity": "person",
@@ -5219,6 +5540,7 @@
   },
   {
    "addon": "qdrant",
+   "connects": true,
    "data_class_max": "internal",
    "effect": "read",
    "identity": "service",
@@ -5285,6 +5607,7 @@
   },
   {
    "addon": "qdrant",
+   "connects": true,
    "data_class_max": "personal",
    "effect": "write",
    "identity": "service",
@@ -5455,6 +5778,7 @@
     ],
     "type": "object"
    },
+   "connects": false,
    "data_class_hint": "public",
    "delivery": "stream",
    "description": {
@@ -5481,10 +5805,26 @@
    "output_schema": {
     "properties": {
      "local": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Termin in der Zeitzone des Zeitplans.",
+       "en": "The time in the time zone of the schedule."
+      },
+      "x-title": {
+       "de": "Ortszeit",
+       "en": "Local time"
+      }
      },
      "scheduled": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Termin, zu dem der Lauf startet.",
+       "en": "The time the run starts for."
+      },
+      "x-title": {
+       "de": "Geplanter Zeitpunkt",
+       "en": "Scheduled time"
+      }
      }
     },
     "required": [
@@ -5502,6 +5842,7 @@
    "type": "schedule/cron@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Ruft eine Operation eines SOAP-Dienstes auf, etwa eines älteren Fachsystems.",
@@ -5586,9 +5927,26 @@
    "output_schema": {
     "properties": {
      "operation": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die aufgerufene Operation.",
+       "en": "The operation called."
+      },
+      "x-title": {
+       "de": "Operation",
+       "en": "Operation"
+      }
      },
-     "result": {}
+     "result": {
+      "x-description": {
+       "de": "Die Antwort des Dienstes.",
+       "en": "The answer of the service."
+      },
+      "x-title": {
+       "de": "Ergebnis",
+       "en": "Result"
+      }
+     }
     },
     "type": "object"
    },
@@ -5602,6 +5960,7 @@
    "type": "soap/call@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -5663,6 +6022,7 @@
    "type": "soap/lookup@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Liest Zeilen aus einer Datenbank mit einer SQL-Abfrage.",
@@ -5773,16 +6133,48 @@
        ],
        "type": "object"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Zeilen als Dateien, wenn sie als Datei weitergegeben werden.",
+       "en": "The rows as files when they are passed on as files."
+      },
+      "x-title": {
+       "de": "Dateien",
+       "en": "Files"
+      }
      },
      "row_count": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen gelesen wurden.",
+       "en": "How many rows were read."
+      },
+      "x-title": {
+       "de": "Anzahl Zeilen",
+       "en": "Number of rows"
+      }
      },
      "rows": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die gelesenen Zeilen.",
+       "en": "The rows read."
+      },
+      "x-title": {
+       "de": "Zeilen",
+       "en": "Rows"
+      }
      },
      "truncated": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn es mehr Zeilen gab als geliefert.",
+       "en": "Yes when there were more rows than returned."
+      },
+      "x-title": {
+       "de": "Gekürzt",
+       "en": "Cut short"
+      }
      }
     },
     "type": "object"
@@ -5797,6 +6189,7 @@
    "type": "sql/query@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "description": {
     "de": "Ändert Daten in einer Datenbank mit einer SQL-Anweisung.",
@@ -5855,10 +6248,26 @@
    "output_schema": {
     "properties": {
      "row_count": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen die Anweisung geändert hat.",
+       "en": "How many rows the statement changed."
+      },
+      "x-title": {
+       "de": "Anzahl Zeilen",
+       "en": "Number of rows"
+      }
      },
      "rows": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Zeilen, die die Anweisung zurückgibt.",
+       "en": "Rows the statement returns."
+      },
+      "x-title": {
+       "de": "Zeilen",
+       "en": "Rows"
+      }
      }
     },
     "type": "object"
@@ -6169,6 +6578,7 @@
     ],
     "type": "object"
    },
+   "connects": false,
    "data_class_hint": "internal",
    "delivery": "stream",
    "description": {
@@ -6197,7 +6607,16 @@
    "origin": "provider",
    "output_schema": {
     "properties": {
-     "body": {},
+     "body": {
+      "x-description": {
+       "de": "Der Inhalt der Nachricht.",
+       "en": "The body of the message."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Body"
+      }
+     },
      "body_artifact": {
       "required": [
        "ref",
@@ -6205,23 +6624,71 @@
        "sha256",
        "media_type"
       ],
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Ein großer Inhalt als Datei.",
+       "en": "A large body as a file."
+      },
+      "x-title": {
+       "de": "Inhalt als Datei",
+       "en": "Body as a file"
+      }
      },
      "caller": {
       "description": "Verified facts of profile oidc.",
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Was die Prüfung mit Anmeldetoken über den Absender belegt.",
+       "en": "What the check with a sign-in token proves of the sender."
+      },
+      "x-title": {
+       "de": "Geprüfter Absender",
+       "en": "Checked sender"
+      }
      },
      "content_type": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Etwa application/json.",
+       "en": "Such as application/json."
+      },
+      "x-title": {
+       "de": "Art des Inhalts",
+       "en": "Kind of body"
+      }
      },
      "form": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Felder eines gesendeten Formulars.",
+       "en": "The fields of a form sent."
+      },
+      "x-title": {
+       "de": "Formularfelder",
+       "en": "Form fields"
+      }
      },
      "headers": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die mitgenommenen Köpfe der Nachricht.",
+       "en": "The headers of the message kept."
+      },
+      "x-title": {
+       "de": "Köpfe",
+       "en": "Headers"
+      }
      },
      "query": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die mitgenommenen Parameter hinter dem ?.",
+       "en": "The parameters after the ? kept."
+      },
+      "x-title": {
+       "de": "Parameter der Adresse",
+       "en": "Address parameters"
+      }
      }
     },
     "required": [
@@ -6271,6 +6738,7 @@
     ],
     "type": "object"
    },
+   "connects": false,
    "data_class_hint": "internal",
    "delivery": "push",
    "effect": "read",

@@ -26,6 +26,8 @@ export interface CatalogEntry {
   readonly locked: Readonly<Record<Language, string>> | null;
   /** An action of a link that stores knowledge in its system (ADR 0194). */
   readonly knowledge?: boolean;
+  /** The block acts through a connection of its provider (an account, a server). */
+  readonly connects?: boolean;
   /** An example of the block per language; absent when the catalogue has none or it is malformed. */
   readonly example?: Readonly<Record<Language, BlockExample>>;
   readonly effect?: "read" | "write" | "send";
@@ -157,6 +159,7 @@ function entry(raw: unknown): CatalogEntry | null {
     ...(typeof raw.effect === "string" && EFFECTS.has(raw.effect) ? { effect: raw.effect as NonNullable<CatalogEntry["effect"]> } : {}),
     ...(typeof raw.repeatability === "string" && REPEATABILITY.has(raw.repeatability) ? { repeatability: raw.repeatability as NonNullable<CatalogEntry["repeatability"]> } : {}),
     settings: raw.settings === "step" ? "step" : "own",
+    ...(raw.connects === true ? { connects: true } : {}),
     // What the block hands on: the data of a trigger, the output of an action.
     output: isRecord(raw.output_schema) ? raw.output_schema : undefined,
     type: raw.type,
@@ -249,6 +252,7 @@ export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { b
       ...(e.example === undefined ? {} : { example: e.example[lang] }),
       ...(e.effect === undefined ? {} : { effect: e.effect }),
       ...(e.repeatability === undefined ? {} : { repeatability: e.repeatability }),
+      ...(e.connects === true ? { connects: true as const } : {}),
     });
   }
   return { blocks, hidden: [...hidden].map(([reason, count]) => ({ count, reason })) };

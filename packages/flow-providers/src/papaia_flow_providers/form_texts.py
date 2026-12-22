@@ -616,6 +616,350 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
     },
 }
 
+
+# Labels of what the blocks of the shipped templates pass on (FLO-05-A1):
+# the output of an action, the data of a trigger.
+OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
+    "docs": {
+        ("csv_write", "text"): (
+            "Inhalt",
+            "Content",
+            "Die Tabelle als Text.",
+            "The table as text.",
+        ),
+        ("csv_write", "content_base64"): (
+            "Inhalt (Base64)",
+            "Content (Base64)",
+            "Die Tabelle als Base64-Text, wenn der Zeichensatz kein Text ist.",
+            "The table as Base64 text when the character set is no text.",
+        ),
+        ("csv_write", "row_count"): (
+            "Anzahl Zeilen",
+            "Number of rows",
+            "Wie viele Zeilen die Tabelle hat.",
+            "How many rows the table has.",
+        ),
+        ("pdf_text", "pages"): (
+            "Text je Seite",
+            "Text per page",
+            "Der Text jeder gelesenen Seite.",
+            "The text of every page read.",
+        ),
+        ("pdf_text", "page_count"): (
+            "Anzahl Seiten",
+            "Number of pages",
+            "Wie viele Seiten die PDF-Datei hat.",
+            "How many pages the PDF file has.",
+        ),
+        ("pdf_text", "truncated"): (
+            "Gekürzt",
+            "Cut short",
+            "Ja, wenn nicht alle Seiten gelesen wurden.",
+            "Yes when not all pages were read.",
+        ),
+    },
+    "files": {
+        ("new_file", "path"): (
+            "Pfad",
+            "Path",
+            "Pfad der neuen Datei im freigegebenen Verzeichnis.",
+            "Path of the new file in the shared directory.",
+        ),
+        ("new_file", "size"): (
+            "Größe in Byte",
+            "Size in bytes",
+            "Wie groß die Datei ist.",
+            "How large the file is.",
+        ),
+        ("new_file", "mtime_ns"): (
+            "Geändert",
+            "Changed",
+            "Wann die Datei zuletzt geändert wurde.",
+            "When the file was last changed.",
+        ),
+        ("write_file", "path"): (
+            "Pfad",
+            "Path",
+            "Pfad der geschriebenen Datei.",
+            "Path of the file written.",
+        ),
+        ("write_file", "size"): (
+            "Größe in Byte",
+            "Size in bytes",
+            "Wie groß die Datei ist.",
+            "How large the file is.",
+        ),
+        ("write_file", "sha256"): (
+            "Prüfsumme",
+            "Checksum",
+            "SHA-256 des Inhalts.",
+            "SHA-256 of the content.",
+        ),
+        ("move_file", "from"): (
+            "Bisheriger Pfad",
+            "Former path",
+            "Wo die Datei vorher lag.",
+            "Where the file was before.",
+        ),
+        ("move_file", "path"): (
+            "Neuer Pfad",
+            "New path",
+            "Wo die Datei jetzt liegt.",
+            "Where the file is now.",
+        ),
+        ("move_file", "size"): (
+            "Größe in Byte",
+            "Size in bytes",
+            "Wie groß die Datei ist.",
+            "How large the file is.",
+        ),
+        ("move_file", "sha256"): (
+            "Prüfsumme",
+            "Checksum",
+            "SHA-256 des Inhalts.",
+            "SHA-256 of the content.",
+        ),
+    },
+    "mail": {
+        ("received", "ref"): (
+            "Verweis auf die Mail",
+            "Reference to the mail",
+            "Damit ein späterer Schritt die Mail verschiebt oder einen Anhang holt.",
+            "So a later step moves the mail or fetches an attachment.",
+        ),
+        ("received", "message_id"): (
+            "Kennung der Mail",
+            "Id of the mail",
+            "Die Message-ID, wie der Absender sie vergeben hat.",
+            "The message id as the sender gave it.",
+        ),
+        ("received", "thread_id"): (
+            "Kennung des Verlaufs",
+            "Id of the thread",
+            "Gleich für alle Mails einer Unterhaltung.",
+            "The same for all mails of a conversation.",
+        ),
+        ("received", "in_reply_to"): (
+            "Antwort auf",
+            "In reply to",
+            "Die Kennung der Mail, auf die diese antwortet.",
+            "The id of the mail this one answers.",
+        ),
+        ("received", "from"): (
+            "Absender",
+            "Sender",
+            "Die Adresse des Absenders.",
+            "The address of the sender.",
+        ),
+        ("received", "from_name"): (
+            "Name des Absenders",
+            "Name of the sender",
+            "Der Name, den der Absender angibt.",
+            "The name the sender gives.",
+        ),
+        ("received", "to"): (
+            "Empfänger",
+            "Recipients",
+            "Die Adressen, an die die Mail ging.",
+            "The addresses the mail went to.",
+        ),
+        ("received", "cc"): (
+            "Kopie an",
+            "Copy to",
+            "Die Adressen in Kopie.",
+            "The addresses in copy.",
+        ),
+        ("received", "subject"): (
+            "Betreff",
+            "Subject",
+            "Der Betreff der Mail.",
+            "The subject of the mail.",
+        ),
+        ("received", "date"): (
+            "Datum",
+            "Date",
+            "Wann die Mail gesendet wurde.",
+            "When the mail was sent.",
+        ),
+        ("received", "text"): (
+            "Text",
+            "Text",
+            "Der Text der Mail.",
+            "The text of the mail.",
+        ),
+        ("received", "text_truncated"): (
+            "Text gekürzt",
+            "Text cut short",
+            "Ja, wenn der Text zu lang war und gekürzt wurde.",
+            "Yes when the text was too long and cut short.",
+        ),
+        ("received", "attachments"): (
+            "Anhänge",
+            "Attachments",
+            "Name, Art und Größe jedes Anhangs.",
+            "Name, kind and size of every attachment.",
+        ),
+        ("received", "auto_submitted"): (
+            "Automatische Mail",
+            "Automatic mail",
+            "Ja bei Abwesenheitsnotiz oder Zustellbericht.",
+            "Yes for an out-of-office reply or a delivery report.",
+        ),
+        ("send", "message_id"): (
+            "Kennung der Mail",
+            "Id of the mail",
+            "Die Message-ID der gesendeten Mail.",
+            "The message id of the mail sent.",
+        ),
+        ("send", "accepted"): (
+            "Angenommen für",
+            "Accepted for",
+            "Die Empfänger, die der Mailserver angenommen hat.",
+            "The recipients the mail server accepted.",
+        ),
+        ("move", "folder"): (
+            "Ordner",
+            "Folder",
+            "Der Ordner, in dem die Mail jetzt liegt.",
+            "The folder the mail is in now.",
+        ),
+        ("move", "moved"): (
+            "Verschoben",
+            "Moved",
+            "Ja, wenn die Mail verschoben wurde.",
+            "Yes when the mail was moved.",
+        ),
+        ("attachment", "artifact"): (
+            "Datei",
+            "File",
+            "Der Anhang als Datei für spätere Schritte.",
+            "The attachment as a file for later steps.",
+        ),
+        ("attachment", "name"): (
+            "Dateiname",
+            "File name",
+            "Der Name des Anhangs.",
+            "The name of the attachment.",
+        ),
+        ("attachment", "content_type"): (
+            "Art der Datei",
+            "Kind of file",
+            "Etwa application/pdf.",
+            "Such as application/pdf.",
+        ),
+    },
+    "schedule": {
+        ("cron", "scheduled"): (
+            "Geplanter Zeitpunkt",
+            "Scheduled time",
+            "Der Termin, zu dem der Lauf startet.",
+            "The time the run starts for.",
+        ),
+        ("cron", "local"): (
+            "Ortszeit",
+            "Local time",
+            "Der Termin in der Zeitzone des Zeitplans.",
+            "The time in the time zone of the schedule.",
+        ),
+    },
+    "soap": {
+        ("call", "operation"): (
+            "Operation",
+            "Operation",
+            "Die aufgerufene Operation.",
+            "The operation called.",
+        ),
+        ("call", "result"): (
+            "Ergebnis",
+            "Result",
+            "Die Antwort des Dienstes.",
+            "The answer of the service.",
+        ),
+    },
+    "sql": {
+        ("query", "rows"): (
+            "Zeilen",
+            "Rows",
+            "Die gelesenen Zeilen.",
+            "The rows read.",
+        ),
+        ("query", "row_count"): (
+            "Anzahl Zeilen",
+            "Number of rows",
+            "Wie viele Zeilen gelesen wurden.",
+            "How many rows were read.",
+        ),
+        ("query", "truncated"): (
+            "Gekürzt",
+            "Cut short",
+            "Ja, wenn es mehr Zeilen gab als geliefert.",
+            "Yes when there were more rows than returned.",
+        ),
+        ("query", "pages"): (
+            "Dateien",
+            "Files",
+            "Die Zeilen als Dateien, wenn sie als Datei weitergegeben werden.",
+            "The rows as files when they are passed on as files.",
+        ),
+        ("execute", "rows"): (
+            "Zeilen",
+            "Rows",
+            "Zeilen, die die Anweisung zurückgibt.",
+            "Rows the statement returns.",
+        ),
+        ("execute", "row_count"): (
+            "Anzahl Zeilen",
+            "Number of rows",
+            "Wie viele Zeilen die Anweisung geändert hat.",
+            "How many rows the statement changed.",
+        ),
+    },
+    "webhook": {
+        ("receive", "body"): (
+            "Inhalt",
+            "Body",
+            "Der Inhalt der Nachricht.",
+            "The body of the message.",
+        ),
+        ("receive", "body_artifact"): (
+            "Inhalt als Datei",
+            "Body as a file",
+            "Ein großer Inhalt als Datei.",
+            "A large body as a file.",
+        ),
+        ("receive", "content_type"): (
+            "Art des Inhalts",
+            "Kind of body",
+            "Etwa application/json.",
+            "Such as application/json.",
+        ),
+        ("receive", "headers"): (
+            "Köpfe",
+            "Headers",
+            "Die mitgenommenen Köpfe der Nachricht.",
+            "The headers of the message kept.",
+        ),
+        ("receive", "query"): (
+            "Parameter der Adresse",
+            "Address parameters",
+            "Die mitgenommenen Parameter hinter dem ?.",
+            "The parameters after the ? kept.",
+        ),
+        ("receive", "form"): (
+            "Formularfelder",
+            "Form fields",
+            "Die Felder eines gesendeten Formulars.",
+            "The fields of a form sent.",
+        ),
+        ("receive", "caller"): (
+            "Geprüfter Absender",
+            "Checked sender",
+            "Was die Prüfung mit Anmeldetoken über den Absender belegt.",
+            "What the check with a sign-in token proves of the sender.",
+        ),
+    },
+}
+
 # Optional settings rarely set: behind "n weitere Angaben" in the editor
 # (``x-level: more``) although the block has no default for them.
 RARE: dict[str, frozenset[tuple[str, str]]] = {
@@ -672,7 +1016,32 @@ def with_texts(manifest: dict[str, Any]) -> dict[str, Any]:
         prop["x-description"] = {"de": help_de, "en": help_en}
         if (block, setting) in RARE.get(provider, frozenset()):
             prop["x-level"] = "more"
+    _with_output_texts(spec, OUTPUT_TEXTS.get(provider, {}))
     return out
+
+
+def _with_output_texts(spec: dict[str, Any], texts: dict[tuple[str, str], Texts]) -> None:
+    """Label and help at what a block passes on: the output of an action,
+    the data of each event of a trigger. A field a stand-in does not have
+    is passed over."""
+    schemas: list[tuple[str, dict[str, Any]]] = [
+        (str(a["name"]), a) for a in spec.get("actions", []) if "output_schema" in a
+    ]
+    for trigger in spec.get("triggers", []):
+        events = trigger.get("events", [])
+        schemas += [(str(trigger["name"]), e) for e in events if "data_schema" in e]
+    for block, holder in schemas:
+        key = "output_schema" if "output_schema" in holder else "data_schema"
+        if not any(name == block for name, _ in texts) or "properties" not in holder[key]:
+            continue
+        schema = holder[key] = dict(holder[key])
+        props = schema["properties"] = dict(schema["properties"])
+        for (name, setting), (label_de, label_en, help_de, help_en) in texts.items():
+            if name != block or setting not in props:
+                continue
+            prop = props[setting] = dict(props[setting])
+            prop["x-title"] = {"de": label_de, "en": label_en}
+            prop["x-description"] = {"de": help_de, "en": help_en}
 
 
 # -- what a block does, with an example ------------------------------------------------

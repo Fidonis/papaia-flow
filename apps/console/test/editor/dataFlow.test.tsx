@@ -324,6 +324,22 @@ describe("settings rarely set and the models of the installation", () => {
     for (const key of ["cc", "bcc", "reply_to", "in_reply_to", "html", "attachments"]) {
       expect(within(box).queryByText(key, { exact: true })).toBeNull();
     }
+    // Sending a mail needs a connection of the mail provider; the folder has none.
+    expect(within(box).getByText(/^Keine passende Verbindung in diesem Ordner/)).toBeTruthy();
+  });
+
+  it("names what reading a PDF passes on in words, and asks for no connection", async () => {
+    const user = userEvent.setup();
+    render(<Editor lang="de" initial={READING} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für PDF-Text lesen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const box = form("PDF-Text lesen");
+    const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
+    expect(within(outputs).getByText(/^Anzahl Seiten/)).toBeTruthy();
+    for (const key of ["pages", "page_count", "truncated"]) {
+      expect(within(box).queryByText(new RegExp(`^${key}\\b`))).toBeNull();
+    }
+    expect(within(box).queryByText(/Keine passende Verbindung/)).toBeNull();
   });
 
   it("offers the models of the installation at „Modell“ and keeps free text", async () => {
