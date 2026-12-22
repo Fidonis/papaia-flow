@@ -50,14 +50,20 @@ describe("what \"Wenn etwas schiefgeht\" offers", () => {
     expect(failureRule({ type: "http/get@1", trigger: false, effect: "read" })).toEqual({ section: true, onError: true, timeout: true, retry: true, key: true, safe: false, reads: true });
   });
 
-  it("offers one attempt only for a wait, an approval and a batch", () => {
-    for (const type of ["approval@1", "wait@1", "wait_signal@1", "batch@1"]) {
+  it("offers one attempt only for a wait, an approval, a batch and a subflow", () => {
+    for (const type of ["approval@1", "wait_signal@1", "batch@1", "subflow@1"]) {
       expect(failureRule({ type, trigger: false })).toMatchObject({ section: true, timeout: true, retry: false, key: false });
     }
   });
 
+  it("offers no time limit where the planner does not use it: a wait and a review", () => {
+    for (const type of ["wait@1", "validate@1"]) {
+      expect(failureRule({ type, trigger: false })).toMatchObject({ timeout: false, retry: false, key: false });
+    }
+  });
+
   it("offers \"Bei Fehler\" only where the run honours it", () => {
-    expect(failureRule({ type: "subflow@1", trigger: false })).toMatchObject({ onError: false, timeout: true });
+    expect(failureRule({ type: "subflow@1", trigger: false })).toMatchObject({ onError: false, timeout: true, retry: false, key: false });
     expect(failureRule({ type: "set@1", trigger: false }).onError).toBe(false);
     expect(failureRule({ type: "mail/send@1", trigger: false }).onError).toBe(true);
   });

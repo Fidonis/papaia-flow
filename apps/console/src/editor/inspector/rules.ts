@@ -64,10 +64,20 @@ export const PLANNER_SAFE: ReadonlySet<string> = new Set(["llm", "llm.tools", "a
  * Containers and value steps are worked out by the planner itself; an end
  * stops the run.
  */
-const NOT_PLANNED = new Set(["switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "end"]);
+export const NOT_PLANNED: ReadonlySet<string> = new Set(["switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "end"]);
 
-/** Kinds the planner plans with one attempt of their own, whatever is stored: waits, a batch, a review. */
-const ONE_ATTEMPT = new Set(["approval", "wait", "wait_signal", "batch", "validate"]);
+/**
+ * Kinds the planner runs with one attempt, whatever is stored: waits, a
+ * review, a batch, and a subflow, whose start the planner marks as
+ * at_most_once, so a key does not let it repeat.
+ */
+export const ONE_ATTEMPT: ReadonlySet<string> = new Set(["approval", "wait", "wait_signal", "batch", "validate", "subflow"]);
+
+/**
+ * Kinds whose own time limit the planner does not use: a wait runs for its
+ * duration or until its time, a review until its own due time.
+ */
+const NO_TIMEOUT = new Set(["wait", "validate"]);
 
 /** What "Wenn etwas schiefgeht" offers for a step, as the planner treats it. */
 export interface FailureRule {
@@ -109,7 +119,7 @@ export function failureRule(input: { readonly type: string; readonly trigger: bo
   const safe = PLANNER_SAFE.has(name);
   const attempts = !ONE_ATTEMPT.has(name);
   const key = attempts && !safe;
-  return { section: true, onError, timeout: true, retry: attempts, key, safe, ...(key && input.effect === "read" ? { reads: true as const } : {}) };
+  return { section: true, onError, timeout: !NO_TIMEOUT.has(name), retry: attempts, key, safe, ...(key && input.effect === "read" ? { reads: true as const } : {}) };
 }
 
 /** Blocks that steer the run and pass on no values of their own. */
