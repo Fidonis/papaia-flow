@@ -2,8 +2,8 @@
 // from its schema (the built-in blocks, the shipped providers and the add-on
 // links K1 and K2, as flow-api serves them: fixtures/catalogue.json, kept
 // current by `make check-catalogue-fixture`); required fields stand in the
-// standard view with label and help in both languages, the others behind
-// "Erweitert"; the value picker inserts a valid reference with its example;
+// standard view with label and help in both languages, the others under
+// "Weitere Einstellungen", open; the value picker inserts a valid reference with its example;
 // the schedule form writes the rule the provider runs in local time.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -59,21 +59,24 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
       <StepForm lang="de" step={entry.title.de} title="" fields={fields} values={{}} problems={[]} focus={null} schedule={schedule} onApply={onApply} onCancel={vi.fn()} />,
     );
     const form = screen.getByRole("form", { name: `Einstellungen für ${entry.title.de}` });
-    const advanced = form.querySelector("details");
+    const more = form.querySelector("details");
     for (const field of fields.filter((f) => !(schedule && (f.name === "cron" || f.name === "timezone")))) {
       const control = form.querySelector(`[id$="-f-${field.name}"]`);
       expect(control, `${entry.type} ${field.name}`).not.toBeNull();
-      // Required fields in the standard view, the others behind "Erweitert".
-      expect(advanced?.contains(control) ?? false, `${entry.type} ${field.name}`).toBe(!field.required);
+      // Required and main fields first, the others under "Weitere Einstellungen".
+      expect(more?.contains(control) ?? false, `${entry.type} ${field.name}`).toBe(!field.required && field.level !== "main");
       if (field.kind === "reference") {
         expect((control as HTMLInputElement).readOnly).toBe(true);
-        expect(within(form).getByRole("button", { name: `Wert für „${field.label}“ wählen …` })).toBeTruthy();
+        const name = field.accepts === "file" ? "Datei aus einem früheren Schritt wählen …" : `Wert für „${field.label}“ wählen …`;
+        expect(within(form).getAllByRole("button", { name }).length).toBeGreaterThan(0);
       }
     }
-    if (advanced !== null) {
-      expect(within(advanced).getByText("Erweitert")).toBeTruthy();
-      expect(advanced.open).toBe(false);
+    if (more !== null) {
+      // Visible from the start: no switch hides what a block needs.
+      expect(within(more).getByText("Weitere Einstellungen")).toBeTruthy();
+      expect(more.open).toBe(true);
     }
+    expect(within(form).queryByText(/Experteneinstellungen/)).toBeNull();
   });
 
   it("writes the settings of a built-in block on the step and never its id or type", () => {
@@ -315,15 +318,15 @@ describe("value picker (FLO-05-A5)", () => {
     expect(onApply).toHaveBeenCalledWith("", { items: "${trigger.data.rows}", max_parallel: "" }, "");
   });
 
-  it("says so when the trigger brings no values", async () => {
+  it("says so when there are no values before the step", async () => {
     const user = userEvent.setup();
     render(
       <StepForm lang="de" step="Melden" title="" fields={fieldsOf(block("notify@1").schema, "de")} values={{}} problems={[]} focus={null} onApply={vi.fn()} onCancel={vi.fn()} />,
     );
     await user.click(screen.getByRole("button", { name: "Wert in „Nachricht“ einfügen …" }));
-    expect(screen.getByText("Der Auslöser bringt keine Werte mit.")).toBeTruthy();
+    expect(screen.getByText("Vor diesem Schritt gibt es noch keine Werte.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Schließen" }));
-    expect(screen.queryByText("Der Auslöser bringt keine Werte mit.")).toBeNull();
+    expect(screen.queryByText("Vor diesem Schritt gibt es noch keine Werte.")).toBeNull();
   });
 });
 

@@ -31,6 +31,7 @@ describe("form from the block schema", () => {
       ["priority", "choice", "Wichtigkeit", false],
       ["copies", "integer", "Kopien", false],
       ["urgent", "boolean", "Dringend", false],
+      ["headers", "json", "Kopfzeilen", false],
     ]);
     expect(fields[0]?.help).toBe("Adresse, an die die Nachricht geht.");
     expect(fields[2]?.options).toEqual([
@@ -42,8 +43,8 @@ describe("form from the block schema", () => {
     expect(fieldsOf(mail.schema, "en")[1]?.label).toBe("Subject");
   });
 
-  it("asks for no expression in the standard view", () => {
-    expect(fieldsOf(mail.schema, "de").map((f) => f.name)).not.toContain("headers");
+  it("shows a nested value as JSON under the further settings, never as an expression", () => {
+    expect(fieldsOf(mail.schema, "de").find((f) => f.name === "headers")).toMatchObject({ kind: "json", label: "Kopfzeilen", level: "more" });
   });
 
   it("names every required field without label or help in both languages", () => {

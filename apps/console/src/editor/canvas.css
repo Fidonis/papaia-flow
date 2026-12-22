@@ -1330,6 +1330,60 @@
   margin-block: var(--pk-space-2);
 }
 
+/* The heading of a group of the value picker: the trigger, a step, a loop. */
+.flow-editor-picker-head {
+  margin: var(--pk-space-2) 0 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+}
+
+.flow-editor-picker-optional,
+.flow-editor-origin {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
+.flow-editor-origin {
+  overflow-wrap: anywhere;
+}
+
+/* What a step passes on, read only, with the later steps that read it. */
+.flow-editor-outputs {
+  margin-block: var(--pk-space-3);
+  padding-block-start: var(--pk-space-2);
+  border-block-start: 1px solid var(--pk-color-border);
+}
+
+.flow-editor-outputs h3 {
+  margin: 0 0 var(--pk-space-1);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-editor-outputs ul {
+  list-style: none;
+  margin: var(--pk-space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+
+.flow-editor-output {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  padding: var(--pk-space-1) var(--pk-space-2);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.flow-editor-output-use {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+}
+
 @media (max-width: 599px) {
   .flow-trial-head {
     grid-template-columns: minmax(0, 1fr);

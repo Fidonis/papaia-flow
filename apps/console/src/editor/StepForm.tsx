@@ -1,16 +1,19 @@
 // The settings of one step as a form (pattern 2) generated from the block's
 // schema, with the check's messages at their fields; and the problem list
-// below the canvas (pattern 8, parts 1 and 2). Required fields stand in the
-// standard view, the others behind "Erweitert". Values of the trigger come in
-// with the value picker and show their example in a preview (FLO-05-A5); a
-// timed trigger has the schedule form (FLO-05-A6). Findings of the editor's
-// own check have no correlation id: no request was made.
+// below the canvas (pattern 8, parts 1 and 2). Required fields, fields marked
+// main and fields with a value stand first, the others under "Weitere
+// Einstellungen", open from the start. Values of the trigger and of earlier
+// steps come in with the value picker, show where they come from and their
+// example in a preview (FLO-05-A5); the outputs of the step are listed with
+// the later steps that read them. A timed trigger has the schedule form
+// (FLO-05-A6). Findings of the editor's own check have no correlation id: no
+// request was made.
 
 import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { text } from "../i18n";
 import { validationMessage } from "../i18n/validation";
-import { preview, takesValues, type Field, type Problem, type Source, type Value } from "./form";
+import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
@@ -26,6 +29,9 @@ const PREVIEW_PAUSE_MS = 400;
 const TITLE_MAX = 200;
 const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
 const PAIR_NAME = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
+// Names of free named values such as header names (`X-Api-Key`, `content.type`).
+const LOOSE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+const NUMBER = /^-?\d+(\.\d+)?$/;
 const DURATION = /^([1-9][0-9]{0,5})(m|h|d|bd)$/;
 const UNITS = ["m", "h", "d", "bd"] as const;
 // A value taken whole from the trigger or a step with the value picker.
@@ -42,8 +48,10 @@ export interface StepFormProps {
   readonly problems: readonly Problem[];
   /** Field that gets the focus when the form opens; null for the name. */
   readonly focus: string | null;
-  /** Values of the trigger the value picker offers. */
+  /** Values of the trigger and of earlier steps the value picker offers. */
   readonly sources?: readonly Source[];
+  /** What the step passes on to later steps; absent when the form does not list it. */
+  readonly outputs?: readonly Output[] | undefined;
   /** The block is the schedule trigger: its rule is set with the schedule form. */
   readonly schedule?: boolean;
   /** The connection of the step and those the person may choose; null when the step names none. */
@@ -112,6 +120,23 @@ function studioApp(stored: unknown): string | null {
   return stored.app_ref;
 }
 
+/** A list the form shows as text: strings without commas, numbers or yes/no values. */
+function listText(stored: unknown): string | null {
+  if (typeof stored === "string" && WHOLE.test(stored)) {
+    return stored;
+  }
+  if (!Array.isArray(stored)) {
+    return null;
+  }
+  const plain = stored.every((v) => (typeof v === "string" && !v.includes(",")) || typeof v === "number" || typeof v === "boolean");
+  return plain ? stored.map(String).join(", ") : null;
+}
+
+/** Whether a typed value is meant as structured data. */
+function structured(raw: string): boolean {
+  return /^[[{]/.test(raw.trim());
+}
+
 function pairsText(stored: unknown): string | null {
   if (!isRecord(stored)) {
     return null;
@@ -138,12 +163,15 @@ function shown(field: Field, stored: unknown): boolean {
     case "integer":
       return typeof stored === "number" || (typeof stored === "string" && WHOLE.test(stored));
     case "choice":
+      return typeof stored === "string" || (field.numeric === true && typeof stored === "number");
     case "reference":
       return typeof stored === "string";
     case "text":
       return typeof stored === "string" || typeof stored === "number";
     case "list":
-      return Array.isArray(stored) && stored.every((v) => typeof v === "string" && !v.includes(","));
+      return listText(stored) !== null;
+    case "value":
+      return true;
     case "principals":
       return principal(stored) !== null;
     case "pairs":
@@ -182,7 +210,10 @@ function initial(fields: readonly Field[], values: Readonly<Record<string, unkno
         out[key] = value === true;
         break;
       case "list":
-        out[key] = Array.isArray(value) ? value.join(", ") : "";
+        out[key] = listText(value) ?? "";
+        break;
+      case "value":
+        out[key] = value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value, null, 2);
         break;
       case "principals": {
         const found = principal(value);
@@ -197,7 +228,8 @@ function initial(fields: readonly Field[], values: Readonly<Record<string, unkno
         out[key] = studioApp(value) ?? "";
         break;
       case "json":
-        out[key] = value === undefined ? "" : JSON.stringify(value, null, 2);
+        // A value picked whole stays the reference, not a quoted text.
+        out[key] = value === undefined ? "" : typeof value === "string" && WHOLE.test(value) ? value : JSON.stringify(value, null, 2);
         break;
       case "duration": {
         const [, amount = "", unit = "h"] = typeof value === "string" ? (DURATION.exec(value) ?? []) : [];
@@ -212,7 +244,7 @@ function initial(fields: readonly Field[], values: Readonly<Record<string, unkno
   return out;
 }
 
-function parsePairs(raw: string): Record<string, string> | null {
+function parsePairs(raw: string, loose = false): Record<string, string> | null {
   const out: Record<string, string> = {};
   for (const line of raw.split("\n")) {
     if (line.trim() === "") {
@@ -220,7 +252,7 @@ function parsePairs(raw: string): Record<string, string> | null {
     }
     const at = line.indexOf("=");
     const name = at < 0 ? "" : line.slice(0, at).trim();
-    if (!PAIR_NAME.test(name) || name in out) {
+    if (!(loose ? LOOSE_NAME : PAIR_NAME).test(name) || name in out) {
       return null;
     }
     out[name] = line.slice(at + 1).trim();
@@ -251,14 +283,28 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
     case "principals":
       return SUBJECT.test(raw.trim()) ? null : text(lang, "editor.principalInvalid");
     case "pairs":
-      return parsePairs(raw) === null ? text(lang, "editor.pairsInvalid") : null;
+      return parsePairs(raw, field.looseNames === true) === null ? text(lang, "editor.pairsInvalid") : null;
     case "duration":
       return DURATION.test(`${raw.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`) ? null : text(lang, "editor.durationInvalid");
     case "json":
-      return parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
+      return WHOLE.test(raw.trim()) || parseJson(raw) !== undefined ? null : text(lang, "editor.jsonInvalid");
+    case "value":
+      return structured(raw) && parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
+    case "list":
+      if (WHOLE.test(raw.trim()) || field.items !== "number") {
+        return null;
+      }
+      return listItems(raw).every((v) => NUMBER.test(v) || WHOLE.test(v)) ? null : text(lang, "editor.numberInvalid");
     default:
       return null;
   }
+}
+
+function listItems(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((v) => v.trim())
+    .filter((v) => v !== "");
 }
 
 /** A value written as JSON; undefined when it is not JSON. */
@@ -283,21 +329,29 @@ function valueOf(field: Field, draft: Draft, stored: unknown): Value {
     case "number":
     case "integer":
       return typed.trim() === "" ? "" : WHOLE.test(typed) ? typed : Number(typed);
+    case "choice":
+      return field.numeric === true && typed !== "" ? Number(typed) : typed;
     case "list":
-      return typed
-        .split(",")
-        .map((v) => v.trim())
-        .filter((v) => v !== "");
+      if (WHOLE.test(typed.trim())) {
+        return typed.trim();
+      }
+      // A list of numbers (or of any values) keeps its numbers as numbers.
+      return field.items === "number" || field.items === "any" ? listItems(typed).map((v) => (NUMBER.test(v) ? Number(v) : v)) : listItems(typed);
     case "principals":
       return typed.trim() === "" ? "" : { [String(draft[`${field.name}:kind`] ?? "persons")]: [typed.trim()] };
     case "pairs":
-      return parsePairs(typed) ?? {};
+      return parsePairs(typed, field.looseNames === true) ?? {};
+    case "value":
+      if (typed.trim() === "" || WHOLE.test(typed.trim()) || !structured(typed)) {
+        return typed;
+      }
+      return (parseJson(typed) ?? typed) as Value;
     case "duration":
       return typed.trim() === "" ? "" : `${typed.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`;
     case "studio_app":
       return typed === "" ? "" : { app_ref: typed };
     case "json":
-      return typed.trim() === "" ? "" : ((parseJson(typed) ?? "") as Value);
+      return typed.trim() === "" ? "" : WHOLE.test(typed.trim()) ? typed.trim() : ((parseJson(typed) ?? "") as Value);
     default:
       return typed;
   }
@@ -399,26 +453,47 @@ function Picker(props: {
   readonly lang: Language;
   readonly field: string;
   readonly sources: readonly Source[];
+  /** The field takes a file. */
+  readonly file?: boolean;
   readonly onPick: (source: Source) => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const { lang, sources } = props;
+  const { lang } = props;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector<HTMLButtonElement>("button")?.focus(), []);
+  // A field for a file lists the files first; the other values stay choosable.
+  const sources = props.file === true ? [...props.sources.filter((s) => s.file === true), ...props.sources.filter((s) => s.file !== true)] : props.sources;
+  // One heading per origin (the trigger, a step, a loop), in the order they come about.
+  const groups: { name: string; items: Source[] }[] = [];
+  for (const s of sources) {
+    const name = s.group ?? "";
+    const found = groups.find((g) => g.name === name);
+    if (found === undefined) {
+      groups.push({ name, items: [s] });
+    } else {
+      found.items.push(s);
+    }
+  }
   return (
     <div ref={box} role="group" aria-label={text(lang, "editor.picker.title", { field: props.field })} className="flow-editor-picker">
       {sources.length === 0 ? (
         <p>{text(lang, "editor.picker.none")}</p>
       ) : (
-        <ul>
-          {sources.map((s) => (
-            <li key={s.reference}>
-              <button type="button" className={classes.btn} onClick={() => props.onPick(s)}>
-                {text(lang, "editor.picker.item", { label: s.label, sample: s.sample })}
-              </button>
-            </li>
-          ))}
-        </ul>
+        groups.map((g) => (
+          <div key={g.name} className="flow-editor-picker-group">
+            {g.name !== "" && <p className="flow-editor-picker-head">{g.name}</p>}
+            <ul aria-label={g.name === "" ? undefined : g.name}>
+              {g.items.map((s) => (
+                <li key={s.reference}>
+                  <button type="button" className={classes.btn} onClick={() => props.onPick(s)}>
+                    {text(lang, "editor.picker.item", { label: s.label, sample: s.sample })}
+                    {s.optional === true && <span className="flow-editor-picker-optional"> · {text(lang, "editor.picker.mayBeMissing")}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
       )}
       <button type="button" className={classes.btn} onClick={props.onClose}>
         {text(lang, "editor.close")}
@@ -468,7 +543,6 @@ export function StepForm(props: StepFormProps): ReactElement {
   // number field, a list or object) are shown read-only and left as they are.
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
   const box = useRef<HTMLFormElement>(null);
-  const advancedFocus = props.focus !== null && fields.some((f) => f.name === props.focus && !f.required);
   useEffect(() => {
     const name = props.focus === null ? `${id}-title` : `${id}-f-${props.focus}`;
     box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`)?.focus();
@@ -529,6 +603,18 @@ export function StepForm(props: StepFormProps): ReactElement {
     }
   };
 
+  // Where the values a field takes come from, in plain words.
+  const originsOf = (typed: string): string[] => {
+    const found: string[] = [];
+    for (const match of typed.matchAll(/\$\{[^}]*\}/g)) {
+      const origin = sources.find((s) => s.reference === match[0].replace(/\s+/g, ""))?.origin;
+      if (origin !== undefined && !found.includes(origin)) {
+        found.push(origin);
+      }
+    }
+    return found;
+  };
+
   const pick = (field: Field, source: Source) => {
     const current = values[field.name];
     const before = typeof current === "string" ? current : "";
@@ -544,13 +630,21 @@ export function StepForm(props: StepFormProps): ReactElement {
     const value = values[field.name];
     const typed = typeof value === "string" ? value : "";
     const numeric = field.kind === "number" || field.kind === "integer";
-    const withPicker = !kept(field) && (field.kind === "text" || field.kind === "reference" || numeric);
-    const picked = numeric && WHOLE.test(typed);
+    // Fields a fixed value can be typed into, or a value picked as a whole.
+    const typedOrPicked = numeric || field.kind === "list" || field.kind === "json" || field.kind === "value";
+    const withPicker = !kept(field) && (field.kind === "text" || field.kind === "reference" || typedOrPicked);
+    const picked = typedOrPicked && WHOLE.test(typed.trim());
     const shownPreview = withPicker && takesValues(typed);
+    const origins = withPicker ? originsOf(typed) : [];
+    const oneOf = field.group !== undefined && field.group.preferred === field.name && field.group.members.length > 1;
+    const hint = field.kind === "value" ? "editor.valueHelp" : field.kind === "list" && !picked ? "editor.listHelp" : null;
     const described = [
       kept(field) ? `${fieldId}-kept` : null,
       field.kind === "studio_app" && !kept(field) ? `${fieldId}-lock` : null,
       field.help === "" ? null : `${fieldId}-help`,
+      hint === null ? null : `${fieldId}-hint`,
+      oneOf ? `${fieldId}-oneof` : null,
+      origins.length > 0 ? `${fieldId}-origin` : null,
       shownPreview ? `${fieldId}-preview` : null,
       error === null ? null : `${fieldId}-error`,
     ]
@@ -564,7 +658,7 @@ export function StepForm(props: StepFormProps): ReactElement {
       "aria-required": field.required ? ("true" as const) : undefined,
     };
     const set = (name: string, next: string | boolean) => setValues((old) => ({ ...old, [name]: next }));
-    const source = sources.find((s) => s.reference === typed);
+    const source = sources.find((s) => s.reference === typed.trim().replace(/\s+/g, ""));
     let control: ReactNode;
     if (kept(field)) {
       control = <input {...common} type="text" readOnly value={display(props.values[field.name])} />;
@@ -587,6 +681,8 @@ export function StepForm(props: StepFormProps): ReactElement {
       control = (
         <textarea {...common} className="flow-editor-json" rows={6} maxLength={20000} spellCheck={false} value={typed} onChange={(e) => set(field.name, e.target.value)} />
       );
+    } else if (field.kind === "value") {
+      control = <textarea {...common} rows={3} maxLength={20000} spellCheck={false} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
     } else if (field.kind === "pairs") {
       control = <textarea {...common} rows={4} maxLength={4000} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
     } else if (field.kind === "principals") {
@@ -694,7 +790,7 @@ export function StepForm(props: StepFormProps): ReactElement {
     return (
       <div key={field.name} className={classes.field}>
         <label htmlFor={fieldId}>{field.label}</label>
-        {field.required && <span className="flow-editor-required">{text(lang, "editor.required")}</span>}
+        {(field.required || oneOf) && <span className="flow-editor-required">{text(lang, "editor.required")}</span>}
         {control}
         {withPicker && (
           <button
@@ -704,19 +800,32 @@ export function StepForm(props: StepFormProps): ReactElement {
             aria-expanded={picking === field.name}
             onClick={() => setPicking(picking === field.name ? null : field.name)}
           >
-            {text(lang, field.kind === "text" ? "editor.picker.insert" : "editor.picker.choose", { field: field.label })}
+            {field.kind === "reference" && field.accepts === "file" && typed === ""
+              ? text(lang, "editor.picker.file")
+              : text(lang, field.kind === "text" ? "editor.picker.insert" : "editor.picker.choose", { field: field.label })}
           </button>
         )}
         {picked && (
           <button type="button" className={classes.btn} onClick={() => set(field.name, "")}>
-            {text(lang, "editor.picker.own", { field: field.label })}
+            {text(lang, numeric ? "editor.picker.own" : "editor.picker.typed", { field: field.label })}
           </button>
         )}
         {picking === field.name && (
-          <Picker lang={lang} field={field.label} sources={sources} onPick={(s) => pick(field, s)} onClose={() => setPicking(null)} />
+          <Picker lang={lang} field={field.label} sources={sources} file={field.accepts === "file"} onPick={(s) => pick(field, s)} onClose={() => setPicking(null)} />
         )}
         {kept(field) && <p id={`${fieldId}-kept`}>{text(lang, "editor.keptValue")}</p>}
         {field.help !== "" && <p id={`${fieldId}-help`}>{field.help}</p>}
+        {hint !== null && <p id={`${fieldId}-hint`}>{text(lang, hint)}</p>}
+        {oneOf && (
+          <p id={`${fieldId}-oneof`}>
+            {text(lang, "editor.oneOf", { fields: (field.group?.members ?? []).map((m) => fields.find((f) => f.name === m)?.label ?? m).join(" · ") })}
+          </p>
+        )}
+        {origins.length > 0 && (
+          <p id={`${fieldId}-origin`} className="flow-editor-origin">
+            {text(lang, "editor.origin", { origin: origins.join("; ") })}
+          </p>
+        )}
         {shownPreview &&
           (props.evaluate === undefined ? (
             <p id={`${fieldId}-preview`} className="flow-editor-preview">
@@ -734,8 +843,10 @@ export function StepForm(props: StepFormProps): ReactElement {
     );
   };
 
-  const required = fields.filter((f) => f.required);
-  const optional = fields.filter((f) => !f.required);
+  // A field with a value stays in the first part, wherever the block puts it.
+  const isMain = (f: Field): boolean => f.required || f.level === "main" || !isEmpty(props.values[f.name]);
+  const main = fields.filter(isMain);
+  const more = fields.filter((f) => !isMain(f));
   const label = text(lang, "editor.settingsTitle", { step: props.step });
   return (
     <form ref={box} className="flow-editor-panel" aria-label={label} onSubmit={apply} noValidate>
@@ -768,11 +879,17 @@ export function StepForm(props: StepFormProps): ReactElement {
         />
       )}
       {branch !== undefined && <BranchFields lang={lang} id={id} draft={branch} sources={sources} checked={checked} onChange={setBranch} />}
-      {required.length === 0 && !props.schedule && branch === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
-      {required.map(render)}
-      {expert !== undefined ? (
-        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} open={advancedFocus} onChange={setExpert}>
-          {optional.map(render)}
+      {fields.length === 0 && !props.schedule && branch === undefined && <p>{text(lang, expert === undefined ? "editor.noSettings" : "editor.noStandard")}</p>}
+      {main.map(render)}
+      {more.length > 0 && (
+        <details className="flow-editor-advanced flow-editor-more" open>
+          <summary>{text(lang, "editor.more")}</summary>
+          {more.map(render)}
+        </details>
+      )}
+      {props.outputs !== undefined && props.outputs.length > 0 && <Outputs lang={lang} id={id} outputs={props.outputs} />}
+      {expert !== undefined && (
+        <ExpertFields lang={lang} id={id} draft={expert} sources={sources} checked={checked} onChange={setExpert}>
           {props.testData !== undefined && (
             <div className={classes.field}>
               <label htmlFor={`${id}-test-data`}>{text(lang, "testData.label")}</label>
@@ -792,13 +909,6 @@ export function StepForm(props: StepFormProps): ReactElement {
             </div>
           )}
         </ExpertFields>
-      ) : (
-        optional.length > 0 && (
-          <details className="flow-editor-advanced" open={advancedFocus || undefined}>
-            <summary>{text(lang, "editor.advanced")}</summary>
-            {optional.map(render)}
-          </details>
-        )
       )}
       <div className={`${classes.formActions} flow-editor-side-actions`}>
         <button type="submit" className={classes.btn} data-pk-variant="primary">
@@ -809,6 +919,27 @@ export function StepForm(props: StepFormProps): ReactElement {
         </button>
       </div>
     </form>
+  );
+}
+
+/** What the step passes on, read only: each output with its example and the later steps that read it. */
+function Outputs(props: { readonly lang: Language; readonly id: string; readonly outputs: readonly Output[] }): ReactElement {
+  const { lang, id } = props;
+  return (
+    <section className="flow-editor-outputs" aria-labelledby={`${id}-outputs`}>
+      <h3 id={`${id}-outputs`}>{text(lang, "editor.outputs")}</h3>
+      <p>{text(lang, "editor.outputsHelp")}</p>
+      <ul>
+        {props.outputs.map((o) => (
+          <li key={o.reference} className="flow-editor-output" title={o.help === "" ? undefined : o.help}>
+            <span className="flow-editor-output-name">{text(lang, "editor.picker.item", { label: o.label, sample: o.sample })}</span>
+            <span className="flow-editor-output-use">
+              {o.usedIn.length === 0 ? text(lang, "editor.unused") : text(lang, "editor.usedIn", { steps: o.usedIn.map((s) => text(lang, "branch.quoted", { value: s })).join(", ") })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

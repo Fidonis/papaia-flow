@@ -1,8 +1,8 @@
 // The settings every step has besides those of its block (definition schema,
 // `step`): a description, a condition under which the step runs at all, a
 // time limit, what happens on an error, repeated attempts and a key against
-// running twice. They are behind "Experteneinstellungen"; a step without
-// them behaves as the engine's defaults say.
+// running twice. They are behind "Bedingung, Zeitlimit und Fehler"; a step
+// without them behaves as the engine's defaults say.
 
 import { type ReactElement, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
@@ -187,7 +187,7 @@ export function ExpertFields(props: {
   readonly checked: boolean;
   /** Opened from outside, e.g. for a finding on one of the block's own fields. */
   readonly open?: boolean;
-  /** The block's own optional fields, shown first. */
+  /** Shown first, e.g. the test data of the step. */
   readonly children?: ReactNode;
   readonly onChange: (draft: ExpertDraft) => void;
 }): ReactElement {
