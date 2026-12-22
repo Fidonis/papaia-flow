@@ -10,7 +10,7 @@ cases:
       read: {output: {structured: {id: 0, document_type: 4, tags: [2]}}}
       text: {output: {structured: {content: "Purchase order PO-77 from customer C10042 ..."}}}
       extract: {output: {data: {customer_number: C10042, order_number: PO-77,
-                         lines: [{article: V-200, quantity: 200}]}}}
+                                lines: [{article: V-200, quantity: 200}]}}}
       customer: {output: {account_id: A-42}}
       order: {output: {order_id: SO-9001}}
       activity: {output: {activity_id: ACT-1}}
@@ -72,7 +72,7 @@ cases:
       read: {output: {structured: {id: 0, document_type: 4, tags: [2]}}}
       text: {output: {structured: {content: "Purchase order PO-78 from customer C99999 ..."}}}
       extract: {output: {data: {customer_number: C99999, order_number: PO-78,
-                         lines: [{article: V-200, quantity: 5}]}}}
+                                lines: [{article: V-200, quantity: 5}]}}}
       customer: {status: failed, error: {class: not_found}}
     expect:
       steps: [read, text, extract, customer]
@@ -87,7 +87,7 @@ cases:
       read: {output: {structured: {id: 0, document_type: 4, tags: [2]}}}
       text: {output: {structured: {content: "Purchase order PO-79 from customer C10042 ..."}}}
       extract: {output: {data: {customer_number: C10042, order_number: PO-79,
-                         lines: [{article: V-100, quantity: 10}]}}}
+                                lines: [{article: V-100, quantity: 10}]}}}
       customer: {output: {account_id: A-42}}
       order: {output: {order_id: SO-9002}}
       activity: {output: {activity_id: ACT-2}}
@@ -104,7 +104,7 @@ cases:
       read: {output: {structured: {id: 107, document_type: 4, tags: [11]}}}
       text: {output: {structured: {content: "Purchase order PO-80 from customer C10042 ..."}}}
       extract: {output: {data: {customer_number: C10042, order_number: PO-80,
-                         lines: [{article: V-100, quantity: 1}]}}}
+                                lines: [{article: V-100, quantity: 1}]}}}
       customer: {output: {account_id: A-42}}
       order: {output: {order_id: SO-9003}}
       activity: {output: {activity_id: ACT-3}}

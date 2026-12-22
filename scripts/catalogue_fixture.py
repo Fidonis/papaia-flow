@@ -3,8 +3,9 @@
 ``apps/console/test/fixtures/catalogue.json`` is ``GET /api/v1/catalogue`` as
 flow-api answers it with every built-in block, every shipped provider, the
 built-in provider ``workflow`` that flow-control registers at its start (the
-trigger ``workflow/event@1``, ADR 0119) and two add-on links as in the system test: K1 (the archive, an event and an action
-by the person's rights) and K2 (the vector search, actions by a service key).
+trigger ``workflow/event@1``, ADR 0119) and two add-on links as in the
+system test: K1 (the archive, an event and an action by the person's
+rights) and K2 (the vector search, actions by a service key).
 The console's per-block test opens the form of every entry; this script
 writes the file from ``papaia_flow_services.block_catalogue`` and ``--check``
 fails when it is stale, so the test always sees what the server serves.
