@@ -138,6 +138,13 @@ file mirrors the published releases.
 - The settings `workflow` and `type` of the trigger `workflow/event@1`
   carry labels and help texts; the console's catalogue fixture lists the
   trigger, which flow-control registers at its start.
+- Access migration 0019 of the release 0.2.0 is now also on main, byte for
+  byte: the migration runner refuses gaps in the numbers, so the folder
+  migration 0020 needs 0019 on main. 0019 drops the table check
+  `breakglass_check1` (no break-glass confirmation by the activating
+  person). On main the second person stays enforced in code
+  (`emergency.py`, `second_person`), but the safeguard in the database is
+  gone until the four-eyes switch (#64) comes back from the release branch.
 - `files/new_file@1` no longer delivers hidden files (`.name`) and the lock
   files of office programs (`~$name`, `.~lock.name#`).
 - The check of a definition refuses a `when`, `until` or `items` that is not
