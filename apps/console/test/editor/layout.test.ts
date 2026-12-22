@@ -80,8 +80,8 @@ describe("computed layout", () => {
     expect(at(nodes, "step:done").y).toBeLessThan(at(nodes, "step:check").y);
   });
 
-  it("lays out an empty draft with its two insert points", () => {
-    expect(layout(emptyDraft()).nodes.map((n) => n.key)).toEqual(["insert:/spec/triggers:0", "insert:/spec/steps:0"]);
+  it("lays out an empty draft with its two insert points and the end of the main line", () => {
+    expect(layout(emptyDraft()).nodes.map((n) => n.key)).toEqual(["insert:/spec/triggers:0", "insert:/spec/steps:0", "end:main"]);
   });
 });
 

@@ -16,6 +16,8 @@
 import type { Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { findStep, nestedLists, PROVIDER_TYPE_PATTERN, stepIds, triggersOf, updateStep, type BlockChoice, type Definition } from "./structure";
+import { laneText } from "./lanes";
+import { laneName } from "./layout";
 
 export type FieldKind =
   | "text"
@@ -567,6 +569,41 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
   return out;
 }
 
+/**
+ * What the shape of the steps still lacks: a case without a condition and a
+ * lane without steps (the definition asks at least one step in each). Both
+ * are a value missing in the step that holds them; the field of an empty lane
+ * is `lane:<its list>`, so the finding leads to the lane's insert point.
+ */
+function structureProblems(definition: Definition, blocks: readonly BlockChoice[], lang: Language): Problem[] {
+  const out: Problem[] = [];
+  for (const id of stepIds(definition)) {
+    const found = findStep(definition, id);
+    if (found === null) {
+      continue;
+    }
+    const { step } = found;
+    const block = blocks.find((b) => b.type === step.type);
+    const name = block === undefined ? id : stepName(step, block);
+    const pointer = `${found.list}/${found.index}`;
+    if (typeof step.type === "string" && step.type.startsWith("switch@") && Array.isArray(step.cases)) {
+      step.cases.forEach((c: unknown, n: number) => {
+        const when = c !== null && typeof c === "object" ? (c as Record<string, unknown>).when : undefined;
+        if (typeof when !== "string" || when.trim() === "") {
+          out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: `case-${n}`, values: { step: name, field: text(lang, "branch.conditionOf", { n: String(n + 1) }), kind: text(lang, "editor.kindStep") } });
+        }
+      });
+    }
+    for (const [items, at] of nestedLists(step, pointer)) {
+      if (items.length === 0) {
+        const lane = laneText(lang, laneName(step, pointer, at));
+        out.push({ code: "FLOW-REQUIRED-MISSING", step: id, field: `lane:${at}`, values: { step: name, field: text(lang, "editor.laneStep", { lane }), kind: text(lang, "editor.kindStep") } });
+      }
+    }
+  }
+  return out;
+}
+
 /** Missing required values and values taken from steps that are not there. */
 export function checkDefinition(
   definition: Definition,
@@ -618,6 +655,7 @@ export function checkDefinition(
     }
     out.push(...references);
   }
+  out.push(...structureProblems(definition, blocks, lang));
   // A draft without a trigger: one finding, and every read of the trigger's
   // data names its field; with triggers a field the triggers do not bring.
   // A read flow-api does not check itself (a built-in trigger) is a warning.

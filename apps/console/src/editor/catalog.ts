@@ -57,6 +57,10 @@ const TEMPLATES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   "block@1": { steps: [] },
   "batch@1": { steps: [] },
   "try@1": { steps: [], catch: [] },
+  // A new branch is "Wenn … / Sonst": one case whose condition is still open, and "Sonst".
+  "switch@1": { cases: [{ when: "", steps: [] }], default: [] },
+  // An end without a choice ends the run as succeeded.
+  "end@1": { outcome: "succeeded" },
 };
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

@@ -188,13 +188,17 @@ export function insertPoints(definition: Definition): InsertPoint[] {
   const lead = triggers.length > 0 ? String(triggers[0]?.id ?? "") : null;
   const visit = (items: unknown[], list: string, owner: string | null, branch: number): void => {
     out.push({ list, index: 0, after: owner === null ? lead : null, owner, branch });
+    // Nothing is inserted after a step that ends the run: it would never run.
+    const end = endIndex(items);
     items.forEach((item, index) => {
       if (!isRecord(item)) {
         return;
       }
       const id = String(item.id ?? "");
       nestedLists(item, `${list}/${index}`).forEach(([nested, pointer], n) => visit(nested, pointer, id, n + 1));
-      out.push({ list, index: index + 1, after: id, owner, branch });
+      if (end < 0 || index < end) {
+        out.push({ list, index: index + 1, after: id, owner, branch });
+      }
     });
   };
   const main = specOf(definition).steps;
@@ -424,4 +428,250 @@ export function noteOf(definition: Definition, id: string): string {
   const notes = isRecord(ui) ? ui.notes : undefined;
   const note = isRecord(notes) ? notes[id] : undefined;
   return typeof note === "string" ? note : "";
+}
+
+// -- ends, branches that rejoin, error paths ---------------------------------------
+
+/** The outcomes of an end (end@1). */
+export type Outcome = "succeeded" | "skipped" | "failed";
+export const OUTCOMES: readonly Outcome[] = ["succeeded", "skipped", "failed"];
+
+function typeName(step: Readonly<Record<string, unknown>>): string {
+  return typeof step.type === "string" ? (step.type.split("@")[0] ?? "") : "";
+}
+
+function itemsOf(value: unknown): unknown[] | null {
+  return Array.isArray(value) ? value : null;
+}
+
+/**
+ * Whether no path through the step goes on after it: an end, or a branch,
+ * error path or section all of whose ways end. A loop may run no time, so it
+ * never ends the run by itself.
+ */
+export function endsRun(step: Readonly<Record<string, unknown>>): boolean {
+  switch (typeName(step)) {
+    case "end":
+      return true;
+    case "switch": {
+      const cases = Array.isArray(step.cases) ? step.cases.filter(isRecord) : [];
+      const other = itemsOf(step.default);
+      return cases.length > 0 && other !== null && listEnds(other) && cases.every((c) => listEnds(itemsOf(c.steps) ?? []));
+    }
+    case "try": {
+      const tried = itemsOf(step.steps) ?? [];
+      const caught = itemsOf(step.catch);
+      const last = itemsOf(step.finally);
+      return (last !== null && listEnds(last)) || (listEnds(tried) && (caught === null || listEnds(caught)));
+    }
+    case "block":
+      return listEnds(itemsOf(step.steps) ?? []);
+    default:
+      return false;
+  }
+}
+
+/** The index of the first step of the list after which the run never goes on, or -1. */
+export function endIndex(items: readonly unknown[]): number {
+  return items.findIndex((item) => isRecord(item) && endsRun(item));
+}
+
+export function listEnds(items: readonly unknown[]): boolean {
+  return endIndex(items) >= 0;
+}
+
+/** Ids of the steps no run reaches, because a step before them ends the run. */
+export function unreachableSteps(definition: Definition): Set<string> {
+  const out = new Set<string>();
+  for (const { items } of stepLists(definition)) {
+    const end = endIndex(items);
+    if (end < 0) {
+      continue;
+    }
+    for (const item of items.slice(end + 1)) {
+      if (isRecord(item)) {
+        for (const id of order({ spec: { steps: [item] } })) {
+          out.add(id);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** The value at a JSON Pointer of the definition, or undefined. */
+function at(definition: Definition, pointer: string): unknown {
+  let node: unknown = definition;
+  for (const part of pointer.split("/").slice(1)) {
+    if (Array.isArray(node)) {
+      node = node[Number(part)];
+    } else if (isRecord(node)) {
+      node = node[part];
+    } else {
+      return undefined;
+    }
+  }
+  return node;
+}
+
+/** Whether the list lies inside a batch, where an end is not allowed (FLOW-BATCH-END). */
+export function insideBatch(definition: Definition, list: string): boolean {
+  const parts = list.split("/");
+  for (let n = 3; n < parts.length; n += 1) {
+    const step = at(definition, parts.slice(0, n + 1).join("/"));
+    if (/^\d+$/.test(parts[n] ?? "") && isRecord(step) && typeName(step) === "batch" && n + 1 < parts.length) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A lane of an if/else branch: a switch with exactly one case, and "Sonst" or none. */
+export interface IfElseLane {
+  /** The list of the lane itself. */
+  readonly list: string;
+  /** Id of the branch step. */
+  readonly owner: string;
+  /** The list the branch stands in, and its index there. */
+  readonly parent: string;
+  readonly index: number;
+  /** "case" for the lane of the condition ("Wenn"), "default" for "Sonst". */
+  readonly lane: "case" | "default";
+}
+
+const LANE = /^(.*)\/(\d+)\/(cases\/0\/steps|default)$/;
+
+/** Whether the step is an if/else branch: a switch with one case. */
+export function isIfElse(step: Readonly<Record<string, unknown>>): boolean {
+  return typeName(step) === "switch" && Array.isArray(step.cases) && step.cases.length === 1;
+}
+
+/** The if/else lane at this list, or null for any other list. */
+export function ifElseLane(definition: Definition, list: string): IfElseLane | null {
+  const match = LANE.exec(list);
+  if (match === null) {
+    return null;
+  }
+  const parent = match[1] ?? "";
+  const index = Number(match[2]);
+  const step = at(definition, `${parent}/${index}`);
+  if (!isRecord(step) || !isIfElse(step) || !Array.isArray(at(definition, list))) {
+    return null;
+  }
+  return { list, owner: String(step.id ?? ""), parent, index, lane: match[3] === "default" ? "default" : "case" };
+}
+
+/** Why a lane cannot rejoin later: it ends itself, or the other way ends. */
+export type RejoinBlock = "ends" | "otherEnds" | "nothingAfter" | null;
+
+/**
+ * The insert points further down the branch's own list where an if/else lane
+ * may rejoin, with the reason when there are none. Rejoining at a point means
+ * the steps between the branch and the point run only on the other way; so
+ * neither way may end the run (the steps would never run).
+ */
+export function rejoinTargets(definition: Definition, list: string): { points: InsertPoint[]; blocked: RejoinBlock } {
+  const lane = ifElseLane(definition, list);
+  if (lane === null) {
+    return { points: [], blocked: null };
+  }
+  const own = itemsOf(at(definition, list)) ?? [];
+  if (listEnds(own)) {
+    return { points: [], blocked: "ends" };
+  }
+  const step = at(definition, `${lane.parent}/${lane.index}`) as Record<string, unknown>;
+  const cases = step.cases as unknown[];
+  const first = cases[0];
+  const other = lane.lane === "case" ? itemsOf(step.default) : itemsOf(isRecord(first) ? first.steps : undefined);
+  if (other !== null && listEnds(other)) {
+    return { points: [], blocked: "otherEnds" };
+  }
+  const parentItems = itemsOf(at(definition, lane.parent)) ?? [];
+  const end = endIndex(parentItems);
+  const last = end >= 0 ? end : parentItems.length;
+  const points = insertPoints(definition).filter((p) => p.list === lane.parent && p.index >= lane.index + 2 && p.index <= last);
+  return { points, blocked: points.length === 0 ? "nothingAfter" : null };
+}
+
+/**
+ * Lets an if/else lane rejoin its list at the insert point `index`: the steps
+ * between the branch and that point move to the end of the other way ("Sonst"
+ * is created when it is missing), ids and notes unchanged.
+ */
+export function rejoinLater(definition: Definition, list: string, index: number): Definition {
+  const lane = ifElseLane(definition, list);
+  if (lane === null || !rejoinTargets(definition, list).points.some((p) => p.index === index)) {
+    throw new EditError(`the lane ${list} cannot rejoin at ${index}`);
+  }
+  const next = copy(definition);
+  const parent = listAt(next, lane.parent);
+  const moved = parent.splice(lane.index + 1, index - lane.index - 1);
+  const step = parent[lane.index] as Mutable;
+  if (lane.lane === "case") {
+    if (!Array.isArray(step.default)) {
+      step.default = [];
+    }
+    (step.default as unknown[]).push(...moved);
+  } else {
+    const first = (step.cases as Mutable[])[0] as Mutable;
+    (first.steps as unknown[]).push(...moved);
+  }
+  return next;
+}
+
+/** Ends a lane: an end with this outcome at its end, from the catalog's end block. */
+export function endLane(definition: Definition, list: string, outcome: Outcome, block: BlockChoice): Definition {
+  if (insideBatch(definition, list)) {
+    throw new EditError("a batch has no end");
+  }
+  const items = itemsOf(at(definition, list));
+  if (items === null || listEnds(items)) {
+    throw new EditError(`the lane ${list} ends already`);
+  }
+  const end = { ...stepFromBlock(definition, block), outcome };
+  return insertStep(definition, list, items.length, end);
+}
+
+/**
+ * Puts a step into an error path ("Bei Fehler absichern"): the given try step
+ * takes the step's place and holds it in its steps; its catch stays as given.
+ */
+export function wrapInTry(definition: Definition, id: string, guard: Readonly<Record<string, unknown>>): Definition {
+  const found = findStep(definition, id);
+  if (found === null) {
+    throw new EditError(`no step ${id}`);
+  }
+  if (typeName(guard) !== "try") {
+    throw new EditError("a step is guarded by a try step");
+  }
+  checkNew(definition, guard);
+  const next = copy(definition);
+  const items = listAt(next, found.list);
+  const [step] = items.splice(found.index, 1);
+  items.splice(found.index, 0, { ...structuredClone(guard), steps: [step] });
+  return next;
+}
+
+/**
+ * Takes the steps out of an error path again ("Absicherung aufheben"): they
+ * take the try step's place; its error path and final steps go with their notes.
+ */
+export function unwrap(definition: Definition, id: string): Definition {
+  const found = findStep(definition, id);
+  if (found === null || typeName(found.step) !== "try") {
+    throw new EditError(`no try step ${id}`);
+  }
+  const next = copy(definition);
+  const items = listAt(next, found.list);
+  const [guard] = items.splice(found.index, 1) as Mutable[];
+  const kept = itemsOf(guard?.steps) ?? [];
+  items.splice(found.index, 0, ...kept);
+  const gone = [id, ...order({ spec: { steps: [...(itemsOf(guard?.catch) ?? []), ...(itemsOf(guard?.finally) ?? [])] } })];
+  dropNotes(next, gone);
+  return next;
+}
+
+/** Steps in the error path and the final steps of a try step, which `unwrap` removes. */
+export function guardSteps(step: Readonly<Record<string, unknown>>): number {
+  return order({ spec: { steps: [...(itemsOf(step.catch) ?? []), ...(itemsOf(step.finally) ?? [])] } }).length;
 }

@@ -572,16 +572,26 @@ export function StepForm(props: StepFormProps): ReactElement {
   const kept = (field: Field): boolean => !shown(field, props.values[field.name]);
   const box = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    // A finding in the step's name, its condition or a branch's cases has no field of the block.
-    const name =
+    // A finding in the step's name, its condition or a branch's cases has no
+    // field of the block; a case is named "case-<n>" and its condition gets the focus.
+    const kase = /^case-(\d+)$/.exec(props.focus ?? "");
+    const names =
       props.focus === null || props.focus === "title"
-        ? `${id}-title`
+        ? [`${id}-title`]
         : props.focus === "when"
-          ? `${id}-x-when-mode`
+          ? [`${id}-x-when-mode`]
           : props.focus === "cases"
-            ? `${id}-cases-error`
-            : `${id}-f-${props.focus}`;
-    box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`)?.focus();
+            ? [`${id}-cases-error`]
+            : kase !== null
+              ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
+              : [`${id}-f-${props.focus}`];
+    for (const name of names) {
+      const target = box.current?.querySelector<HTMLElement>(`[id="${CSS.escape(name)}"]`);
+      if (target) {
+        target.focus();
+        break;
+      }
+    }
   }, [id, props.focus]);
 
   const local = (field: Field): string | null => (kept(field) ? null : localError(field, values, lang));

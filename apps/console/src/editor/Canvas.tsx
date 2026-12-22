@@ -37,7 +37,7 @@ import {
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { layout, type LaneName } from "./layout";
-import { readCondition, subjectName } from "./branch";
+import { laneText } from "./lanes";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
 import { TRIGGERS, type Definition, type InsertPoint } from "./structure";
@@ -45,6 +45,36 @@ import { TRIGGERS, type Definition, type InsertPoint } from "./structure";
 /** Drag data of a catalog block (its type) and of a step on the canvas (its id). */
 export const BLOCK_TYPE = "application/x-papaia-flow-block";
 export const STEP_TYPE = "application/x-papaia-flow-step";
+/** Drag data of the end of an if/else lane (the lane's list). */
+export const LANE_END_TYPE = "application/x-papaia-flow-lane-end";
+
+/** What the menu at the end of an if/else lane offers. */
+export interface LaneChoice {
+  readonly key: string;
+  readonly label: string;
+  readonly choose: () => void;
+}
+
+/** The end of an if/else lane: where it goes on, by drag and drop or by its menu. */
+export interface LaneEndActions {
+  /** "Zweig „Sonst“", the lane's name in a sentence. */
+  readonly name: (list: string) => string;
+  /** The choices of its menu, and a sentence when it cannot rejoin later. */
+  readonly choices: (list: string) => { readonly choices: readonly LaneChoice[]; readonly note: string | null };
+  /** The lane being dragged, or null. */
+  readonly dragging: string | null;
+  readonly drag: (list: string | null) => void;
+  /** The name of an insert point as a place to rejoin for the dragged lane, or null. */
+  readonly rejoinLabel: (point: InsertPoint) => string | null;
+  /** The dragged lane dropped on an insert point or an end. */
+  readonly dropRejoin: (list: string, point: InsertPoint) => void;
+  readonly dropEnd: (list: string, outcome: "succeeded" | "failed") => void;
+  /** Whether the dragged lane may end the run (not inside a batch, an end block is offered). */
+  readonly canEnd: (list: string) => boolean;
+  /** The lane whose menu is open. */
+  readonly menu: string | null;
+  readonly openMenu: (list: string | null) => void;
+}
 
 export interface CanvasActions {
   readonly lang: Language;
@@ -79,6 +109,14 @@ export interface CanvasActions {
   readonly trial?: (id: string) => TrialMark | null;
   /** Opens the step: its settings, or its result while a test run is shown. */
   readonly open?: (id: string) => void;
+  /** Whether no run reaches the step, as a step before it ends the run. */
+  readonly unreachable?: (id: string) => boolean;
+  /** Puts the step into an error path ("Bei Fehler absichern …"). */
+  readonly guard?: (id: string) => void;
+  /** Takes the steps of an error path out again ("Absicherung aufheben"). */
+  readonly unguard?: (id: string) => void;
+  /** The ends of if/else lanes. */
+  readonly lanes?: LaneEndActions;
 }
 
 export interface StepLook {
@@ -89,7 +127,14 @@ export interface StepLook {
   readonly platform?: boolean;
   /** The workflow a subflow step runs, with its title when the library knows it. */
   readonly calls?: { readonly workflow: string; readonly title: string; readonly status?: string };
+  /** The block's type, e.g. `try@1`. */
+  readonly type?: string;
+  /** An end (end@1): its outcome and its message. */
+  readonly end?: { readonly outcome: string; readonly message: string };
 }
+
+/** The symbol of an end by its outcome. */
+const END_SYMBOL: Readonly<Record<string, string>> = { succeeded: "circle-check", skipped: "info", failed: "circle-x" };
 
 /** The state of a step in the test run shown on the canvas. */
 export type TrialState = "succeeded" | "would_send" | "no_sample" | "failed" | "not_reached" | "waiting";
@@ -121,7 +166,7 @@ function useActions(): CanvasActions {
 }
 
 type StepData = { readonly stepId: string; readonly trigger: boolean };
-type PointData = { readonly point: InsertPoint };
+type PointData = { readonly point: InsertPoint; readonly join?: boolean };
 
 /** Moves the focus between the buttons of a menu or list with the arrow keys. */
 export function arrowKeys(event: KeyboardEvent<HTMLElement>): void {
@@ -145,8 +190,11 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
   const actions = useActions();
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
-  const t = (key: "editor.move" | "editor.note" | "editor.delete" | "editor.configure" | "editor.replaceTrigger" | "editor.removeTrigger") => text(actions.lang, key);
-  const calls = actions.look?.(id).calls;
+  const t = (key: "editor.move" | "editor.note" | "editor.delete" | "editor.configure" | "editor.replaceTrigger" | "editor.removeTrigger" | "editor.guard" | "editor.unguard") => text(actions.lang, key);
+  const look = actions.look?.(id);
+  const calls = look?.calls;
+  const guarded = look?.type?.startsWith("try@") === true;
+  const guards = !trigger && look?.end === undefined && (guarded ? actions.unguard : actions.guard) !== undefined;
   return (
     <div className="flow-editor-menu nodrag nopan" role="menu" aria-label={text(actions.lang, "editor.actions", { step: actions.label(id) })} onKeyDown={arrowKeys}>
       {trigger && (
@@ -183,6 +231,11 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
       {!trigger && (
         <button type="button" role="menuitem" className={classes.btn} onClick={() => actions.configure(id)}>
           {t("editor.configure")}
+        </button>
+      )}
+      {guards && (
+        <button type="button" role="menuitem" className={classes.btn} onClick={() => (guarded ? actions.unguard?.(id) : actions.guard?.(id))}>
+          {t(guarded ? "editor.unguard" : "editor.guard")}
         </button>
       )}
       {calls !== undefined && (
@@ -235,12 +288,21 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
   };
   // A subflow runs only a workflow that is active; the card says so before the review does.
   const unreleased = look?.calls?.status !== undefined && look.calls.status !== "active";
+  const end = look?.end;
+  const unreachable = !trigger && actions.unreachable?.(stepId) === true;
+  // An end says how the run ends, a step after it that no run gets there.
+  const endsText =
+    end === undefined ? null : text(actions.lang, end.outcome === "failed" ? "editor.end.failed" : end.outcome === "skipped" ? "editor.end.skipped" : "editor.end.succeeded");
   const second =
-    look?.calls !== undefined
-      ? text(actions.lang, "editor.calls", { title: look.calls.title })
-      : look !== undefined && look.block !== name
-        ? look.block
-        : null;
+    unreachable
+      ? text(actions.lang, "editor.unreachable")
+      : endsText !== null
+        ? end?.outcome === "failed" && end.message !== "" ? `${endsText}: ${end.message}` : endsText
+        : look?.calls !== undefined
+          ? text(actions.lang, "editor.calls", { title: look.calls.title })
+          : look !== undefined && look.block !== name
+            ? look.block
+            : null;
   return (
     <div
       className="flow-editor-step nodrag nopan"
@@ -250,6 +312,8 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       data-current={mark?.current ? "" : undefined}
       data-selected={actions.selected === stepId ? "" : undefined}
       data-problem={problems > 0 ? "" : undefined}
+      data-end={end === undefined ? undefined : (["succeeded", "skipped", "failed"].includes(end.outcome) ? end.outcome : "open")}
+      data-unreachable={unreachable ? "" : undefined}
       draggable={editable}
       onDragStart={editable ? start : undefined}
       onDragOver={replaceable ? over : undefined}
@@ -260,7 +324,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
       {trigger && <span className="flow-editor-step-start">{text(actions.lang, "editor.start")}</span>}
       {look !== undefined && (
         <span className="flow-editor-step-symbol">
-          <Icon name={look.symbol} />
+          <Icon name={end === undefined ? look.symbol : (END_SYMBOL[end.outcome] ?? look.symbol)} />
         </span>
       )}
       <span className="flow-editor-step-text">
@@ -321,7 +385,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
         </button>
       )}
       {note !== "" && <p className="flow-editor-note">{note}</p>}
-      {handles && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
+      {handles && end === undefined && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
     </div>
   );
 }
@@ -352,31 +416,181 @@ export function PointButton({ point, compact }: PointData & { readonly compact: 
   if (name === null) {
     return null;
   }
+  const lanes = actions.lanes;
+  // While the end of a lane is dragged, the places where it may rejoin are marked.
+  const rejoin = lanes?.dragging == null ? null : lanes.rejoinLabel(point);
+  const laneEnd = (event: DragEvent<HTMLButtonElement>) => [...event.dataTransfer.types].includes(LANE_END_TYPE);
   const over = (event: DragEvent<HTMLButtonElement>) => {
+    if (laneEnd(event)) {
+      if (lanes !== undefined && (lanes.dragging === null || rejoin !== null)) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+      }
+      return;
+    }
     if (kindOf(event) !== null) {
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
     }
   };
   const drop = (event: DragEvent<HTMLButtonElement>) => {
+    if (laneEnd(event)) {
+      event.preventDefault();
+      lanes?.dropRejoin(event.dataTransfer.getData(LANE_END_TYPE), point);
+      lanes?.drag(null);
+      return;
+    }
     const kind = kindOf(event);
     if (kind !== null) {
       event.preventDefault();
       actions.drop(point, kind[0], event.dataTransfer.getData(kind[1]));
     }
   };
+  const shown = rejoin ?? name;
   return (
     <button
       type="button"
       className={`${classes.btn} nodrag nopan ${compact ? "flow-editor-point" : "flow-editor-outline-point"}`}
-      {...(compact ? { "aria-label": name, title: name } : {})}
+      data-rejoin={rejoin === null ? undefined : ""}
+      {...(compact ? { "aria-label": shown, title: shown } : {})}
       data-focus={`point:${point.list}:${point.index}`}
       onClick={() => actions.activate(point)}
       onDragOver={over}
       onDrop={drop}
     >
-      {compact ? "+" : name}
+      {compact ? "+" : shown}
     </button>
+  );
+}
+
+/**
+ * The end of an if/else lane: a handle that is dragged to where the lane goes
+ * on (a later insert point of the branch's list, or an end), and a button with
+ * the same choices as a menu for the keyboard (ADR 0154).
+ */
+export function LaneEndButton({ list, compact }: { readonly list: string; readonly compact: boolean }): ReactElement | null {
+  const actions = useActions();
+  const lanes = actions.lanes;
+  const first = useRef<HTMLDivElement>(null);
+  const open = lanes?.menu === list;
+  useEffect(() => {
+    if (open) {
+      first.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    }
+  }, [open]);
+  if (lanes === undefined || actions.readOnly) {
+    return null;
+  }
+  const name = lanes.name(list);
+  const label = text(actions.lang, "editor.laneEnd", { lane: name });
+  const start = (event: DragEvent<HTMLButtonElement>) => {
+    event.dataTransfer.setData(LANE_END_TYPE, list);
+    event.dataTransfer.effectAllowed = "move";
+    // The marks of the targets come after the drag has started: a change of
+    // the page in the same turn would end the drag at once.
+    setTimeout(() => lanes.drag(list), 0);
+  };
+  const { choices, note } = open ? lanes.choices(list) : { choices: [], note: null };
+  return (
+    <div className="flow-editor-lane-end nodrag nopan">
+      <button
+        type="button"
+        className={`${classes.btn} flow-editor-lane-end-handle`}
+        data-pk-variant="ghost"
+        draggable
+        aria-label={label}
+        title={text(actions.lang, "editor.laneEndHint")}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-focus={`lane-end:${list}`}
+        onDragStart={start}
+        onDragEnd={() => lanes.drag(null)}
+        onClick={() => lanes.openMenu(open ? null : list)}
+      >
+        <Icon name="arrow-right" size="sm" />
+        {compact ? text(actions.lang, "editor.laneEndShort") : label}
+      </button>
+      {open && (
+        <div ref={first} className="flow-editor-menu" role="menu" aria-label={label} onKeyDown={arrowKeys}>
+          <p className="flow-editor-menu-note">{text(actions.lang, "editor.laneGoesOn")}</p>
+          {choices.map((choice) => (
+            <button key={choice.key} type="button" role="menuitem" className={classes.btn} onClick={choice.choose}>
+              {choice.label}
+            </button>
+          ))}
+          {note !== null && <p className="flow-editor-menu-note">{note}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LaneEndNode({ data }: NodeProps): ReactElement {
+  const list = (data as { lane: string }).lane;
+  return (
+    <>
+      <Handle type="target" position={Position.Top} isConnectable={false} />
+      <LaneEndButton list={list} compact />
+      <Handle type="source" position={Position.Bottom} isConnectable={false} />
+    </>
+  );
+}
+
+/** A place to drop the end of a lane that ends the run there. */
+function EndTarget({ outcome }: { readonly outcome: "succeeded" | "failed" }): ReactElement | null {
+  const actions = useActions();
+  const lanes = actions.lanes;
+  if (lanes === undefined || lanes.dragging === null || !lanes.canEnd(lanes.dragging)) {
+    return null;
+  }
+  const over = (event: DragEvent<HTMLDivElement>) => {
+    if ([...event.dataTransfer.types].includes(LANE_END_TYPE)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+    }
+  };
+  const drop = (event: DragEvent<HTMLDivElement>) => {
+    const list = event.dataTransfer.getData(LANE_END_TYPE);
+    if (list !== "") {
+      event.preventDefault();
+      lanes.dropEnd(list, outcome);
+      lanes.drag(null);
+    }
+  };
+  return (
+    <div className="flow-editor-end-target nodrag nopan" data-end={outcome} onDragOver={over} onDrop={drop}>
+      {text(actions.lang, outcome === "failed" ? "editor.endHereFailed" : "editor.endHereSucceeded")}
+    </div>
+  );
+}
+
+/** The end of the main line: where every way ends that does not end before. */
+function EndNode(): ReactElement {
+  const actions = useActions();
+  return (
+    <>
+      <Handle type="target" position={Position.Top} isConnectable={false} />
+      <div className="flow-editor-end" data-end="succeeded">
+        <Icon name="circle-check" size="sm" />
+        {text(actions.lang, "editor.end.main")}
+      </div>
+      <div className="flow-editor-end-targets">
+        <EndTarget outcome="succeeded" />
+        <EndTarget outcome="failed" />
+      </div>
+    </>
+  );
+}
+
+/** The way past a branch without "Sonst": when no case applies the run goes on. */
+function BypassNode(): ReactElement {
+  const actions = useActions();
+  return (
+    <>
+      <Handle type="target" position={Position.Top} isConnectable={false} />
+      <span className="flow-editor-bypass">{text(actions.lang, "editor.bypass")}</span>
+      <Handle type="source" position={Position.Bottom} isConnectable={false} />
+    </>
   );
 }
 
@@ -389,6 +603,7 @@ function PointNode({ data }: NodeProps<Node<PointData>>): ReactElement {
   return (
     <>
       <Handle type="target" position={Position.Top} isConnectable={false} />
+      {data.join === true && <span className="flow-editor-join" title={text(actions.lang, "editor.join")} aria-hidden="true" />}
       {open ? <PointButton point={data.point} compact /> : <span className="flow-editor-joint" aria-hidden="true" />}
       {/* The trigger's point is the first thing of an empty canvas: its name stands beside it. */}
       {open && data.point.list === TRIGGERS && (
@@ -404,33 +619,6 @@ function PointNode({ data }: NodeProps<Node<PointData>>): ReactElement {
 /** Gives the steps and insert points of a view the editor's actions. */
 export function EditorActions({ value, children }: { readonly value: CanvasActions; readonly children: ReactNode }) {
   return <Actions.Provider value={value}>{children}</Actions.Provider>;
-}
-
-/** The words of a lane's name. */
-function laneText(lang: Language, name: LaneName): string {
-  switch (name.kind) {
-    case "case": {
-      // A condition the form can read is named by it: "Entscheidung ist gleich genehmigt",
-      // any other value in quotes, so a raw value never reads as a word.
-      const condition = readCondition(name.when);
-      if (condition === null) {
-        return text(lang, "editor.lane.case", { n: String(name.n) });
-      }
-      const decision = /^steps(?:\.[^.[]+|\['[^']+'\])\.output\.decision$/.test(condition.subject);
-      const subject = decision ? text(lang, "branch.decisionShort") : subjectName(condition.subject);
-      const known = decision && (condition.value === "approve" || condition.value === "reject");
-      const value = condition.value === "" ? "" : known ? text(lang, `branch.decisionValue.${condition.value as "approve" | "reject"}`) : text(lang, "branch.quoted", { value: condition.value });
-      return text(lang, "editor.lane.when", {
-        subject,
-        comparison: text(lang, `branch.op.${condition.comparison}`),
-        value,
-      }).trim();
-    }
-    case "branch":
-      return text(lang, "editor.lane.branch", { n: String(name.n) });
-    default:
-      return text(lang, `editor.lane.${name.kind}`);
-  }
 }
 
 /** A frame behind the steps of one lane: a branch, a loop's body, an error path. */
@@ -454,11 +642,13 @@ const BEND = 8;
  * Out of a step it turns right below the step (its lanes fan out); into a
  * joining point it turns right above that point (the lanes come together).
  */
-function LaneEdge({ id, source, sourceX, sourceY, targetX, targetY }: EdgeProps): ReactElement {
+function LaneEdge({ id, source, sourceX, sourceY, targetX, targetY, data }: EdgeProps): ReactElement {
+  const style = (data as { bypass?: boolean } | undefined)?.bypass === true ? { strokeDasharray: "6 4" } : undefined;
   if (Math.abs(sourceX - targetX) < 1) {
-    return <BaseEdge id={id} path={`M ${sourceX} ${sourceY} L ${targetX} ${targetY}`} />;
+    return <BaseEdge id={id} path={`M ${sourceX} ${sourceY} L ${targetX} ${targetY}`} style={style} />;
   }
-  const fan = !source.startsWith("insert:");
+  // Out of a step the lanes fan out; into a point, a lane's end or the way past they come together.
+  const fan = source.startsWith("step:") || source.startsWith("trigger:");
   const turn = fan ? sourceY + Math.min(8, (targetY - sourceY) / 2) : targetY - Math.min(8, (targetY - sourceY) / 2);
   const r = Math.min(BEND, Math.abs(targetX - sourceX) / 2, Math.abs(turn - sourceY), Math.abs(targetY - turn));
   const dir = targetX > sourceX ? 1 : -1;
@@ -470,10 +660,10 @@ function LaneEdge({ id, source, sourceX, sourceY, targetX, targetY }: EdgeProps)
     `Q ${targetX} ${turn} ${targetX} ${turn + r}`,
     `L ${targetX} ${targetY}`,
   ].join(" ");
-  return <BaseEdge id={id} path={path} />;
+  return <BaseEdge id={id} path={path} style={style} />;
 }
 
-const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode };
+const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode, end: EndNode, laneEnd: LaneEndNode, bypass: BypassNode };
 const EDGE_TYPES = { lane: LaneEdge };
 
 /** The overview map shows from this many nodes (steps and insert points) on. */
@@ -503,7 +693,7 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
     }));
     const stepNodes: Node[] = computed.nodes.map((n) => ({
       id: n.key,
-      type: n.kind === "insert" ? "point" : "step",
+      type: n.kind === "insert" ? "point" : n.kind === "trigger" ? "step" : n.kind,
       position: { x: n.x, y: n.y },
       width: n.width,
       height: n.height,
@@ -515,8 +705,13 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       style: { pointerEvents: "all" },
       // A step with its menu open lies above the nodes drawn after it, so the
       // menu is never covered by the next step (FLO-13-A3).
-      zIndex: n.kind !== "insert" && n.stepId === actions.menu ? 1 : 0,
-      data: n.kind === "insert" ? { point: n.point } : { stepId: n.stepId, trigger: n.kind === "trigger" },
+      zIndex: (n.kind === "step" || n.kind === "trigger") && n.stepId === actions.menu ? 1 : n.kind === "laneEnd" && n.lane === actions.lanes?.menu ? 1 : 0,
+      data:
+        n.kind === "insert"
+          ? { point: n.point, join: n.join === true }
+          : n.kind === "laneEnd"
+            ? { lane: n.lane }
+            : { stepId: n.stepId, trigger: n.kind === "trigger" },
     }));
     const passed = (key: string): boolean => {
       const node = computed.nodes.find((n) => n.key === key);
@@ -535,6 +730,7 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
         type: "lane",
         focusable: false,
         selectable: false,
+        ...(e.variant === "bypass" ? { data: { bypass: true } } : {}),
         ...(passed(from) ? { className: "flow-edge-passed" } : {}),
       };
     });

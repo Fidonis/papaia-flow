@@ -12,6 +12,27 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: if/else, ends and error paths on the canvas. A new "Verzweigung"
+  comes with the lanes "Wenn …" (its condition is asked for at once) and
+  "Sonst". Every way ends visibly: the main line ends in "Ende ·
+  erfolgreich", an end step is drawn as an end card with its outcome and
+  message and without a line out of it, no insert point follows it, and
+  steps after it are marked "Wird nie erreicht". A branch without "Sonst"
+  shows the way past it ("Kein Fall trifft zu"), the point below a step's
+  lanes is marked as the place where they come together, and an error path
+  that does not end says that the run goes on after it. The end of an
+  if/else lane is a handle: dragged onto a later insert point of the
+  branch's list the lane rejoins only there, and the steps it skips move
+  into the other lane ("Sonst" is created when missing); dropped on the end
+  of the main line it ends the run there, as succeeded or with an error. The
+  same choices are in a menu on the handle, on the canvas and in the
+  outline. Rejoining later is offered only for a branch with one case and
+  only while neither way ends the run. A step's menu offers "Bei Fehler
+  absichern …" (an error path around the step, ending the run with an error
+  or with steps of one's own) and, on the error path, "Absicherung
+  aufheben". A case without a condition and an empty lane are named by the
+  check as a missing value. No change of the definition schema or the
+  validator.
 - Editor: a trigger can be removed and replaced. Its menu offers
   "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
   entfernen"; a drop on the trigger's card (and, with one trigger, a click
