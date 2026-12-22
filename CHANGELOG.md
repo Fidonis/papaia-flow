@@ -300,6 +300,13 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Validator: the length of a person's run (`FLOW-IDENTITY-SECTION-TOO-LONG`,
+  `FLOW-IDENTITY-SECTION-LONG`) counts only steps the planner plans. Value
+  steps (`set`, `transform`, `data`), ends and containers (`try`, `block`,
+  `switch`, `for`, `parallel`, `repeat`) take no time of their own, so
+  guarding a step with a try and a value step or an end no longer makes a
+  workflow that runs as the starting person unsaveable.
+
 - flow-api had no privilege on the tables of own templates (ADR 0189), of
   the model usage and of batches, so the console's "Vorlagen" page, the
   figures of a workflow and the error list of a batch step failed with

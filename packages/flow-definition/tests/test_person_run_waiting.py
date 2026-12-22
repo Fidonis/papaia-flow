@@ -46,7 +46,6 @@ def test_without_the_delegation_a_waiting_person_run_is_refused_as_today(
 ) -> None:
     codes = _codes(with_steps(SMOKE, run_as=PERSON, triggers=WEBHOOK), settings)
     assert "FLOW-IDENTITY-CALLER-WAITING" in codes
-    assert "FLOW-IDENTITY-SECTION-TOO-LONG" in codes
 
 
 def test_with_the_delegation_the_smoke_workflow_passes_and_stays_a_person_run() -> None:
@@ -81,7 +80,7 @@ def test_with_the_delegation_every_waiting_step_is_allowed(step: str) -> None:
 
 
 def test_with_the_delegation_the_step_timeouts_are_not_bounded_by_a_section() -> None:
-    steps = "".join(f"    - {{id: s{i}, type: set@1, values: {{}}}}\n" for i in range(5))
+    steps = "".join(f"    - {{id: s{i}, type: mcp@1, server: S, tool: t}}\n" for i in range(5))
     text = with_steps(steps, run_as=PERSON)
     assert _codes(text) == ["FLOW-IDENTITY-SECTION-TOO-LONG"]
     report = validate_text(text, DELEGATED)
