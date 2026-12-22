@@ -55,6 +55,9 @@ const CATALOGUE: CatalogEntry[] = [
 ];
 
 /** flow-api as far as the editor uses it: versions, revisions, one lock. */
+/** When the stand-in says a draft was saved. */
+const SAVED_AT = "2026-11-23T09:15:00Z";
+
 class StandIn implements DraftApi {
   versions = new Map<string, { revision: string; document: Definition }[]>();
   locks = new Map<string, string>();
@@ -94,7 +97,7 @@ class StandIn implements DraftApi {
     const next = String(this.next++);
     this.versions.set(workflow, [...stored, { revision: next, document: JSON.parse(JSON.stringify(definition)) as Definition }]);
     this.locks.set(workflow, this.person);
-    return { kind: "saved", revision: next, at: "2026-11-23T09:15:00Z" };
+    return { kind: "saved", revision: next, at: SAVED_AT };
   };
 
   lock = async (workflow: string): Promise<Lock> => {
@@ -123,10 +126,10 @@ async function drop(point: string, block: string): Promise<void> {
 
 async function savedOnce(server: StandIn, count: number): Promise<void> {
   await waitFor(() => expect(server.saves.length).toBe(count), { timeout: 4000 });
-  await screen.findByText("Gespeichert 10:15", undefined, { timeout: 4000 }).catch(async () => {
-    // The time is shown in the browser's time zone; any saved line will do.
-    await screen.findByText(/^Gespeichert /);
-  });
+  // The time of the stand-in's save, shown in the time zone the tests run in
+  // (a fixed "10:15" held only in Central Europe and cost a wait of seconds elsewhere).
+  const time = new Date(SAVED_AT).toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit" });
+  await screen.findByText(`Gespeichert ${time}`);
 }
 
 const STORED: Definition = {
@@ -412,8 +415,6 @@ describe("saving safely", () => {
     return server;
   }
 
-  // Each of the two waits for one save after the editor's delay of a second;
-  // together they came close to the time a test has on a slow runner.
   it("stores an if/else without its empty \"Sonst\"", async () => {
     const server = ifElseServer();
     // The submission asks flow-api about the stored form of the draft too.
