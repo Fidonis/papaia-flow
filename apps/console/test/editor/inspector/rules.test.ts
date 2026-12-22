@@ -26,20 +26,40 @@ describe("when the focus view offers the condition (ADR 0213, spec C 3.2)", () =
 });
 
 describe("what \"Wenn etwas schiefgeht\" offers", () => {
+  const none = { section: false, onError: false, timeout: false, retry: false, key: false, safe: false };
+
   it("offers nothing on a trigger, an end and a branch", () => {
-    expect(failureRule({ type: "form@1", trigger: true })).toEqual({ section: false, retry: false, key: false });
-    expect(failureRule({ type: "end@1", trigger: false })).toEqual({ section: false, retry: false, key: false });
-    expect(failureRule({ type: "switch@1", trigger: false })).toEqual({ section: false, retry: false, key: false });
+    expect(failureRule({ type: "form@1", trigger: true })).toEqual(none);
+    expect(failureRule({ type: "end@1", trigger: false })).toEqual(none);
+    expect(failureRule({ type: "switch@1", trigger: false })).toEqual(none);
   });
 
-  it("offers everything for a block that does not say its effect", () => {
-    expect(failureRule({ type: "acme/x@1", trigger: false })).toEqual({ section: true, retry: true, key: true });
+  it("offers no time limit and no attempts for a value step, whose run the planner works out itself", () => {
+    for (const type of ["set@1", "transform@1", "data@1", "block@1", "try@1"]) {
+      expect(failureRule({ type, trigger: false })).toEqual(none);
+    }
   });
 
-  it("follows effect and repeatability: no second attempt of what may act only once, a key for what writes or sends", () => {
-    expect(failureRule({ type: "llm@1", trigger: false, effect: "read", repeatability: "safe" })).toEqual({ section: true, retry: true, key: false });
-    expect(failureRule({ type: "notify@1", trigger: false, effect: "send", repeatability: "at_most_once" })).toEqual({ section: true, retry: false, key: true });
-    expect(failureRule({ type: "x/y@1", trigger: false, effect: "write", repeatability: "idempotent" })).toEqual({ section: true, retry: true, key: true });
+  it("offers attempts without a key only for what the planner repeats as it is", () => {
+    expect(failureRule({ type: "llm@1", trigger: false, effect: "read" })).toEqual({ section: true, onError: true, timeout: true, retry: true, key: false, safe: true });
+    expect(failureRule({ type: "state.get@1", trigger: false })).toMatchObject({ retry: true, key: false, safe: true });
+  });
+
+  it("offers the key beside the attempts for every other step, a read included", () => {
+    expect(failureRule({ type: "notify@1", trigger: false, effect: "send" })).toEqual({ section: true, onError: true, timeout: true, retry: true, key: true, safe: false });
+    expect(failureRule({ type: "http/get@1", trigger: false, effect: "read" })).toEqual({ section: true, onError: true, timeout: true, retry: true, key: true, safe: false, reads: true });
+  });
+
+  it("offers one attempt only for a wait, an approval and a batch", () => {
+    for (const type of ["approval@1", "wait@1", "wait_signal@1", "batch@1"]) {
+      expect(failureRule({ type, trigger: false })).toMatchObject({ section: true, timeout: true, retry: false, key: false });
+    }
+  });
+
+  it("offers \"Bei Fehler\" only where the run honours it", () => {
+    expect(failureRule({ type: "subflow@1", trigger: false })).toMatchObject({ onError: false, timeout: true });
+    expect(failureRule({ type: "set@1", trigger: false }).onError).toBe(false);
+    expect(failureRule({ type: "mail/send@1", trigger: false }).onError).toBe(true);
   });
 
   it("knows the blocks that only steer the run", () => {

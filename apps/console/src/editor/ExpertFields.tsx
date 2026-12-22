@@ -12,7 +12,9 @@ import { COMPARISONS, readCondition, subjectOf, UNARY, writeCondition, type Comp
 import type { Source } from "./form";
 
 const UNITS = ["s", "m", "h", "d", "bh", "bd"] as const;
-type Unit = (typeof UNITS)[number];
+/** Milliseconds are kept as stored and offered only for such a value. */
+const STORED_UNITS = ["ms", ...UNITS] as const;
+type Unit = (typeof STORED_UNITS)[number];
 const DURATION = /^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$/;
 
 export interface ExpertDraft {
@@ -45,7 +47,7 @@ const EMPTY: Condition = { subject: "", comparison: "eq", value: "" };
 function duration(value: unknown, fallback: Unit): { amount: string; unit: Unit } {
   const found = typeof value === "string" ? DURATION.exec(value) : null;
   const unit = (found?.[2] ?? fallback) as Unit;
-  return { amount: found?.[1] ?? "", unit: (UNITS as readonly string[]).includes(unit) ? unit : fallback };
+  return { amount: found?.[1] ?? "", unit: (STORED_UNITS as readonly string[]).includes(unit) ? unit : fallback };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -159,7 +161,7 @@ export function Duration(props: {
           onChange={(e) => props.onChange({ ...props.value, amount: e.target.value })}
         />
         <select aria-label={text(lang, "expert.unit", { field: props.label })} value={props.value.unit} onChange={(e) => props.onChange({ ...props.value, unit: e.target.value as Unit })}>
-          {UNITS.map((u) => (
+          {(props.value.unit === "ms" ? STORED_UNITS : UNITS).map((u) => (
             <option key={u} value={u}>
               {text(lang, `expert.unit.${u}`)}
             </option>

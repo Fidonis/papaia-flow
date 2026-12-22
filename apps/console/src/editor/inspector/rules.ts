@@ -3,6 +3,8 @@
 // the rules only decide what is offered for a step that has none, so nothing
 // a definition holds is ever hidden or lost.
 
+import { honoursOnError } from "../structure";
+
 /** How the condition "Nur ausführen, wenn …" appears. */
 export type ConditionShow =
   /** Not offered: the block or the place gives it no meaning. */
@@ -49,35 +51,65 @@ export function conditionRule(input: { readonly type: string; readonly stored: b
   return { show: "collapsed" };
 }
 
-/** What a block's effect and repeatability let the section "Wenn etwas schiefgeht" offer. */
+/**
+ * Kinds the planner treats as safe to repeat without a key. Mirrors `SAFE` in
+ * packages/flow-interpreter/src/papaia_flow_interpreter/planner.py (AR-13);
+ * test_console_planner_mirror.py compares both.
+ */
+export const PLANNER_SAFE: ReadonlySet<string> = new Set(["llm", "llm.tools", "artifact.get", "state.get"]);
+
+/**
+ * Kinds whose own run never goes through the planner's step plan
+ * (`plan_step`): a time limit and further attempts do nothing there.
+ * Containers and value steps are worked out by the planner itself; an end
+ * stops the run.
+ */
+const NOT_PLANNED = new Set(["switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "end"]);
+
+/** Kinds the planner plans with one attempt of their own, whatever is stored: waits, a batch, a review. */
+const ONE_ATTEMPT = new Set(["approval", "wait", "wait_signal", "batch", "validate"]);
+
+/** What "Wenn etwas schiefgeht" offers for a step, as the planner treats it. */
 export interface FailureRule {
   /** The section is shown at all. */
   readonly section: boolean;
-  /** "Erneut versuchen" is offered; else a note says why not. */
+  /** "Bei Fehler" (stop or go on) has an effect. */
+  readonly onError: boolean;
+  /** The time limit has an effect. */
+  readonly timeout: boolean;
+  /** Further attempts are offered: the step is safe to repeat, or the key is offered beside them. */
   readonly retry: boolean;
-  /** The key against a double effect is offered. */
+  /** The key that lets further attempts work is offered. */
   readonly key: boolean;
+  /** The planner repeats the step without a key. */
+  readonly safe: boolean;
+  /** The block only reads: its key is named for what it does here, making attempts work. */
+  readonly reads?: true;
 }
 
+const NOTHING: FailureRule = { section: false, onError: false, timeout: false, retry: false, key: false, safe: false };
+
 /**
- * The failure settings a block offers for a step without stored values.
- * Without `effect` and `repeatability` (a block that does not say) all are
- * offered as before, so nothing is lost. Stored values are always shown by
- * the caller, whatever this says.
+ * The failure settings the planner gives an effect for a step. A step is
+ * repeated only when it is safe (`PLANNER_SAFE`) or has an idempotency key,
+ * so the key is offered beside the attempts for every other step, a read
+ * included. Stored values are always shown by the caller, with a note when
+ * they have no effect.
  */
-export function failureRule(input: { readonly type: string; readonly trigger: boolean; readonly effect?: string | undefined; readonly repeatability?: string | undefined }): FailureRule {
+export function failureRule(input: { readonly type: string; readonly trigger: boolean; readonly effect?: string | undefined }): FailureRule {
   if (input.trigger) {
-    return { section: false, retry: false, key: false };
+    return NOTHING;
   }
   const name = base(input.type);
-  // An end and a branch do no work of their own that could fail.
-  if (name === "end" || name === "switch") {
-    return { section: false, retry: false, key: false };
+  // The same kinds the canvas leaves `on_error` aside for.
+  const onError = honoursOnError({ type: input.type });
+  if (NOT_PLANNED.has(name)) {
+    return { ...NOTHING, section: onError, onError };
   }
-  const { effect, repeatability } = input;
-  const retry = effect === undefined && repeatability === undefined ? true : effect === "read" || (repeatability !== undefined && repeatability !== "at_most_once");
-  const key = effect === undefined ? true : effect === "write" || effect === "send";
-  return { section: true, retry, key };
+  const safe = PLANNER_SAFE.has(name);
+  const attempts = !ONE_ATTEMPT.has(name);
+  const key = attempts && !safe;
+  return { section: true, onError, timeout: true, retry: attempts, key, safe, ...(key && input.effect === "read" ? { reads: true as const } : {}) };
 }
 
 /** Blocks that steer the run and pass on no values of their own. */

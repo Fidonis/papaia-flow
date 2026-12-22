@@ -657,6 +657,10 @@ export function StepForm(props: StepFormProps): ReactElement {
             : kase !== null
               ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
               : [`${id}-f-${props.focus}`, `${id}-x-${props.focus}`];
+    // "" opens the form again after a change on the canvas; the focus stays there.
+    if (props.focus === "") {
+      return undefined;
+    }
     // A field that waits behind "n weitere Angaben" or in a closed section
     // shows first; the section opens on the same request.
     if (props.focus !== null && presetNames.has(props.focus)) {
@@ -1037,7 +1041,8 @@ export function StepForm(props: StepFormProps): ReactElement {
   const label = text(lang, "editor.settingsTitle", { step: props.step });
   const head = props.head;
   const trigger = props.start !== undefined;
-  const failureRule = props.failure ?? { section: expert !== undefined, retry: true, key: true };
+  // Without a rule (a form outside the editor) everything is offered, as before.
+  const failureRule: FailureRule = props.failure ?? { section: expert !== undefined, onError: true, timeout: true, retry: true, key: true, safe: false };
   const conditionRule = props.condition ?? { show: "collapsed" as const };
   const describedStored = props.expert !== undefined && props.expert.description.trim() !== "";
   const inputLabel = (name: string): string => fields.find((f) => f.name === name)?.label ?? name;
