@@ -1,8 +1,10 @@
 // The canvas of the editor (FL-04, oberflaeche 6.1 no. 3, 4, 9): React Flow
 // draws the computed layout (ADR 0003). Nodes cannot be dragged to a position,
 // connected or selected; the person edits only at insert points, by keyboard,
-// by menu, or by dropping a block or a step on an insert point. A drop anywhere
-// else changes nothing, so the step returns to its place.
+// by menu, or by dropping a block or a step on an insert point. The end of an
+// if/else lane is dropped on a later insert point or on the end of the main
+// line; its menu offers the same. A drop anywhere else changes nothing, so the
+// step returns to its place.
 
 import "@xyflow/react/dist/base.css";
 import "./canvas.css";
