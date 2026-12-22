@@ -25,7 +25,7 @@ test("RA1: Anna creates, configures, saves and reopens a workflow in the editor"
 
   await page.getByLabel("Titel").fill("Urlaubsantrag RA1");
   await expect(page.getByLabel("Kurzname")).toHaveValue("urlaubsantrag-ra1");
-  await page.getByLabel("Ordner").fill("personal");
+  await page.getByLabel("Ordner").selectOption("/personal");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 
   await insert(page, "Auslöser einfügen", "Formular");

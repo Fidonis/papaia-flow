@@ -64,7 +64,7 @@ test("FLO-12-A1: Dana creates a connection with a secret and shares it; Anna cho
 
   const anna = await personPage(browser, "/workflows/new", "Anna Albrecht");
   await anna.page.getByLabel("Titel").fill("Kundenabgleich");
-  await anna.page.getByLabel("Ordner").fill("personal");
+  await anna.page.getByLabel("Ordner").selectOption("/personal");
   await anna.page.getByRole("button", { name: "Ablauf anlegen" }).click();
   await anna.page.getByRole("button", { name: "Auslöser einfügen" }).click();
   await anna.page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Formular" }).click();

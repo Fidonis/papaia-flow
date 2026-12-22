@@ -528,14 +528,6 @@ function Results({
     item.last_run === null ? "–" : formatWhen(lang, item.last_run.started_at);
   const menu = (item: Item) => {
     const items: MenuItem[] = [{ label: text(lang, "share.action"), onSelect: () => open(item) }];
-    // Moving and copying need the own right in the folder, never a share (ADR 0156, 0210).
-    const noRight = item.may_edit === false ? { disabledReason: text(lang, "move.noRight") } : {};
-    if (move !== undefined) {
-      items.push({ label: text(lang, "move.action.menu"), onSelect: () => move(item), ...noRight });
-    }
-    if (copy !== undefined) {
-      items.push({ label: text(lang, "copy.action.menu"), onSelect: () => copy(item), ...noRight });
-    }
     const label = text(lang, item.status === "rejected" ? "submit.again" : "submit.action");
     if (item.may_submit === true) {
       items.push({ label, onSelect: () => submit(item) });
@@ -547,6 +539,14 @@ function Results({
     if (item.status === "active" && template !== undefined) {
       // flow-api decides: only an admin of the folder keeps a template (ADR 0189).
       items.push({ label: text(lang, "templates.save"), onSelect: () => template(item) });
+    }
+    // Moving and copying need the own right in the folder, never a share (ADR 0156, 0210).
+    const noRight = item.may_edit === false ? { disabledReason: text(lang, "move.noRight") } : {};
+    if (move !== undefined) {
+      items.push({ label: text(lang, "move.action.menu"), onSelect: () => move(item), ...noRight });
+    }
+    if (copy !== undefined) {
+      items.push({ label: text(lang, "copy.action.menu"), onSelect: () => copy(item), ...noRight });
     }
     items.push({ label: text(lang, "bundle.export"), onSelect: () => download(item) });
     return <Menu label={text(lang, "library.more", { title: item.title })} items={items} />;
