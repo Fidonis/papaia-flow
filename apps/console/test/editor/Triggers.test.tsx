@@ -337,8 +337,11 @@ describe("a block picked from the palette", () => {
     expect(screen.getByRole("form", { name: "Einstellungen für Von Hand starten" })).toBeTruthy();
     const stage = document.querySelector(".flow-editor-stage")!;
     expect(stage.getAttribute("data-context")).toBeNull();
+    // The canvas behind the form is out of reach, its cards included.
+    expect(stage.querySelector(".flow-editor-canvas")?.hasAttribute("inert")).toBe(true);
     await user.click(screen.getByRole("button", { name: "Ablauf daneben zeigen" }));
     expect(stage.getAttribute("data-context")).toBe("shown");
+    expect(stage.querySelector(".flow-editor-canvas")?.hasAttribute("inert")).toBe(false);
     expect(screen.getByRole("button", { name: "Ablauf ausblenden" }).getAttribute("aria-pressed")).toBe("true");
   });
 });

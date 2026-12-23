@@ -925,11 +925,21 @@
 }
 
 /* Hidden, the canvas keeps its size: the person's own view of it comes back
-   unchanged when the settings close. */
+   unchanged when the settings close. Only the drawing is hidden (the canvas
+   library sets its cards visible inline, so it is made transparent and inert
+   as well); a dialog of the view still shows over the settings. */
 .flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-view {
   position: absolute;
   inset: 0;
+  /* Its own stacking order below the form and the problems: no card of the
+     drawing rises above them, and the empty view takes no click. */
+  z-index: -1;
+}
+
+.flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-view > :is(.flow-editor-canvas, .flow-editor-outline) {
   visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-problems-dock {
@@ -938,6 +948,8 @@
 }
 
 .flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-side {
+  position: relative;
+  z-index: 1;
   grid-column: 1;
   grid-row: 1;
 }

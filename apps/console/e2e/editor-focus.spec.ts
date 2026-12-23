@@ -75,7 +75,17 @@ for (const size of [
     const editor = (await page.locator(".flow-editor-body").boundingBox())!;
     const whole = (await page.locator(".flow-editor-side").boundingBox())!;
     expect(whole.width / editor.width, "share of the settings").toBeGreaterThan(0.9);
-    await expect(page.locator(".flow-editor-canvas")).toBeHidden();
+    // No card of the canvas shows through the settings: what lies at a card's
+    // place is the form.
+    const covered = await page.locator(".react-flow__node-step").evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const r = n.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return top === null || top.closest(".flow-editor-view") === null;
+      }),
+    );
+    expect(covered.length).toBeGreaterThan(0);
+    expect(covered.every(Boolean), "cards hidden behind the settings").toBe(true);
 
     // On demand the workflow shows beside them; the settings keep most of the window.
     await page.getByRole("button", { name: "Ablauf daneben zeigen" }).click();
