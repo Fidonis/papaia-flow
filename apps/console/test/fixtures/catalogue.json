@@ -4366,7 +4366,7 @@
        "en": "The same for all mails of a conversation."
       },
       "x-title": {
-       "de": "Kennung des Verlaufs",
+       "de": "Kennung der Unterhaltung",
        "en": "Id of the thread"
       }
      },
@@ -4518,7 +4518,7 @@
      "in_reply_to": {
       "type": "string",
       "x-description": {
-       "de": "Die Kennung der Mail, auf die diese antwortet, damit sie im Verlauf steht.",
+       "de": "Die Kennung der Mail, auf die diese antwortet, damit sie bei der Unterhaltung steht.",
        "en": "The id of the mail this one answers, so it stays in the thread."
       },
       "x-level": "more",

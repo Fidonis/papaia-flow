@@ -426,7 +426,7 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
         ("send", "in_reply_to"): (
             "Antwort auf",
             "In reply to",
-            "Die Kennung der Mail, auf die diese antwortet, damit sie im Verlauf steht.",
+            "Die Kennung der Mail, auf die diese antwortet, damit sie bei der Unterhaltung steht.",
             "The id of the mail this one answers, so it stays in the thread.",
         ),
         ("send", "attachments"): (
@@ -734,7 +734,7 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "The message id as the sender gave it.",
         ),
         ("received", "thread_id"): (
-            "Kennung des Verlaufs",
+            "Kennung der Unterhaltung",
             "Id of the thread",
             "Gleich für alle Mails einer Unterhaltung.",
             "The same for all mails of a conversation.",
