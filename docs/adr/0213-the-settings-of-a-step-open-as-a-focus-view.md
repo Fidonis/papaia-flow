@@ -156,3 +156,20 @@ comes out.
   one with 300 s; with #106 it counts only the steps the planner plans, so
   value steps, ends and containers (and a guard made of them) no longer make
   such a run too long.
+
+## Addendum 1 (2026-12-23): the form takes the whole width, the context on demand
+
+In use, the context column cost room the settings needed, and a new block
+first showed its problems instead of its fields. Amended:
+
+- The focus view gives the settings the whole width. The canvas stays
+  mounted but hidden, so the person's own view of it is unchanged after the
+  form closes; "Ablauf daneben zeigen" brings back the context column of
+  point 1 for as long as the form is open.
+- A block inserted from the palette or the block choice opens its settings
+  at once (a branch with its condition, as before).
+- A draft with its trigger alone is valid (`spec.steps` may be empty; the
+  step lists inside blocks and branches stay non-empty). It is saved and can
+  be tested; the run ends at once with success.
+- The editor uses the kit's small size for buttons and fields (2 rem; every
+  target still at least 24 px) and lower step cards.

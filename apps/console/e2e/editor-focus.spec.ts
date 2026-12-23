@@ -5,6 +5,14 @@
 // back and the focus to the step's card.
 import { expect, test, type Page } from "@playwright/test";
 
+/** A picked block opens its settings; the test goes on in the canvas. */
+async function closeSettings(page: Page): Promise<void> {
+  const side = page.locator(".flow-editor-side");
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+}
+
 async function signIn(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -14,6 +22,7 @@ async function signIn(page: Page, path: string): Promise<void> {
 async function insert(page: Page, point: string, block: string): Promise<void> {
   await page.getByRole("button", { name: point }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: block, exact: true }).click();
+  await closeSettings(page);
 }
 
 /** Runs in the page: the smallest size on screen of a text in a card of the context column. */
@@ -62,9 +71,15 @@ for (const size of [
     const form = page.getByRole("form", { name: "Einstellungen für Freigabe" });
     await expect(form).toBeVisible();
 
-    // Most of the window: the settings are wider than everything else beside them.
-    const side = (await page.locator(".flow-editor-side").boundingBox())!;
+    // The whole width: the workflow is not drawn beside the settings.
     const editor = (await page.locator(".flow-editor-body").boundingBox())!;
+    const whole = (await page.locator(".flow-editor-side").boundingBox())!;
+    expect(whole.width / editor.width, "share of the settings").toBeGreaterThan(0.9);
+    await expect(page.locator(".flow-editor-canvas")).toBeHidden();
+
+    // On demand the workflow shows beside them; the settings keep most of the window.
+    await page.getByRole("button", { name: "Ablauf daneben zeigen" }).click();
+    const side = (await page.locator(".flow-editor-side").boundingBox())!;
     expect(side.width / editor.width, "share of the settings").toBeGreaterThan(0.6);
     expect(side.height, "the settings fill the height").toBeGreaterThan(size.height * 0.5);
 
@@ -116,8 +131,9 @@ test("Escape with changes asks first, and the person's own view comes back after
 
   // The person's own scale.
   const canvas = page.locator(".flow-editor-canvas");
-  for (let n = 0; n < 3; n += 1) {
-    await page.locator(".react-flow__controls-zoomin").click();
+  // Smaller than the fit: the small workflow fits at the largest scale already.
+  for (let n = 0; n < 2; n += 1) {
+    await page.locator(".react-flow__controls-zoomout").click();
   }
   await page.waitForTimeout(400);
   const own = await canvas.evaluate(viewOf);

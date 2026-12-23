@@ -63,9 +63,9 @@
 .flow-editor-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--pk-space-2) var(--pk-space-4);
+  gap: var(--pk-space-2) var(--pk-space-3);
   align-items: center;
-  padding: var(--pk-space-3) var(--pk-space-5);
+  padding: var(--pk-space-2) var(--pk-space-4);
   border-bottom: 1px solid var(--pk-color-border);
   background: var(--pk-color-surface-raised);
 }
@@ -82,8 +82,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   background: var(--pk-color-primary);
   color: var(--pk-color-on-primary);
 }
@@ -351,8 +351,8 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--pk-space-3);
-  padding: var(--pk-space-2) var(--pk-space-2) var(--pk-space-2) var(--pk-space-3);
+  gap: var(--pk-space-2);
+  padding: var(--pk-space-1) var(--pk-space-2) var(--pk-space-1) var(--pk-space-3);
   border: 1px solid var(--pk-color-border);
   background: var(--pk-color-surface-raised);
   box-shadow: inset 4px 0 0 var(--flow-group), var(--pk-shadow-sm);
@@ -391,8 +391,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
   background: color-mix(in srgb, var(--flow-group) 16%, var(--pk-color-surface-raised));
   color: color-mix(in srgb, var(--flow-group) 72%, var(--pk-color-text));
 }
@@ -406,6 +406,7 @@
 .flow-editor-step-name {
   display: -webkit-box;
   overflow: hidden;
+  font-size: var(--pk-text-sm);
   font-weight: 600;
   line-height: var(--pk-text-sm-line-height);
   overflow-wrap: anywhere;
@@ -737,39 +738,38 @@
   font-size: var(--pk-text-xs);
 }
 
-/* In a low window the blocks keep the room; the search field says the rest. */
-@media (max-height: 820px) {
-  .flow-editor-palette.flow-editor-palette {
-    gap: var(--pk-space-1-5);
-  }
+/* The palette is compact: a block is one line with its symbol; its
+   description is its tooltip, and the search field says the rest. */
+.flow-editor-palette.flow-editor-palette {
+  gap: var(--pk-space-1-5);
+}
 
-  .flow-editor-palette .flow-editor-palette-hint,
-  .flow-editor-palette .flow-editor-block .flow-editor-block-text {
-    display: none;
-  }
+.flow-editor-palette .flow-editor-palette-hint,
+.flow-editor-palette .flow-editor-block .flow-editor-block-text {
+  display: none;
+}
 
-  .flow-editor-palette.flow-editor-palette h2 {
-    margin: 0;
-  }
+.flow-editor-palette.flow-editor-palette h2 {
+  margin: 0;
+}
 
-  .flow-editor-palette .flow-editor-block.flow-editor-block {
-    min-height: 2rem;
-    padding-block: 0;
-  }
+.flow-editor-palette .flow-editor-block.flow-editor-block {
+  min-height: 2rem;
+  padding-block: 0;
+}
 
-  .flow-editor-palette li + li {
-    margin-block-start: 0;
-  }
+.flow-editor-palette li + li {
+  margin-block-start: 0;
+}
 
-  .flow-editor-palette .flow-editor-block .flow-editor-block-symbol {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
+.flow-editor-palette .flow-editor-block .flow-editor-block-symbol {
+  width: 1.5rem;
+  height: 1.5rem;
+}
 
-  .flow-editor-palette .pk-alert {
-    padding-block: var(--pk-space-2);
-    font-size: var(--pk-text-sm);
-  }
+.flow-editor-palette .pk-alert {
+  padding-block: var(--pk-space-2);
+  font-size: var(--pk-text-sm);
 }
 
 .flow-editor-palette-search label {
@@ -916,6 +916,34 @@
 
 .flow-editor-stage[data-side="focus"] > :not(.flow-editor-view, .flow-editor-problems-dock, .flow-editor-side) {
   grid-column: 1;
+}
+
+/* Unless the steps around it are asked for, the form takes the whole width
+   and the problems stay below it. */
+.flow-editor-stage[data-side="focus"]:not([data-context="shown"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Hidden, the canvas keeps its size: the person's own view of it comes back
+   unchanged when the settings close. */
+.flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-view {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-problems-dock {
+  grid-column: 1;
+  border-right: 0;
+}
+
+.flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-side {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.flow-editor-context-toggle {
+  margin: var(--pk-space-2) var(--pk-space-4) 0;
 }
 
 .flow-editor-side {
@@ -1752,4 +1780,22 @@
   gap: var(--pk-space-2);
   border: 0;
   padding: 0;
+}
+
+/* The editor is a working surface: buttons and fields take the kit's small
+   size (2 rem, every target still at least 24 px), so a workflow and its
+   settings fit the window with less scrolling. */
+.flow-editor .pk-btn:not([data-pk-size]) {
+  min-height: var(--pk-space-8);
+  padding: var(--pk-space-1) var(--pk-space-3);
+  gap: var(--pk-space-1);
+}
+
+.flow-editor :is(input:not([type="checkbox"], [type="radio"]), select) {
+  min-height: var(--pk-space-8);
+  padding-block: var(--pk-space-1);
+}
+
+.flow-editor-side .pk-field {
+  margin-block-end: var(--pk-space-3);
 }

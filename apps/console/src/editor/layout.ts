@@ -7,7 +7,7 @@
 import { conditional, endIndex, onlyGoesOn, insertPoints, isIfElse, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
 
 export const STEP_W = 280;
-export const STEP_H = 68;
+export const STEP_H = 56;
 /** An end with a condition or a message says it on up to three lines. */
 export const END_CARD_H = 92;
 export const POINT_W = 28;

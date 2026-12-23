@@ -30,6 +30,8 @@
   "editor.undo": "Undo",
   "editor.redo": "Redo",
   "editor.lockedBy": "{name} is editing this workflow. You can only view the workflow.",
+  "editor.contextShow": "Show the workflow beside it",
+  "editor.contextHide": "Hide the workflow",
   "editor.inserted": "“{step}” inserted.",
   "editor.insertFailed": "“{step}” cannot be inserted here.",
   "editor.removed": "“{step}” deleted.",

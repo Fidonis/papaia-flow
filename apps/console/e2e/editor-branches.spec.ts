@@ -11,6 +11,14 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page, type Response } from "@playwright/test";
 
+/** A picked block opens its settings; the test goes on in the canvas. */
+async function closeSettings(page: Page): Promise<void> {
+  const side = page.locator(".flow-editor-side");
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+}
+
 async function signIn(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -62,9 +70,15 @@ async function savedWith(page: Page, wanted: (steps: Steps) => boolean): Promise
 const COMPLETE: Saved = { empty: [], issues: [] };
 
 /** Picks a block in the block choice of an insert point. */
-async function insertAt(page: Page, point: string, block: string): Promise<void> {
+async function insertAt(page: Page, point: string, block: string, keepOpen = false): Promise<void> {
   await page.getByRole("button", { name: point }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: block, exact: true }).click();
+  if (keepOpen) {
+    // The settings stay open; the workflow shows beside them.
+    await page.getByRole("button", { name: "Ablauf daneben zeigen" }).click();
+  } else {
+    await closeSettings(page);
+  }
 }
 
 /** Fills the settings of a step through its menu and gives the save of them. */
@@ -106,7 +120,7 @@ async function pdfBranch(page: Page, title: string): Promise<void> {
   // Still incomplete: the case lacks its condition and a step. flow-api
   // refuses to store an empty step list (422, "Noch nicht gespeichert"); the
   // stand-in stores it, so this save is not waited for.
-  await insertAt(page, "Schritt nach Von Hand starten einfügen", "Verzweigung");
+  await insertAt(page, "Schritt nach Von Hand starten einfügen", "Verzweigung", true);
   const lanes = page.locator(".flow-editor-lane-name");
   await expect(lanes.filter({ hasText: "Fall 1: Bedingung fehlt" })).toBeVisible();
   await expect(lanes.filter({ hasText: /^Sonst: weiter$/ })).toBeVisible();

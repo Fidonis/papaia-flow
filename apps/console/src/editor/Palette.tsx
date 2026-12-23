@@ -73,6 +73,7 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
                   onDragStart={start(block)}
                   onClick={() => onPick(block)}
                   aria-describedby={described(block)}
+                  title={block.description}
                 >
                   <span className="flow-editor-block-symbol">
                     <Icon name={symbolOf(block)} />

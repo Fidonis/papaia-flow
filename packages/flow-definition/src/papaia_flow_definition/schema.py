@@ -967,7 +967,10 @@ def build_schema() -> dict[str, Any]:
                         "minItems": 1,
                         "items": {"$ref": "#/$defs/trigger"},
                     },
-                    "steps": _STEPS,
+                    # A draft starts with its trigger alone and is saved and
+                    # tested that way; the run then ends at once. The step
+                    # lists inside blocks and branches stay non-empty.
+                    "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
                 },
                 ("data_class", "run_as", "triggers", "steps"),
             ),

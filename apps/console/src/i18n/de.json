@@ -30,6 +30,8 @@
   "editor.undo": "Rückgängig",
   "editor.redo": "Wiederholen",
   "editor.lockedBy": "Wird von {name} bearbeitet. Sie sehen den Ablauf nur lesend.",
+  "editor.contextShow": "Ablauf daneben zeigen",
+  "editor.contextHide": "Ablauf ausblenden",
   "editor.inserted": "„{step}“ eingefügt.",
   "editor.insertFailed": "„{step}“ lässt sich hier nicht einfügen.",
   "editor.removed": "„{step}“ gelöscht.",

@@ -525,7 +525,10 @@
           }
         },
         "steps": {
-          "$ref": "#/$defs/steps"
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
         }
       },
       "required": [
