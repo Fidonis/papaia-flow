@@ -85,7 +85,9 @@ spec:
       values: {order: "${trigger.data.order}"}
       timeout: 60s
 """
-WAITING = {"FLOW-IDENTITY-CALLER-WAITING", "FLOW-IDENTITY-SECTION-TOO-LONG"}
+# Only the approval counts toward the section (300 s): value steps and the
+# end take no time of their own, so the wait alone refuses the smoke run.
+WAITING = {"FLOW-IDENTITY-CALLER-WAITING"}
 DELEGATED = Environment("prod", delegated_person_runs=True)
 PLAIN = Environment("prod")
 

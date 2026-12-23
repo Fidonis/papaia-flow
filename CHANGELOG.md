@@ -379,6 +379,12 @@ file mirrors the published releases.
   not really move is fitted again.
 - Console: the account menu never names the person by the user id when the
   token carries no name.
+- Validator: the length of a person's run (`FLOW-IDENTITY-SECTION-TOO-LONG`,
+  `FLOW-IDENTITY-SECTION-LONG`) counts only steps the planner plans. Value
+  steps (`set`, `transform`, `data`), ends and containers (`try`, `block`,
+  `switch`, `for`, `parallel`, `repeat`) take no time of their own, so
+  guarding a step with a try and a value step or an end no longer makes a
+  workflow that runs as the starting person unsaveable.
 
 - flow-api had no privilege on the tables of own templates (ADR 0189), of
   the model usage and of batches, so the console's "Vorlagen" page, the

@@ -383,25 +383,44 @@ def test_caller_synchronous_section_is_allowed() -> None:
 
 def test_caller_section_longer_than_p05_is_rejected() -> None:
     """T-74: three steps with the default timeout of 300 s exceed 600 s."""
-    steps = "".join(f"    - {{id: s{i}, type: set@1, values: {{}}}}\n" for i in range(3))
+    steps = "".join(f"    - {{id: s{i}, type: mcp@1, server: S, tool: t}}\n" for i in range(3))
     assert "FLOW-IDENTITY-SECTION-TOO-LONG" in _codes(with_steps(steps, run_as=CALLER))
     short = "".join(
-        f"    - {{id: s{i}, type: set@1, values: {{}}, timeout: 60s}}\n" for i in range(3)
+        f"    - {{id: s{i}, type: mcp@1, server: S, tool: t, timeout: 60s}}\n" for i in range(3)
     )
     assert "FLOW-IDENTITY-SECTION-TOO-LONG" not in _codes(with_steps(short, run_as=CALLER))
+
+
+def test_caller_section_counts_only_steps_the_planner_plans() -> None:
+    """Value steps, ends and containers take no time of their own: a guard
+    (a try with a value step or an end) leaves a short section short."""
+    guarded = (
+        "    - id: guard\n"
+        "      type: try@1\n"
+        "      steps: [{id: call, type: mcp@1, server: S, tool: t}]\n"
+        "      catch:\n"
+        "        - {id: note, type: set@1, values: {failed: true}}\n"
+        "        - {id: stop, type: end@1, outcome: failed}\n"
+        "    - {id: keep, type: set@1, values: {}}\n"
+        "    - {id: shape, type: transform@1, output: {}}\n"
+        "    - {id: call2, type: mcp@1, server: S, tool: t}\n"
+    )
+    assert "FLOW-IDENTITY-SECTION-TOO-LONG" not in _codes(with_steps(guarded, run_as=CALLER))
+    values = "".join(f"    - {{id: s{i}, type: set@1, values: {{}}}}\n" for i in range(5))
+    assert validate_text(with_steps(values, run_as=CALLER)).warnings == []
 
 
 def test_caller_section_above_300_s_gets_a_warning() -> None:
     """T-74: a section that can outlast a fresh 300 s token is valid but flagged."""
     steps = "".join(
-        f"    - {{id: s{i}, type: set@1, values: {{}}, timeout: 120s}}\n" for i in range(3)
+        f"    - {{id: s{i}, type: mcp@1, server: S, tool: t, timeout: 120s}}\n" for i in range(3)
     )
     report = validate_text(with_steps(steps, run_as=CALLER))
     assert report.ok
     assert [w.code for w in report.warnings] == ["FLOW-IDENTITY-SECTION-LONG"]
     assert report.to_dict()["warnings"] == [w.to_dict() for w in report.warnings]
     short = "".join(
-        f"    - {{id: s{i}, type: set@1, values: {{}}, timeout: 100s}}\n" for i in range(3)
+        f"    - {{id: s{i}, type: mcp@1, server: S, tool: t, timeout: 100s}}\n" for i in range(3)
     )
     assert validate_text(with_steps(short, run_as=CALLER)).warnings == []
     service = with_steps(steps, run_as="{mode: service, identity: svc-flow-x}")
