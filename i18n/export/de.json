@@ -5540,6 +5540,56 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.sourceName.docs",
+    "text": "Dokumente",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.files",
+    "text": "Dateien",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.http",
+    "text": "Web-Schnittstellen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.mail",
+    "text": "E-Mail",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.modbus",
+    "text": "Modbus-Geräte",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.mqtt",
+    "text": "MQTT",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.schedule",
+    "text": "Zeitplan",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.soap",
+    "text": "SOAP-Dienste",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.sql",
+    "text": "Datenbank",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.webhook",
+    "text": "Webhooks",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.group.source",
     "text": "Aus {name}",
     "kind": "text"
