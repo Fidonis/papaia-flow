@@ -263,7 +263,7 @@ export function NewWorkflowPage({
           </a>
         </div>
       </form>
-      <aside className="flow-new-next" aria-labelledby="new-next-title">
+      <aside className={`${classes.card} flow-new-next`} aria-labelledby="new-next-title">
         <h2 id="new-next-title">{text(lang, "new.nextTitle")}</h2>
         <ol>
           <li>{text(lang, "new.next1")}</li>

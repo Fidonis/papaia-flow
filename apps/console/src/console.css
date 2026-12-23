@@ -399,7 +399,6 @@
   margin: 0;
   padding: var(--pk-space-4);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
 }
 .flow-new-runas legend {
   padding: 0 var(--pk-space-2);
@@ -411,7 +410,6 @@
   align-items: flex-start;
   padding: var(--pk-space-3);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
   cursor: pointer;
 }
 .flow-new-option:has(input:checked) {
@@ -445,7 +443,6 @@
   justify-items: start;
   padding: var(--pk-space-5);
   border: 1px solid var(--pk-color-border);
-  border-radius: var(--pk-radius-box);
   background: var(--pk-color-surface-raised);
 }
 .flow-new-next h2 {
