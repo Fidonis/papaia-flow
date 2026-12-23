@@ -244,6 +244,11 @@ export function Editor({
   // The focus view gives the form the whole width; the steps around the open
   // one show beside it on demand.
   const [contextShown, setContextShown] = useState(false);
+  // The drawing behind a whole-width form is out of reach, its cards included.
+  const drawingHidden = configuring !== null && lockedBy === null && !contextShown;
+  useEffect(() => {
+    view.current?.querySelectorAll(":scope > .flow-editor-canvas, :scope > .flow-editor-outline").forEach((el) => el.toggleAttribute("inert", drawingHidden));
+  });
   const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
   const [moreOpen, setMoreOpen] = useState(false);
   // The step whose result of the test run is open, and the replay's position.
