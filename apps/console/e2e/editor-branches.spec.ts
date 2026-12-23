@@ -91,7 +91,12 @@ async function pdfBranch(page: Page, title: string): Promise<void> {
   await page.getByLabel("Titel").fill(title);
   await page.getByLabel("Ordner").selectOption("/finanzen");
   // Under a service account, as flow-api asks of a workflow of several steps (P-05).
-  await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+  await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
+  // The list appears only when more than one account is usable.
+  const accounts = page.getByLabel("Dienstkonto", { exact: true });
+  if ((await accounts.count()) > 0) {
+    await accounts.selectOption("svc-flow-office");
+  }
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 
   await insertAt(page, "Auslöser einfügen", "Von Hand starten");

@@ -19,8 +19,9 @@ import { forStorage, type BlockChoice, type Definition } from "./editor/structur
 import type { UsableConnection } from "./adminApi";
 import { draftApi, FOLDER, NAME, type DraftApi, type Saved } from "./draftApi";
 import { FolderPicker } from "./FolderPicker";
-import { rememberFolder, toMetadata, toPath, type FolderList } from "./folderApi";
-import { AccountChoice, slug } from "./Start";
+import { createFolder, renameFolder, rememberFolder, toMetadata, toPath, type FolderList, type Outcome } from "./folderApi";
+import { NewFolderDialog } from "./FolderManagement";
+import { slug } from "./Start";
 import { usableAccounts } from "./startApi";
 import { EditorSubmit } from "./EditorSubmit";
 import { submitApi, type SubmitApi } from "./submitApi";
@@ -106,14 +107,19 @@ export function NewWorkflowPage({
   accountsOf = usableAccounts,
   folders,
   folderQuery = folderOfAddress(),
+  newFolder = makeFolder,
 }: EditorPageProps & {
   readonly accountsOf?: () => Promise<string[]>;
   /** The folders to choose from (`GET /folders?for=create`). */
   readonly folders?: () => Promise<FolderList | null>;
   /** `?folder=` of the address: the folder the library showed. */
   readonly folderQuery?: string | null;
+  /** Creating a folder right from the page: the folder, then its display name. */
+  readonly newFolder?: (path: string, title: string, csrf: string) => Promise<Outcome>;
 }): ReactElement {
   const palette = usePalette(api, lang);
+  const [creatingBelow, setCreatingBelow] = useState<string | null>(null);
+  const [folderVersion, setFolderVersion] = useState(0);
   const [place, setPlace] = useState({ title: "", name: "", folder: "", account: "" });
   // A workflow that starts by itself or waits for a decision runs under a
   // service account (FLO-05-A2); flow-api checks the right to name it.
@@ -176,34 +182,126 @@ export function NewWorkflowPage({
     }
   };
   const pickFolder = (path: string) => setPlace((now) => ({ ...now, folder: toMetadata(path) }));
-  const field = (id: string, label: TextKey, value: string, max: number, change: (v: string) => void) => (
+  const field = (id: string, label: TextKey, value: string, max: number, change: (v: string) => void, help?: TextKey) => (
     <div className={classes.field}>
       <label htmlFor={id}>{text(lang, label)}</label>
-      <input id={id} required maxLength={max} value={value} onChange={(e) => change(e.target.value)} />
+      {help !== undefined && <p id={`${id}-help`}>{text(lang, help)}</p>}
+      <input id={id} required maxLength={max} value={value} aria-describedby={help !== undefined ? `${id}-help` : undefined} onChange={(e) => change(e.target.value)} />
     </div>
   );
+  const own = place.account === "";
   return (
-    <form className={classes.stack} onSubmit={submit} noValidate>
-      <p>{text(lang, "draft.newLead")}</p>
-      {field("new-title", "start.titleField", place.title, 120, (title) => setPlace({ ...place, title, name: slug(title) }))}
-      {field("new-name", "start.nameField", place.name, 63, (name) => setPlace({ ...place, name }))}
-      <FolderPicker lang={lang} id="new-folder" value={toPath(place.folder)} onChange={pickFolder} query={folderQuery} load={folders} />
-      {accounts.length > 0 && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
-      {problem !== null && (
-        <Alert tone="error">
-          <Message>{text(lang, problem)}</Message>
-        </Alert>
-      )}
-      <div className={classes.formActions}>
-        <button type="submit" className={classes.btn} data-pk-variant="primary">
-          {text(lang, "draft.create")}
-        </button>
-        <a className={classes.btn} data-pk-variant="secondary" href="/workflows">
-          {text(lang, "editor.back")}
+    <div className="flow-new">
+      <form className={`${classes.stack} flow-new-form`} onSubmit={submit} noValidate>
+        <p className={classes.lead}>{text(lang, "draft.newLead")}</p>
+        {field("new-title", "start.titleField", place.title, 120, (title) => setPlace({ ...place, title, name: slug(title) }))}
+        <FolderPicker
+          // A new key loads the list again with the new folder in it.
+          key={folderVersion}
+          lang={lang}
+          id="new-folder"
+          value={toPath(place.folder)}
+          onChange={pickFolder}
+          query={folderQuery}
+          load={folders}
+          newFolder={setCreatingBelow}
+        />
+        <fieldset className="flow-new-runas" aria-describedby="new-runas-help">
+          <legend>{text(lang, "new.runAs")}</legend>
+          <label className="flow-new-option">
+            <input type="radio" name="new-runas" checked={own} onChange={() => setPlace({ ...place, account: "" })} />
+            <span>
+              <strong>{text(lang, "new.runAsMe")}</strong>
+              <span>{text(lang, "new.runAsMeHelp")}</span>
+            </span>
+          </label>
+          <label className="flow-new-option" data-disabled={accounts.length === 0 ? "true" : undefined}>
+            <input
+              type="radio"
+              name="new-runas"
+              checked={!own}
+              disabled={accounts.length === 0}
+              onChange={() => setPlace({ ...place, account: accounts[0] ?? "" })}
+            />
+            <span>
+              <strong>{text(lang, "new.runAsAccount")}</strong>
+              <span>{text(lang, "new.runAsAccountHelp")}</span>
+            </span>
+          </label>
+          {!own && accounts.length > 1 && (
+            <div className={classes.field}>
+              <label htmlFor="new-account">{text(lang, "start.account")}</label>
+              <select id="new-account" value={place.account} onChange={(e) => setPlace({ ...place, account: e.target.value })}>
+                {accounts.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {!own && accounts.length === 1 && <p>{text(lang, "new.theAccount", { account: place.account })}</p>}
+          <p id="new-runas-help" className="flow-new-note">
+            {text(lang, accounts.length === 0 ? "new.noAccount" : "new.accountWho")}
+          </p>
+        </fieldset>
+        <details className="flow-new-advanced" open={problem === "start.problem.name" ? true : undefined}>
+          <summary>{text(lang, "new.advanced")}</summary>
+          {field("new-name", "start.nameField", place.name, 63, (name) => setPlace({ ...place, name }), "new.nameHelp")}
+        </details>
+        {problem !== null && (
+          <Alert tone="error">
+            <Message>{text(lang, problem)}</Message>
+          </Alert>
+        )}
+        <div className={classes.formActions}>
+          <button type="submit" className={classes.btn} data-pk-variant="primary">
+            {text(lang, "draft.create")}
+          </button>
+          <a className={classes.btn} data-pk-variant="secondary" href="/workflows">
+            {text(lang, "editor.back")}
+          </a>
+        </div>
+      </form>
+      <aside className={`${classes.card} flow-new-next`} aria-labelledby="new-next-title">
+        <h2 id="new-next-title">{text(lang, "new.nextTitle")}</h2>
+        <ol>
+          <li>{text(lang, "new.next1")}</li>
+          <li>{text(lang, "new.next2")}</li>
+          <li>{text(lang, "new.next3")}</li>
+          <li>{text(lang, "new.next4")}</li>
+        </ol>
+        <p>{text(lang, "new.fromTemplate")}</p>
+        <a className={classes.btn} data-pk-variant="secondary" href="/templates">
+          {text(lang, "new.toTemplates")}
         </a>
-      </div>
-    </form>
+      </aside>
+      {creatingBelow !== null && (
+        <NewFolderDialog
+          lang={lang}
+          parent={creatingBelow}
+          create={(path, title) => newFolder(path, title, csrf)}
+          close={(made) => {
+            setCreatingBelow(null);
+            if (made !== null) {
+              pickFolder(made);
+              setFolderVersion((v) => v + 1);
+            }
+          }}
+        />
+      )}
+    </div>
   );
+}
+
+/** A folder made from the page "Neuer Ablauf", named in a second call: the
+ *  folder stands even when its name could not be set (as in the library). */
+async function makeFolder(path: string, title: string, csrf: string): Promise<Outcome> {
+  const made = await createFolder(path, csrf);
+  if (made.ok && title.trim() !== "") {
+    await renameFolder(path, title, csrf);
+  }
+  return made;
 }
 
 /** /workflows/{id}/edit: the newest stored version, with the edit lock. */

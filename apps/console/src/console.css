@@ -381,3 +381,85 @@
 .flow-checksum code {
   overflow-wrap: anywhere;
 }
+
+/* "Neuer Ablauf": the form on the left, the steps that follow on the right;
+   one column below 60rem. The form keeps a reading width for its fields. */
+.flow-new {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  gap: var(--pk-space-6);
+  align-items: start;
+}
+.flow-new-form {
+  max-width: 48rem;
+}
+.flow-new-runas {
+  display: grid;
+  gap: var(--pk-space-3);
+  margin: 0;
+  padding: var(--pk-space-4);
+  border: 1px solid var(--pk-color-border);
+}
+.flow-new-runas legend {
+  padding: 0 var(--pk-space-2);
+  font-weight: 600;
+}
+.flow-new-option {
+  display: flex;
+  gap: var(--pk-space-3);
+  align-items: flex-start;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  cursor: pointer;
+}
+.flow-new-option:has(input:checked) {
+  border-color: var(--pk-color-accent);
+  background: var(--pk-color-surface-raised);
+}
+.flow-new-option[data-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.flow-new-option input {
+  margin-top: 0.25rem;
+}
+.flow-new-option > span {
+  display: grid;
+  gap: var(--pk-space-1);
+}
+.flow-new-option > span > span,
+.flow-new-note {
+  color: var(--pk-color-text-muted);
+}
+.flow-new-note {
+  margin: 0;
+}
+.flow-new-advanced summary {
+  cursor: pointer;
+}
+.flow-new-next {
+  display: grid;
+  gap: var(--pk-space-3);
+  justify-items: start;
+  padding: var(--pk-space-5);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+.flow-new-next h2 {
+  margin: 0;
+  font-size: var(--pk-text-lg);
+}
+.flow-new-next ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--pk-space-2);
+}
+.flow-new-next p {
+  margin: 0;
+}
+@media (max-width: 60rem) {
+  .flow-new {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

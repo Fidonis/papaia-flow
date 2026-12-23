@@ -84,7 +84,12 @@ test("Anna replaces a trigger whose data a step reads, cancels once, undoes it a
   await signIn(page, "/workflows/new");
   await page.getByLabel("Titel").fill("Archiv Eingang");
   await page.getByLabel("Ordner").selectOption("/personal");
-  await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+  await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
+  // The list appears only when more than one account is usable.
+  const accounts = page.getByLabel("Dienstkonto", { exact: true });
+  if ((await accounts.count()) > 0) {
+    await accounts.selectOption("svc-flow-office");
+  }
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 
   await page.getByRole("button", { name: "Auslöser einfügen" }).click();

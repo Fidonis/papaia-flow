@@ -226,6 +226,15 @@ file mirrors the published releases.
 
 ### Changed
 
+- Console, "Neuer Ablauf": the page asks "Wer führt den Ablauf aus?" with
+  "Ich, unter meinem Konto" chosen ahead and "Ein Dienstkonto" next to it,
+  each with a sentence when it fits and who gives the right; the list of
+  accounts appears only once an account is chosen. Before, an empty choice
+  "Bitte wählen" stood for the person's own account. A new folder or
+  subfolder is made right from the folder field and chosen; the short name
+  sits under "Erweitert". The page uses the width with a column naming the
+  steps that follow and the way to the templates.
+
 - Editor: the narrow settings column and its "Vergrößern" switch are gone;
   the preview of a form is part of the focus view of its trigger or step.
   The lanes of an error path read "Bei Fehler: weiter" and "Bei Fehler:

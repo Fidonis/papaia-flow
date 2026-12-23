@@ -21,7 +21,12 @@ async function create(page: Page, title: string): Promise<void> {
   await page.getByLabel("Titel").fill(title);
   await page.getByLabel("Ordner").selectOption("/personal");
   // Started by itself or waiting for a decision: under a service account.
-  await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+  await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
+  // The list appears only when more than one account is usable.
+  const accounts = page.getByLabel("Dienstkonto", { exact: true });
+  if ((await accounts.count()) > 0) {
+    await accounts.selectOption("svc-flow-office");
+  }
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 }
 
