@@ -491,7 +491,6 @@
   border: 0;
 }
 .flow-icons-change {
-  color: var(--pk-color-primary);
   text-decoration: underline;
 }
 .flow-icons-hidden {
