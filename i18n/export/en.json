@@ -3030,6 +3030,181 @@
     "kind": "text"
   },
   {
+    "key": "console.icon.legend",
+    "text": "Symbol",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.flow",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.mail",
+    "text": "Letter",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.mail-open",
+    "text": "Open letter",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.inbox",
+    "text": "Letter tray",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.send",
+    "text": "Paper plane",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.reply-all",
+    "text": "Reply arrow",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.file-text",
+    "text": "Document",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.file-spreadsheet",
+    "text": "Spreadsheet",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.folder",
+    "text": "File folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.archive",
+    "text": "Archive box",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.paperclip",
+    "text": "Paperclip",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.calendar",
+    "text": "Calendar",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.clock",
+    "text": "Clock",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.bell",
+    "text": "Bell",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.chart-column",
+    "text": "Column chart",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.chart-line",
+    "text": "Line chart",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.database",
+    "text": "Database",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.table",
+    "text": "Table",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.server",
+    "text": "Server",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.cloud",
+    "text": "Cloud",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.shield-check",
+    "text": "Shield",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.key",
+    "text": "Key",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.lock",
+    "text": "Lock",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.user",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.house",
+    "text": "House",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.work",
+    "text": "Briefcase",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.flag",
+    "text": "Flag",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.pin",
+    "text": "Pin",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.sparkles",
+    "text": "Sparkles",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.messages-square",
+    "text": "Speech bubbles",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.presentation",
+    "text": "Presentation",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.search",
+    "text": "Magnifier",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.settings",
+    "text": "Gear",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.plug",
+    "text": "Plug",
+    "kind": "text"
+  },
+  {
     "key": "console.draft.create",
     "text": "Create workflow",
     "kind": "text"

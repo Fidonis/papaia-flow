@@ -170,6 +170,7 @@ WAITING_TYPES = ("approval", "wait", "wait_signal", "batch", "subflow")
 NON_BEHAVIOURAL = (
     "/metadata/title",
     "/metadata/description",
+    "/metadata/icon",
     "/metadata/labels",
     "/spec/ui",
     "trigger:/title",
@@ -179,6 +180,45 @@ NON_BEHAVIOURAL = (
     "step:/description",
     "step:/ui",
     "step:/form/ui",
+)
+
+# The symbols a workflow may show in the library and the console: names of
+# the kit's sprite, a closed list so no other drawing is ever referenced.
+WORKFLOW_ICONS = (
+    "flow",
+    "mail",
+    "mail-open",
+    "inbox",
+    "send",
+    "reply-all",
+    "file-text",
+    "file-spreadsheet",
+    "folder",
+    "archive",
+    "paperclip",
+    "calendar",
+    "clock",
+    "bell",
+    "chart-column",
+    "chart-line",
+    "database",
+    "table",
+    "server",
+    "cloud",
+    "shield-check",
+    "key",
+    "lock",
+    "user",
+    "house",
+    "work",
+    "flag",
+    "pin",
+    "sparkles",
+    "messages-square",
+    "presentation",
+    "search",
+    "settings",
+    "plug",
 )
 
 # The provider part takes ``_`` for the types of a link (ADR 0115).
@@ -806,6 +846,7 @@ def build_schema() -> dict[str, Any]:
                     "folder": _str(pattern=FOLDER_PATTERN),
                     "title": _str(),
                     "description": _str(),
+                    "icon": {"enum": list(WORKFLOW_ICONS)},
                     "labels": {"type": "object", "additionalProperties": _str()},
                 },
                 ("name", "folder"),

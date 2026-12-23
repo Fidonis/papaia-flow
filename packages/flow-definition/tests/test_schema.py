@@ -15,6 +15,7 @@ from papaia_flow_definition.schema import (
     BUILTIN_TRIGGER_TYPES,
     NON_BEHAVIOURAL,
     SCHEMA_PATH,
+    WORKFLOW_ICONS,
     build_schema,
 )
 from papaia_flow_definition.validator import validate_text
@@ -65,6 +66,7 @@ def test_non_behavioural_list_is_in_the_schema_and_closed() -> None:
     assert set(NON_BEHAVIOURAL) == {
         "/metadata/title",
         "/metadata/description",
+        "/metadata/icon",
         "/metadata/labels",
         "/spec/ui",
         "trigger:/title",
@@ -133,6 +135,14 @@ def test_workflow_attributes_rejected(minimal: str, old: str, new: str) -> None:
     assert old in minimal
     text = minimal.replace(old, new)
     assert any(c.startswith("FLOW-SCHEMA-") for c in _codes(text)), text
+
+
+def test_a_workflow_shows_one_of_the_listed_symbols(minimal: str) -> None:
+    named = minimal.replace("folder: demo}", "folder: demo, icon: mail}", 1)
+    assert named != minimal
+    assert validate_text(named).ok
+    other = minimal.replace("folder: demo}", "folder: demo, icon: rocket}", 1)
+    assert any(c.startswith("FLOW-SCHEMA-") for c in _codes(other)), other
 
 
 def test_workflow_attributes_accepted(minimal: str) -> None:
@@ -294,3 +304,14 @@ def test_emit_names_a_literal_event_type_and_its_data() -> None:
         "    - {id: say, type: emit@1, event_type: '${trigger.data.t}', data: {}}\n",
     ):
         assert validate_text(head + bad).issues != [], bad
+
+
+def test_the_console_offers_exactly_the_symbols_of_the_schema() -> None:
+    """The console's list (apps/console/src/workflowIcons.ts) mirrors WORKFLOW_ICONS."""
+    console = Path(__file__).parents[3] / "apps" / "console" / "src"
+    source = (console / "workflowIcons.ts").read_text("utf-8")
+    block = source.split("export const WORKFLOW_ICONS = [", 1)[1].split("] as const;", 1)[0]
+    listed = [line.strip().strip(",").strip('"') for line in block.splitlines() if line.strip()]
+    assert listed == list(WORKFLOW_ICONS)
+    metadata = build_schema()["properties"]["metadata"]["properties"]
+    assert metadata["icon"] == {"enum": list(WORKFLOW_ICONS)}

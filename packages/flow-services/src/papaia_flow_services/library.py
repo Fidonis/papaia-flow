@@ -127,6 +127,8 @@ def entry(
         "workflow": dep["workflow"],
         "title": str(meta.get("title") or dep["workflow"]),
         "description": str(meta.get("description") or ""),
+        # The symbol of the workflow (closed list of the schema); "flow" when none.
+        "icon": str(meta.get("icon") or "flow"),
         "status": status,
         "triggers": [str(t.get("type")) for t in spec.get("triggers") or [] if t.get("type")],
         "last_run": dict(last_run) if last_run else None,

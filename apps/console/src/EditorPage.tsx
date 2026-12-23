@@ -22,6 +22,8 @@ import { FolderPicker } from "./FolderPicker";
 import { createFolder, renameFolder, rememberFolder, toMetadata, toPath, type FolderList, type Outcome } from "./folderApi";
 import { NewFolderDialog } from "./FolderManagement";
 import { slug } from "./Start";
+import { IconPicker } from "./IconPicker";
+import { DEFAULT_ICON, type WorkflowIcon } from "./workflowIcons";
 import { usableAccounts } from "./startApi";
 import { EditorSubmit } from "./EditorSubmit";
 import { submitApi, type SubmitApi } from "./submitApi";
@@ -120,7 +122,7 @@ export function NewWorkflowPage({
   const palette = usePalette(api, lang);
   const [creatingBelow, setCreatingBelow] = useState<string | null>(null);
   const [folderVersion, setFolderVersion] = useState(0);
-  const [place, setPlace] = useState({ title: "", name: "", folder: "", account: "" });
+  const [place, setPlace] = useState<{ title: string; name: string; folder: string; account: string; icon: WorkflowIcon }>({ title: "", name: "", folder: "", account: "", icon: DEFAULT_ICON });
   // A workflow that starts by itself or waits for a decision runs under a
   // service account (FLO-05-A2); flow-api checks the right to name it.
   const [accounts, setAccounts] = useState<readonly string[]>([]);
@@ -171,7 +173,7 @@ export function NewWorkflowPage({
       setDraft({
         apiVersion: "flow.papaia/v1beta1",
         kind: "Workflow",
-        metadata: { name: place.name, folder: place.folder, title },
+        metadata: { name: place.name, folder: place.folder, title, ...(place.icon === DEFAULT_ICON ? {} : { icon: place.icon }) },
         spec: {
           data_class: "internal",
           run_as: place.account === "" ? { mode: "caller" } : { mode: "service", identity: place.account },
@@ -206,6 +208,7 @@ export function NewWorkflowPage({
           load={folders}
           newFolder={setCreatingBelow}
         />
+        <IconPicker lang={lang} name="new-icon" value={place.icon} onChange={(icon) => setPlace({ ...place, icon })} />
         <fieldset className="flow-new-runas" aria-describedby="new-runas-help">
           <legend>{text(lang, "new.runAs")}</legend>
           <label className="flow-new-option">

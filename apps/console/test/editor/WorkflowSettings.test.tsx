@@ -87,6 +87,17 @@ describe("tags of a workflow (#63)", () => {
   });
 });
 
+describe("the symbol of a workflow", () => {
+  it("is stored in the metadata unless it is the default, and an unknown one reads as the default", () => {
+    const next = withSettings(BASE, { ...settingsDraft(BASE), icon: "calendar" });
+    expect((next.metadata as Record<string, unknown>).icon).toBe("calendar");
+    expect(settingsDraft(next).icon).toBe("calendar");
+    expect((withSettings(next, { ...settingsDraft(next), icon: "flow" }).metadata as Record<string, unknown>).icon).toBeUndefined();
+    const odd = { ...BASE, metadata: { ...(BASE.metadata as Record<string, unknown>), icon: "rocket" } };
+    expect(settingsDraft(odd).icon).toBe("flow");
+  });
+});
+
 describe("minutes saved by a run (#63)", () => {
   it("are kept outside the behaviour and removed when empty", () => {
     const next = withSettings(BASE, { ...settingsDraft(BASE), saved: "15" });

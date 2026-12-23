@@ -333,6 +333,20 @@ describe("the page Neuer Ablauf", () => {
     expect(screen.getByRole("button", { name: "Neuer Unterordner in „Einkauf“ …" })).toBeTruthy();
   });
 
+  it("stores the chosen symbol of a new workflow", async () => {
+    const user = userEvent.setup();
+    const server = new StandIn("anna");
+    render(<NewWorkflowPage lang="de" csrf="c" api={server} folders={FOLDERS} folderQuery={null} />);
+    await user.type(await screen.findByLabelText("Titel"), "Wochenbericht");
+    expect((screen.getByRole("radio", { name: "Ablauf" }) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole("radio", { name: "Kalender" }));
+    await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
+    await drop("Auslöser einfügen", "form@1");
+    await savedOnce(server, 1);
+    const stored = server.versions.get("wochenbericht")?.at(-1)?.document as { metadata: Record<string, unknown> };
+    expect(stored.metadata.icon).toBe("calendar");
+  }, 20000);
+
   it("names the steps that follow and the way to a template", async () => {
     render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={FOLDERS} folderQuery={null} />);
     const next = await screen.findByRole("complementary", { name: "So geht es weiter" });
