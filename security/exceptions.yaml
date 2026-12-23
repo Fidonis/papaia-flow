@@ -118,11 +118,10 @@
 # 2026-12-22, ending 2027-01-05, countersigned by the security officer on
 # 2026-12-22 with their statement and term.
 #
-# 2026-12-23: CVE-2026-149235 (nss, nspr) of quay.io/keycloak/keycloak:26.8.4
-# at sha256:787cf57b...7504, found by the scan of 2026-12-23. Upstream rebuilt
-# the tag the same day (sha256:d6fa62cd...b165); until the re-pin, six entries
-# of a new submission, added 2026-12-23, ending 2027-01-06, waiting for the
-# countersignature.
+# 2026-12-24: the standalone edition pins the rebuilt
+# quay.io/keycloak/keycloak:26.8.4 (26.8.4-2, sha256:d6fa62cd...b165). The
+# entries of the earlier digest (sqlite-libs, and nss and nspr of
+# CVE-2026-149235 found by the scan of 2026-12-23) are deleted.
 #
 vulnerabilities:
   - id: CVE-2025-61726
@@ -537,87 +536,3 @@ vulnerabilities:
     added: 2026-12-19
     expires: 2027-01-02
     countersignature: signed 2026-12-20
-  - id: CVE-2026-154739
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: sqlite-libs
-    statement: &idp-sqlite >-
-      Red Hat ships the fix (sqlite-libs 3.34.1-13.el9_9);
-      quay.io/keycloak/keycloak:26.8.4 is not rebuilt with it:
-      sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
-      is the current digest of the tag and carries sqlite-libs 3.34.1-12.el9_9
-      (checked 2026-12-22 by the scan of both platforms, linux/amd64 and
-      linux/arm64; no later release carries the fix, checked 2026-12-22: the
-      tag latest names the same index and no 26.8.5 exists). The bump from
-      26.8.3 fixes glibc (CVE-2026-146838). Keycloak of the standalone edition
-      keeps its data in PostgreSQL and opens no SQLite database from outside.
-      Re-pin and delete the entry when Keycloak ships an image with the fix.
-    added: 2026-12-22
-    expires: 2027-01-05
-    countersignature: signed 2026-12-22
-  - id: CVE-2026-154740
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: sqlite-libs
-    statement: *idp-sqlite
-    added: 2026-12-22
-    expires: 2027-01-05
-    countersignature: signed 2026-12-22
-  - id: CVE-2026-149235
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: nspr
-    statement: &idp-nss >-
-      Red Hat ships the fix (nss 3.124.0-8.el9_8, nspr 4.39.0-8.el9_8);
-      quay.io/keycloak/keycloak:26.8.4 at the pinned digest
-      sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
-      carries nss 3.124.0-7.el9_8 and nspr 4.39.0-7.el9_8 (scan of both
-      platforms, linux/amd64 and linux/arm64, checked 2026-12-23 in CI).
-      Upstream rebuilt the tag on 2026-12-23 as 26.8.4-2, current digest
-      sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165;
-      the re-pin of the standalone edition follows
-      within 3 working days and deletes this entry. Keycloak of the edition
-      terminates TLS at the edge and uses NSS only inside the JVM image.
-    added: 2026-12-23
-    expires: 2027-01-06
-    countersignature: pending
-  - id: CVE-2026-149235
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: nss
-    statement: *idp-nss
-    added: 2026-12-23
-    expires: 2027-01-06
-    countersignature: pending
-  - id: CVE-2026-149235
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: nss-softokn
-    statement: *idp-nss
-    added: 2026-12-23
-    expires: 2027-01-06
-    countersignature: pending
-  - id: CVE-2026-149235
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: nss-softokn-freebl
-    statement: *idp-nss
-    added: 2026-12-23
-    expires: 2027-01-06
-    countersignature: pending
-  - id: CVE-2026-149235
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: nss-sysinit
-    statement: *idp-nss
-    added: 2026-12-23
-    expires: 2027-01-06
-    countersignature: pending
-  - id: CVE-2026-149235
-    image: "quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504"
-    compose: editions/standalone/docker-compose.yml
-    package: nss-util
-    statement: *idp-nss
-    added: 2026-12-23
-    expires: 2027-01-06
-    countersignature: pending
