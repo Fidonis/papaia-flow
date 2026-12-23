@@ -98,6 +98,7 @@ def test_entry_names_the_columns_of_the_library() -> None:
         "workflow": "invoice-check",
         "title": "Rechnung prüfen",
         "description": "Eingang von Lieferanten",
+        "icon": "flow",
         "status": "active",
         "triggers": ["manual@1", "form@1"],
         "last_run": None,
@@ -105,6 +106,13 @@ def test_entry_names_the_columns_of_the_library() -> None:
         "folder": "/finance/in",
         "tags": [],
     }
+
+
+def test_entry_carries_the_symbol_of_the_workflow() -> None:
+    dep = {"workflow": "invoice-check", "folder": "finance"}
+    data = {"metadata": {"title": "Rechnung prüfen", "icon": "file-text"}, "spec": {}}
+    item = library.entry(dep, data, status="draft", owner="P-anna", last_run=None)
+    assert item["icon"] == "file-text"
 
 
 @pytest.mark.parametrize(

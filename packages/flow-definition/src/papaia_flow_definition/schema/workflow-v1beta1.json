@@ -5,6 +5,7 @@
   "x-flow-non-behavioural": [
     "/metadata/title",
     "/metadata/description",
+    "/metadata/icon",
     "/metadata/labels",
     "/spec/ui",
     "trigger:/title",
@@ -46,6 +47,44 @@
         },
         "description": {
           "type": "string"
+        },
+        "icon": {
+          "enum": [
+            "flow",
+            "mail",
+            "mail-open",
+            "inbox",
+            "send",
+            "reply-all",
+            "file-text",
+            "file-spreadsheet",
+            "folder",
+            "archive",
+            "paperclip",
+            "calendar",
+            "clock",
+            "bell",
+            "chart-column",
+            "chart-line",
+            "database",
+            "table",
+            "server",
+            "cloud",
+            "shield-check",
+            "key",
+            "lock",
+            "user",
+            "house",
+            "work",
+            "flag",
+            "pin",
+            "sparkles",
+            "messages-square",
+            "presentation",
+            "search",
+            "settings",
+            "plug"
+          ]
         },
         "labels": {
           "type": "object",

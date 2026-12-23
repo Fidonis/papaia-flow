@@ -38,6 +38,23 @@ function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+describe("the symbol of a workflow in the library", () => {
+  it("draws the stored symbol before the title, and the default for an unknown one", async () => {
+    const shown: Listing = {
+      workflows: [
+        { ...LISTING.workflows[0]!, workflow: "a", title: "Mit Symbol", icon: "calendar" },
+        { ...LISTING.workflows[0]!, workflow: "b", title: "Unbekannt", icon: "rocket" },
+      ],
+      folders: ["/a"],
+    };
+    render(<Library lang="de" csrf="c" read={async () => shown} figuresOf={async () => new Map()} />);
+    const link = await screen.findByRole("link", { name: /Mit Symbol/ });
+    expect(link.querySelector("[data-pk-symbol]")?.getAttribute("data-pk-symbol")).toBe("calendar");
+    const other = screen.getByRole("link", { name: /Unbekannt/ });
+    expect(other.querySelector("[data-pk-symbol]")?.getAttribute("data-pk-symbol")).toBe("flow");
+  });
+});
+
 describe("sorting and the run columns (study, 10 of 100)", () => {
   const two: Listing = {
     workflows: [

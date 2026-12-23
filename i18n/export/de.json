@@ -3030,6 +3030,186 @@
     "kind": "text"
   },
   {
+    "key": "console.icon.legend",
+    "text": "Symbol",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.change",
+    "text": "ändern",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.flow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.mail",
+    "text": "Brief",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.mail-open",
+    "text": "Offener Brief",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.inbox",
+    "text": "Ablagefach",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.send",
+    "text": "Papierflieger",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.reply-all",
+    "text": "Antwortpfeil",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.file-text",
+    "text": "Dokument",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.file-spreadsheet",
+    "text": "Rechenblatt",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.folder",
+    "text": "Aktenordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.archive",
+    "text": "Archivkiste",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.paperclip",
+    "text": "Büroklammer",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.calendar",
+    "text": "Kalender",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.clock",
+    "text": "Uhr",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.bell",
+    "text": "Glocke",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.chart-column",
+    "text": "Säulendiagramm",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.chart-line",
+    "text": "Liniendiagramm",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.database",
+    "text": "Datenbank",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.table",
+    "text": "Tabelle",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.server",
+    "text": "Server",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.cloud",
+    "text": "Wolke",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.shield-check",
+    "text": "Schild",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.key",
+    "text": "Schlüssel",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.lock",
+    "text": "Schloss",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.user",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.house",
+    "text": "Haus",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.work",
+    "text": "Aktentasche",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.flag",
+    "text": "Fahne",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.pin",
+    "text": "Stecknadel",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.sparkles",
+    "text": "Funken",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.messages-square",
+    "text": "Sprechblasen",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.presentation",
+    "text": "Präsentation",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.search",
+    "text": "Lupe",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.settings",
+    "text": "Zahnrad",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.plug",
+    "text": "Stecker",
+    "kind": "text"
+  },
+  {
     "key": "console.draft.create",
     "text": "Ablauf anlegen",
     "kind": "text"

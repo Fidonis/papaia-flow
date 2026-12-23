@@ -393,6 +393,10 @@
 .flow-new-form {
   max-width: 48rem;
 }
+/* The fields of the page take the width of the form, as the box below. */
+.flow-new-form :is(input[type="text"], select) {
+  max-width: none;
+}
 .flow-new-runas {
   display: grid;
   gap: var(--pk-space-3);
@@ -462,4 +466,75 @@
   .flow-new {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The symbol of a workflow: a grid of choices, the chosen one marked. */
+.flow-icons {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.flow-icons legend {
+  padding: 0;
+  font-weight: 600;
+}
+.flow-icons-folded summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+  cursor: pointer;
+}
+.flow-icons-folded fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.flow-icons-change {
+  text-decoration: underline;
+}
+.flow-icons-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.flow-icons-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1);
+  margin-top: var(--pk-space-2);
+}
+.flow-icon-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--pk-color-border);
+  cursor: pointer;
+}
+.flow-icon-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.flow-icon-choice:has(input:checked) {
+  border-color: var(--pk-color-accent);
+  box-shadow: inset 0 0 0 1px var(--pk-color-accent);
+  background: var(--pk-color-surface-raised);
+}
+.flow-icon-choice:has(input:focus-visible) {
+  outline: 2px solid var(--pk-color-primary);
+  outline-offset: 2px;
+}
+/* The symbol before the title of a workflow in the library table. */
+.flow-library-title > .pk-icon {
+  margin-inline-end: var(--pk-space-2);
+  vertical-align: -0.15em;
 }

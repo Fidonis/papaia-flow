@@ -18,6 +18,8 @@ export interface Item {
   readonly workflow: string;
   readonly title: string;
   readonly description: string;
+  /** The symbol of the workflow, one of WORKFLOW_ICONS; absent from an older flow-api. */
+  readonly icon?: string;
   readonly status: Status;
   readonly triggers: readonly string[];
   readonly last_run: LastRun | null;

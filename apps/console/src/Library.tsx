@@ -8,6 +8,7 @@ import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from 
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
 import { saveTemplate } from "./startApi";
+import { iconOf } from "./workflowIcons";
 import { useMedia } from "./media";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, waitingLine } from "./submitText";
@@ -601,7 +602,7 @@ function Results({
               key={item.workflow}
               primary={item.title}
               href={`/workflows/${encodeURIComponent(item.workflow)}/edit`}
-              symbol="flow"
+              symbol={iconOf(item.icon)}
               meta={
                 <>
                   {tags(item)}
@@ -658,7 +659,8 @@ function Results({
                 <tr key={item.workflow}>
                   <td>
                     {starButton(item)}
-                    <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })}>
+                    <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })} className="flow-library-title">
+                      <Icon name={iconOf(item.icon)} />
                       {item.title}
                     </a>
                     {tags(item)}

@@ -9,6 +9,8 @@ import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import type { Workflow } from "./Editor";
 import type { Definition } from "./structure";
+import { IconPicker } from "../IconPicker";
+import { DEFAULT_ICON, iconOf, type WorkflowIcon } from "../workflowIcons";
 
 const UNITS = ["m", "h", "d", "bd"] as const;
 type Unit = (typeof UNITS)[number];
@@ -28,6 +30,8 @@ interface Draft {
   readonly saved: string;
   /** The notes of a run, one `name = template` per line (ADR 0187). */
   readonly notes: string;
+  /** The symbol in the library (metadata.icon); the default is not stored. */
+  readonly icon: WorkflowIcon;
 }
 
 const NOTE_NAME = /^[a-z][a-z0-9_-]{0,62}$/;
@@ -106,6 +110,7 @@ export function settingsDraft(definition: Definition): Draft {
     tags: tagsOf(isRecord(definition.metadata) ? definition.metadata.labels : undefined),
     saved: isRecord(spec.ui) && typeof spec.ui.minutes_saved === "number" ? String(spec.ui.minutes_saved) : "",
     notes: notesText(spec.notes),
+    icon: iconOf(isRecord(definition.metadata) ? definition.metadata.icon : undefined),
   };
 }
 
@@ -166,6 +171,11 @@ export function withSettings(definition: Definition, draft: Draft): Definition {
     delete metadata.labels;
   } else {
     metadata.labels = labels;
+  }
+  if (draft.icon === DEFAULT_ICON) {
+    delete metadata.icon;
+  } else {
+    metadata.icon = draft.icon;
   }
   return { ...definition, metadata, spec };
 }
@@ -306,6 +316,7 @@ export function WorkflowSettings(props: {
           <input id="flow-settings-tags" type="text" maxLength={2000} aria-describedby="flow-settings-tags-help" value={draft.tags} onChange={(e) => set({ tags: e.target.value })} />
           <p id="flow-settings-tags-help">{text(lang, "settings.tagsHelp")}</p>
         </div>
+        <IconPicker lang={lang} name="flow-settings-icon" value={draft.icon} onChange={(icon) => set({ icon })} />
         <button type="submit" className={classes.btn} data-pk-variant="secondary">
           {text(lang, "settings.apply")}
         </button>

@@ -29,6 +29,7 @@ from papaia_flow_services.service_accounts import ServiceAccountRights
 
 CHANGED = HELLO.replace("duration: 1h", "duration: 2h")  # an expression, same capabilities
 TITLED = HELLO.replace("  folder: demo\n", "  folder: demo\n  title: Hello\n")
+ICONED = HELLO.replace("  folder: demo\n", "  folder: demo\n  icon: calendar\n")
 MOVED = HELLO.replace("folder: demo", "folder: other")
 # Level H without a service account, for the express path: a release naming
 # an account takes none (ADR 0152).
@@ -194,13 +195,15 @@ def test_behaviour_change_needs_approval_and_old_release_stays(dsn: str) -> None
     run(body())
 
 
-def test_cosmetic_change_is_adopted_with_evidence(dsn: str) -> None:  # noqa: F811
+@pytest.mark.parametrize("cosmetic", [TITLED, ICONED], ids=["title", "symbol"])
+def test_cosmetic_change_is_adopted_with_evidence(dsn: str, cosmetic: str) -> None:  # noqa: F811
     async def body() -> None:  # T-36 first case, SE-56 a
         async with api_rig(dsn) as r:
             await r.apply()
-            refused = await post(r, "/releases", {"definition": TITLED}, "flow-author", sub="anna")
+            body = {"definition": cosmetic}
+            refused = await post(r, "/releases", body, "flow-author", sub="anna")
             assert refused.json()["code"] == "FLOW-RELEASE-NOT-NEEDED"
-            adopted = await post(r, "/workflows", {"definition": TITLED}, "flow-author", sub="anna")
+            adopted = await post(r, "/workflows", body, "flow-author", sub="anna")
             assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
             release = await r.api.releases.get(adopted.json()["release"])
             assert release is not None

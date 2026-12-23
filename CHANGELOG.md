@@ -12,6 +12,11 @@ file mirrors the published releases.
 
 ### Added
 
+- A workflow shows a symbol of its choice (`metadata.icon`, a closed list
+  of the kit's drawings, `flow` by default). It is chosen on the page "Neuer
+  Ablauf" and in the settings of the workflow, and the library shows it
+  before the title. The field is outside the behaviour: changing it needs no
+  new release.
 - Editor: the settings of a step open as a focus view (ADR 0213). They take
   most of the window; the canvas narrows to a column of context with the
   open step and the steps before and after it at a readable scale (the

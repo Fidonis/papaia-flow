@@ -89,7 +89,7 @@ async function pdfBranch(page: Page, title: string): Promise<void> {
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
   await page.getByLabel("Titel").fill(title);
-  await page.getByLabel("Ordner").selectOption("/finanzen");
+  await page.getByLabel("Ordner", { exact: true }).selectOption("/finanzen");
   // Under a service account, as flow-api asks of a workflow of several steps (P-05).
   await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
   // The list appears only when more than one account is usable.

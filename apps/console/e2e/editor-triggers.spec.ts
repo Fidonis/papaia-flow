@@ -31,7 +31,7 @@ test("Anna removes the trigger of a workflow and replaces another one", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, "/workflows/new");
   await page.getByLabel("Titel").fill("Eingangsprüfung");
-  await page.getByLabel("Ordner").selectOption("/finanzen");
+  await page.getByLabel("Ordner", { exact: true }).selectOption("/finanzen");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 
   // A new draft has no trigger yet: the check says so.
@@ -83,7 +83,7 @@ test("Anna replaces a trigger whose data a step reads, cancels once, undoes it a
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, "/workflows/new");
   await page.getByLabel("Titel").fill("Archiv Eingang");
-  await page.getByLabel("Ordner").selectOption("/personal");
+  await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
   // The list appears only when more than one account is usable.
   const accounts = page.getByLabel("Dienstkonto", { exact: true });
