@@ -531,7 +531,8 @@ file mirrors the published releases.
 - Images: the standalone edition pins the rebuilt quay.io/keycloak/keycloak:26.8.4
   (26.8.4-2, `sha256:d6fa62cd...b165`, was `sha256:787cf57b...7504`). The scan
   of 2026-12-23 found nss and nspr (CVE-2026-149235) with a fix in the earlier
-  digest; the exception entries of that digest are deleted.
+  digest; the rebuilt image carries the fixes of nss, nspr and sqlite-libs,
+  and the exception entries of the earlier digest are deleted.
 - Exceptions: the two sqlite-libs entries of Keycloak 26.8.4
   (CVE-2026-154739, CVE-2026-154740) are countersigned by the security
   officer on 2026-12-22 with their statement and term (ending 2027-01-05).
