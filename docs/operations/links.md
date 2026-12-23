@@ -190,6 +190,14 @@ secret of the link. The signature covers the message id, the timestamp,
 events"); an add-on or event nobody knows answers `401` like a wrong
 signature.
 
+A link derived from the platform catalog also takes events as the platform's
+event contract has add-ons send them (papaia-kit `contract/events.md`, add-on
+API generation 23): the Standard Webhooks signature over message id, timestamp
+and body without the target (the core's secret belongs to this pair of entry
+and receiver alone), `source` the entry id (`paperless.documents`) and `type`
+`<entry id>/<event>@<version>` (`paperless.documents/document.added@1`). Any
+other entry id or event is refused with `403` as before.
+
 ```sh
 docker compose --profile flow-links up -d flow-link-in
 flow link secret archive --from-file signing.b64
