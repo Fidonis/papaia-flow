@@ -143,7 +143,7 @@ describe("values of earlier steps (value picker)", () => {
     expect(values.some((s) => s.reference.includes("steps.text."))).toBe(false);
     expect(values.some((s) => s.reference.includes("steps.ask."))).toBe(false);
     const later = valuesBefore(READING, "ask", BLOCKS, "de");
-    expect(later.find((s) => s.reference === "${steps.text.output.pages}")?.label).toBe("pages aus Schritt „PDF-Text lesen“");
+    expect(later.find((s) => s.reference === "${steps.text.output.pages}")?.label).toBe("Text je Seite aus Schritt „PDF-Text lesen“");
     expect(preview("Datei: ${steps.put.output.size}", later)).toBe("Datei: 2048");
   });
 
