@@ -3035,6 +3035,11 @@
     "kind": "text"
   },
   {
+    "key": "console.icon.change",
+    "text": "ändern",
+    "kind": "text"
+  },
+  {
     "key": "console.icon.flow",
     "text": "Ablauf",
     "kind": "text"

@@ -393,6 +393,10 @@
 .flow-new-form {
   max-width: 48rem;
 }
+/* The fields of the page take the width of the form, as the box below. */
+.flow-new-form :is(input[type="text"], select) {
+  max-width: none;
+}
 .flow-new-runas {
   display: grid;
   gap: var(--pk-space-3);
@@ -473,6 +477,30 @@
 .flow-icons legend {
   padding: 0;
   font-weight: 600;
+}
+.flow-icons-folded summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+  cursor: pointer;
+}
+.flow-icons-folded fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.flow-icons-change {
+  color: var(--pk-color-primary);
+  text-decoration: underline;
+}
+.flow-icons-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .flow-icons-grid {
   display: flex;

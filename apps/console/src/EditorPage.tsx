@@ -208,7 +208,7 @@ export function NewWorkflowPage({
           load={folders}
           newFolder={setCreatingBelow}
         />
-        <IconPicker lang={lang} name="new-icon" value={place.icon} onChange={(icon) => setPlace({ ...place, icon })} />
+        <IconPicker lang={lang} name="new-icon" folded value={place.icon} onChange={(icon) => setPlace({ ...place, icon })} />
         <fieldset className="flow-new-runas" aria-describedby="new-runas-help">
           <legend>{text(lang, "new.runAs")}</legend>
           <label className="flow-new-option">

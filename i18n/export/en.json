@@ -3035,6 +3035,11 @@
     "kind": "text"
   },
   {
+    "key": "console.icon.change",
+    "text": "change",
+    "kind": "text"
+  },
+  {
     "key": "console.icon.flow",
     "text": "Workflow",
     "kind": "text"

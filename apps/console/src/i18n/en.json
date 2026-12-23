@@ -606,6 +606,7 @@
   "new.fromTemplate": "Rather start from a ready template?",
   "new.toTemplates": "Go to the templates",
   "icon.legend": "Symbol",
+  "icon.change": "change",
   "icon.flow": "Workflow",
   "icon.mail": "Letter",
   "icon.mail-open": "Open letter",

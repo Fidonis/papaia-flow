@@ -338,6 +338,7 @@ describe("the page Neuer Ablauf", () => {
     const server = new StandIn("anna");
     render(<NewWorkflowPage lang="de" csrf="c" api={server} folders={FOLDERS} folderQuery={null} />);
     await user.type(await screen.findByLabelText("Titel"), "Wochenbericht");
+    await user.click(screen.getByText("ändern"));
     expect((screen.getByRole("radio", { name: "Ablauf" }) as HTMLInputElement).checked).toBe(true);
     await user.click(screen.getByRole("radio", { name: "Kalender" }));
     await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
