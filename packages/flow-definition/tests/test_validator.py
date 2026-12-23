@@ -534,6 +534,51 @@ def test_modes_not_offered_in_1_0(mode: str) -> None:
     assert _codes(text) == ["FLOW-IDENTITY-MODE-UNAVAILABLE"]
 
 
+DELEGATED = ValidatorSettings(delegated_person_runs=True)
+OWNER = "{mode: owner}"
+
+
+def _owner_codes(steps: str, triggers: str) -> list[str]:
+    text = with_steps(steps, run_as=OWNER, triggers=triggers)
+    return [i.code for i in validate_text(text, DELEGATED).issues]
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        "schedule/cron@1",
+        "paperless/document_added@1",
+        "manual@1",
+        "form@1",
+    ],
+)
+def test_the_owner_runs_what_starts_by_itself_with_the_delegation(trigger: str) -> None:
+    # ADR 0214: no service account for a schedule or an event run as the owner.
+    steps = "    - {id: a, type: set@1, values: {}}\n    - {id: w, type: wait@1, duration: 1h}\n"
+    assert _owner_codes(steps, f"    - {{id: t, type: {trigger}}}\n") == []
+
+
+@pytest.mark.parametrize("trigger", ["webhook@1", "acme/webhook@1", "webhook/receive@1", "workflow@1"])
+def test_no_webhook_and_no_workflow_starts_a_run_as_the_owner(trigger: str) -> None:
+    steps = "    - {id: a, type: set@1, values: {}}\n"
+    codes = _owner_codes(steps, f"    - {{id: t, type: {trigger}}}\n")
+    if trigger == "acme/webhook@1":  # an event of a provider, not a webhook
+        assert codes == []
+    else:
+        assert codes == ["FLOW-IDENTITY-SERVICE-REQUIRED"]
+
+
+def test_a_run_as_the_owner_has_no_service_section_and_no_batch() -> None:
+    steps = (
+        "    - id: b\n      type: block@1\n      as: service\n"
+        "      steps: [{id: a, type: set@1, values: {}}]\n"
+        "    - {id: s, type: subflow@1, digest: 'sha256:" + "a" * 64 + "'}\n"
+    )
+    codes = _owner_codes(steps, "    - {id: t, type: schedule/cron@1}\n")
+    assert "FLOW-IDENTITY-SECTION-ORDER" in codes
+    assert "FLOW-IDENTITY-CALLER-WAITING" in codes
+
+
 def test_an_approval_lends_no_rights() -> None:
     """RE-58: there is no mode that acts with the rights of the approving
     person; a step that needs rights after an approval runs as a service
