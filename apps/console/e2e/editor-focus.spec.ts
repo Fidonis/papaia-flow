@@ -46,7 +46,12 @@ for (const size of [
     await page.getByRole("link", { name: "Neuer Ablauf" }).click();
     await page.getByLabel("Titel").fill(`Fokus ${size.width}`);
     await page.getByLabel("Ordner").selectOption("/personal");
-    await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+    await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
+    // The list appears only when more than one account is usable.
+    const accounts = page.getByLabel("Dienstkonto", { exact: true });
+    if ((await accounts.count()) > 0) {
+      await accounts.selectOption("svc-flow-office");
+    }
     await page.getByRole("button", { name: "Ablauf anlegen" }).click();
     await insert(page, "Auslöser einfügen", "Formular");
     await insert(page, "Schritt nach Formular einfügen", "Freigabe");
@@ -99,7 +104,12 @@ test("Escape with changes asks first, and the person's own view comes back after
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
   await page.getByLabel("Titel").fill("Fokus zurück");
   await page.getByLabel("Ordner").selectOption("/personal");
-  await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+  await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
+  // The list appears only when more than one account is usable.
+  const accounts = page.getByLabel("Dienstkonto", { exact: true });
+  if ((await accounts.count()) > 0) {
+    await accounts.selectOption("svc-flow-office");
+  }
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
   await insert(page, "Auslöser einfügen", "Formular");
   await insert(page, "Schritt nach Formular einfügen", "Freigabe");
