@@ -155,6 +155,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.contextShow",
+    "text": "Show the workflow beside it",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.contextHide",
+    "text": "Hide the workflow",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.inserted",
     "text": "“{step}” inserted.",
     "kind": "text"
@@ -5527,6 +5537,56 @@
   {
     "key": "console.expert.keyHelp",
     "text": "Same key, same effect: a target carries out the action only once with it, for example with the number of the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.docs",
+    "text": "Documents",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.files",
+    "text": "Files",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.http",
+    "text": "Web interfaces",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.mail",
+    "text": "Mail",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.modbus",
+    "text": "Modbus devices",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.mqtt",
+    "text": "MQTT",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.schedule",
+    "text": "Schedule",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.soap",
+    "text": "SOAP services",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.sql",
+    "text": "Database",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.webhook",
+    "text": "Webhooks",
     "kind": "text"
   },
   {

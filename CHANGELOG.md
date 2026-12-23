@@ -10,6 +10,23 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Changed
+
+- Editor: a block inserted from the palette or the block choice opens its
+  settings at once. The settings take the whole width; "Ablauf daneben
+  zeigen" shows the steps around the open one beside them (ADR 0213,
+  addendum 1). Buttons, fields, step cards and the palette are more compact.
+- Editor: the source view has a visible label "Quelltext" instead of a
+  symbol only.
+- A draft may have its trigger alone (`spec.steps: []`): it is saved and
+  tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
+
+### Fixed
+
+- "Testen" asks for the start fields of the draft as the editor holds it; a
+  field added a moment ago no longer reads as "Der Auslöser bringt keine
+  Felder mit".
+
 ### Added
 
 - A workflow shows a symbol of its choice (`metadata.icon`, a closed list

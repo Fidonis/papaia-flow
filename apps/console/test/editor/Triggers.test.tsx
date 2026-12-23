@@ -326,3 +326,19 @@ describe("the start fields in the focus view of a person's trigger", () => {
     expect(within(form).queryByRole("button", { name: "Feld hinzufügen" })).toBeNull();
   });
 });
+
+describe("a block picked from the palette", () => {
+  it("opens its settings at once, with the whole width for the form", async () => {
+    const user = userEvent.setup();
+    const empty: Definition = { apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "probe" }, spec: { run_as: { mode: "caller" }, triggers: [], steps: [] } };
+    open(empty);
+    const palette = screen.getByRole("complementary", { name: "Bausteine" });
+    await user.click(within(palette).getByRole("button", { name: /^Von Hand starten/ }));
+    expect(screen.getByRole("form", { name: "Einstellungen für Von Hand starten" })).toBeTruthy();
+    const stage = document.querySelector(".flow-editor-stage")!;
+    expect(stage.getAttribute("data-context")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ablauf daneben zeigen" }));
+    expect(stage.getAttribute("data-context")).toBe("shown");
+    expect(screen.getByRole("button", { name: "Ablauf ausblenden" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});

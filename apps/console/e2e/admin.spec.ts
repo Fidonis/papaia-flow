@@ -5,6 +5,14 @@
 import { spawnSync } from "node:child_process";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+/** A picked block opens its settings; the test goes on in the canvas. */
+async function closeSettings(page: Page): Promise<void> {
+  const side = page.locator(".flow-editor-side");
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+}
+
 const SECRET = "e2e-secret-4f1d9b"; // test value only
 const ADMIN_PAGES = ["/admin/connections", "/admin/settings", "/admin/settings/services", "/admin/emergency-stop", "/admin/audit"];
 
@@ -68,9 +76,11 @@ test("FLO-12-A1: Dana creates a connection with a secret and shares it; Anna cho
   await anna.page.getByRole("button", { name: "Ablauf anlegen" }).click();
   await anna.page.getByRole("button", { name: "Auslöser einfügen" }).click();
   await anna.page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Formular" }).click();
+  await closeSettings(anna.page);
   await anna.page.getByRole("button", { name: "Schritt nach Formular einfügen" }).click();
   // A step of the connection's provider: only it offers the connection (FLOW-REL-CONNECTION-PROVIDER).
   await anna.page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Aus einer API lesen" }).click();
+  await closeSettings(anna.page);
   await anna.page.getByRole("button", { name: "Aktionen für Aus einer API lesen" }).click();
   await anna.page.getByRole("menuitem", { name: "Einstellungen …" }).click();
   const choice = anna.page.getByLabel("Verbindung", { exact: true });

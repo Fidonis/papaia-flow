@@ -373,3 +373,26 @@ describe("live preview of a text that takes values (#63)", () => {
     expect(await within(form).findByText(/Zeile 1, Spalte 3/, undefined, { timeout: 2000 })).toBeTruthy();
   });
 });
+
+describe("the trial form follows the draft in the editor", () => {
+  it("asks for a start field the stored draft does not have yet", async () => {
+    const user = userEvent.setup();
+    const draft: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "probe" },
+      spec: {
+        triggers: [{ id: "manual", type: "manual@1", input_schema: { type: "object", properties: { kunde: { type: "string", title: "Kunde", examples: ["Muster GmbH"] } } } }],
+        steps: [],
+      },
+    };
+    const empty = vi.fn(() => Promise.resolve({ kind: "ok", value: { trigger: "manual", input: {}, placeholders: [] } } as Result<TrialSample>));
+    render(<TestLauncher lang="de" csrf="c1" workflow="probe" prepare={vi.fn(() => Promise.resolve(true))} sample={empty} go={vi.fn()} definition={() => draft} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    expect(within(form).queryByText("Der Auslöser bringt keine Felder mit. Der Probelauf startet ohne Eingabe.")).toBeNull();
+    expect((within(form).getByLabelText(/kunde/i) as HTMLInputElement).value).toBe("Muster GmbH");
+    // Without an approval in the draft, nothing asks how approvals end.
+    expect(within(form).queryByRole("group", { name: "Freigaben im Probelauf" })).toBeNull();
+  });
+});

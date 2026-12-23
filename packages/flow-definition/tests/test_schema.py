@@ -145,6 +145,14 @@ def test_a_workflow_shows_one_of_the_listed_symbols(minimal: str) -> None:
     assert any(c.startswith("FLOW-SCHEMA-") for c in _codes(other)), other
 
 
+def test_a_draft_may_have_no_step_yet_but_a_block_may_not_be_empty(minimal: str) -> None:
+    start = minimal.index("  steps:")
+    empty = minimal[:start] + "  steps: []\n"
+    assert validate_text(empty).ok, _codes(empty)
+    block = minimal[:start] + "  steps:\n    - {id: b, type: block@1, steps: []}\n"
+    assert "FLOW-SCHEMA-RANGE" in _codes(block)
+
+
 def test_workflow_attributes_accepted(minimal: str) -> None:
     text = minimal.replace(
         "spec:\n",

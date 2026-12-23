@@ -22,7 +22,7 @@ describe("palette", () => {
     expect(within(palette).getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Auslöser",
       "Aus crm",
-      "Aus mail",
+      "E-Mail",
       "Entscheidungen",
       "Ablaufsteuerung",
       "Daten und Werte",

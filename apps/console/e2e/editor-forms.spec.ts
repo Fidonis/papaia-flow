@@ -8,6 +8,14 @@
 // system test landscape (joint tickets), not here.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+/** A picked block opens its settings; the test goes on in the canvas. */
+async function closeSettings(page: Page): Promise<void> {
+  const side = page.locator(".flow-editor-side");
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+}
+
 async function signIn(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -33,6 +41,7 @@ async function create(page: Page, title: string): Promise<void> {
 async function insert(page: Page, point: string, block: string): Promise<void> {
   await page.getByRole("button", { name: point }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: block, exact: true }).click();
+  await closeSettings(page);
 }
 
 async function settings(page: Page, step: string): Promise<Locator> {

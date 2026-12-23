@@ -62,7 +62,7 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
       {groups.length === 0 && <p role="status">{text(lang, "editor.noHits")}</p>}
       {groups.map(({ group, source, blocks: found }) => (
         <section key={`${group}-${source ?? ""}`} aria-labelledby={`${id}-${group}-${source ?? ""}`} data-group={group}>
-          <h2 id={`${id}-${group}-${source ?? ""}`}>{source === undefined ? text(lang, `editor.group.${group}` as TextKey) : text(lang, "editor.group.source", { name: source })}</h2>
+          <h2 id={`${id}-${group}-${source ?? ""}`}>{source === undefined ? text(lang, `editor.group.${group}` as TextKey) : sourceHeading(lang, source)}</h2>
           <ul>
             {found.map((block) => (
               <li key={block.type}>
@@ -73,6 +73,7 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
                   onDragStart={start(block)}
                   onClick={() => onPick(block)}
                   aria-describedby={described(block)}
+                  title={block.description}
                 >
                   <span className="flow-editor-block-symbol">
                     <Icon name={symbolOf(block)} />
@@ -109,4 +110,12 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
       ))}
     </aside>
   );
+}
+
+// The providers Flow ships, by the name a person knows them by.
+const SHIPPED = new Set(["docs", "files", "http", "mail", "modbus", "mqtt", "schedule", "soap", "sql", "webhook"]);
+
+/** The heading of a connected source: a shipped provider by its plain name, an add-on as "Aus …". */
+function sourceHeading(lang: Language, source: string): string {
+  return SHIPPED.has(source) ? text(lang, `editor.sourceName.${source}` as TextKey) : text(lang, "editor.group.source", { name: source });
 }

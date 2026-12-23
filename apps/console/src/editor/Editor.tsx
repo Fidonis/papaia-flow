@@ -241,6 +241,9 @@ export function Editor({
   const [outline, setOutline] = useState(false);
   // The definition as text (JSON, which is YAML too), for those who write it.
   const [source, setSource] = useState(false);
+  // The focus view gives the form the whole width; the steps around the open
+  // one show beside it on demand.
+  const [contextShown, setContextShown] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(() => remembered(PALETTE_KEY, true));
   const [moreOpen, setMoreOpen] = useState(false);
   // The step whose result of the test run is open, and the replay's position.
@@ -516,7 +519,7 @@ export function Editor({
 
   const pointKey = (point: InsertPoint): string => `point:${point.list}:${point.index}`;
 
-  const insert = (point: InsertPoint, block: BlockChoice, open = false): void => {
+  const insert = (point: InsertPoint, block: BlockChoice): void => {
     const wanted = point.list === TRIGGERS ? "trigger" : "step";
     if (block.kind !== wanted || !blocks.includes(block)) {
       return;
@@ -555,13 +558,9 @@ export function Editor({
       // A new branch hands the focus to its condition in the settings.
       point.list === TRIGGERS ? "point:/spec/steps:0" : branch ? null : `actions:${id}`,
     );
-    // A new branch asks for its condition at once ("Wenn …"); a block picked
-    // in the focus view opens there.
-    if (branch) {
-      goTo(id, "case-0");
-    } else if (open && point.list !== TRIGGERS) {
-      goTo(id);
-    }
+    // A new block opens its settings at once, so its fields are filled in
+    // before anything else; a new branch asks for its condition ("Wenn …").
+    goTo(id, branch ? "case-0" : null);
   };
 
   // A value a condition reads is named like in the value picker: a trigger field by its label.
@@ -1163,7 +1162,7 @@ export function Editor({
     if (point === undefined) {
       setStatus(text(lang, "editor.insertFailed", { step: block.name }));
     } else {
-      insert(point, block, after !== null);
+      insert(point, block);
     }
   };
   // A pick that waited for the open step to be left runs on the definition after it.
@@ -1299,10 +1298,8 @@ export function Editor({
         {wide && (
           <button
             type="button"
-            className={`${classes.btn} flow-editor-icon-btn`}
+            className={classes.btn}
             data-pk-variant="ghost"
-            aria-label={text(lang, "editor.source")}
-            title={text(lang, "editor.source")}
             aria-pressed={source}
             onClick={() => {
               // The source shows the whole definition: an open step is left first.
@@ -1318,6 +1315,7 @@ export function Editor({
             }}
           >
             <Icon name="code" />
+            {text(lang, "editor.source")}
           </button>
         )}
         {wide && more}
@@ -1360,6 +1358,16 @@ export function Editor({
   const near = (id: string | null): Neighbour | null => (id === null || id === "" ? null : { id, label: label(id) });
   const side = focusing ? (
     <div className="flow-editor-side">
+      <button
+        type="button"
+        className={`${classes.btn} flow-editor-context-toggle`}
+        data-pk-variant="ghost"
+        aria-pressed={contextShown}
+        onClick={() => setContextShown(!contextShown)}
+      >
+        <Icon name={contextShown ? "sidebar-collapse" : "sidebar-expand"} size="sm" />
+        {text(lang, contextShown ? "editor.contextHide" : "editor.contextShow")}
+      </button>
       <Configure
         // A change of the step itself (an undo) starts the form afresh; a note does not.
         key={`${configuring.id}:${configuring.mount ?? 0}`}
@@ -1449,7 +1457,7 @@ export function Editor({
             <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={closePaletteOver} onPick={pickBlock} />
           </div>
         )}
-        <div className="flow-editor-stage" data-side={side === null ? undefined : "focus"}>
+        <div className="flow-editor-stage" data-side={side === null ? undefined : "focus"} data-context={side !== null && contextShown ? "shown" : undefined}>
           <div className="flow-editor-view" ref={view}>
           {source ? (
             <SourceView

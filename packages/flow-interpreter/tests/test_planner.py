@@ -57,6 +57,15 @@ def test_linear_steps_then_success(interp: Interpreter) -> None:
     assert r.end().outcome == "succeeded"
 
 
+def test_a_draft_with_its_trigger_alone_ends_at_once(interp: Interpreter) -> None:
+    # The editor saves and tests a new draft before its first step.
+    text = definition("- {id: a, type: set@1, values: {}}").replace(
+        "  steps:\n    - {id: a, type: set@1, values: {}}\n", "  steps: []\n"
+    )
+    assert "steps: []" in text
+    assert Replay(interp, text).end().outcome == "succeeded"
+
+
 def test_interpolation_keeps_types_or_forms_text(interp: Interpreter) -> None:
     # AR-46: a lone ${...} keeps its type; mixed text follows the text rules.
     r = Replay(

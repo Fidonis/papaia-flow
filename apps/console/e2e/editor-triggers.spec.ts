@@ -7,6 +7,14 @@
 // API behind the gateway is the stand-in of e2e/server.py.
 import { expect, test, type Page } from "@playwright/test";
 
+/** A picked block opens its settings; the test goes on in the canvas. */
+async function closeSettings(page: Page): Promise<void> {
+  const side = page.locator(".flow-editor-side");
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+}
+
 async function signIn(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -42,6 +50,7 @@ test("Anna removes the trigger of a workflow and replaces another one", async ({
   await page.getByRole("button", { name: "Auslöser einfügen" }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Formular", exact: true }).click();
   await saved;
+  await closeSettings(page);
   await expect(finding).toBeHidden();
 
   // Removed from its menu: nothing reads it, so nothing is asked.
@@ -60,6 +69,7 @@ test("Anna removes the trigger of a workflow and replaces another one", async ({
   await page.getByRole("button", { name: "Auslöser einfügen" }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Von Hand starten", exact: true }).click();
   await saved;
+  await closeSettings(page);
   await expect(finding).toBeHidden();
 
   // Replaced through its menu, in one change.
@@ -94,8 +104,10 @@ test("Anna replaces a trigger whose data a step reads, cancels once, undoes it a
 
   await page.getByRole("button", { name: "Auslöser einfügen" }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Dokument hinzugefügt", exact: true }).click();
+  await closeSettings(page);
   await page.getByRole("button", { name: "Schritt nach Dokument hinzugefügt einfügen" }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Dokument lesen", exact: true }).click();
+  await closeSettings(page);
 
   // The step reads the document number the trigger brings.
   await page.getByRole("button", { name: "Aktionen für Dokument lesen" }).click();
