@@ -216,7 +216,7 @@ async function reloaded(page: Page): Promise<Steps> {
 
 const PDF = "${trigger.data.content_type == 'application/pdf'}";
 const CASE_END = "lane-end:/spec/steps/0/cases/0/steps";
-const CASE_MENU = "Wie geht es nach Zweig „content_type ist gleich ‚application/pdf‘“ weiter?";
+const CASE_MENU = "Wie geht es nach Zweig „Art des Inhalts ist gleich ‚application/pdf‘“ weiter?";
 const AFTER_BRANCH = "insert:/spec/steps:1";
 
 test("Anna reads a PDF in the case, ends \"Sonst\" with a failure, and the run goes on after the branch", async ({ page }) => {
