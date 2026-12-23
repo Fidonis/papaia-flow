@@ -267,7 +267,8 @@ describe("RA1 in the editor", () => {
     render(<NewWorkflowPage lang="de" csrf="c" api={server} accountsOf={async () => ["svc-flow-office"]} folders={FOLDERS} folderQuery={null} />);
     await user.type(await screen.findByLabelText("Titel"), "Rechnungen");
     await user.selectOptions(await screen.findByLabelText("Ordner"), "/office");
-    await user.selectOptions(await screen.findByLabelText("Dienstkonto"), "svc-flow-office");
+    await user.click(await screen.findByRole("radio", { name: /Ein Dienstkonto/ }));
+    expect(screen.getByText("Er läuft unter dem Dienstkonto svc-flow-office.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
     await drop("Auslöser einfügen", "form@1");
     await savedOnce(server, 1);
@@ -276,6 +277,68 @@ describe("RA1 in the editor", () => {
     // Same budget as the RA1 build above: one save waits out the debounce of a
     // second and savedOnce alone may wait up to eight seconds on a busy runner.
   }, 20000);
+});
+
+describe("the page Neuer Ablauf", () => {
+  it("runs under the person's own account until a service account is chosen", async () => {
+    const user = userEvent.setup();
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} accountsOf={async () => ["svc-flow-a", "svc-flow-b"]} folders={FOLDERS} folderQuery={null} />);
+    const mine = await screen.findByRole("radio", { name: /Ich, unter meinem Konto/ });
+    expect((mine as HTMLInputElement).checked).toBe(true);
+    // The list of accounts appears only once a service account is chosen.
+    expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
+    await user.click(await screen.findByRole("radio", { name: /Ein Dienstkonto/ }));
+    const list = (await screen.findByLabelText("Dienstkonto")) as HTMLSelectElement;
+    expect(list.value).toBe("svc-flow-a");
+    await user.selectOptions(list, "svc-flow-b");
+    await user.click(screen.getByRole("radio", { name: /Ich, unter meinem Konto/ }));
+    expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
+  });
+
+  it("says who gives the right when the person may use no service account", async () => {
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} accountsOf={async () => []} folders={FOLDERS} folderQuery={null} />);
+    const account = await screen.findByRole("radio", { name: /Ein Dienstkonto/ });
+    expect((account as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/die Verwaltung von Flow kann Ihnen das Recht geben/)).toBeTruthy();
+  });
+
+  it("keeps the short name under Erweitert, made from the title", async () => {
+    const user = userEvent.setup();
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={FOLDERS} folderQuery={null} />);
+    await user.type(await screen.findByLabelText("Titel"), "Rechnung prüfen");
+    const name = screen.getByLabelText("Kurzname") as HTMLInputElement;
+    expect(name.value).toBe("rechnung-pruefen");
+    expect(name.closest("details")?.querySelector("summary")?.textContent).toBe("Erweitert");
+  });
+
+  it("creates a folder right from the page and chooses it", async () => {
+    const user = userEvent.setup();
+    const paths = ["/office"];
+    const folders = async (): Promise<FolderList> => ({
+      folders: paths.map((path) => ({ path, title: path === "/einkauf" ? "Einkauf" : null, parent: "/", depth: 1, may_create: true, may_manage: true, private: false })),
+      default_folder: null,
+      may_create_top: true,
+    });
+    const newFolder = vi.fn(async (path: string) => {
+      paths.push(path);
+      return { ok: true as const };
+    });
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={folders} folderQuery={null} newFolder={newFolder} />);
+    await user.click(await screen.findByRole("button", { name: "Neuer Ordner …" }));
+    await user.type(within(screen.getByRole("dialog")).getByLabelText("Name"), "Einkauf");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Ordner anlegen" }));
+    expect(newFolder).toHaveBeenCalledWith("/einkauf", "Einkauf", "c");
+    await waitFor(() => expect((screen.getByLabelText("Ordner") as HTMLSelectElement).value).toBe("/einkauf"));
+    // A subfolder of the chosen folder is offered by its name.
+    expect(screen.getByRole("button", { name: "Neuer Unterordner in „Einkauf“ …" })).toBeTruthy();
+  });
+
+  it("names the steps that follow and the way to a template", async () => {
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={FOLDERS} folderQuery={null} />);
+    const next = await screen.findByRole("complementary", { name: "So geht es weiter" });
+    expect(within(next).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(next).getByRole("link", { name: "Zu den Vorlagen" }).getAttribute("href")).toBe("/templates");
+  });
 });
 
 describe("saving safely", () => {

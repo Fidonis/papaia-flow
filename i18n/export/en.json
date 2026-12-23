@@ -2931,7 +2931,102 @@
   },
   {
     "key": "console.draft.newLead",
-    "text": "Give the workflow a title and a folder. Then build it from building blocks; it is saved as soon as it is valid.",
+    "text": "Give the workflow a title and choose where it lives and who runs it. You build what it does in the editor next; it is saved once it is valid.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newBelowOf",
+    "text": "New subfolder in “{name}” …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneYetHere",
+    "text": "There is no folder for workflows yet. Create the first one here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAs",
+    "text": "Who runs the workflow?",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsMe",
+    "text": "Me, under my account",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsMeHelp",
+    "text": "You start it yourself, with a button or a form. It may do exactly what you may do.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsAccount",
+    "text": "A service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsAccountHelp",
+    "text": "For workflows that start by themselves: on a schedule, on an incoming mail or a new file.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.theAccount",
+    "text": "It runs under the service account {account}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.accountWho",
+    "text": "An administrator decides which service accounts you may use. At the release a second person agrees to its use. You can change it later in the editor under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.noAccount",
+    "text": "Workflows that start by themselves need a service account. You may not use one yet; an administrator can give you the right.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.advanced",
+    "text": "Advanced",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.nameHelp",
+    "text": "The short name appears in addresses and logs. It is made from the title; change it only when you need a particular name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.nextTitle",
+    "text": "What comes next",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next1",
+    "text": "Decide how it starts: by hand, on a schedule, on a mail or a new file.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next2",
+    "text": "Add and set up building blocks.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next3",
+    "text": "Test with sample data.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next4",
+    "text": "Submit it for release. Then it runs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.fromTemplate",
+    "text": "Rather start from a ready template?",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.toTemplates",
+    "text": "Go to the templates",
     "kind": "text"
   },
   {

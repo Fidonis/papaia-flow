@@ -2931,7 +2931,102 @@
   },
   {
     "key": "console.draft.newLead",
-    "text": "Geben Sie dem Ablauf einen Titel und einen Ordner. Danach bauen Sie ihn aus Bausteinen; gespeichert wird, sobald er gültig ist.",
+    "text": "Geben Sie dem Ablauf einen Titel und wählen Sie, wo er liegt und wer ihn ausführt. Was er tut, bauen Sie danach im Editor; gespeichert wird, sobald er gültig ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newBelowOf",
+    "text": "Neuer Unterordner in „{name}“ …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneYetHere",
+    "text": "Es gibt noch keinen Ordner für Abläufe. Legen Sie hier den ersten an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAs",
+    "text": "Wer führt den Ablauf aus?",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsMe",
+    "text": "Ich, unter meinem Konto",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsMeHelp",
+    "text": "Sie starten ihn selbst, per Knopf oder Formular. Er darf genau das, was Sie dürfen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsAccount",
+    "text": "Ein Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsAccountHelp",
+    "text": "Für Abläufe, die von selbst starten: nach Zeitplan, bei einer eingehenden Mail oder einer neuen Datei.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.theAccount",
+    "text": "Er läuft unter dem Dienstkonto {account}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.accountWho",
+    "text": "Welche Dienstkonten Sie verwenden dürfen, legt die Verwaltung von Flow fest. Bei der Freigabe stimmt eine zweite Person der Nutzung zu. Sie können das später im Editor unter „Weitere Einstellungen › Identität“ ändern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.noAccount",
+    "text": "Abläufe, die von selbst starten, brauchen ein Dienstkonto. Sie dürfen noch keines verwenden; die Verwaltung von Flow kann Ihnen das Recht geben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.advanced",
+    "text": "Erweitert",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.nameHelp",
+    "text": "Der Kurzname steht in Adressen und Protokollen. Er entsteht aus dem Titel; ändern Sie ihn nur, wenn Sie einen bestimmten Namen brauchen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.nextTitle",
+    "text": "So geht es weiter",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next1",
+    "text": "Festlegen, wie er startet: von Hand, nach Zeitplan, bei einer Mail oder einer neuen Datei.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next2",
+    "text": "Bausteine hinzufügen und einstellen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next3",
+    "text": "Mit Beispieldaten testen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next4",
+    "text": "Zur Freigabe einreichen. Danach läuft er.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.fromTemplate",
+    "text": "Lieber mit einer fertigen Vorlage beginnen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.toTemplates",
+    "text": "Zu den Vorlagen",
     "kind": "text"
   },
   {
