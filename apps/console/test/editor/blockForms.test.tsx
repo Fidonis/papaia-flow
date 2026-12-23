@@ -59,23 +59,26 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
       <StepForm lang="de" step={entry.title.de} title="" fields={fields} values={{}} problems={[]} focus={null} schedule={schedule} onApply={onApply} onCancel={vi.fn()} />,
     );
     const form = screen.getByRole("form", { name: `Einstellungen für ${entry.title.de}` });
-    const more = form.querySelector("details");
+    const presets = form.querySelector<HTMLElement>('[id$="-presets"]');
     for (const field of fields.filter((f) => !(schedule && (f.name === "cron" || f.name === "timezone")))) {
       const control = form.querySelector(`[id$="-f-${field.name}"]`);
       expect(control, `${entry.type} ${field.name}`).not.toBeNull();
-      // Required and main fields first, the others under "Weitere Einstellungen".
-      expect(more?.contains(control) ?? false, `${entry.type} ${field.name}`).toBe(!field.required && field.level !== "main");
+      // Required and main fields first; only optional ones the block fills itself wait behind
+      // "n weitere Angaben, wie vorgegeben" (ADR 0213).
+      expect(presets?.contains(control) ?? false, `${entry.type} ${field.name}`).toBe(!field.required && field.level !== "main" && (field.preset === true || field.rare === true));
       if (field.kind === "reference") {
         expect((control as HTMLInputElement).readOnly).toBe(true);
         const name = field.accepts === "file" ? "Datei aus einem früheren Schritt wählen …" : `Wert für „${field.label}“ wählen …`;
         expect(within(form).getAllByRole("button", { name }).length).toBeGreaterThan(0);
       }
     }
-    if (more !== null) {
-      // Visible from the start: no switch hides what a block needs.
-      expect(within(more).getByText("Weitere Einstellungen")).toBeTruthy();
-      expect(more.open).toBe(true);
+    if (presets !== null) {
+      // A real button whose name is its visible text.
+      const toggle = within(form).getByRole("button", { name: /^\d+ weitere Angaben?(, wie vorgegeben)?$/ });
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(toggle.getAttribute("aria-label")).toBeNull();
     }
+    expect(within(form).queryByText(/Weitere Einstellungen/)).toBeNull();
     expect(within(form).queryByText(/Experteneinstellungen/)).toBeNull();
   });
 

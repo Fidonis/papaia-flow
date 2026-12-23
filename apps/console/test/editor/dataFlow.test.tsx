@@ -74,11 +74,10 @@ describe("fields the form used to leave out", () => {
       expect(fields.find((f) => f.name === name), `${type} ${name}`).toMatchObject({ kind, level: "more" });
       render(<StepForm lang="de" step={type} title="" fields={fields} values={{}} problems={[]} focus={null} onApply={vi.fn()} onCancel={vi.fn()} />);
       const box = form(type);
-      const control = box.querySelector(`[id$="-f-${name}"]`);
-      const more = control?.closest("details");
-      expect(more, `${type} ${name}`).not.toBeNull();
-      expect(more?.open).toBe(true);
-      expect(within(more as HTMLElement).getByText("Weitere Einstellungen")).toBeTruthy();
+      const control = box.querySelector<HTMLElement>(`[id$="-f-${name}"]`);
+      // Optional and without a value of the block's own: shown with the inputs, never folded away.
+      expect(control, `${type} ${name}`).not.toBeNull();
+      expect(control?.closest("[hidden]") ?? null, `${type} ${name}`).toBeNull();
       cleanup();
     }
   });
@@ -144,7 +143,7 @@ describe("values of earlier steps (value picker)", () => {
     expect(values.some((s) => s.reference.includes("steps.text."))).toBe(false);
     expect(values.some((s) => s.reference.includes("steps.ask."))).toBe(false);
     const later = valuesBefore(READING, "ask", BLOCKS, "de");
-    expect(later.find((s) => s.reference === "${steps.text.output.pages}")?.label).toBe("pages aus Schritt „PDF-Text lesen“");
+    expect(later.find((s) => s.reference === "${steps.text.output.pages}")?.label).toBe("Text je Seite aus Schritt „PDF-Text lesen“");
     expect(preview("Datei: ${steps.put.output.size}", later)).toBe("Datei: 2048");
   });
 
@@ -280,10 +279,83 @@ describe("the step form in the editor", () => {
     expect((box.querySelector('[id$="-f-artifact"]') as HTMLInputElement).value).toBe("Datei aus Schritt „Anhang holen“");
     expect(within(box).getByText("Kommt aus: Datei aus Schritt „Anhang holen“")).toBeTruthy();
     // What the step passes on, and where it is read.
-    const outputs = within(box).getByRole("region", { name: "Ausgaben" });
+    const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
     expect(within(outputs).getByText("verwendet in „Rechnung verstehen“")).toBeTruthy();
     await user.click(within(box).getByRole("button", { name: "Übernehmen" }));
     const saved = onChange.mock.calls.at(-1)?.[0] as { spec: { steps: { input?: unknown }[] } };
     expect(saved.spec.steps[1]?.input).toEqual({ artifact: "${steps.put.output}" });
+  });
+});
+
+describe("what a step of set values delivers", () => {
+  it("lists the names under „Werte“ as they are typed", async () => {
+    const user = userEvent.setup();
+    const initial: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "set-values" },
+      spec: { triggers: [{ id: "form", type: "form@1" }], steps: [{ id: "keep", type: "set@1", title: "Merken", values: {} }] },
+    };
+    render(<Editor lang="de" initial={initial} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Merken" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const box = form("Merken");
+    await user.type(within(box).getByRole("textbox", { name: "Werte" }), "kunde = Huber{Enter}betrag = 12");
+    const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
+    expect(within(outputs).getByText("kunde")).toBeTruthy();
+    expect(within(outputs).getByText("betrag")).toBeTruthy();
+  });
+});
+
+describe("settings rarely set and the models of the installation", () => {
+  it("keeps copy, blind copy and the other rare settings of a mail behind „weitere Angaben“", async () => {
+    const user = userEvent.setup();
+    const initial = workflow([{ id: "mail", type: "mail/send@1", title: "Bestätigung", input: { to: ["a@example.test"], subject: "Hallo", text: "Danke." } }]);
+    render(<Editor lang="de" initial={initial} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const box = form("Bestätigung");
+    const more = within(box).getByRole("button", { name: /^\d+ weitere Angaben$/ });
+    expect(within(box).queryByRole("textbox", { name: "Kopie an" })).toBeNull();
+    await user.click(more);
+    expect(within(box).getByRole("textbox", { name: "Kopie an" })).toBeTruthy();
+    expect(within(box).getByRole("textbox", { name: "Antwort auf" })).toBeTruthy();
+    // No field is named by its key.
+    for (const key of ["cc", "bcc", "reply_to", "in_reply_to", "html", "attachments"]) {
+      expect(within(box).queryByText(key, { exact: true })).toBeNull();
+    }
+    // Sending a mail needs a connection of the mail provider; the folder has none.
+    expect(within(box).getByText(/^Keine passende Verbindung in diesem Ordner/)).toBeTruthy();
+  });
+
+  it("names what reading a PDF passes on in words, and asks for no connection", async () => {
+    const user = userEvent.setup();
+    render(<Editor lang="de" initial={READING} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für PDF-Text lesen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const box = form("PDF-Text lesen");
+    const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
+    expect(within(outputs).getByText(/^Anzahl Seiten/)).toBeTruthy();
+    for (const key of ["pages", "page_count", "truncated"]) {
+      expect(within(box).queryByText(new RegExp(`^${key}\\b`))).toBeNull();
+    }
+    expect(within(box).queryByText(/Keine passende Verbindung/)).toBeNull();
+  });
+
+  it("offers the models of the installation at „Modell“ and keeps free text", async () => {
+    const raw = structuredClone(catalogue) as unknown as { entries: { type: string; input_schema?: { properties?: Record<string, Record<string, unknown>> } }[] };
+    const model = raw.entries.find((e) => e.type === "llm@1")?.input_schema?.properties?.model;
+    if (model !== undefined) {
+      model["x-suggestions"] = ["eu-large", "local-small"];
+    }
+    const { blocks } = choicesOf(readCatalogue(raw), "de");
+    const user = userEvent.setup();
+    render(<Editor lang="de" initial={READING} blocks={blocks} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Rechnung verstehen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const field = within(form("Rechnung verstehen")).getByRole("combobox", { name: "Modell" }) as HTMLInputElement;
+    expect(field.value).toBe("standard");
+    const offered = document.getElementById(field.getAttribute("list") ?? "");
+    expect([...(offered?.querySelectorAll("option") ?? [])].map((o) => o.getAttribute("value"))).toEqual(["eu-large", "local-small"]);
   });
 });

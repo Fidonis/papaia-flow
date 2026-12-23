@@ -34,6 +34,21 @@ export interface BlockChoice {
   /** The block works with the papaia platform: an app of the suite through
       its add-on link, or the platform's language models and tools. */
   readonly platform?: true;
+  /** An example of the block in the person's language: a sentence, the
+      settings of a step (`input`) and what it passes on (`output`). */
+  readonly example?: BlockExample;
+  /** What the block does to other systems, as the catalogue declares it. */
+  readonly effect?: "read" | "write" | "send";
+  /** Whether a step of the block may run again after an interruption. */
+  readonly repeatability?: "safe" | "idempotent" | "at_most_once";
+  /** The block acts through a connection of its provider. */
+  readonly connects?: true;
+}
+
+export interface BlockExample {
+  readonly title: string;
+  readonly input?: Readonly<Record<string, unknown>>;
+  readonly output?: Readonly<Record<string, unknown>>;
 }
 
 /** A place between two steps, at the start or at the end of a step list. */

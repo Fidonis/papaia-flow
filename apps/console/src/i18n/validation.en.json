@@ -301,9 +301,9 @@
       "todo": "Use mode 'service' with a service account svc-flow-<purpose> for steps that need rights after an approval."
     },
     "FLOW-IDENTITY-SECTION-LONG": {
-      "what": "The 'caller' section is long.",
+      "what": "The workflow runs with the rights of the person who starts it, and its steps take more than 5 minutes together. If the person did not sign in shortly before, the run may need a new sign-in.",
       "consequence": "submit_blocked",
-      "todo": "Shorten the step timeouts, or start the run right after signing in."
+      "todo": "Give steps a shorter time limit under “If something goes wrong”, or start the run right after signing in."
     },
     "FLOW-IDENTITY-SECTION-ORDER": {
       "what": "The sections of the run are not in the allowed order.",
@@ -311,9 +311,9 @@
       "todo": "Put the person's steps first and the rest into top-level blocks 'as: service'."
     },
     "FLOW-IDENTITY-SECTION-TOO-LONG": {
-      "what": "The 'caller' section is too long.",
+      "what": "The workflow runs with the rights of the person who starts it; for that its steps may take at most 10 minutes together. A step without its own time limit counts with 5 minutes.",
       "consequence": "submit_blocked",
-      "todo": "Shorten the step timeouts or use run_as mode 'service'."
+      "todo": "Give steps a shorter time limit under “If something goes wrong”, or let the workflow run with a service account under “More settings › Identity”."
     },
     "FLOW-IDENTITY-SERVICE-IDENTITY": {
       "what": "Mode 'service' needs an identity.",

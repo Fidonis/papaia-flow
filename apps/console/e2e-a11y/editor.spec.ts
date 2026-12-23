@@ -1,7 +1,9 @@
-// The editor of Flow as a builder (PLT-75-A8, FLO-13-A3): at 1280 × 800 with
-// a step's settings open, the catalogue, the canvas and the settings are all
-// in the window and can be used at the same time, none of their controls lies
-// under another element; below 1024 px the fixed sentence and a link back
+// The editor of Flow as a builder (PLT-75-A8, FLO-13-A3 as of ADR 0213): at
+// 1280 × 800 with a step's settings open in the focus view, the catalogue's
+// rail, the canvas as a column of context and the settings are all in the
+// window and can be used at the same time, none of their controls lies under
+// another element; the catalogue opens over the context column and leaves
+// the settings as they are. Below 1024 px the fixed sentence and a link back
 // stand in place of an unusable layout. Both themes.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -27,6 +29,15 @@ function hiddenControls(area: Element): string[] {
     // the list itself is checked as an area.
     const list = el.closest(".flow-editor-palette")?.getBoundingClientRect() ?? null;
     if (list !== null && (y < list.top || y > list.bottom)) continue;
+    // So is a control of the settings below their head or above their foot,
+    // which stay in place while the settings scroll.
+    const side = el.closest(".flow-editor-side");
+    if (side !== null && el.closest(".flow-focus-head, .flow-focus-foot") === null) {
+      const frame = side.getBoundingClientRect();
+      const head = side.querySelector(".flow-focus-head")?.getBoundingClientRect().bottom ?? frame.top;
+      const foot = side.querySelector(".flow-focus-foot")?.getBoundingClientRect().top ?? frame.bottom;
+      if (y < head || y > foot) continue;
+    }
     if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) {
       found.push(`${name}: outside the window`);
       continue;
@@ -62,12 +73,12 @@ for (const theme of THEMES) {
       await page.getByRole("button", { name: "Aktionen für Antrag" }).click();
       await page.getByRole("menuitem", { name: "Einstellungen …" }).click();
 
-      const palette = page.getByRole("complementary", { name: "Bausteine" });
+      const rail = page.locator(".flow-editor-rail");
       const canvas = page.locator(".flow-editor-canvas");
       const settings = page.getByRole("form", { name: "Einstellungen für Antrag" });
       await expect(settings).toBeVisible();
       for (const [area, name] of [
-        [palette, "catalogue"],
+        [rail, "catalogue's rail"],
         [canvas, "canvas"],
         [settings, "settings"],
       ] as const) {
@@ -75,15 +86,21 @@ for (const theme of THEMES) {
         expect(await area.evaluate(hiddenControls), `controls of the ${name} (FLO-13-A3)`).toEqual([]);
       }
 
-      // Used one after the other while all three stay open.
+      // The catalogue opens over the context column; the settings stay usable beside it.
+      await rail.getByRole("button", { name: "Bausteine zeigen" }).click();
+      const palette = page.getByRole("complementary", { name: "Bausteine" });
+      await inWindow(page, palette, "catalogue");
+      expect(await palette.evaluate(hiddenControls), "controls of the catalogue (FLO-13-A3)").toEqual([]);
+      expect(await settings.evaluate(hiddenControls), "controls of the settings beside the catalogue").toEqual([]);
       await palette.getByLabel("Bausteine suchen").fill("Freigabe");
       await expect(palette.getByRole("button", { name: "Freigabe" })).toBeVisible();
-      await expect(settings).toBeVisible();
       await settings.getByLabel("Bezeichnung", { exact: true }).fill("Antrag prüfen");
       await expect(settings.getByLabel("Bezeichnung", { exact: true })).toHaveValue("Antrag prüfen");
-      await canvas.getByRole("button", { name: "Aktionen für Kalender" }).focus();
-      await expect(canvas.getByRole("button", { name: "Aktionen für Kalender" })).toBeFocused();
       await expect(palette).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(palette).toHaveCount(0);
+      await canvas.getByRole("button", { name: "Aktionen für Antrag" }).focus();
+      await expect(canvas.getByRole("button", { name: "Aktionen für Antrag" })).toBeFocused();
       await expect(settings).toBeVisible();
     });
 

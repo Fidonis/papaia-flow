@@ -1645,16 +1645,6 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.settingsLarge",
-    "text": "Vergrößern",
-    "kind": "text"
-  },
-  {
-    "key": "console.editor.settingsSmall",
-    "text": "Verkleinern",
-    "kind": "text"
-  },
-  {
     "key": "console.editor.settingsTitle",
     "text": "Einstellungen für {step}",
     "kind": "text"
@@ -5090,11 +5080,6 @@
     "kind": "text"
   },
   {
-    "key": "console.expert.title",
-    "text": "Bedingung, Zeitlimit und Fehler",
-    "kind": "text"
-  },
-  {
     "key": "console.expert.description",
     "text": "Beschreibung",
     "kind": "text"
@@ -6010,8 +5995,8 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.outputs",
-    "text": "Ausgaben",
+    "key": "console.inspector.outputs",
+    "text": "Das liefert dieser Schritt",
     "kind": "text"
   },
   {
@@ -6251,7 +6236,7 @@
   },
   {
     "key": "console.editor.lane.catchOn",
-    "text": "Bei Fehler (danach weiter)",
+    "text": "Bei Fehler: danach weiter",
     "kind": "text"
   },
   {
@@ -6261,7 +6246,7 @@
   },
   {
     "key": "console.editor.lane.tryGoesOn",
-    "text": "Bei Fehler weiter",
+    "text": "Bei Fehler: weiter",
     "kind": "text"
   },
   {
@@ -6417,6 +6402,606 @@
   {
     "key": "console.editor.unguardLosesOne",
     "text": "Der Schritt in „Bei Fehler“ oder „Zum Schluss“ wird entfernt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.title",
+    "text": "Startfelder",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.intro",
+    "text": "Diese Angaben fragt der Start ab. Spätere Schritte wählen sie unter den Werten des Auslösers.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.none",
+    "text": "Noch keine Startfelder: Der Ablauf startet ohne Angaben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.add",
+    "text": "Feld hinzufügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.fieldNamed",
+    "text": "Feld {n}: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.unnamed",
+    "text": "ohne Bezeichnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.label",
+    "text": "Bezeichnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.key",
+    "text": "Name in den Daten",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyHelp",
+    "text": "Kleinbuchstaben, Ziffern und _. Unter diesem Namen finden spätere Schritte den Wert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyRenamed",
+    "text": "Schritte, die den Wert unter „{old}“ lesen, finden ihn danach nicht mehr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind",
+    "text": "Art",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.text",
+    "text": "Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.long",
+    "text": "Mehrzeiliger Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.number",
+    "text": "Zahl",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.integer",
+    "text": "Ganze Zahl",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.date",
+    "text": "Datum",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.boolean",
+    "text": "Ja/Nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.choice",
+    "text": "Auswahl",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.required",
+    "text": "Pflichtangabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.options",
+    "text": "Auswahlmöglichkeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsHelp",
+    "text": "Eine Möglichkeit pro Zeile.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.help",
+    "text": "Hilfetext",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.example",
+    "text": "Beispielwert",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleHelp",
+    "text": "Der Probelauf schlägt ihn vor, die Werteauswahl zeigt ihn.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleNone",
+    "text": "Kein Beispiel",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.yes",
+    "text": "Ja",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.no",
+    "text": "Nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.up",
+    "text": "Nach oben",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.down",
+    "text": "Nach unten",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.remove",
+    "text": "Entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kept",
+    "text": "Das Feld „{key}“ lässt sich hier nicht bearbeiten und bleibt, wie es ist. Ändern Sie es in der Quelltextansicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.labelMissing",
+    "text": "Geben Sie eine Bezeichnung ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyInvalid",
+    "text": "Der Name beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und _.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyTaken",
+    "text": "Diesen Namen hat schon ein anderes Feld.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsMissing",
+    "text": "Geben Sie mindestens eine Möglichkeit an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleInvalid",
+    "text": "Das Beispiel passt nicht zur Art des Felds.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.invalid",
+    "text": "Bitte prüfen Sie die markierten Startfelder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.condition",
+    "text": "Bedingung",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueGone",
+    "text": "Der Schritt „{step}“ liest im Feld „{field}“ einen Wert des Auslösers, den es im Ablauf nicht mehr gibt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueUnknown",
+    "text": "Der Schritt „{step}“ liest im Feld „{field}“ einen Wert, den der Auslöser nicht liefert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindStep",
+    "text": "Schritt · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindTrigger",
+    "text": "Auslöser · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.before",
+    "text": "Davor:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.after",
+    "text": "Danach:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.note",
+    "text": "Notiz",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inputs",
+    "text": "Das braucht dieser Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.descriptionHelp",
+    "text": "Steht so in der Definition. Eigene Erklärungen gehören in die Notiz des Schritts.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOne",
+    "text": "1 weitere Angabe, wie vorgegeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presets",
+    "text": "{n} weitere Angaben, wie vorgegeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOneChanged",
+    "text": "1 weitere Angabe, geändert",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetsChanged",
+    "text": "{n} weitere Angaben, davon {m} geändert",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenLegend",
+    "text": "Nur ausführen, wenn …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpen",
+    "text": "Nur ausführen, wenn …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpenTrigger",
+    "text": "Nur starten, wenn …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.runsOnlyIf",
+    "text": "Dieser Schritt läuft nur, wenn {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.startsOnlyIf",
+    "text": "Der Ablauf startet nur, wenn {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inCase",
+    "text": "Der Schritt liegt im Weg „{lane}“ und läuft schon nur dort.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOrBranch",
+    "text": "Brauchen Sie auch einen anderen Weg? Dann nehmen Sie eine Verzweigung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.failure",
+    "text": "Wenn etwas schiefgeht",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttempt",
+    "text": "ein Versuch",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.attempts",
+    "text": "{n} Versuche",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noTimeout",
+    "text": "kein eigenes Zeitlimit",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.timeout",
+    "text": "Zeitlimit {amount} {unit}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.guardedTakesOver",
+    "text": "Der Schritt ist abgesichert: Scheitert er, übernimmt sein Fehlerweg.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.example",
+    "text": "Beispiel",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noExample",
+    "text": "Für diesen Baustein gibt es noch kein Beispiel.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleIn",
+    "text": "Das geht hinein",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleOut",
+    "text": "Das kommt heraus",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.steers",
+    "text": "Dieser Schritt lenkt den Ablauf und gibt keine eigenen Werte weiter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.previous",
+    "text": "‹ Voriger",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.next",
+    "text": "Nächster ›",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveTitle",
+    "text": "Änderungen übernehmen?",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveText",
+    "text": "Im Schritt „{step}“ gibt es Änderungen, die noch nicht übernommen sind.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveApply",
+    "text": "Übernehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveDiscard",
+    "text": "Verwerfen",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveBack",
+    "text": "Zurück",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteIdentity",
+    "text": "Noch nicht gespeichert: Der Ablauf braucht noch die passende Identität, etwa ein Dienstkonto. Sie stellen sie unter „Weitere Einstellungen › Identität“ ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOne",
+    "text": "Noch nicht gespeichert: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noEffect",
+    "text": "Diese Angabe wirkt bei diesem Baustein nicht; sie bleibt gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.retryNeedsKey",
+    "text": "Weitere Versuche wirken erst mit einem Schlüssel: Ohne ihn versucht der Ablauf diesen Schritt nur einmal.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttemptOnly",
+    "text": "Dieser Schritt läuft immer mit einem Versuch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttempts",
+    "text": "Schlüssel, damit Versuche wirken",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttemptsHelp",
+    "text": "Mit einem Schlüssel darf der Ablauf den Schritt erneut versuchen, zum Beispiel mit der Nummer des Antrags.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteTooLong",
+    "text": "Noch nicht gespeichert: Der Ablauf dauert für eine Person zu lange. Geben Sie Schritten kürzere Zeitlimits, oder lassen Sie ihn unter „Weitere Einstellungen › Identität“ mit einem Dienstkonto laufen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.ms",
+    "text": "Millisekunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.frame.unsaved",
+    "text": "Die Einstellung wurde nicht gespeichert: Die Einstellungen der Plattform sind gerade nicht erreichbar. Versuchen Sie es später noch einmal.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteMissing",
+    "text": "Noch nicht gespeichert: In „{step}“ fehlt „{field}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOneAt",
+    "text": "Noch nicht gespeichert: In „{step}“: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtField",
+    "text": "Noch nicht gespeichert: In „{step}“ passt „{field}“ noch nicht. Was fehlt, steht unter der Zeichenfläche.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtStep",
+    "text": "Noch nicht gespeichert: „{step}“ ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.moreOne",
+    "text": "1 weitere Angabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.more",
+    "text": "{n} weitere Angaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.valueOf",
+    "text": "Wert aus {origin}",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.trigger",
+    "text": "Auslöser",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.step",
+    "text": "Schritt „{step}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.computed",
+    "text": "berechneter Wert",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.yes",
+    "text": "ja",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.no",
+    "text": "nein",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.none",
+    "text": "keine",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entriesOne",
+    "text": "1 Eintrag",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entries",
+    "text": "{n} Einträge",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.file",
+    "text": "eine Datei",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.groups",
+    "text": "Gruppen",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.persons",
+    "text": "Personen",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.roles",
+    "text": "Rollen",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDaysOne",
+    "text": "1 Werktag",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDays",
+    "text": "{n} Werktage",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeksOne",
+    "text": "1 Woche",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeks",
+    "text": "{n} Wochen",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.daysOne",
+    "text": "1 Tag",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.days",
+    "text": "{n} Tage",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hoursOne",
+    "text": "1 Stunde",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hours",
+    "text": "{n} Stunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutesOne",
+    "text": "1 Minute",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutes",
+    "text": "{n} Minuten",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.secondsOne",
+    "text": "1 Sekunde",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.seconds",
+    "text": "{n} Sekunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.ownerUnknown",
+    "text": "Unbekannte Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.ownerId",
+    "text": "Kennung beginnt mit {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noMatchingConnection",
+    "text": "Keine passende Verbindung in diesem Ordner. Bitten Sie die Verwaltung, eine Verbindung für diesen Baustein mit Ihnen zu teilen.",
     "kind": "text"
   },
   {

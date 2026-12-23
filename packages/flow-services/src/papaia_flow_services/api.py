@@ -4423,12 +4423,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
         return out
 
     async def _display_names(self, persons: set[str]) -> dict[str, str]:
-        """Display names of the directory; a person without one is absent."""
+        """Display names of the directory; a person without one is absent, and
+        so is a display name that holds a mail address (never shown, as in the
+        person search)."""
         if not persons:
             return {}
         rows = await self.access.pool.fetch(
             "SELECT person_id, display_name FROM flow_directory.persons"
-            " WHERE person_id = ANY($1::text[]) AND display_name IS NOT NULL",
+            " WHERE person_id = ANY($1::text[]) AND display_name IS NOT NULL"
+            " AND strpos(display_name, '@') = 0",
             sorted(persons),
         )
         return {str(r["person_id"]): str(r["display_name"]) for r in rows}

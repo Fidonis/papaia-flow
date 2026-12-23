@@ -10,8 +10,10 @@ import "@xyflow/react/dist/base.css";
 import "./canvas.css";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -41,10 +43,10 @@ import {
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { layout, type LaneName, type LayoutNode } from "./layout";
-import { conditionShort, laneText, type SubjectLabel } from "./lanes";
+import { conditionShort, conditionWords, laneText, type SubjectLabel } from "./lanes";
 import { Icon } from "./Icon";
 import { useRefit } from "./refit";
-import { TRIGGERS, type Definition, type InsertPoint } from "./structure";
+import { MAIN, TRIGGERS, type Definition, type InsertPoint } from "./structure";
 
 /** Drag data of a catalog block (its type) and of a step on the canvas (its id). */
 export const BLOCK_TYPE = "application/x-papaia-flow-block";
@@ -178,7 +180,8 @@ function useActions(): CanvasActions {
 }
 
 type StepData = { readonly stepId: string; readonly trigger: boolean };
-type PointData = { readonly point: InsertPoint; readonly join?: boolean };
+/** `alone`: the only point of an empty main list, named beside its "+" like the trigger's. */
+type PointData = { readonly point: InsertPoint; readonly join?: boolean; readonly alone?: boolean };
 
 /** Moves the focus between the buttons of a menu or list with the arrow keys. */
 export function arrowKeys(event: KeyboardEvent<HTMLElement>): void {
@@ -651,8 +654,9 @@ function PointNode({ data }: NodeProps<Node<PointData>>): ReactElement {
       <Handle type="target" position={Position.Top} isConnectable={false} />
       {data.join === true && <span className="flow-editor-join" title={text(actions.lang, "editor.join")} aria-hidden="true" />}
       {open ? <PointButton point={data.point} compact /> : <span className="flow-editor-joint" aria-hidden="true" />}
-      {/* The trigger's point is the first thing of an empty canvas: its name stands beside it. */}
-      {open && data.point.list === TRIGGERS && (
+      {/* The trigger's point is the first thing of an empty canvas, the
+          point of an empty main list the next: their names stand beside them. */}
+      {open && (data.point.list === TRIGGERS || data.alone === true) && (
         <span className="flow-editor-point-name" aria-hidden="true">
           {name}
         </span>
@@ -683,9 +687,12 @@ function LaneNameNode({ data }: NodeProps): ReactElement {
   const lang = actions?.lang ?? "de";
   const name = (data as { name: LaneName }).name;
   const words = laneText(lang, name, actions?.subjectLabel);
+  const full = name.kind === "case" && name.when !== "" && conditionWords(lang, name.when, actions?.subjectLabel) === null ? `${words}: ${name.when}` : words;
+  // The name may be cut off on its frame: its full text is its accessible
+  // name (a note carries one), the tooltip shows it to the pointer.
   return (
     <div className="flow-editor-lane-label" data-lane={name.kind}>
-      <span className="flow-editor-lane-name" title={name.kind === "case" && name.when !== "" ? `${words}\n${name.when}` : words}>
+      <span className="flow-editor-lane-name" role="note" aria-label={full} title={full}>
         {words}
       </span>
     </div>
@@ -744,10 +751,18 @@ const MAP_FROM = 24;
 /** Steps are never drawn below 85 % so names and states stay readable. */
 const FIT = { padding: 0.15, maxZoom: 1.15, minZoom: 0.85 } as const;
 
-export function Canvas({ definition, actions }: { readonly definition: Definition; readonly actions: CanvasActions }) {
-  const { box, onInit, reveal, refit, moved } = useRefit<HTMLElement>(FIT);
+/** The focus view's context: the open step and the steps before and after it (ADR 0213). */
+export interface CanvasFocus {
+  readonly id: string;
+  readonly around: readonly string[];
+}
+
+export function Canvas({ definition, actions, focus = null }: { readonly definition: Definition; readonly actions: CanvasActions; readonly focus?: CanvasFocus | null }) {
+  const { box, onInit, reveal, refit, moved, moveStart, moveEnd, fitted, focusOn } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
     const computed = layout(definition);
+    const spec = definition.spec as Record<string, unknown> | undefined;
+    const mainEmpty = !Array.isArray(spec?.steps) || spec.steps.length === 0;
     // The frames of the lanes lie behind the steps and take no pointer.
     const frameNodes: Node[] = computed.frames.map((f) => ({
       id: f.key,
@@ -795,7 +810,7 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
       zIndex: (n.kind === "step" || n.kind === "trigger") && n.stepId === actions.menu ? 1 : n.kind === "laneEnd" && n.lane === actions.lanes?.menu ? 1 : 0,
       data:
         n.kind === "insert"
-          ? { point: n.point, join: n.join === true }
+          ? { point: n.point, join: n.join === true, ...(n.point?.list === MAIN && mainEmpty ? { alone: true } : {}) }
           : n.kind === "laneEnd"
             ? { lane: n.lane }
             : { stepId: n.stepId, trigger: n.kind === "trigger" },
@@ -850,32 +865,50 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
     };
   }, [shape, refit]);
 
+  // In the focus view the open step and its neighbours fill the column, at a
+  // scale where the cards stay readable; back on the canvas the whole workflow.
+  const nodeOf = useCallback(
+    (id: string): string => (nodes.some((n) => n.id === `trigger:${id}`) ? `trigger:${id}` : `step:${id}`),
+    [nodes],
+  );
+  const focusKey = focus === null ? "" : [focus.id, ...focus.around].map(nodeOf).join("|");
+  // Before the browser reports the new size of the column, so the size change
+  // fits the focus and not the whole workflow.
+  useLayoutEffect(() => {
+    focusOn(focusKey === "" ? null : focusKey.split("|"));
+  }, [focusKey, focusOn]);
+
   const selected = actions.selected ?? null;
   useEffect(() => {
+    if (focusKey !== "") {
+      return undefined;
+    }
     if (current === null && selected === null) {
       return undefined;
     }
     const frame = requestAnimationFrame(reveal);
     return () => cancelAnimationFrame(frame);
-  }, [current, selected, reveal]);
+  }, [current, selected, reveal, focusKey]);
   return (
     <Actions.Provider value={actions}>
       <ReactFlowProvider>
       <section className="flow-editor-canvas" aria-label={text(actions.lang, "editor.canvas")}>
-        {/* The zoom buttons have a strip of their own and never lie over a step. */}
-        <div className="flow-editor-zoom">
+        {/* The zoom buttons have a strip of their own and never lie over a step; the focus view keeps its scale. */}
+        <div className="flow-editor-zoom" hidden={focus !== null}>
           <Controls
             showInteractive={false}
             position="bottom-left"
             aria-label={text(actions.lang, "editor.view")}
             onZoomIn={() => moved(true)}
             onZoomOut={() => moved(true)}
+            onFitView={fitted}
           />
         </div>
         <div ref={box as RefObject<HTMLDivElement>} className="flow-editor-flow">
         <ReactFlow
           onInit={onInit}
-          onMoveStart={moved}
+          onMoveStart={moveStart}
+          onMoveEnd={moveEnd}
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
@@ -896,7 +929,8 @@ export function Canvas({ definition, actions }: { readonly definition: Definitio
           proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
-          {nodes.filter((n) => n.type !== "frame").length > MAP_FROM && (
+          {/* The narrow column of the focus view has no room for the map. */}
+          {focus === null && nodes.filter((n) => n.type !== "frame").length > MAP_FROM && (
             <MiniMap position="top-right" pannable zoomable ariaLabel={text(actions.lang, "editor.map")} nodeBorderRadius={6} />
           )}
         </ReactFlow>

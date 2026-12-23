@@ -94,11 +94,14 @@ describe("check of the trigger (ADR 0211)", () => {
   };
   const reading = { to: "${trigger.data.mail}", subject: "Antrag ${trigger.data['number']}" };
   // A field no trigger of the workflow ever brought: "den der Auslöser nicht liefert".
+  const LABELS: Record<string, string> = { to: "Empfänger", subject: "Betreff", when: "Bedingung" };
+  // A value without a name of its trigger is named by the field that reads it, never by its key alone.
   const missing = (field: string, value: string, read: string, warning = true) => ({
     code: "FLOW-TRIGGER-FIELD-UNKNOWN",
     step: "mail-send",
     field,
     values: { step: "Bestätigung", value, read },
+    ...(value === `${read} aus dem Auslöser` ? { what: `Der Schritt „Bestätigung“ liest im Feld „${LABELS[field] ?? field}“ einen Wert, den der Auslöser nicht liefert.` } : {}),
     ...(warning ? { warning: true } : {}),
   });
 
@@ -185,5 +188,20 @@ describe("check of the trigger (ADR 0211)", () => {
     expect(as({ mode: "service", identity: "svc-flow-office" }, [{ id: "p", type: "webhook@1", title: "Person" }])).toEqual([at("FLOW-IDENTITY-WEBHOOK-PERSON", "p", "Person")]);
     expect(as({ mode: "service", identity: "svc-flow-office" }, [{ id: "cron", type: "schedule/cron@1" }])).toEqual([]);
     expect(as(caller, [{ id: "form", type: "form@1" }])).toEqual([]);
+  });
+});
+
+describe("the time a person's run may take (FLOW-IDENTITY-SECTION-TOO-LONG)", () => {
+  it("is not named by the editor's own check: flow-api checks it only on some installations", () => {
+    const steps = ["a", "b", "c"].map((id) => ({ id, type: "set@1" }));
+    const flow: Definition = { apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "long" }, spec: { run_as: { mode: "caller" }, triggers: [{ id: "start", type: "manual@1" }], steps } };
+    expect(checkDefinition(flow, blocks, "de").filter((p) => p.code === "FLOW-IDENTITY-SECTION-TOO-LONG")).toEqual([]);
+  });
+
+  it("says in plain words what is too long and what to do", () => {
+    const message = validationMessage("de", "FLOW-IDENTITY-SECTION-TOO-LONG", {});
+    expect(message.what).toContain("höchstens 10 Minuten");
+    expect(message.todo).toContain("Weitere Einstellungen › Identität");
+    expect(`${message.what} ${message.todo}`).not.toMatch(/caller|run_as/);
   });
 });

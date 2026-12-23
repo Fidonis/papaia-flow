@@ -322,14 +322,21 @@ export async function audit(filter: AuditFilter, fetcher?: Fetch): Promise<Loade
   return loaded(answer, (b) => ({ kind: "rows", rows: readAudit(b), retention: readRetention(b) }));
 }
 
+/** A connection the editor may offer, with the provider it belongs to ("" when not named). */
+export interface UsableConnection {
+  readonly name: string;
+  readonly provider: string;
+}
+
 /** Connections the editor offers for a step of a workflow in `folder`. */
-export async function usableConnections(folder: string, fetcher?: Fetch): Promise<string[]> {
+export async function usableConnections(folder: string, fetcher?: Fetch): Promise<UsableConnection[]> {
   const answer = await getJson(`/api/v1/editor/connections?folder=${encodeURIComponent(folder)}`, fetcher);
   if (answer.status !== 200 || !Array.isArray(answer.body.connections)) {
     return [];
   }
   return answer.body.connections.flatMap((raw) => {
     const name = str(record(raw)?.name);
-    return name === null || !NAME.test(name) ? [] : [name];
+    const provider = str(record(raw)?.provider) ?? "";
+    return name === null || !NAME.test(name) ? [] : [{ name, provider }];
   });
 }

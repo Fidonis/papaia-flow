@@ -12,6 +12,34 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: the settings of a step open as a focus view (ADR 0213). They take
+  most of the window; the canvas narrows to a column of context with the
+  open step and the steps before and after it at a readable scale (the
+  outline when the column is too narrow), and the palette folds to its rail
+  and opens over that column on demand. The name is edited in the head,
+  with the kind of step, the block's sentence and the steps before and
+  after it as links; "‹ Voriger" and "Nächster ›" walk the triggers and
+  steps. Leaving a form with changes asks "Änderungen übernehmen?", also
+  before an undo on the canvas; a change on the canvas to the steps inside
+  the open step keeps what the form holds. The
+  settings are grouped by meaning instead of an expert switch: "Das braucht
+  dieser Schritt" with the condition at its end where it means something,
+  "Wenn etwas schiefgeht" with only what the planner gives an effect (attempts
+  beside the key that lets them work, unless the step is safe to repeat),
+  "Das liefert dieser
+  Schritt" and "Beispiel" with the block's example and the test data. Only
+  optional fields the block fills itself wait behind "n weitere Angaben,
+  wie vorgegeben".
+- Editor: a trigger a person starts (`manual@1`, `api@1`, `mcp@1`) has a
+  builder of its start fields: add, name, type, order and remove them
+  without the source view; what the builder does not cover stays as stored.
+- Catalogue: every built-in block and the provided blocks of the templates
+  have a sentence and an example of their settings and output; built-in
+  actions say their `effect` and `repeatability` (FLO-05-A1).
+- Editor: a run as the starting person that flow-api refused as too long
+  (`FLOW-IDENTITY-SECTION-TOO-LONG`) is named in plain words with what
+  helps, and the status line gives that reason.
+
 - Editor: if/else, ends and error paths on the canvas. A new "Verzweigung"
   comes with the lanes "Wenn …" (its condition is asked for at once) and
   "Sonst". Every way ends visibly: the main line ends in "Ende ·
@@ -44,7 +72,7 @@ file mirrors the published releases.
   read any step. "Bei Fehler absichern …"
   can also let the run go on: `on_error: continue` where the planner
   evaluates it, marked on the card, else a try step whose error path only
-  goes on, shown as the lane "Bei Fehler weiter" without a card
+  goes on, shown as the lane "Bei Fehler: weiter" without a card
   of its own. The submission is blocked exactly while the list of findings
   shows one that blocks (flow-api's notes about assignees it could not
   check block nothing); a present empty object (`values: {}`) counts as
@@ -198,6 +226,13 @@ file mirrors the published releases.
 
 ### Changed
 
+- Editor: the narrow settings column and its "Vergrößern" switch are gone;
+  the preview of a form is part of the focus view of its trigger or step.
+  The lanes of an error path read "Bei Fehler: weiter" and "Bei Fehler:
+  danach weiter". The condition of a step is hidden where it means nothing
+  (a branch, steering blocks, a step in a case) and a closed row elsewhere;
+  a stored one is always shown.
+
 - **Behaviour change for existing workflows:** `docs/pdf_text@1` now fails
   with `invalid_input` and the reason `no_text_layer` when no page read holds
   text (a scanned PDF without a text layer); before, the step succeeded with
@@ -300,6 +335,50 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: Escape in a focus view with changes asks "Änderungen übernehmen?"
+  instead of closing nothing (the browser no longer cancels the question the
+  key opened). Closing the focus view gives back the person's own scale and
+  position unless the steps changed meanwhile. A step offers only the
+  connections of its provider, and a built-in block none. A step of "Werte
+  setzen" lists the names it sets under "Das liefert dieser Schritt" as they
+  are typed. "Noch nicht gespeichert" names the step and field of the first
+  finding ("In „Freigabe“ fehlt „Wer entscheidet“.").
+- Editor: every setting of a block the shipped templates use has a label and
+  a help in German and English, no field shows its key (FLO-05-A1). Settings
+  a block marks as rarely set (`x-level: more`; the copy, blind copy, reply
+  address, HTML and reference of "Mail senden", the details of each check of
+  "Webhook empfangen") wait behind "n weitere Angaben". "Modell" offers the
+  model aliases of the installation while typing and keeps free text. The
+  example of a block reads as words: a value of the workflow is named
+  ("Wert aus Auslöser › amount") instead of shown as an expression, and
+  durations, decisions, lists and yes or no are written out.
+- Library: the owner column shows the person's display name of the
+  directory instead of the id, as a release names its submitter; without one
+  it says "Unbekannte Person". A user name or a display name holding a mail
+  address is never shown, here and for submitters and deciders.
+- Catalogue: the model aliases at a language-model block are listed for
+  authors and administrators only.
+- Editor: what a block of the templates passes on has a label and a help
+  ("Anzahl Seiten" instead of `page_count`), and its example in "Das liefert
+  dieser Schritt" reads as words ("Genehmigt", no "{…}"). A block that acts
+  through a connection (catalogue: `connects`) says "Keine passende
+  Verbindung in diesem Ordner" when the folder offers none of its provider.
+  The context column fits the open step and its neighbours again after a
+  change of the steps.
+- Console: a choice in the frame (appearance, language) the platform's
+  settings did not store sends the browser back to its page with a sentence,
+  never to an error document; a client that asks for JSON still gets the
+  problem.
+- Editor: "Noch nicht gespeichert" names the real reason (only the identity
+  the run needs, or the one finding) instead of "unvollständig". A read of
+  the trigger's data whose name is unknown after a reload is named by the
+  field that reads it, not by its key. Hints look like hints. "Weitere
+  Einstellungen" is a button whose name is its text; the second "+" of an
+  empty canvas is named; a cut-off lane name carries its full text; "Zum
+  Feld" for a condition goes to the value it reads; a view the person did
+  not really move is fitted again.
+- Console: the account menu never names the person by the user id when the
+  token carries no name.
 - Validator: the length of a person's run (`FLOW-IDENTITY-SECTION-TOO-LONG`,
   `FLOW-IDENTITY-SECTION-LONG`) counts only steps the planner plans. Value
   steps (`set`, `transform`, `data`), ends and containers (`try`, `block`,

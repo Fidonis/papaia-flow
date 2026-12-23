@@ -179,6 +179,12 @@ async def list_library(api: FlowApi, call: Call) -> tuple[int, Any]:
         items.append(item)
         if len(items) >= query.limit:
             break
+    # The owner by the display name of the directory, as a release names its
+    # submitter; never the user name or a mail address. Without one the field
+    # is empty and the console says "Unbekannte Person".
+    names = await api._display_names({str(i["owner"]) for i in items} - {""})  # noqa: SLF001
+    for item in items:
+        item["owner_name"] = names.get(str(item["owner"]), "")
     return 200, {"workflows": items, "folders": sorted({i["folder"] for i in items})}
 
 

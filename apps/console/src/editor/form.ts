@@ -61,6 +61,12 @@ export interface Field {
   readonly numeric?: boolean;
   /** Names of named values may hold dots and dashes (header names). */
   readonly looseNames?: boolean;
+  /** The block gives the field a value of its own when it is left empty (`default` in the schema). */
+  readonly preset?: boolean;
+  /** An optional field the block names as rarely set (`x-level: more`): behind "n weitere Angaben". */
+  readonly rare?: boolean;
+  /** Values the installation knows for a text field (`x-suggestions`), offered while typing. */
+  readonly suggestions?: readonly string[];
 }
 
 /** Who decides an approval, checked by flow-api against the installation (FLO-30). */
@@ -77,6 +83,7 @@ export type ProblemCode =
   | "FLOW-EVENT-NO-SA"
   | "FLOW-IDENTITY-SERVICE-REQUIRED"
   | "FLOW-IDENTITY-WEBHOOK-PERSON"
+  | "FLOW-IDENTITY-SECTION-TOO-LONG"
   | AssigneeCode;
 
 export interface Problem {
@@ -287,6 +294,11 @@ export function fieldsOf(schema: Schema | undefined, lang: Language): Field[] {
       ...(group === undefined ? {} : { group }),
       ...(kind === "list" ? { items: itemsOf(prop) } : {}),
       ...(kind === "pairs" && prop["x-widget"] !== "pairs" ? { looseNames: true } : {}),
+      ...(prop.default !== undefined ? { preset: true } : {}),
+      ...(prop["x-level"] === "more" && !required.has(name) ? { rare: true } : {}),
+      ...(Array.isArray(prop["x-suggestions"]) && prop["x-suggestions"].every((v) => typeof v === "string")
+        ? { suggestions: (prop["x-suggestions"] as string[]).slice(0, 200) }
+        : {}),
       ...bound("min", prop.minimum),
       ...bound("max", prop.maximum),
       ...bound("maxLength", prop.maxLength),
@@ -414,6 +426,8 @@ interface TriggerRead {
   readonly step: string;
   readonly name: string;
   readonly field: string;
+  /** The label of the field that reads, e.g. "Betreff"; it survives a reload, the trigger's label may not. */
+  readonly label: string;
   readonly data: string;
 }
 
@@ -431,24 +445,24 @@ function triggerReads(definition: Definition, blocks: readonly BlockChoice[], la
     }
     const block = blocks.find((b) => b.type === step.type);
     const name = stepName(step, block);
-    const places: [string, unknown][] = [];
+    const places: [string, string, unknown][] = [];
     if (block !== undefined) {
       const values = settingsOf(step, settingsKey(block));
       for (const field of fieldsOf(block.schema, lang)) {
-        places.push([field.name, values[field.name]]);
+        places.push([field.name, field.label, values[field.name]]);
       }
     }
     // The name and the condition of the step, and the conditions of a branch's cases.
-    places.push(["title", step.title], ["when", step.when]);
+    places.push(["title", text(lang, "editor.stepTitle"), step.title], ["when", text(lang, "inspector.condition"), step.when]);
     if (Array.isArray(step.cases)) {
       for (const c of step.cases) {
-        places.push(["cases", isRecord(c) ? c.when : undefined]);
+        places.push(["cases", text(lang, "inspector.condition"), isRecord(c) ? c.when : undefined]);
       }
     }
-    for (const [field, value] of places) {
+    for (const [field, label, value] of places) {
       for (const part of strings(value)) {
         for (const data of triggerFieldsIn(part)) {
-          out.push({ step: id, name, field, data });
+          out.push({ step: id, name, field, label, data });
         }
       }
     }
@@ -724,7 +738,11 @@ export function checkDefinition(
   if (fields !== null) {
     for (const read of triggerReads(definition, blocks, lang)) {
       if (!fields.has(read.data)) {
-        const field = text(lang, "origin.fromTrigger", { field: triggerFieldName(definition, blocks, lang, read.data, former) });
+        // Without the trigger that named it (after a reload) the value has
+        // only its key: the sentence then names the field that reads it.
+        const named = triggerFieldName(definition, blocks, lang, read.data, former);
+        const unnamed = named === read.data;
+        const field = text(lang, "origin.fromTrigger", { field: named });
         // A field of a trigger the workflow had before is gone; any other was never there.
         const gone = former.some((t) => declaredFields(triggerData(t, blocks.find((b) => b.type === t.type)))?.has(read.data) === true);
         out.push({
@@ -732,6 +750,7 @@ export function checkDefinition(
           step: read.step,
           field: read.field,
           values: { step: read.name, value: field, read: read.data },
+          ...(unnamed ? { what: text(lang, gone ? "editor.triggerValueGone" : "editor.triggerValueUnknown", { step: read.name, field: read.label }) } : {}),
           ...(server ? {} : { warning: true as const }),
         });
       }

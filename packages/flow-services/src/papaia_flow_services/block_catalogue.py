@@ -10,11 +10,14 @@ it: what the catalogue shows passes the release analysis.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from typing import Any
 
 from papaia_flow_contract import link
 from papaia_flow_definition.schema import BUILTIN_STEP_TYPES, BUILTIN_TRIGGER_TYPES, CONTROL_TYPES
+from papaia_flow_providers.form_texts import block_texts
+from papaia_flow_services.block_texts import texts_of
 from papaia_flow_services.builtin_forms import SETTINGS_ON_STEP, form_of, output_of
 from papaia_flow_services.connected_services import NOT_CONFIGURED_CODE
 from papaia_flow_services.problems import describe
@@ -107,6 +110,8 @@ def _builtin() -> list[dict[str, Any]]:
             output = output_of(name) if kind == "action" else None
             if output is not None:
                 entry["output_schema"] = output
+            # What the block does, an example and its effect (FLO-05-A1).
+            entry.update(texts_of(kind, name))
             out.append(entry)
     return out
 
@@ -117,11 +122,20 @@ def _manifest(
     provider = str(manifest["metadata"]["name"])
     spec = manifest.get("spec", {})
     declared = link.actions(declaration)
+    # The provider acts through a connection (its account or server): the
+    # editor says so when the folder offers none (``connects``).
+    connects = "connection" in spec
     out: list[dict[str, Any]] = []
+
+    def own(name: str) -> dict[str, Any]:
+        # Only a shipped provider has texts of its blocks here; a link has none.
+        return block_texts(provider, name) if origin == "provider" else {}
+
     for trigger in spec.get("triggers", []):
         schemas = [e.get("data_schema", {}) for e in trigger.get("events", [])]
         out.append(
-            {
+            own(str(trigger["name"]))
+            | {
                 "type": f"{provider}/{trigger['name']}@{trigger['version']}",
                 "kind": "trigger",
                 "origin": origin,
@@ -132,14 +146,16 @@ def _manifest(
                 # Event data is foreign content, whoever sends it.
                 "trust": "untrusted",
                 "data_class_hint": trigger.get("data_class_hint"),
+                "connects": connects,
                 "config_schema": trigger.get("config_schema", {}),
                 "output_schema": schemas[0] if len(schemas) == 1 else {"anyOf": schemas},
             }
         )
     for action in spec.get("actions", []):
-        own = declared.get(str(action["name"]), {})
+        declaration_of = declared.get(str(action["name"]), {})
         out.append(
-            {
+            own(str(action["name"]))
+            | {
                 "type": f"{provider}/{action['name']}@{action['version']}",
                 "kind": "action",
                 "origin": origin,
@@ -149,10 +165,11 @@ def _manifest(
                 "repeatability": action["retry"],
                 # Links say with whose rights an action acts and up to which
                 # data class it may be used; providers act with the run's.
-                "identity": own.get("identity"),
-                "data_class_max": own.get("data_class_max"),
+                "identity": declaration_of.get("identity"),
+                "data_class_max": declaration_of.get("data_class_max"),
                 # What a link says the action is for (ADR 0194).
-                "tags": sorted(own.get("tags") or []),
+                "tags": sorted(declaration_of.get("tags") or []),
+                "connects": connects,
                 "input_schema": action.get("input_schema", {}),
                 "output_schema": action.get("output_schema", {}),
             }
@@ -173,6 +190,26 @@ def _is_mcp(provider: dict[str, Any]) -> bool:
     return provider.get("state") == "accepted" and (
         provider.get("manifest", {}).get("metadata", {}).get("vendor") == "mcp"
     )
+
+
+def with_models(listed: list[dict[str, Any]], aliases: list[str]) -> list[dict[str, Any]]:
+    """The built-in blocks of a language model offer the model aliases of the
+    installation at their ``model`` setting (``x-suggestions``): the editor
+    lists them while the person types; another name stays possible and the
+    release check decides (ADR 0083)."""
+    if not aliases:
+        return listed
+    out = []
+    for entry in listed:
+        model = ((entry.get("input_schema") or {}).get("properties") or {}).get("model")
+        builtin = entry.get("origin") == "builtin"
+        if builtin and isinstance(model, dict) and model.get("type") == "string":
+            schema = copy.deepcopy(entry["input_schema"])
+            schema["properties"]["model"]["x-suggestions"] = sorted(aliases)
+            out.append({**entry, "input_schema": schema})
+        else:
+            out.append(entry)
+    return out
 
 
 def entries(

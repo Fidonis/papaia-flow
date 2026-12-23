@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
 import { LANE_END_TYPE } from "../../src/editor/Canvas";
+import { text } from "../../src/i18n";
 import type { BlockChoice, Definition } from "../../src/editor/structure";
 
 afterEach(cleanup);
@@ -198,7 +199,8 @@ describe("if/else on the canvas", () => {
     open(early);
     const finding = screen.getByText(/^Der Auslöser „Neue Datei“ verwendet „PDF-Text lesen“, der erst später läuft\./);
     await user.click(within(finding.closest("li") as HTMLElement).getByRole("button", { name: "Zum Feld" }));
-    expect((document.activeElement as HTMLElement | null)?.id ?? "").toMatch(/-start-mode$/);
+    // The value the condition reads, not the choice of its mode (backlog #11).
+    expect((document.activeElement as HTMLElement | null)?.id ?? "").toMatch(/-start-subject$/);
   });
 
   it("names an end with a condition and draws the way on after it", () => {
@@ -341,7 +343,7 @@ describe("an error path around a step", () => {
     // the lane of the guarded step says it.
     expect(screen.queryByRole("button", { name: "Aktionen für Weitermachen" })).toBeNull();
     expect(screen.queryByText(/fehlt „Werte“/)).toBeNull();
-    expect(screen.getByText("Bei Fehler weiter")).toBeTruthy();
+    expect(screen.getAllByText("Bei Fehler: weiter")[0]).toBeTruthy();
     // A lane name cut off on the canvas keeps its full text, read out and as its tooltip.
     for (const lane of document.querySelectorAll<HTMLElement>(".flow-editor-lane-name")) {
       expect(lane.textContent).not.toMatch(/…$/);
@@ -360,5 +362,127 @@ describe("an error path around a step", () => {
     await user.click(within(dialog).getByRole("button", { name: "Absichern" }));
     // The finding names the empty lane and the guard as the canvas does.
     expect(screen.getByText(/^Im Zweig „Bei Fehler[^“]*“ von „Abgesichert: Benachrichtigen“ fehlt ein Schritt\./)).toBeTruthy();
+  });
+});
+
+describe("names on the canvas (focus PR backlog)", () => {
+  it("names both insert points of an empty canvas beside them", () => {
+    open({ apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "e" }, spec: { triggers: [], steps: [] } });
+    const names = [...document.querySelectorAll(".flow-editor-point-name")].map((n) => n.textContent ?? "");
+    expect(names).toHaveLength(2);
+    for (const name of names) {
+      expect(name.trim()).not.toBe("");
+    }
+  });
+
+  it("gives a lane name its full text as its accessible name, even where it is cut off", () => {
+    const long = pdf();
+    const branch = (long.spec as { steps: Record<string, unknown>[] }).steps[0]!;
+    branch.cases = [{ when: "${size(trigger.data.items.filter(i, i.price > 100 && i.vendor != 'Muster GmbH')) > 3}", steps: [{ id: "read", type: "docs/pdf_text@1" }] }];
+    open(long);
+    const names = [...document.querySelectorAll<HTMLElement>(".flow-editor-lane-name")];
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      expect(name.getAttribute("role")).toBe("note");
+      expect(name.getAttribute("aria-label")).toBe(name.getAttribute("title"));
+      expect(name.getAttribute("aria-label")?.startsWith(name.textContent ?? "")).toBe(true);
+    }
+    // A condition the canvas cannot say in words keeps its text in the accessible name.
+    expect(names.some((n) => n.getAttribute("aria-label")?.includes("i.price > 100") === true)).toBe(true);
+  });
+
+  it("names the lanes of an error path alike", () => {
+    for (const lang of ["de", "en"] as const) {
+      const [catchOn, tryGoesOn] = [text(lang, "editor.lane.catchOn"), text(lang, "editor.lane.tryGoesOn")];
+      expect(catchOn.split(":")[0], lang).toBe(tryGoesOn.split(":")[0]);
+    }
+  });
+});
+
+describe("a change on the canvas while the open step holds changes (ADR 0213)", () => {
+  it("keeps the condition typed in an open if/else when \"Sonst\" is ended with a failure", async () => {
+    const user = userEvent.setup();
+    const { last } = open(pdf());
+    await user.click(screen.getByRole("button", { name: /^Aktionen für Verzweigung/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const value = document.querySelector<HTMLInputElement>('[id$="-case-0-value"]')!;
+    await user.clear(value);
+    await user.type(value, "application/zip");
+    await user.click(screen.getByRole("button", { name: "Wie geht es nach Zweig „Sonst“ weiter?" }));
+    await user.click(screen.getByRole("menuitem", { name: "Ablauf hier mit Fehler beenden" }));
+    expect(last()[0]?.default).toEqual([{ id: "end", type: "end@1", outcome: "failed" }]);
+    // The new end opens next: the open branch asks for its changes first.
+    await user.click(within(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).getByRole("button", { name: "Übernehmen" }));
+    const branch = last()[0] as { cases: { when: string }[]; default: unknown[] };
+    expect(branch.cases[0]?.when).toContain("application/zip");
+    expect(branch.default).toEqual([{ id: "end", type: "end@1", outcome: "failed" }]);
+  });
+
+  it("keeps \"Sonst\" taken away in the form when steps were moved into it on the canvas meanwhile", async () => {
+    const user = userEvent.setup();
+    const { last } = open(pdf());
+    await user.click(screen.getByRole("button", { name: /^Aktionen für Verzweigung/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    await user.click(screen.getByRole("checkbox", { name: /Zweig „Sonst“/ }));
+    await user.click(screen.getByRole("button", { name: CASE_END }));
+    await user.click(within(screen.getByRole("menu", { name: CASE_END })).getAllByRole("menuitem", { name: /einmünden/ })[0]!);
+    expect((last()[0]?.default as { id: string }[]).map((s) => s.id)).toEqual(["notify"]);
+    await user.click(within(screen.getByRole("form", { name: /^Einstellungen für / })).getByRole("button", { name: "Übernehmen" }));
+    expect((last()[0]?.default as { id: string }[]).map((s) => s.id)).toEqual(["notify"]);
+  });
+
+  it("asks before the guard of the open step is taken away, and keeps it away after \"Übernehmen\"", async () => {
+    const user = userEvent.setup();
+    const going: Definition = {
+      ...pdf(),
+      spec: { triggers: [{ id: "file", type: "files/new_file@1" }], steps: [{ id: "notify", type: "notify@1", title: "Melden", on_error: "continue" }] },
+    };
+    const { last } = open(going);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Melden" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const title = within(screen.getByRole("form", { name: "Einstellungen für Melden" })).getByRole("textbox", { name: "Bezeichnung" });
+    await user.type(title, " jetzt");
+    await user.click(screen.getByRole("button", { name: "Aktionen für Melden" }));
+    await user.click(screen.getByRole("menuitem", { name: "Absicherung aufheben" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Änderungen übernehmen?" })).getByRole("button", { name: "Übernehmen" }));
+    await vi.waitFor(() => expect(last()[0]).toEqual({ id: "notify", type: "notify@1", title: "Melden jetzt" }));
+  });
+
+  it("keeps the changes of an open try step when a step inside it is deleted", async () => {
+    const user = userEvent.setup();
+    const guarded: Definition = {
+      ...pdf(),
+      spec: {
+        triggers: [{ id: "file", type: "files/new_file@1" }],
+        steps: [
+          {
+            id: "guard",
+            type: "try@1",
+            title: "Absicherung",
+            steps: [
+              { id: "read", type: "docs/pdf_text@1" },
+              { id: "notify", type: "notify@1" },
+            ],
+            catch: [{ id: "archive", type: "artifact.put@1" }],
+          },
+        ],
+      },
+    };
+    const { last } = open(guarded);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Absicherung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const title = within(screen.getByRole("form", { name: "Einstellungen für Absicherung" })).getByRole("textbox", { name: "Bezeichnung" });
+    await user.clear(title);
+    await user.type(title, "PDF absichern");
+    await user.click(screen.getByRole("button", { name: "Aktionen für PDF-Text lesen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Löschen" }));
+    expect(screen.queryByRole("dialog", { name: "Änderungen übernehmen?" })).toBeNull();
+    const form = screen.getByRole("form", { name: /^Einstellungen für / });
+    expect((within(form).getByRole("textbox", { name: "Bezeichnung" }) as HTMLInputElement).value).toBe("PDF absichern");
+    await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
+    const step = last()[0] as { title: string; steps: { id: string }[]; catch: { id: string }[] };
+    expect(step.title).toBe("PDF absichern");
+    expect(step.steps.map((s) => s.id)).toEqual(["notify"]);
+    expect(step.catch.map((s) => s.id)).toEqual(["archive"]);
   });
 });

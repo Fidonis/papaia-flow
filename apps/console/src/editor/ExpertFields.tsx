@@ -1,17 +1,20 @@
 // The settings every step has besides those of its block (definition schema,
 // `step`): a description, a condition under which the step runs at all, a
 // time limit, what happens on an error, repeated attempts and a key against
-// running twice. They are behind "Bedingung, Zeitlimit und Fehler"; a step
-// without them behaves as the engine's defaults say.
+// running twice. The focus view shows them by meaning (ADR 0213): the
+// condition at the end of the inputs, the rest under "Wenn etwas
+// schiefgeht"; a step without them behaves as the engine's defaults say.
 
-import { type ReactElement, type ReactNode } from "react";
+import { type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { COMPARISONS, readCondition, subjectOf, UNARY, writeCondition, type Comparison, type Condition } from "./branch";
 import type { Source } from "./form";
 
 const UNITS = ["s", "m", "h", "d", "bh", "bd"] as const;
-type Unit = (typeof UNITS)[number];
+/** Milliseconds are kept as stored and offered only for such a value. */
+const STORED_UNITS = ["ms", ...UNITS] as const;
+type Unit = (typeof STORED_UNITS)[number];
 const DURATION = /^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$/;
 
 export interface ExpertDraft {
@@ -44,7 +47,7 @@ const EMPTY: Condition = { subject: "", comparison: "eq", value: "" };
 function duration(value: unknown, fallback: Unit): { amount: string; unit: Unit } {
   const found = typeof value === "string" ? DURATION.exec(value) : null;
   const unit = (found?.[2] ?? fallback) as Unit;
-  return { amount: found?.[1] ?? "", unit: (UNITS as readonly string[]).includes(unit) ? unit : fallback };
+  return { amount: found?.[1] ?? "", unit: (STORED_UNITS as readonly string[]).includes(unit) ? unit : fallback };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -132,7 +135,7 @@ export function hasExpert(draft: ExpertDraft): boolean {
   return Object.keys(expertValue(draft)).length > 0;
 }
 
-function Duration(props: {
+export function Duration(props: {
   readonly lang: Language;
   readonly id: string;
   readonly label: string;
@@ -158,7 +161,7 @@ function Duration(props: {
           onChange={(e) => props.onChange({ ...props.value, amount: e.target.value })}
         />
         <select aria-label={text(lang, "expert.unit", { field: props.label })} value={props.value.unit} onChange={(e) => props.onChange({ ...props.value, unit: e.target.value as Unit })}>
-          {UNITS.map((u) => (
+          {(props.value.unit === "ms" ? STORED_UNITS : UNITS).map((u) => (
             <option key={u} value={u}>
               {text(lang, `expert.unit.${u}`)}
             </option>
@@ -279,116 +282,5 @@ export function ConditionFields(props: {
       )}
       {props.error !== null && <p className={classes.fieldError}>{props.error}</p>}
     </fieldset>
-  );
-}
-
-export function ExpertFields(props: {
-  readonly lang: Language;
-  readonly id: string;
-  readonly draft: ExpertDraft;
-  readonly sources: readonly Source[];
-  readonly checked: boolean;
-  /** Opened from outside, e.g. for a finding on one of the block's own fields. */
-  readonly open?: boolean;
-  /** Shown first, e.g. the test data of the step. */
-  readonly children?: ReactNode;
-  /** A finding of the check in the condition, e.g. a value the trigger no longer brings. */
-  readonly found?: string | null;
-  readonly onChange: (draft: ExpertDraft) => void;
-}): ReactElement {
-  const { lang, draft, sources } = props;
-  const found = props.found ?? null;
-  const id = `${props.id}-x`;
-  const problems = props.checked ? expertProblems(draft) : {};
-  const error = (name: string): string | null => (problems[name] === undefined ? null : text(lang, problems[name] as "expert.wholeNumber"));
-  const set = (change: Partial<ExpertDraft>) => props.onChange({ ...draft, ...change });
-  const retrying = draft.attempts.trim() !== "";
-
-  return (
-    <details className="flow-editor-advanced flow-editor-expert" open={(props.checked && Object.keys(problems).length > 0) || props.open === true || found !== null || hasExpert(draft) || undefined}>
-      <summary>{text(lang, "expert.title")}</summary>
-      {props.children}
-      <div className="flow-expert">
-        <div className={classes.field}>
-          <label htmlFor={`${id}-description`}>{text(lang, "expert.description")}</label>
-          <textarea id={`${id}-description`} rows={2} maxLength={2000} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
-        </div>
-
-        <ConditionFields lang={lang} id={`${id}-when`} legend={text(lang, "expert.when")} when={draft.when} sources={sources} error={error("when") ?? found} onChange={(when) => set({ when })} />
-
-        <Duration
-          lang={lang}
-          id={`${id}-timeout`}
-          label={text(lang, "expert.timeout")}
-          help={text(lang, "expert.timeoutHelp")}
-          value={draft.timeout}
-          error={error("timeout")}
-          onChange={(timeout) => set({ timeout })}
-        />
-
-        <div className={classes.field}>
-          <label htmlFor={`${id}-on-error`}>{text(lang, "expert.onError")}</label>
-          <select id={`${id}-on-error`} value={draft.onError} onChange={(e) => set({ onError: e.target.value as ExpertDraft["onError"] })}>
-            <option value="">{text(lang, "expert.onErrorDefault")}</option>
-            <option value="fail">{text(lang, "expert.onErrorFail")}</option>
-            <option value="continue">{text(lang, "expert.onErrorContinue")}</option>
-          </select>
-        </div>
-
-        <fieldset className="flow-expert-group">
-          <legend>{text(lang, "expert.retry")}</legend>
-          <div className={classes.field}>
-            <label htmlFor={`${id}-attempts`}>{text(lang, "expert.attempts")}</label>
-            <input
-              id={`${id}-attempts`}
-              type="text"
-              inputMode="numeric"
-              maxLength={3}
-              value={draft.attempts}
-              aria-describedby={`${id}-attempts-help`}
-              onChange={(e) => set({ attempts: e.target.value })}
-            />
-            <p id={`${id}-attempts-help`}>{text(lang, "expert.attemptsHelp")}</p>
-            {error("attempts") !== null && <p className={classes.fieldError}>{error("attempts")}</p>}
-          </div>
-          {retrying && (
-            <>
-              <div className={classes.field}>
-                <label htmlFor={`${id}-backoff`}>{text(lang, "expert.backoff")}</label>
-                <select id={`${id}-backoff`} value={draft.backoff} onChange={(e) => set({ backoff: e.target.value as ExpertDraft["backoff"] })}>
-                  <option value="">{text(lang, "expert.backoffDefault")}</option>
-                  <option value="fixed">{text(lang, "expert.backoffFixed")}</option>
-                  <option value="exponential">{text(lang, "expert.backoffGrowing")}</option>
-                </select>
-              </div>
-              <Duration
-                lang={lang}
-                id={`${id}-initial`}
-                label={text(lang, "expert.initial")}
-                help={text(lang, "expert.initialHelp")}
-                value={draft.initial}
-                error={error("initial")}
-                onChange={(initial) => set({ initial })}
-              />
-              <Duration
-                lang={lang}
-                id={`${id}-max`}
-                label={text(lang, "expert.maxInterval")}
-                help={text(lang, "expert.maxIntervalHelp")}
-                value={draft.maxInterval}
-                error={error("maxInterval")}
-                onChange={(maxInterval) => set({ maxInterval })}
-              />
-            </>
-          )}
-        </fieldset>
-
-        <div className={classes.field}>
-          <label htmlFor={`${id}-key`}>{text(lang, "expert.key")}</label>
-          <input id={`${id}-key`} type="text" maxLength={500} value={draft.key} aria-describedby={`${id}-key-help`} onChange={(e) => set({ key: e.target.value })} />
-          <p id={`${id}-key-help`}>{text(lang, "expert.keyHelp")}</p>
-        </div>
-      </div>
-    </details>
   );
 }

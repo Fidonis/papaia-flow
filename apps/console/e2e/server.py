@@ -320,7 +320,8 @@ LIBRARY = {
             "status": "active",
             "triggers": ["form@1"],
             "last_run": None,
-            "owner": "Anna Albrecht",
+            "owner": "u-anna",
+            "owner_name": "Anna Albrecht",
             "folder": "personal",
         }
         for name, title in TITLES.items()

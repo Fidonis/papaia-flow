@@ -69,8 +69,9 @@ test("FLO-12-A1: Dana creates a connection with a secret and shares it; Anna cho
   await anna.page.getByRole("button", { name: "Auslöser einfügen" }).click();
   await anna.page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Formular" }).click();
   await anna.page.getByRole("button", { name: "Schritt nach Formular einfügen" }).click();
-  await anna.page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Benachrichtigen" }).click();
-  await anna.page.getByRole("button", { name: "Aktionen für Benachrichtigen" }).click();
+  // A step of the connection's provider: only it offers the connection (FLOW-REL-CONNECTION-PROVIDER).
+  await anna.page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: "Aus einer API lesen" }).click();
+  await anna.page.getByRole("button", { name: "Aktionen für Aus einer API lesen" }).click();
   await anna.page.getByRole("menuitem", { name: "Einstellungen …" }).click();
   const choice = anna.page.getByLabel("Verbindung", { exact: true });
   await expect(choice.locator("option")).toHaveText(["Keine Verbindung", "crm-read"]);

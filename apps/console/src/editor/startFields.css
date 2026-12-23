@@ -1,0 +1,43 @@
+/* The start fields of a trigger (StartFields.tsx): one framed group per field. */
+.flow-start-fields-list {
+  display: grid;
+  gap: var(--pk-space-3);
+  margin: 0 0 var(--pk-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.flow-start-field {
+  display: grid;
+  gap: var(--pk-space-2);
+  margin: 0;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+}
+
+.flow-start-field[data-kept] {
+  background: color-mix(in srgb, var(--pk-color-surface-raised) 80%, var(--pk-color-border));
+}
+
+.flow-start-field > legend {
+  padding: 0 var(--pk-space-1);
+  font-weight: 600;
+}
+
+.flow-start-field-check {
+  display: flex;
+  gap: var(--pk-space-2);
+  align-items: center;
+}
+
+.flow-start-field-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+
+.flow-start-fields-none,
+.flow-start-field-kept {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+}

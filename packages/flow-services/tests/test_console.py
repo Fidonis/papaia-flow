@@ -1151,3 +1151,32 @@ def test_flow_api_puts_the_console_in_front_only_when_configured(tmp_path: Path)
     wrapped = console.in_front_of(api, _env(tmp_path), httpx.AsyncClient())
     assert isinstance(wrapped, console.Gateway)
     assert wrapped.api is api
+
+
+# -- the name in the frame's account menu --------------------------------------------
+
+_USER_ID = "3f1c9a52-7b1e-4c2d-9e8f-0a1b2c3d4e5f"
+
+
+@pytest.mark.parametrize(
+    ("claims", "name", "shown"),
+    [
+        ({"name": "Anna Albrecht", "preferred_username": "u-anna"}, "", "Anna Albrecht"),
+        ({"given_name": "Anna", "family_name": "Albrecht"}, "", "Anna Albrecht"),
+        ({"preferred_username": "u-anna"}, "", "u-anna"),
+        ({}, "u-anna", "u-anna"),
+        ({"email": "anna@example.org"}, "", "anna@example.org"),
+        # A token without the claims of the profile scope: never the user id.
+        ({}, "", console.NO_NAME),
+        ({"name": _USER_ID}, _USER_ID, console.NO_NAME),
+    ],
+)
+def test_the_account_menu_names_the_person_never_by_the_user_id(
+    claims: dict[str, Any], name: str, shown: str
+) -> None:
+    principal = Principal(subject=_USER_ID, roles=frozenset(), name=name)
+    assert console._name(claims, principal) == shown
+
+
+def test_a_subject_that_is_no_user_id_still_names_the_person() -> None:
+    assert console._name({}, Principal(subject="u-anna", roles=frozenset())) == "u-anna"

@@ -10,7 +10,7 @@
 // its top, centred across, and the rest is reached by scrolling.
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import type { FitViewOptions, ReactFlowInstance } from "@xyflow/react";
+import type { FitViewOptions, ReactFlowInstance, Viewport } from "@xyflow/react";
 
 export interface Placement extends FitViewOptions {
   /** Steps are drawn at least at this scale; the view starts at the top instead. */
@@ -31,6 +31,37 @@ const TOP = 24;
  */
 const WIDE_MIN = 0.6;
 const WIDE_MAX = 1;
+
+/**
+ * The scale of the context column of the focus view (ADR 0213): the smallest
+ * text of a card (the kit's 12 px) stays at 11 px or more on screen.
+ */
+export const FOCUS_ZOOM = 0.92;
+
+/**
+ * The view of the focus view's context column: the open step and the steps
+ * before and after it, at FOCUS_ZOOM or larger (up to 1), centred on the open
+ * step. Null when the open step has no node.
+ */
+export function focusView(instance: ReactFlowInstance, box: HTMLElement, ids: readonly string[]): { x: number; y: number; zoom: number } | null {
+  const nodes = instance.getNodes().filter((n) => ids.includes(n.id));
+  const own = instance.getNode(ids[0] ?? "");
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  if (own === undefined || nodes.length === 0 || width <= 0 || height <= 0) {
+    return null;
+  }
+  const bounds = instance.getNodesBounds(nodes);
+  const pad = 1.2;
+  const zoom = Math.max(FOCUS_ZOOM, Math.min(1, width / (bounds.width * pad), height / (bounds.height * pad)));
+  const ownWidth = own.measured?.width ?? own.width ?? 0;
+  const ownHeight = own.measured?.height ?? own.height ?? 0;
+  const x = width / 2 - (own.position.x + ownWidth / 2) * zoom;
+  // The neighbours fit: the middle of all of them; else the open step in the middle.
+  const middle = bounds.height * zoom * pad <= height ? bounds.y + bounds.height / 2 : own.position.y + ownHeight / 2;
+  const y = height / 2 - middle * zoom;
+  return { x, y, zoom };
+}
 
 function wideView(instance: ReactFlowInstance, box: HTMLElement, options: Placement): { x: number; y: number; zoom: number } | null {
   const nodes = instance.getNodes();
@@ -107,6 +138,17 @@ export function place(instance: ReactFlowInstance, box: HTMLElement, options: Pl
   void instance.setViewport({ x, y, zoom });
 }
 
+/**
+ * Whether a move of the view was the person's: an event of theirs that really
+ * moved or scaled the view. A bare click on free space moves nothing.
+ */
+export function personMoved(event: unknown, from: Viewport | null, to: Viewport): boolean {
+  if (event === null || event === undefined || from === null) {
+    return false;
+  }
+  return Math.abs(from.x - to.x) > 0.5 || Math.abs(from.y - to.y) > 0.5 || Math.abs(from.zoom - to.zoom) > 0.001;
+}
+
 export function useRefit<T extends HTMLElement>(
   options: Placement,
 ): {
@@ -117,23 +159,44 @@ export function useRefit<T extends HTMLElement>(
   /** Fits the view again when a step lies outside of it. */
   readonly refit: () => void;
   /**
-   * Told when the person moves or scales the view (an event of theirs, or
-   * `null` when the view moves on its own); from then on a new size of the
-   * box keeps their view. A change of the structure still fits again.
+   * Told when the person scales the view with a button: from then on a new
+   * size of the box keeps their view. A change of the structure still fits again.
    */
   readonly moved: (event: unknown) => void;
+  /** The start of a move of the view (an event of the person's, or `null` when it moves on its own). */
+  readonly moveStart: (event: unknown, viewport: Viewport) => void;
+  /**
+   * The end of that move: only a view the person really moved or scaled is
+   * theirs; a bare click on free space moves nothing.
+   */
+  readonly moveEnd: (event: unknown, viewport: Viewport) => void;
+  /** "Ansicht einpassen": the view is the fit's again, a new box fits it again. */
+  readonly fitted: () => void;
+  /**
+   * The nodes the focus view shows (the open step first, then its
+   * neighbours), or null outside it. While set, a new size of the box fits
+   * these nodes instead of the whole workflow.
+   */
+  readonly focusOn: (ids: readonly string[] | null) => void;
 } {
   const box = useRef<T>(null);
   const instance = useRef<ReactFlowInstance | null>(null);
+  const focused = useRef<readonly string[] | null>(null);
   // The person has moved or scaled the view themselves.
   const own = useRef(false);
   const fit = useRef(options);
   fit.current = options;
+  // The view before the focus view opened, given back when it closes unless
+  // the structure changed meanwhile.
+  const before = useRef<{ readonly viewport: Viewport; readonly own: boolean; readonly shape: string } | null>(null);
   const onInit = useCallback((given: ReactFlowInstance) => {
     instance.current = given;
     // The first placement, once the steps are measured.
     requestAnimationFrame(() => {
-      if (box.current !== null) {
+      const view = box.current === null || focused.current === null ? null : focusView(given, box.current, focused.current);
+      if (view !== null) {
+        void given.setViewport(view);
+      } else if (box.current !== null) {
         place(given, box.current, fit.current);
       }
     });
@@ -151,9 +214,19 @@ export function useRefit<T extends HTMLElement>(
         last = size;
         // The first size is the one the canvas placed itself into already.
         // The canvas takes its own new size first; the fit follows a frame later.
-        if (!first && !own.current) {
+        if (!first && focused.current !== null) {
           requestAnimationFrame(() => {
-            if (instance.current !== null && refitWide(instance.current, element, fit.current, false)) {
+            if (instance.current !== null && focused.current !== null) {
+              const view = focusView(instance.current, element, focused.current);
+              if (view !== null) {
+                void instance.current.setViewport(view);
+              }
+            }
+          });
+        } else if (!first && !own.current) {
+          requestAnimationFrame(() => {
+            // The focus view may have opened meanwhile: it places the view itself.
+            if (focused.current === null && instance.current !== null && refitWide(instance.current, element, fit.current, false)) {
               // The step being worked on stays in view after the new fit,
               // moved only when the fit hid it: the rest stays where the fit put it.
               requestAnimationFrame(() => show(element, instance.current, true));
@@ -170,6 +243,15 @@ export function useRefit<T extends HTMLElement>(
   // it; the step being worked on stays in view.
   const refit = useCallback(() => {
     const element = box.current;
+    if (focused.current !== null) {
+      // The focus view after a change of the steps: the open step and its
+      // neighbours again, once the new cards are measured.
+      const view = element === null || instance.current === null ? null : focusView(instance.current, element, focused.current);
+      if (view !== null && instance.current !== null) {
+        void instance.current.setViewport(view);
+      }
+      return;
+    }
     if (element !== null && instance.current !== null && refitWide(instance.current, element, fit.current, own.current)) {
       own.current = false;
       requestAnimationFrame(() => show(element, instance.current, true));
@@ -180,7 +262,77 @@ export function useRefit<T extends HTMLElement>(
       own.current = true;
     }
   }, []);
-  return { box, onInit, reveal, refit, moved };
+  // The view when the person began to move it; null for a move of its own.
+  const began = useRef<Viewport | null>(null);
+  const moveStart = useCallback((event: unknown, viewport: Viewport) => {
+    began.current = event === null || event === undefined ? null : { ...viewport };
+  }, []);
+  const moveEnd = useCallback((event: unknown, viewport: Viewport) => {
+    const from = began.current;
+    began.current = null;
+    if (personMoved(event, from, viewport)) {
+      own.current = true;
+    }
+  }, []);
+  const fitted = useCallback(() => {
+    own.current = false;
+  }, []);
+  const focusOn = useCallback((ids: readonly string[] | null) => {
+    const was = focused.current;
+    // Set at once, so no fit of the whole workflow runs in between.
+    focused.current = ids;
+    const element = box.current;
+    if (element === null || instance.current === null) {
+      return;
+    }
+    if (ids !== null && was === null) {
+      before.current = { viewport: instance.current.getViewport(), own: own.current, shape: shapeOf(instance.current) };
+    }
+    if (ids !== null) {
+      // Once the column has its new size and the nodes are measured.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (instance.current !== null && focused.current === ids) {
+            const view = focusView(instance.current, element, ids);
+            if (view !== null) {
+              void instance.current.setViewport(view);
+            }
+          }
+        }),
+      );
+    } else if (was !== null) {
+      const kept = before.current;
+      before.current = null;
+      const given = instance.current;
+      // Once the canvas has its width again and the steps an "Übernehmen"
+      // may have added are drawn.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (focused.current !== null) {
+            return;
+          }
+          if (kept !== null && shapeOf(given) === kept.shape) {
+            // Back from the focus view: exactly the view the person left.
+            own.current = kept.own;
+            void given.setViewport(kept.viewport);
+          } else {
+            // The structure changed meanwhile: the whole workflow again.
+            own.current = false;
+            place(given, element, fit.current);
+          }
+        }),
+      );
+    }
+  }, []);
+  return { box, onInit, reveal, refit, moved, moveStart, moveEnd, fitted, focusOn };
+}
+
+/** The steps on the canvas, by id: equal when the structure did not change. */
+function shapeOf(given: ReactFlowInstance): string {
+  return given
+    .getNodes()
+    .map((n) => n.id)
+    .join("|");
 }
 
 /**

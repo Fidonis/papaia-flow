@@ -216,6 +216,8 @@ RENEW_MARGIN_S = 30
 # group onto the newest row when another replica saved first (ADR 0178).
 TOKEN_FIELDS = ("access_token", "refresh_token", "expires", "ends", "roles")
 FRAME_FIELDS = ("locale", "appearance", "prefs", "prefs_retry")
+# Added to the page a frame form returns to when prefs did not store the choice.
+FRAME_UNSAVED = "pk_notice=frame-unsaved"
 SAVE_ATTEMPTS = 5
 LOGOUT_MAX_AGE_S = 300
 RETURN_MAX = 512
@@ -1277,13 +1279,16 @@ class Console:
             raise RefusalError("FLOW-API-INVALID-REQUEST", f"{name} not allowed")
         return cookie, session, form[name]
 
-    def _back(self, request: Request) -> RedirectResponse:
-        """``303`` to the page of the console the form was sent from, else ``/``."""
+    def _back(self, request: Request, notice: str | None = None) -> RedirectResponse:
+        """``303`` to the page of the console the form was sent from, else ``/``;
+        with ``notice`` that marker is added to its query."""
         referer = request.headers.get("referer", "")
         parts = urlsplit(referer) if len(referer) <= RETURN_MAX and referer.isprintable() else None
         target = "/"
         if parts is not None and f"{parts.scheme}://{parts.netloc}" == self.config.url:
             target = _local(parts.path + (f"?{parts.query}" if parts.query else ""))
+        if notice is not None:
+            target += ("&" if "?" in target else "?") + notice
         return RedirectResponse(target, status_code=303, headers={"cache-control": "no-store"})
 
     async def _write_prefs(self, request: Request, session: Session, name: str, value: str) -> str:
@@ -1307,21 +1312,25 @@ class Console:
 
     async def _form_answer(self, request: Request, name: str, allowed: tuple[str, ...]) -> Response:
         lang = language(request.headers.get("accept-language"))
+        # The browser sent the frame's form: a refusal sends it back to its page
+        # with a marker the page shows as a sentence, never an error document.
+        browser = "text/html" in request.headers.get("accept", "")
         try:
             cookie, session, value = await self._choice(request, name, allowed)
         except RefusalError as exc:
-            return _problem(exc.error, lang)
+            return self._unsaved(request, exc.error, lang, browser=browser)
         set_cookie = ""
         if name != "sidebar" and self.prefs is not None:
             try:
                 await self._renew(cookie, session)
                 set_cookie = await self._write_prefs(request, session, name, value)
             except RefusalError as exc:
-                return _problem(exc.error, lang)
+                return self._unsaved(request, exc.error, lang, browser=browser)
             except PreferencesError as exc:
                 log.info("console frame setting not stored in prefs: %s", exc.reason)
                 code = "FLOW-API-CONTROL-UNAVAILABLE" if exc.status >= 500 else "FLOW-API-CONFLICT"  # noqa: PLR2004
-                return _problem(ApiError(code, f"prefs: {exc.reason}"), lang)
+                error = ApiError(code, f"prefs: {exc.reason}")
+                return self._unsaved(request, error, lang, browser=browser)
         elif name == "appearance":
             session.appearance = value
         elif name == "language":
@@ -1343,6 +1352,13 @@ class Console:
         # The line names no value; prefs records the field name (ADR 0148, ADR 0178).
         log.info("console frame setting changed: %s", name)
         return answer
+
+    def _unsaved(self, request: Request, error: ApiError, lang: str, *, browser: bool) -> Response:
+        """A frame choice that was not stored: a browser goes back to its page
+        with a marker, any other client gets the problem."""
+        if browser:
+            return self._back(request, notice=FRAME_UNSAVED)
+        return _problem(error, lang)
 
     async def sidebar_form(self, request: Request) -> Response:
         return await self._form_answer(request, "sidebar", console_shell.SIDEBARS)
@@ -1924,11 +1940,36 @@ class Console:
         return {**scope, "headers": headers}
 
 
+# A Keycloak user id: never a name to show.
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+# Shown in the frame when the tokens carry no name at all.
+NO_NAME = "–"
+
+
 def _name(claims: Mapping[str, Any], principal: Principal) -> str:
-    for value in (claims.get("name"), claims.get("preferred_username"), principal.name):
-        if isinstance(value, str) and value and value.isprintable():
-            return value[:NAME_MAX]
-    return principal.subject[:NAME_MAX]
+    """The display name of the person for the frame's account menu: the
+    ``name`` of the ID token, else given and family name, the account name,
+    the e-mail address. A token without the claims of the ``profile`` scope
+    has none of them; then never the subject (a user id), but ``NO_NAME``."""
+    parts = (claims.get("given_name"), claims.get("family_name"))
+    full = " ".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
+    found = (
+        claims.get("name"),
+        full,
+        claims.get("preferred_username"),
+        principal.name,
+        claims.get("email"),
+        principal.subject,
+    )
+    for value in found:
+        if (
+            isinstance(value, str)
+            and value.strip()
+            and value.isprintable()
+            and not _UUID.match(value.strip())
+        ):
+            return value.strip()[:NAME_MAX]
+    return NO_NAME
 
 
 def _account(claims: Mapping[str, Any], principal: Principal) -> str:

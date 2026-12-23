@@ -186,8 +186,33 @@ export function App({
     );
   }
   return (
-    <Suspense fallback={<Loading lang={lang} />}>
-      <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} roles={state.roles} contact={state.contact ?? null} />
-    </Suspense>
+    <>
+      <FrameNotice lang={lang} search={search} />
+      <Suspense fallback={<Loading lang={lang} />}>
+        <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} roles={state.roles} contact={state.contact ?? null} />
+      </Suspense>
+    </>
   );
+}
+
+/** The marker flow-api adds when a choice of the frame (appearance, language) could not be stored. */
+export const FRAME_UNSAVED = "pk_notice=frame-unsaved";
+
+// A choice in the frame is a form of the page; when the platform's settings
+// could not store it, flow-api sends the person back with a marker instead of
+// an error document, and the page says so once.
+function FrameNotice({ lang, search }: { readonly lang: Language; readonly search: string }) {
+  const shown = search.replace(/^\?/, "").split("&").includes(FRAME_UNSAVED);
+  useEffect(() => {
+    if (shown && typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("pk_notice");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+  }, [shown]);
+  return shown ? (
+    <Alert tone="warning">
+      <Message>{text(lang, "frame.unsaved")}</Message>
+    </Alert>
+  ) : null;
 }

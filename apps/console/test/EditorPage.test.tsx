@@ -11,7 +11,9 @@ import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
 import type { SubmitApi } from "../src/submitApi";
 import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
-import { EditWorkflowPage, NewWorkflowPage, retitle, workflowFolder } from "../src/EditorPage";
+import { EditWorkflowPage, incompleteLine, NewWorkflowPage, placeOf, retitle, workflowFolder } from "../src/EditorPage";
+import { choicesOf, readCatalogue } from "../src/editor/catalog";
+import fixture from "./fixtures/catalogue.json";
 import type { FolderList } from "../src/folderApi";
 
 // The folders the person may create workflows in (ADR 0210).
@@ -397,6 +399,51 @@ describe("saving safely", () => {
     expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
   });
 
+  it("names the step and the field of flow-api's first finding", () => {
+    const { blocks } = choicesOf(readCatalogue(fixture), "de");
+    const definition: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "leave" },
+      spec: {
+        triggers: [{ id: "form", type: "form@1" }],
+        steps: [
+          { id: "approve", type: "approval@1", title: "Freigabe" },
+          { id: "mail", type: "mail/send@1", input: { subject: "x" } },
+        ],
+      },
+    };
+    const lead = placeOf(definition, "/spec/steps/0/assignees", blocks, "de");
+    expect(lead?.step).toBe("Freigabe");
+    expect(incompleteLine("de", ["FLOW-SCHEMA-REQUIRED"], lead)).toBe(`Noch nicht gespeichert: In „Freigabe“ fehlt „${lead?.field}“.`);
+    expect(lead?.field).not.toBe("");
+    expect(placeOf(definition, "/spec/steps/1/input/to", blocks, "de")).toEqual({ step: "Mail senden", field: "Empfänger" });
+    expect(placeOf(definition, "/metadata/owner", blocks, "de")).toBeNull();
+  });
+
+  it("names a person's run that takes too long as its own reason, not as a missing account", () => {
+    const line = incompleteLine("de", ["FLOW-IDENTITY-SECTION-TOO-LONG"]);
+    expect(line).toContain("dauert für eine Person zu lange");
+    expect(line).not.toContain("braucht noch");
+    expect(incompleteLine("de", ["FLOW-SCHEDULE-NO-SA"])).toContain("passende Identität");
+  });
+
+  it("names the account the run needs as the reason it is not saved, not that it is incomplete", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    server.refuse = { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1, codes: ["FLOW-SCHEDULE-NO-SA"] };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    await drop("Schritt nach Werte setzen einfügen", "approval@1");
+    expect(
+      await screen.findByText(
+        "Noch nicht gespeichert: Der Ablauf braucht noch die passende Identität, etwa ein Dienstkonto. Sie stellen sie unter „Weitere Einstellungen › Identität“ ein.",
+        undefined,
+        { timeout: 4000 },
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/unvollständig/)).toBeNull();
+  });
+
   // flow-api's draft check as far as the shape goes: a step list has at least one step.
   function ifElseServer(): StandIn {
     const empty = (node: unknown): boolean =>
@@ -499,8 +546,8 @@ describe("draft API", () => {
   });
 
   it("asks for the connections of the workflow's folder and keeps only plain names (FLO-12-A1)", async () => {
-    const { calls, api } = recording(200, { folder: "/sales", connections: [{ name: "crm-read" }, { name: "Bad Name" }, { name: 3 }] });
-    expect(await api.connections?.("/sales/leads")).toEqual(["crm-read"]);
+    const { calls, api } = recording(200, { folder: "/sales", connections: [{ name: "crm-read", provider: "crm" }, { name: "Bad Name" }, { name: 3 }] });
+    expect(await api.connections?.("/sales/leads")).toEqual([{ name: "crm-read", provider: "crm" }]);
     expect(calls[0]?.[0]).toBe("/api/v1/editor/connections?folder=%2Fsales%2Fleads");
     expect(workflowFolder(STORED)).toBe("/hr");
     expect(workflowFolder({ metadata: { folder: "../x" } })).toBeNull();
@@ -553,8 +600,12 @@ describe("draft API", () => {
       status: 403,
       problem: "Kein Recht.",
       issues: 0,
+      codes: [],
     });
     expect(savedOf({ status: 200, body: { revision: "x" } }).kind).toBe("refused");
+    // The codes of the findings, once each and only well-formed ones.
+    const issues = [{ code: "FLOW-SCHEDULE-NO-SA" }, { code: "FLOW-SCHEDULE-NO-SA" }, { code: "<b>" }, "x", { code: "FLOW-IDENTITY-SECTION-TOO-LONG" }];
+    expect(savedOf({ status: 422, body: { title: "Ungültig.", issues } })).toMatchObject({ issues: 5, codes: ["FLOW-SCHEDULE-NO-SA", "FLOW-IDENTITY-SECTION-TOO-LONG"] });
   });
 
   it("reads the lock of another person when taking it is refused", async () => {

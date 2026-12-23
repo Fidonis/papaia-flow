@@ -1645,16 +1645,6 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.settingsLarge",
-    "text": "Enlarge",
-    "kind": "text"
-  },
-  {
-    "key": "console.editor.settingsSmall",
-    "text": "Make smaller",
-    "kind": "text"
-  },
-  {
     "key": "console.editor.settingsTitle",
     "text": "Settings for {step}",
     "kind": "text"
@@ -5090,11 +5080,6 @@
     "kind": "text"
   },
   {
-    "key": "console.expert.title",
-    "text": "Condition, time limit and failures",
-    "kind": "text"
-  },
-  {
     "key": "console.expert.description",
     "text": "Description",
     "kind": "text"
@@ -6010,8 +5995,8 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.outputs",
-    "text": "Outputs",
+    "key": "console.inspector.outputs",
+    "text": "What this step delivers",
     "kind": "text"
   },
   {
@@ -6251,7 +6236,7 @@
   },
   {
     "key": "console.editor.lane.catchOn",
-    "text": "If it fails (then goes on)",
+    "text": "If it fails: then go on",
     "kind": "text"
   },
   {
@@ -6261,7 +6246,7 @@
   },
   {
     "key": "console.editor.lane.tryGoesOn",
-    "text": "Go on if it fails",
+    "text": "If it fails: go on",
     "kind": "text"
   },
   {
@@ -6417,6 +6402,606 @@
   {
     "key": "console.editor.unguardLosesOne",
     "text": "The step in “If it fails” or “At the end” is removed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.title",
+    "text": "Start fields",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.intro",
+    "text": "The start asks for these details. Later steps pick them among the values of the trigger.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.none",
+    "text": "No start fields yet: the workflow starts without details.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.add",
+    "text": "Add a field",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.fieldNamed",
+    "text": "Field {n}: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.unnamed",
+    "text": "without a label",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.label",
+    "text": "Label",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.key",
+    "text": "Name in the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyHelp",
+    "text": "Lower-case letters, digits and _. Later steps find the value under this name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyRenamed",
+    "text": "Steps that read the value as “{old}” no longer find it afterwards.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind",
+    "text": "Kind",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.text",
+    "text": "Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.long",
+    "text": "Text with several lines",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.number",
+    "text": "Number",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.integer",
+    "text": "Whole number",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.date",
+    "text": "Date",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.boolean",
+    "text": "Yes/no",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.choice",
+    "text": "Choice",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.required",
+    "text": "Required",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.options",
+    "text": "Choices",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsHelp",
+    "text": "One choice per line.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.help",
+    "text": "Help text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.example",
+    "text": "Example value",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleHelp",
+    "text": "The test run suggests it, the value picker shows it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleNone",
+    "text": "No example",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.yes",
+    "text": "Yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.no",
+    "text": "No",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.up",
+    "text": "Move up",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.down",
+    "text": "Move down",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.remove",
+    "text": "Remove",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kept",
+    "text": "The field “{key}” cannot be edited here and stays as it is. Change it in the source view.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.labelMissing",
+    "text": "Enter a label.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyInvalid",
+    "text": "The name starts with a lower-case letter and holds only lower-case letters, digits and _.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyTaken",
+    "text": "Another field already has this name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsMissing",
+    "text": "Give at least one choice.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleInvalid",
+    "text": "The example does not fit the kind of the field.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.invalid",
+    "text": "Please check the marked start fields.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.condition",
+    "text": "Condition",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueGone",
+    "text": "The step “{step}” reads in the field “{field}” a value of the trigger that the workflow no longer has.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueUnknown",
+    "text": "The step “{step}” reads in the field “{field}” a value the trigger does not bring.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindStep",
+    "text": "Step · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindTrigger",
+    "text": "Trigger · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.before",
+    "text": "Before:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.after",
+    "text": "After:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.note",
+    "text": "Note",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inputs",
+    "text": "What this step needs",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.descriptionHelp",
+    "text": "Stored like this in the definition. Your own explanations belong in the step's note.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOne",
+    "text": "1 more setting, as preset",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presets",
+    "text": "{n} more settings, as preset",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOneChanged",
+    "text": "1 more setting, changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetsChanged",
+    "text": "{n} more settings, {m} of them changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenLegend",
+    "text": "Only run if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpen",
+    "text": "Only run if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpenTrigger",
+    "text": "Only start if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.runsOnlyIf",
+    "text": "This step only runs if {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.startsOnlyIf",
+    "text": "The workflow only starts if {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inCase",
+    "text": "The step lies in the path “{lane}” and already runs only there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOrBranch",
+    "text": "Do you need another path as well? Then use a branch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.failure",
+    "text": "If something goes wrong",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttempt",
+    "text": "one attempt",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.attempts",
+    "text": "{n} attempts",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noTimeout",
+    "text": "no time limit of its own",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.timeout",
+    "text": "time limit {amount} {unit}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.guardedTakesOver",
+    "text": "The step is guarded: if it fails, its failure path takes over.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.example",
+    "text": "Example",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noExample",
+    "text": "There is no example for this building block yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleIn",
+    "text": "What goes in",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleOut",
+    "text": "What comes out",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.steers",
+    "text": "This step steers the workflow and passes on no values of its own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.previous",
+    "text": "‹ Previous",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.next",
+    "text": "Next ›",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveTitle",
+    "text": "Apply changes?",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveText",
+    "text": "The step “{step}” has changes that are not applied yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveApply",
+    "text": "Apply",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveDiscard",
+    "text": "Discard",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveBack",
+    "text": "Back",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteIdentity",
+    "text": "Not saved yet: the workflow still needs the right identity, such as a service account. Set it under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOne",
+    "text": "Not saved yet: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noEffect",
+    "text": "This setting has no effect for this building block; it stays stored.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.retryNeedsKey",
+    "text": "Further attempts work only with a key: without it the workflow tries this step once.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttemptOnly",
+    "text": "This step always runs with one attempt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttempts",
+    "text": "Key that lets attempts work",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttemptsHelp",
+    "text": "With a key the workflow may try the step again, for example with the number of the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteTooLong",
+    "text": "Not saved yet: the workflow takes too long for a person. Give steps shorter time limits, or let it run with a service account under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.ms",
+    "text": "Milliseconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.frame.unsaved",
+    "text": "The setting was not saved: the platform's settings cannot be reached right now. Try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteMissing",
+    "text": "Not saved yet: “{field}” is missing in “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOneAt",
+    "text": "Not saved yet: in “{step}”: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtField",
+    "text": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed below the canvas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtStep",
+    "text": "Not saved yet: “{step}” is not complete yet. What is missing is listed below the canvas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.moreOne",
+    "text": "1 more setting",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.more",
+    "text": "{n} more settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.valueOf",
+    "text": "value from {origin}",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.trigger",
+    "text": "trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.step",
+    "text": "step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.computed",
+    "text": "computed value",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.yes",
+    "text": "yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.no",
+    "text": "no",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.none",
+    "text": "none",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entriesOne",
+    "text": "1 entry",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entries",
+    "text": "{n} entries",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.file",
+    "text": "a file",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.groups",
+    "text": "groups",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.persons",
+    "text": "persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.roles",
+    "text": "roles",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDaysOne",
+    "text": "1 working day",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDays",
+    "text": "{n} working days",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeksOne",
+    "text": "1 week",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeks",
+    "text": "{n} weeks",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.daysOne",
+    "text": "1 day",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.days",
+    "text": "{n} days",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hoursOne",
+    "text": "1 hour",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hours",
+    "text": "{n} hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutesOne",
+    "text": "1 minute",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutes",
+    "text": "{n} minutes",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.secondsOne",
+    "text": "1 second",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.seconds",
+    "text": "{n} seconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.ownerUnknown",
+    "text": "Unknown person",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.ownerId",
+    "text": "Id starts with {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noMatchingConnection",
+    "text": "No matching connection in this folder. Ask the administration to share a connection for this building block with you.",
     "kind": "text"
   },
   {

@@ -10,11 +10,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
+import { validationMessage } from "./i18n/validation";
 import { Alert, ErrorBlock, Loading, Message } from "./kit";
 import { Editor } from "./editor/Editor";
 import { choicesOf, type Hidden } from "./editor/catalog";
-import type { Problem } from "./editor/form";
+import { fieldsOf, type Problem } from "./editor/form";
 import { forStorage, type BlockChoice, type Definition } from "./editor/structure";
+import type { UsableConnection } from "./adminApi";
 import { draftApi, FOLDER, NAME, type DraftApi, type Saved } from "./draftApi";
 import { FolderPicker } from "./FolderPicker";
 import { rememberFolder, toMetadata, toPath, type FolderList } from "./folderApi";
@@ -41,7 +43,7 @@ type Status =
   | { readonly kind: "idle" }
   | { readonly kind: "saving" }
   | { readonly kind: "saved"; readonly at: string }
-  | { readonly kind: "incomplete" }
+  | { readonly kind: "incomplete"; readonly codes: readonly string[]; readonly path?: string }
   | { readonly kind: "conflict"; readonly by: string }
   | { readonly kind: "refused"; readonly problem: string };
 
@@ -373,7 +375,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   }, [api]);
   // Connections the person may choose for a step: those of the workflow's
   // folder they may use (FLO-12-A1). flow-api checks the use again on save.
-  const [usable, setUsable] = useState<readonly string[]>([]);
+  const [usable, setUsable] = useState<readonly UsableConnection[]>([]);
   const folder = workflowFolder(initial);
   useEffect(() => {
     let live = true;
@@ -446,7 +448,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
       setStatus({ kind: "idle" });
     } else if (saved.status === 422 && saved.issues > 0) {
       // Not yet a valid definition: the problems show under the canvas.
-      setStatus({ kind: "incomplete" });
+      setStatus({ kind: "incomplete", codes: saved.codes ?? [], path: saved.firstPath ?? "" });
     } else {
       setStatus({ kind: "refused", problem: saved.problem });
     }
@@ -541,9 +543,15 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         lockedBy={lockedBy}
         connections={usable}
         remoteProblems={remote}
+        refusedCodes={status.kind === "incomplete" ? status.codes : NO_CODES}
         onBlocking={setBlocking}
         unsaved={status.kind === "incomplete" || status.kind === "refused"}
-        saveState={<StatusLine lang={lang} status={status} active={workflows.some((w) => w.workflow === workflow && w.status === "active")} />}
+        saveState={<StatusLine
+            lang={lang}
+            status={status}
+            active={workflows.some((w) => w.workflow === workflow && w.status === "active")}
+            place={(path) => placeOf(current.current, path, palette.blocks, lang)}
+          />}
         trial={shown}
         onCloseTrial={() => setShown(null)}
         evaluate={evaluate}
@@ -567,7 +575,18 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   );
 }
 
-function StatusLine({ lang, status, active }: { readonly lang: Language; readonly status: Status; readonly active: boolean }): ReactElement {
+function StatusLine({
+  lang,
+  status,
+  active,
+  place,
+}: {
+  readonly lang: Language;
+  readonly status: Status;
+  readonly active: boolean;
+  /** The step and field flow-api's first finding points at. */
+  readonly place: (path: string) => Place | null;
+}): ReactElement {
   let shown = "";
   if (status.kind === "saving") {
     shown = text(lang, "draft.saving");
@@ -579,7 +598,7 @@ function StatusLine({ lang, status, active }: { readonly lang: Language; readonl
     const time = Number.isNaN(at.getTime()) ? "" : at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
     shown = text(lang, "draft.saved", { time });
   } else if (status.kind === "incomplete") {
-    shown = text(lang, "draft.incomplete");
+    shown = incompleteLine(lang, status.codes, place(status.path ?? ""));
   }
   return (
     <>
@@ -590,6 +609,82 @@ function StatusLine({ lang, status, active }: { readonly lang: Language; readonl
       {shown === "" && active && <p className="flow-draft-status">{text(lang, "draft.activeStays")}</p>}
     </>
   );
+}
+
+const NO_CODES: readonly string[] = [];
+
+/** Findings of a value that is not there. */
+const MISSING: ReadonlySet<string> = new Set(["FLOW-SCHEMA-REQUIRED", "FLOW-REQUIRED-MISSING"]);
+
+/** Findings about who the run runs as: settled under "Weitere Einstellungen › Identität". */
+const IDENTITY = /^FLOW-(IDENTITY-|SCHEDULE-NO-SA$|EVENT-NO-SA$)/;
+const SECTION_TOO_LONG = "FLOW-IDENTITY-SECTION-TOO-LONG";
+
+/**
+ * Why a draft is not saved yet, in the words of the reason: only the account
+ * the run needs, one named finding, or what is still missing.
+ */
+/** A step and one of its fields, by the names the person sees. */
+export interface Place {
+  readonly step: string;
+  readonly field: string;
+}
+
+/**
+ * The step and field a finding of flow-api points at (`/spec/steps/1/input/to`),
+ * by their names in the editor; null when the pointer names no step.
+ */
+export function placeOf(definition: Definition, pointer: string, blocks: readonly BlockChoice[], lang: Language): Place | null {
+  const parts = pointer.split("/").slice(1).map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
+  let at: unknown = definition;
+  let step: Readonly<Record<string, unknown>> | null = null;
+  let rest: string[] = [];
+  for (const [n, part] of parts.entries()) {
+    at = Array.isArray(at) ? at[Number(part)] : at !== null && typeof at === "object" ? (at as Record<string, unknown>)[part] : undefined;
+    if (at === undefined) {
+      break;
+    }
+    if (at !== null && typeof at === "object" && !Array.isArray(at) && typeof (at as Record<string, unknown>).type === "string" && typeof (at as Record<string, unknown>).id === "string") {
+      step = at as Readonly<Record<string, unknown>>;
+      rest = parts.slice(n + 1);
+    }
+  }
+  if (step === null) {
+    return null;
+  }
+  const block = blocks.find((b) => b.type === step.type);
+  const title = typeof step.title === "string" && step.title.trim() !== "" ? step.title.trim() : (block?.name ?? String(step.id));
+  // Settings of a provider live under `input` or `config`; built-in ones on the step.
+  const name = (rest[0] === "input" || rest[0] === "config") && block?.settings !== "step" ? (rest[1] ?? "") : (rest[0] ?? "");
+  const field = name === "" ? "" : (fieldsOf(block?.schema, lang).find((f) => f.name === name)?.label ?? "");
+  return { step: title, field };
+}
+
+export function incompleteLine(lang: Language, codes: readonly string[], place: Place | null = null): string {
+  // The length of a person's run is no matter of a missing account: its own reason.
+  if (codes.length > 0 && codes.every((c) => c === SECTION_TOO_LONG)) {
+    return text(lang, "draft.incompleteTooLong");
+  }
+  if (codes.length > 0 && codes.every((c) => IDENTITY.test(c) && c !== SECTION_TOO_LONG)) {
+    return text(lang, "draft.incompleteIdentity");
+  }
+  // The first finding names its step and field: "In „Freigabe“ fehlt „Wer entscheidet“."
+  if (place !== null && place.field !== "" && codes[0] !== undefined && MISSING.has(codes[0])) {
+    return text(lang, "draft.incompleteMissing", { step: place.step, field: place.field });
+  }
+  if (codes.length === 1 && codes[0] !== undefined) {
+    const what = validationMessage(lang, codes[0], {}).what;
+    // A sentence that needs the place of the finding, or an unknown code, says too little here.
+    if (what !== "" && !what.includes("{") && what !== text(lang, "validation.unknown")) {
+      return place === null ? text(lang, "draft.incompleteOne", { what }) : text(lang, "draft.incompleteOneAt", { what, step: place.step });
+    }
+  }
+  if (place !== null) {
+    return place.field === ""
+      ? text(lang, "draft.incompleteAtStep", { step: place.step })
+      : text(lang, "draft.incompleteAtField", { step: place.step, field: place.field });
+  }
+  return text(lang, "draft.incomplete");
 }
 
 /** The folder of a definition as an access path "/a/b", or null without one. */
