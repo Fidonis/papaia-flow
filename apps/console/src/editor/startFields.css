@@ -24,8 +24,10 @@
   font-weight: 600;
 }
 
+/* The box stands before its label on one line, not in the kit's column. */
 .flow-start-field-check {
   display: flex;
+  flex-direction: row;
   gap: var(--pk-space-2);
   align-items: center;
 }
