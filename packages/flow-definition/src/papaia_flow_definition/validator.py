@@ -121,6 +121,12 @@ CALLER_SECTION_MAX_S = 600
 # Above this a section can outlast a fresh access token of the IdP (T-74).
 CALLER_SECTION_HINT_S = 300
 DEFAULT_STEP_TIMEOUT_S = 300
+# Kinds the planner works out itself, without a step plan (planner.py,
+# ``Interpreter._step_body``): they take no time of their own in a section
+# and their time limit has no effect. A container counts by its steps.
+UNPLANNED_KINDS = frozenset(
+    {"switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "end"}
+)
 _UNIT_SECONDS = {"ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400, "bh": 3600, "bd": 86400}
 _DURATION = re.compile(r"^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$")
 
@@ -752,7 +758,11 @@ class _Checker:
     def _caller_section_length(self) -> None:
         """Without the delegation the person's token carries one section of
         at most 600 s (P-05, ADR 0055)."""
-        person = [ref for ref in self.steps if not self._in_service(ref)]
+        person = [
+            ref
+            for ref in self.steps
+            if not self._in_service(ref) and _base(ref.type) not in UNPLANNED_KINDS
+        ]
         total = sum(_seconds(ref.step.get("timeout")) or DEFAULT_STEP_TIMEOUT_S for ref in person)
         if total > CALLER_SECTION_MAX_S:
             self.add(
