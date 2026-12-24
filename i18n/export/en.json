@@ -5380,6 +5380,11 @@
     "kind": "text"
   },
   {
+    "key": "console.draft.isActive",
+    "text": "This version is active. A change becomes a new draft; this version stays active until it is reviewed.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.endedAfter",
     "text": "It ended after “{step}”.",
     "kind": "text"

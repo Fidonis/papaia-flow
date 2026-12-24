@@ -40,6 +40,9 @@ file mirrors the published releases.
   which the source view does not show.
 - Overview: each run under "Läufe mit Problem" shows its number and the step
   it stands at, so runs of one workflow are told apart.
+- Editor: an active workflow without a draft beside it says "Diese Version
+  ist aktiv" instead of "Aktiv bleibt die freigegebene Version, bis dieser
+  Entwurf geprüft ist", which named a draft that was not there.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an
