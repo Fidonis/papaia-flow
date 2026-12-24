@@ -300,7 +300,7 @@ describe("tasks page", () => {
 const RUNS = {
   runs: [
     { run_id: 9, workflow: "invoice-check", workflow_title: "Rechnungsprüfung", state: "paused", started_at: "2026-11-21T08:00:00Z" },
-    { run_id: 7, workflow: "leave-request", workflow_title: "Urlaubsantrag", state: "failed", started_at: "2026-11-20T08:00:00Z" },
+    { run_id: 7, workflow: "leave-request", workflow_title: "Urlaubsantrag", state: "failed", started_at: "2026-11-20T08:00:00Z", at_step_title: "Antrag prüfen" },
   ],
   next_before: null,
 };
@@ -315,8 +315,8 @@ describe("overview", () => {
     });
     const runs = await readProblemRuns(fetcher);
     expect(runs).toEqual([
-      { runId: 9, workflow: "invoice-check", title: "Rechnungsprüfung", state: "paused", startedAt: "2026-11-21T08:00:00Z" },
-      { runId: 7, workflow: "leave-request", title: "Urlaubsantrag", state: "failed", startedAt: "2026-11-20T08:00:00Z" },
+      { runId: 9, workflow: "invoice-check", title: "Rechnungsprüfung", state: "paused", startedAt: "2026-11-21T08:00:00Z", atStepTitle: null },
+      { runId: 7, workflow: "leave-request", title: "Urlaubsantrag", state: "failed", startedAt: "2026-11-20T08:00:00Z", atStepTitle: "Antrag prüfen" },
     ]);
     expect(seen.sort()).toEqual([
       "/api/v1/runs?state=compensation_failed&limit=5",
@@ -350,6 +350,10 @@ describe("overview", () => {
     expect(failed.getAttribute("href")).toBe("/runs/7");
     expect(within(problems).getByText(/Fehlgeschlagen/)).toBeTruthy();
     expect(within(problems).getByText(/Angehalten/)).toBeTruthy();
+    // Runs of one workflow are told apart by their number and the step they stand at.
+    const row = failed.closest("li") as HTMLElement;
+    expect(row.textContent).toContain("Nr. 7");
+    expect(row.textContent).toContain("steht bei Antrag prüfen");
   });
 
   it("says when nothing waits and leaves the runs out when the person may not see them", async () => {

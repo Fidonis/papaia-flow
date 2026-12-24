@@ -232,7 +232,9 @@ function ProblemRuns({ lang, fetcher }: { readonly lang: Language; readonly fetc
               symbol="flow"
               meta={
                 <>
+                  {text(lang, "runs.number", { id: String(r.runId) })}{" "}
                   <StateBadge state={r.state} label={runStateText(lang, r.state)} />
+                  {typeof r.atStepTitle === "string" && r.atStepTitle !== "" && ` · ${text(lang, "runs.atStep", { step: r.atStepTitle })}`}
                   {r.startedAt !== null && " · "}
                   {r.startedAt !== null && formatWhen(lang, r.startedAt)}
                 </>

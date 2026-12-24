@@ -497,6 +497,8 @@ export interface RunEntry {
   readonly title: string;
   readonly state: string;
   readonly startedAt: string | null;
+  /** The title of the step the run stands at, when the list names it. */
+  readonly atStepTitle?: string | null;
 }
 
 // The states of a run that need a person: it failed, it holds after its
@@ -514,7 +516,7 @@ function entry(value: unknown): RunEntry | null {
   if (runId === null || workflow === null || state === null) {
     return null;
   }
-  return { runId, workflow, title: text(value.workflow_title) ?? workflow, state, startedAt: text(value.started_at) };
+  return { runId, workflow, title: text(value.workflow_title) ?? workflow, state, startedAt: text(value.started_at), atStepTitle: text(value.at_step_title) };
 }
 
 /**
