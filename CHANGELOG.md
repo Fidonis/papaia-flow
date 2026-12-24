@@ -43,6 +43,10 @@ file mirrors the published releases.
 - Editor: an active workflow without a draft beside it says "Diese Version
   ist aktiv" instead of "Aktiv bleibt die freigegebene Version, bis dieser
   Entwurf geprüft ist", which named a draft that was not there.
+  "Einreichen" then says "Es gibt keinen neuen Entwurf zum Einreichen"
+  instead of "braucht keine Prüfung".
+- Editor: "Wartet auf Prüfung durch …" names only the roles still to decide;
+  after the reviewer's approval it names the data owner alone.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an
