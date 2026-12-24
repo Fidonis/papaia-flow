@@ -76,6 +76,8 @@
   "editor.identityAccount": "Service account {account}",
   "editor.identityForeign": "Service account {account} (not available)",
   "editor.identityHint": "A workflow that starts by itself (schedule, mail, file) runs under your account with your delegation for workflows, or under a service account. A second person who may assign a service account approves it.",
+  "editor.identityOwnerGrant": "This workflow needs your delegation for workflows. Without it, it does not start.",
+  "editor.identityOwnerLink": "Grant or renew the delegation",
   "editor.identityChanged": "Identity changed: {who}",
   "editor.outline": "Outline",
   "editor.source": "Source",

@@ -76,6 +76,8 @@
   "editor.identityAccount": "Dienstkonto {account}",
   "editor.identityForeign": "Dienstkonto {account} (nicht wählbar)",
   "editor.identityHint": "Startet der Ablauf von selbst (Zeitplan, Mail, Datei), läuft er unter Ihrem Konto mit Ihrer Vollmacht für Abläufe oder unter einem Dienstkonto. Ein Dienstkonto gibt eine zweite Person frei, die es vergeben darf.",
+  "editor.identityOwnerGrant": "Dieser Ablauf braucht Ihre Vollmacht für Abläufe. Ohne sie startet er nicht.",
+  "editor.identityOwnerLink": "Vollmacht erteilen oder erneuern",
   "editor.identityChanged": "Identität geändert: {who}",
   "editor.outline": "Gliederung",
   "editor.source": "Quelltext",
