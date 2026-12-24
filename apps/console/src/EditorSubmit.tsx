@@ -70,6 +70,8 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
       ? "definition_invalid"
       : (blocked ??
         (preview !== undefined && preview !== null && !preview.allowed && preview.reason !== "deputy_missing" ? preview.reason : null));
+  // Shown once after "Einreichen": the person sees at a glance that it went through.
+  const [justDone, setJustDone] = useState(false);
   const rejected = latest !== null && latest.state === "rejected";
   const waiting = latest !== null && latest.state === "submitted";
 
@@ -97,6 +99,13 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
 
   return (
     <div className="flow-editor-submit">
+      {justDone && waiting && (
+        <div className="flow-editor-submit-band">
+          <Alert tone="success">
+            <Message>{text(lang, "submit.done", { status: waitingLine(lang, latest) })}</Message>
+          </Alert>
+        </div>
+      )}
       {rejected && (
         <div className="flow-editor-submit-band">
           <Alert tone="warning">
@@ -128,7 +137,8 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         </div>
       )}
       <p role="status" aria-live="polite">
-        {waiting ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
+        {/* Right after submitting the confirmation above says it; one live region, not two. */}
+        {waiting && !justDone ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
       </p>
       {asking !== null && (
         <SubmitDialog
@@ -141,6 +151,7 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
           onCancel={() => setAsking(null)}
           onDone={(done) => {
             setAsking(null);
+            setJustDone(true);
             setLatest({ id: done.id, state: done.state, createdAt: done.createdAt, slots: done.slots, rejectedBy: null, rejectedAt: null, rejectReason: null });
             setPreview({ ...asking.preview, allowed: false, reason: "already_in_review" });
           }}

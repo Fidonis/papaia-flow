@@ -280,7 +280,10 @@ describe("submit from the editor", () => {
     await user.click(within(dialog).getByRole("button", { name: "Einreichen" }));
     expect(review.sent).toEqual([{ definition: JSON.stringify(STORED, null, 2), changeNote: "Werte ergänzt", deputy: null }]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByText(/^Wartet auf Prüfung durch eine Person mit der Rolle Flow-Prüfer seit /).getAttribute("role")).toBe("status");
+    // A confirmation in plain sight, the one status of the moment.
+    const confirmed = screen.getByText(/^Eingereicht\. Wartet auf Prüfung durch eine Person mit der Rolle Flow-Prüfer seit /);
+    expect(confirmed.closest('[role="status"]')).not.toBeNull();
+    expect(screen.queryByText(/^Wartet auf Prüfung durch/)).toBeNull();
     // The focus is back on the action, which now names why it is disabled.
     const action = screen.getByRole("button", { name: "Zur Prüfung einreichen" });
     expect(document.activeElement).toBe(action);
