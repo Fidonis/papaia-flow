@@ -27,6 +27,8 @@ file mirrors the published releases.
   incoming mail): the form offers the data the trigger hands on, prefilled
   with the catalogue's example, instead of saying the trigger brings no
   fields and starting without input.
+- Editor: the example of a trigger names what it hands on by its titles
+  ("Pfad", "Größe in Byte") instead of its keys (`path`, `size`).
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an
