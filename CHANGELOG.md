@@ -23,6 +23,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: the name beside the first insert point wraps instead of running
+  off the canvas. Library: "Paket importieren" stands at the end of its own
+  row instead of between the filters and the folders.
 - Editor: submitting shows a confirmation in plain sight ("Eingereicht.
   Wartet auf Prüfung durch …"), and an active workflow carries an "Aktiv"
   badge in the status line.

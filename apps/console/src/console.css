@@ -283,6 +283,14 @@
   margin-block-end: var(--pk-space-4);
 }
 
+/* "Paket importieren" belongs to the page, not to the filters above it: it
+   stands at the end of its own row, under the frame's "Neuer Ablauf". */
+.flow-library-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-block: 0 var(--pk-space-4);
+}
+
 /* What the person's workflows brought (overview): four figures in a row
    that wraps, each a large number over its label. */
 .flow-overview-figures {

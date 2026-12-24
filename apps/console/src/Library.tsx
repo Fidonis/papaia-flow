@@ -229,7 +229,7 @@ export function Library({
           </p>
         )}
       </form>
-      <p>
+      <p className="flow-library-tools">
         <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setImporting(true)}>
           {text(lang, "bundle.import")}
         </button>
