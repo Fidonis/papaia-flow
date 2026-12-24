@@ -28,7 +28,7 @@ import { groupBlocks, searchBlocks, type Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
-import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
+import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, sentBy, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule, ruleText } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette, sourceHeading } from "./Palette";
@@ -1829,6 +1829,7 @@ function Configure(props: {
   const condition = conditionRule({ type: String(step.type ?? ""), stored: step.when !== undefined, trigger: isTrigger, list: located?.list ?? TRIGGERS });
   const failure = failureRule({ type: String(step.type ?? ""), trigger: isTrigger, effect: block?.effect });
   const look = props.look;
+  const sender = /^llm(\.tools)?@/.test(typeName) ? sentBy(props.definition, id, props.blocks) : null;
   // Who may start a trigger a person starts names the fields the start asks for (spec E Q1).
   const asksStart = isTrigger && typeof step.type === "string" && /^(manual|api|mcp)@\d+$/.test(step.type);
   return (
@@ -1869,6 +1870,7 @@ function Configure(props: {
       outputsFrom={typeof block?.output?.["x-properties-from"] === "string" ? block.output["x-properties-from"] : undefined}
       schedule={timed}
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
+      remarks={sender === null ? undefined : { company_memory: text(props.lang, "editor.companyMemorySent", { step: sender }) }}
       branch={isBranch ? branchDraft(step) : undefined}
       expert={block?.kind === "trigger" || isTrigger ? undefined : expertDraft(step)}
       start={isTrigger ? { when: step.when, sources: ownTriggerSources(props.definition, id, props.blocks, props.lang) } : undefined}

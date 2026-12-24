@@ -832,7 +832,9 @@ class Interpreter:
         left: int | None,
     ) -> StepPlan:
         own: dict[str, Any] = {
-            k: step[k] for k in ("model", "system", "prompt", "max_tokens") if k in step
+            k: step[k]
+            for k in ("model", "system", "prompt", "company_memory", "max_tokens")
+            if k in step
         }
         if left is not None:
             # No round answers with more than is left of the budget of the step.

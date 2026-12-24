@@ -1319,6 +1319,7 @@
   "inspector.outputs": "Das liefert dieser Schritt",
   "editor.outputsHelp": "Das gibt dieser Schritt an spätere Schritte weiter.",
   "editor.usedIn": "verwendet in {steps}",
+  "editor.companyMemorySent": "Der Schritt „{step}“ gibt das Ergebnis nach außen. Darin kann stehen, was das Modell aus dem Gedächtnis weiß.",
   "editor.unused": "noch in keinem Schritt verwendet",
   "editor.picker.file": "Datei aus einem früheren Schritt wählen …",
   "editor.picker.typed": "Festen Wert für „{field}“ eingeben",

@@ -102,6 +102,30 @@ def test_llm_step_runs_with_the_cap_and_its_usage_counts(
     run(body())
 
 
+def test_the_setting_for_the_company_memory_reaches_the_call_of_the_run(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """ADR 0217: from the definition over the claim to the request of the worker."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            r.protocol.llm = LlmControl(r.env.pool, ROUTES, environment="dev")
+            await r.env.pool.execute("TRUNCATE flow_api.llm_usage, flow_api.llm_evaluations")
+            model = Model()
+            worker = await r.worker(local={"llm": llm_executor(model)}, evaluate=model)
+            on = ask("local-small").replace(
+                "type: llm@1", "type: llm@1\n      company_memory: true"
+            )
+            for text in (on, ask("local-small")):
+                run_id = await r.start(text, {"id": "e-1", "data": {"text": "hi"}})
+                assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            assert [c.get("company_memory") for c, _ in model.calls] == [True, None]
+
+    run(body())
+
+
 def test_a_forbidden_or_unknown_route_fails_before_the_call(
     dsn: str,  # noqa: F811
     tmp_path: Path,

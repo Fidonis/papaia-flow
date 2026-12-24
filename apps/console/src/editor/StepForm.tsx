@@ -85,6 +85,8 @@ export interface StepFormProps {
   readonly connection?: { readonly options: readonly string[]; readonly value: string; readonly manage?: boolean } | null;
   /** The apps of the block "Studio-App" the person may use (FLO-37-A6); asked only when the block has the field. */
   readonly studioApps?: () => Promise<StudioApps>;
+  /** A remark on a field that is switched on, by its name. */
+  readonly remarks?: Readonly<Record<string, string>> | undefined;
   /** Values offered for a text field by its name, e.g. the workflows a subflow may run; others may still be typed. */
   readonly suggestions?: Readonly<Record<string, readonly { readonly value: string; readonly label: string }[]>> | undefined;
   /** The block is a branch: its cases are set with the branch form. */
@@ -861,12 +863,14 @@ export function StepForm(props: StepFormProps): ReactElement {
     const shownPreview = withPicker && takesValues(typed);
     const origins = withPicker ? originsOf(typed) : [];
     const oneOf = field.group !== undefined && field.group.preferred === field.name && field.group.members.length > 1;
+    const remark = value === true ? props.remarks?.[field.name] : undefined;
     const hint = field.kind === "value" ? "editor.valueHelp" : field.kind === "list" && !picked ? "editor.listHelp" : null;
     const described = [
       kept(field) ? `${fieldId}-kept` : null,
       field.kind === "studio_app" && !kept(field) ? `${fieldId}-lock` : null,
       field.help === "" ? null : `${fieldId}-help`,
       hint === null ? null : `${fieldId}-hint`,
+      remark === undefined ? null : `${fieldId}-remark`,
       oneOf ? `${fieldId}-oneof` : null,
       origins.length > 0 ? `${fieldId}-origin` : null,
       shownPreview ? `${fieldId}-preview` : null,
@@ -1043,6 +1047,11 @@ export function StepForm(props: StepFormProps): ReactElement {
         {kept(field) && <p id={`${fieldId}-kept`}>{text(lang, "editor.keptValue")}</p>}
         {field.help !== "" && <p id={`${fieldId}-help`}>{field.help}</p>}
         {hint !== null && <p id={`${fieldId}-hint`}>{text(lang, hint)}</p>}
+        {remark !== undefined && (
+          <p id={`${fieldId}-remark`} className="flow-focus-hint">
+            {remark}
+          </p>
+        )}
         {oneOf && (
           <p id={`${fieldId}-oneof`}>
             {text(lang, "editor.oneOf", { fields: (field.group?.members ?? []).map((m) => fields.find((f) => f.name === m)?.label ?? m).join(" · ") })}

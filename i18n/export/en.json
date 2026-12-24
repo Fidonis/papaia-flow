@@ -6600,6 +6600,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.companyMemorySent",
+    "text": "The step “{step}” sends the result outside. It can contain what the model knows from the memory.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.unused",
     "text": "not used in any step yet",
     "kind": "text"
