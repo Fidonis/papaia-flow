@@ -35,6 +35,7 @@ test("Anna names the identity of a workflow in the editor", async ({ page }) => 
   await expect(identity).toHaveValue("caller");
   await expect(identity.getByRole("option")).toHaveText([
     "Person, die den Lauf startet",
+    "Ich, auch wenn er von selbst startet (meine Vollmacht)",
     "Dienstkonto svc-flow-forms",
     "Dienstkonto svc-flow-office",
   ]);
