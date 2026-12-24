@@ -178,6 +178,7 @@ describe("ReviewPage", () => {
     fireEvent.change(await screen.findByLabelText("Begründung (Pflicht bei Ablehnung)"), { target: { value: "Betrag fehlt." } });
     fireEvent.click(screen.getByRole("button", { name: "Ablehnen" }));
     expect(screen.getByRole("dialog").textContent).toContain("Anna Albers");
+    read.mockResolvedValue({ kind: "ok", value: rejected });
     await act(async () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Ablehnen" })[1]!);
     });
@@ -201,7 +202,7 @@ describe("ReviewPage", () => {
       decisions: [{ slot: "reviewer", person: "P-ben", decision: "reject", reason: "Betrag fehlt.", decided_at: "2026-11-22T10:00:00+00:00" }],
     });
     const send = vi.fn(async (): Promise<Result<Release>> => ({ kind: "ok", value: rejected }));
-    shown(release(), send);
+    const { read } = shown(release(), send);
     const reject = (await screen.findByRole("button", { name: "Ablehnen" })) as HTMLButtonElement;
     expect(reject.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Begründung (Pflicht bei Ablehnung)"), { target: { value: "Betrag fehlt." } });
@@ -233,6 +234,36 @@ describe("ReviewPage", () => {
     });
     expect(turnOn).toHaveBeenCalledWith(12, "c");
     expect(screen.getByRole("status").textContent).toMatch(/^Aktiv seit .* \(Version 2\.0\)$/);
+  });
+
+  it("after the own decision keeps the compare, drops the buttons and says what waits", async () => {
+    const decided = release({
+      slots: ["reviewer", "data_owner"],
+      decisions: [{ slot: "reviewer", person: "P-ben", decision: "approve", reason: null, decided_at: "2026-11-22T10:00:00+00:00" }],
+    });
+    const send = vi.fn(async (): Promise<Result<Release>> => ({ kind: "ok", value: release({ review: {} }) }));
+    const { read } = shown(release({ change_note: "Betrag jetzt Pflicht." }), send);
+    expect(await screen.findByText("Notiz zur Änderung: Betrag jetzt Pflicht.")).toBeTruthy();
+    expect(screen.getByText(/^Eingereicht von P-anna am /)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Freigeben" }));
+    read.mockResolvedValue({ kind: "ok", value: decided });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Freigeben" })[1]!);
+    });
+    expect(screen.queryByRole("button", { name: "Freigeben" })).toBeNull();
+    expect(screen.getByText(/Ihre Entscheidung ist gespeichert\. Die Version wartet noch auf weitere Prüfungen\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Zu meinen Aufgaben" }).getAttribute("href")).toBe("/tasks");
+    expect(screen.getByLabelText("hinzugefügt").textContent).toContain("duration: 2h");
+  });
+
+  it("offers Aktivieren only to whom flow-api lets activate, and names the workflow by its title", async () => {
+    shown(release({ state: "approved", may_activate: false, title: "Rechnung prüfen" }));
+    expect(await screen.findByText(/Aktivieren darf bei dieser Version nur/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Jetzt aktivieren" })).toBeNull();
+    cleanup();
+    shown(release({ state: "submitted", title: "Rechnung prüfen" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Freigeben" }));
+    expect(screen.getByRole("dialog").textContent).toContain("„Rechnung prüfen“");
   });
 
   it("cancels every dialog by button, Escape and a click beside it without a change", async () => {

@@ -188,13 +188,16 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
   const reviewSlot = SLOTS.has(slot) ? slot : "reviewer";
   const own = r.selfReview || refusal?.code === "FLOW-REVIEW-SELF";
   const rejection = r.decisions.find((d) => d.decision === "reject" && d.reason !== null);
+  // The slot of this page is decided: the decision stands, the buttons go.
+  const decided = r.decisions.some((d) => d.slot === reviewSlot);
 
   const finish = (answer: Result<Release>) => {
     setBusy(false);
     setAsking(null);
     if (answer.kind === "ok") {
       setRefusal(null);
-      setRelease(answer);
+      // Read the release again: the answer of a decision carries no compare.
+      load();
     } else {
       setRefusal({ status: answer.status, code: answer.code });
     }
@@ -227,6 +230,19 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           {text(lang, "review.reason")} {rejection.reason}
         </p>
       )}
+      {decided && r.state === "submitted" && (
+        <Alert tone="success">
+          <Message>
+            {text(lang, "review.yourDecision")} {text(lang, "review.stillWaiting")} <a href="/tasks">{text(lang, "review.backToTasks")}</a>
+          </Message>
+        </Alert>
+      )}
+      <p>{text(lang, "review.submitted", { person: r.submitterName, date: when(lang, r.createdAt) })}</p>
+      {r.changeNote !== "" && (
+        <p>
+          {text(lang, "review.note")} {r.changeNote}
+        </p>
+      )}
       <Card title={text(lang, "review.changes")} id="review-changes">
         {r.versionBefore !== null && <p>{text(lang, "review.against", { version: r.versionBefore })}</p>}
         <ChangeList lang={lang} changes={r.changes} />
@@ -250,7 +266,7 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           }}
         />
       )}
-      {!own && r.state === "submitted" && (
+      {!own && !decided && r.state === "submitted" && (
         <div>
           <div className={classes.field}>
             <label htmlFor="review-reason">
@@ -274,7 +290,8 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           </div>
         </div>
       )}
-      {r.state === "approved" && (
+      {r.state === "approved" && !r.mayActivate && <p>{text(lang, "review.activateBy")}</p>}
+      {r.state === "approved" && r.mayActivate && (
         <div className={classes.formActions}>
           <button type="button" className={classes.btn} data-pk-variant="primary" disabled={busy} onClick={() => setAsking({ kind: "activate" })}>
             {text(lang, "review.activate")}
@@ -285,39 +302,39 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
         <Confirm
           lang={lang}
           action="release.approve"
-          title={text(lang, "review.approveTitle", { name: r.workflow })}
+          title={text(lang, "review.approveTitle", { name: r.title })}
           confirm={text(lang, "review.approve")}
           busy={busy}
           onConfirm={() => onDecide("approve")}
           onCancel={() => setAsking(null)}
         >
-          <p>{text(lang, "review.affects", { name: r.workflow, person: r.submitterName })}</p>
+          <p>{text(lang, "review.affects", { name: r.title, person: r.submitterName })}</p>
         </Confirm>
       )}
       {asking?.kind === "reject" && (
         <Confirm
           lang={lang}
           action="release.reject"
-          title={text(lang, "review.rejectTitle", { name: r.workflow })}
+          title={text(lang, "review.rejectTitle", { name: r.title })}
           confirm={text(lang, "review.reject")}
           busy={busy}
           onConfirm={() => onDecide("reject")}
           onCancel={() => setAsking(null)}
         >
-          <p>{text(lang, "review.affects", { name: r.workflow, person: r.submitterName })}</p>
+          <p>{text(lang, "review.affects", { name: r.title, person: r.submitterName })}</p>
         </Confirm>
       )}
       {asking?.kind === "activate" && (
         <Confirm
           lang={lang}
           action="release.activate"
-          title={text(lang, "review.activateTitle", { name: r.workflow })}
+          title={text(lang, "review.activateTitle", { name: r.title })}
           confirm={text(lang, "review.activate")}
           busy={busy}
           onConfirm={onActivate}
           onCancel={() => setAsking(null)}
         >
-          <p>{text(lang, "review.activateAffects", { name: r.workflow })}</p>
+          <p>{text(lang, "review.activateAffects", { name: r.title })}</p>
         </Confirm>
       )}
     </div>

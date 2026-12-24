@@ -86,6 +86,10 @@ export interface Release {
   readonly versionBefore: string | null;
   readonly selfReview: boolean;
   readonly modelDependent: readonly ModelDependent[];
+  /** The title of the workflow; its name when it has none. */
+  readonly title: string;
+  /** Whether the caller may activate it (display only; flow-api decides). */
+  readonly mayActivate: boolean;
 }
 
 export interface Version {
@@ -325,6 +329,8 @@ export function readRelease(body: Record<string, unknown>): Release | null {
     createdAt: str(body.created_at) ?? "",
     activatedAt: str(body.activated_at),
     changeNote: str(body.change_note) ?? "",
+    title: str(body.title) ?? workflow,
+    mayActivate: body.may_activate !== false,
     decisions: list(body.decisions)
       .map(readDecision)
       .filter((d): d is Decision => d !== null),

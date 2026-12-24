@@ -163,6 +163,12 @@ def test_operator_activates_an_approved_release(dsn: str) -> None:  # noqa: F811
             release = await r.approve()
             assert release is not None
             path = f"/releases/{release['id']}/activate"
+            # The page offers "Aktivieren" only to whom the guard lets through.
+            shown = PREFIX + f"/releases/{release['id']}"
+            seen = await r.http.get(shown, headers=auth("flow-author", sub="anna"))
+            assert (seen.json()["may_activate"], seen.json()["title"]) == (False, "hello")
+            seen = await r.http.get(shown, headers=auth("flow-operator", sub="otto"))
+            assert seen.json()["may_activate"] is True
             author = await post(r, path, None, "flow-author", sub="anna")
             assert author.json()["code"] == "FLOW-ACCESS-STAGE-G-ONLY"
             done = await post(r, path, None, "flow-operator", sub="otto")
