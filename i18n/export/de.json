@@ -365,6 +365,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.identityOwner",
+    "text": "Ich, auch wenn er von selbst startet (meine Vollmacht)",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.identityAccount",
     "text": "Dienstkonto {account}",
     "kind": "text"
@@ -376,7 +381,7 @@
   },
   {
     "key": "console.editor.identityHint",
-    "text": "Ein Dienstkonto gibt eine zweite Person frei, die es vergeben darf. Zeitpläne und Ereignisse brauchen ein Dienstkonto.",
+    "text": "Startet der Ablauf von selbst (Zeitplan, Mail, Datei), läuft er unter Ihrem Konto mit Ihrer Vollmacht für Abläufe oder unter einem Dienstkonto. Ein Dienstkonto gibt eine zweite Person frei, die es vergeben darf.",
     "kind": "text"
   },
   {
@@ -2966,7 +2971,7 @@
   },
   {
     "key": "console.new.runAsMeHelp",
-    "text": "Sie starten ihn selbst, per Knopf oder Formular. Er darf genau das, was Sie dürfen.",
+    "text": "Er darf genau das, was Sie dürfen. Startet er von selbst, nach Zeitplan oder bei einer Mail, läuft er mit Ihrer Vollmacht für Abläufe; dann starten nur Sie ihn auch von Hand.",
     "kind": "text"
   },
   {
@@ -2976,7 +2981,7 @@
   },
   {
     "key": "console.new.runAsAccountHelp",
-    "text": "Für Abläufe, die von selbst starten: nach Zeitplan, bei einer eingehenden Mail oder einer neuen Datei.",
+    "text": "Für Abläufe, die nicht an eine Person gebunden sein sollen, etwa für ein ganzes Team, oder die andere von Hand starten.",
     "kind": "text"
   },
   {

@@ -150,6 +150,9 @@ STATUS.update(
         "FLOW-PERSON-INACTIVE": 409,
         "FLOW-SCHEDULE-NO-SA": 422,
         "FLOW-EVENT-NO-SA": 422,
+        # Runs as the owner of a workflow (ADR 0214).
+        "FLOW-OWNER-ONLY": 403,
+        "FLOW-OWNER-DELEGATION-MISSING": 409,
         # Service accounts of workflows (FLO-27-A5; ADR 0152).
         "FLOW-SERVICE-ACCOUNT-NOT-ALLOWED": 403,
         # Declared accounts and webhooks with a person's token (ADR 0169).

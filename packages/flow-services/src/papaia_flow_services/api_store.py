@@ -179,6 +179,8 @@ def _deployment(row: asyncpg.Record, with_definition: bool = False) -> dict[str,
         "capabilities": _json(row["capabilities"]),
         "created_by": row["created_by"],
         "created_at": row["created_at"].isoformat(),
+        # The person a workflow in mode 'owner' runs as (ADR 0214).
+        "run_owner": row["run_owner"],
     }
     if with_definition:
         out["definition"] = row["definition"]
@@ -205,6 +207,7 @@ class Deployments:
         also: Callable[[asyncpg.Connection], Awaitable[Any]] | None = None,
         change_note: str = "",
         label: str = "",
+        run_owner: str = "",
     ) -> dict[str, Any]:
         """Store a deployment; an active one supersedes the previous active one
         and gets its version (ADR 0114; ``change_note`` and ``label`` belong
@@ -225,6 +228,7 @@ class Deployments:
                 also=also,
                 change_note=change_note,
                 label=label,
+                run_owner=run_owner,
             )
 
     @staticmethod
@@ -243,6 +247,7 @@ class Deployments:
         also: Callable[[asyncpg.Connection], Awaitable[Any]] | None = None,
         change_note: str = "",
         label: str = "",
+        run_owner: str = "",
     ) -> dict[str, Any]:
         """:meth:`add` in the caller's transaction, so several deployments
         and what belongs to them are stored together or not at all."""
@@ -265,8 +270,8 @@ class Deployments:
         row = await con.fetchrow(
             "INSERT INTO flow_api.deployments (workflow, folder, state, definition,"
             " definition_digest, deployment_digest, lock, capabilities, created_by,"
-            " version_major, version_minor)"
-            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *",
+            " version_major, version_minor, run_owner)"
+            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *",
             workflow,
             folder,
             state,
@@ -278,6 +283,7 @@ class Deployments:
             actor,
             # The number shown at activation stays with the deployment (ADR 0170).
             *(versioning.parse(version) if version else (None, None)),
+            run_owner,
         )
         # SE-60: every change of a definition, in the same transaction.
         await append(
@@ -481,6 +487,7 @@ def load_deployment(interpreter: Interpreter, dep: dict[str, Any], digest: str) 
         env=env,
         subflows=subflows,
         capabilities=pinned_capabilities(dep.get("lock")),
+        owner=str(dep.get("run_owner") or ""),
     )
 
 

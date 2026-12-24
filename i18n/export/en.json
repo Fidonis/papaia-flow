@@ -365,6 +365,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.identityOwner",
+    "text": "Me, also when it starts by itself (my delegation)",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.identityAccount",
     "text": "Service account {account}",
     "kind": "text"
@@ -376,7 +381,7 @@
   },
   {
     "key": "console.editor.identityHint",
-    "text": "A second person who may assign a service account approves it. Schedules and events need a service account.",
+    "text": "A workflow that starts by itself (schedule, mail, file) runs under your account with your delegation for workflows, or under a service account. A second person who may assign a service account approves it.",
     "kind": "text"
   },
   {
@@ -2966,7 +2971,7 @@
   },
   {
     "key": "console.new.runAsMeHelp",
-    "text": "You start it yourself, with a button or a form. It may do exactly what you may do.",
+    "text": "It may do exactly what you may do. When it starts by itself, on a schedule or a mail, it runs with your delegation for workflows; then only you start it by hand too.",
     "kind": "text"
   },
   {
@@ -2976,7 +2981,7 @@
   },
   {
     "key": "console.new.runAsAccountHelp",
-    "text": "For workflows that start by themselves: on a schedule, on an incoming mail or a new file.",
+    "text": "For workflows that should not depend on one person, for a whole team for example, or that others start by hand.",
     "kind": "text"
   },
   {

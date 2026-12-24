@@ -1419,6 +1419,16 @@
   "cause": "An event starts the run without a person and never decides its identity; without a service account no run starts, and the event is refused and logged.",
   "next": "Choose a service account svc-flow-<purpose> under \"More settings › Identity\"."
  },
+ "FLOW-OWNER-ONLY": {
+  "text": "This workflow runs under its owner's account; only the owner starts it by hand.",
+  "cause": "A workflow in mode owner acts with the delegation of the person who submitted its release. Started by someone else, it would act with that person's rights.",
+  "next": "Ask the owner to start the run, or create a workflow of your own."
+ },
+ "FLOW-OWNER-DELEGATION-MISSING": {
+  "text": "The workflow does not start: its owner holds no valid delegation for workflows.",
+  "cause": "A workflow in mode owner runs only while the person is active and the delegation is valid. It has expired or ended, or the person is locked.",
+  "next": "The owner grants the delegation again under “My delegation”; for a locked person the deputy submits a new release under another account."
+ },
  "FLOW-IDENTITY-SERVICE-NAME": {
   "text": "Service accounts of Flow are named svc-flow-<purpose>.",
   "cause": "Each purpose has its own service account, named after the naming register.",

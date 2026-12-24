@@ -59,7 +59,14 @@ from papaia_flow_engine.interface import (
     RunStart,
 )
 from papaia_flow_engine.pg import PgExecutionLayer
-from papaia_flow_engine.run_identity import MISSING, RunIdentity, RunIdentityError
+from papaia_flow_engine.run_identity import (
+    MISSING,
+    OWNER_DELEGATION_MISSING,
+    OWNER_ONLY,
+    SERVICE_ACCOUNT_PREFIX,
+    RunIdentity,
+    RunIdentityError,
+)
 from papaia_flow_interpreter.calendar import Calendar
 from papaia_flow_interpreter.planner import DefinitionNotRunnableError, Interpreter
 from papaia_flow_release.approval import EXPRESS_LEVELS, promotion_slots
@@ -651,6 +658,14 @@ class LocalControl:
                     )
             except SubjectRefusedError as exc:
                 raise _error("FLOW-IDENTITY-SUBJECT-REFUSED", exc.reason) from exc
+        elif start.run_mode == "owner":
+            # A run as the owner (ADR 0214), started by the owner: it takes
+            # no session, only the owner's active delegation.
+            if start.identity.subject != start.started_by:
+                raise _error(OWNER_ONLY, "only the owner starts a run as the owner")
+            if self.delegations is None or await self.delegations.active(start.started_by) is None:
+                raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
+            run_id = await self._within_quota(start)
         else:
             run_id = await self._within_quota(start)
         return {"run_id": run_id, "state": (await self.layer.run(run_id)).state}
@@ -834,6 +849,11 @@ class LocalControl:
             start = await self.catalog.replay_start(seq, actor=args["actor"], identify=identify)
         except RunIdentityError as exc:
             raise _error(exc.code, exc.reason) from exc
+        if start.run_mode == "owner" and (
+            self.delegations is None or await self.delegations.active(start.started_by) is None
+        ):
+            # As every start of a run as the owner (ADR 0214).
+            raise _error(OWNER_DELEGATION_MISSING, "the owner holds no delegation")
         run_id = await self._start(start)
         await self.catalog.record_replay(seq, run_id)
         return {"run_id": run_id, "replay_of": seq}
@@ -937,6 +957,14 @@ class LocalControl:
             # SE-12 a: no signed commits to name the authors; unsigned CI
             # submissions are inadmissible from level T on.
             raise _error("FLOW-RELEASE-UNSIGNED-SUBMISSION")
+        if workflows.run_mode(str(release["definition"])) == "owner":
+            # Submitting is the consent to run under the own account (ADR
+            # 0214): a person with an active delegation, never a service.
+            owner = str(release.get("submitter") or "")
+            if args.get("service") or owner.startswith(SERVICE_ACCOUNT_PREFIX) or not owner:
+                raise _error("FLOW-RELEASE-UNSIGNED-SUBMISSION", "a person submits an owner run")
+            if self.delegations is None or await self.delegations.active(owner) is None:
+                raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
         release["change_note"] = self._note(args)
         await self._named_deputy(release, args, via="submission")
         restored_from = str(args.get("restored_from") or "")
@@ -1127,12 +1155,15 @@ class LocalControl:
         planned = workflows.plan(text, await self._registry(), self.environment)
         if not planned["ok"] or planned["deployment_digest"] != digest:
             raise _error("FLOW-ROLLBACK-POLICY-CHANGED", issues=planned["issues"])
+        # The release rolled back to keeps the owner who submitted it (ADR 0214).
+        run_owner = await self._run_owner(text, str(release["workflow"]), release, "")
         try:
             self.interpreter.load(
                 text,
                 digest=planned["deployment_digest"],
                 env=pinned_env(planned["lock"]),
                 subflows=(planned["lock"] or {}).get("subflows") or {},
+                owner=run_owner,
             )
         except DefinitionNotRunnableError as exc:
             raise _error("FLOW-API-NOT-RUNNABLE", str(exc)) from exc
@@ -1153,6 +1184,7 @@ class LocalControl:
             capabilities=planned["capabilities"],
             actor=actor,
             also=move_release,
+            run_owner=run_owner,
         )
         dep["subscriptions"] = await self._bind_triggers(meta, text, planned)
         dep["release"] = release["id"]
@@ -1235,12 +1267,14 @@ class LocalControl:
                 "FLOW-RELEASE-APPROVAL-REQUIRED",
                 f"level {prepared.assessment.level}, slots {prepared.release['slots']}",
             )
+        run_owner = await self._run_owner(text, meta["name"], release, slot)
         try:
             self.interpreter.load(
                 text,
                 digest=planned["deployment_digest"],
                 env=pinned_env(planned["lock"]),
                 subflows=(planned["lock"] or {}).get("subflows") or {},
+                owner=run_owner,
             )
         except DefinitionNotRunnableError as exc:
             raise _error("FLOW-API-NOT-RUNNABLE", str(exc)) from exc
@@ -1272,12 +1306,31 @@ class LocalControl:
             also=move_release,
             change_note=note,
             label=str(args.get("label") or ""),
+            run_owner=run_owner,
         )
         dep["subscriptions"] = await self._bind_triggers(meta, text, planned)
         dep["release"] = chosen["id"]
         dep["risk_level"] = prepared.assessment.level
         dep.pop("definition", None)
         return dep
+
+    async def _run_owner(self, text: str, workflow: str, release: dict[str, Any], slot: str) -> str:
+        """The person a workflow in mode 'owner' runs as (ADR 0214): the
+        submitter of the release, who consented with the submission; a
+        cosmetic change keeps the owner of the active deployment. The owner
+        needs an active delegation; any other mode has no owner."""
+        if workflows.run_mode(text) != "owner":
+            return ""
+        owner = ""
+        if slot == "adopt":
+            active = await self.deployments.active(workflow)
+            owner = str((active or {}).get("run_owner") or "")
+        owner = owner or str(release.get("submitter") or "")
+        if not owner or owner.startswith(SERVICE_ACCOUNT_PREFIX):
+            raise _error("FLOW-RELEASE-APPROVAL-REQUIRED", "no person submitted the release")
+        if self.delegations is None or await self.delegations.active(owner) is None:
+            raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
+        return owner
 
     async def _bind_triggers(
         self, meta: dict[str, str], text: str, planned: dict[str, Any]

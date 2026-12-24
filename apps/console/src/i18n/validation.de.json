@@ -186,9 +186,9 @@
       "todo": "Entfernen und in einer Verbindung hinterlegen."
     },
     "FLOW-EVENT-NO-SA": {
-      "what": "Abläufe, die bei einem Ereignis starten, brauchen ein Dienstkonto.",
+      "what": "Abläufe, die bei einem Ereignis starten, laufen unter Ihrem Konto mit Vollmacht oder unter einem Dienstkonto.",
       "consequence": "not_submitted",
-      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto oder bitten Sie {contact} um eines."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ „Ich, auch wenn er von selbst startet“ oder ein Dienstkonto; um ein Dienstkonto bitten Sie {contact}."
     },
     "FLOW-EXPR-EMPTY": {
       "what": "Ein leerer Ausdruck.",
@@ -471,9 +471,9 @@
       "todo": "Öffnen Sie den {kind} und füllen Sie das Feld aus."
     },
     "FLOW-SCHEDULE-NO-SA": {
-      "what": "Zeitgesteuerte Abläufe brauchen ein Dienstkonto.",
+      "what": "Zeitgesteuerte Abläufe laufen unter Ihrem Konto mit Vollmacht oder unter einem Dienstkonto.",
       "consequence": "not_submitted",
-      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto oder bitten Sie {contact} um eines."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ „Ich, auch wenn er von selbst startet“ oder ein Dienstkonto; um ein Dienstkonto bitten Sie {contact}."
     },
     "FLOW-SCHEMA-INVALID": {
       "what": "Die Definition verletzt das Format.",

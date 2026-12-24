@@ -154,7 +154,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "title": "Vollmacht für Ihre Abläufe",
         "card": (
             "Flow führt die Schritte Ihrer Abläufe in Ihrem Namen aus, auch wenn Sie gerade"
-            " nicht angemeldet sind. Sie gilt, solange Sie Abläufe mindestens alle {idle} Tage"
+            " nicht angemeldet sind: Abläufe, die Sie starten, und Abläufe, die von selbst"
+            " unter Ihrem Konto starten (Zeitplan, neue E-Mail, neue Datei). Sie gilt, solange"
+            " Sie Abläufe mindestens alle {idle} Tage"
             " nutzen, höchstens bis {until}. Zur Bestätigung geben Sie Ihr Kennwort erneut ein."
             " Entziehen können Sie die Vollmacht jederzeit in Mein Bereich unter"
             " „In meinem Namen“."
@@ -183,7 +185,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "title": "Delegation for your workflows",
         "card": (
             "Flow runs the steps of your workflows on your behalf, also while you are not"
-            " signed in. It stays valid as long as you use workflows at least every {idle}"
+            " signed in: workflows you start and workflows that start by themselves under"
+            " your account (a schedule, a new mail, a new file). It stays valid as long as you"
+            " use workflows at least every {idle}"
             " days, at most until {until}. To confirm, enter your password again. You can"
             " revoke the delegation at any time in My area under “On my behalf”."
         ),

@@ -47,7 +47,12 @@ import asyncpg
 
 from papaia_flow_contract import tracing
 from papaia_flow_engine.interface import ConcurrencyLimitError, RunStart
-from papaia_flow_engine.run_identity import RunIdentity, RunIdentityError, missing_code
+from papaia_flow_engine.run_identity import (
+    OWNER_DELEGATION_MISSING,
+    RunIdentity,
+    RunIdentityError,
+    missing_code,
+)
 
 
 class Starter(Protocol):
@@ -70,6 +75,10 @@ Signal = Callable[
 # (subscription, deployment digest) -> the identity of the run the trigger
 # starts; raises RunIdentityError when the workflow declares none.
 Identify = Callable[[str, str], Awaitable[RunIdentity]]
+# (person, workflow) -> whether the owner of a workflow in mode 'owner' is
+# active and holds an active delegation (ADR 0214); also tells the owner and
+# the deputy when not.
+OwnerReady = Callable[[str, str], Awaitable[bool]]
 LIVE_KEY_MAX = 200
 
 
@@ -90,6 +99,7 @@ class Consumer:
     admit: Admit | None = None
     signal: Signal | None = None
     identify: Identify | None = None
+    owner_ready: OwnerReady | None = None
 
     async def run_once(self, limit: int = 100) -> int:
         """Start runs for up to ``limit`` accepted events; return how many
@@ -181,6 +191,12 @@ class Consumer:
 
     async def _start(self, row: asyncpg.Record, live_key: str | None = None) -> int | None:
         identity = await self._identity(row)
+        # A person acts in an event run only as the owner (ADR 0214), and
+        # only while active with a delegation: otherwise no run starts.
+        owner = identity.identity_kind == "person"
+        ready = self.owner_ready
+        if owner and (ready is None or not await ready(identity.subject, row["workflow"])):
+            raise RunIdentityError(OWNER_DELEGATION_MISSING, "the owner holds no delegation")
         overlap = row["overlap"]
         kw: dict[str, object] = {}
         if overlap != "allow":
@@ -204,7 +220,8 @@ class Consumer:
                 _traceparent(row["envelope"])
             ).header,
             live_key=live_key,
-            run_mode="service",
+            run_mode="owner" if owner else "service",
+            started_by=identity.subject if owner else "",
             identity=identity,
             **kw,  # type: ignore[arg-type]
         )

@@ -32,6 +32,16 @@ file mirrors the published releases.
 
 ### Added
 
+- A workflow that starts by itself (a schedule, a new mail, a new file) may
+  run as its owner under the owner's delegation for workflows
+  (`run_as: {mode: owner}`, ADR 0214). The owner is the person who submitted
+  the active release; only the owner starts it by hand. Without an active
+  delegation no run starts, and the owner and the deputy get one notice per
+  workflow and day; an expired delegation halts a run until it is granted
+  again. "Ich, unter meinem Konto" on the page "Neuer Ablauf" and in the
+  editor writes this mode as soon as a trigger starts by itself. New codes
+  `FLOW-OWNER-ONLY` and `FLOW-OWNER-DELEGATION-MISSING`.
+
 - A workflow shows a symbol of its choice (`metadata.icon`, a closed list
   of the kit's drawings, `flow` by default). It is chosen on the page "Neuer
   Ablauf" and in the settings of the workflow, and the library shows it

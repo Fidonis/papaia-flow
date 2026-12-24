@@ -656,11 +656,12 @@ class _Checker:
         mode = run_as.get("mode")
         if mode == "approver":
             self.add("FLOW-IDENTITY-MODE-UNAVAILABLE", "/spec/run_as/mode", _NO_APPROVER)
-        elif mode == "owner":
+        elif mode == "owner" and not self.settings.delegated_person_runs:
+            # The owner's runs need the delegation of persons (ADR 0137, ADR 0214).
             self.add(
                 "FLOW-IDENTITY-MODE-UNAVAILABLE",
                 "/spec/run_as/mode",
-                f"run identity {mode!r} is not offered in this release (ADR 0011)",
+                "run identity 'owner' needs the delegation of persons (ADR 0214)",
             )
         if mode == "service" and not run_as.get("identity"):
             self.add(
@@ -673,9 +674,11 @@ class _Checker:
                 "/spec/run_as/identity",
                 "a service account of Flow is named svc-flow-<purpose> (D-06)",
             )
-        self._self_starting(mode == "service" and bool(account))
+        self._self_starting((mode == "service" and bool(account)) or mode == "owner")
         if mode == "caller":
             self._caller(run_as)
+        elif mode == "owner":
+            self._as_owner()
         else:
             self._person_webhook()
         for ref in self.steps:
@@ -754,6 +757,29 @@ class _Checker:
                     pointer,
                     "a run started by a provider or another workflow needs 'service'",
                 )
+
+    def _as_owner(self) -> None:
+        """The owner's run starts by itself or by the owner and acts as the
+        owner under the delegation (ADR 0214): no webhook and no other
+        workflow starts it, no section runs as an account."""
+        for trigger, pointer in self.triggers:
+            name = trigger.get("type")
+            if isinstance(name, str) and (
+                name == PERSON_WEBHOOK or name.startswith("webhook/") or name == "workflow@1"
+            ):
+                self.add(
+                    "FLOW-IDENTITY-SERVICE-REQUIRED",
+                    pointer,
+                    "a webhook or another workflow never starts a run as the owner (ADR 0214)",
+                )
+        for ref in self.steps:
+            if is_service_block(ref.step):
+                self.add(
+                    "FLOW-IDENTITY-SECTION-ORDER",
+                    ref.pointer,
+                    "a run as the owner has no 'service' section (ADR 0214)",
+                )
+        self._caller_waiting()
 
     def _caller_section_length(self) -> None:
         """Without the delegation the person's token carries one section of
