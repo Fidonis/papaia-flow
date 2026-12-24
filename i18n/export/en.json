@@ -3720,8 +3720,13 @@
     "kind": "text"
   },
   {
+    "key": "console.overview.figures.savedNone",
+    "text": "Not yet set",
+    "kind": "text"
+  },
+  {
     "key": "console.overview.figures.savedHow",
-    "text": "enter it per workflow under More settings",
+    "text": "Enter in the workflow under “More settings” how many minutes one run saves.",
     "kind": "text"
   },
   {

@@ -3720,8 +3720,13 @@
     "kind": "text"
   },
   {
+    "key": "console.overview.figures.savedNone",
+    "text": "Noch offen",
+    "kind": "text"
+  },
+  {
     "key": "console.overview.figures.savedHow",
-    "text": "je Ablauf unter Weitere Einstellungen eintragen",
+    "text": "Tragen Sie im Ablauf unter „Weitere Einstellungen“ ein, wie viele Minuten ein Lauf spart.",
     "kind": "text"
   },
   {
