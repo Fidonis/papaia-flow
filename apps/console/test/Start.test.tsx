@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuidedStartPage, Overview, slug, TemplatesPage } from "../src/Start";
 import { readTemplates } from "../src/startApi";
@@ -332,19 +332,24 @@ describe("TemplatesPage", () => {
     expect(section.getAllByRole("listitem")).toHaveLength(1);
     fireEvent.click(section.getByRole("button", { name: "Angebot übernehmen" }));
     expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
-    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/sales" } });
+    const folderField = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+    await waitFor(() => expect(folderField.value).not.toBe(""));
+    fireEvent.change(folderField, { target: { value: "/sales" } });
+    await waitFor(() => expect(folderField.value).toBe("/sales"));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     });
+    await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.body).toEqual({ own_template: 7, name: "angebot", folder: "sales", title: "Angebot" });
     cleanup();
     render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
     fireEvent.click(await screen.findByRole("button", { name: "Vorlage Angebot entfernen" }));
     expect(fetcher.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    const dialog = await screen.findByRole("dialog");
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Vorlage entfernen" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Vorlage entfernen" }));
     });
-    expect(fetcher.mock.calls.some(([path, init]) => init?.method === "DELETE" && path === "/api/v1/start/templates/7")).toBe(true);
+    await waitFor(() => expect(fetcher.mock.calls.some(([path, init]) => init?.method === "DELETE" && path === "/api/v1/start/templates/7")).toBe(true));
   });
 
   it("tells a person without the right of an author that they cannot create workflows", async () => {
