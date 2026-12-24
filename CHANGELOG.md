@@ -12,9 +12,6 @@ file mirrors the published releases.
 
 ### Known issues
 
-- Add-on: flow-api joins the network papaia Studio offers
-  (`papaia-studio-modules`, optional, generation 22), so the task list and
-  the app choice of an approval step reach Studio 0.3 (#129).
 - **In the platform notifications reach nobody, until the operator sets up the
   client `flow-directory`.** Flow reads the persons of the realm with it, and
   the platform does not create it. Without it:
@@ -38,6 +35,9 @@ file mirrors the published releases.
 
 ### Added
 
+- Add-on: flow-api joins the network papaia Studio offers
+  (`papaia-studio-modules`, optional, generation 22), so the task list and
+  the app choice of an approval step reach Studio 0.3 (#129).
 - Template S5 "new document in the knowledge base, summary to a team" (#68,
   ADR 0197): a change event of the ingester starts a service run that reads
   the document from the search server with a run token of its service

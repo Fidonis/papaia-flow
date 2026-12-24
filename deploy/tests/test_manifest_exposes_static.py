@@ -62,6 +62,10 @@ GENERATIONS = {
         "for add-ons and creates the clients of the names the papaia-kit register adds "
         "(`papaia-flow-use`, `papaia-flow-me`)"
     ),
+    22: (
+        "optional docking: a `networks.join_addons` entry with `optional: true` joins the "
+        "network of another add-on only when it is installed"
+    ),
     23: (
         "event signing secrets: `events.send` and `events.receive`; the core keeps one secret "
         "per provider entry and receiver (`security/events/<entry>/<consumer>/`) and renders "
