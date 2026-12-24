@@ -101,6 +101,10 @@ All notable changes to the papaia Flow add-on bundle.
 - The README and the install notes name the pairing `papaia-me` -> `flow` (r)
   and the command that confirms it. Without it the task list "Meine Aufgaben"
   of the personal area shows no tasks from Flow.
+- **The link bridge reaches the ingester's tool server** (ADR 0198,
+  Fidonis/papaia#868): `qdrant-ingest-tls` is in `NO_PROXY` of
+  `provider-link` and accepted by `flow-doctor` on its network, beside
+  `qdrant-mcp-tls`.
 
 ## [0.1.0] - 2026-12-05
 

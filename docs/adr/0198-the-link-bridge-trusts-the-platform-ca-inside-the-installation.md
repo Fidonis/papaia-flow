@@ -141,3 +141,17 @@ belongs to the core, and the bundle mounts nothing of it (ADR 0184).
 - ADR 0115, ADR 0118, ADR 0184, ADR 0196
 - Core: Fidonis/papaia#878 (ADR 0048 decision 14 of the core), docs/pki.md of
   the core
+
+## Addendum (2026-12-24): the ingester's bridge
+
+The core serves the ingester's tool server behind a bridge of its own
+(Fidonis/papaia#868): the catalog entry `qdrant.ingest` names
+`https://qdrant-ingest-tls:8443/mcp`, and the core attaches
+`qdrant-ingest-tls` to `flow-p-link` while the pairing of `flow-engine` with
+`mcp-qdrant-ingest` counts. Decision 6 holds for both bridges: `provider-link`
+sets `NO_PROXY: qdrant-mcp-tls,qdrant-ingest-tls`, and `flow-doctor` accepts a
+member of another project with one of these two compose service labels, on the
+network of Flow's own provider `link` only. Both names are fixed service names
+of the core, not entries of the catalog the bundle picks (FLO-26-A5): the
+static test spares exactly these two and still refuses every other mention. The
+trust rules of decisions 2 to 4 already cover any single service name.

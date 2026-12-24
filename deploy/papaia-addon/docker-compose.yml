@@ -1221,10 +1221,11 @@ services:
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_SIGNING_SECRET: /run/flow/signing.secret
       HTTPS_PROXY: http://${PAPAIA_FLOW_SUBNET_BASE:-10.231}.61.10:3128
-      # The core's TLS bridge of the search server joins flow-p-link and is
-      # called directly, with the platform CA, never through flow-egress
-      # (ADR 0198, amendment); every other address leaves through the proxy.
-      NO_PROXY: qdrant-mcp-tls
+      # The core's TLS bridges of the search server and of the ingester join
+      # flow-p-link and are called directly, with the platform CA, never
+      # through flow-egress (ADR 0198, amendments); every other address leaves
+      # through the proxy.
+      NO_PROXY: qdrant-mcp-tls,qdrant-ingest-tls
       # The only trust anchor of https addresses inside the installation, such
       # as the TLS bridge of the search server (ADR 0198): the CA bundle of the
       # suite PKI. Without PAPAIA_PKI_DIR it is empty, and such an address
@@ -1559,11 +1560,11 @@ networks:
     ipam:
       config:
         - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.30.0/24
-  # Named (ADR 0198, amendment): the core attaches its TLS bridge of the
-  # search server to it under this name, nothing else. The subnet moved from
-  # <base>.60.0/24 with the name: Docker refuses a second network on the
-  # range of the old, unnamed one, which `addon upgrade` removes only after
-  # the new one exists.
+  # Named (ADR 0198, amendments): the core attaches its TLS bridges of the
+  # search server and of the ingester to it under this name, nothing else. The
+  # subnet moved from <base>.60.0/24 with the name: Docker refuses a second
+  # network on the range of the old, unnamed one, which `addon upgrade`
+  # removes only after the new one exists.
   flow-p-link:
     name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link
     internal: true

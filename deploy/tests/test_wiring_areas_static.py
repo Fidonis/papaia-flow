@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import yaml
 
-from papaia_flow_services import subnet_base
+from papaia_flow_services import doctor, subnet_base
 
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = ROOT / "deploy" / "papaia-addon"
@@ -260,16 +260,18 @@ def test_the_link_bridge_runs_like_a_shipped_provider(stack: str) -> None:
 
 
 def test_the_core_finds_the_network_of_the_link_bridge_by_its_name() -> None:
-    """ADR 0198, amendment: the core attaches its TLS bridge of the search
-    server to this name, and the bridge calls it past flow-egress, nothing
-    else. The subnet is not the one of the unnamed network before (<base>.60):
-    Docker would refuse the new network while `addon upgrade` still has the old."""
+    """ADR 0198, amendments: the core attaches its TLS bridges of the search
+    server and of the ingester to this name, and the bridge calls them past
+    flow-egress, nothing else; flow-doctor accepts the same two. The subnet is
+    not the one of the unnamed network before (<base>.60): Docker would refuse
+    the new network while `addon upgrade` still has the old."""
     compose = STACKS["addon"]["compose"]
     net = compose["networks"]["flow-p-link"]
     assert net["name"] == "${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link"
     assert net["ipam"]["config"][0]["subnet"] == "10.231.61.0/24"
     env = _services("addon")["provider-link"]["environment"]
-    assert env["NO_PROXY"] == "qdrant-mcp-tls"
+    assert env["NO_PROXY"] == "qdrant-mcp-tls,qdrant-ingest-tls"
+    assert set(env["NO_PROXY"].split(",")) == doctor.LINK_CORE_PEERS
     assert "no_proxy" not in env
     # Only the add-on: the development stack has no core.
     assert "NO_PROXY" not in _services("dev")["provider-link"]["environment"]

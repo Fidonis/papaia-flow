@@ -312,7 +312,7 @@ def test_malformed_project_prefix_is_refused(prefix: str) -> None:
         pn.override(COMPOSE, [meter], SOURCE, prefix=prefix)
 
 
-# --- the one core service on the network of the link bridge (ADR 0198, amendment) ----
+# --- the core's TLS bridges on the network of the link bridge (ADR 0198, amendments) ----
 
 
 def _link() -> dict[str, Any]:
@@ -321,7 +321,7 @@ def _link() -> dict[str, Any]:
 
 
 def _core(
-    name: str, service: str | None = doctor.LINK_CORE_PEER, project: str | None = "papaia"
+    name: str, service: str | None = "qdrant-mcp-tls", project: str | None = "papaia"
 ) -> dict[str, Any]:
     labels: dict[str, str] = {}
     if service is not None:
@@ -332,15 +332,22 @@ def _core(
 
 
 TLS_BRIDGE = _core("papaia-qdrant-mcp-tls-1")
+INGEST_BRIDGE = _core("papaia-qdrant-ingest-tls-1", service="qdrant-ingest-tls")
 
 
-def test_doctor_accepts_the_core_tls_bridge_on_the_link_network(
-    capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize(
+    "bridges",
+    [[TLS_BRIDGE], [INGEST_BRIDGE], [TLS_BRIDGE, INGEST_BRIDGE]],
+    ids=["search", "ingest", "both"],
+)
+def test_doctor_accepts_the_core_tls_bridges_on_the_link_network(
+    bridges: list[dict[str, Any]], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    names = [c["Name"].lstrip("/") for c in bridges]
     run = _fake(
         [EGRESS_C, WORKER, _link()],
-        [TLS_BRIDGE],
-        _net("provider-link", "egress", "w1", "papaia-qdrant-mcp-tls-1"),
+        bridges,
+        _net("provider-link", "egress", "w1", *names),
     )
     assert doctor.main(["--project", "papaia-flow"], run) == 0
     assert "OK    provider link (platform)" in capsys.readouterr().out
@@ -371,16 +378,18 @@ def test_doctor_still_refuses_every_other_member_of_the_link_network(
     assert f"network papaia-flow-p-meter has other members ['{name}']" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("bridge", [TLS_BRIDGE, INGEST_BRIDGE], ids=["search", "ingest"])
 def test_doctor_refuses_the_core_tls_bridge_on_any_other_provider_network(
-    capsys: pytest.CaptureFixture[str],
+    bridge: dict[str, Any], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    name = bridge["Name"].lstrip("/")
     run = _fake(
         [EGRESS_C, WORKER],
-        [_meter(), TLS_BRIDGE],
-        _net("meter", "egress", "w1", "papaia-qdrant-mcp-tls-1"),
+        [_meter(), bridge],
+        _net("meter", "egress", "w1", name),
     )
     assert doctor.main(["--project", "papaia-flow"], run) == 1
-    assert "other members ['papaia-qdrant-mcp-tls-1']" in capsys.readouterr().out
+    assert f"other members ['{name}']" in capsys.readouterr().out
 
 
 def test_doctor_refuses_the_core_tls_bridge_next_to_an_addon_provider_named_link(
