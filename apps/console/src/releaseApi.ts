@@ -8,7 +8,8 @@ const API = "/api/v1";
 const NAME = /^[A-Za-z0-9._-]{1,128}$/;
 const VERSION = /^[0-9]{1,6}\.[0-9]{1,6}$/;
 
-export type Refusal = { readonly kind: "refused"; readonly status: number; readonly code: string };
+/** A refusal with the API's own words (title and next step) where it gives them. */
+export type Refusal = { readonly kind: "refused"; readonly status: number; readonly code: string; readonly title?: string; readonly next?: string };
 export type Result<T> = { readonly kind: "ok"; readonly value: T } | Refusal;
 
 export interface TrialStep {
@@ -127,7 +128,9 @@ function list(value: unknown): readonly unknown[] {
 }
 
 function refused(answer: Answer): Refusal {
-  return { kind: "refused", status: answer.status, code: str(answer.body.code) ?? "" };
+  const title = str(answer.body.title);
+  const next = str(answer.body.next);
+  return { kind: "refused", status: answer.status, code: str(answer.body.code) ?? "", ...(title === null ? {} : { title }), ...(next === null ? {} : { next }) };
 }
 
 export function readTrial(body: Record<string, unknown>): Trial {

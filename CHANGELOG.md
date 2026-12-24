@@ -42,6 +42,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Approval: a task opened again after its decision says "Bereits entschieden:
+  genehmigt von … am …" (`decision`, `decided_at`, `decided_by` in
+  `GET /approvals/{task}`) and offers no decision; one whose run moved on says
+  it is no longer open.
+- Versions: "Außer Betrieb nehmen" names why it was refused, in the words of
+  flow-api (e.g. only stage G), instead of a general question.
 - Templates r1, r2, r3 and r8: every `llm@1` step has a test set, so a
   workflow made from them is no longer refused at release with
   FLOW-RELEASE-LLM-TESTSET-MISSING.

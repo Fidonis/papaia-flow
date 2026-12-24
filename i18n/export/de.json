@@ -1350,6 +1350,31 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.decidedBy",
+    "text": "Bereits entschieden: {outcome} von {names} am {when}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decidedAt",
+    "text": "Bereits entschieden: {outcome} am {when}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decision.approved",
+    "text": "genehmigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decision.rejected",
+    "text": "abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.closed",
+    "text": "Diese Freigabe ist nicht mehr offen. Der Lauf ist weitergegangen oder wurde beendet.",
+    "kind": "text"
+  },
+  {
     "key": "console.reauth.text",
     "text": "Der Lauf wartet, bis Sie sich erneut anmelden. Danach läuft er unter Ihrer Anmeldung weiter.",
     "kind": "text"

@@ -130,6 +130,26 @@ describe("an approval with a form step", () => {
     });
   });
 
+  it("says who decided and when once the task is decided, and offers no decision", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": {
+        status: 200,
+        body: { ...APPROVAL, state: "decided", parameters: null, decision: "approved", decided_at: "2026-12-24T20:15:00Z", decided_by: ["Ben Becker"] },
+      },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} go={vi.fn()} />);
+    expect(await screen.findByText(/^Bereits entschieden: genehmigt von Ben Becker am /)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Genehmigen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ablehnen" })).toBeNull();
+  });
+
+  it("says a task is no longer open when its run moved on", async () => {
+    const { fetcher } = api({ "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, state: "cancelled", parameters: null } } });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} go={vi.fn()} />);
+    expect(await screen.findByText(/^Diese Freigabe ist nicht mehr offen\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Genehmigen" })).toBeNull();
+  });
+
   it("says done once back from the sign-in and reads the result only once", async () => {
     const { fetcher, calls } = returned({ status: 200, body: { task: 7, status: 200, body: { decided: true } } });
     const forget = vi.fn();

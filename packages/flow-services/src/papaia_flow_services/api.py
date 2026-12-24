@@ -3947,7 +3947,25 @@ class FlowApi(NotificationApi, DeadLettersApi):
         for wait in await self.layer.waits("approval"):
             if (wait.run_id, wait.position) == (task["run_id"], task["position"]):
                 config = wait.config
+        # A task opened again after its decision says who decided and when,
+        # instead of offering the decision once more.
+        decided: dict[str, Any] = {}
+        if task["state"] != "open":
+            voters = await self.access.pool.fetch(
+                "SELECT person FROM flow_api.approval_votes"
+                " WHERE task_id = $1 AND outcome = $2 ORDER BY decided_at",
+                task["id"],
+                task["decision"],
+            )
+            people = [str(v["person"]) for v in voters]
+            names = await self._display_names(set(people))
+            decided = {
+                "decision": task["decision"],
+                "decided_at": plain(task["decided_at"]),
+                "decided_by": [names.get(p, "") for p in people],
+            }
         return 200, {
+            **decided,
             "task": task["id"],
             "run_id": task["run_id"],
             "workflow": task["workflow"],

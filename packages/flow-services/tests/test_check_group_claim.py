@@ -144,6 +144,12 @@ async def b_decides(
     decided = await r.http.post(path, json=vote, headers=issue(b, decide=True))
     assert decided.status_code == 200, decided.text  # noqa: PLR2004
     assert decided.json()["decided"] is True, decided.text
+    # Opened again, the task says what was decided, when and by how many.
+    again = (await r.http.get(f"{PREFIX}/approvals/{task}", headers=issue(b))).json()
+    assert again["state"] == "decided"
+    assert again["decision"] == "approved"
+    assert again["decided_at"] is not None
+    assert len(again["decided_by"]) == 1
     assert await r.env.layer.claim("w1", 5) == []
     view = await r.http.get(f"{PREFIX}/runs/{run_id}", headers=issue(a))
     assert view.status_code == 200, view.text  # noqa: PLR2004

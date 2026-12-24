@@ -1350,6 +1350,31 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.decidedBy",
+    "text": "Already decided: {outcome} by {names} on {when}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decidedAt",
+    "text": "Already decided: {outcome} on {when}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decision.approved",
+    "text": "approved",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decision.rejected",
+    "text": "rejected",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.closed",
+    "text": "This approval is no longer open. The run went on or was ended.",
+    "kind": "text"
+  },
+  {
     "key": "console.reauth.text",
     "text": "The run waits until you sign in again. Then it continues under your sign-in.",
     "kind": "text"

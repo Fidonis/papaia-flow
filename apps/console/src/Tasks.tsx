@@ -271,6 +271,8 @@ export async function readTasks(fetcher?: Fetch): Promise<TaskList | "failed"> {
 // -- one approval or form step -------------------------------------------------------
 
 interface Approval {
+  /** Set when the task is no longer open: its outcome, when and by whom (display names). */
+  readonly decided: { readonly state: string; readonly decision: string | null; readonly at: string | null; readonly by: readonly string[] } | null;
   readonly task: number;
   readonly workflow: string;
   readonly workflowTitle: string | null;
@@ -348,7 +350,17 @@ function readApproval(lang: Language, body: Record<string, unknown>): Approval |
   if (typeof body.task !== "number" || str(body.workflow) === null || str(body.parameter_hash) === null || outcomes.length === 0) {
     return null;
   }
+  const state = str(body.state) ?? "open";
   return {
+    decided:
+      state === "open"
+        ? null
+        : {
+            state,
+            decision: str(body.decision),
+            at: str(body.decided_at),
+            by: Array.isArray(body.decided_by) ? body.decided_by.filter((n): n is string => typeof n === "string" && n !== "") : [],
+          },
     task: body.task,
     workflow: str(body.workflow) ?? "",
     workflowTitle: str(body.workflow_title),
@@ -449,6 +461,27 @@ function readResult(answer: Answer): Answer | null {
   return { status: body.status, body: inner };
 }
 
+
+/** A task opened again after its decision: what was decided, when and by whom; nothing to decide. */
+function Decided({ lang, decided }: { readonly lang: Language; readonly decided: NonNullable<Approval["decided"]> }) {
+  if (decided.state !== "decided") {
+    return (
+      <Alert tone="info">
+        <Message>{text(lang, "approval.closed")}</Message>
+      </Alert>
+    );
+  }
+  const when = decided.at === null ? null : new Date(decided.at);
+  const stamp = when === null || Number.isNaN(when.getTime()) ? "" : formatMoment(when, "due", lang, timeZone()).stamp;
+  const outcome =
+    decided.decision === "approved" ? text(lang, "approval.decision.approved") : decided.decision === "rejected" ? text(lang, "approval.decision.rejected") : (decided.decision ?? "");
+  const names = decided.by.join(", ");
+  return (
+    <Alert tone="info">
+      <Message>{text(lang, names === "" ? "approval.decidedAt" : "approval.decidedBy", { outcome, names, when: stamp })}</Message>
+    </Alert>
+  );
+}
 export function ApprovalPage({
   lang,
   taskId,
@@ -566,13 +599,15 @@ export function ApprovalPage({
           ],
         ]}
       />
-      {approval.request.length > 0 && (
+      {approval.decided !== null && <Decided lang={lang} decided={approval.decided} />}
+      {approval.decided === null && approval.request.length > 0 && (
         <section aria-labelledby="approval-request">
           <h3 id="approval-request">{text(lang, "approval.request")}</h3>
           <Dl items={approval.request} />
         </section>
       )}
       {problem !== null && <RefusalNote refusal={problem} />}
+      {approval.decided === null && (
       <form onSubmit={(e) => e.preventDefault()} noValidate>
         <FormFields
           lang={lang}
@@ -616,6 +651,7 @@ export function ApprovalPage({
           ))}
         </div>
       </form>
+      )}
     </Section>
   );
 }
