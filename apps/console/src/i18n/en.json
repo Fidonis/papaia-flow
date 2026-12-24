@@ -95,7 +95,7 @@
   "source.appliedProblems": "Text applied. The draft still has problems; they are listed below the text under “Problems”.",
   "source.invalid": "The text is not valid JSON.",
   "source.invalidAt": "The text is not valid JSON: line {line}, column {column}.",
-  "source.toError": "Go to the error",
+  "source.toError": "Go to the faulty place",
   "source.notObject": "A definition is an object in curly braces.",
   "editor.outlineView": "Outline of the workflow",
   "editor.outlineTriggers": "Triggers",
