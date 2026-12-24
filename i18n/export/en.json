@@ -7565,6 +7565,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.noMatchingConnectionAdmin",
+    "text": "No matching connection in this folder. Create one for this building block and share it with the folder.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"
