@@ -328,8 +328,15 @@ export function requestItems(lang: Language, parameters: unknown): (readonly [st
   if (typeof parameters !== "object" || parameters === null || Array.isArray(parameters)) {
     return [];
   }
-  return Object.entries(parameters as Record<string, unknown>)
-    .filter(([key, value]) => !STEP_SETTINGS.has(key) && key.length <= MAX_TEXT && value !== null && value !== undefined)
+  const given = parameters as Record<string, unknown>;
+  // The details the author named for the decision, each under its own label, come first.
+  const details = typeof given.details === "object" && given.details !== null && !Array.isArray(given.details) ? (given.details as Record<string, unknown>) : {};
+  const rows = [
+    ...Object.entries(details),
+    ...Object.entries(given).filter(([key]) => key !== "details" && !STEP_SETTINGS.has(key)),
+  ];
+  return rows
+    .filter(([key, value]) => key.length <= MAX_TEXT && value !== null && value !== undefined)
     .slice(0, MAX_REQUEST)
     .map(([key, value]) => [key, shownValue(lang, value)] as const);
 }

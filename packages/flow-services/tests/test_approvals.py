@@ -43,6 +43,7 @@ spec:
     - id: release
       type: approval@1
       assignees: {groups: [clerk], persons: [P-anna, P-u-1]}
+      details: {Kunde: "${trigger.data.kunde}", Stand: fest}
       form:
         schema:
           type: object
@@ -89,7 +90,7 @@ async def _waiting_offer(r: ApiRig, quorum: int = 1) -> int:
     )
     assert set_cal.status_code == 200, set_cal.text
     await r.apply(OFFER.replace("QUORUM", str(quorum)))
-    run_id = await r.start("offer")  # started by P-u-1
+    run_id = await r.start("offer", {"kunde": "Muster GmbH"})  # started by P-u-1
     assert await r.env.layer.claim("w1", 5) == []
     await backdate_wait(r.env.pool, run_id, berlin(18, 15))
     return run_id
@@ -149,6 +150,9 @@ def test_decision_rules_of_se48_and_t26(dsn: str) -> None:  # noqa: F811
             anna: dict[str, Any] = {"sub": "anna", "person": "P-anna", "groups": ("/flow/all",)}
             shown = await r.http.get(PREFIX + path, headers=auth("flow-user", **anna))
             assert shown.json()["parameters"]["form"]["initial"] == {"draft": "Dear customer"}
+            # What is decided on, as the author named it, values inserted.
+            details = shown.json()["parameters"]["details"]
+            assert details == {"Kunde": "Muster GmbH", "Stand": "fest"}
             # The title of the workflow from its definition (FLOW-051).
             assert shown.json()["workflow_title"] == "Angebot freigeben"
             assert shown.json()["parameter_hash"] == task["parameter_hash"]
