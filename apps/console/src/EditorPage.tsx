@@ -348,7 +348,7 @@ export function EditWorkflowPage({
   // Read once: the address loses the parameter at once (a reload shows no stale result).
   const [trial] = useState(() => (given === undefined ? trialOfAddress() : given));
   const palette = usePalette(api, lang);
-  const [opened, setOpened] = useState<{ document: Definition; revision: string; holder: string | null } | "missing" | null | undefined>(
+  const [opened, setOpened] = useState<{ document: Definition; revision: string; holder: string | null; live?: boolean } | "missing" | null | undefined>(
     undefined,
   );
   // The person's scratch copy of a draft that was not valid yet (ADR 0215), offered once.
@@ -384,6 +384,8 @@ export function EditWorkflowPage({
           document: draft.document,
           revision: draft.revision,
           holder: lock === null || lock.mine ? null : lock.holder,
+          // The stored version is the active one itself: no draft beside it yet.
+          live: draft.state === "active",
         });
       }
     })();
@@ -427,6 +429,7 @@ export function EditWorkflowPage({
       workflow={workflow}
       initial={opened.document}
       revision={opened.revision}
+      storedActive={opened.live === true}
       holder={opened.holder}
       palette={palette}
       rename={rename}
@@ -479,6 +482,8 @@ interface DraftEditorProps {
   readonly initial: Definition;
   readonly revision: string;
   readonly holder: string | null;
+  /** The stored version is the active version itself. */
+  readonly storedActive?: boolean;
   readonly palette: Palette;
   readonly rename: (address: string, title: readonly [string, string]) => void;
   readonly reload: () => void;
@@ -486,7 +491,7 @@ interface DraftEditorProps {
   readonly trialResult?: (id: string) => Promise<TrialOutcome | null>;
 }
 
-function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, holder, palette, rename, reload, trial = null, trialResult = testRunResult }: DraftEditorProps): ReactElement {
+function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, holder, storedActive = false, palette, rename, reload, trial = null, trialResult = testRunResult }: DraftEditorProps): ReactElement {
   const [shown, setShown] = useState<TrialShown | null>(null);
   const [trialRefused, setTrialRefused] = useState(false);
   useEffect(() => {
@@ -745,6 +750,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
             lang={lang}
             status={status}
             active={workflows.some((w) => w.workflow === workflow && w.status === "active")}
+            storedActive={storedActive}
             place={(path) => placeOf(current.current, path, palette.blocks, lang)}
           />}
         trial={shown}
@@ -774,11 +780,14 @@ function StatusLine({
   lang,
   status,
   active,
+  storedActive = false,
   place,
 }: {
   readonly lang: Language;
   readonly status: Status;
   readonly active: boolean;
+  /** The stored version is the active one itself: no draft waits beside it. */
+  readonly storedActive?: boolean;
   /** The step and field flow-api's first finding points at. */
   readonly place: (path: string) => Place | null;
 }): ReactElement {
@@ -801,7 +810,7 @@ function StatusLine({
         {shown}
       </p>
       {/* A change of an active workflow is a draft beside it until its review. */}
-      {shown === "" && active && <p className="flow-draft-status">{text(lang, "draft.activeStays")}</p>}
+      {shown === "" && active && <p className="flow-draft-status">{text(lang, storedActive ? "draft.isActive" : "draft.activeStays")}</p>}
     </>
   );
 }

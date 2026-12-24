@@ -29,6 +29,8 @@ export interface Draft {
   readonly lock: Lock | null;
   /** The person's scratch copy of a draft that was not valid yet (ADR 0215), if any. */
   readonly scratch?: ScratchMark | null;
+  /** The state of the stored version: "active" when it is the active version itself, no draft beside it. */
+  readonly state?: string;
 }
 
 /** When the scratch copy was kept and the revision it started from ("" for none). */
@@ -250,7 +252,7 @@ export function draftApi(fetcher: Fetch = (input, init) => fetch(input, init)): 
       if (answer.status !== 200 || !isRecord(body.document) || !REVISION.test(text(body.revision))) {
         return null;
       }
-      return { workflow, revision: text(body.revision), document: body.document, lock: lockOf(body.lock), scratch: scratchMarkOf(body.scratch) };
+      return { workflow, revision: text(body.revision), document: body.document, lock: lockOf(body.lock), scratch: scratchMarkOf(body.scratch), state: text(body.state) };
     },
     keepScratch: async (workflow, definition, revision, csrf) => {
       const answer = await send(

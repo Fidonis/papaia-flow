@@ -1075,6 +1075,7 @@
   "editor.callsUnreleased": "Nicht aktiv: {title}",
   "editor.subflowUnreleasedHint": "Der aufgerufene Ablauf ist noch nicht freigegeben. Dieser Ablauf kann ihn erst aufrufen, wenn er aktiv ist.",
   "draft.activeStays": "Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist.",
+  "draft.isActive": "Diese Version ist aktiv. Eine Änderung wird ein neuer Entwurf; bis zu seiner Prüfung bleibt diese Version aktiv.",
   "trial.endedAfter": "Er endete nach „{step}“.",
   "editor.lane.case": "Fall {n}",
   "editor.lane.branch": "Zweig {n}",

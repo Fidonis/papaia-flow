@@ -1075,6 +1075,7 @@
   "editor.callsUnreleased": "Not active: {title}",
   "editor.subflowUnreleasedHint": "The called workflow is not released yet. This workflow can call it only once it is active.",
   "draft.activeStays": "The released version stays active until this draft is reviewed.",
+  "draft.isActive": "This version is active. A change becomes a new draft; this version stays active until it is reviewed.",
   "trial.endedAfter": "It ended after “{step}”.",
   "editor.lane.case": "Case {n}",
   "editor.lane.branch": "Branch {n}",
