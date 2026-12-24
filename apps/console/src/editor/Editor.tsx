@@ -1469,7 +1469,16 @@ export function Editor({
               lang={lang}
               definition={forStorage(definition)}
               name={nameOf(definition)}
-              onApply={readOnly || trial !== null ? undefined : (next) => commit(withElse(next), text(lang, "source.applied"), null)}
+              onApply={
+                readOnly || trial !== null
+                  ? undefined
+                  : (next) => {
+                      // A text that still has problems is taken, but never reported as a success.
+                      const taken = withElse(next);
+                      const open = checkDefinition(taken, blocks, lang, former).some((p) => p.warning !== true);
+                      commit(taken, text(lang, open ? "source.appliedProblems" : "source.applied"), null);
+                    }
+              }
             />
           ) : outline || (focusing && narrowContext) ? (
             // A context column too narrow for readable cards shows the steps as a list.
