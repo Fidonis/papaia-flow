@@ -55,6 +55,8 @@ export interface StepFormProps {
   readonly lang: Language;
   readonly step: string;
   readonly title: string;
+  /** What the name of the step is read as, when more than a name (the task of an approval). */
+  readonly titleHint?: string | undefined;
   readonly fields: readonly Field[];
   readonly values: Readonly<Record<string, unknown>>;
   readonly problems: readonly Problem[];
@@ -1097,9 +1099,14 @@ export function StepForm(props: StepFormProps): ReactElement {
             aria-label={text(lang, "editor.stepTitle")}
             placeholder={head?.block}
             aria-invalid={remote("title") === null ? undefined : true}
-            aria-describedby={remote("title") === null ? undefined : `${id}-title-error`}
+            aria-describedby={[remote("title") === null ? "" : `${id}-title-error`, props.titleHint === undefined ? "" : `${id}-title-hint`].filter((x) => x !== "").join(" ") || undefined}
             onChange={(e) => setTitle(e.target.value)}
           />
+          {props.titleHint !== undefined && (
+            <p id={`${id}-title-hint`} className="flow-focus-about">
+              {props.titleHint}
+            </p>
+          )}
           {remote("title") !== null && (
             <p id={`${id}-title-error`} className={classes.fieldError}>
               {remote("title")}
@@ -1352,6 +1359,8 @@ export function Problems(props: {
   readonly onJump: (problem: Problem) => void;
 }): ReactElement {
   const { lang, problems } = props;
+  // The list folds to its count line, so it leaves the room to the canvas or the settings.
+  const [folded, setFolded] = useState(false);
   const consequence = (problem: Problem, given: string): string =>
     props.unsaved === true ? text(lang, "editor.notSavedYet") : problem.warning === true ? consequenceText(lang, "change_kept") : given;
   // Findings that block are problems; the others (warnings) are hints.
@@ -1375,10 +1384,15 @@ export function Problems(props: {
       {problems.length > 0 && (
         <section className="flow-editor-problems" aria-label={summary} data-tone={blocking === 0 ? "hint" : undefined}>
           {/* The count, visible; the polite status above reads it out. */}
-          <p className="flow-editor-problems-title" aria-hidden="true">
-            {summary}
-          </p>
-          <ul>
+          <div className="flow-editor-problems-head">
+            <p className="flow-editor-problems-title" aria-hidden="true">
+              {summary}
+            </p>
+            <button type="button" className={classes.btn} data-pk-variant="ghost" aria-expanded={!folded} onClick={() => setFolded((f) => !f)}>
+              {text(lang, folded ? "editor.problemsShow" : "editor.problemsHide")}
+            </button>
+          </div>
+          <ul hidden={folded}>
             {problems.map((problem, index) => {
               const message = validationMessage(lang, problem.code, problem.values);
               return (

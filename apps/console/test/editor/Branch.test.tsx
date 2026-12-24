@@ -87,3 +87,15 @@ describe("settings of a branch in the editor", () => {
     expect(step.default).toBeUndefined();
   });
 });
+
+describe("the name of an approval step", () => {
+  it("says the deciding person reads it as the task", async () => {
+    const user = userEvent.setup();
+    render(<Editor lang="de" initial={draft()} blocks={[FORM, APPROVAL, BRANCH]} onChange={vi.fn()} lockedBy={null} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Leitung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const name = screen.getByRole("textbox", { name: "Bezeichnung" });
+    const hint = document.getElementById(name.getAttribute("aria-describedby") ?? "");
+    expect(hint?.textContent).toMatch(/^Diesen Namen liest die entscheidende Person als Aufgabe\./);
+  });
+});
