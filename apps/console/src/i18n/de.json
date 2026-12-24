@@ -1058,6 +1058,7 @@
   "trial.asText": "Als Text bearbeiten",
   "trial.asFields": "Als Felder bearbeiten",
   "trial.noFields": "Der Auslöser bringt keine Felder mit. Der Probelauf startet ohne Eingabe.",
+  "trial.eventData": "Beispielwerte, wie sie der Auslöser „{trigger}“ mitbringt. Passen Sie sie an Ihren Fall an.",
   "trial.wouldSendShort": "Würde senden",
   "editor.calls": "Ruft „{title}“ auf",
   "editor.openSubflow": "„{title}“ öffnen",
