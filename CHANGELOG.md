@@ -23,6 +23,14 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Trial run: the start fields carry their label instead of the internal key,
+  required ones are marked, and the trial starts nothing while one is empty.
+- Editor: leaving the page with a change that is not stored yet (an
+  incomplete draft) asks first.
+- "Neuer Ablauf": a missing title is named at its field, which takes the focus.
+- Tasks: a release task names the workflow by its title.
+- Submission: the reasons of the risk level name who the workflow runs as and
+  its data class in words instead of the internal value.
 - Review page: after the own decision the buttons give way to "Ihre
   Entscheidung ist gespeichert" with a link to the tasks, and the compare
   stays. The page names the submitter, the note on the change and the title
