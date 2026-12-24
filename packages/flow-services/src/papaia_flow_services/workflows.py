@@ -53,6 +53,13 @@ def metadata(text: str) -> dict[str, str]:
     return {"name": str(meta["name"]), "folder": str(meta["folder"])}
 
 
+def run_mode(text: str) -> str:
+    """``spec.run_as.mode`` of a valid definition."""
+    spec = load(text).data.get("spec")
+    run_as = spec.get("run_as") if isinstance(spec, dict) else None
+    return str(run_as.get("mode") or "") if isinstance(run_as, dict) else ""
+
+
 def environment_from(data: dict[str, Any]) -> Environment:
     """An environment from its JSON form::
 

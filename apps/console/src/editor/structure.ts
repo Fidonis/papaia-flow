@@ -293,6 +293,37 @@ export function insertStep(
   return next;
 }
 
+/** Whether a trigger starts the run by itself: a schedule or an event of a
+ * provider (a provider's webhook is called by someone). */
+function startsByItself(trigger: unknown): boolean {
+  const type = isRecord(trigger) && typeof trigger.type === "string" ? trigger.type : "";
+  return PROVIDER_TYPE_PATTERN.test(type) && !type.startsWith("webhook/");
+}
+
+/**
+ * "Ich, unter meinem Konto" follows the triggers (ADR 0214): `caller` while
+ * persons start every run, `owner` as soon as a trigger starts by itself.
+ * A run with a section under an account and any other mode stay as they are.
+ */
+export function withPersonMode(definition: Definition): Definition {
+  const spec = specOf(definition);
+  const runAs = isRecord(spec.run_as) ? spec.run_as : null;
+  if (runAs === null || (runAs.mode !== "caller" && runAs.mode !== "owner")) {
+    return definition;
+  }
+  const steps = Array.isArray(spec.steps) ? spec.steps : [];
+  if (steps.some((step) => isRecord(step) && step.as === "service")) {
+    return definition;
+  }
+  const mode = triggersOf(definition).some(startsByItself) ? "owner" : "caller";
+  if (runAs.mode === mode) {
+    return definition;
+  }
+  const next = copy(definition);
+  (specOf(next).run_as as Record<string, unknown>).mode = mode;
+  return next;
+}
+
 /** Sets the trigger of a workflow that has none yet. */
 export function insertTrigger(definition: Definition, trigger: Readonly<Record<string, unknown>>): Definition {
   if (triggersOf(definition).length > 0) {
@@ -301,7 +332,7 @@ export function insertTrigger(definition: Definition, trigger: Readonly<Record<s
   checkNew(definition, trigger);
   const next = copy(definition);
   listAt(next, TRIGGERS).push(structuredClone(trigger));
-  return next;
+  return withPersonMode(next);
 }
 
 /** The index of the trigger with this id, or -1. */
@@ -327,7 +358,7 @@ export function removeTrigger(definition: Definition, id: string): Definition {
   const next = copy(definition);
   listAt(next, TRIGGERS).splice(index, 1);
   dropNotes(next, [id]);
-  return next;
+  return withPersonMode(next);
 }
 
 /**
@@ -344,7 +375,7 @@ export function replaceTrigger(definition: Definition, id: string, trigger: Read
   const note = noteOf(definition, id);
   const next = copy(without);
   listAt(next, TRIGGERS).splice(index, 0, structuredClone(trigger));
-  return note === "" ? next : setNote(next, String(trigger.id), note);
+  return withPersonMode(note === "" ? next : setNote(next, String(trigger.id), note));
 }
 
 function dropNotes(definition: Mutable, ids: Iterable<string>): void {

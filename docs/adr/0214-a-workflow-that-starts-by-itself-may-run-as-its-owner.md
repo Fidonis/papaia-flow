@@ -1,7 +1,7 @@
 ---
 adr: 0214
 title: A workflow that starts by itself may run as its owner, under the owner's delegation
-status: Proposed
+status: Accepted
 date: 2026-12-23
 deciders:
   - WilhelmSebastian
@@ -50,12 +50,13 @@ days (90 idle).
 2. **Who the owner is.** The owner is the person who submitted the release
    that is active, not the first author and not a person named in the data
    of an event (FLO-28-A6). Submitting a release of a workflow in mode
-   `owner` is the consent "this runs under my account"; the console says so
-   at submission. The owner is stored with the release when it is
-   activated (`run_owner`) and read from there for every start; it never
-   follows later changes of folders, shares or deputies. A change by
-   another person needs a new release, submitted by a person who then lends
-   their own account. A cosmetic change (adopted without review, ADR 0048)
+   `owner` is the consent "this runs under my account"; a submission by a
+   service (CI) is refused. The owner is stored with the deployment when it is
+   activated (`flow_api.deployments.run_owner`, migration 0051) and read
+   from there for every start; a rollback keeps the submitter of the
+   release it returns to. It never follows later changes of folders,
+   shares or deputies. A change by another person needs a new release,
+   submitted by a person who then lends their own account. A cosmetic change (adopted without review, ADR 0048)
    keeps the owner of the active release.
 3. **Starts by persons.** A manual or form start of a workflow in mode
    `owner` is allowed to the owner only (for a test run); anyone else gets
@@ -78,11 +79,15 @@ days (90 idle).
 6. **What may wait.** Waiting steps (`approval`, `wait`, `wait_signal`)
    are allowed, as for a caller run with delegation. `batch` and `subflow`
    stay refused, because the delegation is not handed on (ADR 0137,
-   addendum 1). Sections `as: service` work as in a caller run.
+   addendum 1). A run as the owner has no section `as: service`: it acts
+   as one person from start to end.
 7. **Release.** Level H, as every mode other than `caller` (`risk.py`); no
    slot `service_account`, the owner's consent is the submission.
-8. **Storage.** Migration 0025 lets `flow_exec.runs` hold a person run with
-   `trigger_kind` `schedule` or `event` when `run_mode = 'owner'`.
+8. **Storage.** Migration 0025 of the execution layer lets
+   `flow_exec.runs` hold a person run with `trigger_kind` `schedule` or
+   `event` when `run_mode = 'owner'`; migration 0052 adds the notices
+   `owner_delegation_missing` (no run, one per workflow and day) and
+   `owner_reauth` (one per run).
 9. **The console.** "Wer führt den Ablauf aus? Ich, unter meinem Konto"
    writes `caller` while all triggers are started by persons and `owner`
    as soon as a trigger starts by itself. The grant page names both: runs

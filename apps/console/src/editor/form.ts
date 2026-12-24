@@ -566,7 +566,9 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
     return [];
   }
   const service = runAs.mode === "service";
-  const account = service && typeof runAs.identity === "string" && runAs.identity !== "";
+  // A run as the owner starts by itself under the owner's delegation (ADR 0214).
+  const owner = runAs.mode === "owner";
+  const account = owner || (service && typeof runAs.identity === "string" && runAs.identity !== "");
   // As in flow-api: a person's webhook is refused in every mode but `caller`.
   const out: Problem[] = [];
   for (const trigger of triggersOf(definition)) {
@@ -580,10 +582,12 @@ function identityProblems(definition: Definition, blocks: readonly BlockChoice[]
         out.push({ code: "FLOW-EVENT-NO-SA", ...at });
       }
     }
-    if (runAs.mode === "caller" && (type.startsWith("webhook/") || type === "workflow@1")) {
+    if ((runAs.mode === "caller" || owner) && (type.startsWith("webhook/") || type === "workflow@1")) {
       out.push({ code: "FLOW-IDENTITY-SERVICE-REQUIRED", ...at });
     }
-    if (runAs.mode !== "caller" && type === "webhook@1") {
+    if (owner && type === "webhook@1") {
+      out.push({ code: "FLOW-IDENTITY-SERVICE-REQUIRED", ...at });
+    } else if (runAs.mode !== "caller" && type === "webhook@1") {
       out.push({ code: "FLOW-IDENTITY-WEBHOOK-PERSON", ...at });
     }
   }

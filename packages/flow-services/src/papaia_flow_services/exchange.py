@@ -692,14 +692,15 @@ class StepAuth:
         if identity is None:
             return True
         kind, subject = identity
-        if run_as.get("mode") == "caller":
+        if run_as.get("mode") in ("caller", "owner"):
+            # A run as the owner is a person run of the owner (ADR 0214).
             return kind == "person" and bool(subject)
         return kind == "service" and run_as.get("identity") == subject
 
     async def _token(
         self, run_id: int, run_as: dict[str, Any], audience: str, exchange: StepTokenSource
     ) -> StepToken:
-        if run_as.get("mode") == "caller" and self.delegations is not None:
+        if run_as.get("mode") in ("caller", "owner") and self.delegations is not None:
             subject_token = await self._delegated(run_id, audience)
             return await exchange.for_caller(
                 subject_token, audience, subject=_subject_of(subject_token)
@@ -709,6 +710,9 @@ class StepAuth:
             if subject is None:
                 raise ExchangeError("reauth", "no subject token")
             return await exchange.for_caller(subject, audience, subject=_subject_of(subject))
+        if run_as.get("mode") == "owner":
+            # The owner's runs exist only with the delegation (ADR 0214).
+            raise ExchangeError("reauth", "no delegation for a run as the owner")
         identity = run_as.get("identity")
         if run_as.get("mode") != "service" or not isinstance(identity, str) or not identity:
             raise ExchangeError("refused", "run identity without a token source")

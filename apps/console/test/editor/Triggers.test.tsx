@@ -219,7 +219,7 @@ describe("trigger on the canvas (ADR 0211)", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("asks before the palette drops a webhook's address and answer, and names the identity the new trigger needs", async () => {
+  it("asks before the palette drops a webhook's address and answer, and asks for no account when the person's own one follows", async () => {
     const user = userEvent.setup();
     const hook = { id: "hook", type: "webhook@1", config: { path: "orders", profile: "plain" }, answer: { mode: "step" } };
     const { last } = open(withTriggers([hook], { mode: "caller" }), [...ALL, WEBHOOK, SCHEDULE]);
@@ -227,14 +227,13 @@ describe("trigger on the canvas (ADR 0211)", () => {
     await user.click(within(palette).getByRole("button", { name: "Zeitplan" }));
     const dialog = screen.getByRole("dialog", { name: "Auslöser „Webhook“ durch „Zeitplan“ ersetzen?" });
     expect(dialog.textContent).toContain("Die Einstellungen des Auslösers (z. B. Bedingung, Verbindung, Adresse) gehen verloren.");
-    expect(dialog.textContent).toContain("„Zeitplan“ startet ohne Person; stellen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto ein.");
+    // "Ich, unter meinem Konto" goes on as the owner (ADR 0214): no account is asked for.
+    expect(dialog.textContent).not.toContain("Dienstkonto");
     await user.click(within(dialog).getByRole("button", { name: "Ersetzen" }));
     expect(triggersIn(last())).toEqual([{ id: "schedule-cron", type: "schedule/cron@1" }]);
-    // The finding leads to the identity of the workflow, not into the trigger's form.
-    const item = screen.getAllByRole("listitem").find((li) => li.textContent?.startsWith("Zeitgesteuerte Abläufe brauchen ein Dienstkonto.") === true);
-    await user.click(within(item!).getByRole("button", { name: "Zum Feld" }));
-    expect(document.activeElement).toBe(screen.getByLabelText("Identität"));
-    expect(screen.queryByRole("form", { name: /Einstellungen für/ })).toBeNull();
+    // The person's own account follows the schedule (ADR 0214): no finding asks for an account.
+    expect(((last().spec as Record<string, unknown>).run_as as Record<string, unknown>).mode).toBe("owner");
+    expect(screen.queryAllByRole("listitem").some((li) => li.textContent?.startsWith("Zeitgesteuerte Abläufe") === true)).toBe(false);
   });
 
   it("leaves a trigger as it is when the same block is chosen again", async () => {

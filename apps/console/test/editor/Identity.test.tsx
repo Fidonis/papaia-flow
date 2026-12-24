@@ -37,7 +37,12 @@ describe("identity of the workflow", () => {
     const field = screen.getByRole("combobox", { name: "Identität" });
     expect(field).toHaveProperty("value", "caller");
     const options = within(field).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Person, die den Lauf startet", "Dienstkonto svc-flow-d1", "Dienstkonto svc-flow-events"]);
+    expect(options).toEqual([
+      "Person, die den Lauf startet",
+      "Ich, auch wenn er von selbst startet (meine Vollmacht)",
+      "Dienstkonto svc-flow-d1",
+      "Dienstkonto svc-flow-events",
+    ]);
 
     await user.selectOptions(field, "svc-flow-d1");
     expect(runAs()).toEqual({ mode: "service", identity: "svc-flow-d1" });

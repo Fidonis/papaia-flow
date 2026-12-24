@@ -558,7 +558,9 @@ def test_the_owner_runs_what_starts_by_itself_with_the_delegation(trigger: str) 
     assert _owner_codes(steps, f"    - {{id: t, type: {trigger}}}\n") == []
 
 
-@pytest.mark.parametrize("trigger", ["webhook@1", "acme/webhook@1", "webhook/receive@1", "workflow@1"])
+@pytest.mark.parametrize(
+    "trigger", ["webhook@1", "acme/webhook@1", "webhook/receive@1", "workflow@1"]
+)
 def test_no_webhook_and_no_workflow_starts_a_run_as_the_owner(trigger: str) -> None:
     steps = "    - {id: a, type: set@1, values: {}}\n"
     codes = _owner_codes(steps, f"    - {{id: t, type: {trigger}}}\n")
