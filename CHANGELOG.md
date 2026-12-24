@@ -31,6 +31,9 @@ file mirrors the published releases.
   ("Pfad", "Größe in Byte") instead of its keys (`path`, `size`).
 - Schedule: the time zone field suggests the zones, Europe/Berlin first, and a
   schedule in UTC says that 8 o'clock then runs at 9 or 10 German time.
+- Editor: the block chooser of an insert point searches and groups the
+  blocks as the palette does, each with its symbol; Enter in the search
+  takes the first hit. A short choice stays a plain list.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an
