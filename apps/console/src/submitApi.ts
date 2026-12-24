@@ -65,6 +65,8 @@ export interface Latest {
   readonly state: string;
   readonly createdAt: string;
   readonly slots: readonly Slot[];
+  /** The roles that approved already; the release waits for the others. */
+  readonly approved?: readonly Slot[];
   readonly rejectedBy: string | null;
   readonly rejectedAt: string | null;
   readonly rejectReason: string | null;
@@ -179,6 +181,12 @@ function latestOf(body: Record<string, unknown>): Latest | null {
     state,
     createdAt: str(body.created_at, 64) ?? "",
     slots: slotsOf(body.slots),
+    approved: slotsOf(
+      list(body.decisions)
+        .map(record)
+        .filter((d) => d !== null && d.decision === "approve")
+        .map((d) => d?.slot),
+    ),
     rejectedBy: str(rejection?.person, 255),
     rejectedAt: str(rejection?.decided_at, 64),
     rejectReason: str(rejection?.reason, 1000),

@@ -227,6 +227,7 @@ describe("submission client", () => {
       state: "rejected",
       createdAt: "2026-11-24T08:00:00Z",
       slots: ["reviewer"],
+      approved: [],
       rejectedBy: "Ben Beispiel",
       rejectedAt: "2026-11-24T09:00:00Z",
       rejectReason: "Ziel fehlt",
@@ -247,6 +248,8 @@ describe("submission client", () => {
     expect(waitingLine("de", { slots: ["reviewer", "data_owner"], createdAt: "" })).toBe(
       "Wartet auf Prüfung durch eine Person mit der Rolle Flow-Prüfer und die Datenverantwortung seit –",
     );
+    // After the reviewer's approval the release waits for the data owner only.
+    expect(waitingLine("de", { slots: ["reviewer", "data_owner"], approved: ["reviewer"], createdAt: "" })).toBe("Wartet auf Prüfung durch die Datenverantwortung seit –");
   });
 
   it("has a text for every reason and the same keys in German and English", () => {

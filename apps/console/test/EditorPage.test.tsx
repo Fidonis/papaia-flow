@@ -557,6 +557,8 @@ describe("saving safely", () => {
     const { unmount } = render(<EditWorkflowPage lang="de" csrf="c" api={live} workflow="leave" />);
     expect(await screen.findByText(/^Diese Version ist aktiv\./)).toBeTruthy();
     expect(screen.queryByText(/bis dieser Entwurf geprüft ist/)).toBeNull();
+    // Nothing to submit until a change is stored as a new draft.
+    expect(screen.getByText("Es gibt keinen neuen Entwurf zum Einreichen.")).toBeTruthy();
     unmount();
     const beside = Object.assign(Object.create(server) as StandIn, { read: withState("draft"), workflows: listed });
     render(<EditWorkflowPage lang="de" csrf="c" api={beside} workflow="leave" />);

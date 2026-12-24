@@ -767,7 +767,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
             current={() => JSON.stringify(forStorage(current.current), null, 2)}
             prepare={prepare}
             saves={saves}
-            blocked={status.kind === "incomplete" || blocking ? "definition_invalid" : null}
+            blocked={status.kind === "incomplete" || blocking ? "definition_invalid" : storedActive && saves === 1 ? "no_draft" : null}
           />
           </div>
         }

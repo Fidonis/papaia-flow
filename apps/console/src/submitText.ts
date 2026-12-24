@@ -66,8 +66,10 @@ function when(lang: Language, iso: string): string {
 }
 
 /** "Wartet auf Prüfung durch … seit …" of a release waiting for its slots. */
-export function waitingLine(lang: Language, latest: Pick<Latest, "slots" | "createdAt">): string {
-  const who = latest.slots.map((s) => text(lang, `who.${s}` as TextKey)).join(text(lang, "who.and"));
+export function waitingLine(lang: Language, latest: Pick<Latest, "slots" | "createdAt" | "approved">): string {
+  // Only the roles still to decide: a role that approved waits for no one.
+  const done = new Set(latest.approved ?? []);
+  const who = latest.slots.filter((s) => !done.has(s)).map((s) => text(lang, `who.${s}` as TextKey)).join(text(lang, "who.and"));
   return text(lang, "submit.waiting", { who: who === "" ? text(lang, "who.reviewer") : who, since: when(lang, latest.createdAt) });
 }
 
