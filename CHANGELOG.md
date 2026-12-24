@@ -12,6 +12,9 @@ file mirrors the published releases.
 
 ### Known issues
 
+- Add-on: flow-api joins the network papaia Studio offers
+  (`papaia-studio-modules`, optional, generation 22), so the task list and
+  the app choice of an approval step reach Studio 0.3 (#129).
 - **In the platform notifications reach nobody, until the operator sets up the
   client `flow-directory`.** Flow reads the persons of the realm with it, and
   the platform does not create it. Without it:
