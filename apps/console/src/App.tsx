@@ -136,7 +136,22 @@ function Page({
   if (runId !== null) {
     return <RunPage lang={lang} runId={runId} csrf={csrf} />;
   }
-  return <Lead>{text(lang, "start.signedInAs", { name })}</Lead>;
+  // No page of the console takes this address: say so and lead back.
+  return (
+    <section aria-labelledby="not-found-title" className={classes.stack}>
+      <h2 id="not-found-title">{text(lang, "notFound.title")}</h2>
+      <p>{text(lang, "notFound.text")}</p>
+      <p className={classes.formActions}>
+        <a className={classes.btn} data-pk-variant="primary" href="/">
+          {text(lang, "notFound.home")}
+        </a>
+        <a className={classes.btn} data-pk-variant="secondary" href="/workflows">
+          {text(lang, "notFound.library")}
+        </a>
+      </p>
+      <Lead>{text(lang, "start.signedInAs", { name })}</Lead>
+    </section>
+  );
 }
 
 // flow-api renders the kit frame around this content: the page heading, the

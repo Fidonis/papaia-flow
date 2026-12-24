@@ -140,6 +140,14 @@ describe("an approval with a form step", () => {
     expect(forget).toHaveBeenCalledTimes(1);
   });
 
+  it("reads as the workflow's title when the step has no name of its own", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, title: "purchase", workflow_title: "Bestellung", parameters: {} } },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} />);
+    expect(await screen.findByRole("heading", { name: "Bestellung" })).toBeTruthy();
+  });
+
   it("ignores a result id that is not one", async () => {
     const { fetcher, calls } = returned({ status: 200, body: { task: 7, status: 200, body: {} } });
     render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} decision="../x" forget={vi.fn()} />);

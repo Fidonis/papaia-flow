@@ -353,7 +353,8 @@ function readApproval(lang: Language, body: Record<string, unknown>): Approval |
     workflow: str(body.workflow) ?? "",
     workflowTitle: str(body.workflow_title),
     request: requestItems(lang, body.parameters),
-    title: str(body.title) ?? str(body.workflow) ?? "",
+    // A step without its own name: the task reads as the workflow's title, not its short name.
+    title: (str(body.title) === str(body.workflow) ? null : str(body.title)) ?? str(body.workflow_title) ?? str(body.workflow) ?? "",
     outcomes,
     dueAt: str(body.due_at),
     hash: str(body.parameter_hash) ?? "",

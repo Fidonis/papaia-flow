@@ -23,6 +23,23 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Trial run: the start fields carry their label instead of the internal key,
+  required ones are marked, and the trial starts nothing while one is empty.
+- Editor: leaving the page with a change that is not stored yet (an
+  incomplete draft) asks first.
+- "Neuer Ablauf": a missing title is named at its field, which takes the focus.
+- Tasks: a release task names the workflow by its title.
+- Editor: the list of problems folds to its count line ("Ausblenden"), so it
+  leaves the room to the canvas or the settings.
+- An address no page of the console takes shows "Seite nicht gefunden" with
+  links to the overview and the workflows.
+- Runs: the list names the step a run stands at by its title
+  (`at_step_title` of `GET /runs`).
+- Approvals: a task whose step has no name reads as the workflow's title; in
+  the editor the name of an approval step says the deciding person reads it
+  as the task.
+- Submission: the reasons of the risk level name who the workflow runs as and
+  its data class in words instead of the internal value.
 - Review page: after the own decision the buttons give way to "Ihre
   Entscheidung ist gespeichert" with a link to the tasks, and the compare
   stays. The page names the submitter, the note on the change and the title

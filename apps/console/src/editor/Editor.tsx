@@ -1839,6 +1839,7 @@ function Configure(props: {
       lang={props.lang}
       step={props.label}
       title={typeof step.title === "string" ? step.title : ""}
+      titleHint={typeName === "approval@1" ? text(props.lang, "editor.approvalTitleHint") : undefined}
       fields={fields}
       values={settingsOf(step, key)}
       problems={props.problems.filter((p) => p.step === id)}

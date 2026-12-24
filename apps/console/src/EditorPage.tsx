@@ -160,7 +160,9 @@ export function NewWorkflowPage({
     event.preventDefault();
     const title = place.title.trim();
     const found: TextKey | null =
-      title === "" || title.length > 120 || title.includes("${")
+      title === ""
+        ? "start.problem.titleEmpty"
+        : title.length > 120 || title.includes("${")
         ? "start.problem.title"
         : !NAME.test(place.name)
           ? "start.problem.name"
@@ -168,6 +170,11 @@ export function NewWorkflowPage({
             ? "start.problem.folder"
             : null;
     setProblem(found);
+    // The field the finding is about takes the focus; its message stands below it.
+    const at = found === "start.problem.titleEmpty" || found === "start.problem.title" ? "new-title" : found === "start.problem.name" ? "new-name" : null;
+    if (at !== null) {
+      setTimeout(() => document.getElementById(at)?.focus(), 0);
+    }
     if (found === null) {
       rememberFolder(toPath(place.folder));
       setDraft({
@@ -184,19 +191,33 @@ export function NewWorkflowPage({
     }
   };
   const pickFolder = (path: string) => setPlace((now) => ({ ...now, folder: toMetadata(path) }));
-  const field = (id: string, label: TextKey, value: string, max: number, change: (v: string) => void, help?: TextKey) => (
+  const field = (id: string, label: TextKey, value: string, max: number, change: (v: string) => void, help?: TextKey, error: TextKey | null = null) => (
     <div className={classes.field}>
       <label htmlFor={id}>{text(lang, label)}</label>
       {help !== undefined && <p id={`${id}-help`}>{text(lang, help)}</p>}
-      <input id={id} required maxLength={max} value={value} aria-describedby={help !== undefined ? `${id}-help` : undefined} onChange={(e) => change(e.target.value)} />
+      <input
+        id={id}
+        required
+        maxLength={max}
+        value={value}
+        aria-invalid={error !== null ? true : undefined}
+        aria-describedby={[help !== undefined ? `${id}-help` : "", error !== null ? `${id}-error` : ""].filter((x) => x !== "").join(" ") || undefined}
+        onChange={(e) => change(e.target.value)}
+      />
+      {error !== null && (
+        <p id={`${id}-error`} className={classes.fieldError}>
+          {text(lang, error)}
+        </p>
+      )}
     </div>
   );
+  const titleError = problem === "start.problem.titleEmpty" || problem === "start.problem.title" ? problem : null;
   const own = place.account === "";
   return (
     <div className="flow-new">
       <form className={`${classes.stack} flow-new-form`} onSubmit={submit} noValidate>
         <p className={classes.lead}>{text(lang, "draft.newLead")}</p>
-        {field("new-title", "start.titleField", place.title, 120, (title) => setPlace({ ...place, title, name: slug(title) }))}
+        {field("new-title", "start.titleField", place.title, 120, (title) => setPlace({ ...place, title, name: slug(title) }), undefined, titleError)}
         <FolderPicker
           // A new key loads the list again with the new folder in it.
           key={folderVersion}
@@ -250,9 +271,9 @@ export function NewWorkflowPage({
         </fieldset>
         <details className="flow-new-advanced" open={problem === "start.problem.name" ? true : undefined}>
           <summary>{text(lang, "new.advanced")}</summary>
-          {field("new-name", "start.nameField", place.name, 63, (name) => setPlace({ ...place, name }), "new.nameHelp")}
+          {field("new-name", "start.nameField", place.name, 63, (name) => setPlace({ ...place, name }), "new.nameHelp", problem === "start.problem.name" ? problem : null)}
         </details>
-        {problem !== null && (
+        {problem === "start.problem.folder" && (
           <Alert tone="error">
             <Message>{text(lang, problem)}</Message>
           </Alert>
@@ -554,6 +575,19 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
       setStatus({ kind: "refused", problem: saved.problem });
     }
   }, [api, workflow, csrf, lang, rename]);
+
+  // Leaving the page with a change that is not stored asks first: an
+  // incomplete draft is kept only in this window.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!stored.current && lockedBy === null) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [lockedBy]);
 
   const changed = (definition: Definition): void => {
     current.current = definition;

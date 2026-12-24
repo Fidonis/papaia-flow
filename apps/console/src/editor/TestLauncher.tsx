@@ -88,7 +88,8 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   const [asText, setAsText] = useState(false);
   const [raw, setRaw] = useState("{}");
   const [approval, setApproval] = useState<"approved" | "rejected">(last?.approval ?? "approved");
-  const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | null>(null);
+  const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | "missing" | null>(null);
+  const [missing, setMissing] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const [until, setUntil] = useState("");
   // The input comes from a real run: handed over from its run page or recorded.
@@ -98,6 +99,10 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   useEffect(() => () => waiting?.abort(), [waiting]);
   const draft = open && definition !== undefined ? definition() : null;
   const stops = draft === null ? [] : stopsOf(draft);
+  // Label and required mark of each start field of the draft, by its key.
+  const meta = new Map(startFieldsOf(draft).map((f) => [f.key, { label: f.label === "" ? fieldLabel(f.key) : f.label, required: f.required }]));
+  const labelOf = (name: string): string => meta.get(name)?.label ?? fieldLabel(name);
+  const marked = (name: string): string => (meta.get(name)?.required === true ? `${labelOf(name)} (${text(lang, "form.requiredMark")})` : labelOf(name));
   const kept = draft === null ? 0 : Object.keys(samplesOf(draft)).length;
   const box = useRef<HTMLFormElement>(null);
 
@@ -147,6 +152,13 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
     const data = input();
     if (data === null) {
       setProblem("invalid");
+      return;
+    }
+    // A required start field left empty: the trial would pass where a real start is refused.
+    const empty = [...meta].filter(([key, m]) => m.required && (data[key] === undefined || data[key] === null || data[key] === "")).map(([key]) => labelOf(key));
+    if (empty.length > 0) {
+      setMissing(empty);
+      setProblem("missing");
       return;
     }
     setProblem(null);
@@ -232,11 +244,11 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
                 const field = `${id}-f-${name}`;
                 return typeof value === "boolean" ? (
                   <label key={name} htmlFor={field} className="flow-test-check">
-                    <input id={field} type="checkbox" checked={value} onChange={(e) => setValues({ ...values, [name]: e.target.checked })} /> {fieldLabel(name)}
+                    <input id={field} type="checkbox" checked={value} onChange={(e) => setValues({ ...values, [name]: e.target.checked })} /> {marked(name)}
                   </label>
                 ) : (
                   <div key={name} className={classes.field}>
-                    <label htmlFor={field}>{fieldLabel(name)}</label>
+                    <label htmlFor={field}>{marked(name)}</label>
                     <input
                       id={field}
                       type={typeof example?.[name] === "string" && DATE.test(String(example[name])) ? "date" : "text"}
@@ -334,6 +346,11 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
               {text(lang, "trial.inputInvalid")}
             </p>
           )}
+          {problem === "missing" && (
+            <p className={classes.fieldError} role="alert">
+              {text(lang, "trial.missing", { fields: missing.join(", ") })}
+            </p>
+          )}
           {problem === "refused" && (
             <Alert tone="error">
               <Message>{text(lang, "trial.refused")}</Message>
@@ -361,10 +378,14 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   );
 }
 
-/** The start fields of the draft's first trigger, each with its example or empty. */
-function draftFields(draft: Definition | null): Record<string, unknown> {
+/** The start fields of the draft's first trigger. */
+function startFieldsOf(draft: Definition | null) {
   const spec = draft !== null && typeof draft.spec === "object" && draft.spec !== null ? (draft.spec as Record<string, unknown>) : {};
   const first = Array.isArray(spec.triggers) ? (spec.triggers[0] as Record<string, unknown> | undefined) : undefined;
-  const fields = readStartFields(first?.input_schema).fields;
-  return Object.fromEntries(fields.map((f) => [f.key, f.example]));
+  return readStartFields(first?.input_schema).fields;
+}
+
+/** The start fields of the draft's first trigger, each with its example or empty. */
+function draftFields(draft: Definition | null): Record<string, unknown> {
+  return Object.fromEntries(startFieldsOf(draft).map((f) => [f.key, f.example]));
 }

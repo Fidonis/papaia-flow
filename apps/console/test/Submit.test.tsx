@@ -239,7 +239,9 @@ describe("submission client", () => {
   it("names the self approval of level G only while four eyes are off (E-18)", () => {
     expect(shownSlots({ slots: ["self"], fourEyes: false })).toEqual(["self"]);
     expect(shownSlots({ slots: ["self"], fourEyes: true })).toEqual([]);
-    expect(riskText("de", "data_class:employee")).toBe("Datenklasse: employee");
+    expect(riskText("de", "data_class:employee")).toBe("Datenklasse: Beschäftigtendaten");
+    expect(riskText("de", "data_class:unknown_class")).toBe("Datenklasse: unknown_class");
+    expect(riskText("de", "run_as:owner")).toBe("Läuft als: Konto der einreichenden Person, mit Vollmacht");
     expect(riskText("de", "effect:send")).toBe("Sendet an Personen oder Systeme");
     expect(riskText("en", "something")).toBe("Further reason: something");
     expect(waitingLine("de", { slots: ["reviewer", "data_owner"], createdAt: "" })).toBe(

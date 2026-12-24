@@ -127,6 +127,7 @@ describe("reading the run list", () => {
           identity: { kind: "service", subject: "svc-flow-accounting", name: "svc-flow-accounting" },
           finishedAt: null,
           atStep: "ablegen",
+          atStepTitle: "Im Archiv ablegen",
         },
         {
           runId: 7,
@@ -137,6 +138,7 @@ describe("reading the run list", () => {
           identity: { kind: "person", subject: "5f0c1e2a-1111-4222-8333-944455556666", name: "Anna Albrecht" },
           finishedAt: "2026-11-20T08:00:14+00:00",
           atStep: null,
+          atStepTitle: null,
         },
         {
           runId: 6,
@@ -147,6 +149,7 @@ describe("reading the run list", () => {
           identity: { kind: "person", subject: "7d1e2f3a-2222-4333-8444-a55566667777", name: "Person 7d1e2f3a" },
           finishedAt: "2026-11-19T10:19:30+00:00",
           atStep: null,
+          atStepTitle: null,
         },
         {
           runId: 5,
@@ -157,6 +160,7 @@ describe("reading the run list", () => {
           identity: null,
           finishedAt: "2026-11-18T02:00:42+00:00",
           atStep: null,
+          atStepTitle: null,
         },
       ],
     });
@@ -205,8 +209,8 @@ describe("the run list page", () => {
     const rows = within(table).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual([
       "AblaufNr.ZustandGestartetDauerSteht beiGestartet von",
-      // A held run has no duration yet and names the step it stands at.
-      expect.stringMatching(/^Rechnungsprüfung9Angehalten.+–ablegenDienstkonto svc-flow-accounting$/),
+      // A held run has no duration yet and names the step it stands at by its title.
+      expect.stringMatching(/^Rechnungsprüfung9Angehalten.+–Im Archiv ablegenDienstkonto svc-flow-accounting$/),
       expect.stringMatching(/^Urlaubsantrag7Fehlgeschlagen.+14 s–Anna Albrecht$/),
       expect.stringMatching(/^Urlaubsantrag6Erfolgreich.+4 min 30 s–Person 7d1e2f3a$/),
       expect.stringMatching(/^nightly-export5Erfolgreich.+42 s–Nicht benannt$/),

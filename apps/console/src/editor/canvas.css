@@ -884,8 +884,17 @@
   border-top-color: var(--pk-color-warning);
 }
 
-.flow-editor-problems-title {
+.flow-editor-problems-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pk-space-2);
   margin: 0 0 var(--pk-space-2);
+}
+
+.flow-editor-problems-title {
+  margin: 0;
   color: var(--pk-color-text);
   font-size: var(--pk-text-sm);
   font-weight: 600;

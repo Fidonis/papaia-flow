@@ -341,7 +341,7 @@ function Results({ lang, shown, filtered, retry }: ResultsProps) {
             run.startedAt ?? "",
             run.finishedAt ?? "",
             seconds === null ? "" : seconds.toLocaleString(lang, { maximumFractionDigits: 1, useGrouping: false }),
-            run.atStep ?? "",
+            run.atStepTitle ?? run.atStep ?? "",
             who(lang, run.identity),
           ];
         }),
@@ -379,7 +379,7 @@ function Results({ lang, shown, filtered, retry }: ResultsProps) {
                 {run.atStep !== null && (
                   <>
                     {" · "}
-                    {text(lang, "runs.atStep", { step: run.atStep })}
+                    {text(lang, "runs.atStep", { step: run.atStepTitle ?? run.atStep })}
                   </>
                 )}
               </>
@@ -417,7 +417,7 @@ function Results({ lang, shown, filtered, retry }: ResultsProps) {
               </td>
               <td>{started(run)}</td>
               <td>{lasted(run)}</td>
-              <td>{run.atStep === null ? "–" : <code>{run.atStep}</code>}</td>
+              <td>{run.atStep === null ? "–" : (run.atStepTitle ?? <code>{run.atStep}</code>)}</td>
               <td>{who(lang, run.identity)}</td>
             </tr>
           ))}
