@@ -80,7 +80,7 @@ def test_template_reads_model_answers_under_data(template: Template, interp: Int
     assert {s for s in stubbed if s[1] not in MODEL_OUTPUT} == set()
 
 
-# Shipped before this check; their authors add the test set after installing.
+# Templates whose model steps may lack a test set: none, every shipped one has it.
 WITHOUT_TEST_SET: frozenset[str] = frozenset()
 
 
