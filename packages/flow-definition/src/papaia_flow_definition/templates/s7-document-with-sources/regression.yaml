@@ -33,7 +33,7 @@ cases:
           model: local-small
       write/check:
         output:
-          texts: {scope: "The maintenance runs two years. [1]", approach: ""}
+          texts: {scope: "The maintenance runs two years. [1]", approach: "[nothing proven]"}
           sources: &sources
             - {number: 1, title: Framework contract, pages: p. 3, label: "Framework contract, p. 3", source: contracts/frame.pdf}
           unsupported: []
@@ -51,7 +51,7 @@ cases:
       write/fill:
         output:
           artifact: &document {<<: *template, ref: art_2, sha256: "sha256:d", size: 9500}
-          missing: [approach]
+          missing: []
       write/draft: {output: {path: drafts/proposal-P-2026-17.docx, size: 9500, sha256: d}}
       write/release: {output: {decision: approve, decided_by: [anna], form: {}}}
       write/route[0]/presented:
@@ -94,10 +94,9 @@ cases:
               customer: Muster GmbH
               date: "2026-12-24"
               scope: "The maintenance runs two years. [1]"
-              approach: ""
+              approach: "[nothing proven]"
               sources: *sources
             language: en
-            missing: mark
         write/route[0]/same[0]/file:
           input: {from: drafts/proposal-P-2026-17.docx, to: released/proposal-P-2026-17.docx}
   - name: without a fitting document nothing is written
@@ -117,7 +116,7 @@ cases:
       <<: *written
       write/check:
         output:
-          texts: {scope: "It is free. [no source]", approach: ""}
+          texts: {scope: "It is free. [no source]", approach: "[nothing proven]"}
           sources: []
           unsupported: [{section: scope, paragraph: 1, text: It is free., not_found: [free of any charge], figures: []}]
           supported: 0

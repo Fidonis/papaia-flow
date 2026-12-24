@@ -70,7 +70,8 @@ document names only sources that were found (ADR 0217):
 `unsupported` decides about a paragraph without a quotation, with one that does
 not stand in the passages, or with a figure in digits the cited passages do not
 hold: `error` (default) stops the step, `mark` writes
-`[ohne Beleg]` behind it, `drop` leaves it out. The output `unsupported` lists
+`[ohne Beleg]` behind it and `[kein belegter Inhalt]` into a section without a
+paragraph, `drop` leaves it out. The output `unsupported` lists
 them.
 
 The check proves that the quoted words and the figures exist, not that the paragraph follows

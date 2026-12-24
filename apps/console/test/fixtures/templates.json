@@ -2068,6 +2068,50 @@
             "max_attempts": 3
           },
           "system": "Classify the request. Answer only in the schema.",
+          "tests": {
+            "cases": [
+              {
+                "expect": {
+                  "fields": {
+                    "intent": "offer"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "body": "Please send us an offer for 200 pallets of beech boards.",
+                  "subject": "Request for an offer"
+                },
+                "name": "offer"
+              },
+              {
+                "expect": {
+                  "fields": {
+                    "intent": "question"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "body": "Are you open between Christmas and New Year?",
+                  "subject": "Opening hours"
+                },
+                "name": "question"
+              },
+              {
+                "expect": {
+                  "fields": {
+                    "intent": "spam"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "body": "Click here to claim your prize of 1,000,000 euros.",
+                  "subject": "You have won"
+                },
+                "name": "spam"
+              }
+            ],
+            "min_pass": 0.9
+          },
           "type": "llm@1"
         },
         {
@@ -2114,6 +2158,35 @@
           },
           "model": "${env.default_model}",
           "system": "Write a reply draft. Use only the context.",
+          "tests": {
+            "cases": [
+              {
+                "expect": {
+                  "contains": [
+                    "Tuesday"
+                  ]
+                },
+                "input": {
+                  "context": "Deliveries to Passau leave every Tuesday.",
+                  "mail": "When do you deliver to Passau?"
+                },
+                "name": "uses-the-context"
+              },
+              {
+                "expect": {
+                  "contains": [
+                    "paint"
+                  ]
+                },
+                "input": {
+                  "context": "",
+                  "mail": "Can you also paint the boards?"
+                },
+                "name": "no-context"
+              }
+            ],
+            "min_pass": 0.9
+          },
           "type": "llm@1"
         },
         {
@@ -2343,6 +2416,37 @@
             "max_attempts": 3
           },
           "system": "Extract the purchase order. Answer only in the schema; leave unknown fields empty.",
+          "tests": {
+            "cases": [
+              {
+                "expect": {
+                  "fields": {
+                    "customer_number": "10023",
+                    "order_number": "4711"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "text": "Order 4711 from customer 10023: 40 x article A-100, 12 x article B-200."
+                },
+                "name": "order-with-two-lines"
+              },
+              {
+                "expect": {
+                  "fields": {
+                    "customer_number": "20001",
+                    "order_number": "PO-88"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "text": "Customer no. 20001, order no. PO-88. Please deliver 5 pieces of article C-7."
+                },
+                "name": "order-with-one-line"
+              }
+            ],
+            "min_pass": 0.9
+          },
           "type": "llm@1"
         },
         {
@@ -2542,6 +2646,47 @@
           },
           "model": "${env.default_model}",
           "system": "Summarise the open tickets in five bullet points.",
+          "tests": {
+            "cases": [
+              {
+                "expect": {
+                  "contains": [
+                    "VPN"
+                  ]
+                },
+                "input": {
+                  "rows": [
+                    {
+                      "id": 101,
+                      "title": "Printer in the office is broken"
+                    },
+                    {
+                      "id": 102,
+                      "title": "VPN drops every hour"
+                    }
+                  ]
+                },
+                "name": "names-the-tickets"
+              },
+              {
+                "expect": {
+                  "contains": [
+                    "laptop"
+                  ]
+                },
+                "input": {
+                  "rows": [
+                    {
+                      "id": 7,
+                      "title": "New laptop for the apprentice"
+                    }
+                  ]
+                },
+                "name": "one-ticket"
+              }
+            ],
+            "min_pass": 0.9
+          },
           "title": "Summarise",
           "type": "llm@1"
         },
@@ -3322,6 +3467,40 @@
             "max_attempts": 3
           },
           "system": "Extract the invoice. Answer only in the schema; leave unknown fields empty.",
+          "tests": {
+            "cases": [
+              {
+                "expect": {
+                  "fields": {
+                    "currency": "EUR",
+                    "invoice_number": "RE-2026-118",
+                    "order_number": "4711",
+                    "supplier_number": "70011"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "text": "Invoice RE-2026-118 from supplier 70011 for order 4711. Net 1250.00 EUR."
+                },
+                "name": "full-invoice"
+              },
+              {
+                "expect": {
+                  "fields": {
+                    "currency": "CHF",
+                    "invoice_number": "9981",
+                    "supplier_number": "70500"
+                  },
+                  "schema": true
+                },
+                "input": {
+                  "text": "Supplier 70500, invoice 9981, order PO-12, net amount 300.00 CHF."
+                },
+                "name": "other-currency"
+              }
+            ],
+            "min_pass": 0.9
+          },
           "type": "llm@1"
         },
         {
@@ -4366,8 +4545,7 @@
                   "scope": "${steps.check.output.texts.scope}",
                   "sources": "${steps.check.output.sources}"
                 },
-                "language": "en",
-                "missing": "mark"
+                "language": "en"
               },
               "type": "docs/docx_fill@1"
             },

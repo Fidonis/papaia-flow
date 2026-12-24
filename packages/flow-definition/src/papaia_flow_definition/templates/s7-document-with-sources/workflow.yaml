@@ -162,6 +162,7 @@ spec:
             passages: "${steps.search.output.structured.results}"
             order: [scope, approach]
             language: en
+            # A section the documents say nothing on stays visible as a gap, too.
             unsupported: mark
         # Nothing proven, nothing to release.
         - id: proven
@@ -190,8 +191,6 @@ spec:
               approach: "${steps.check.output.texts.approach}"
               sources: "${steps.check.output.sources}"
             language: en
-            # A section the documents say nothing on stays visible as a gap.
-            missing: mark
         - id: draft
           type: files/write_file@1
           connection: sales-share

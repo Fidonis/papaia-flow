@@ -33,6 +33,15 @@ spec:
       model: "${env.default_model}"
       system: "Summarise the open tickets in five bullet points."
       input: {rows: "${steps.tickets.output.rows}"}
+      tests:
+        min_pass: 0.9
+        cases:
+          - name: names-the-tickets
+            input: {rows: [{id: 101, title: Printer in the office is broken}, {id: 102, title: VPN drops every hour}]}
+            expect: {contains: [VPN]}
+          - name: one-ticket
+            input: {rows: [{id: 7, title: New laptop for the apprentice}]}
+            expect: {contains: [laptop]}
     - id: deliver
       type: notify@1
       when: "${size(steps.tickets.output.rows) > 0}"

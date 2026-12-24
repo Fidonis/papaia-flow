@@ -23,7 +23,8 @@ file mirrors the published releases.
 - Texts with checked sources: `docs/cited_text@1` looks up the quotations and
   figures of a text a language model wrote in the passages it has read, numbers the
   sources with title and pages, and stops at, marks or leaves out a paragraph
-  without a proven source (ADR 0217).
+  without a proven source (ADR 0217). With `mark`, a section nothing was
+  written for says so instead of leaving its heading alone.
 - Template `s7-document-with-sources`: a proposal a model drafts from the
   knowledge base with the rights of the person who asks, with checked sources
   and a release.
@@ -47,6 +48,9 @@ file mirrors the published releases.
   it is no longer open.
 - Versions: "Außer Betrieb nehmen" names why it was refused, in the words of
   flow-api (e.g. only stage G), instead of a general question.
+- Templates r1, r2, r3 and r8: every `llm@1` step has a test set, so a
+  workflow made from them is no longer refused at release with
+  FLOW-RELEASE-LLM-TESTSET-MISSING.
 - Editor: the rule on the card of a schedule names its time zone only when it
   is not the browser's, so "Jeden Montag um 08:00 Uhr" fits the card's line.
 - Editor: the name beside the first insert point wraps instead of running
