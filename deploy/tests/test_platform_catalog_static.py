@@ -22,11 +22,11 @@ CONTROL = COMPOSE["services"]["flow-control"]
 ENTRY_WORDS = re.compile(r"paperless|qdrant", re.IGNORECASE)
 # Tests and templates may name them (FLO-26-A5).
 ALLOWED = ("/tests/", "/templates/", "/demo/", "/reference/")
-# The one fixed service name of the core the bundle names (ADR 0198,
-# amendment): its TLS bridge of the search server, on the network of the link
-# bridge and in its NO_PROXY. A name of the core, not an entry the bundle picks
-# from the catalog; every other mention still counts.
-CORE_SERVICE = re.compile(r"(?<![\w-])qdrant-mcp-tls(?![\w-])")
+# The two fixed service names of the core the bundle names (ADR 0198,
+# amendments): its TLS bridges of the search server and of the ingester, on the
+# network of the link bridge and in its NO_PROXY. Names of the core, not
+# entries the bundle picks from the catalog; every other mention still counts.
+CORE_SERVICE = re.compile(r"(?<![\w-])qdrant-(?:mcp|ingest)-tls(?![\w-])")
 
 
 def _tracked(*roots: str) -> list[Path]:
@@ -149,7 +149,14 @@ def test_no_code_or_configuration_names_an_entry_of_the_catalog() -> None:
         ("qdrant-mcp-tls-extra", True),
         ("my-qdrant-mcp-tls", True),
         ("qdrant-mcp-tls, qdrant-mcp", True),
+        ("NO_PROXY: qdrant-mcp-tls,qdrant-ingest-tls", False),
+        ('frozenset({"qdrant-ingest-tls"})', False),
+        ("NO_PROXY: qdrant-ingest", True),
+        ("qdrant-ingest-tls-extra", True),
+        ("my-qdrant-ingest-tls", True),
+        ("qdrant-ingest-tls, qdrant-ingest", True),
+        ("qdrant-other-tls", True),
     ],
 )
-def test_only_the_service_name_of_the_core_is_spared(text: str, names: bool) -> None:
+def test_only_the_service_names_of_the_core_are_spared(text: str, names: bool) -> None:
     assert bool(ENTRY_WORDS.search(CORE_SERVICE.sub("", text))) is names

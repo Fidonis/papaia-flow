@@ -267,22 +267,23 @@ def test_without_no_proxy_the_call_inside_goes_to_the_proxy(
     assert heads == []
 
 
-def test_the_platform_client_skips_the_proxy_for_the_service_of_the_bundle(
+def test_the_platform_client_skips_the_proxy_for_the_services_of_the_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The value of the add-on (NO_PROXY: qdrant-mcp-tls) leaves every other
-    address with the proxy."""
+    """The value of the add-on (NO_PROXY with the core's two TLS bridges)
+    leaves every other address with the proxy."""
     monkeypatch.setenv("HTTPS_PROXY", DEAD_PROXY)
-    monkeypatch.setenv("NO_PROXY", "qdrant-mcp-tls")
+    monkeypatch.setenv("NO_PROXY", "qdrant-mcp-tls,qdrant-ingest-tls")
     platform = Ca(tmp_path, "platform-ca")
     context = provider_host.platform_context(
         {provider_host.LINK_PLATFORM_CA_ENV: str(platform.bundle)}
     )
     assert context is not None
     client = httpx.AsyncClient(verify=context)
-    direct = client._transport_for_url(httpx.URL("https://qdrant-mcp-tls:8443/mcp"))  # noqa: SLF001
+    for host in ("qdrant-mcp-tls", "qdrant-ingest-tls"):
+        direct = client._transport_for_url(httpx.URL(f"https://{host}:8443/mcp"))  # noqa: SLF001
+        assert direct is client._transport, host  # noqa: SLF001
     proxied = client._transport_for_url(httpx.URL("https://other-service:8443/mcp"))  # noqa: SLF001
-    assert direct is client._transport  # noqa: SLF001
     assert proxied is not client._transport  # noqa: SLF001
     asyncio.run(client.aclose())
 

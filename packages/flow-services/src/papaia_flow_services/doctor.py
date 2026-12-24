@@ -14,11 +14,12 @@ Runs on the Docker host against a Compose project. Errors:
   (ADR 0036); ``metrics`` is flow-prometheus, which only scrapes and
   listens on its own loopback (ADR 0098). ``flow-control`` holds the
   database connection and is never a member (ADR 0038). One exception, on
-  the network of Flow's own link bridge only: the core's TLS bridge of the
-  search server, the compose service ``qdrant-mcp-tls`` of another project,
-  which the bridge calls directly with the platform CA (ADR 0198, amendment);
-  a container that only carries that name, or that service on any other
-  provider network, still counts as another member;
+  the network of Flow's own link bridge only: the core's TLS bridges of the
+  search server and of the ingester, the compose services ``qdrant-mcp-tls``
+  and ``qdrant-ingest-tls`` of another project, which the bridge calls
+  directly with the platform CA (ADR 0198, amendments); a container that only
+  carries such a name, or such a service on any other provider network, still
+  counts as another member;
 * the provider container has an IPv4 or IPv6 default route.
 
 Providers of add-ons (OP-108, ADR 0101) run in compose projects of their
@@ -99,10 +100,10 @@ TRUST_LABEL = "de.fidonis.flow.trust"
 SERVICE_LABEL = "com.docker.compose.service"
 ROLE_LABEL = "de.fidonis.flow.role"
 PROJECT_LABEL = "com.docker.compose.project"
-# Flow's own link bridge and the one core service on its network (ADR 0198,
-# amendment): the core's fixed service name, not an entry of the catalog.
+# Flow's own link bridge and the core services on its network (ADR 0198,
+# amendments): the core's fixed service names, not entries of the catalog.
 LINK_PROVIDER = "link"
-LINK_CORE_PEER = "qdrant-mcp-tls"
+LINK_CORE_PEERS = frozenset({"qdrant-mcp-tls", "qdrant-ingest-tls"})
 PEER_ROLES = {"worker", "ingress", "poller", "metrics"}
 # The exceptions to "one network per provider" (ADR 0199, ADR 0200): a
 # shipped provider may have one second, labelled network whose only other
@@ -161,14 +162,14 @@ def _default_routes(run: Docker, container: str) -> list[str]:
 
 
 def _core_peers(run: Docker, project: str, net: dict[str, Any], names: set[str]) -> set[str]:
-    """Those of ``names`` (members of ``net``) that are the core service
-    :data:`LINK_CORE_PEER`: the compose service label says so and the
+    """Those of ``names`` (members of ``net``) that are a core service of
+    :data:`LINK_CORE_PEERS`: the compose service label says so and the
     container belongs to a compose project other than Flow's own."""
     ids = [cid for cid, m in (net.get("Containers") or {}).items() if m["Name"] in names]
     return {
         c["Name"].lstrip("/")
         for c in _inspect(run, "container", ids)
-        if c["Config"]["Labels"].get(SERVICE_LABEL) == LINK_CORE_PEER
+        if c["Config"]["Labels"].get(SERVICE_LABEL) in LINK_CORE_PEERS
         and c["Config"]["Labels"].get(PROJECT_LABEL) not in (None, "", project)
     }
 

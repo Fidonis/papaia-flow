@@ -303,6 +303,12 @@ file mirrors the published releases.
   dialled over IPv6, which the networks of the deliveries do not carry:
   HTTP APIs and mail servers with both kinds of address were unreachable.
   Every address of the host is still checked against the blocked ranges.
+- **The link bridge reaches the ingester's tool server** (ADR 0198,
+  Fidonis/papaia#868). The core serves it at
+  `https://qdrant-ingest-tls:8443/mcp` and attaches that bridge to the network
+  of the link bridge: `provider-link` calls it directly, as it does
+  `qdrant-mcp-tls`, and `flow-doctor` accepts it there instead of reporting a
+  foreign member.
 
 ### Security
 
