@@ -203,9 +203,20 @@ def test_titles_and_pages_fall_back() -> None:
 
 
 def test_an_empty_section_stays_empty() -> None:
-    result = cite({"scope": [], "approach": [{"text": "  "}]}, [])
-    assert result["texts"] == {"scope": "", "approach": ""}
-    assert result["paragraphs"] == 0
+    sections = {"scope": [], "approach": [{"text": "  "}]}
+    for unsupported in ("error", "drop"):
+        result = cite(sections, [], unsupported=unsupported)
+        assert result["texts"] == {"scope": "", "approach": ""}
+        assert result["paragraphs"] == 0
+
+
+def test_mark_makes_an_empty_section_visible() -> None:
+    sections = {"scope": [], "approach": [{"text": "  "}]}
+    result = cite(sections, [], unsupported="mark")
+    assert set(result["texts"].values()) == {"[kein belegter Inhalt]"}
+    assert result["supported"] == 0
+    english = cite(sections, [], unsupported="mark", language="en")
+    assert set(english["texts"].values()) == {"[nothing proven]"}
 
 
 @pytest.mark.parametrize(
