@@ -133,6 +133,7 @@ from papaia_flow_services.directory import (
     scim_app,
 )
 from papaia_flow_services.discovery import resolve_endpoints
+from papaia_flow_services.drafts import purge_draft_scratch
 from papaia_flow_services.failure_handler import FailureHandlers, default_handler
 from papaia_flow_services.failure_handler import bound as failure_bound
 from papaia_flow_services.health import (
@@ -313,6 +314,8 @@ class ControlLoops:
             )
             # Buckets of the rate limit nobody charged for a day (ADR 0117).
             moved["purged"] += await part("rate buckets", purge_buckets(self.actions.pool), 0)
+        # Scratch copies of drafts left for 30 days or of inactive persons (ADR 0215).
+        moved["purged"] += await part("draft scratch", purge_draft_scratch(self.actions.pool), 0)
         return moved
 
     async def tick(self) -> dict[str, int]:
