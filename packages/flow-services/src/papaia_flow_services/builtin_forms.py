@@ -589,6 +589,20 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 ),
                 "object",
             ),
+            # What the person decides on (#123 follow-up): each row a label and
+            # its value, values from the trigger or earlier steps inserted.
+            "details": _widget(
+                "pairs",
+                (
+                    "Angaben für die Entscheidung",
+                    "Details for the decision",
+                    "Je Zeile eine Bezeichnung und ihr Wert, etwa Name und Zeitraum aus dem"
+                    " Antrag. Die entscheidende Person sieht sie in ihrer Aufgabe.",
+                    "One label and its value per row, for example the name and dates from the"
+                    " request. The deciding person sees them in the task.",
+                ),
+                "object",
+            ),
             "outcomes": {
                 "type": "array",
                 "items": {"type": "string", "pattern": r"^[a-z][a-z0-9_-]{0,62}$"},

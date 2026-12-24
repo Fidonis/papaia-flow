@@ -234,6 +234,12 @@ describe("approval page", () => {
       ["Hinweise", "Resturlaub, Brückentag"],
       ["Details", '{"Abteilung":"Vertrieb"}'],
     ]);
+    // The details the author named come first, each under its own label.
+    expect(requestItems("de", { assignees: { roles: ["leitung"] }, Tage: 3, details: { Name: "Anna Albrecht", Zeitraum: "2.–4.1.2027" } })).toEqual([
+      ["Name", "Anna Albrecht"],
+      ["Zeitraum", "2.–4.1.2027"],
+      ["Tage", "3"],
+    ]);
     expect(requestItems("de", null)).toEqual([]);
     expect(requestItems("en", { reason: "validation", value: false })).toEqual([
       ["reason", "validation"],

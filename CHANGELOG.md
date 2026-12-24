@@ -76,6 +76,10 @@ file mirrors the published releases.
   from "Nicht gespeicherte Entwürfe" on the overview. The copy ends with the
   next valid save, after 30 days, or when the person is no longer active
   (`/workflows/{name}/draft/scratch`, `GET /me/draft-scratch`, migration 0053).
+- Approval step: `details` names what the person decides on, one label and
+  its value per row ("Angaben für die Entscheidung" in the editor), values
+  from the trigger or earlier steps inserted. The task shows each row under
+  its label, before the other values of the step.
 - "Mein Bereich" shows the delegation for your workflows (valid until, grant
   or renew) and the workflows that start by themselves under your account;
   `GET /api/v1/me/owner-workflows` lists them (ADR 0214).
