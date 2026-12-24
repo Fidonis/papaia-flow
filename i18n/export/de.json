@@ -10,6 +10,26 @@
     "kind": "text"
   },
   {
+    "key": "console.notFound.title",
+    "text": "Seite nicht gefunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.text",
+    "text": "Unter dieser Adresse gibt es in Flow keine Seite. Vielleicht wurde der Ablauf umbenannt, oder der Link ist unvollständig.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.home",
+    "text": "Zur Übersicht",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.library",
+    "text": "Zu den Abläufen",
+    "kind": "text"
+  },
+  {
     "key": "console.noAccess.text",
     "text": "Sie haben keinen Zugang zu Flow.",
     "kind": "text"
@@ -1690,6 +1710,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.approvalTitleHint",
+    "text": "Diesen Namen liest die entscheidende Person als Aufgabe. Nehmen Sie die Angaben auf, über die sie entscheidet, etwa „Urlaub für ${trigger.data.name} vom ${trigger.data.von}“.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.required",
     "text": "Pflichtfeld",
     "kind": "text"
@@ -1907,6 +1932,11 @@
   {
     "key": "console.trial.refused",
     "text": "Der Probelauf konnte nicht starten. Es wurde nichts ausgeführt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.missing",
+    "text": "Füllen Sie die Pflichtfelder aus: {fields}.",
     "kind": "text"
   },
   {
@@ -2742,6 +2772,11 @@
   {
     "key": "console.start.problem.title",
     "text": "Geben Sie einen Titel mit höchstens 120 Zeichen an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.titleEmpty",
+    "text": "Geben Sie einen Titel an.",
     "kind": "text"
   },
   {
@@ -5002,6 +5037,31 @@
   {
     "key": "console.risk.run_as",
     "text": "Läuft als: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.service",
+    "text": "Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.owner",
+    "text": "Konto der einreichenden Person, mit Vollmacht",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.approver",
+    "text": "Konto der freigebenden Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.missing",
+    "text": "nicht festgelegt",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.dataClass.missing",
+    "text": "nicht festgelegt",
     "kind": "text"
   },
   {

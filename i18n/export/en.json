@@ -10,6 +10,26 @@
     "kind": "text"
   },
   {
+    "key": "console.notFound.title",
+    "text": "Page not found",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.text",
+    "text": "Flow has no page at this address. The workflow may have been renamed, or the link is incomplete.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.home",
+    "text": "Go to the overview",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.library",
+    "text": "Go to the workflows",
+    "kind": "text"
+  },
+  {
     "key": "console.noAccess.text",
     "text": "You have no access to Flow.",
     "kind": "text"
@@ -1690,6 +1710,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.approvalTitleHint",
+    "text": "The deciding person reads this name as the task. Include what they decide on, for example “Leave for ${trigger.data.name} from ${trigger.data.from}”.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.required",
     "text": "Required",
     "kind": "text"
@@ -1907,6 +1932,11 @@
   {
     "key": "console.trial.refused",
     "text": "The test run could not start. Nothing was executed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.missing",
+    "text": "Fill in the required fields: {fields}.",
     "kind": "text"
   },
   {
@@ -2742,6 +2772,11 @@
   {
     "key": "console.start.problem.title",
     "text": "Give a title of at most 120 characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.titleEmpty",
+    "text": "Enter a title.",
     "kind": "text"
   },
   {
@@ -5002,6 +5037,31 @@
   {
     "key": "console.risk.run_as",
     "text": "Runs as: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.service",
+    "text": "service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.owner",
+    "text": "account of the submitter, with a delegation",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.approver",
+    "text": "account of the approver",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.missing",
+    "text": "not set",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.dataClass.missing",
+    "text": "not set",
     "kind": "text"
   },
   {
