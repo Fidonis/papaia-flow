@@ -5295,6 +5295,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.eventData",
+    "text": "Sample values as the trigger \"{trigger}\" brings them. Adjust them to your case.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.wouldSendShort",
     "text": "Would send",
     "kind": "text"

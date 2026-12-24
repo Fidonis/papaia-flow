@@ -23,6 +23,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Test run of a workflow started by a provider's trigger (a new file, an
+  incoming mail): the form offers the data the trigger hands on, prefilled
+  with the catalogue's example, instead of saying the trigger brings no
+  fields and starting without input.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an

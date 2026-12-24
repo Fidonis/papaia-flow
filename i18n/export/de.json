@@ -5295,6 +5295,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.eventData",
+    "text": "Beispielwerte, wie sie der Auslöser „{trigger}“ mitbringt. Passen Sie sie an Ihren Fall an.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.wouldSendShort",
     "text": "Würde senden",
     "kind": "text"
