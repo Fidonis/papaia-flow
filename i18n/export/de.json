@@ -480,6 +480,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.toError",
+    "text": "Zur Fehlerstelle",
+    "kind": "text"
+  },
+  {
     "key": "console.source.notObject",
     "text": "Eine Definition ist ein Objekt in geschweiften Klammern.",
     "kind": "text"
