@@ -372,6 +372,46 @@ describe("MePage", () => {
     expect(JSON.parse(String(put.init?.body))).toEqual({ channels: ["mail", "chat"], mute_info: false, locale: "de", quiet_hours: null, digest: "off" });
   });
 
+  it("shows the delegation and the workflows that start by themselves under the account", async () => {
+    const { fetcher } = server((url) => {
+      if (url === "/api/v1/me/settings") {
+        return { status: 200, body: SETTINGS };
+      }
+      if (url === "/api/v1/me/delegations") {
+        return { status: 200, body: { delegations: [{ id: "d-1", state: "revoked", max_expires_at: "2027-01-01T09:00:00+00:00" }, { id: "d-2", state: "active", max_expires_at: "2027-05-01T09:00:00+00:00" }] } };
+      }
+      if (url === "/api/v1/me/owner-workflows") {
+        return { status: 200, body: { workflows: [{ workflow: "weekly", title: "Wochenbericht" }, { workflow: "../bad", title: "x" }] } };
+      }
+      return undefined;
+    });
+    render(<MePage lang="de" csrf={CSRF} fetcher={fetcher} />);
+    const link = await screen.findByRole("link", { name: "Wochenbericht" });
+    expect(link.getAttribute("href")).toBe("/workflows/weekly/edit");
+    expect(screen.queryByRole("link", { name: "x" })).toBeNull();
+    expect(screen.getByText("Erteilt, gilt höchstens bis 1. Mai 2027.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vollmacht erneuern" }).getAttribute("href")).toBe("/delegation");
+  });
+
+  it("offers the grant when there is no delegation and no workflow uses it", async () => {
+    const { fetcher } = server((url) => {
+      if (url === "/api/v1/me/settings") {
+        return { status: 200, body: SETTINGS };
+      }
+      if (url === "/api/v1/me/delegations") {
+        return { status: 200, body: { delegations: [] } };
+      }
+      if (url === "/api/v1/me/owner-workflows") {
+        return { status: 200, body: { workflows: [] } };
+      }
+      return undefined;
+    });
+    render(<MePage lang="de" csrf={CSRF} fetcher={fetcher} />);
+    expect(await screen.findByText("Kein Ablauf startet von selbst unter Ihrem Konto.")).toBeTruthy();
+    expect(screen.getByText(/Sie haben keine Vollmacht erteilt/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vollmacht erteilen" }).getAttribute("href")).toBe("/delegation");
+  });
+
   it("names Mein Bereich of the platform when the platform decides the channels", async () => {
     const { fetcher } = server(() => ({ status: 200, body: { groups: { deputies: { count: 0 } } } }));
     render(<MePage lang="en" csrf={CSRF} fetcher={fetcher} />);

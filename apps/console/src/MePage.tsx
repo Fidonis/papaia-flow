@@ -1,7 +1,9 @@
 // "Mein Bereich" of the standalone edition (FL-28; FLO-12-A4, FLO-02-A6):
 // the account menu of the frame links /me when there is no platform. The page
 // shows the settings Flow declares for the personal area, the same that Me
-// shows in the stack: the notification channels and the deputies. The person
+// shows in the stack: the notification channels and the deputies. Beside them
+// the delegation of the person and the workflows that start by themselves
+// under the person's account (ADR 0214). The person
 // is the one of the session; flow-api never takes it from the request.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
@@ -26,6 +28,95 @@ export interface MySettings {
 }
 
 const MAX = 200;
+// The grant page of the delegation at the holder (ADR 0139).
+const GRANT_PAGE = "/delegation";
+const EDIT_NAME = /^[a-z][a-z0-9-]{0,62}$/;
+
+export interface OwnerWorkflow {
+  readonly workflow: string;
+  readonly title: string;
+}
+
+export interface MyDelegation {
+  /** The latest end of the active delegation, null when there is none. */
+  readonly until: Date | null;
+  readonly workflows: readonly OwnerWorkflow[];
+}
+
+/** The active delegation of `GET /me/delegations` and the rows of `GET /me/owner-workflows`. */
+export function readMyDelegation(delegations: Record<string, unknown>, owned: Record<string, unknown>): MyDelegation {
+  const rows = Array.isArray(delegations.delegations) ? delegations.delegations : [];
+  const active = rows.map(record).find((d) => d?.state === "active");
+  const end = str(active?.max_expires_at);
+  const until = end === null ? null : new Date(end);
+  const listed = Array.isArray(owned.workflows) ? owned.workflows : [];
+  return {
+    until: until === null || Number.isNaN(until.getTime()) ? null : until,
+    workflows: listed.flatMap((raw) => {
+      const w = record(raw);
+      const workflow = str(w?.workflow);
+      return workflow === null || !EDIT_NAME.test(workflow) ? [] : [{ workflow, title: str(w?.title) ?? workflow }];
+    }),
+  };
+}
+
+type DelegationState = { readonly kind: "ok"; readonly value: MyDelegation } | { readonly kind: "failed" } | null;
+
+async function loadDelegation(lang: Language, fetcher?: Fetch): Promise<DelegationState> {
+  const [delegations, owned] = await Promise.all([
+    getJson("/api/v1/me/delegations", fetcher, lang),
+    getJson("/api/v1/me/owner-workflows", fetcher, lang),
+  ]);
+  return delegations.status === 200 && owned.status === 200
+    ? { kind: "ok", value: readMyDelegation(delegations.body, owned.body) }
+    : { kind: "failed" };
+}
+
+function DelegationCard({ lang, fetcher }: { readonly lang: Language; readonly fetcher?: Fetch }) {
+  const [state, setState] = useState<DelegationState>(null);
+  useEffect(() => {
+    void loadDelegation(lang, fetcher).then(setState);
+  }, [lang, fetcher]);
+  const title = text(lang, "me.delegation");
+  if (state === null) {
+    return (
+      <Card title={title} id="me-delegation" level={2}>
+        <Loading lang={lang} />
+      </Card>
+    );
+  }
+  if (state.kind !== "ok") {
+    return (
+      <Card title={title} id="me-delegation" level={2}>
+        <p>{text(lang, "me.delegationFailed")}</p>
+      </Card>
+    );
+  }
+  const { until, workflows } = state.value;
+  const date = until?.toLocaleDateString(lang, { dateStyle: "long" });
+  return (
+    <Card title={title} id="me-delegation" level={2}>
+      <p>{date === undefined ? text(lang, "me.delegationNone") : text(lang, "me.delegationUntil", { date })}</p>
+      <h3>{text(lang, "me.ownerWorkflows")}</h3>
+      {workflows.length === 0 ? (
+        <p>{text(lang, "me.ownerNone")}</p>
+      ) : (
+        <ul>
+          {workflows.map((w) => (
+            <li key={w.workflow}>
+              <a href={`/workflows/${w.workflow}/edit`}>{w.title}</a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={classes.formActions}>
+        <a className={classes.btn} href={GRANT_PAGE} data-pk-variant={date === undefined ? "primary" : undefined}>
+          {text(lang, date === undefined ? "me.delegationGrant" : "me.delegationRenew")}
+        </a>
+      </div>
+    </Card>
+  );
+}
 const TAG = /^"[0-9a-f]{1,64}"$/;
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -171,6 +262,7 @@ export function MePage({ lang, csrf, fetcher }: { readonly lang: Language; reado
       <Card title={text(lang, "me.deputies")} id="me-deputies" level={2}>
         <Dl items={[[text(lang, "me.deputiesCount"), String(state.value.deputies)]]} />
       </Card>
+      <DelegationCard lang={lang} fetcher={fetcher} />
     </Grid>
   );
 }
