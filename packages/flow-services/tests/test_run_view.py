@@ -377,6 +377,20 @@ def test_succeeded_steps_have_no_problem_and_the_run_none_either() -> None:
     assert out["problem"] is None
 
 
+def test_a_run_that_failed_before_any_step_names_its_code_without_a_step() -> None:
+    refused = "FLOW-IDENTITY-SUBJECT-REFUSED"
+    out = _decorated(_person_run(state="failed", position=0, error_code=refused))
+    assert out["problem"] == {
+        "code": "FLOW-STEP-FAILED",
+        "attempts": 0,
+        "next": "ask_operator",
+        "step": "",
+        "reason": "FLOW-IDENTITY-SUBJECT-REFUSED",
+    }
+    plain = _decorated(_person_run(state="failed", position=0))
+    assert plain["problem"]["reason"] is None
+
+
 def test_actions_are_the_ones_the_server_allows() -> None:
     out = _decorated(_person_run(_step("a")), actions=("cancel",))
     assert out["actions"] == ["cancel"]

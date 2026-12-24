@@ -359,7 +359,8 @@ function Done({ lang, workflow }: { readonly lang: Language; readonly workflow: 
   return (
     <Alert tone="success">
       <Message>
-        {text(lang, "start.created", { name: workflow })} <a href="/workflows">{text(lang, "start.toLibrary")}</a>
+        {text(lang, "start.created", { name: workflow })} <a href={`/workflows/${encodeURIComponent(workflow)}/edit`}>{text(lang, "start.openDraft")}</a>{" "}
+        <a href="/workflows">{text(lang, "start.toLibrary")}</a>
       </Message>
     </Alert>
   );

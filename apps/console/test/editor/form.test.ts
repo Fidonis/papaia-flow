@@ -205,3 +205,17 @@ describe("the time a person's run may take (FLOW-IDENTITY-SECTION-TOO-LONG)", ()
     expect(`${message.what} ${message.todo}`).not.toMatch(/caller|run_as/);
   });
 });
+
+describe("order of the fields", () => {
+  it("follows x-order of the catalogue, whose stored keys keep no order", () => {
+    const schema = {
+      type: "object",
+      "x-order": ["directory", "pattern", "settle_s", "exclude"],
+      properties: { exclude: { type: "array", items: { type: "string" } }, pattern: { type: "string" }, settle_s: { type: "number" }, directory: { type: "string" } },
+    };
+    expect(fieldsOf(schema, "de").map((f) => f.name)).toEqual(["directory", "pattern", "settle_s", "exclude"]);
+    const { "x-order": _, ...plain } = schema;
+    expect(fieldsOf(plain, "de").map((f) => f.name)).toEqual(["exclude", "pattern", "settle_s", "directory"]);
+  });
+});
+

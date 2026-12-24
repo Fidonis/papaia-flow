@@ -59,6 +59,8 @@ def test_a_run_page_marks_the_run_list_and_not_the_overview(tmp_path: Path) -> N
         await r.sign_in(return_to="/")
         run_page = (await r.browser.get("/runs/7", headers={"accept-language": "de"})).text
         assert _nav_current(run_page) == ["/runs"]
+        # The heading names the run (FL-07).
+        assert re.search(r"<h1[^>]*>\s*Lauf 7\s*</h1>", run_page), run_page[:2000]
         run_list = (await r.browser.get("/runs", headers={"accept-language": "de"})).text
         assert _nav_current(run_list) == ["/runs"]
         task = (await r.browser.get("/tasks/approvals/1", headers={"accept-language": "de"})).text

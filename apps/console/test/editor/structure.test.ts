@@ -100,6 +100,15 @@ describe("insert and delete", () => {
     });
   });
 
+  it("gives a new schedule the rule its form shows at first, and keeps a rule of the template", () => {
+    const schedule = { type: "schedule/cron@1", kind: "trigger", name: "Zeitplan" } as const;
+    const step = stepFromBlock(emptyDraft(), schedule);
+    expect((step.config as { cron: string }).cron).toBe("0 8 * * 1-5");
+    expect(typeof (step.config as { timezone: string }).timezone).toBe("string");
+    const kept = stepFromBlock(emptyDraft(), { ...schedule, template: { config: { cron: "0 7 * * 1", timezone: "Europe/Berlin" } } });
+    expect(kept.config).toEqual({ cron: "0 7 * * 1", timezone: "Europe/Berlin" });
+  });
+
   it("refuses a type the definition schema refuses", () => {
     for (const type of ["Acme/x@1", "a/b/c@1", "acme/@1", "acme/x@0", "acme/x", "x.@1", "/x@1"]) {
       expect(() => insertStep(fiveSteps(), "/spec/steps", 0, { id: "a", type }), type).toThrow(EditError);

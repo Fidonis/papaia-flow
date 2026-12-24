@@ -320,6 +320,8 @@ describe("connection of a step (FLO-12-A1)", () => {
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const choice = within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("combobox", { name: "Verbindung" });
     expect(within(choice).getAllByRole("option").map((o) => o.textContent)).toEqual(["Keine Verbindung", "mail-out"]);
+    // The one connection of the provider is chosen at once.
+    expect((choice as HTMLSelectElement).value).toBe("mail-out");
     await user.click(within(screen.getByRole("form", { name: "Einstellungen für Bestätigung" })).getByRole("button", { name: "Abbrechen" }));
     await user.click(screen.getByRole("button", { name: "Aktionen für Pause" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));

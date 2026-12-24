@@ -1716,6 +1716,11 @@ function IdentityField(props: {
         ))}
       </select>
       <p id="flow-identity-hint">{text(lang, "editor.identityHint")}</p>
+      {current === "owner" && (
+        <p>
+          {text(lang, "editor.identityOwnerGrant")} <a href="/delegation">{text(lang, "editor.identityOwnerLink")}</a>
+        </p>
+      )}
     </div>
   );
 }

@@ -23,6 +23,22 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Review page: after the own decision the buttons give way to "Ihre
+  Entscheidung ist gespeichert" with a link to the tasks, and the compare
+  stays. The page names the submitter, the note on the change and the title
+  of the workflow. "Jetzt aktivieren" is offered only to whom flow-api lets
+  activate (`may_activate` of `GET /releases/{id}`); others read who may.
+- A new schedule carries the rule its form shows (workdays at 08:00), so no
+  finding "Wiederholung fehlt" stands beside it.
+- A step that may use one connection only has it chosen at once.
+- A run that failed before any step names that, with its code
+  (`problem.reason`); the run view's heading names the run ("Lauf 12").
+- The guided start links the new draft.
+- The identity "Ich, auch wenn er von selbst startet" points to the grant
+  page of the delegation.
+- The forms of shipped blocks keep the order of their settings
+  (`x-order`); the stored catalogue keeps no key order, so "Verzeichnis" of
+  the file trigger stood last.
 - Events of add-ons sent as the platform's event contract has it (papaia-kit
   `contract/events.md`: signature without the target, `source` the entry id,
   `type` `<entry>/<event>@<version>`) start flows: a link derived from the

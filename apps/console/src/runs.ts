@@ -20,6 +20,8 @@ export type ProblemCode =
 export type NextAction = "resume" | "ask_operator" | "ask_target_owner" | "ask_connection_owner";
 export interface Problem {
   readonly code: ProblemCode;
+  /** The code of the run when it failed before any step; null otherwise. */
+  readonly reason?: string | null;
   readonly attempts: number;
   readonly next: NextAction;
 }
@@ -170,7 +172,9 @@ function problem(value: unknown): Problem | null {
   const code = oneOf(value.code, CODES);
   const attempts = count(value.attempts);
   const next = oneOf(value.next, NEXT);
-  return code && attempts !== null && next ? { code, attempts, next } : null;
+  // The code of a run that failed before any step (display as reference only).
+  const reason = typeof value.reason === "string" && /^FLOW-[A-Z0-9-]{1,80}$/.test(value.reason) ? value.reason : null;
+  return code && attempts !== null && next ? { code, attempts, next, ...(reason === null ? {} : { reason }) } : null;
 }
 
 function step(value: unknown): RunStep | null {
@@ -335,7 +339,8 @@ export function parseRun(body: unknown): Run | null {
     notes: notesOf(body.notes),
     traceId: trace?.[1] ?? null,
     steps: steps as RunStep[],
-    problem: failedProblem && failedStep ? { ...failedProblem, step: failedStep } : null,
+    // A run that failed before any step names no step (`step: ""`).
+    problem: failedProblem && failed !== null && typeof failed.step === "string" ? { ...failedProblem, step: failedStep ?? "" } : null,
     actions: Array.isArray(body.actions) ? ACTIONS.filter((a) => (body.actions as unknown[]).includes(a)) : [],
     held: body.held === true,
     tree: body.tree === undefined || body.tree === null ? null : parseTree(body.tree),

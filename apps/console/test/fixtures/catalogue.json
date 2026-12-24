@@ -2833,7 +2833,16 @@
       "type": "string"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "text",
+     "delimiter",
+     "header",
+     "encoding",
+     "export"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -2973,7 +2982,13 @@
     "required": [
      "rows"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "rows",
+     "columns",
+     "delimiter",
+     "encoding"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3067,7 +3082,12 @@
       "type": "string"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "text"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3130,7 +3150,13 @@
       "type": "string"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "sheet",
+     "header"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3256,7 +3282,13 @@
       }
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "max_pages",
+     "allow_empty"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3373,7 +3405,14 @@
       }
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "directory",
+     "pattern",
+     "settle_s",
+     "subfolders",
+     "exclude"
+    ]
    },
    "connects": true,
    "data_class_hint": "internal",
@@ -3536,7 +3575,13 @@
     "required": [
      "path"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "text",
+     "content_base64",
+     "overwrite"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3651,7 +3696,12 @@
      "from",
      "to"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "from",
+     "to",
+     "overwrite"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3738,7 +3788,11 @@
     "required": [
      "path"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "as_text"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3817,7 +3871,13 @@
       "type": "object"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "query",
+     "headers",
+     "as_artifact"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3920,7 +3980,16 @@
     "required": [
      "method"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "query",
+     "headers",
+     "as_artifact",
+     "method",
+     "json",
+     "text"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -4048,7 +4117,16 @@
      "source",
      "data"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "id",
+     "type",
+     "source",
+     "time",
+     "subject",
+     "data",
+     "path"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -4188,7 +4266,15 @@
       }
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "folder",
+     "start",
+     "from",
+     "subject_contains",
+     "with_attachment",
+     "skip_automatic"
+    ]
    },
    "connects": true,
    "data_class_hint": "personal",
@@ -4582,7 +4668,19 @@
      "to",
      "subject"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "to",
+     "cc",
+     "bcc",
+     "reply_to",
+     "in_reply_to",
+     "subject",
+     "text",
+     "body",
+     "html",
+     "attachments"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -4674,7 +4772,11 @@
      "message",
      "folder"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "message",
+     "folder"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -4774,7 +4876,11 @@
      "message",
      "index"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "message",
+     "index"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -4941,7 +5047,15 @@
      "table",
      "address"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "table",
+     "address",
+     "count",
+     "type",
+     "word_order",
+     "filter"
+    ]
    },
    "connects": true,
    "data_class_hint": "internal",
@@ -5043,7 +5157,14 @@
      "table",
      "address"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "table",
+     "address",
+     "count",
+     "type",
+     "word_order"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -5131,7 +5252,14 @@
      "address",
      "values"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "table",
+     "address",
+     "values",
+     "type",
+     "word_order"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -5221,7 +5349,15 @@
     "required": [
      "topic"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "topic",
+     "qos",
+     "value_path",
+     "filter",
+     "event_id",
+     "event_id_field"
+    ]
    },
    "connects": true,
    "data_class_hint": "internal",
@@ -5297,7 +5433,13 @@
      "topic",
      "payload"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "topic",
+     "payload",
+     "qos",
+     "retain"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -5776,7 +5918,17 @@
     "required": [
      "cron"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "cron",
+     "timezone",
+     "catch_up",
+     "catch_up_limit",
+     "every_min",
+     "grace_s",
+     "business_days_only",
+     "calendar"
+    ]
    },
    "connects": false,
    "data_class_hint": "public",
@@ -5920,7 +6072,13 @@
      "operation",
      "namespace"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "operation",
+     "namespace",
+     "soap_action",
+     "params"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -5999,7 +6157,13 @@
      "operation",
      "namespace"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "operation",
+     "namespace",
+     "soap_action",
+     "params"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -6103,7 +6267,13 @@
     "required": [
      "statement"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "statement",
+     "params",
+     "max_rows",
+     "export"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -6241,7 +6411,11 @@
     "required": [
      "statement"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "statement",
+     "params"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -6576,7 +6750,30 @@
     "required": [
      "path"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "profile",
+     "public_keys",
+     "header",
+     "algorithm",
+     "encoding",
+     "prefix",
+     "id_header",
+     "timestamp_header",
+     "headers",
+     "query",
+     "issuer",
+     "audience",
+     "jwks_url",
+     "jwks",
+     "subjects",
+     "actors",
+     "leeway_s",
+     "client_names",
+     "client_fingerprints",
+     "max_body_bytes"
+    ]
    },
    "connects": false,
    "data_class_hint": "internal",

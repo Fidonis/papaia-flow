@@ -147,6 +147,14 @@ describe("RunPage", () => {
     );
   });
 
+  it("names a failure before any step with its code and without a step", async () => {
+    const problem = { code: "FLOW-STEP-FAILED", attempts: 0, next: "ask_operator", step: "", reason: "FLOW-IDENTITY-SUBJECT-REFUSED" } as const;
+    shown({ kind: "found", run: run({ state: "failed", problem, traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector('[data-pk-part="what"]')?.textContent).toBe("Der Lauf ist fehlgeschlagen, bevor ein Schritt lief. Kein Schritt wurde ausgeführt.");
+    expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-IDENTITY-SUBJECT-REFUSED 4bf92f3577b34da6a3ce929d0e0e4736");
+  });
+
   it("names a refusal of the target and never another identity", async () => {
     const problem = { code: "FLOW-TARGET-FORBIDDEN", attempts: 1, next: "ask_target_owner", step: "ablegen" } as const;
     shown({ kind: "found", run: run({ state: "failed", problem }) });

@@ -3076,6 +3076,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
         release["self_review"] = review_view.self_review(
             release, call.principal.person_id or "", review_needs(release, four_eyes=on)
         )
+        # Display only: the page offers "Aktivieren" to whom the guard of
+        # POST /releases/{id}/activate lets through, and names the workflow
+        # by its title.
+        release["may_activate"] = call.guard.allows(
+            Action.SET_TRIGGER, self._release_target(release)
+        )
+        meta = load(after).data.get("metadata") if after else None
+        title = meta.get("title") if isinstance(meta, dict) else None
+        release["title"] = title if isinstance(title, str) and title else release["workflow"]
         return 200, await self._release_names(release)
 
     async def _release_names(self, release: dict[str, Any]) -> dict[str, Any]:

@@ -6,6 +6,8 @@
 // holds a coordinate, and the edges follow from the order of the step lists.
 // Notes live in `spec.ui.notes`, which is outside the behaviour digest.
 
+import { defaultZone, isSchedule, toConfig } from "./schedule";
+
 export type Definition = Readonly<Record<string, unknown>>;
 type Mutable = Record<string, unknown>;
 
@@ -271,7 +273,16 @@ export function stepFromBlock(definition: Definition, block: BlockChoice): Mutab
   for (let n = 2; taken.has(id); n += 1) {
     id = `${base}-${n}`;
   }
-  return { ...structuredClone(block.template ?? {}), id, type: block.type };
+  const step: Mutable = { ...structuredClone(block.template ?? {}), id, type: block.type };
+  // A new schedule carries the rule its form shows at first (workdays at
+  // 08:00 in the person's zone), so no "missing" finding stands beside it.
+  if (isSchedule(block.type)) {
+    const config = typeof step.config === "object" && step.config !== null && !Array.isArray(step.config) ? (step.config as Record<string, unknown>) : {};
+    if (config.cron === undefined) {
+      step.config = { ...config, ...toConfig({ repeat: "weekdays", time: "08:00", timezone: defaultZone() }) };
+    }
+  }
+  return step;
 }
 
 export function insertStep(

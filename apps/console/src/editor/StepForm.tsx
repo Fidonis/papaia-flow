@@ -631,7 +631,8 @@ export function StepForm(props: StepFormProps): ReactElement {
   const [schedule, setSchedule] = useState<ScheduleAnswers | null>(() =>
     props.schedule ? (fromConfig(props.values) ?? (props.values.cron === undefined ? { repeat: "weekdays", time: "08:00", timezone: defaultZone() } : null)) : null,
   );
-  const [connection, setConnection] = useState(props.connection?.value ?? "");
+  // The one connection the person may use is chosen at once (a new step names none yet).
+  const [connection, setConnection] = useState(() => props.connection?.value || (props.connection?.options.length === 1 ? (props.connection.options[0] ?? "") : ""));
   const [startFields, setStartFields] = useState<{ readonly schema: Readonly<Record<string, unknown>> | undefined; readonly valid: boolean } | null>(null);
   // The apps of the block "Studio-App", asked once when the form has the field.
   const [apps, setApps] = useState<StudioApps | null>(null);

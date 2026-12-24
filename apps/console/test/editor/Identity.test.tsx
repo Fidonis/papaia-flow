@@ -52,6 +52,14 @@ describe("identity of the workflow", () => {
     expect(runAs()).toEqual({ mode: "caller" });
   });
 
+  it("points to the grant page when the workflow runs as its owner", async () => {
+    const user = userEvent.setup();
+    open(withRunAs({ mode: "owner" }), []);
+    await user.click(screen.getByText("Weitere Einstellungen"));
+    expect(screen.getByText(/Dieser Ablauf braucht Ihre Vollmacht für Abläufe\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vollmacht erteilen oder erneuern" }).getAttribute("href")).toBe("/delegation");
+  });
+
   it("shows an account the person may not use, but not as a choice", async () => {
     const user = userEvent.setup();
     open(withRunAs({ mode: "service", identity: "svc-flow-x" }), ["svc-flow-d1"]);
