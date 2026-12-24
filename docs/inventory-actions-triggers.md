@@ -21,6 +21,7 @@ Type names are spelled as the templates write them.
 | docs | action | `docs/csv_write@1` | yes | yes | – | test_docs | generic | a10, a3 | `encoding`: `utf-8-sig` for Excel, `cp1252`/`latin-1` as bytes |
 | docs | action | `docs/docx_fields@1` | yes | yes | yes | test_docx_template | generic | – | the values a Word template needs, as JSON Schema; a section with names inside is read as a list |
 | docs | action | `docs/docx_fill@1` | yes | yes | yes | test_docx_template | generic | s6 | text only: no pictures as values, no PDF output, contents lists are updated by Word |
+| docs | action | `docs/cited_text@1` | yes | yes | – | test_cited_text | generic | s7 | compares words only: whether a paragraph follows from its quotation is for a person to decide |
 | docs | action | `docs/xml_read@1`, `docs/xlsx_read@1` | yes | yes | – | test_docs | generic | – | – |
 | http | action | `http/get@1` | yes | yes | yes | test_http_provider | :995 | – | fixed G5: `as_artifact` keeps the answer as an artifact; answer headers not returned |
 | http | action | `http/request@1` | yes | yes | – | test_http_provider | :995 | – | no form-urlencoded/multipart; no "do not fail on 4xx"; timeout fixed 30 s |

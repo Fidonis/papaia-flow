@@ -2,7 +2,8 @@
 
 Pure transformations without a connection and without network access: CSV
 read and write, XML read, Excel (``.xlsx``) read, PDF text and Word documents
-from templates (:mod:`docx_template`, ADR 0216). Every action
+from templates (:mod:`docx_template`, ADR 0216), and the check of the sources
+a model names for its text (:mod:`cited_text`, ADR 0217). Every action
 is ``read`` and ``safe``: the same input gives the same output, nothing
 outside changes. Documents arrive base64-encoded in the input (``content``)
 or, for text formats, as ``text``. In place of ``content`` a reader takes
@@ -71,7 +72,7 @@ import uvicorn
 from starlette.applications import Starlette
 
 from papaia_flow_contract import limits
-from papaia_flow_providers import docx_template, safe_xml
+from papaia_flow_providers import cited_text, docx_template, safe_xml
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import PAGE_MAX_BYTES, Fetcher, PageWriter, Uploader, fetch_input
@@ -263,6 +264,28 @@ MANIFEST: dict[str, Any] = {
                 {
                     "artifact": _PAGES["items"],
                     "missing": {"type": "array", "items": {"type": "string"}},
+                },
+            ),
+            _action(
+                "cited_text",
+                "Check the proof of a text",
+                "Belege eines Textes prüfen",
+                {
+                    "required": ["sections", "passages"],
+                    "properties": {
+                        "sections": {"type": "object"},
+                        "passages": {"type": "array"},
+                        "order": {"type": "array", "items": {"type": "string"}},
+                        "language": {"enum": list(cited_text.LANGUAGES)},
+                        "unsupported": {"enum": list(cited_text.UNSUPPORTED)},
+                    },
+                },
+                {
+                    "texts": {"type": "object"},
+                    "sources": {"type": "array"},
+                    "unsupported": {"type": "array"},
+                    "supported": {"type": "integer"},
+                    "paragraphs": {"type": "integer"},
                 },
             ),
         ],
@@ -623,6 +646,18 @@ async def docx_fill(data: Any, call: dict[str, Any], artifacts: Uploader | None)
     return {"artifact": artifact, "missing": names}
 
 
+async def check_sources(data: Any) -> dict[str, Any]:
+    data = _object(data)
+    return await asyncio.to_thread(
+        cited_text.cite,
+        data.get("sections"),
+        data.get("passages"),
+        order=data.get("order"),
+        language=data.get("language", cited_text.LANGUAGES[0]),
+        unsupported=data.get("unsupported", cited_text.UNSUPPORTED[0]),
+    )
+
+
 async def csv_export(
     data: Any,
     call: dict[str, Any],
@@ -699,6 +734,9 @@ def create_app(
     async def run_docx_fill(data: Any, call: dict[str, Any]) -> Any:
         return await docx_fill(await _inline(data, artifacts), call, artifacts)
 
+    async def run_cited_text(data: Any, _call: dict[str, Any]) -> Any:
+        return await check_sources(data)
+
     return provider_app(
         MANIFEST,
         actions={
@@ -709,6 +747,7 @@ def create_app(
             "pdf_text": run_pdf_text,
             "docx_fields": run_docx_fields,
             "docx_fill": run_docx_fill,
+            "cited_text": run_cited_text,
         },
     )
 

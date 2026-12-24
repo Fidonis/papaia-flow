@@ -3684,6 +3684,213 @@
    "type": "docs/docx_fill@1"
   },
   {
+   "connects": false,
+   "data_class_max": null,
+   "description": {
+    "de": "Prüft, ob die Zitate und Zahlen eines vom Modell geschriebenen Textes in den Fundstellen stehen, und nummeriert die Belege.",
+    "en": "Checks that the quotations and figures of a text a model wrote stand in the passages, and numbers the references."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "passages": [
+      {
+       "page_end": 3,
+       "page_start": 3,
+       "payload": {
+        "source": "vertraege/rahmenvertrag.pdf",
+        "text": "Es gilt eine Mindestlaufzeit von 24 Monaten.",
+        "title": "Rahmenvertrag"
+       }
+      }
+     ],
+     "sections": {
+      "leistung": [
+       {
+        "quotes": [
+         "Mindestlaufzeit von 24 Monaten"
+        ],
+        "text": "Der Vertrag läuft zwei Jahre."
+       }
+      ]
+     }
+    },
+    "output": {
+     "paragraphs": 1,
+     "sources": [
+      {
+       "label": "Rahmenvertrag, S. 3",
+       "number": 1,
+       "pages": "S. 3",
+       "source": "vertraege/rahmenvertrag.pdf",
+       "title": "Rahmenvertrag"
+      }
+     ],
+     "supported": 1,
+     "texts": {
+      "leistung": "Der Vertrag läuft zwei Jahre. [1]"
+     },
+     "unsupported": []
+    },
+    "title": {
+     "de": "Die Leistungsbeschreibung nennt die Laufzeit mit Verweis auf den Rahmenvertrag.",
+     "en": "The scope of work states the term with a reference to the framework contract."
+    }
+   },
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "language": {
+      "enum": [
+       "de",
+       "en"
+      ],
+      "x-description": {
+       "de": "Wie Seiten und fehlende Belege geschrieben werden; leer = deutsch.",
+       "en": "How pages and missing sources are written; empty = German."
+      },
+      "x-title": {
+       "de": "Sprache",
+       "en": "Language"
+      }
+     },
+     "order": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Die Abschnitte, wie sie im Dokument stehen; danach wird nummeriert. Je Zeile ein Eintrag.",
+       "en": "The sections as they stand in the document; numbers follow it. One entry per line."
+      },
+      "x-title": {
+       "de": "Reihenfolge",
+       "en": "Order"
+      }
+     },
+     "passages": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Treffer der Suche, die das Modell gelesen hat.",
+       "en": "The search hits the model has read."
+      },
+      "x-title": {
+       "de": "Fundstellen",
+       "en": "Passages"
+      }
+     },
+     "sections": {
+      "type": "object",
+      "x-description": {
+       "de": "Antwort des Modells: je Abschnitt eine Liste von Absätzen mit text und quotes.",
+       "en": "Answer of the model: per section a list of paragraphs with text and quotes."
+      },
+      "x-title": {
+       "de": "Abschnitte",
+       "en": "Sections"
+      }
+     },
+     "unsupported": {
+      "enum": [
+       "error",
+       "mark",
+       "drop"
+      ],
+      "x-description": {
+       "de": "Abbrechen (error), im Text markieren (mark) oder weglassen (drop).",
+       "en": "Stop (error), mark it in the text (mark) or leave it out (drop)."
+      },
+      "x-title": {
+       "de": "Absatz ohne Beleg",
+       "en": "Paragraph without proof"
+      }
+     }
+    },
+    "required": [
+     "sections",
+     "passages"
+    ],
+    "type": "object",
+    "x-order": [
+     "sections",
+     "passages",
+     "order",
+     "language",
+     "unsupported"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "paragraphs": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Absätze geprüft wurden.",
+       "en": "How many paragraphs were checked."
+      },
+      "x-title": {
+       "de": "Absätze",
+       "en": "Paragraphs"
+      }
+     },
+     "sources": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Fundorte mit Nummer, Titel und Seiten.",
+       "en": "The references with number, title and pages."
+      },
+      "x-title": {
+       "de": "Fundorte",
+       "en": "References"
+      }
+     },
+     "supported": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Absätze einen gefundenen Beleg haben.",
+       "en": "How many paragraphs have a quotation that was found."
+      },
+      "x-title": {
+       "de": "Belegte Absätze",
+       "en": "Paragraphs with proof"
+      }
+     },
+     "texts": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Abschnitt der Text mit Nummern wie [1].",
+       "en": "Per section the text with numbers such as [1]."
+      },
+      "x-title": {
+       "de": "Texte",
+       "en": "Texts"
+      }
+     },
+     "unsupported": {
+      "type": "array",
+      "x-description": {
+       "de": "Absätze, deren Zitat oder Zahl nicht in den Fundstellen steht.",
+       "en": "Paragraphs whose quotation or figure does not stand in the passages."
+      },
+      "x-title": {
+       "de": "Ohne Beleg",
+       "en": "Without proof"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Belege eines Textes prüfen",
+    "en": "Check the proof of a text"
+   },
+   "type": "docs/cited_text@1"
+  },
+  {
    "config_schema": {
     "properties": {
      "directory": {
