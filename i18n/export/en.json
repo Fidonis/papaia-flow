@@ -7690,6 +7690,36 @@
     "kind": "title"
   },
   {
+    "key": "flow.term_ablauf",
+    "text": "The description of a recurring process, such as a leave request: what happens in which order and who decides.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.term_schritt",
+    "text": "One piece of work in the workflow, such as “Inform HR”. A run goes through the steps in order.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.term_ausloeser",
+    "text": "What starts a run: a filled-in form, a time of day, a message from another system or a click.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.term_lauf",
+    "text": "One single case of the workflow, such as Anna's leave request for the week from 3 August. Every run has a number.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.term_freigabe",
+    "text": "A step where a person decides, for instance approves or rejects. The run waits until then.",
+    "kind": "text"
+  },
+  {
+    "key": "flow.term_aufgabe",
+    "text": "Something you need to do so a run can go on, such as an approval or a form. They are listed under “My tasks”.",
+    "kind": "text"
+  },
+  {
     "key": "flow.help_contact_title",
     "text": "Contact point",
     "kind": "title"

@@ -43,6 +43,8 @@ file mirrors the published releases.
 - Editor: an active workflow without a draft beside it says "Diese Version
   ist aktiv" instead of "Aktiv bleibt die freigegebene Version, bis dieser
   Entwurf geprüft ist", which named a draft that was not there.
+- Help page: Flow's own words (Ablauf, Schritt, Auslöser, Lauf, Freigabe,
+  Aufgabe) are explained as on the overview, so Flow has one glossary.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an
