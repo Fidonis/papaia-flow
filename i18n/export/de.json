@@ -1815,6 +1815,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.problemsHide",
+    "text": "Ausblenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemsShow",
+    "text": "Anzeigen",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.toField",
     "text": "Zum Feld",
     "kind": "text"
