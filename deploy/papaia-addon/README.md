@@ -33,7 +33,7 @@ PostgreSQL.
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
 | `flow-siem-out` (internal, isolated gateway, `<base>.50.0/24`) | flow-control, flow-egress (`<base>.50.10`) | the SIEM export, through the channel `siem` of flow-egress only (ADR 0098) |
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
-| `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`), Flow's only member; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio | other add-ons start runs as the person (ADR 0127, ADR 0173) |
+| `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`) and the receiver of add-on events flow-link-in, Flow's only members; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio or a sender of events | other add-ons start runs as the person (ADR 0127, ADR 0173); add-ons post signed events (ADR 0204) |
 | `flow-relay` (internal) | flow-api, flow-module-relay | the relay reaches flow-api only |
 
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16

@@ -200,7 +200,9 @@ def test_the_listener_for_events_of_addons_has_one_way_in(stack: str) -> None:
     assert compose["networks"]["flow-link-in"]["internal"] is True
     assert _members(stack, "flow-link-in") == {"flow-ingress", "flow-link-in"}
     relay = services["flow-link-in"]
-    assert relay["profiles"] == ["flow-links"]
+    # In the add-on the core names the relay as the receiver of add-on events,
+    # so it runs whenever Flow runs (ADR 0204); the development stack opts in.
+    assert relay.get("profiles") == (None if stack == "addon" else ["flow-links"])
     assert relay["command"] == ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
     assert relay["user"] == "10001:10001"
     assert "ports" not in relay

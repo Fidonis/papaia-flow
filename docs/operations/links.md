@@ -185,15 +185,18 @@ suspends the link (seven days later it is retired).
 ## Events
 
 flow-ingress listens for signed events on `FLOW_LINK_PORT` (8446). The
-relay `flow-link-in` (profile `flow-links`) is the only way to it: it joins
-the shared network of the platform and the network `flow-link-in`, relays
-bytes and holds no key. Applications post to
+relay `flow-link-in` is the only way to it: it joins the shared network of
+the platform and the network `flow-link-in`, relays bytes and holds no key.
+In the add-on it runs whenever Flow runs; the development stack starts it
+with the profile `flow-links`. Applications post to
 `http://flow-link-in:8446/links/<add-on>/events/<event>`; flow-ingress
 checks signature, age and repetition and asks flow-control for the signing
 secret of the link. The signature covers the message id, the timestamp,
 `<add-on>/<event>` and the body (docs/providers/links.md, "Receive
 events"); an add-on or event nobody knows answers `401` like a wrong
 signature.
+
+In the development stack:
 
 ```sh
 docker compose --profile flow-links up -d flow-link-in

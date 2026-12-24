@@ -744,8 +744,8 @@ exposes:
 # events.send for an entry with events gets the receiver's address,
 # http://flow-link-in:8446/links/<entry slug>/events, and one signing secret;
 # the core writes every secret of Flow into FLOW_EVENT_SECRETS, which
-# flow-control reads. The receiver is the relay flow-link-in (profile
-# flow-links), which joins the network flow-modules senders dock onto. Under
+# flow-control reads. The receiver is the relay flow-link-in, which runs
+# whenever Flow runs and joins the network flow-modules senders dock onto. Under
 # kritis the core writes https://flow-link-in:8446/... with the certificate
 # requested for flow-link-in under pki; flow-ingress serves it.
 events:

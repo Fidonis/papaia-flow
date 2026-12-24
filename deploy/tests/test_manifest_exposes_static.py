@@ -236,6 +236,9 @@ def test_flow_receives_the_events_of_add_ons_at_its_relay() -> None:
     assert receive["secrets_env"] == "FLOW_EVENT_SECRETS"
     relay = COMPOSE["services"]["flow-link-in"]
     assert "flow-modules" in relay["networks"]
+    # The core hands this address to senders, and nothing in an installation
+    # enables a compose profile: the receiver it names always runs.
+    assert "profiles" not in COMPOSE["services"][receive["address"]["service"]]
     # Never an environment value (FLO-53-A1): flow-pki-init writes the file.
     control = COMPOSE["services"]["flow-control"]["environment"]
     assert control["FLOW_EVENT_SECRETS_FILE"] == "/run/flow/event-secrets"

@@ -203,6 +203,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- **The receiver of add-on events runs in an installation** (ADR 0204,
+  Fidonis/papaia#621). The relay `flow-link-in` sat in the compose profile
+  `flow-links`, which neither the bundle nor an installation enables: an
+  add-on got the address of the receiver from the core and found nobody there.
+  The relay now runs whenever Flow runs; the development stack keeps the
+  profile.
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.

@@ -105,7 +105,8 @@ def test_a_default_install_runs_the_relay_on_the_named_internal_network(
     assert network["name"] == name
     assert network["internal"] is True
     assert not network.get("external")
-    assert _members(compose, MODULES) == {RELAY}
+    # Flow's members: the relay and the receiver of add-on events (ADR 0204).
+    assert _members(compose, MODULES) == {RELAY, "flow-link-in"}
 
 
 def test_the_relay_reaches_flow_api_only_and_holds_no_key() -> None:

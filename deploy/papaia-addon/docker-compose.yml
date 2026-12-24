@@ -957,13 +957,13 @@ services:
     labels:
       de.fidonis.module: papaia-flow
 
-  # Way in for signed events of add-ons (ADR 0115, profile flow-links): the
-  # only member of the shared network that reaches the listener of
-  # flow-ingress for them. It relays bytes; flow-ingress checks signature,
-  # age and repetition of every event.
+  # Way in for signed events of add-ons (ADR 0115, ADR 0204): the only member
+  # of the shared network that reaches the listener of flow-ingress for them.
+  # It relays bytes; flow-ingress checks signature, age and repetition of
+  # every event. It runs whenever Flow runs: the core names it to senders as
+  # the receiver, and an installation enables no compose profile.
   flow-link-in:
     <<: *hardened
-    profiles: [flow-links]
     image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
     command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
     user: "10001:10001"
@@ -1582,8 +1582,7 @@ networks:
   # The network other modules join to reach the relay (ADR 0127, ADR 0173);
   # named and internal, so the core offers it to a module that joins with
   # networks.join_addons[].network. Exists whenever Flow runs; its members
-  # are the relay and, with the profile flow-links, the receiver of add-on
-  # events flow-link-in (ADR 0204).
+  # are the relay and the receiver of add-on events flow-link-in (ADR 0204).
   flow-modules:
     name: ${PAPAIA_PROJECT:-papaia}-papaia-flow-modules
     internal: true

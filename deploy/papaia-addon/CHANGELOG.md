@@ -58,6 +58,9 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
+- **The receiver of add-on events runs in an installation** (ADR 0204,
+  Fidonis/papaia#621): the relay `flow-link-in` no longer sits in the compose
+  profile `flow-links`, which nothing enables; it runs whenever Flow runs.
 - **Flow starts after a restore without an erasure journal at a backup
   target** (the core's profile `lifecycle` is off, the default): with core
   1.14.0 or later `erasure-replay` applies the deletions since the restore

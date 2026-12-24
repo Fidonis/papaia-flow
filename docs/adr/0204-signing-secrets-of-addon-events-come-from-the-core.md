@@ -79,3 +79,15 @@ offers its modules only while Flow is installed.
   `standard`, where the core writes `http`), so TLS ends at the receiver
   that checks the signature.
 - Requires core 1.13.0 (`requires.addon_api: [23]`).
+
+## Addendum (2026-12-24): the receiver runs whenever Flow runs
+
+The relay `flow-link-in` sat in the compose profile `flow-links`. Neither the
+bundle nor an installation by the core enables a compose profile of an add-on
+on its own, so the receiver whose address the core hands to senders did not
+run, and decision 1 and 3 had no effect in an installation. The relay of the
+add-on has no profile any more: it runs whenever Flow runs, and it is a member
+of `flow-modules` beside the module relay. The relay holds no key and needs no
+file; without a sender flow-ingress refuses every event as before. The
+development stack keeps the profile. This replaces the last sentence of
+decision 3.
