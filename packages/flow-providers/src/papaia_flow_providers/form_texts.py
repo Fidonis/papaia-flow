@@ -1017,6 +1017,11 @@ def with_texts(manifest: dict[str, Any]) -> dict[str, Any]:
         if (block, setting) in RARE.get(provider, frozenset()):
             prop["x-level"] = "more"
     _with_output_texts(spec, OUTPUT_TEXTS.get(provider, {}))
+    # The order of the settings as written here: the catalogue is stored as
+    # jsonb, which keeps no key order, and the form shows "x-order" first.
+    for schema in blocks.values():
+        if isinstance(schema.get("properties"), dict) and schema["properties"]:
+            schema["x-order"] = list(schema["properties"])
     return out
 
 

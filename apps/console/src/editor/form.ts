@@ -254,10 +254,23 @@ function itemsOf(prop: Schema): NonNullable<Field["items"]> {
   return items.type === "number" || items.type === "integer" ? "number" : items.type === "string" ? "string" : "any";
 }
 
+/** The properties in the order of "x-order" (the catalogue is stored without key order); the rest after them. */
+function ordered<T>(props: readonly (readonly [string, T])[], schema: Schema | undefined): (readonly [string, T])[] {
+  const order = schema !== undefined && Array.isArray(schema["x-order"]) ? (schema["x-order"] as unknown[]).filter((n): n is string => typeof n === "string") : [];
+  if (order.length === 0) {
+    return [...props];
+  }
+  const rank = (name: string): number => {
+    const at = order.indexOf(name);
+    return at === -1 ? order.length : at;
+  };
+  return [...props].sort((a, b) => rank(a[0]) - rank(b[0]));
+}
+
 /** One field per property of the schema, in its order. */
 export function fieldsOf(schema: Schema | undefined, lang: Language): Field[] {
   const required = requiredOf(schema);
-  const props = properties(schema);
+  const props = ordered(properties(schema), schema);
   const kinds = new Map(props.map(([name, prop]) => [name, kindOf(prop, required.has(name))]));
   // In a group the file is the usual way; content given directly is the other one.
   const groups = groupsOf(schema).map((members, i) => {
