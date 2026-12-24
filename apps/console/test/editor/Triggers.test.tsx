@@ -230,7 +230,7 @@ describe("trigger on the canvas (ADR 0211)", () => {
     // "Ich, unter meinem Konto" goes on as the owner (ADR 0214): no account is asked for.
     expect(dialog.textContent).not.toContain("Dienstkonto");
     await user.click(within(dialog).getByRole("button", { name: "Ersetzen" }));
-    expect(triggersIn(last())).toEqual([{ id: "schedule-cron", type: "schedule/cron@1" }]);
+    expect(triggersIn(last())).toEqual([{ id: "schedule-cron", type: "schedule/cron@1", config: expect.objectContaining({ cron: "0 8 * * 1-5" }) }]);
     // The person's own account follows the schedule (ADR 0214): no finding asks for an account.
     expect(((last().spec as Record<string, unknown>).run_as as Record<string, unknown>).mode).toBe("owner");
     expect(screen.queryAllByRole("listitem").some((li) => li.textContent?.startsWith("Zeitgesteuerte Abläufe") === true)).toBe(false);
