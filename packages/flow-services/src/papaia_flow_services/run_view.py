@@ -321,6 +321,17 @@ def decorate(
             row["problem"] = problem(step, allowed) or _held(view, step, allowed)
         if row["problem"] is not None and (failed is None or step.id == view.failed_step):
             failed = row["problem"] | {"step": step.id}
+    if failed is None and view.state == "failed":
+        # A run that failed before any step failed (an identity refused at
+        # the start, a definition that could not be planned): the page names
+        # it all the same, with the code of the run and without a step.
+        failed = {
+            "code": STEP_FAILED,
+            "attempts": 0,
+            "next": "ask_operator",
+            "step": "",
+            "reason": _token(view.error_code),
+        }
     out["identity"] = who
     out["origin"] = _origin(view)
     out["problem"] = failed

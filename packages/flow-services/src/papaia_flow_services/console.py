@@ -1141,7 +1141,11 @@ class Console:
             # The kit's reference content, unchanged: the design check compares it.
             title, content = words["specimen_title"], console_shell.specimen_content(lang)
         else:
-            title = words[console_shell.title_key(path)]
+            key = console_shell.title_key(path)
+            title = words[key]
+            if key == "run_title":
+                # The run view names its run (FL-07): "Lauf 12".
+                title = f"{title} {path.rsplit('/', 1)[-1]}"
             content = console_shell.console_content(entry, lang) if entry else Markup("")
         sidebar = request.cookies.get(console_shell.SIDEBAR_COOKIE, "")
         shell = console_shell.shell_input(

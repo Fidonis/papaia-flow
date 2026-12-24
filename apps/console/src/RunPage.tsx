@@ -108,7 +108,7 @@ export function supportText(lang: Language, run: Run, parts: ErrorParts, named: 
   return [
     text(lang, "support.workflow", { name: run.workflowTitle ?? run.workflow }),
     text(lang, "support.run", { id: String(run.runId) }),
-    ...(run.problem === null ? [] : [text(lang, "support.step", { step: named(run.problem.step) })]),
+    ...(run.problem === null || run.problem.step === "" ? [] : [text(lang, "support.step", { step: named(run.problem.step) })]),
     text(lang, "support.what", { what: [parts.what, parts.consequence].filter(Boolean).join(" ") }),
     text(lang, "support.todo", { todo: parts.todo }),
     text(lang, "support.reference", { reference: parts.reference }),
@@ -132,6 +132,14 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
   const found = run.problem;
   if (found === null) {
     return null;
+  }
+  if (found.step === "") {
+    return {
+      what: text(lang, "problem.beforeSteps"),
+      consequence: text(lang, "consequence.noStepRan"),
+      todo: text(lang, "next.askOperator"),
+      reference: `${found.reason ?? found.code} ${run.traceId ?? String(run.runId)}`,
+    };
   }
   const what =
     found.code === "FLOW-TARGET-UNREACHABLE"
