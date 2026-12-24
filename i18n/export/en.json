@@ -5296,7 +5296,7 @@
   },
   {
     "key": "console.trial.eventData",
-    "text": "Sample values as the trigger \"{trigger}\" brings them. Adjust them to your case.",
+    "text": "Sample values as the trigger \"{name}\" brings them. Adjust them to your case.",
     "kind": "text"
   },
   {

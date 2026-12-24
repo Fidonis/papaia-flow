@@ -248,7 +248,7 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
             <p>{text(lang, "trial.noFields")}</p>
           ) : (
             <div className="flow-test-fields">
-              {event.title !== "" && <p className="flow-test-lead">{text(lang, "trial.eventData", { trigger: event.title })}</p>}
+              {event.title !== "" && <p className="flow-test-lead">{text(lang, "trial.eventData", { name: event.title })}</p>}
               {fields.map((name) => {
                 const value = values[name];
                 const field = `${id}-f-${name}`;

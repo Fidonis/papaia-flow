@@ -5296,7 +5296,7 @@
   },
   {
     "key": "console.trial.eventData",
-    "text": "Beispielwerte, wie sie der Auslöser „{trigger}“ mitbringt. Passen Sie sie an Ihren Fall an.",
+    "text": "Beispielwerte, wie sie der Auslöser „{name}“ mitbringt. Passen Sie sie an Ihren Fall an.",
     "kind": "text"
   },
   {

@@ -1058,7 +1058,7 @@
   "trial.asText": "Edit as text",
   "trial.asFields": "Edit as fields",
   "trial.noFields": "The trigger brings no fields. The test run starts without input.",
-  "trial.eventData": "Sample values as the trigger \"{trigger}\" brings them. Adjust them to your case.",
+  "trial.eventData": "Sample values as the trigger \"{name}\" brings them. Adjust them to your case.",
   "trial.wouldSendShort": "Would send",
   "editor.calls": "Runs “{title}”",
   "editor.openSubflow": "Open “{title}”",
