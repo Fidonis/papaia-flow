@@ -72,7 +72,7 @@ async function loadGrant(lang: Language, fetcher?: Fetch): Promise<GrantState> {
     : { kind: "failed" };
 }
 
-function GrantCard({ lang, fetcher }: { readonly lang: Language; readonly fetcher?: Fetch }) {
+function GrantCard({ lang, fetcher }: { readonly lang: Language; readonly fetcher?: Fetch | undefined }) {
   const [state, setState] = useState<GrantState>(null);
   useEffect(() => {
     void loadGrant(lang, fetcher).then(setState);
