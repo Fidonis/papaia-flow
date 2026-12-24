@@ -326,6 +326,19 @@ describe("settings rarely set and the models of the installation", () => {
     }
     // Sending a mail needs a connection of the mail provider; the folder has none.
     expect(within(box).getByText(/^Keine passende Verbindung in diesem Ordner/)).toBeTruthy();
+    // Only who manages connections is sent there.
+    expect(within(box).queryByRole("link", { name: "Verbindungen einrichten" })).toBeNull();
+  });
+
+  it("sends who manages connections from a step without one to them", async () => {
+    const user = userEvent.setup();
+    const initial = workflow([{ id: "mail", type: "mail/send@1", title: "Bestätigung", input: { to: ["a@example.test"], subject: "Hallo", text: "Danke." } }]);
+    render(<Editor lang="de" initial={initial} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} manageConnections />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    const box = form("Bestätigung");
+    expect(within(box).getByText(/^Keine passende Verbindung in diesem Ordner\. Legen Sie eine/)).toBeTruthy();
+    expect(within(box).getByRole("link", { name: "Verbindungen einrichten" }).getAttribute("href")).toBe("/admin/connections");
   });
 
   it("names what reading a PDF passes on in words, and asks for no connection", async () => {

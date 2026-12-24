@@ -220,6 +220,24 @@
   align-items: center;
   gap: var(--pk-space-2);
 }
+/* The text with its line numbers beside it: the numbers scroll with the text. */
+.flow-source-frame {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 20rem;
+}
+.flow-source-lines {
+  margin: 0;
+  padding: var(--pk-space-3) var(--pk-space-2);
+  border: 1px solid var(--pk-color-border);
+  border-inline-end: 0;
+  background: var(--pk-color-surface-sunken, var(--pk-color-surface-page));
+  color: var(--pk-color-text-muted);
+  font: 0.875rem/1.5 var(--pk-font-mono);
+  text-align: end;
+  overflow: hidden;
+  user-select: none;
+}
 .flow-source-text {
   flex: 1 1 auto;
   min-height: 20rem;
@@ -283,8 +301,17 @@
   margin-block-end: var(--pk-space-4);
 }
 
-/* What the person's workflows brought (overview): four figures in a row
-   that wraps, each a large number over its label. */
+/* "Paket importieren" belongs to the page, not to the filters above it: it
+   stands at the end of its own row, under the frame's "Neuer Ablauf". */
+.flow-library-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-block: var(--pk-space-3) var(--pk-space-4);
+}
+
+/* What the person's workflows brought (overview): four cards in a row that
+   wraps, each its label, its number and a short note, in that order. The
+   numbers stand on one line across the row: the label keeps one line's height. */
 .flow-overview-figures {
   margin-block-end: var(--pk-space-8);
 }
@@ -296,13 +323,15 @@
 }
 .flow-overview-figures > dl > div {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: var(--pk-space-1);
   margin: 0;
   padding: var(--pk-space-4);
 }
 .flow-overview-figures dt {
   color: var(--pk-color-text-muted);
+  font-weight: 600;
+  min-block-size: calc(var(--pk-text-base, 1rem) * 1.5);
 }
 .flow-overview-figures dd {
   display: flex;
@@ -310,6 +339,7 @@
   margin: 0;
 }
 .flow-overview-figure {
+  line-height: 1.2;
   font-size: var(--pk-text-2xl);
   font-weight: 600;
   font-variant-numeric: tabular-nums;

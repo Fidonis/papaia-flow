@@ -82,7 +82,7 @@ export interface StepFormProps {
   /** The block is the schedule trigger: its rule is set with the schedule form. */
   readonly schedule?: boolean;
   /** The connection of the step and those the person may choose; null when the step names none. */
-  readonly connection?: { readonly options: readonly string[]; readonly value: string } | null;
+  readonly connection?: { readonly options: readonly string[]; readonly value: string; readonly manage?: boolean } | null;
   /** The apps of the block "Studio-App" the person may use (FLO-37-A6); asked only when the block has the field. */
   readonly studioApps?: () => Promise<StudioApps>;
   /** Values offered for a text field by its name, e.g. the workflows a subflow may run; others may still be typed. */
@@ -1178,7 +1178,13 @@ export function StepForm(props: StepFormProps): ReactElement {
             )}
             {props.connection !== undefined && props.connection !== null && props.connection.options.length === 0 && props.connection.value === "" && (
               <div className={classes.field}>
-                <p className="flow-focus-hint">{text(lang, "editor.noMatchingConnection")}</p>
+                {props.connection.manage === true ? (
+                  <p className="flow-focus-hint">
+                    {text(lang, "editor.noMatchingConnectionAdmin")} <a href="/admin/connections">{text(lang, "templates.toConnections")}</a>
+                  </p>
+                ) : (
+                  <p className="flow-focus-hint">{text(lang, "editor.noMatchingConnection")}</p>
+                )}
               </div>
             )}
             {props.connection !== undefined && props.connection !== null && (props.connection.options.length > 0 || props.connection.value !== "") && (

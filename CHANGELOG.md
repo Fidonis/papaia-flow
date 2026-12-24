@@ -34,9 +34,21 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: the name beside the first insert point wraps instead of running
+  off the canvas. Library: "Paket importieren" stands at the end of its own
+  row instead of between the filters and the folders.
+- Source view: line numbers stand beside the text, and a syntax error has
+  "Zur Fehlerstelle", which puts the caret on the place it names.
 - Editor: submitting shows a confirmation in plain sight ("Eingereicht.
   Wartet auf Prüfung durch …"), and an active workflow carries an "Aktiv"
   badge in the status line.
+- Editor: the card of a schedule says its rule, e.g. "Werktags um 08:00 Uhr
+  (Europe/Berlin)", without opening it.
+- Editor: a step without a matching connection links an administrator of
+  Flow to "Verbindungen einrichten" instead of ending in a dead end.
+- Overview: each figure card reads label, number, note from the top, with
+  the numbers of a row on one line; a time saved that is not set says
+  "Noch offen" and where to set it instead of a bare dash.
 - Test run of a workflow started by a provider's trigger (a new file, an
   incoming mail): the form offers the data the trigger hands on, prefilled
   with the catalogue's example, instead of saying the trigger brings no

@@ -95,6 +95,7 @@
   "source.appliedProblems": "Text übernommen. Der Entwurf hat noch Probleme; sie stehen unter dem Text unter „Probleme“.",
   "source.invalid": "Der Text ist kein gültiges JSON.",
   "source.invalidAt": "Der Text ist kein gültiges JSON: Zeile {line}, Spalte {column}.",
+  "source.toError": "Zur Fehlerstelle",
   "source.notObject": "Eine Definition ist ein Objekt in geschweiften Klammern.",
   "editor.outlineView": "Gliederung des Ablaufs",
   "editor.outlineTriggers": "Auslöser",
@@ -743,7 +744,8 @@
   "overview.figures.title": "Ihre Abläufe in den letzten {n} Tagen",
   "overview.figures.runs": "Läufe",
   "overview.figures.fewShort": "ab fünf Läufen",
-  "overview.figures.savedHow": "je Ablauf unter Weitere Einstellungen eintragen",
+  "overview.figures.savedNone": "Noch offen",
+  "overview.figures.savedHow": "Tragen Sie im Ablauf unter „Weitere Einstellungen“ ein, wie viele Minuten ein Lauf spart.",
   "overview.figures.runsMeans": "begonnene Vorgänge",
   "overview.figures.succeededMeans": "ohne Fehler zu Ende gegangen",
   "overview.figures.failedMeans": "mit Fehler beendet oder abgebrochen",
@@ -786,6 +788,10 @@
   "editor.schedule.timezone": "Zeitzone",
   "editor.schedule.timezoneHelp": "Die Uhrzeit gilt in dieser Zeitzone, auch nach einer Zeitumstellung, z. B. Europe/Berlin.",
   "editor.schedule.utcHint": "Mit UTC läuft 8 Uhr im Winter um 9 Uhr und im Sommer um 10 Uhr deutscher Zeit.",
+  "editor.schedule.rule.daily": "Täglich um {time} Uhr",
+  "editor.schedule.rule.weekdays": "Werktags um {time} Uhr",
+  "editor.schedule.rule.weekly": "Jeden {weekday} um {time} Uhr",
+  "editor.schedule.rule.monthly": "Monatlich am {day}. um {time} Uhr",
   "editor.schedule.invalid.time": "Geben Sie eine Uhrzeit wie 08:00 ein.",
   "editor.schedule.invalid.timezone": "Diese Zeitzone ist nicht bekannt. Geben Sie z. B. Europe/Berlin ein.",
   "editor.schedule.invalid.weekday": "Wählen Sie einen Wochentag.",
@@ -1511,5 +1517,6 @@
   "example.seconds": "{n} Sekunden",
   "library.ownerUnknown": "Unbekannte Person",
   "library.ownerId": "Kennung beginnt mit {id}",
-  "editor.noMatchingConnection": "Keine passende Verbindung in diesem Ordner. Bitten Sie die Verwaltung, eine Verbindung für diesen Baustein mit Ihnen zu teilen."
+  "editor.noMatchingConnection": "Keine passende Verbindung in diesem Ordner. Bitten Sie die Verwaltung, eine Verbindung für diesen Baustein mit Ihnen zu teilen.",
+  "editor.noMatchingConnectionAdmin": "Keine passende Verbindung in diesem Ordner. Legen Sie eine für diesen Baustein an und teilen Sie sie mit dem Ordner."
 }

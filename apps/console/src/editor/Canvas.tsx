@@ -143,6 +143,8 @@ export interface StepLook {
   readonly guarded?: boolean;
   /** What its guard does, as the second line of the card ("Abgesichert: weiter bei Fehler"). */
   readonly note?: string;
+  /** The rule of a schedule trigger in one line ("Werktags um 08:00 Uhr (Europe/Berlin)"). */
+  readonly rule?: string;
   /** An end (end@1): its outcome, its message and its condition ("" without one). */
   readonly end?: { readonly outcome: string; readonly message: string; readonly when?: string };
 }
@@ -319,6 +321,8 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
         ? end?.outcome === "failed" && end.message !== "" ? `${endsFully}: ${end.message}` : endsFully
         : look?.calls !== undefined
           ? text(actions.lang, "editor.calls", { title: look.calls.title })
+          : look?.rule !== undefined
+            ? look.rule
           : look?.note !== undefined
             ? look.note
             : look !== undefined && look.block !== name

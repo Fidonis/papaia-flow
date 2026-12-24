@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { choicesOf, readCatalogue } from "../../src/editor/catalog";
 import { Editor } from "../../src/editor/Editor";
 import { checkDefinition, fieldsOf, missingTexts, preview, propertyTitles, sourcesOf, withValues } from "../../src/editor/form";
-import { fromConfig, problemOf, toConfig } from "../../src/editor/schedule";
+import { fromConfig, problemOf, ruleText, toConfig } from "../../src/editor/schedule";
 import { StepForm } from "../../src/editor/StepForm";
 import type { BlockChoice, Definition } from "../../src/editor/structure";
 import catalogue from "../fixtures/catalogue.json";
@@ -413,6 +413,18 @@ describe("schedule form (FLO-05-A6)", () => {
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
     const saved = onChange.mock.calls.at(-1)?.[0] as Definition;
     expect((saved.spec as { triggers: Record<string, unknown>[] }).triggers[0]?.config).toEqual(weekdays.config);
+  });
+
+  it("says the rule of a schedule on its card", () => {
+    const timed = workflow(
+      [{ id: "schedule-cron", type: "schedule/cron@1", config: { cron: "0 8 * * 1-5", timezone: "Europe/Berlin" } }],
+      [{ id: "notify", type: "notify@1", to: { roles: ["office"] }, text: "x" }],
+    );
+    render(<Editor lang="de" initial={timed} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
+    expect(screen.getByText("Werktags um 08:00 Uhr (Europe/Berlin)")).toBeTruthy();
+    expect(ruleText("de", { cron: "30 7 * * 1", timezone: "Europe/Berlin" })).toBe("Jeden Montag um 07:30 Uhr (Europe/Berlin)");
+    expect(ruleText("en", { cron: "0 6 15 * *", timezone: "UTC" })).toBe("Monthly on day 15 at 06:00 (UTC)");
+    expect(ruleText("de", { cron: "*/5 * * * *" })).toBeNull();
   });
 
   it("refuses an unknown time zone and keeps a rule it cannot show", async () => {

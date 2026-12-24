@@ -480,6 +480,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.toError",
+    "text": "Zur Fehlerstelle",
+    "kind": "text"
+  },
+  {
     "key": "console.source.notObject",
     "text": "Eine Definition ist ein Objekt in geschweiften Klammern.",
     "kind": "text"
@@ -3720,8 +3725,13 @@
     "kind": "text"
   },
   {
+    "key": "console.overview.figures.savedNone",
+    "text": "Noch offen",
+    "kind": "text"
+  },
+  {
     "key": "console.overview.figures.savedHow",
-    "text": "je Ablauf unter Weitere Einstellungen eintragen",
+    "text": "Tragen Sie im Ablauf unter „Weitere Einstellungen“ ein, wie viele Minuten ein Lauf spart.",
     "kind": "text"
   },
   {
@@ -3932,6 +3942,26 @@
   {
     "key": "console.editor.schedule.utcHint",
     "text": "Mit UTC läuft 8 Uhr im Winter um 9 Uhr und im Sommer um 10 Uhr deutscher Zeit.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.daily",
+    "text": "Täglich um {time} Uhr",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekdays",
+    "text": "Werktags um {time} Uhr",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekly",
+    "text": "Jeden {weekday} um {time} Uhr",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.monthly",
+    "text": "Monatlich am {day}. um {time} Uhr",
     "kind": "text"
   },
   {
@@ -7562,6 +7592,11 @@
   {
     "key": "console.editor.noMatchingConnection",
     "text": "Keine passende Verbindung in diesem Ordner. Bitten Sie die Verwaltung, eine Verbindung für diesen Baustein mit Ihnen zu teilen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noMatchingConnectionAdmin",
+    "text": "Keine passende Verbindung in diesem Ordner. Legen Sie eine für diesen Baustein an und teilen Sie sie mit dem Ordner.",
     "kind": "text"
   },
   {

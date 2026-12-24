@@ -101,11 +101,11 @@ function Page({
     return <Library lang={lang} csrf={csrf} />;
   }
   if (path === "/workflows/new") {
-    return <NewWorkflowPage lang={lang} csrf={csrf} />;
+    return <NewWorkflowPage lang={lang} csrf={csrf} admin={roles.includes("flow-admin")} />;
   }
   const edited = EDIT.exec(path)?.[1];
   if (edited !== undefined) {
-    return <EditWorkflowPage lang={lang} csrf={csrf} workflow={edited} />;
+    return <EditWorkflowPage lang={lang} csrf={csrf} workflow={edited} admin={roles.includes("flow-admin")} />;
   }
   const task = APPROVAL.exec(path)?.[1];
   if (task !== undefined) {

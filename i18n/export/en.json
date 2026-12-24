@@ -480,6 +480,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.toError",
+    "text": "Go to the faulty place",
+    "kind": "text"
+  },
+  {
     "key": "console.source.notObject",
     "text": "A definition is an object in curly braces.",
     "kind": "text"
@@ -3720,8 +3725,13 @@
     "kind": "text"
   },
   {
+    "key": "console.overview.figures.savedNone",
+    "text": "Not yet set",
+    "kind": "text"
+  },
+  {
     "key": "console.overview.figures.savedHow",
-    "text": "enter it per workflow under More settings",
+    "text": "Enter in the workflow under “More settings” how many minutes one run saves.",
     "kind": "text"
   },
   {
@@ -3932,6 +3942,26 @@
   {
     "key": "console.editor.schedule.utcHint",
     "text": "With UTC, 8 o'clock runs at 9 in winter and at 10 in summer German time.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.daily",
+    "text": "Daily at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekdays",
+    "text": "On weekdays at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekly",
+    "text": "Every {weekday} at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.monthly",
+    "text": "Monthly on day {day} at {time}",
     "kind": "text"
   },
   {
@@ -7562,6 +7592,11 @@
   {
     "key": "console.editor.noMatchingConnection",
     "text": "No matching connection in this folder. Ask the administration to share a connection for this building block with you.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noMatchingConnectionAdmin",
+    "text": "No matching connection in this folder. Create one for this building block and share it with the folder.",
     "kind": "text"
   },
   {

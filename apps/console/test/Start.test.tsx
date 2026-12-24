@@ -91,7 +91,8 @@ describe("the figures on the overview", () => {
     render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={null} figures={async () => few} />);
     const row = await screen.findByRole("region", { name: "Ihre Abläufe in den letzten 30 Tagen" });
     expect(row.textContent).toContain("ab fünf Läufen");
-    expect(row.textContent).toContain("je Ablauf unter Weitere Einstellungen eintragen");
+    // Not a bare dash: it says that the time is not set yet and where to set it.
+    expect(row.textContent).toContain("Gesparte ZeitNoch offenTragen Sie im Ablauf unter „Weitere Einstellungen“ ein, wie viele Minuten ein Lauf spart.");
   });
 
   it("reads the figures from flow-api and shows nothing without them or to a person who does not build", async () => {
