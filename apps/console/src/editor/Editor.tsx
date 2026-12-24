@@ -29,7 +29,7 @@ import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
 import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
-import { isSchedule } from "./schedule";
+import { isSchedule, ruleText } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette, sourceHeading } from "./Palette";
 import { Problems, StepForm, type FormHandle, type Neighbour } from "./StepForm";
@@ -1011,6 +1011,9 @@ export function Editor({
       const block = blocks.find((b) => b.type === step?.type);
       const calls = callsOf(step, workflows);
       const ends = typeof step?.type === "string" && step.type.startsWith("end@");
+      // A schedule says its rule on its card, so "Mo 08:00" shows without opening it.
+      const config = step?.config !== null && typeof step?.config === "object" ? (step.config as Record<string, unknown>) : {};
+      const rule = typeof step?.type === "string" && isSchedule(step.type) ? ruleText(lang, config) : null;
       return {
         group: groupOf(block),
         symbol: symbolOf(block),
@@ -1029,6 +1032,7 @@ export function Editor({
           : {}),
         ...(block?.platform === true ? { platform: true } : {}),
         ...(calls === undefined ? {} : { calls }),
+        ...(rule === null ? {} : { rule }),
       };
     },
     trial: (id) => marks?.get(id) ?? null,
