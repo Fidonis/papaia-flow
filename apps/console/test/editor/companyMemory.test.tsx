@@ -89,7 +89,7 @@ describe("the setting in the form", () => {
     const { form, user } = await open("de", [{ ...ASK, company_memory: true }, SEND]);
     const box = within(form).getByRole("checkbox", { name: "Firmenwissen mitgeben" });
     const remark = within(form).getByText(/Der Schritt „Antwort senden“ gibt das Ergebnis nach außen\./);
-    expect(box.getAttribute("aria-describedby")?.split(" ")).toContain(remark.id);
+    expect(box.getAttribute("aria-describedby")?.split(" ")).toContain(remark.closest("[id]")?.id);
     const found = await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
     expect(found.violations).toEqual([]);
     await user.click(box);

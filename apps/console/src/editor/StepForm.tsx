@@ -15,6 +15,7 @@ import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { text } from "../i18n";
+import { Alert, Message } from "../kit";
 import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
@@ -1048,9 +1049,11 @@ export function StepForm(props: StepFormProps): ReactElement {
         {field.help !== "" && <p id={`${fieldId}-help`}>{field.help}</p>}
         {hint !== null && <p id={`${fieldId}-hint`}>{text(lang, hint)}</p>}
         {remark !== undefined && (
-          <p id={`${fieldId}-remark`} className="flow-focus-hint">
-            {remark}
-          </p>
+          <div id={`${fieldId}-remark`}>
+            <Alert tone="warning">
+              <Message>{remark}</Message>
+            </Alert>
+          </div>
         )}
         {oneOf && (
           <p id={`${fieldId}-oneof`}>
