@@ -45,6 +45,7 @@ def api_grants(role: str) -> list[str]:
         f"GRANT SELECT, INSERT ON flow_api.deployments TO {role}",
         # The edit lock of a draft is flow-api's own (ADR 0166).
         f"GRANT SELECT, INSERT, UPDATE, DELETE ON flow_api.edit_locks TO {role}",
+        f"GRANT SELECT, INSERT, UPDATE, DELETE ON flow_api.draft_scratch TO {role}",
         # Sessions of the console, shared by every replica (ADR 0178).
         *state_grants(role),
         # Releases, decisions and evidence are written by flow-control only.
