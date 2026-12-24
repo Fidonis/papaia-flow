@@ -4206,6 +4206,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         taken = [Decision(d["slot"], d["person"], d["decision"]) for d in decisions]
         needs = review_needs(release, four_eyes=four_eyes_on)
         out = []
+        title: str | None = None
         for slot in open_slots(release, [d.slot for d in taken]):
             if own and self_review(slot=slot, deputy="", needs=needs):
                 continue
@@ -4225,8 +4226,20 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 designated=designated,
             )
             if not reason:
-                out.append(release_item(release, slot))
+                if title is None:
+                    title = await self._release_title(release)
+                out.append(release_item(release, slot, title))
         return out
+
+    async def _release_title(self, release: dict[str, Any]) -> str:
+        """The title in the release's definition, or "" (the task names the workflow)."""
+        text = await self.releases.definition(release["id"])
+        try:
+            meta = load(text).data.get("metadata") if text else None
+        except DefinitionError:
+            return ""
+        found = meta.get("title") if isinstance(meta, dict) else None
+        return found if isinstance(found, str) else ""
 
     async def list_runs(self, call: Call) -> tuple[int, Any]:
         """Runs the caller may see; ``next_before`` continues the scan even
