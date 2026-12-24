@@ -61,6 +61,11 @@ All notable changes to the papaia Flow add-on bundle.
 - **The receiver of add-on events runs in an installation** (ADR 0204,
   Fidonis/papaia#621): the relay `flow-link-in` no longer sits in the compose
   profile `flow-links`, which nothing enables; it runs whenever Flow runs.
+- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
+  addendum): their network is now `flow-link-ingress` with the range
+  `<base>.62.0/24`. The upgrade creates it and leaves the old network
+  `<project>_flow-link-in` unused; an address plan or firewall that lists
+  Flow's ranges takes the new one in.
 - **Flow starts after a restore without an erasure journal at a backup
   target** (the core's profile `lifecycle` is off, the default): with core
   1.14.0 or later `erasure-replay` applies the deletions since the restore

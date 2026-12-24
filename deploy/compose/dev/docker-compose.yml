@@ -401,16 +401,16 @@ services:
     volumes:
       - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: ingress}}
     networks:
-      - flow-data
-      - flow-redeem
-      - flow-p-files
-      - flow-p-schedule
-      - flow-p-http
-      - flow-p-webhook
-      - flow-m-ingress
-      - flow-p-mqtt
-      - flow-link-in
-      - flow-p-link
+      flow-data: {}
+      flow-redeem: {}
+      flow-p-files: {}
+      flow-p-schedule: {}
+      flow-p-http: {}
+      flow-p-webhook: {}
+      flow-m-ingress: {}
+      flow-p-mqtt: {}
+      flow-link-ingress: {ipv4_address: "10.231.62.10"}
+      flow-p-link: {}
     labels:
       de.fidonis.module: papaia-flow-dev
       de.fidonis.flow.role: ingress
@@ -933,15 +933,15 @@ services:
       de.fidonis.flow.role: metrics
 
   # Way in for signed events of add-ons (ADR 0115, profile flow-links): the
-  # only service besides flow-ingress on flow-link-in. It relays bytes;
+  # only service besides flow-ingress on flow-link-ingress. It relays bytes;
   # flow-ingress checks signature, age and repetition of every event.
   flow-link-in:
     profiles: [flow-links]
     image: alpine/socat:1.8.1.3
-    command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
+    command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:10.231.62.10:8446"]
     user: "10001:10001"
     restart: unless-stopped
-    networks: [default, flow-link-in]
+    networks: [default, flow-link-ingress]
     labels:
       de.fidonis.module: papaia-flow-dev
 
@@ -1195,9 +1195,13 @@ networks:
     ipam:
       config:
         - subnet: 10.231.60.0/24
-  # The relay flow-link-in to the listener of flow-ingress for events of add-ons.
-  flow-link-in:
+  # The relay flow-link-in to the listener of flow-ingress for events of add-ons,
+  # which the relay reaches at the address flow-ingress has here.
+  flow-link-ingress:
     internal: true
+    ipam:
+      config:
+        - subnet: 10.231.62.0/24
   # The provider http and the relay flow-notice-out only (ADR 0120).
   flow-notice-out:
     internal: true

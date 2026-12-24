@@ -745,18 +745,18 @@ services:
       - ${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-link-in:/etc/papaia-flow/link-tls:ro
       - *local-ca
     networks:
-      - flow-data
-      - flow-redeem
-      - flow-p-files
-      - flow-p-schedule
-      - flow-p-http
-      - flow-p-soap
-      - flow-p-sql
-      - flow-p-mail
-      - flow-p-docs
-      - flow-m-ingress
-      - flow-link-in
-      - flow-p-link
+      flow-data: {}
+      flow-redeem: {}
+      flow-p-files: {}
+      flow-p-schedule: {}
+      flow-p-http: {}
+      flow-p-soap: {}
+      flow-p-sql: {}
+      flow-p-mail: {}
+      flow-p-docs: {}
+      flow-m-ingress: {}
+      flow-link-ingress: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.62.10"}
+      flow-p-link: {}
     healthcheck:
       test:
         - CMD
@@ -965,10 +965,10 @@ services:
   flow-link-in:
     <<: *hardened
     image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
-    command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
+    command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:${PAPAIA_FLOW_SUBNET_BASE:-10.231}.62.10:8446"]
     user: "10001:10001"
     # flow-modules: add-ons that send events dock onto it (ADR 0204).
-    networks: [app, flow-link-in, flow-modules]
+    networks: [app, flow-link-ingress, flow-modules]
     deploy:
       resources: {limits: {memory: 64m}}
     labels:
@@ -1573,9 +1573,14 @@ networks:
     ipam:
       config:
         - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.61.0/24
-  # The relay flow-link-in to the listener of flow-ingress for events of add-ons.
-  flow-link-in:
+  # The relay flow-link-in to the listener of flow-ingress for events of add-ons,
+  # which the relay reaches at the address flow-ingress has here. No name of its
+  # own: the core attaches services to the named networks of the relay.
+  flow-link-ingress:
     internal: true
+    ipam:
+      config:
+        - subnet: ${PAPAIA_FLOW_SUBNET_BASE:-10.231}.62.0/24
   # flow-api and the relay for other modules only (ADR 0127).
   flow-relay:
     internal: true

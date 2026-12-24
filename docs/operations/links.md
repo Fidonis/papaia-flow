@@ -186,7 +186,9 @@ suspends the link (seven days later it is retired).
 
 flow-ingress listens for signed events on `FLOW_LINK_PORT` (8446). The
 relay `flow-link-in` is the only way to it: it joins the shared network of
-the platform and the network `flow-link-in`, relays bytes and holds no key.
+the platform and the network `flow-link-ingress` (`<base>.62.0/24`), where it
+connects to the fixed address of flow-ingress (`<base>.62.10`), relays bytes
+and holds no key.
 In the add-on it runs whenever Flow runs; the development stack starts it
 with the profile `flow-links`. Applications post to
 `http://flow-link-in:8446/links/<add-on>/events/<event>`; flow-ingress

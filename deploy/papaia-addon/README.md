@@ -22,6 +22,7 @@ PostgreSQL.
 | Network | Members | Why |
 |---|---|---|
 | `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-module-relay (alias `papaia-flow-api`), flow-link-in (events of add-ons, relayed to flow-ingress only), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0203) |
+| `flow-link-ingress` (internal, `<base>.62.0/24`) | flow-ingress (`<base>.62.10`), flow-link-in | the relay of add-on events connects to that address of flow-ingress (ADR 0204) |
 | `flow-model` (internal) | flow-worker, flow-model-link (alias `litellm`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
@@ -1021,6 +1022,13 @@ has a name (`${PAPAIA_PROJECT}-papaia-flow-p-link`) and the range
 upgrade creates the new network, moves provider-link, flow-egress, flow-worker
 and flow-ingress onto it and removes the old one; nothing to do by hand. A
 firewall or address plan that names the old range follows the move.
+
+The network between the event relay and flow-ingress is now
+`flow-link-ingress` with the range `<base>.62.0/24`. The upgrade creates it and
+moves both containers onto it; the old network `<project>_flow-link-in` stays
+behind unused and can be removed (`docker network rm`). An address plan or
+firewall that lists Flow's ranges takes the new one in, and the range must be
+free when the add-on starts.
 
 The upgrade runs no realm sync. `papaia-ctl realm keys apply papaia-flow`
 afterwards registers the public keys of `flow-console` and `flow-engine` in

@@ -91,3 +91,9 @@ of `flow-modules` beside the module relay. The relay holds no key and needs no
 file; without a sender flow-ingress refuses every event as before. The
 development stack keeps the profile. This replaces the last sentence of
 decision 3.
+
+The relay connects to flow-ingress at a fixed address: their network,
+`flow-link-ingress`, has the range `<base>.62.0/24` of
+`PAPAIA_FLOW_SUBNET_BASE`, and flow-ingress `<base>.62.10` in it. The network
+has no name of its own, since the core attaches services to the named networks
+of the relay (decision 15 of the core's ADR 0048).

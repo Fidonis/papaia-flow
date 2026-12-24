@@ -209,6 +209,10 @@ file mirrors the published releases.
   add-on got the address of the receiver from the core and found nobody there.
   The relay now runs whenever Flow runs; the development stack keeps the
   profile.
+- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
+  addendum): their network is now `flow-link-ingress` with the range
+  `<base>.62.0/24`. The upgrade creates it; an address plan or firewall that
+  lists Flow's ranges takes it in.
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.

@@ -197,13 +197,20 @@ def test_the_listener_for_events_of_addons_has_one_way_in(stack: str) -> None:
     compose = STACKS[stack]["compose"]
     services = _services(stack)
     assert services["flow-ingress"]["environment"]["FLOW_LINK_PORT"] == "8446"
-    assert compose["networks"]["flow-link-in"]["internal"] is True
-    assert _members(stack, "flow-link-in") == {"flow-ingress", "flow-link-in"}
+    net = compose["networks"]["flow-link-ingress"]
+    assert net["internal"] is True
+    # No name of its own: the core attaches services to the named networks of the relay.
+    assert "name" not in net
+    assert _members(stack, "flow-link-ingress") == {"flow-ingress", "flow-link-in"}
     relay = services["flow-link-in"]
     # In the add-on the core names the relay as the receiver of add-on events,
     # so it runs whenever Flow runs (ADR 0204); the development stack opts in.
     assert relay.get("profiles") == (None if stack == "addon" else ["flow-links"])
-    assert relay["command"] == ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
+    # The relay is given the address flow-ingress has on this network.
+    address = services["flow-ingress"]["networks"]["flow-link-ingress"]["ipv4_address"]
+    subnet = ipaddress.ip_network(net["ipam"]["config"][0]["subnet"])
+    assert ipaddress.ip_address(address) in subnet
+    assert relay["command"] == ["TCP-LISTEN:8446,fork,reuseaddr", f"TCP:{address}:8446"]
     assert relay["user"] == "10001:10001"
     assert "ports" not in relay
     assert "volumes" not in relay
@@ -218,7 +225,7 @@ def test_the_relay_of_the_addon_is_hardened_like_the_relay_to_the_identity_provi
     relay, sibling = services["flow-link-in"], services["flow-idp-link"]
     for key in ("read_only", "cap_drop", "security_opt", "user", "image", "deploy", "restart"):
         assert relay[key] == sibling[key], key
-    assert _nets("addon", "flow-link-in") == {"app", "flow-link-in", "flow-modules"}
+    assert _nets("addon", "flow-link-in") == {"app", "flow-link-ingress", "flow-modules"}
 
 
 @pytest.mark.parametrize("stack", STACK_NAMES)

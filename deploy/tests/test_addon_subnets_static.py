@@ -32,7 +32,8 @@ MANIFEST = yaml.safe_load((ADDON / "papaia-app.yaml").read_text("utf-8"))
 ENV_EXAMPLE = (ADDON / ".env.example").read_text("utf-8")
 BASES = ["10.231", "10.242", "172.20", "192.168"]
 # The layout before the base became a variable (FLOW-055); it must not move.
-# Except flow-p-link, which moved from .60 with its name (ADR 0198, amendment).
+# Except flow-p-link, which moved from .60 with its name (ADR 0198, amendment),
+# and flow-link-ingress, which got a range later (ADR 0204, addendum).
 DEFAULT_LAYOUT = {
     "flow-p-files": "10.231.21.0/24",
     "flow-p-schedule": "10.231.22.0/24",
@@ -43,6 +44,7 @@ DEFAULT_LAYOUT = {
     "flow-p-mail": "10.231.30.0/24",
     "flow-p-docs": "10.231.26.0/24",
     "flow-siem-out": "10.231.50.0/24",
+    "flow-link-ingress": "10.231.62.0/24",
 }
 DEFAULT_EGRESS = {
     "flow-p-files": "10.231.21.10",
@@ -141,6 +143,14 @@ def test_every_proxy_is_flow_egress_in_the_network_of_its_process(base: str) -> 
             assert host in listening, (name, key)
     # provider-files, -mail, -http, -soap, -sql, -link and flow-control
     assert seen == 7
+
+
+@pytest.mark.parametrize("base", BASES)
+def test_the_event_relay_connects_to_the_address_of_flow_ingress(base: str) -> None:
+    compose, _ = _render(base)
+    address = _addresses(compose, "flow-ingress")["flow-link-ingress"]
+    assert address == f"{base}.62.10"
+    assert compose["services"]["flow-link-in"]["command"][1] == f"TCP:{address}:8446"
 
 
 @pytest.mark.parametrize("base", BASES)
