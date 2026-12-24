@@ -381,6 +381,7 @@
   "trial.rejected": "rejected",
   "trial.start": "Start test run",
   "trial.refused": "The test run could not start. Nothing was executed.",
+  "trial.missing": "Fill in the required fields: {fields}.",
   "trial.signInAgain": "Please sign in again. The test run was not started.",
   "trial.signIn": "Sign in again",
   "trial.signInFailed": "The sign-in for the test run failed. The test run was not started.",

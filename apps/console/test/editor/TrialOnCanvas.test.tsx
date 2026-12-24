@@ -123,6 +123,41 @@ describe("replay of a test run", () => {
   });
 });
 
+describe("the start fields in the trial form", () => {
+  it("names them by their label, marks the required one and starts nothing while it is empty", async () => {
+    const user = userEvent.setup();
+    const draft: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "probe" },
+      spec: {
+        triggers: [
+          {
+            id: "manual",
+            type: "manual@1",
+            input_schema: { type: "object", required: ["kundenname"], properties: { kundenname: { type: "string", title: "Name des Kunden" }, menge: { type: "string", title: "Menge" } } },
+          },
+        ],
+        steps: [],
+      },
+    };
+    const empty = vi.fn(() => Promise.resolve({ kind: "ok", value: { trigger: "manual", input: {}, placeholders: [] } } as Result<TrialSample>));
+    const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "/x" }));
+    const prepare = vi.fn(() => Promise.resolve(true));
+    render(<TestLauncher lang="de" csrf="c1" workflow="probe" prepare={prepare} run={run} sample={empty} go={vi.fn()} definition={() => draft} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    const name = within(form).getByRole("textbox", { name: "Name des Kunden (Pflichtfeld)" });
+    expect(within(form).getByRole("textbox", { name: "Menge" })).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(within(form).getByRole("alert").textContent).toBe("Füllen Sie die Pflichtfelder aus: Name des Kunden.");
+    expect(prepare).not.toHaveBeenCalled();
+    await user.type(name, "Muster GmbH");
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(run).toHaveBeenCalledOnce();
+  });
+});
+
 describe("Testen in the editor (FL-05)", () => {
   const sample = (): Promise<Result<TrialSample>> =>
     Promise.resolve({ kind: "ok", value: { trigger: "request", input: { item: "Stuhl", price: 120, urgent: false }, placeholders: [] } });

@@ -381,6 +381,7 @@
   "trial.rejected": "abgelehnt",
   "trial.start": "Probelauf starten",
   "trial.refused": "Der Probelauf konnte nicht starten. Es wurde nichts ausgeführt.",
+  "trial.missing": "Füllen Sie die Pflichtfelder aus: {fields}.",
   "trial.signInAgain": "Bitte melden Sie sich erneut an. Der Probelauf wurde nicht gestartet.",
   "trial.signIn": "Erneut anmelden",
   "trial.signInFailed": "Die Anmeldung für den Probelauf ist fehlgeschlagen. Der Probelauf wurde nicht gestartet.",
