@@ -385,6 +385,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.identityOwnerGrant",
+    "text": "Dieser Ablauf braucht Ihre Vollmacht für Abläufe. Ohne sie startet er nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityOwnerLink",
+    "text": "Vollmacht erteilen oder erneuern",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.identityChanged",
     "text": "Identität geändert: {who}",
     "kind": "text"
@@ -760,6 +770,11 @@
     "kind": "message"
   },
   {
+    "key": "console.problem.beforeSteps",
+    "text": "Der Lauf ist fehlgeschlagen, bevor ein Schritt lief.",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.connectionWithdrawn",
     "text": "Verbindung nicht mehr freigegeben.",
     "kind": "text"
@@ -768,6 +783,11 @@
     "key": "console.consequence.pausedAfterAttempts",
     "text": "Der Lauf wurde nach {n} Versuchen angehalten.",
     "kind": "message"
+  },
+  {
+    "key": "console.consequence.noStepRan",
+    "text": "Kein Schritt wurde ausgeführt.",
+    "kind": "text"
   },
   {
     "key": "console.consequence.noOtherIdentity",
@@ -2145,6 +2165,36 @@
     "kind": "text"
   },
   {
+    "key": "console.review.submitted",
+    "text": "Eingereicht von {person} am {date}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.note",
+    "text": "Notiz zur Änderung:",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.yourDecision",
+    "text": "Ihre Entscheidung ist gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.stillWaiting",
+    "text": "Die Version wartet noch auf weitere Prüfungen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.backToTasks",
+    "text": "Zu meinen Aufgaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.activateBy",
+    "text": "Aktivieren darf bei dieser Version nur, wer im Ordner Flow betreibt (Rolle Flow-Betrieb).",
+    "kind": "text"
+  },
+  {
     "key": "console.change.firstVersion",
     "text": "Erste Version des Ablaufs.",
     "kind": "text"
@@ -2677,6 +2727,11 @@
   {
     "key": "console.start.created",
     "text": "Entwurf „{name}“ angelegt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.openDraft",
+    "text": "Entwurf öffnen",
     "kind": "text"
   },
   {
