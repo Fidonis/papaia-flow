@@ -271,8 +271,6 @@
   "approval.refused": "Die Entscheidung wurde nicht angenommen.",
   "approval.decidedBy": "Bereits entschieden: {outcome} von {names} am {when}.",
   "approval.decidedAt": "Bereits entschieden: {outcome} am {when}.",
-  "approval.decision.approved": "genehmigt",
-  "approval.decision.rejected": "abgelehnt",
   "approval.closed": "Diese Freigabe ist nicht mehr offen. Der Lauf ist weitergegangen oder wurde beendet.",
   "reauth.text": "Der Lauf wartet, bis Sie sich erneut anmelden. Danach läuft er unter Ihrer Anmeldung weiter.",
   "reauth.action": "Anmelden und fortsetzen",

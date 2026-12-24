@@ -143,6 +143,17 @@ describe("an approval with a form step", () => {
     expect(screen.queryByRole("button", { name: "Ablehnen" })).toBeNull();
   });
 
+  it("names the editor's spelling of a decision in words too", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": {
+        status: 200,
+        body: { ...APPROVAL, state: "decided", parameters: null, decision: "reject", decided_at: "2026-12-24T20:15:00Z", decided_by: [] },
+      },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} go={vi.fn()} />);
+    expect(await screen.findByText(/^Bereits entschieden: abgelehnt am /)).toBeTruthy();
+  });
+
   it("says a task is no longer open when its run moved on", async () => {
     const { fetcher } = api({ "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, state: "cancelled", parameters: null } } });
     render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} go={vi.fn()} />);

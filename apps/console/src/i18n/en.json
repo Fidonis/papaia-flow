@@ -271,8 +271,6 @@
   "approval.refused": "The decision was not accepted.",
   "approval.decidedBy": "Already decided: {outcome} by {names} on {when}.",
   "approval.decidedAt": "Already decided: {outcome} on {when}.",
-  "approval.decision.approved": "approved",
-  "approval.decision.rejected": "rejected",
   "approval.closed": "This approval is no longer open. The run went on or was ended.",
   "reauth.text": "The run waits until you sign in again. Then it continues under your sign-in.",
   "reauth.action": "Sign in and continue",
