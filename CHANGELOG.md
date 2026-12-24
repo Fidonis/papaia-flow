@@ -34,6 +34,10 @@ file mirrors the published releases.
 - Editor: the block chooser of an insert point searches and groups the
   blocks as the palette does, each with its symbol; Enter in the search
   takes the first hit. A short choice stays a plain list.
+- Source view: a text that still has problems is taken without a success
+  message; it says the problems are listed under "Probleme". The hints of
+  the status line and of submitting point to "Probleme", not to the canvas,
+  which the source view does not show.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an

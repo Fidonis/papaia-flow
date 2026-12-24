@@ -465,6 +465,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.appliedProblems",
+    "text": "Text übernommen. Der Entwurf hat noch Probleme; sie stehen unter dem Text unter „Probleme“.",
+    "kind": "text"
+  },
+  {
     "key": "console.source.invalid",
     "text": "Der Text ist kein gültiges JSON.",
     "kind": "text"
@@ -3401,7 +3406,7 @@
   },
   {
     "key": "console.draft.incomplete",
-    "text": "Noch nicht gespeichert: Der Ablauf ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche.",
+    "text": "Noch nicht gespeichert: Der Ablauf ist noch unvollständig. Was fehlt, steht unter „Probleme“.",
     "kind": "text"
   },
   {
@@ -5001,7 +5006,7 @@
   },
   {
     "key": "console.submit.why.definition_invalid",
-    "text": "Der Entwurf hat noch Probleme. Beheben Sie sie zuerst; sie stehen unter der Zeichenfläche.",
+    "text": "Der Entwurf hat noch Probleme. Beheben Sie sie zuerst; sie stehen unter „Probleme“.",
     "kind": "text"
   },
   {
@@ -7396,12 +7401,12 @@
   },
   {
     "key": "console.draft.incompleteAtField",
-    "text": "Noch nicht gespeichert: In „{step}“ passt „{field}“ noch nicht. Was fehlt, steht unter der Zeichenfläche.",
+    "text": "Noch nicht gespeichert: In „{step}“ passt „{field}“ noch nicht. Was fehlt, steht unter „Probleme“.",
     "kind": "text"
   },
   {
     "key": "console.draft.incompleteAtStep",
-    "text": "Noch nicht gespeichert: „{step}“ ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche.",
+    "text": "Noch nicht gespeichert: „{step}“ ist noch unvollständig. Was fehlt, steht unter „Probleme“.",
     "kind": "text"
   },
   {

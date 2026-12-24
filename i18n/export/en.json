@@ -465,6 +465,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.appliedProblems",
+    "text": "Text applied. The draft still has problems; they are listed below the text under “Problems”.",
+    "kind": "text"
+  },
+  {
     "key": "console.source.invalid",
     "text": "The text is not valid JSON.",
     "kind": "text"
@@ -3401,7 +3406,7 @@
   },
   {
     "key": "console.draft.incomplete",
-    "text": "Not saved yet: the workflow is not complete. What is missing is listed below the canvas.",
+    "text": "Not saved yet: the workflow is not complete. What is missing is listed under “Problems”.",
     "kind": "text"
   },
   {
@@ -5001,7 +5006,7 @@
   },
   {
     "key": "console.submit.why.definition_invalid",
-    "text": "The draft still has problems. Fix them first; they are listed below the canvas.",
+    "text": "The draft still has problems. Fix them first; they are listed under “Problems”.",
     "kind": "text"
   },
   {
@@ -7396,12 +7401,12 @@
   },
   {
     "key": "console.draft.incompleteAtField",
-    "text": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed below the canvas.",
+    "text": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed under “Problems”.",
     "kind": "text"
   },
   {
     "key": "console.draft.incompleteAtStep",
-    "text": "Not saved yet: “{step}” is not complete yet. What is missing is listed below the canvas.",
+    "text": "Not saved yet: “{step}” is not complete yet. What is missing is listed under “Problems”.",
     "kind": "text"
   },
   {
