@@ -240,5 +240,5 @@ def test_every_reference_case_has_a_template() -> None:
     # account and reads nothing (ADR 0123).
     # S6 fills a Word template and binds the release to the file (ADR 0216).
     want = {f"r{i}" for i in range(1, 9)} | {f"a{i}" for i in range(1, 13)}
-    want |= {"x1", "s1", "s2", "s3", "s4", "s6"}
+    want |= {"x1", "s1", "s2", "s3", "s4", "s6", "s7"}
     assert {t.case.lower() for t in templates()} == want

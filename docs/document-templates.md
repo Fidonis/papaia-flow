@@ -50,6 +50,39 @@ step and names all of them, `empty` leaves the place empty, `mark` writes
 The template `s6-document-from-template` shows the whole way, with a release by
 a second person that holds only for the file that was presented.
 
+## Sections a language model writes
+
+`docs/cited_text@1` stands between the model and the template, so that a
+document names only sources that were found (ADR 0217):
+
+1. Search the knowledge base as the person who asks, for example with
+   `qdrant_collections/search_my_collections@1`.
+2. Let `llm@1` write from the hits. Its `output_schema` holds per section a
+   list of paragraphs with `text` and `quotes`, the words of the passages that
+   prove the paragraph.
+3. `docs/cited_text@1` takes the answer as `sections` and the hits as
+   `passages`. It gives `texts` (per section, with numbers such as `[1]`) and
+   `sources` (`number`, `title`, `pages`, `label`). Name the sections in
+   `order` as they follow each other in the document, so that the numbers do.
+4. In the Word template `{{scope}}` stands alone in its paragraph, and the list
+   of sources is `{{#sources}}`, `[{{number}}] {{label}}`, `{{/sources}}`.
+
+`unsupported` decides about a paragraph without a quotation, with one that does
+not stand in the passages, or with a figure in digits the cited passages do not
+hold: `error` (default) stops the step, `mark` writes
+`[ohne Beleg]` behind it, `drop` leaves it out. The output `unsupported` lists
+them.
+
+The check proves that the quoted words and the figures exist, not that the paragraph follows
+from them: "we respond within 4 hours" can become "we repair within 4 hours"
+with a true quotation and a true figure. Never send such a text without a
+person who has read it. Readers
+of the draft see text from documents they may not be able to open themselves.
+
+The template `s7-document-with-sources` shows the whole way. It needs the
+search of the platform as an approved link, a model route, and
+`FLOW_LLM_TIMEOUT_S` high enough for a long answer.
+
 ## What it does not do
 
 - No PDF. Convert the document with a service that does, or in Word.

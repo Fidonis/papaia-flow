@@ -70,6 +70,18 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Die Werte für die Platzhalter der Vorlage, unter deren Namen.",
             "The values for the placeholders of the template, under their names.",
         ),
+        ("cited_text", "sections"): (
+            "Abschnitte",
+            "Sections",
+            "Antwort des Modells: je Abschnitt eine Liste von Absätzen mit text und quotes.",
+            "Answer of the model: per section a list of paragraphs with text and quotes.",
+        ),
+        ("cited_text", "passages"): (
+            "Fundstellen",
+            "Passages",
+            "Die Treffer der Suche, die das Modell gelesen hat.",
+            "The search hits the model has read.",
+        ),
     },
     "files": {
         ("write_file", "path"): (
@@ -325,6 +337,24 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "When a value is missing",
             "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
             "Stop (error), leave it empty (empty) or mark the place (mark).",
+        ),
+        ("cited_text", "order"): (
+            "Reihenfolge",
+            "Order",
+            f"Die Abschnitte, wie sie im Dokument stehen; danach wird nummeriert. {_LIST_SEP}",
+            f"The sections as they stand in the document; numbers follow it. {_LIST_SEP_EN}",
+        ),
+        ("cited_text", "language"): (
+            "Sprache",
+            "Language",
+            "Wie Seiten und fehlende Belege geschrieben werden; leer = deutsch.",
+            "How pages and missing sources are written; empty = German.",
+        ),
+        ("cited_text", "unsupported"): (
+            "Absatz ohne Beleg",
+            "Paragraph without proof",
+            "Abbrechen (error), im Text markieren (mark) oder weglassen (drop).",
+            "Stop (error), mark it in the text (mark) or leave it out (drop).",
         ),
         ("pdf_text", "artifact"): (
             "Datei",
@@ -709,6 +739,36 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Missing values",
             "Platzhalter, für die kein Wert da war.",
             "Placeholders without a value.",
+        ),
+        ("cited_text", "texts"): (
+            "Texte",
+            "Texts",
+            "Je Abschnitt der Text mit Nummern wie [1].",
+            "Per section the text with numbers such as [1].",
+        ),
+        ("cited_text", "sources"): (
+            "Fundorte",
+            "References",
+            "Die Fundorte mit Nummer, Titel und Seiten.",
+            "The references with number, title and pages.",
+        ),
+        ("cited_text", "unsupported"): (
+            "Ohne Beleg",
+            "Without proof",
+            "Absätze, deren Zitat oder Zahl nicht in den Fundstellen steht.",
+            "Paragraphs whose quotation or figure does not stand in the passages.",
+        ),
+        ("cited_text", "supported"): (
+            "Belegte Absätze",
+            "Paragraphs with proof",
+            "Wie viele Absätze einen gefundenen Beleg haben.",
+            "How many paragraphs have a quotation that was found.",
+        ),
+        ("cited_text", "paragraphs"): (
+            "Absätze",
+            "Paragraphs",
+            "Wie viele Absätze geprüft wurden.",
+            "How many paragraphs were checked.",
         ),
         ("pdf_text", "pages"): (
             "Text je Seite",
@@ -1422,6 +1482,54 @@ BLOCK_TEXTS: dict[str, dict[str, dict[str, Any]]] = {
                     ),
                 },
                 "missing": [],
+            },
+        ),
+        "cited_text": _block(
+            (
+                "Prüft, ob die Zitate und Zahlen eines vom Modell geschriebenen Textes in den"
+                " Fundstellen stehen, und nummeriert die Belege.",
+                "Checks that the quotations and figures of a text a model wrote stand in the"
+                " passages, and numbers the references.",
+            ),
+            (
+                "Die Leistungsbeschreibung nennt die Laufzeit mit Verweis auf den Rahmenvertrag.",
+                "The scope of work states the term with a reference to the framework contract.",
+            ),
+            {
+                "sections": {
+                    "leistung": [
+                        {
+                            "text": "Der Vertrag läuft zwei Jahre.",
+                            "quotes": ["Mindestlaufzeit von 24 Monaten"],
+                        }
+                    ]
+                },
+                "passages": [
+                    {
+                        "payload": {
+                            "text": "Es gilt eine Mindestlaufzeit von 24 Monaten.",
+                            "title": "Rahmenvertrag",
+                            "source": "vertraege/rahmenvertrag.pdf",
+                        },
+                        "page_start": 3,
+                        "page_end": 3,
+                    }
+                ],
+            },
+            {
+                "texts": {"leistung": "Der Vertrag läuft zwei Jahre. [1]"},
+                "sources": [
+                    {
+                        "number": 1,
+                        "title": "Rahmenvertrag",
+                        "pages": "S. 3",
+                        "label": "Rahmenvertrag, S. 3",
+                        "source": "vertraege/rahmenvertrag.pdf",
+                    }
+                ],
+                "unsupported": [],
+                "supported": 1,
+                "paragraphs": 1,
             },
         ),
     },
