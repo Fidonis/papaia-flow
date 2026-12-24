@@ -1,6 +1,10 @@
 {
   "loading": "Loading Flow …",
   "start.signedInAs": "Signed in as {name}",
+  "notFound.title": "Page not found",
+  "notFound.text": "Flow has no page at this address. The workflow may have been renamed, or the link is incomplete.",
+  "notFound.home": "Go to the overview",
+  "notFound.library": "Go to the workflows",
   "noAccess.text": "You have no access to Flow.",
   "noAccess.todo": "You can get access through {contact}.",
   "noAccess.todoWithoutContact": "No contact point has been set.",

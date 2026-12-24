@@ -29,6 +29,8 @@ file mirrors the published releases.
   incomplete draft) asks first.
 - "Neuer Ablauf": a missing title is named at its field, which takes the focus.
 - Tasks: a release task names the workflow by its title.
+- An address no page of the console takes shows "Seite nicht gefunden" with
+  links to the overview and the workflows.
 - Runs: the list names the step a run stands at by its title
   (`at_step_title` of `GET /runs`).
 - Approvals: a task whose step has no name reads as the workflow's title; in

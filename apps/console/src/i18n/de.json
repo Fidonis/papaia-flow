@@ -1,6 +1,10 @@
 {
   "loading": "Flow wird geladen …",
   "start.signedInAs": "Angemeldet als {name}",
+  "notFound.title": "Seite nicht gefunden",
+  "notFound.text": "Unter dieser Adresse gibt es in Flow keine Seite. Vielleicht wurde der Ablauf umbenannt, oder der Link ist unvollständig.",
+  "notFound.home": "Zur Übersicht",
+  "notFound.library": "Zu den Abläufen",
   "noAccess.text": "Sie haben keinen Zugang zu Flow.",
   "noAccess.todo": "Zugang erhalten Sie über {contact}.",
   "noAccess.todoWithoutContact": "Ansprechstelle nicht hinterlegt.",
