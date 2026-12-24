@@ -625,6 +625,14 @@ def _step_specific() -> dict[str, dict[str, Any]]:
         "approval": _obj(
             {
                 "assignees": _PRINCIPALS,
+                # What the person decides on: a label and its value per row,
+                # values from the run inserted; the task shows them as given.
+                "details": {
+                    "type": "object",
+                    "maxProperties": 20,
+                    "propertyNames": {"maxLength": 80},
+                    "additionalProperties": _str(maxLength=2000),
+                },
                 "form": _obj(
                     {"schema": _ANY_OBJECT, "initial": _ANY_OBJECT, "ui": _UI}, ("schema",)
                 ),
