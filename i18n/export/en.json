@@ -481,7 +481,7 @@
   },
   {
     "key": "console.source.toError",
-    "text": "Go to the error",
+    "text": "Go to the faulty place",
     "kind": "text"
   },
   {
