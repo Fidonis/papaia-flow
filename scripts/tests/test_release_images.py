@@ -1920,8 +1920,9 @@ def test_the_edition_entries_of_the_tree_name_the_standalone_compose() -> None:
         for entry in _tree_entries()
         if entry.get("compose") == EDITION
     }
-    # Keycloak 26.8.3 has no finding with a fix; the edge runs nginx
-    # alpine-slim, whose busybox findings wait for an upstream build with the fix.
+    # The rebuilt Keycloak 26.8.4 needs no entry; the edge runs nginx
+    # alpine-slim, whose busybox findings wait for an upstream build with the
+    # fix.
     assert owned == {
         ("CVE-2026-124747", "nginx"),
         ("CVE-2026-140044", "nginx"),
