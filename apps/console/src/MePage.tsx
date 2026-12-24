@@ -37,22 +37,22 @@ export interface OwnerWorkflow {
   readonly title: string;
 }
 
-export interface MyDelegation {
+export interface MyGrant {
   /** The latest end of the active delegation, null when there is none. */
   readonly until: Date | null;
   readonly workflows: readonly OwnerWorkflow[];
 }
 
 /** The active delegation of `GET /me/delegations` and the rows of `GET /me/owner-workflows`. */
-export function readMyDelegation(delegations: Record<string, unknown>, owned: Record<string, unknown>): MyDelegation {
-  const rows = Array.isArray(delegations.delegations) ? delegations.delegations : [];
+export function readMyGrant(listed: Record<string, unknown>, owned: Record<string, unknown>): MyGrant {
+  const rows = Array.isArray(listed.delegations) ? listed.delegations : [];
   const active = rows.map(record).find((d) => d?.state === "active");
   const end = str(active?.max_expires_at);
   const until = end === null ? null : new Date(end);
-  const listed = Array.isArray(owned.workflows) ? owned.workflows : [];
+  const own = Array.isArray(owned.workflows) ? owned.workflows : [];
   return {
     until: until === null || Number.isNaN(until.getTime()) ? null : until,
-    workflows: listed.flatMap((raw) => {
+    workflows: own.flatMap((raw) => {
       const w = record(raw);
       const workflow = str(w?.workflow);
       return workflow === null || !EDIT_NAME.test(workflow) ? [] : [{ workflow, title: str(w?.title) ?? workflow }];
@@ -60,22 +60,22 @@ export function readMyDelegation(delegations: Record<string, unknown>, owned: Re
   };
 }
 
-type DelegationState = { readonly kind: "ok"; readonly value: MyDelegation } | { readonly kind: "failed" } | null;
+type GrantState = { readonly kind: "ok"; readonly value: MyGrant } | { readonly kind: "failed" } | null;
 
-async function loadDelegation(lang: Language, fetcher?: Fetch): Promise<DelegationState> {
-  const [delegations, owned] = await Promise.all([
+async function loadGrant(lang: Language, fetcher?: Fetch): Promise<GrantState> {
+  const [granted, owned] = await Promise.all([
     getJson("/api/v1/me/delegations", fetcher, lang),
     getJson("/api/v1/me/owner-workflows", fetcher, lang),
   ]);
-  return delegations.status === 200 && owned.status === 200
-    ? { kind: "ok", value: readMyDelegation(delegations.body, owned.body) }
+  return granted.status === 200 && owned.status === 200
+    ? { kind: "ok", value: readMyGrant(granted.body, owned.body) }
     : { kind: "failed" };
 }
 
-function DelegationCard({ lang, fetcher }: { readonly lang: Language; readonly fetcher?: Fetch }) {
-  const [state, setState] = useState<DelegationState>(null);
+function GrantCard({ lang, fetcher }: { readonly lang: Language; readonly fetcher?: Fetch }) {
+  const [state, setState] = useState<GrantState>(null);
   useEffect(() => {
-    void loadDelegation(lang, fetcher).then(setState);
+    void loadGrant(lang, fetcher).then(setState);
   }, [lang, fetcher]);
   const title = text(lang, "me.delegation");
   if (state === null) {
@@ -262,7 +262,7 @@ export function MePage({ lang, csrf, fetcher }: { readonly lang: Language; reado
       <Card title={text(lang, "me.deputies")} id="me-deputies" level={2}>
         <Dl items={[[text(lang, "me.deputiesCount"), String(state.value.deputies)]]} />
       </Card>
-      <DelegationCard lang={lang} fetcher={fetcher} />
+      <GrantCard lang={lang} fetcher={fetcher} />
     </Grid>
   );
 }

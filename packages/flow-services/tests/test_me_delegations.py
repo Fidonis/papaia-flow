@@ -10,6 +10,7 @@ with ``identity_revoked``.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import time
 import uuid
@@ -276,7 +277,7 @@ async def _active(r: ApiRig, name: str, title: str, owner: str) -> None:
         folder="office",
         state="active",
         definition=_definition(name, title),
-        definition_digest="sha256:" + name[0] * 64,
+        definition_digest="sha256:" + hashlib.sha256(name.encode()).hexdigest(),
         deployment_digest=None,
         lock=None,
         capabilities=[],

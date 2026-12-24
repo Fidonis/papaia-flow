@@ -4530,6 +4530,46 @@
     "kind": "text"
   },
   {
+    "key": "console.me.delegation",
+    "text": "Delegation for your workflows",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationUntil",
+    "text": "Granted, valid at most until {date}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationNone",
+    "text": "You have not granted the delegation. Workflows under your account start only once you grant it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationGrant",
+    "text": "Grant delegation",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationRenew",
+    "text": "Renew delegation",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.ownerWorkflows",
+    "text": "Workflows that start by themselves under your account",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.ownerNone",
+    "text": "No workflow starts by itself under your account.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationFailed",
+    "text": "The state of your delegation cannot be read right now.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.connection",
     "text": "Connection",
     "kind": "text"
