@@ -29,6 +29,9 @@ file mirrors the published releases.
   incomplete draft) asks first.
 - "Neuer Ablauf": a missing title is named at its field, which takes the focus.
 - Tasks: a release task names the workflow by its title.
+- Approvals: a task whose step has no name reads as the workflow's title; in
+  the editor the name of an approval step says the deciding person reads it
+  as the task.
 - Submission: the reasons of the risk level name who the workflow runs as and
   its data class in words instead of the internal value.
 - Review page: after the own decision the buttons give way to "Ihre
