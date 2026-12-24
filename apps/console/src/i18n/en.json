@@ -543,6 +543,7 @@
   "start.choose": "Please choose",
   "start.create": "Create draft",
   "start.created": "Draft “{name}” created.",
+  "start.openDraft": "Open the draft",
   "start.toLibrary": "To the workflows",
   "start.problem.title": "Give a title of at most 120 characters.",
   "start.problem.name": "The short name starts with a lower-case letter and holds only lower-case letters, digits and hyphens.",

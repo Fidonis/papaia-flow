@@ -166,6 +166,7 @@ describe("GuidedStartPage", () => {
       service_account: "svc-flow-hr",
     });
     expect(screen.getByRole("status").textContent).toContain("Entwurf „urlaubsantrag“ angelegt.");
+    expect(screen.getByRole("link", { name: "Entwurf öffnen" }).getAttribute("href")).toBe("/workflows/urlaubsantrag/edit");
   });
 
   it("skips the form question, needs no account without waiting, and shows the refusal of flow-api", async () => {

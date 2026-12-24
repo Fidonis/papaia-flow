@@ -543,6 +543,7 @@
   "start.choose": "Bitte wählen",
   "start.create": "Entwurf anlegen",
   "start.created": "Entwurf „{name}“ angelegt.",
+  "start.openDraft": "Entwurf öffnen",
   "start.toLibrary": "Zu den Abläufen",
   "start.problem.title": "Geben Sie einen Titel mit höchstens 120 Zeichen an.",
   "start.problem.name": "Der Kurzname beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und Bindestriche.",
