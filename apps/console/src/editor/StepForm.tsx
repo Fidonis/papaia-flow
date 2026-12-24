@@ -50,6 +50,13 @@ const UNITS = ["m", "h", "d", "bd"] as const;
 const WHOLE = /^\$\{[^}]{1,500}\}$/;
 // Fields the schedule form sets instead of the generated ones.
 const SCHEDULE_FIELDS = new Set(["cron", "timezone"]);
+// The zones the browser knows, the usual ones of the installations first.
+const ZONES: readonly string[] = (() => {
+  const usual = ["Europe/Berlin", "Europe/Vienna", "Europe/Zurich", "UTC"];
+  const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  return [...usual, ...known.filter((z) => !usual.includes(z))];
+})();
+const UTC = new Set(["UTC", "Etc/UTC", "GMT", "Etc/GMT"]);
 
 export interface StepFormProps {
   readonly lang: Language;
@@ -534,9 +541,18 @@ function ScheduleFields(props: {
               value={answers.timezone}
               aria-describedby={`${id}-zone-help${props.error === null ? "" : ` ${id}-schedule-error`}`}
               aria-invalid={props.error === null ? undefined : "true"}
+              list={`${id}-zones`}
               onChange={(e) => set({ timezone: e.target.value.trim() })}
             />
-            <p id={`${id}-zone-help`}>{text(lang, "editor.schedule.timezoneHelp")}</p>
+            <datalist id={`${id}-zones`}>
+              {ZONES.map((zone) => (
+                <option key={zone} value={zone} />
+              ))}
+            </datalist>
+            <p id={`${id}-zone-help`}>
+              {text(lang, "editor.schedule.timezoneHelp")}
+              {UTC.has(answers.timezone) ? ` ${text(lang, "editor.schedule.utcHint")}` : ""}
+            </p>
           </div>
         </>
       )}

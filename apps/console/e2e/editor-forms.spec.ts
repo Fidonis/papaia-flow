@@ -120,7 +120,7 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
   const schedule = await settings(page, "Zeitplan");
   await schedule.getByLabel("Wiederholung").selectOption({ label: "werktags (Montag bis Freitag)" });
   await schedule.getByLabel("Uhrzeit").fill("08:00");
-  await schedule.getByRole("textbox", { name: "Zeitzone" }).fill("Europe/Berlin");
+  await schedule.getByRole("combobox", { name: "Zeitzone" }).fill("Europe/Berlin");
   await apply(page, schedule, "bericht-ra3");
 
   const read = await settings(page, "Dokument lesen");

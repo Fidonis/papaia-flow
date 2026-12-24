@@ -784,6 +784,7 @@
   "editor.schedule.time": "Uhrzeit",
   "editor.schedule.timezone": "Zeitzone",
   "editor.schedule.timezoneHelp": "Die Uhrzeit gilt in dieser Zeitzone, auch nach einer Zeitumstellung, z. B. Europe/Berlin.",
+  "editor.schedule.utcHint": "Mit UTC läuft 8 Uhr im Winter um 9 Uhr und im Sommer um 10 Uhr deutscher Zeit.",
   "editor.schedule.invalid.time": "Geben Sie eine Uhrzeit wie 08:00 ein.",
   "editor.schedule.invalid.timezone": "Diese Zeitzone ist nicht bekannt. Geben Sie z. B. Europe/Berlin ein.",
   "editor.schedule.invalid.weekday": "Wählen Sie einen Wochentag.",

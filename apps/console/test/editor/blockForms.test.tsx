@@ -386,7 +386,7 @@ describe("schedule form (FLO-05-A6)", () => {
     const time = within(form).getByLabelText("Uhrzeit");
     await user.clear(time);
     await user.type(time, weekdays.form.time);
-    const zone = within(form).getByRole("textbox", { name: "Zeitzone" });
+    const zone = within(form).getByRole("combobox", { name: "Zeitzone" });
     await user.clear(zone);
     await user.type(zone, weekdays.form.timezone);
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
@@ -407,7 +407,7 @@ describe("schedule form (FLO-05-A6)", () => {
     const time = within(form).getByLabelText("Uhrzeit");
     await user.clear(time);
     await user.type(time, "08:00");
-    const zone = within(form).getByRole("textbox", { name: "Zeitzone" });
+    const zone = within(form).getByRole("combobox", { name: "Zeitzone" });
     await user.clear(zone);
     await user.type(zone, "Europe/Berlin");
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
@@ -428,12 +428,22 @@ describe("schedule form (FLO-05-A6)", () => {
     unmount();
     render(<StepForm lang="de" step="Zeitplan" title="" fields={fields} values={{ cron: "0 7 * * 1", timezone: "Europe/Berlin" }} problems={[]} focus={null} schedule onApply={onApply} onCancel={vi.fn()} />);
     expect((screen.getByRole("combobox", { name: "Wochentag" }) as HTMLSelectElement).value).toBe("1");
-    const zone = screen.getByRole("textbox", { name: "Zeitzone" });
+    const zone = screen.getByRole("combobox", { name: "Zeitzone" });
     await user.clear(zone);
     await user.type(zone, "Mars/Olympus");
     await user.click(screen.getByRole("button", { name: "Übernehmen" }));
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Diese Zeitzone ist nicht bekannt. Geben Sie z. B. Europe/Berlin ein.")).toBeTruthy();
+  });
+
+  it("suggests the zones and says what UTC means for a German clock", () => {
+    const fields = fieldsOf(block("schedule/cron@1").schema, "de");
+    render(<StepForm lang="de" step="Zeitplan" title="" fields={fields} values={{ cron: "0 8 * * 1-5" }} problems={[]} focus={null} schedule onApply={vi.fn()} onCancel={vi.fn()} />);
+    const zone = screen.getByRole("combobox", { name: "Zeitzone" }) as HTMLInputElement;
+    expect(zone.value).toBe("UTC");
+    const listed = [...(zone.list?.querySelectorAll("option") ?? [])].map((o) => o.value);
+    expect(listed[0]).toBe("Europe/Berlin");
+    expect(screen.getByText(/Mit UTC läuft 8 Uhr im Winter um 9 Uhr/)).toBeTruthy();
   });
 
   it("turns each repetition into a rule and back", () => {
