@@ -68,6 +68,8 @@ export interface StepFormProps {
   readonly sources?: readonly Source[];
   /** What the step passes on to later steps; absent when the form does not list it. */
   readonly outputs?: readonly Output[] | undefined;
+  /** The titles of what the block hands on, by name: the rows of its example. */
+  readonly outputTitles?: Readonly<Record<string, string>> | undefined;
   /** The field whose names are the step's outputs (`set@1`: "values"), listed as typed. */
   readonly outputsFrom?: string | undefined;
   /** The block is the schedule trigger: its rule is set with the schedule form. */
@@ -1071,7 +1073,7 @@ export function StepForm(props: StepFormProps): ReactElement {
   const conditionRule = props.condition ?? { show: "collapsed" as const };
   const describedStored = props.expert !== undefined && props.expert.description.trim() !== "";
   const inputLabel = (name: string): string => fields.find((f) => f.name === name)?.label ?? name;
-  const outputLabel = (name: string): string => props.outputs?.find((o) => o.reference.endsWith(`.${name}}`))?.label ?? name;
+  const outputLabel = (name: string): string => props.outputs?.find((o) => o.reference.endsWith(`.${name}}`))?.label ?? props.outputTitles?.[name] ?? name;
   const neighbours = head?.neighbours;
   return (
     // The settings as one form for assistive technology; the <form> element

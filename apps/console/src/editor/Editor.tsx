@@ -28,7 +28,7 @@ import type { Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
-import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
+import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
 import { Palette } from "./Palette";
@@ -1847,6 +1847,7 @@ function Configure(props: {
       focusSeq={props.target.seq}
       sources={[...decisions, ...sources]}
       outputs={outputs}
+      outputTitles={propertyTitles(block?.output, props.lang)}
       outputsFrom={typeof block?.output?.["x-properties-from"] === "string" ? block.output["x-properties-from"] : undefined}
       schedule={timed}
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
