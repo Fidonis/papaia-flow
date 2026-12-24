@@ -362,6 +362,8 @@
   "editor.hintMany": "{n} Hinweise",
   "editor.hints": "Hinweise ({n})",
   "editor.problemsAndHints": "Probleme ({n}), Hinweise ({m})",
+  "editor.problemsHide": "Ausblenden",
+  "editor.problemsShow": "Anzeigen",
   "editor.toField": "Zum Feld",
   "validation.contact": "Ihre Ansprechstelle",
   "validation.unknown": "Im Ablauf stimmt etwas nicht.",

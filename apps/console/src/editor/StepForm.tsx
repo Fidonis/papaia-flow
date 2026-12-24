@@ -1359,6 +1359,8 @@ export function Problems(props: {
   readonly onJump: (problem: Problem) => void;
 }): ReactElement {
   const { lang, problems } = props;
+  // The list folds to its count line, so it leaves the room to the canvas or the settings.
+  const [folded, setFolded] = useState(false);
   const consequence = (problem: Problem, given: string): string =>
     props.unsaved === true ? text(lang, "editor.notSavedYet") : problem.warning === true ? consequenceText(lang, "change_kept") : given;
   // Findings that block are problems; the others (warnings) are hints.
@@ -1382,10 +1384,15 @@ export function Problems(props: {
       {problems.length > 0 && (
         <section className="flow-editor-problems" aria-label={summary} data-tone={blocking === 0 ? "hint" : undefined}>
           {/* The count, visible; the polite status above reads it out. */}
-          <p className="flow-editor-problems-title" aria-hidden="true">
-            {summary}
-          </p>
-          <ul>
+          <div className="flow-editor-problems-head">
+            <p className="flow-editor-problems-title" aria-hidden="true">
+              {summary}
+            </p>
+            <button type="button" className={classes.btn} data-pk-variant="ghost" aria-expanded={!folded} onClick={() => setFolded((f) => !f)}>
+              {text(lang, folded ? "editor.problemsShow" : "editor.problemsHide")}
+            </button>
+          </div>
+          <ul hidden={folded}>
             {problems.map((problem, index) => {
               const message = validationMessage(lang, problem.code, problem.values);
               return (

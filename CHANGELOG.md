@@ -29,6 +29,8 @@ file mirrors the published releases.
   incomplete draft) asks first.
 - "Neuer Ablauf": a missing title is named at its field, which takes the focus.
 - Tasks: a release task names the workflow by its title.
+- Editor: the list of problems folds to its count line ("Ausblenden"), so it
+  leaves the room to the canvas or the settings.
 - An address no page of the console takes shows "Seite nicht gefunden" with
   links to the overview and the workflows.
 - Runs: the list names the step a run stands at by its title

@@ -362,6 +362,8 @@
   "editor.hintMany": "{n} notes",
   "editor.hints": "Notes ({n})",
   "editor.problemsAndHints": "Problems ({n}), notes ({m})",
+  "editor.problemsHide": "Hide",
+  "editor.problemsShow": "Show",
   "editor.toField": "Go to the field",
   "validation.contact": "your contact",
   "validation.unknown": "Something in the workflow is not right.",

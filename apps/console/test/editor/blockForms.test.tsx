@@ -258,6 +258,10 @@ describe("findings of flow-api about the assignees (FLO-05, FLO-30)", () => {
     render(<Editor lang="de" initial={draft} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} remoteProblems={remote} />);
     const list = screen.getByRole("region", { name: "Probleme (1)" });
     expect(within(list).getByText(/Rolle „einkauf“/)).toBeTruthy();
+    // The list folds to its count line and opens again.
+    await user.click(within(list).getByRole("button", { name: "Ausblenden" }));
+    expect(within(list).queryByRole("button", { name: "Zum Feld" })).toBeNull();
+    await user.click(within(list).getByRole("button", { name: "Anzeigen" }));
     await user.click(within(list).getByRole("button", { name: "Zum Feld" }));
     expect(screen.getByRole("form", { name: "Einstellungen für Freigabe" })).toBeTruthy();
   });
