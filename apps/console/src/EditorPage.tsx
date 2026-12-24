@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { validationMessage } from "./i18n/validation";
-import { Alert, ErrorBlock, Loading, Message } from "./kit";
+import { Alert, Badge, ErrorBlock, Loading, Message } from "./kit";
 import { Editor } from "./editor/Editor";
 import { choicesOf, type Hidden } from "./editor/catalog";
 import { fieldsOf, type Problem } from "./editor/form";
@@ -810,7 +810,11 @@ function StatusLine({
         {shown}
       </p>
       {/* A change of an active workflow is a draft beside it until its review. */}
-      {shown === "" && active && <p className="flow-draft-status">{text(lang, storedActive ? "draft.isActive" : "draft.activeStays")}</p>}
+      {shown === "" && active && (
+        <p className="flow-draft-status">
+          <Badge text={text(lang, "status.active")} tone="success" /> {text(lang, storedActive ? "draft.isActive" : "draft.activeStays")}
+        </p>
+      )}
     </>
   );
 }
