@@ -3352,6 +3352,338 @@
    "type": "docs/pdf_text@1"
   },
   {
+   "connects": false,
+   "data_class_max": null,
+   "description": {
+    "de": "Zeigt, welche Werte eine Word-Vorlage braucht.",
+    "en": "Shows which values a Word template needs."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "artifact": {
+      "ref": "art-4711"
+     }
+    },
+    "output": {
+     "names": [
+      "kunde",
+      "summe"
+     ],
+     "schema": {
+      "properties": {
+       "kunde": {
+        "type": "string"
+       },
+       "summe": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "kunde",
+       "summe"
+      ],
+      "type": "object"
+     }
+    },
+    "title": {
+     "de": "Die Angebotsvorlage braucht einen Kunden und eine Summe.",
+     "en": "The offer template needs a customer and a total."
+    }
+   },
+   "identity": null,
+   "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     }
+    ],
+    "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Eine Word-Datei (.docx, .dotx) mit Platzhaltern wie {{name}}, aus einem früheren Schritt.",
+       "en": "A Word file (.docx, .dotx) with placeholders such as {{name}}, from an earlier step."
+      },
+      "x-title": {
+       "de": "Vorlage",
+       "en": "Template"
+      }
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string",
+      "x-description": {
+       "de": "Die Vorlage als Base64-Text, wenn sie nicht als Datei vorliegt.",
+       "en": "The template as Base64 text when it is not at hand as a file."
+      },
+      "x-title": {
+       "de": "Vorlage direkt angeben (Base64)",
+       "en": "Template given directly (Base64)"
+      }
+     }
+    },
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Die Namen der obersten Ebene.",
+       "en": "The names on the top level."
+      },
+      "x-title": {
+       "de": "Namen",
+       "en": "Names"
+      }
+     },
+     "schema": {
+      "type": "object",
+      "x-description": {
+       "de": "Welche Werte die Vorlage braucht, als Beschreibung für ein Formular.",
+       "en": "Which values the template needs, as a description for a form."
+      },
+      "x-title": {
+       "de": "Felder",
+       "en": "Fields"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Felder einer Word-Vorlage",
+    "en": "Fields of a Word template"
+   },
+   "type": "docs/docx_fields@1"
+  },
+  {
+   "connects": false,
+   "data_class_max": null,
+   "description": {
+    "de": "Füllt eine Word-Vorlage mit Werten und gibt das Dokument als Datei weiter.",
+    "en": "Fills a Word template with values and hands the document on as a file."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "artifact": {
+      "ref": "art-4711"
+     },
+     "data": {
+      "kunde": "Muster GmbH",
+      "positionen": [
+       {
+        "preis": 1250,
+        "text": "Beratung"
+       }
+      ],
+      "summe": 1250
+     }
+    },
+    "output": {
+     "artifact": {
+      "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "ref": "art-4712",
+      "sha256": "sha256:9f2c…",
+      "size": 18432
+     },
+     "missing": []
+    },
+    "title": {
+     "de": "Aus der Angebotsvorlage wird ein Angebot für die Muster GmbH.",
+     "en": "The offer template becomes an offer for Muster GmbH."
+    }
+   },
+   "identity": null,
+   "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     }
+    ],
+    "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Eine Word-Datei (.docx, .dotx) mit Platzhaltern wie {{name}}, aus einem früheren Schritt.",
+       "en": "A Word file (.docx, .dotx) with placeholders such as {{name}}, from an earlier step."
+      },
+      "x-title": {
+       "de": "Vorlage",
+       "en": "Template"
+      }
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string",
+      "x-description": {
+       "de": "Die Vorlage als Base64-Text, wenn sie nicht als Datei vorliegt.",
+       "en": "The template as Base64 text when it is not at hand as a file."
+      },
+      "x-title": {
+       "de": "Vorlage direkt angeben (Base64)",
+       "en": "Template given directly (Base64)"
+      }
+     },
+     "data": {
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte für die Platzhalter der Vorlage, unter deren Namen.",
+       "en": "The values for the placeholders of the template, under their names."
+      },
+      "x-title": {
+       "de": "Inhalte",
+       "en": "Contents"
+      }
+     },
+     "language": {
+      "enum": [
+       "de",
+       "en"
+      ],
+      "x-description": {
+       "de": "Wie |money, |number und |date in der Vorlage geschrieben werden; leer = deutsch.",
+       "en": "How |money, |number and |date in the template are written; empty = German."
+      },
+      "x-title": {
+       "de": "Schreibweise",
+       "en": "Way of writing"
+      }
+     },
+     "missing": {
+      "enum": [
+       "error",
+       "empty",
+       "mark"
+      ],
+      "x-description": {
+       "de": "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
+       "en": "Stop (error), leave it empty (empty) or mark the place (mark)."
+      },
+      "x-title": {
+       "de": "Wenn ein Wert fehlt",
+       "en": "When a value is missing"
+      }
+     }
+    },
+    "required": [
+     "data"
+    ],
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "data",
+     "language",
+     "missing"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Das ausgefüllte Word-Dokument als Datei für die nächsten Schritte.",
+       "en": "The filled Word document as a file for the next steps."
+      },
+      "x-title": {
+       "de": "Dokument",
+       "en": "Document"
+      }
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Platzhalter, für die kein Wert da war.",
+       "en": "Placeholders without a value."
+      },
+      "x-title": {
+       "de": "Fehlende Werte",
+       "en": "Missing values"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Word-Vorlage füllen",
+    "en": "Fill a Word template"
+   },
+   "type": "docs/docx_fill@1"
+  },
+  {
    "config_schema": {
     "properties": {
      "directory": {
@@ -3534,11 +3866,35 @@
      },
      {
       "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
        "content_base64"
       ]
      }
     ],
     "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Eine Datei aus einem früheren Schritt, etwa ein ausgefülltes Dokument.",
+       "en": "A file of an earlier step, such as a filled document."
+      },
+      "x-title": {
+       "de": "Datei aus einem Schritt",
+       "en": "File of a step"
+      }
+     },
      "content_base64": {
       "type": "string",
       "x-description": {
@@ -3591,6 +3947,7 @@
     "x-order": [
      "path",
      "text",
+     "artifact",
      "content_base64",
      "overwrite"
     ]
@@ -3783,7 +4140,15 @@
    "input_schema": {
     "properties": {
      "as_text": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Gibt den Inhalt einer kleinen Textdatei zusätzlich als Text weiter.",
+       "en": "Hands on the content of a small text file as text as well."
+      },
+      "x-title": {
+       "de": "Auch als Text",
+       "en": "Also as text"
+      }
      },
      "path": {
       "type": "string",
@@ -3831,19 +4196,59 @@
        "size",
        "media_type"
       ],
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die gelesene Datei für die nächsten Schritte.",
+       "en": "The file that was read, for the next steps."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
      },
      "media_type": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Typ der Datei, etwa application/pdf.",
+       "en": "The type of the file, such as application/pdf."
+      },
+      "x-title": {
+       "de": "Dateityp",
+       "en": "File type"
+      }
      },
      "path": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der gelesenen Datei.",
+       "en": "Path of the file read."
+      },
+      "x-title": {
+       "de": "Pfad",
+       "en": "Path"
+      }
      },
      "size": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt als Text, wenn das eingeschaltet ist.",
+       "en": "The content as text when that is switched on."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
      }
     },
     "type": "object"

@@ -1,0 +1,74 @@
+format: flow.regression/1
+cases:
+  - name: a released offer is filed under its number
+    trigger: requested
+    event: &event
+      id: run-0001
+      data:
+        number: O-2026-17
+        customer: Muster GmbH
+        date: "2026-12-24"
+        items: [{text: Consulting, price: 1250}]
+    results: &filled
+      template:
+        output:
+          artifact: &template
+            ref: art_1
+            sha256: "sha256:t"
+            size: 9000
+            media_type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+          path: templates/offer.docx
+          size: 9000
+      fill:
+        output:
+          artifact: &document {<<: *template, ref: art_2, sha256: "sha256:d", size: 9500}
+          missing: [note]
+      draft: {output: {path: drafts/offer-O-2026-17.docx, size: 9500, sha256: d}}
+      release: {output: {decision: approve, decided_by: [anna], form: {}}}
+      route[0]/presented:
+        output:
+          artifact: {<<: *document, ref: art_3}
+          path: drafts/offer-O-2026-17.docx
+          size: 9500
+      route[0]/same[0]/file:
+        output:
+          from: drafts/offer-O-2026-17.docx
+          path: released/offer-O-2026-17.docx
+          size: 9500
+    expect:
+      steps: [template, fill, draft, release, "route[0]/presented", "route[0]/same[0]/file"]
+      outcome: succeeded
+      config:
+        draft:
+          input:
+            path: drafts/offer-O-2026-17.docx
+            artifact: *document
+            overwrite: true
+        release:
+          details: {File: drafts/offer-O-2026-17.docx, Checksum: "sha256:d"}
+        route[0]/same[0]/file:
+          input: {from: drafts/offer-O-2026-17.docx, to: released/offer-O-2026-17.docx}
+  - name: a draft changed after it was presented is not released
+    trigger: requested
+    event: *event
+    results:
+      <<: *filled
+      route[0]/presented:
+        output:
+          artifact: {<<: *document, ref: art_3, sha256: "sha256:other"}
+          path: drafts/offer-O-2026-17.docx
+          size: 9600
+      route[0]/same/default/changed: {output: {}}
+    expect:
+      steps: [template, fill, draft, release, "route[0]/presented", "route[0]/same/default/changed"]
+      outcome: succeeded
+  - name: a rejected offer stays a draft
+    trigger: requested
+    event: *event
+    results:
+      <<: *filled
+      release: {output: {decision: reject, decided_by: [anna], form: {}}}
+      route/default/rejected: {output: {}}
+    expect:
+      steps: [template, fill, draft, release, "route/default/rejected"]
+      outcome: succeeded

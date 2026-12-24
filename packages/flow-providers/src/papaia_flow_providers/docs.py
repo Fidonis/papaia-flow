@@ -1,7 +1,8 @@
 """Shipped provider ``docs``: read and write documents (AR-51; A1, A7).
 
 Pure transformations without a connection and without network access: CSV
-read and write, XML read, Excel (``.xlsx``) read and PDF text. Every action
+read and write, XML read, Excel (``.xlsx``) read, PDF text and Word documents
+from templates (:mod:`docx_template`, ADR 0216). Every action
 is ``read`` and ``safe``: the same input gives the same output, nothing
 outside changes. Documents arrive base64-encoded in the input (``content``)
 or, for text formats, as ``text``. In place of ``content`` a reader takes
@@ -70,7 +71,7 @@ import uvicorn
 from starlette.applications import Starlette
 
 from papaia_flow_contract import limits
-from papaia_flow_providers import safe_xml
+from papaia_flow_providers import docx_template, safe_xml
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import PAGE_MAX_BYTES, Fetcher, PageWriter, Uploader, fetch_input
@@ -233,6 +234,35 @@ MANIFEST: dict[str, Any] = {
                     "pages": {"type": "array"},
                     "page_count": {"type": "integer"},
                     "truncated": {"type": "boolean"},
+                },
+            ),
+            _action(
+                "docx_fields",
+                "Fields of a Word template",
+                "Felder einer Word-Vorlage",
+                {"anyOf": _ONE_OF_CONTENT, "properties": dict(_CONTENT)},
+                {
+                    "schema": {"type": "object"},
+                    "names": {"type": "array", "items": {"type": "string"}},
+                },
+            ),
+            _action(
+                "docx_fill",
+                "Fill a Word template",
+                "Word-Vorlage füllen",
+                {
+                    "required": ["data"],
+                    "anyOf": _ONE_OF_CONTENT,
+                    "properties": {
+                        **_CONTENT,
+                        "data": {"type": "object"},
+                        "language": {"enum": list(docx_template.LANGUAGES)},
+                        "missing": {"enum": list(docx_template.MISSING)},
+                    },
+                },
+                {
+                    "artifact": _PAGES["items"],
+                    "missing": {"type": "array", "items": {"type": "string"}},
                 },
             ),
         ],
@@ -558,6 +588,41 @@ async def pdf_text(data: Any) -> dict[str, Any]:
     return await asyncio.to_thread(_pdf_pages, raw, max_pages, allow_empty)
 
 
+# -- Word ---------------------------------------------------------------------
+
+
+async def docx_fields(data: Any) -> dict[str, Any]:
+    raw = _bytes(_object(data), text_ok=False)
+    schema = await asyncio.to_thread(docx_template.fields, raw)
+    return {"schema": schema, "names": list(schema["properties"])}
+
+
+async def docx_fill(data: Any, call: dict[str, Any], artifacts: Uploader | None) -> dict[str, Any]:
+    """The filled document as an artifact bound to the execution."""
+    data = _object(data)
+    if artifacts is None:
+        raise ActionFailure("permanent", "no artifact channel to Flow is configured")
+    execution = str(call.get("execution_id") or "")
+    if not execution:
+        raise ActionFailure("invalid_input", "filling a template needs the call's execution id")
+    language = data.get("language", docx_template.LANGUAGES[0])
+    if language not in docx_template.LANGUAGES:
+        raise ActionFailure("invalid_input", "unknown language")
+    missing = data.get("missing", docx_template.MISSING[0])
+    if missing not in docx_template.MISSING:
+        raise ActionFailure("invalid_input", "missing is error, empty or mark")
+    template = _bytes(data, text_ok=False)
+    filled, names = await asyncio.to_thread(
+        docx_template.fill, template, data.get("data"), language=language, missing=missing
+    )
+    try:
+        ref = await artifacts.upload_artifact(filled, docx_template.MEDIA_TYPE, execution=execution)
+    except httpx.HTTPError as exc:
+        raise ActionFailure("retryable", f"artifact upload failed: {type(exc).__name__}") from exc
+    artifact = {k: ref[k] for k in ("ref", "sha256", "size", "media_type")}
+    return {"artifact": artifact, "missing": names}
+
+
 async def csv_export(
     data: Any,
     call: dict[str, Any],
@@ -628,6 +693,12 @@ def create_app(
     async def run_pdf_text(data: Any, _call: dict[str, Any]) -> Any:
         return await pdf_text(await _inline(data, artifacts))
 
+    async def run_docx_fields(data: Any, _call: dict[str, Any]) -> Any:
+        return await docx_fields(await _inline(data, artifacts))
+
+    async def run_docx_fill(data: Any, call: dict[str, Any]) -> Any:
+        return await docx_fill(await _inline(data, artifacts), call, artifacts)
+
     return provider_app(
         MANIFEST,
         actions={
@@ -636,6 +707,8 @@ def create_app(
             "xml_read": run_xml_read,
             "xlsx_read": run_xlsx_read,
             "pdf_text": run_pdf_text,
+            "docx_fields": run_docx_fields,
+            "docx_fill": run_docx_fill,
         },
     )
 
