@@ -23,6 +23,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Overview: each figure card reads label, number, note from the top, with
+  the numbers of a row on one line; a time saved that is not set says
+  "Noch offen" and where to set it instead of a bare dash.
 - Test run of a workflow started by a provider's trigger (a new file, an
   incoming mail): the form offers the data the trigger hands on, prefilled
   with the catalogue's example, instead of saying the trigger brings no
