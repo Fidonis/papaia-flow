@@ -24,6 +24,15 @@ receiver does with a delivery:
   existing event path (:meth:`PgIngress.deliver`): deduplication by source
   and id, rate limit and backlog as for every provider, ``202``.
 
+A link derived from the platform catalog (ADR 0136) also takes the profile of
+the platform's event contract (papaia-kit ``contract/events.md``, add-on API
+generation 23), which the core wires and every add-on's sender speaks: the
+signature is that of Standard Webhooks over ``<webhook-id>.<webhook-timestamp>.
+<body>`` without the target (the core's secret belongs to this one pair of
+entry and receiver, so it binds the delivery already), ``source`` is the entry
+id and ``type`` is ``<entry id>/<event>@<version>``. Such a link keeps taking
+the profile above as well.
+
 The receiver changes no link and approves nothing. It evaluates the ``map``
 of a declaration in the sandbox of the expression language; the root is
 ``input`` with ``body`` and ``headers`` (signature and credentials left
@@ -59,6 +68,7 @@ from papaia_flow_contract.ingress import (
 )
 from papaia_flow_contract.signing import WINDOW_S, SignatureError, SigningKeys, verify
 from papaia_flow_interpreter.evaluator import Evaluator, ExpressionFailedError
+from papaia_flow_services import links
 from papaia_flow_services.links_api import LINK_SECRETS_PATH
 
 log = logging.getLogger("flow.ingress.links")
@@ -139,6 +149,20 @@ class SecretRelay:
             del self._kept[addon]
 
 
+def _of_catalog(row: asyncpg.Record) -> bool:
+    """Whether the link was derived from the platform catalog (ADR 0136)."""
+    return str(row["proposed_by"] or "").startswith(links.CATALOG_AUTHOR)
+
+
+def _entry_of(declaration: dict[str, Any], source: Any) -> str | None:
+    """The entry id ``source`` when it names the link of ``declaration`` (the
+    link name is the entry id with ``.`` and ``_`` as ``-``), else None."""
+    if not isinstance(source, str) or not 0 < len(source) <= 128:  # noqa: PLR2004
+        return None
+    name = source.replace(".", "-").replace("_", "-")
+    return source if declaration["source"] == link.SOURCE_PREFIX + name else None
+
+
 @dataclass(frozen=True)
 class Answer:
     status: int
@@ -185,15 +209,22 @@ class LinkReceiver:
         named = len(event) <= link.ENTRY_NAME_MAX and link.ENTRY_NAME.fullmatch(event)
         row = await self._link(addon) if named else None
         secrets = await self.secrets_of(addon) if row is not None else ()
+        keys = SigningKeys(secrets=secrets or (_NO_SECRET,))
         try:
-            msg_id = verify(
-                headers,
-                raw,
-                SigningKeys(secrets=secrets or (_NO_SECRET,)),
-                now=self.clock(),
-                # Add-on and event are part of what is signed.
-                bound=f"{addon}/{event}",
-            )
+            try:
+                msg_id = verify(
+                    headers,
+                    raw,
+                    keys,
+                    now=self.clock(),
+                    # Add-on and event are part of what is signed.
+                    bound=f"{addon}/{event}",
+                )
+            except SignatureError:
+                if row is None or not _of_catalog(row):
+                    raise
+                # The platform's event contract: the pair's own secret binds it.
+                msg_id = verify(headers, raw, keys, now=self.clock())
             if not secrets:
                 raise SignatureError("missing", "the link has no signing secret")
         except SignatureError as exc:
@@ -247,7 +278,7 @@ class LinkReceiver:
         if not link.ADDON_NAME.fullmatch(addon):
             return None
         return await self.pool.fetchrow(
-            "SELECT addon, provider, state, approved_declaration FROM flow_api.links"
+            "SELECT addon, provider, state, approved_declaration, proposed_by FROM flow_api.links"
             " WHERE addon = $1",
             addon,
         )
@@ -272,7 +303,7 @@ class LinkReceiver:
         except ValueError as exc:
             raise _quarantined("format", "not JSON") from exc
         if declared["format"] == "cloudevents":
-            envelope = self._cloudevent(declaration, declared, body)
+            envelope = self._cloudevent(declaration, declared, body, kit=_of_catalog(row))
         else:
             envelope = await self._mapped(declared, body, headers)
         schema = declared.get("data_schema")
@@ -284,14 +315,21 @@ class LinkReceiver:
 
     @staticmethod
     def _cloudevent(
-        declaration: dict[str, Any], declared: dict[str, Any], body: Any
+        declaration: dict[str, Any], declared: dict[str, Any], body: Any, *, kit: bool = False
     ) -> dict[str, Any]:
         if not isinstance(body, dict) or body.get("specversion") != "1.0":
             raise _quarantined("format", "no CloudEvents envelope")
-        if body.get("source") != declaration["source"]:
-            raise _refused("wrong_source")
-        if body.get("type") != declared["name"]:
-            raise _refused("undeclared_event")
+        source, kind = body.get("source"), body.get("type")
+        entry = _entry_of(declaration, source) if kit else None
+        if entry is not None:
+            # The platform's event contract: the entry id names the link.
+            if kind != f"{entry}/{declared['name']}@{declared['version']}":
+                raise _refused("undeclared_event")
+        else:
+            if source != declaration["source"]:
+                raise _refused("wrong_source")
+            if kind != declared["name"]:
+                raise _refused("undeclared_event")
         if not isinstance(body.get("id"), str) or not body["id"]:
             raise _quarantined("format", "id")
         out = {"id": body["id"], "data": body.get("data")}

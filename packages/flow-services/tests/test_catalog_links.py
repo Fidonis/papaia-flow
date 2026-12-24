@@ -5,7 +5,9 @@ call before it is approved again. Needs ``FLOW_TEST_DSN``."""
 
 from __future__ import annotations
 
+import base64
 import json
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -14,12 +16,17 @@ import catalog_support as cs
 from api_support import ApiRig, api_rig, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
 from link_support import CRM, write_addon
+from papaia_kit import events as kit_events
 
 from papaia_flow_contract import link
+from papaia_flow_contract.ingress import PgIngress
+from papaia_flow_contract.signing import sign
+from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_services import file_paths, governance, links, platform_catalog
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.api_store import Deployments
 from papaia_flow_services.commands import LocalControl
+from papaia_flow_services.link_receiver import LinkReceiver
 
 TYPES = {
     "probe_items/read_item@1",
@@ -554,5 +561,79 @@ def test_an_entry_without_a_declaration_takes_over_no_approved_section_and_frees
             assert await refusal("crm_standin", "add_note", "internal", "service") == ""
             assert "crm_standin/add_note@1" in await _offered(r)
             assert (await _get(r, "/links/crm-standin"))["source_unsound"] is None
+
+    run(body())
+
+
+def test_a_catalog_link_takes_an_event_as_the_platforms_contract_signs_it(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """papaia-kit contract/events.md (add-on API generation 23): Standard Webhooks
+    over the body without the target, source = entry id, type = entry/event@version.
+    The sender here is the kit's own code, so both sides read one contract."""
+    secret = base64.b64encode(b"e" * 32).decode()
+
+    def kit_delivery(**change: Any) -> tuple[bytes, dict[str, str]]:
+        event = kit_events.cloud_event(
+            entry="probe.items",
+            name="item.added",
+            version=1,
+            data={"item_id": "i-1"},
+            event_id=str(uuid.uuid4()),
+        )
+        event.update(change)
+        raw = json.dumps(event, separators=(",", ":")).encode()
+        return raw, dict(kit_events.headers(secret, event["id"], raw))
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            catalog = cs.write(tmp_path / "services.json", cs.entry("probe.items"))
+            assert await _paths(r, catalog).scan() == {"link.proposed": 1}
+            await _approve(r, "probe-items")
+            registry = _links(r)
+            await registry.set_secret("probe-items", secret, actor="P-adm")
+            evaluator = Evaluator()
+            try:
+                receiver = LinkReceiver(
+                    r.env.pool,
+                    PgIngress(r.env.pool, b"k" * 32),
+                    evaluator,
+                    registry.signing_secrets,
+                )
+
+                async def post(raw: bytes, headers: dict[str, str]) -> tuple[int, Any]:
+                    answer = await receiver.receive("probe-items", "item.added", headers, raw)
+                    return answer.status, answer.handed_over
+
+                assert await post(*kit_delivery()) == (202, True)
+                # Another entry's id, or a type of another event, is refused.
+                refused = await post(*kit_delivery(source="probe.other"))
+                assert refused[0] == 403  # noqa: PLR2004
+                wrong_type = await post(*kit_delivery(type="probe.items/item.removed@1"))
+                assert wrong_type[0] == 403  # noqa: PLR2004
+                # The body changed after signing: no signature.
+                raw, headers = kit_delivery()
+                assert (await post(raw.replace(b"i-1", b"i-2"), headers))[0] == 401  # noqa: PLR2004
+                # A delivery signed for the target, the profile before, still counts.
+                message_id = str(uuid.uuid4())
+                event = {
+                    "specversion": "1.0",
+                    "id": message_id,
+                    "source": link.SOURCE_PREFIX + "probe-items",
+                    "type": "item.added",
+                    "data": {"item_id": "i-3"},
+                }
+                raw = json.dumps(event).encode()
+                bound = sign(
+                    raw,
+                    msg_id=message_id,
+                    timestamp=time.time(),
+                    secret=base64.b64decode(secret),
+                    bound="probe-items/item.added",
+                )
+                assert await post(raw, dict(bound)) == (202, True)
+            finally:
+                evaluator.close()
 
     run(body())
