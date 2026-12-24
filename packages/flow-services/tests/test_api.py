@@ -214,6 +214,8 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "submit_task_form",
         # The editor's draft and its edit lock (FL-04, ADR 0166).
         "save_draft",
+        "save_draft_scratch",
+        "delete_draft_scratch",
         "take_edit_lock",
         "release_edit_lock",
     }
