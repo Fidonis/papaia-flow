@@ -1787,6 +1787,18 @@
       },
       "x-widget": "principals"
      },
+     "details": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile eine Bezeichnung und ihr Wert, etwa Name und Zeitraum aus dem Antrag. Die entscheidende Person sieht sie in ihrer Aufgabe.",
+       "en": "One label and its value per row, for example the name and dates from the request. The deciding person sees them in the task."
+      },
+      "x-title": {
+       "de": "Angaben für die Entscheidung",
+       "en": "Details for the decision"
+      },
+      "x-widget": "pairs"
+     },
      "due": {
       "type": "string",
       "x-description": {
