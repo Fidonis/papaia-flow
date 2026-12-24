@@ -1515,5 +1515,6 @@
   "example.seconds": "{n} Sekunden",
   "library.ownerUnknown": "Unbekannte Person",
   "library.ownerId": "Kennung beginnt mit {id}",
-  "editor.noMatchingConnection": "Keine passende Verbindung in diesem Ordner. Bitten Sie die Verwaltung, eine Verbindung für diesen Baustein mit Ihnen zu teilen."
+  "editor.noMatchingConnection": "Keine passende Verbindung in diesem Ordner. Bitten Sie die Verwaltung, eine Verbindung für diesen Baustein mit Ihnen zu teilen.",
+  "editor.noMatchingConnectionAdmin": "Keine passende Verbindung in diesem Ordner. Legen Sie eine für diesen Baustein an und teilen Sie sie mit dem Ordner."
 }

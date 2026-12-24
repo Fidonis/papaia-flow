@@ -53,6 +53,8 @@ type Status =
 export interface EditorPageProps {
   readonly lang: Language;
   readonly csrf: string;
+  /** The person manages connections (flow-admin): a step without one links to them. */
+  readonly admin?: boolean;
   readonly api?: DraftApi;
   /** Submission for review (FL-06); flow-api decides. */
   readonly review?: SubmitApi;
@@ -102,6 +104,7 @@ function Unreachable({ lang }: { readonly lang: Language }): ReactElement {
 export function NewWorkflowPage({
   lang,
   csrf,
+  admin = false,
   api = DRAFTS,
   review = REVIEW,
   rename = replaceAddress,
@@ -144,6 +147,7 @@ export function NewWorkflowPage({
       <DraftEditor
         lang={lang}
         csrf={csrf}
+        admin={admin}
         api={api}
         review={review}
         workflow={name}
@@ -332,6 +336,7 @@ async function makeFolder(path: string, title: string, csrf: string): Promise<Ou
 export function EditWorkflowPage({
   lang,
   csrf,
+  admin = false,
   workflow,
   api = DRAFTS,
   review = REVIEW,
@@ -424,6 +429,7 @@ export function EditWorkflowPage({
       key={generation}
       lang={lang}
       csrf={csrf}
+      admin={admin}
       api={api}
       review={review}
       workflow={workflow}
@@ -476,6 +482,7 @@ function trialOfAddress(): string | null {
 interface DraftEditorProps {
   readonly lang: Language;
   readonly csrf: string;
+  readonly admin?: boolean;
   readonly api: DraftApi;
   readonly review: SubmitApi;
   readonly workflow: string;
@@ -491,7 +498,7 @@ interface DraftEditorProps {
   readonly trialResult?: (id: string) => Promise<TrialOutcome | null>;
 }
 
-function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, holder, storedActive = false, palette, rename, reload, trial = null, trialResult = testRunResult }: DraftEditorProps): ReactElement {
+function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial, revision, holder, storedActive = false, palette, rename, reload, trial = null, trialResult = testRunResult }: DraftEditorProps): ReactElement {
   const [shown, setShown] = useState<TrialShown | null>(null);
   const [trialRefused, setTrialRefused] = useState(false);
   useEffect(() => {
@@ -742,6 +749,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         onChange={changed}
         lockedBy={lockedBy}
         connections={usable}
+        manageConnections={admin}
         remoteProblems={remote}
         refusedCodes={status.kind === "incomplete" ? status.codes : NO_CODES}
         onBlocking={setBlocking}

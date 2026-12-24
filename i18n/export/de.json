@@ -7585,6 +7585,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.noMatchingConnectionAdmin",
+    "text": "Keine passende Verbindung in diesem Ordner. Legen Sie eine für diesen Baustein an und teilen Sie sie mit dem Ordner.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

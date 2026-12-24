@@ -1515,5 +1515,6 @@
   "example.seconds": "{n} seconds",
   "library.ownerUnknown": "Unknown person",
   "library.ownerId": "Id starts with {id}",
-  "editor.noMatchingConnection": "No matching connection in this folder. Ask the administration to share a connection for this building block with you."
+  "editor.noMatchingConnection": "No matching connection in this folder. Ask the administration to share a connection for this building block with you.",
+  "editor.noMatchingConnectionAdmin": "No matching connection in this folder. Create one for this building block and share it with the folder."
 }
