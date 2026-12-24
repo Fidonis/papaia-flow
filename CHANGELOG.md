@@ -53,6 +53,10 @@ file mirrors the published releases.
 
 ### Added
 
+- Approval step: `details` names what the person decides on, one label and
+  its value per row ("Angaben für die Entscheidung" in the editor), values
+  from the trigger or earlier steps inserted. The task shows each row under
+  its label, before the other values of the step.
 - "Mein Bereich" shows the delegation for your workflows (valid until, grant
   or renew) and the workflows that start by themselves under your account;
   `GET /api/v1/me/owner-workflows` lists them (ADR 0214).
