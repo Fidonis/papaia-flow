@@ -174,7 +174,7 @@ describe("ReviewPage", () => {
       ],
     });
     const send = vi.fn(async (): Promise<Result<Release>> => ({ kind: "ok", value: rejected }));
-    shown(release({ submitter_name: "Anna Albers" }), send);
+    const { read } = shown(release({ submitter_name: "Anna Albers" }), send);
     fireEvent.change(await screen.findByLabelText("Begründung (Pflicht bei Ablehnung)"), { target: { value: "Betrag fehlt." } });
     fireEvent.click(screen.getByRole("button", { name: "Ablehnen" }));
     expect(screen.getByRole("dialog").textContent).toContain("Anna Albers");
@@ -210,6 +210,7 @@ describe("ReviewPage", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.textContent).toContain("„ra1“");
     expect(dialog.textContent).toContain("P-anna");
+    read.mockResolvedValue({ kind: "ok", value: rejected });
     await act(async () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Ablehnen" })[1]!);
     });
