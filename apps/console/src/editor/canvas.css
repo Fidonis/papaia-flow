@@ -708,6 +708,21 @@
   justify-content: flex-start;
 }
 
+.flow-editor-popover section {
+  display: grid;
+  gap: var(--pk-space-1);
+}
+
+.flow-editor-popover h3 {
+  margin: var(--pk-space-2) 0 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-editor-choice {
+  gap: var(--pk-space-2);
+}
+
 /* The palette: a column with search and the blocks by group. */
 .flow-editor-palette {
   display: flex;

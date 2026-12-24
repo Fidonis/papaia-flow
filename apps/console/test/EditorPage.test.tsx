@@ -544,6 +544,27 @@ describe("saving safely", () => {
     await waitFor(() => expect(server.scratches.has("leave")).toBe(false));
   });
 
+  it("says the stored version is the active one when no draft waits beside it, and that it stays active beside a draft", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    const listed = async () => [{ workflow: "leave", title: "Urlaub", status: "active" }];
+    const read = server.read;
+    const withState = (state: string) => async (workflow: string) => {
+      const found = await read(workflow);
+      return found === "missing" ? found : { ...found, state };
+    };
+    const live = Object.assign(Object.create(server) as StandIn, { read: withState("active"), workflows: listed });
+    const { unmount } = render(<EditWorkflowPage lang="de" csrf="c" api={live} workflow="leave" />);
+    expect(await screen.findByText(/^Diese Version ist aktiv\./)).toBeTruthy();
+    expect(screen.queryByText(/bis dieser Entwurf geprüft ist/)).toBeNull();
+    // Nothing to submit until a change is stored as a new draft.
+    expect(screen.getByText("Es gibt keinen neuen Entwurf zum Einreichen.")).toBeTruthy();
+    unmount();
+    const beside = Object.assign(Object.create(server) as StandIn, { read: withState("draft"), workflows: listed });
+    render(<EditWorkflowPage lang="de" csrf="c" api={beside} workflow="leave" />);
+    expect(await screen.findByText("Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist.")).toBeTruthy();
+  });
+
   it("opens a new workflow that has only a scratch copy", async () => {
     const server = new StandIn("anna");
     const document: Definition = {

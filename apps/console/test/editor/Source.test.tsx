@@ -39,6 +39,18 @@ describe("reading the text of the source view", () => {
 });
 
 describe("the source view of the editor", () => {
+  it("takes a text with an unknown block but says it has problems, never that it went well", () => {
+    const initial = fiveSteps();
+    open(initial);
+    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    const spec = initial.spec as { steps: Record<string, unknown>[] };
+    const broken = { ...initial, spec: { ...spec, steps: [...spec.steps, { id: "weird", type: "gibtsnicht@1" }] } };
+    fireEvent.change(area(), { target: { value: JSON.stringify(broken) } });
+    fireEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
+    expect(screen.queryByText("Text in den Entwurf übernommen.")).toBeNull();
+    expect(screen.getByText("Text übernommen. Der Entwurf hat noch Probleme; sie stehen unter dem Text unter „Probleme“.")).toBeTruthy();
+  });
+
   it("shows the draft as text and puts a changed text into it, which undo takes back", () => {
     const initial = fiveSteps();
     const { onChange } = open(initial);
@@ -52,7 +64,8 @@ describe("the source view of the editor", () => {
     fireEvent.change(area(), { target: { value: JSON.stringify(changed) } });
     fireEvent.click(apply);
     expect(onChange).toHaveBeenLastCalledWith(changed);
-    expect(screen.getByText("Text in den Entwurf übernommen.")).toBeTruthy();
+    // The five steps of the fixture miss required fields: the text is taken, its problems named.
+    expect(screen.getByText(/^Text übernommen\. Der Entwurf hat noch Probleme/)).toBeTruthy();
     // The text shows the draft as it is now.
     expect(JSON.parse(area().value)).toEqual(changed);
 

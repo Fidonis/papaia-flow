@@ -159,6 +159,14 @@ function localized(schema: Schema, key: "title" | "description", lang: Language)
   return typeof plain === "string" ? plain.trim() : "";
 }
 
+/** The title of each property of a schema in the person's language; a property without one is left out. */
+export function propertyTitles(schema: Schema | undefined, lang: Language): Readonly<Record<string, string>> {
+  return Object.fromEntries(properties(schema).flatMap(([name, prop]) => {
+    const title = localized(prop, "title", lang);
+    return title === "" ? [] : [[name, title]];
+  }));
+}
+
 function properties(schema: Schema | undefined): [string, Schema][] {
   const props = schema?.properties;
   if (!isRecord(props)) {

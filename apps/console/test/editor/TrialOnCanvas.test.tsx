@@ -7,7 +7,7 @@ import { TrialPanel, trialMarks, type TrialShown } from "../../src/editor/TrialP
 import type { Result, Trial, TrialRequest, TrialSample } from "../../src/releaseApi";
 import { samplesOf, stopsOf, withTestData } from "../../src/editor/testData";
 import { isReal } from "../../src/trialHandoff";
-import type { Definition } from "../../src/editor/structure";
+import type { BlockChoice, Definition } from "../../src/editor/structure";
 import { BLOCKS, fiveSteps, withoutUi } from "./fixtures";
 
 afterEach(cleanup);
@@ -155,6 +155,49 @@ describe("the start fields in the trial form", () => {
     await user.type(name, "Muster GmbH");
     await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
     expect(run).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the data of a provider's trigger in the trial form", () => {
+  it("offers what the trigger hands on, prefilled with the catalogue's example, and sends it as typed", async () => {
+    const user = userEvent.setup();
+    const draft: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "eingang" },
+      spec: { triggers: [{ id: "neu", type: "files/new_file@1", config: { folder: "eingang" } }], steps: [] },
+    };
+    const blocks: BlockChoice[] = [
+      {
+        type: "files/new_file@1",
+        kind: "trigger",
+        name: "Neue oder geänderte Datei",
+        output: {
+          type: "object",
+          required: ["path", "size"],
+          properties: {
+            path: { type: "string", "x-title": { de: "Pfad", en: "Path" } },
+            size: { type: "integer", "x-title": { de: "Größe in Byte", en: "Size in bytes" } },
+          },
+        },
+        example: { title: "Ein Scan", output: { path: "eingang/scan-0815.pdf", size: 48213 } },
+      },
+    ];
+    const empty = vi.fn(() => Promise.resolve({ kind: "ok", value: { trigger: "neu", input: {}, placeholders: [] } } as Result<TrialSample>));
+    const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "/x" }));
+    render(<TestLauncher lang="de" csrf="c1" workflow="eingang" prepare={() => Promise.resolve(true)} run={run} sample={empty} go={vi.fn()} definition={() => draft} blocks={blocks} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    expect(within(form).queryByText(/bringt keine Felder mit/)).toBeNull();
+    expect(within(form).getByText("Beispielwerte, wie sie der Auslöser „Neue oder geänderte Datei“ mitbringt. Passen Sie sie an Ihren Fall an.")).toBeTruthy();
+    const path = within(form).getByRole("textbox", { name: "Pfad (Pflichtfeld)" }) as HTMLInputElement;
+    expect(path.value).toBe("eingang/scan-0815.pdf");
+    expect((within(form).getByRole("textbox", { name: "Größe in Byte (Pflichtfeld)" }) as HTMLInputElement).value).toBe("48213");
+    await user.clear(path);
+    await user.type(path, "eingang/rechnung.pdf");
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    await waitFor(() => expect(run).toHaveBeenCalledOnce());
+    expect(run.mock.calls[0]?.[0].input).toEqual({ path: "eingang/rechnung.pdf", size: 48213 });
   });
 });
 

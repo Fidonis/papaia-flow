@@ -116,6 +116,6 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
 const SHIPPED = new Set(["docs", "files", "http", "mail", "modbus", "mqtt", "schedule", "soap", "sql", "webhook"]);
 
 /** The heading of a connected source: a shipped provider by its plain name, an add-on as "Aus …". */
-function sourceHeading(lang: Language, source: string): string {
+export function sourceHeading(lang: Language, source: string): string {
   return SHIPPED.has(source) ? text(lang, `editor.sourceName.${source}` as TextKey) : text(lang, "editor.group.source", { name: source });
 }

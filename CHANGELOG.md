@@ -23,6 +23,30 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Test run of a workflow started by a provider's trigger (a new file, an
+  incoming mail): the form offers the data the trigger hands on, prefilled
+  with the catalogue's example, instead of saying the trigger brings no
+  fields and starting without input.
+- Editor: the example of a trigger names what it hands on by its titles
+  ("Pfad", "Größe in Byte") instead of its keys (`path`, `size`).
+- Schedule: the time zone field suggests the zones, Europe/Berlin first, and a
+  schedule in UTC says that 8 o'clock then runs at 9 or 10 German time.
+- Editor: the block chooser of an insert point searches and groups the
+  blocks as the palette does, each with its symbol; Enter in the search
+  takes the first hit. A short choice stays a plain list.
+- Source view: a text that still has problems is taken without a success
+  message; it says the problems are listed under "Probleme". The hints of
+  the status line and of submitting point to "Probleme", not to the canvas,
+  which the source view does not show.
+- Overview: each run under "Läufe mit Problem" shows its number and the step
+  it stands at, so runs of one workflow are told apart.
+- Editor: an active workflow without a draft beside it says "Diese Version
+  ist aktiv" instead of "Aktiv bleibt die freigegebene Version, bis dieser
+  Entwurf geprüft ist", which named a draft that was not there.
+  "Einreichen" then says "Es gibt keinen neuen Entwurf zum Einreichen"
+  instead of "braucht keine Prüfung".
+- Editor: "Wartet auf Prüfung durch …" names only the roles still to decide;
+  after the reviewer's approval it names the data owner alone.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an

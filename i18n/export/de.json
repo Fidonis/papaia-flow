@@ -465,6 +465,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.appliedProblems",
+    "text": "Text übernommen. Der Entwurf hat noch Probleme; sie stehen unter dem Text unter „Probleme“.",
+    "kind": "text"
+  },
+  {
     "key": "console.source.invalid",
     "text": "Der Text ist kein gültiges JSON.",
     "kind": "text"
@@ -3401,7 +3406,7 @@
   },
   {
     "key": "console.draft.incomplete",
-    "text": "Noch nicht gespeichert: Der Ablauf ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche.",
+    "text": "Noch nicht gespeichert: Der Ablauf ist noch unvollständig. Was fehlt, steht unter „Probleme“.",
     "kind": "text"
   },
   {
@@ -3922,6 +3927,11 @@
   {
     "key": "console.editor.schedule.timezoneHelp",
     "text": "Die Uhrzeit gilt in dieser Zeitzone, auch nach einer Zeitumstellung, z. B. Europe/Berlin.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.utcHint",
+    "text": "Mit UTC läuft 8 Uhr im Winter um 9 Uhr und im Sommer um 10 Uhr deutscher Zeit.",
     "kind": "text"
   },
   {
@@ -4996,7 +5006,7 @@
   },
   {
     "key": "console.submit.why.definition_invalid",
-    "text": "Der Entwurf hat noch Probleme. Beheben Sie sie zuerst; sie stehen unter der Zeichenfläche.",
+    "text": "Der Entwurf hat noch Probleme. Beheben Sie sie zuerst; sie stehen unter „Probleme“.",
     "kind": "text"
   },
   {
@@ -5295,6 +5305,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.eventData",
+    "text": "Beispielwerte, wie sie der Auslöser „{name}“ mitbringt. Passen Sie sie an Ihren Fall an.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.wouldSendShort",
     "text": "Würde senden",
     "kind": "text"
@@ -5362,6 +5377,11 @@
   {
     "key": "console.draft.activeStays",
     "text": "Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.isActive",
+    "text": "Diese Version ist aktiv. Eine Änderung wird ein neuer Entwurf; bis zu seiner Prüfung bleibt diese Version aktiv.",
     "kind": "text"
   },
   {
@@ -7386,12 +7406,12 @@
   },
   {
     "key": "console.draft.incompleteAtField",
-    "text": "Noch nicht gespeichert: In „{step}“ passt „{field}“ noch nicht. Was fehlt, steht unter der Zeichenfläche.",
+    "text": "Noch nicht gespeichert: In „{step}“ passt „{field}“ noch nicht. Was fehlt, steht unter „Probleme“.",
     "kind": "text"
   },
   {
     "key": "console.draft.incompleteAtStep",
-    "text": "Noch nicht gespeichert: „{step}“ ist noch unvollständig. Was fehlt, steht unter der Zeichenfläche.",
+    "text": "Noch nicht gespeichert: „{step}“ ist noch unvollständig. Was fehlt, steht unter „Probleme“.",
     "kind": "text"
   },
   {

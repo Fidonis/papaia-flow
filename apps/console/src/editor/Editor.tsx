@@ -13,7 +13,7 @@ import { WorkflowSettings } from "./WorkflowSettings";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { classes, type Language } from "@papaia/kit";
-import { text } from "../i18n";
+import { text, type TextKey } from "../i18n";
 import { Alert, Dialog, Message } from "../kit";
 import { Confirm } from "../Confirm";
 import { arrowKeys, Canvas, type CanvasActions, type LaneChoice, type LaneEndActions, type StepLook, type TrialMark } from "./Canvas";
@@ -24,14 +24,14 @@ import { conditionRule, failureRule, onlySteers } from "./inspector/rules";
 import { laneText } from "./lanes";
 import { subjectName } from "./branch";
 import { laneName } from "./layout";
-import type { Hidden } from "./catalog";
+import { groupBlocks, searchBlocks, type Hidden } from "./catalog";
 import { groupOf, symbolOf } from "./look";
 import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
-import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
+import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
-import { Palette } from "./Palette";
+import { Palette, sourceHeading } from "./Palette";
 import { Problems, StepForm, type FormHandle, type Neighbour } from "./StepForm";
 import { formOf, FormPreview } from "./FormPreview";
 import { Outline } from "./Outline";
@@ -1469,7 +1469,16 @@ export function Editor({
               lang={lang}
               definition={forStorage(definition)}
               name={nameOf(definition)}
-              onApply={readOnly || trial !== null ? undefined : (next) => commit(withElse(next), text(lang, "source.applied"), null)}
+              onApply={
+                readOnly || trial !== null
+                  ? undefined
+                  : (next) => {
+                      // A text that still has problems is taken, but never reported as a success.
+                      const taken = withElse(next);
+                      const open = checkDefinition(taken, blocks, lang, former).some((p) => p.warning !== true);
+                      commit(taken, text(lang, open ? "source.appliedProblems" : "source.applied"), null);
+                    }
+              }
             />
           ) : outline || (focusing && narrowContext) ? (
             // A context column too narrow for readable cards shows the steps as a list.
@@ -1847,6 +1856,7 @@ function Configure(props: {
       focusSeq={props.target.seq}
       sources={[...decisions, ...sources]}
       outputs={outputs}
+      outputTitles={propertyTitles(block?.output, props.lang)}
       outputsFrom={typeof block?.output?.["x-properties-from"] === "string" ? block.output["x-properties-from"] : undefined}
       schedule={timed}
       suggestions={block?.type.startsWith("subflow@") === true ? { workflow: props.workflows.map((w) => ({ value: w.workflow, label: w.title })) } : undefined}
@@ -1924,6 +1934,9 @@ function Configure(props: {
   );
 }
 
+// Up to this many blocks the chooser is a plain list, without search and groups.
+const CHOOSER_PLAIN = 8;
+
 function Chooser(props: {
   readonly lang: Language;
   /** The name of the dialog, shown as its heading; "Baustein wählen" (not shown) by default. */
@@ -1934,23 +1947,57 @@ function Chooser(props: {
 }): ReactElement {
   const box = useRef<HTMLDivElement>(null);
   const heading = useId();
-  useEffect(() => box.current?.querySelector<HTMLButtonElement>("button")?.focus(), []);
+  const [query, setQuery] = useState("");
+  // Many blocks are searched and grouped as in the palette; a few stay a plain list.
+  const searchable = props.blocks.length > CHOOSER_PLAIN;
+  useEffect(() => box.current?.querySelector<HTMLElement>("input, button")?.focus(), []);
   const named = props.title === undefined ? { "aria-label": text(props.lang, "editor.chooseBlock") } : { "aria-labelledby": heading };
+  const groups = searchable ? groupBlocks(searchBlocks(props.blocks, query)) : [{ group: "", source: undefined, blocks: props.blocks }];
+  const hits = groups.flatMap((g) => g.blocks);
+  const choice = (block: BlockChoice) => (
+    <li key={block.type}>
+      <button type="button" className={`${classes.btn} flow-editor-choice`} title={block.description} onClick={() => props.onChoose(block)}>
+        <Icon name={symbolOf(block)} />
+        {block.name}
+      </button>
+    </li>
+  );
   return (
     <div ref={box} className="flow-editor-popover" role="dialog" {...named} onKeyDown={arrowKeys}>
       {props.title !== undefined && <h2 id={heading}>{props.title}</h2>}
+      {searchable && (
+        <div className={classes.field}>
+          <label htmlFor={`${heading}-search`}>{text(props.lang, "editor.search")}</label>
+          <input
+            id={`${heading}-search`}
+            type="search"
+            maxLength={100}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter takes the first hit.
+              const first = hits[0];
+              if (e.key === "Enter" && first !== undefined) {
+                e.preventDefault();
+                props.onChoose(first);
+              }
+            }}
+          />
+        </div>
+      )}
       {props.blocks.length === 0 ? (
         <p>{text(props.lang, "editor.noBlocks")}</p>
+      ) : hits.length === 0 ? (
+        <p role="status">{text(props.lang, "editor.noHits")}</p>
+      ) : searchable ? (
+        groups.map(({ group, source, blocks }) => (
+          <section key={`${group}-${source ?? ""}`} aria-labelledby={`${heading}-${group}-${source ?? ""}`}>
+            <h3 id={`${heading}-${group}-${source ?? ""}`}>{source === undefined ? text(props.lang, `editor.group.${group}` as TextKey) : sourceHeading(props.lang, source)}</h3>
+            <ul>{blocks.map(choice)}</ul>
+          </section>
+        ))
       ) : (
-        <ul>
-          {props.blocks.map((block) => (
-            <li key={block.type}>
-              <button type="button" className={classes.btn} onClick={() => props.onChoose(block)}>
-                {block.name}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ul>{props.blocks.map(choice)}</ul>
       )}
       <button type="button" className={classes.btn} onClick={props.onClose}>
         {text(props.lang, "editor.close")}

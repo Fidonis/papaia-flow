@@ -465,6 +465,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.appliedProblems",
+    "text": "Text applied. The draft still has problems; they are listed below the text under “Problems”.",
+    "kind": "text"
+  },
+  {
     "key": "console.source.invalid",
     "text": "The text is not valid JSON.",
     "kind": "text"
@@ -3401,7 +3406,7 @@
   },
   {
     "key": "console.draft.incomplete",
-    "text": "Not saved yet: the workflow is not complete. What is missing is listed below the canvas.",
+    "text": "Not saved yet: the workflow is not complete. What is missing is listed under “Problems”.",
     "kind": "text"
   },
   {
@@ -3922,6 +3927,11 @@
   {
     "key": "console.editor.schedule.timezoneHelp",
     "text": "The time holds in this time zone, also after a clock change, for example Europe/Berlin.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.utcHint",
+    "text": "With UTC, 8 o'clock runs at 9 in winter and at 10 in summer German time.",
     "kind": "text"
   },
   {
@@ -4996,7 +5006,7 @@
   },
   {
     "key": "console.submit.why.definition_invalid",
-    "text": "The draft still has problems. Fix them first; they are listed below the canvas.",
+    "text": "The draft still has problems. Fix them first; they are listed under “Problems”.",
     "kind": "text"
   },
   {
@@ -5295,6 +5305,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.eventData",
+    "text": "Sample values as the trigger \"{name}\" brings them. Adjust them to your case.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.wouldSendShort",
     "text": "Would send",
     "kind": "text"
@@ -5362,6 +5377,11 @@
   {
     "key": "console.draft.activeStays",
     "text": "The released version stays active until this draft is reviewed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.isActive",
+    "text": "This version is active. A change becomes a new draft; this version stays active until it is reviewed.",
     "kind": "text"
   },
   {
@@ -7386,12 +7406,12 @@
   },
   {
     "key": "console.draft.incompleteAtField",
-    "text": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed below the canvas.",
+    "text": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed under “Problems”.",
     "kind": "text"
   },
   {
     "key": "console.draft.incompleteAtStep",
-    "text": "Not saved yet: “{step}” is not complete yet. What is missing is listed below the canvas.",
+    "text": "Not saved yet: “{step}” is not complete yet. What is missing is listed under “Problems”.",
     "kind": "text"
   },
   {

@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { choicesOf, readCatalogue } from "../../src/editor/catalog";
 import { Editor } from "../../src/editor/Editor";
-import { checkDefinition, fieldsOf, missingTexts, preview, sourcesOf, withValues } from "../../src/editor/form";
+import { checkDefinition, fieldsOf, missingTexts, preview, propertyTitles, sourcesOf, withValues } from "../../src/editor/form";
 import { fromConfig, problemOf, toConfig } from "../../src/editor/schedule";
 import { StepForm } from "../../src/editor/StepForm";
 import type { BlockChoice, Definition } from "../../src/editor/structure";
@@ -32,6 +32,32 @@ const block = (type: string): BlockChoice => {
 function workflow(triggers: unknown[], steps: unknown[]): Definition {
   return { apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "x", folder: "office" }, spec: { triggers, steps } };
 }
+
+describe("the example of a trigger", () => {
+  it("names what the trigger hands on by its titles, never by its keys", () => {
+    const b = block("files/new_file@1");
+    render(
+      <StepForm
+        lang="de"
+        step={b.name}
+        title=""
+        fields={fieldsOf(b.schema, "de")}
+        values={{}}
+        problems={[]}
+        focus={null}
+        example={b.example}
+        outputTitles={propertyTitles(b.output, "de")}
+        onApply={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const out = screen.getByRole("table", { name: "Das kommt heraus" });
+    expect(within(out).getByText("Pfad")).toBeTruthy();
+    expect(within(out).getByText("Größe in Byte")).toBeTruthy();
+    expect(within(out).queryByText("path")).toBeNull();
+    expect(within(out).queryByText("mtime_ns")).toBeNull();
+  });
+});
 
 describe("a form for every block of the catalogue (FLO-05-A1)", () => {
   it("reads every entry: built-in, shipped and both links", () => {
@@ -360,7 +386,7 @@ describe("schedule form (FLO-05-A6)", () => {
     const time = within(form).getByLabelText("Uhrzeit");
     await user.clear(time);
     await user.type(time, weekdays.form.time);
-    const zone = within(form).getByRole("textbox", { name: "Zeitzone" });
+    const zone = within(form).getByRole("combobox", { name: "Zeitzone" });
     await user.clear(zone);
     await user.type(zone, weekdays.form.timezone);
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
@@ -381,7 +407,7 @@ describe("schedule form (FLO-05-A6)", () => {
     const time = within(form).getByLabelText("Uhrzeit");
     await user.clear(time);
     await user.type(time, "08:00");
-    const zone = within(form).getByRole("textbox", { name: "Zeitzone" });
+    const zone = within(form).getByRole("combobox", { name: "Zeitzone" });
     await user.clear(zone);
     await user.type(zone, "Europe/Berlin");
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
@@ -402,12 +428,22 @@ describe("schedule form (FLO-05-A6)", () => {
     unmount();
     render(<StepForm lang="de" step="Zeitplan" title="" fields={fields} values={{ cron: "0 7 * * 1", timezone: "Europe/Berlin" }} problems={[]} focus={null} schedule onApply={onApply} onCancel={vi.fn()} />);
     expect((screen.getByRole("combobox", { name: "Wochentag" }) as HTMLSelectElement).value).toBe("1");
-    const zone = screen.getByRole("textbox", { name: "Zeitzone" });
+    const zone = screen.getByRole("combobox", { name: "Zeitzone" });
     await user.clear(zone);
     await user.type(zone, "Mars/Olympus");
     await user.click(screen.getByRole("button", { name: "Übernehmen" }));
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Diese Zeitzone ist nicht bekannt. Geben Sie z. B. Europe/Berlin ein.")).toBeTruthy();
+  });
+
+  it("suggests the zones and says what UTC means for a German clock", () => {
+    const fields = fieldsOf(block("schedule/cron@1").schema, "de");
+    render(<StepForm lang="de" step="Zeitplan" title="" fields={fields} values={{ cron: "0 8 * * 1-5" }} problems={[]} focus={null} schedule onApply={vi.fn()} onCancel={vi.fn()} />);
+    const zone = screen.getByRole("combobox", { name: "Zeitzone" }) as HTMLInputElement;
+    expect(zone.value).toBe("UTC");
+    const listed = [...(zone.list?.querySelectorAll("option") ?? [])].map((o) => o.value);
+    expect(listed[0]).toBe("Europe/Berlin");
+    expect(screen.getByText(/Mit UTC läuft 8 Uhr im Winter um 9 Uhr/)).toBeTruthy();
   });
 
   it("turns each repetition into a rule and back", () => {
