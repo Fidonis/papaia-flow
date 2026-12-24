@@ -385,18 +385,6 @@ def test_help_shows_its_sections_as_cards(tmp_path: Path) -> None:
     run(tmp_path, scenario)
 
 
-def test_the_help_page_explains_flows_words_as_the_overview_does() -> None:
-    # One glossary in Flow: the help page and the overview say the same, never
-    # a definition that only repeats the word.
-    for lang, expected in (
-        ("de", "Die Beschreibung eines Vorgangs, der sich wiederholt"),
-        ("en", "The description of a recurring process"),
-    ):
-        main = str(console_shell.help_content(lang, ""))
-        assert expected in main, lang
-        assert "Gegenstand von Flow" not in main
-
-
 def test_every_symbol_of_a_workflow_is_drawn_in_the_sprite_of_the_kit() -> None:
     sprite = (ui_dist_dir() / "icons" / "sprite.svg").read_text("utf-8")
     drawn = set(re.findall(r'id="pk-icon-([a-z0-9-]+)"', sprite))

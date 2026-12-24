@@ -454,10 +454,9 @@ def help_content(lang: str, contact: str) -> Markup:
     """``main`` of ``/help``: Flow's terms with the glossary's definitions, and the contact."""
     words = texts(lang)
     glossary = load_glossary()
-    # Flow explains its own words as the overview does; the others keep the glossary's definition.
     terms = [
-        (part.term, words.get(f"term_{key}", part.definition))
-        for key, entry in ((key, glossary.by_id[key]) for key in HELP_TERMS)
+        (part.term, part.definition)
+        for entry in (glossary.by_id[key] for key in HELP_TERMS)
         for part in (entry.de if lang == "de" else entry.en,)
     ]
     asks = (

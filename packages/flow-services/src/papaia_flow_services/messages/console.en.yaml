@@ -31,22 +31,6 @@ texts:
   service_accounts_title: Service accounts
   help_welcome: Show the welcome again
   help_topics: Help topics
-  # Flow's own words for the terms of the help page, the same as on the overview.
-  term_ablauf: >-
-    The description of a recurring process, such as a leave request: what happens in which order and who
-    decides.
-  term_schritt: >-
-    One piece of work in the workflow, such as “Inform HR”. A run goes through the steps in order.
-  term_ausloeser: >-
-    What starts a run: a filled-in form, a time of day, a message from another system or a click.
-  term_lauf: >-
-    One single case of the workflow, such as Anna's leave request for the week from 3 August. Every run
-    has a number.
-  term_freigabe: >-
-    A step where a person decides, for instance approves or rejects. The run waits until then.
-  term_aufgabe: >-
-    Something you need to do so a run can go on, such as an approval or a form. They are listed under
-    “My tasks”.
   help_contact_title: Contact point
   help_welcome_title: Welcome
   new_workflow: New workflow

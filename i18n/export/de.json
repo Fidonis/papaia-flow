@@ -7690,36 +7690,6 @@
     "kind": "title"
   },
   {
-    "key": "flow.term_ablauf",
-    "text": "Die Beschreibung eines Vorgangs, der sich wiederholt, etwa ein Urlaubsantrag: was nacheinander geschieht und wer entscheidet.",
-    "kind": "text"
-  },
-  {
-    "key": "flow.term_schritt",
-    "text": "Ein Arbeitsschritt im Ablauf, etwa „Personalabteilung informieren“. Ein Lauf geht die Schritte nacheinander durch.",
-    "kind": "text"
-  },
-  {
-    "key": "flow.term_ausloeser",
-    "text": "Was einen Lauf beginnt: ein ausgefülltes Formular, eine Uhrzeit, eine Nachricht aus einem anderen System oder ein Klick.",
-    "kind": "text"
-  },
-  {
-    "key": "flow.term_lauf",
-    "text": "Ein einzelner Vorgang nach diesem Ablauf, etwa der Urlaubsantrag von Anna für die Woche ab 3. August. Jeder Lauf hat eine Nummer.",
-    "kind": "text"
-  },
-  {
-    "key": "flow.term_freigabe",
-    "text": "Ein Schritt, an dem eine Person entscheidet, etwa genehmigt oder ablehnt. Bis dahin wartet der Lauf.",
-    "kind": "text"
-  },
-  {
-    "key": "flow.term_aufgabe",
-    "text": "Etwas, das Sie tun müssen, damit ein Lauf weitergeht, etwa eine Freigabe oder ein Formular. Sie stehen unter „Meine Aufgaben“.",
-    "kind": "text"
-  },
-  {
     "key": "flow.help_contact_title",
     "text": "Ansprechstelle",
     "kind": "title"
