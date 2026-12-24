@@ -283,9 +283,6 @@
   margin-block-end: var(--pk-space-4);
 }
 
-/* What the person's workflows brought (overview): four cards in a row that
-   wraps, each its label, its number and a short note, in that order. The
-   numbers stand on one line across the row: the label keeps one line's height. */
 /* "Paket importieren" belongs to the page, not to the filters above it: it
    stands at the end of its own row, under the frame's "Neuer Ablauf". */
 .flow-library-tools {
@@ -294,8 +291,9 @@
   margin-block: 0 var(--pk-space-4);
 }
 
-/* What the person's workflows brought (overview): four figures in a row
-   that wraps, each a large number over its label. */
+/* What the person's workflows brought (overview): four cards in a row that
+   wraps, each its label, its number and a short note, in that order. The
+   numbers stand on one line across the row: the label keeps one line's height. */
 .flow-overview-figures {
   margin-block-end: var(--pk-space-8);
 }
