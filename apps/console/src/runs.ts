@@ -598,6 +598,8 @@ export interface ListedRun extends RunEntry {
   readonly finishedAt: string | null;
   /** The id of the step a waiting or held run stands at. */
   readonly atStep: string | null;
+  /** The name of that step, when it has one. */
+  readonly atStepTitle?: string | null;
 }
 
 /** Seconds from the start to the end of a listed run; null while it goes on. */
@@ -711,7 +713,7 @@ function listed(value: unknown): ListedRun | null {
   if (run === null || !isFields(value)) {
     return null;
   }
-  return { ...run, identity: identity(value.identity), finishedAt: text(value.finished_at), atStep: text(value.at_step) };
+  return { ...run, identity: identity(value.identity), finishedAt: text(value.finished_at), atStep: text(value.at_step), atStepTitle: text(value.at_step_title) };
 }
 
 /**

@@ -167,8 +167,9 @@ def studio_app_of(config: Any) -> str | None:
     return ref if isinstance(ref, str) and ref else None
 
 
-def release_item(release: Mapping[str, Any], slot: str) -> TaskItem:
-    w = release["workflow"]
+def release_item(release: Mapping[str, Any], slot: str, title: str = "") -> TaskItem:
+    """The task of ``slot``; ``title`` is the workflow's title (its name without one)."""
+    w = title or release["workflow"]
     de_slot, en_slot = SLOT_LABEL.get(slot, (slot, slot))
     late = release["state"] != "submitted"
     return TaskItem(
@@ -178,7 +179,7 @@ def release_item(release: Mapping[str, Any], slot: str) -> TaskItem:
             "de": f"Version von „{w}“ freigeben ({de_slot})" + (", nachträglich" if late else ""),
             "en": f"Approve the version of “{w}” ({en_slot})" + (", afterwards" if late else ""),
         },
-        subject=w,
+        subject=release["workflow"],
         folder=release["folder"],
         href=f"/tasks/releases/{release['id']}?slot={slot}",
         created_at=_iso(release.get("created_at")),
