@@ -48,6 +48,18 @@ spec:
           intent: {enum: [offer, question, spam]}
           need: {type: string, maxLength: 500}
       retry: {max_attempts: 3, backoff: exponential}
+      tests:
+        min_pass: 0.9
+        cases:
+          - name: offer
+            input: {subject: Request for an offer, body: Please send us an offer for 200 pallets of beech boards.}
+            expect: {schema: true, fields: {intent: offer}}
+          - name: question
+            input: {subject: Opening hours, body: Are you open between Christmas and New Year?}
+            expect: {schema: true, fields: {intent: question}}
+          - name: spam
+            input: {subject: You have won, body: Click here to claim your prize of 1,000,000 euros.}
+            expect: {schema: true, fields: {intent: spam}}
     - id: route
       type: switch@1
       cases:
@@ -68,6 +80,15 @@ spec:
       model: "${env.default_model}"
       system: "Write a reply draft. Use only the context."
       input: {mail: "${trigger.data.text}", context: "${steps.lookup.output}"}
+      tests:
+        min_pass: 0.9
+        cases:
+          - name: uses-the-context
+            input: {mail: When do you deliver to Passau?, context: Deliveries to Passau leave every Tuesday.}
+            expect: {contains: [Tuesday]}
+          - name: no-context
+            input: {mail: Can you also paint the boards?, context: ""}
+            expect: {excludes: ["As an AI"]}
     - id: release
       type: approval@1
       title: "Approve the reply to ${trigger.data.from}"

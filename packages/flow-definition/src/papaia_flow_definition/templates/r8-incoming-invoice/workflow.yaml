@@ -53,6 +53,15 @@ spec:
           net: {type: number}
           currency: {type: string}
       retry: {max_attempts: 3, backoff: exponential}
+      tests:
+        min_pass: 0.9
+        cases:
+          - name: full-invoice
+            input: {text: "Invoice RE-2026-118 from supplier 70011 for order 4711. Net 1,250.00 EUR."}
+            expect: {schema: true, fields: {supplier_number: "70011", invoice_number: RE-2026-118, order_number: "4711", currency: EUR}}
+          - name: other-currency
+            input: {text: "Supplier 70500, invoice 9981, order PO-12, net amount 300.00 CHF."}
+            expect: {schema: true, fields: {supplier_number: "70500", invoice_number: "9981", currency: CHF}}
     - id: check
       type: try@1
       steps:
