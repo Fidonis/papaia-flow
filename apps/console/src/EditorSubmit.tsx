@@ -137,7 +137,8 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         </div>
       )}
       <p role="status" aria-live="polite">
-        {waiting ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
+        {/* Right after submitting the confirmation above says it; one live region, not two. */}
+        {waiting && !justDone ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
       </p>
       {asking !== null && (
         <SubmitDialog
