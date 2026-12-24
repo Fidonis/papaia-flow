@@ -67,7 +67,8 @@ papaia Studio apps start workflows and send signals as the signed-in person
    (ADR 0173). `flow-module-relay` listens on `http://papaia-flow-api:8080`
    (and under its service name `flow-module-relay:8080`, the address of the
    catalog entry) in the network `${PAPAIA_PROJECT}-papaia-flow-modules`,
-   is Flow's only member of it, holds no key and no token, and forwards only
+   is Flow's only member of it that forwards to flow-api, holds no key and no
+   token, and forwards only
    the routes of [`contract/relay-routes.yaml`](../../contract/relay-routes.yaml) to
    flow-api (ADR 0162); every other path answers `404`. Each route names the
    clients (`azp`) that may call it, from

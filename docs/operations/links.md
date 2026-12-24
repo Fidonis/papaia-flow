@@ -196,10 +196,15 @@ secret of the link. The signature covers the message id, the timestamp,
 events"); an add-on or event nobody knows answers `401` like a wrong
 signature.
 
-In the development stack:
+In the development stack the relay starts with its profile:
 
 ```sh
 docker compose --profile flow-links up -d flow-link-in
+```
+
+A link whose secret the core does not provision (see below) gets it by hand:
+
+```sh
 flow link secret archive --from-file signing.b64
 ```
 
