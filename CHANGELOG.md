@@ -351,6 +351,11 @@ file mirrors the published releases.
   2027-01-02): the upstream check of that day finds every excepted tag at its
   pinned digest, and the scan of both platforms reports the same findings with
   a fix and no other fixable finding. No entry is pending any more.
+- Images: the standalone edition pins the rebuilt
+  quay.io/keycloak/keycloak:26.8.4 (26.8.4-2, `sha256:d6fa62cd...b165`, was
+  26.8.3 at `sha256:d4b6ba7b...c222`). 26.8.3 carries HIGH findings with a fix
+  in glibc (CVE-2026-146838), nss and nspr (CVE-2026-149235) and sqlite-libs
+  (CVE-2026-154739, CVE-2026-154740); no exception entry is needed.
 
 ## [0.1.0] - 2026-12-05
 
