@@ -70,6 +70,12 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: a draft that is not valid yet is kept as the author's scratch copy
+  on the server (ADR 0215). Opening the workflow offers "Ungespeicherte
+  Fassung öffnen" or "Verwerfen"; a new workflow that was never valid opens
+  from "Nicht gespeicherte Entwürfe" on the overview. The copy ends with the
+  next valid save, after 30 days, or when the person is no longer active
+  (`/workflows/{name}/draft/scratch`, `GET /me/draft-scratch`, migration 0053).
 - "Mein Bereich" shows the delegation for your workflows (valid until, grant
   or renew) and the workflows that start by themselves under your account;
   `GET /api/v1/me/owner-workflows` lists them (ADR 0214).
