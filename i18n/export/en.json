@@ -480,6 +480,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.toError",
+    "text": "Go to the faulty place",
+    "kind": "text"
+  },
+  {
     "key": "console.source.notObject",
     "text": "A definition is an object in curly braces.",
     "kind": "text"

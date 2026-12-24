@@ -95,6 +95,7 @@
   "source.appliedProblems": "Text übernommen. Der Entwurf hat noch Probleme; sie stehen unter dem Text unter „Probleme“.",
   "source.invalid": "Der Text ist kein gültiges JSON.",
   "source.invalidAt": "Der Text ist kein gültiges JSON: Zeile {line}, Spalte {column}.",
+  "source.toError": "Zur Fehlerstelle",
   "source.notObject": "Eine Definition ist ein Objekt in geschweiften Klammern.",
   "editor.outlineView": "Gliederung des Ablaufs",
   "editor.outlineTriggers": "Auslöser",
