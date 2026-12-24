@@ -23,6 +23,8 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Source view: line numbers stand beside the text, and a syntax error has
+  "Zur Fehlerstelle", which puts the caret on the place it names.
 - Editor: submitting shows a confirmation in plain sight ("Eingereicht.
   Wartet auf Prüfung durch …"), and an active workflow carries an "Aktiv"
   badge in the status line.

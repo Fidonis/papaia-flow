@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
-import { parseSource, sourceOf } from "../../src/editor/SourceView";
+import { offsetOf, parseSource, sourceOf } from "../../src/editor/SourceView";
 import type { Definition } from "../../src/editor/structure";
 import { BLOCKS, fiveSteps } from "./fixtures";
 
@@ -82,6 +82,13 @@ describe("the source view of the editor", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByText(/kein gültiges JSON: Zeile 3/)).toBeTruthy();
     expect(area().getAttribute("aria-invalid")).toBe("true");
+    // The line numbers stand beside the text, and the caret goes to the error.
+    expect(document.querySelector(".flow-source-lines")?.textContent).toBe("1\n2\n3");
+    fireEvent.click(screen.getByRole("button", { name: "Zur Fehlerstelle" }));
+    expect(document.activeElement).toBe(area());
+    const parsed = parseSource('{\n  "spec": \n}');
+    expect(parsed.kind === "invalid" ? area().selectionStart : -1).toBe(parsed.kind === "invalid" ? offsetOf(area().value, parsed.line, parsed.column) : 0);
+    expect(offsetOf("ab\ncd\nef", 3, 2)).toBe(7);
     fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
     expect(area().getAttribute("aria-invalid")).toBe("false");
   });
