@@ -549,6 +549,7 @@
   "start.openDraft": "Entwurf öffnen",
   "start.toLibrary": "Zu den Abläufen",
   "start.problem.title": "Geben Sie einen Titel mit höchstens 120 Zeichen an.",
+  "start.problem.titleEmpty": "Geben Sie einen Titel an.",
   "start.problem.name": "Der Kurzname beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und Bindestriche.",
   "start.problem.folder": "Wählen Sie einen Ordner.",
   "start.problem.account": "Wählen Sie ein Dienstkonto.",

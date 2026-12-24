@@ -549,6 +549,7 @@
   "start.openDraft": "Open the draft",
   "start.toLibrary": "To the workflows",
   "start.problem.title": "Give a title of at most 120 characters.",
+  "start.problem.titleEmpty": "Enter a title.",
   "start.problem.name": "The short name starts with a lower-case letter and holds only lower-case letters, digits and hyphens.",
   "start.problem.folder": "Choose a folder.",
   "start.problem.account": "Choose a service account.",

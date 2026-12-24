@@ -248,7 +248,11 @@ describe("RA1 in the editor", () => {
     const none = async () => ({ folders: [], default_folder: null, may_create_top: false });
     render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={none} folderQuery={null} />);
     await user.click(await screen.findByRole("button", { name: "Ablauf anlegen" }));
-    expect(screen.getByText("Geben Sie einen Titel mit höchstens 120 Zeichen an.")).toBeTruthy();
+    // The message stands at the field, which takes the focus.
+    const title = screen.getByLabelText("Titel");
+    expect(title.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(title.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Geben Sie einen Titel an.");
+    await waitFor(() => expect(document.activeElement).toBe(title));
     await user.type(screen.getByLabelText("Titel"), "Bestellung");
     // No folder to create in: the hint instead of a free text field (ADR 0210).
     expect(await screen.findByText(/Sie dürfen in keinem Ordner Abläufe anlegen/)).toBeTruthy();
