@@ -80,6 +80,25 @@ def test_template_reads_model_answers_under_data(template: Template, interp: Int
     assert {s for s in stubbed if s[1] not in MODEL_OUTPUT} == set()
 
 
+# Shipped before this check; their authors add the test set after installing.
+WITHOUT_TEST_SET = frozenset({"R1", "R2", "R3", "R8"})
+
+
+@pytest.mark.parametrize(
+    "template",
+    [t for t in TEMPLATES if t.case.upper() not in WITHOUT_TEST_SET],
+    ids=lambda t: t.directory,
+)
+def test_model_steps_of_a_template_can_be_released(template: Template, interp: Interpreter) -> None:
+    """The release refuses a model step without a test set or with run data in
+    its prompt (ADR 0083); a shipped template must not end there."""
+    for ref in iter_steps(interp.load(template.workflow).data):
+        if ref.type != "llm@1":
+            continue
+        assert len((ref.step.get("tests") or {}).get("cases") or []) >= 2, ref.id  # noqa: PLR2004
+        assert "${" not in str(ref.step.get("system", "")) + str(ref.step.get("prompt", "")), ref.id
+
+
 def _file(*cases: dict[str, Any]) -> dict[str, Any]:
     return {"format": FORMAT, "cases": list(cases)}
 
@@ -240,5 +259,5 @@ def test_every_reference_case_has_a_template() -> None:
     # account and reads nothing (ADR 0123).
     # S6 fills a Word template and binds the release to the file (ADR 0216).
     want = {f"r{i}" for i in range(1, 9)} | {f"a{i}" for i in range(1, 13)}
-    want |= {"x1", "s1", "s2", "s3", "s4", "s6"}
+    want |= {"x1", "s1", "s2", "s3", "s4", "s6", "s7"}
     assert {t.case.lower() for t in templates()} == want

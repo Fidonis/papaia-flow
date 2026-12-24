@@ -1,0 +1,151 @@
+format: flow.regression/1
+cases:
+  - name: a released proposal is filed under its number
+    trigger: requested
+    event: &event
+      id: run-0001
+      data:
+        number: P-2026-17
+        customer: Muster GmbH
+        date: "2026-12-24"
+        subject: Maintenance of the network for two years
+    results: &written
+      search:
+        output:
+          structured:
+            count: 1
+            results:
+              - id: 1
+                score: 0.5
+                collection: sales
+                payload: &passage
+                  text: The minimum term of the maintenance is 24 months.
+                  title: Framework contract
+                  source: contracts/frame.pdf
+                page_start: 3
+                page_end: 3
+      write/text:
+        output:
+          text: ""
+          data: &answer
+            scope: [{text: The maintenance runs two years., quotes: [minimum term of the maintenance is 24 months]}]
+            approach: []
+          model: local-small
+      write/check:
+        output:
+          texts: {scope: "The maintenance runs two years. [1]", approach: ""}
+          sources: &sources
+            - {number: 1, title: Framework contract, pages: p. 3, label: "Framework contract, p. 3", source: contracts/frame.pdf}
+          unsupported: []
+          supported: 1
+          paragraphs: 1
+      write/template:
+        output:
+          artifact: &template
+            ref: art_1
+            sha256: "sha256:t"
+            size: 9000
+            media_type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+          path: templates/proposal.docx
+          size: 9000
+      write/fill:
+        output:
+          artifact: &document {<<: *template, ref: art_2, sha256: "sha256:d", size: 9500}
+          missing: [approach]
+      write/draft: {output: {path: drafts/proposal-P-2026-17.docx, size: 9500, sha256: d}}
+      write/release: {output: {decision: approve, decided_by: [anna], form: {}}}
+      write/route[0]/presented:
+        output:
+          artifact: {<<: *document, ref: art_3}
+          path: drafts/proposal-P-2026-17.docx
+          size: 9500
+      write/route[0]/same[0]/file:
+        output:
+          from: drafts/proposal-P-2026-17.docx
+          path: released/proposal-P-2026-17.docx
+          size: 9500
+    expect:
+      steps:
+        - search
+        - write/text
+        - write/check
+        - write/template
+        - write/fill
+        - write/draft
+        - write/release
+        - write/route[0]/presented
+        - write/route[0]/same[0]/file
+      outcome: succeeded
+      config:
+        search:
+          input: {query: Maintenance of the network for two years, limit: 12}
+        write/check:
+          input:
+            sections: *answer
+            passages: [{id: 1, score: 0.5, collection: sales, payload: *passage, page_start: 3, page_end: 3}]
+            order: [scope, approach]
+            language: en
+            unsupported: mark
+        write/fill:
+          input:
+            artifact: *template
+            data:
+              number: P-2026-17
+              customer: Muster GmbH
+              date: "2026-12-24"
+              scope: "The maintenance runs two years. [1]"
+              approach: ""
+              sources: *sources
+            language: en
+            missing: mark
+        write/route[0]/same[0]/file:
+          input: {from: drafts/proposal-P-2026-17.docx, to: released/proposal-P-2026-17.docx}
+  - name: without a fitting document nothing is written
+    trigger: requested
+    event: *event
+    results:
+      search: {output: {structured: {count: 0, results: []}}}
+      write/any[0]/nothing: {output: {}}
+    expect:
+      steps: [search, "write/any[0]/nothing"]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: without a proven paragraph no draft is written
+    trigger: requested
+    event: *event
+    results:
+      <<: *written
+      write/check:
+        output:
+          texts: {scope: "It is free. [no source]", approach: ""}
+          sources: []
+          unsupported: [{section: scope, paragraph: 1, text: It is free., not_found: [free of any charge], figures: []}]
+          supported: 0
+          paragraphs: 1
+      write/proven[0]/empty: {output: {}}
+    expect:
+      steps: [search, write/text, write/check, "write/proven[0]/empty"]
+      outcome: succeeded
+      output: {outcome: skipped}
+  - name: a draft changed after it was presented is not released
+    trigger: requested
+    event: *event
+    results:
+      <<: *written
+      write/route[0]/presented:
+        output:
+          artifact: {<<: *document, ref: art_3, sha256: "sha256:other"}
+          path: drafts/proposal-P-2026-17.docx
+          size: 9600
+      write/route[0]/same/default/changed: {output: {}}
+    expect:
+      outcome: succeeded
+  - name: a rejected proposal stays a draft
+    trigger: requested
+    event: *event
+    results:
+      <<: *written
+      write/release: {output: {decision: reject, decided_by: [anna], form: {}}}
+      write/route/default/rejected: {output: {}}
+    expect:
+      outcome: succeeded

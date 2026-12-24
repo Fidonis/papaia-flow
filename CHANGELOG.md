@@ -20,6 +20,13 @@ file mirrors the published releases.
 - `files/write_file@1` takes a file of an earlier step (`artifact`).
 - Template `s6-document-from-template`: an offer from a Word template, released
   by a second person for exactly the file that was presented.
+- Texts with checked sources: `docs/cited_text@1` looks up the quotations and
+  figures of a text a language model wrote in the passages it has read, numbers the
+  sources with title and pages, and stops at, marks or leaves out a paragraph
+  without a proven source (ADR 0217).
+- Template `s7-document-with-sources`: a proposal a model drafts from the
+  knowledge base with the rights of the person who asks, with checked sources
+  and a release.
 
 ### Changed
 
