@@ -4,6 +4,9 @@
 // The provider computes the due times in local time, so 08:00 stays 08:00
 // across a clock change. A rule this form cannot show is kept as it is.
 
+import type { Language } from "@papaia/kit";
+import { text, type TextKey } from "../i18n";
+
 export type Repeat = "daily" | "weekdays" | "weekly" | "monthly";
 
 export interface ScheduleAnswers {
@@ -99,6 +102,19 @@ export function fromConfig(config: Readonly<Record<string, unknown>>): ScheduleA
 }
 
 /** Whether a block is the schedule trigger this form sets. */
+/** The rule of a schedule in one line for its card, e.g. "Werktags um 08:00 Uhr (Europe/Berlin)"; null when the form cannot show it. */
+export function ruleText(lang: Language, config: Readonly<Record<string, unknown>>): string | null {
+  const answers = fromConfig(config);
+  if (answers === null) {
+    return null;
+  }
+  const { time, timezone } = answers;
+  // 5 January 2026 is a Monday: day n of the week is 4 + n.
+  const weekday = answers.weekday === undefined ? "" : new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + answers.weekday)));
+  const rule = text(lang, `editor.schedule.rule.${answers.repeat}` as TextKey, { time, weekday, day: String(answers.day ?? "") });
+  return `${rule} (${timezone})`;
+}
+
 export function isSchedule(type: string): boolean {
   return /^schedule\/cron@[0-9]+$/.test(type);
 }

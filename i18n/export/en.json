@@ -3935,6 +3935,26 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.schedule.rule.daily",
+    "text": "Daily at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekdays",
+    "text": "On weekdays at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekly",
+    "text": "Every {weekday} at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.monthly",
+    "text": "Monthly on day {day} at {time}",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.schedule.invalid.time",
     "text": "Enter a time such as 08:00.",
     "kind": "text"
