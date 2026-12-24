@@ -3925,6 +3925,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.schedule.utcHint",
+    "text": "Mit UTC läuft 8 Uhr im Winter um 9 Uhr und im Sommer um 10 Uhr deutscher Zeit.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.schedule.invalid.time",
     "text": "Geben Sie eine Uhrzeit wie 08:00 ein.",
     "kind": "text"

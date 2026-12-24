@@ -3925,6 +3925,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.schedule.utcHint",
+    "text": "With UTC, 8 o'clock runs at 9 in winter and at 10 in summer German time.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.schedule.invalid.time",
     "text": "Enter a time such as 08:00.",
     "kind": "text"

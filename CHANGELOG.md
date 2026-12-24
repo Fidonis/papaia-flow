@@ -29,6 +29,8 @@ file mirrors the published releases.
   fields and starting without input.
 - Editor: the example of a trigger names what it hands on by its titles
   ("Pfad", "Größe in Byte") instead of its keys (`path`, `size`).
+- Schedule: the time zone field suggests the zones, Europe/Berlin first, and a
+  schedule in UTC says that 8 o'clock then runs at 9 or 10 German time.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an
