@@ -378,7 +378,8 @@ def test_succeeded_steps_have_no_problem_and_the_run_none_either() -> None:
 
 
 def test_a_run_that_failed_before_any_step_names_its_code_without_a_step() -> None:
-    out = _decorated(_person_run(state="failed", position=0, error_code="FLOW-IDENTITY-SUBJECT-REFUSED"))
+    refused = "FLOW-IDENTITY-SUBJECT-REFUSED"
+    out = _decorated(_person_run(state="failed", position=0, error_code=refused))
     assert out["problem"] == {
         "code": "FLOW-STEP-FAILED",
         "attempts": 0,
