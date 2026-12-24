@@ -323,3 +323,16 @@ def test_an_llm_step_is_never_self_approved() -> None:
     assessment = classify(load(text).data, ["llm:local-small"], private_folder=True)
     assert assessment.level == "T"
     assert "llm_step" in assessment.reasons
+
+
+def test_the_company_memory_is_pinned_and_needs_a_test_set_run_of_its_own() -> None:
+    """ADR 0217: the lock names it when it is on; off leaves the pins of an
+    earlier release as they are."""
+    on = STEP.replace("model: {model}", "model: {model}\n      company_memory: true")
+    off = on.replace("company_memory: true", "company_memory: false")
+    before = lock_of(definition())
+    pinned = lock_of(definition(step=on))
+    assert pinned["llm"]["steps"]["/spec/steps/0"]["company_memory"] is True
+    assert ev.evaluation_key(pinned) != ev.evaluation_key(before)
+    assert lock_of(definition(step=off))["llm"] == before["llm"]
+    assert "company_memory" not in before["llm"]["steps"]["/spec/steps/0"]

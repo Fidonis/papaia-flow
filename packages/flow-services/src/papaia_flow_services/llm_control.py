@@ -94,7 +94,11 @@ def cases_of(definition: str, lock: Mapping[str, Any]) -> list[dict[str, Any]]:
             request: dict[str, Any] = {
                 "model": pins["model"],
                 "input": case.get("input") or {},
-                **{k: step[k] for k in ("system", "prompt", "output_schema") if k in step},
+                **{
+                    k: step[k]
+                    for k in ("system", "prompt", "output_schema", "company_memory")
+                    if k in step
+                },
                 **({"max_tokens": step["max_tokens"]} if "max_tokens" in step else {}),
             }
             out.append(

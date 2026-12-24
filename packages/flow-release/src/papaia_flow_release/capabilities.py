@@ -530,6 +530,9 @@ class _Analyser:
             "cases": len(tests.get("cases", [])) if isinstance(tests, dict) else 0,
             "min_pass": float(tests.get("min_pass", 1)) if isinstance(tests, dict) else 1.0,
             "max_tokens": step.get("max_tokens"),
+            # Named only when set, so the pins of an earlier release stay as
+            # they are, and with them its test-set run (ADR 0217).
+            **({"company_memory": True} if step.get("company_memory") is True else {}),
         }
 
     def subflow(self, step: dict[str, Any], pointer: str) -> None:

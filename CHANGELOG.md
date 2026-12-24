@@ -17,6 +17,9 @@ file mirrors the published releases.
   lists and writes amounts and dates the German or English way;
   `docs/docx_fields@1` lists the values a template needs. See
   [docs/document-templates.md](docs/document-templates.md) (ADR 0216).
+- A model step can use what the company keeps in the memory of the platform
+  (`company_memory`, "Firmenwissen mitgeben"); on for a new step, off for every
+  stored one (ADR 0217).
 - `files/write_file@1` takes a file of an earlier step (`artifact`).
 - Template `s6-document-from-template`: an offer from a Word template, released
   by a second person for exactly the file that was presented.

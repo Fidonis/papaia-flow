@@ -557,6 +557,7 @@ def _step_specific() -> dict[str, dict[str, Any]]:
                 "model": _str(),
                 "system": _str(),
                 "prompt": _str(),
+                "company_memory": {"type": "boolean"},
                 "max_rounds": {"type": "integer", "minimum": 1, "maximum": TOOL_ROUNDS_MAX},
                 # Tokens of all rounds together, as the gateway counts them.
                 "max_total_tokens": {
@@ -614,6 +615,9 @@ def _step_specific() -> dict[str, dict[str, Any]]:
                 "model": _str(),
                 "system": _str(),
                 "prompt": _str(),
+                # The model is told what the company keeps in the memory of the
+                # platform (ADR 0217); absent counts as false. Literal only.
+                "company_memory": {"type": "boolean"},
                 "input": _ANY_OBJECT,
                 "output_schema": _ANY_OBJECT,
                 "max_tokens": {"type": "integer", "minimum": 1, "maximum": LLM_MAX_TOKENS},

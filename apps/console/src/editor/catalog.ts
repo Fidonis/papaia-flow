@@ -72,6 +72,9 @@ const TEMPLATES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   "switch@1": { cases: [{ when: "", steps: [] }], default: [] },
   // An end without a choice ends the run as succeeded.
   "end@1": { outcome: "succeeded" },
+  // A new model step uses what the company keeps; a step without the setting does not (ADR 0217).
+  "llm@1": { company_memory: true },
+  "llm.tools@1": { company_memory: true },
 };
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

@@ -1888,6 +1888,9 @@
         "prompt": {
           "type": "string"
         },
+        "company_memory": {
+          "type": "boolean"
+        },
         "max_rounds": {
           "type": "integer",
           "minimum": 1,
@@ -2035,6 +2038,9 @@
         },
         "prompt": {
           "type": "string"
+        },
+        "company_memory": {
+          "type": "boolean"
         },
         "input": {
           "type": "object"

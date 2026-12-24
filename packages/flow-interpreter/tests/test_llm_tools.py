@@ -211,3 +211,16 @@ def test_the_rounds_share_one_budget_of_tokens(interp: Interpreter) -> None:
     )
     assert done.outcome == "succeeded"
     assert tool_rounds.tokens_of({"usage": {"prompt_tokens": 5, "completion_tokens": 7}}) == 12  # noqa: PLR2004
+
+
+def test_every_round_says_whether_the_model_uses_the_company_memory(interp: Interpreter) -> None:
+    on = STEP.replace("model: chat", "model: chat\n  company_memory: true")
+    results = {
+        "research[0]/model": _calls({"id": "c1", "name": "find", "arguments": {"name": "x"}}),
+        "research[0]/call[0]": {"output": {"customer": 7}},
+        "research[1]/model": {"output": {"text": "Kunde 7", "tool_calls": []}},
+    }
+    rounds = [t for t in _replay(interp, results, on).trace if t["step"].endswith("/model")]
+    assert [t["config"].get("company_memory") for t in rounds] == [True, True]
+    rounds = [t for t in _replay(interp, results).trace if t["step"].endswith("/model")]
+    assert ["company_memory" in t["config"] for t in rounds] == [False, False]

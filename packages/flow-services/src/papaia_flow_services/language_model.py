@@ -36,6 +36,11 @@ status alone: ``class_exceeded`` ends the step with ``FLOW-MODEL-CLASS``,
 ``FLOW-MODEL-ROUTE-CLASS-UNKNOWN``; all three are permanent. Any other
 refusal stays ``gateway_refused``.
 
+A step with ``company_memory: true`` asks the gateway with the header
+``x-papaia-memory: company`` to tell the model what the company keeps (ADR
+0217). The gateway adds the entries the class above allows; Flow never sees
+them. A gateway without this feature ignores the header.
+
 A gateway that cannot be reached or answers 5xx is repeated by the step's
 settings (the engine decides); the error the step ends with carries
 ``FLOW-MODEL-UNREACHABLE`` (FLO-45-A6). A call waits at most
@@ -87,6 +92,8 @@ OUTPUT_INVALID = "FLOW-OUTPUT-INVALID"
 # class of the route (ISB-T61).
 CLASS_HEADER = "x-papaia-data-class"
 CLASS_INVALID = "FLOW-MODEL-CLASS-INVALID"
+# Asks the gateway for what the company keeps, and nothing of a person (ADR 0217).
+MEMORY_HEADER = "x-papaia-memory"
 ROUTE_CLASS_UNKNOWN = "FLOW-MODEL-ROUTE-CLASS-UNKNOWN"
 # Refusals of the gateway's class guard by code: (error class, Flow code).
 GATEWAY_CODE_HEADER = "x-papaia-error-code"
@@ -262,11 +269,14 @@ class Gateway:
             response_format = _response_format(schema, str(mode))
             if response_format is not None:
                 body["response_format"] = response_format
+        headers = {"Authorization": "Bearer " + self.key, CLASS_HEADER: run_class}
+        if config.get("company_memory") is True:
+            headers[MEMORY_HEADER] = "company"
         try:
             r = await self.http.post(
                 "chat/completions",
                 json=body,
-                headers={"Authorization": "Bearer " + self.key, CLASS_HEADER: run_class},
+                headers=headers,
                 timeout=self.timeout_s,
             )
         except (httpx.ConnectError, httpx.ConnectTimeout):

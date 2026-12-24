@@ -1319,6 +1319,7 @@
   "inspector.outputs": "What this step delivers",
   "editor.outputsHelp": "This step passes these on to later steps.",
   "editor.usedIn": "used in {steps}",
+  "editor.companyMemorySent": "The step “{step}” sends the result outside. It can contain what the model knows from the memory.",
   "editor.unused": "not used in any step yet",
   "editor.picker.file": "Choose a file from an earlier step …",
   "editor.picker.typed": "Enter a fixed value for “{field}”",

@@ -32,6 +32,7 @@ spec:
       title: Summarise
       model: "${env.default_model}"
       system: "Summarise the open tickets in five bullet points."
+      company_memory: true
       input: {rows: "${steps.tickets.output.rows}"}
     - id: deliver
       type: notify@1

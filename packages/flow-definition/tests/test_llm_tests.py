@@ -73,3 +73,16 @@ def test_an_unknown_budget_period_is_rejected() -> None:
         "  data_class: internal\n", "  data_class: internal\n  llm_budget: {period: week}\n"
     )
     assert _codes(text)
+
+
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_a_model_step_says_whether_it_uses_the_company_memory(value: str) -> None:
+    step = GATED.replace("system:", f"company_memory: {value}\n      system:")
+    assert _codes(with_steps(step)) == []
+
+
+@pytest.mark.parametrize("value", ['"company"', '"${trigger.data.on}"', "1"])
+def test_the_company_memory_is_switched_by_a_fixed_value_only(value: str) -> None:
+    """A value of the run never decides what a model is told (ADR 0217)."""
+    step = GATED.replace("system:", f"company_memory: {value}\n      system:")
+    assert "FLOW-SCHEMA" in " ".join(_codes(with_steps(step)))

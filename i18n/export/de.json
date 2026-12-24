@@ -6600,6 +6600,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.companyMemorySent",
+    "text": "Der Schritt „{step}“ gibt das Ergebnis nach außen. Darin kann stehen, was das Modell aus dem Gedächtnis weiß.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.unused",
     "text": "noch in keinem Schritt verwendet",
     "kind": "text"

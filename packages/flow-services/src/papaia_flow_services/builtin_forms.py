@@ -68,6 +68,10 @@ def _int(texts: Text, minimum: int, maximum: int | None = None) -> dict[str, Any
     return {"type": "integer", **bounds, **_texts(texts)}
 
 
+def _bool(texts: Text, **extra: Any) -> dict[str, Any]:
+    return {"type": "boolean", **extra, **_texts(texts)}
+
+
 def _choice(
     texts: Text, values: tuple[str, ...], de: tuple[str, ...], en: tuple[str, ...]
 ) -> dict[str, Any]:
@@ -119,6 +123,21 @@ _KEY = _text(
         "The value is kept under this name.",
     ),
     maxLength=200,
+)
+
+# What the company keeps in the memory of the platform goes along with the call
+# (ADR 0217). The editor switches it on for a new step; no `default` here,
+# because a step without the setting has it off.
+_COMPANY_MEMORY = _bool(
+    (
+        "Firmenwissen mitgeben",
+        "Use company knowledge",
+        "Das Modell kennt dann, was Ihr Unternehmen im Gedächtnis der Plattform festgehalten hat."
+        " Schalten Sie es aus, wenn das Ergebnis nach außen geht.",
+        "The model then knows what your company keeps in the memory of the platform."
+        " Switch it off when the result goes to people outside.",
+    ),
+    **{"x-level": "main"},
 )
 
 TRIGGER_FORMS: dict[str, dict[str, Any]] = {
@@ -473,6 +492,7 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 ),
                 maxLength=20000,
             ),
+            "company_memory": _COMPANY_MEMORY,
             "max_tokens": _int(
                 (
                     "Länge der Antwort",
@@ -516,6 +536,7 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                 ),
                 maxLength=20000,
             ),
+            "company_memory": _COMPANY_MEMORY,
             "max_rounds": _int(
                 (
                     "Runden",

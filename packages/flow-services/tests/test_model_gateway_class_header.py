@@ -307,6 +307,15 @@ def test_a_test_set_run_sends_the_class_of_the_workflow() -> None:
     assert request.headers.get_list(CLASS_HEADER) == ["personal"]
 
 
+def test_a_test_set_run_uses_the_company_memory_as_the_run_does() -> None:
+    lock = {"llm": {"steps": {"/spec/steps/0": {"model": "papaia-structured"}}}}
+    on = DEFINITION.replace("      system:", "      company_memory: true\n      system:")
+    for text, sent in ((on, ["company"]), (DEFINITION, [])):
+        gateway, seen = replaying(lambda: recorded("answered"))
+        asyncio.run(run_cases(gateway.complete, cases_of(text, lock)))
+        assert [r.headers.get_list("x-papaia-memory") for r in seen] == [sent]
+
+
 def test_a_queued_test_set_case_without_a_class_sends_nothing() -> None:
     gateway, seen = replaying(lambda: recorded("answered"))
     cases = [{"step": "/spec/steps/0", "case": 0, "request": CONFIG, "expect": {}}]

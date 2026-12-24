@@ -16,6 +16,7 @@ from papaia_flow_engine.retry import Outcome
 from papaia_flow_services.language_model import (
     COST_HEADER,
     DATA_NOTE,
+    MEMORY_HEADER,
     Answer,
     Gateway,
     run_cases,
@@ -270,3 +271,31 @@ def test_cost_header_is_configurable(tmp_path: Path) -> None:
         ).output["usage"]["cost"]
         == 9.0
     )
+
+
+@pytest.mark.parametrize(
+    ("setting", "sent"),
+    [
+        ({"company_memory": True}, "company"),
+        ({"company_memory": False}, None),
+        ({}, None),
+        ({"company_memory": "true"}, None),
+    ],
+)
+@pytest.mark.parametrize("tools", [False, True])
+def test_only_a_step_that_is_set_so_asks_for_the_company_memory(
+    setting: dict[str, Any], sent: str | None, tools: bool
+) -> None:
+    """ADR 0217: a header next to the class, never a part of the request itself."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return answer("ok")
+
+    config = {"model": "m", "prompt": "hi", **setting, **({"tools": []} if tools else {})}
+    got = sync(gateway(handler).complete(config, None, "internal", tools=tools))
+    assert got.outcome is Outcome.OK
+    assert seen[0].headers.get(MEMORY_HEADER) == sent
+    assert seen[0].headers["x-papaia-data-class"] == "internal"
+    assert b"company_memory" not in seen[0].content

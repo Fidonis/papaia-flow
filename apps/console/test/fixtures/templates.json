@@ -2536,6 +2536,7 @@
           "type": "sql/query@1"
         },
         {
+          "company_memory": true,
           "id": "summary",
           "input": {
             "rows": "${steps.tickets.output.rows}"

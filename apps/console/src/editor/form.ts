@@ -1089,12 +1089,10 @@ export function valuesBefore(definition: Definition, stepId: string, blocks: rea
   return out.filter((s) => !seen.has(s.reference) && seen.add(s.reference) !== undefined);
 }
 
-/** Where later steps read the outputs of a step: per reference the names of those steps. */
-export function usagesOf(definition: Definition, stepId: string, blocks: readonly BlockChoice[]): Map<string, string[]> {
-  const out = new Map<string, string[]>();
+/** The steps that read an output of a step, each read with the path below `output`. */
+function* readsOf(definition: Definition, stepId: string): Generator<{ readonly step: Readonly<Record<string, unknown>>; readonly path: string }> {
   const escaped = stepId.replace(/[^a-z0-9_]/g, "\\$&");
   const pattern = new RegExp(`\\bsteps(?:\\.${escaped}|\\[\\s*['"]${escaped}['"]\\s*\\])\\.output((?:\\.[A-Za-z0-9_]+)*)(?![A-Za-z0-9_-])`, "g");
-  const at = stepPath(stepId);
   for (const id of stepIds(definition)) {
     const step = findStep(definition, id)?.step;
     if (step === undefined || id === stepId) {
@@ -1106,23 +1104,58 @@ export function usagesOf(definition: Definition, stepId: string, blocks: readonl
     if (Array.isArray(step.cases)) {
       own.cases = step.cases.map((c) => (isRecord(c) ? c.when : undefined));
     }
-    const name = stepName(step, blockOf(step, blocks));
     for (const value of strings(own)) {
       for (const match of value.matchAll(pattern)) {
-        const path = match[1] ?? "";
-        // A read of a nested field counts for each field above it too.
-        const parts = path.split(".").filter((p) => p !== "");
-        for (let n = 0; n <= parts.length; n++) {
-          const reference = n === 0 ? `\${${at}.output}` : `\${${at}.output.${parts.slice(0, n).join(".")}}`;
-          const names = out.get(reference) ?? [];
-          if (!names.includes(name)) {
-            out.set(reference, [...names, name]);
-          }
-        }
+        yield { step, path: match[1] ?? "" };
+      }
+    }
+  }
+}
+
+/** Where later steps read the outputs of a step: per reference the names of those steps. */
+export function usagesOf(definition: Definition, stepId: string, blocks: readonly BlockChoice[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const at = stepPath(stepId);
+  for (const { step, path } of readsOf(definition, stepId)) {
+    const name = stepName(step, blockOf(step, blocks));
+    // A read of a nested field counts for each field above it too.
+    const parts = path.split(".").filter((p) => p !== "");
+    for (let n = 0; n <= parts.length; n++) {
+      const reference = n === 0 ? `\${${at}.output}` : `\${${at}.output.${parts.slice(0, n).join(".")}}`;
+      const names = out.get(reference) ?? [];
+      if (!names.includes(name)) {
+        out.set(reference, [...names, name]);
       }
     }
   }
   return out;
+}
+
+/** Whether a block of a connected system sends (mail, web call); a notice or an answer inside the platform does not count. */
+function sendsOutside(type: unknown, blocks: readonly BlockChoice[]): boolean {
+  return typeof type === "string" && type.includes("/") && blocks.find((b) => b.type === type)?.effect === "send";
+}
+
+/**
+ * The name of a step that sends what this step puts out, itself or through
+ * steps between them; null when none is found. Only a hint: values that go
+ * through a store, a subflow or a condition are not followed.
+ */
+export function sentBy(definition: Definition, stepId: string, blocks: readonly BlockChoice[]): string | null {
+  const own = findStep(definition, stepId)?.step;
+  if (own !== undefined && Array.isArray(own.tools) && own.tools.some((t) => isRecord(t) && (t.effect === "send" || sendsOutside(t.type, blocks)))) {
+    return stepName(own, blockOf(own, blocks));
+  }
+  const seen = new Set([stepId]);
+  for (const id of seen) {
+    for (const { step } of readsOf(definition, id)) {
+      if (sendsOutside(step.type, blocks)) {
+        return stepName(step, blockOf(step, blocks));
+      }
+      seen.add(String(step.id ?? ""));
+    }
+  }
+  return null;
 }
 
 /** What a step passes on to later steps, with the steps that read it; empty when it passes nothing on. */
