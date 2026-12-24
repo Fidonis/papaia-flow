@@ -96,6 +96,8 @@ export interface EditorProps {
   /** Connections the person may choose for a step (FLO-12-A1), with their
       provider; a bare name is offered to every step of a provider. */
   readonly connections?: readonly (string | UsableConnection)[];
+  /** The person manages connections: a step without a matching one links to them. */
+  readonly manageConnections?: boolean;
   /** Actions of the draft beyond editing (its submission): at the end of the
       toolbar, so the canvas keeps its height in the window (FLO-13-A3). */
   readonly draftActions?: ReactNode;
@@ -194,6 +196,7 @@ export function Editor({
   lockedBy,
   back = "/workflows",
   connections = [],
+  manageConnections = false,
   draftActions,
   remoteProblems = NO_PROBLEMS,
   refusedCodes = NO_CODES,
@@ -1380,6 +1383,7 @@ export function Editor({
         definition={definition}
         blocks={blocks}
         connections={connections}
+        manageConnections={manageConnections}
         problems={problems}
         workflows={workflows.filter((w) => w.workflow !== meta.name)}
         target={configuring}
@@ -1758,6 +1762,7 @@ function Configure(props: {
   readonly definition: Definition;
   readonly blocks: readonly BlockChoice[];
   readonly connections: readonly (string | UsableConnection)[];
+  readonly manageConnections?: boolean;
   readonly problems: readonly Problem[];
   readonly workflows: readonly Workflow[];
   readonly target: { readonly id: string; readonly field: string | null; readonly seq?: number | undefined };
@@ -1815,7 +1820,7 @@ function Configure(props: {
   const provider = typeName.split("/", 1)[0] ?? "";
   const options = props.connections.flatMap((c) => (typeof c === "string" ? [c] : c.provider === "" || c.provider === provider ? [c.name] : []));
   // A block that acts through a connection says so when the folder has none of its provider.
-  const choice = !connects || (options.length === 0 && stored === "" && block?.connects !== true) ? null : { options, value: stored };
+  const choice = !connects || (options.length === 0 && stored === "" && block?.connects !== true) ? null : { options, value: stored, manage: props.manageConnections === true };
   const located = findStep(props.definition, id);
   const condition = conditionRule({ type: String(step.type ?? ""), stored: step.when !== undefined, trigger: isTrigger, list: located?.list ?? TRIGGERS });
   const failure = failureRule({ type: String(step.type ?? ""), trigger: isTrigger, effect: block?.effect });
