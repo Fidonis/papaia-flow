@@ -75,6 +75,22 @@ describe("taking a workflow out of operation", () => {
     expect(takeOut).toHaveBeenCalledWith("leave", "Ersetzt durch den neuen Antrag", "c");
     expect(await screen.findByText("Der Ablauf ist außer Betrieb.")).toBeTruthy();
   });
+
+  it("names why it was refused, in flow-api's words", async () => {
+    const user = userEvent.setup();
+    const takeOut = vi.fn(async () => ({
+      kind: "refused" as const,
+      status: 403,
+      code: "FLOW-ACCESS-STAGE-G-ONLY",
+      title: "Das dürfen Sie nur bei Workflows der Risikostufe G.",
+      next: "Den Betrieb fragen.",
+    }));
+    render(<VersionsPage lang="de" csrf="c" workflow="leave" read={vi.fn(async () => ({ kind: "ok" as const, value: [] }))} takeOut={takeOut} />);
+    await user.type(await screen.findByLabelText("Grund"), "Nicht mehr gebraucht");
+    await user.click(screen.getByRole("button", { name: "Außer Betrieb nehmen" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Außer Betrieb nehmen" }));
+    expect(await screen.findByText("Das dürfen Sie nur bei Workflows der Risikostufe G. Den Betrieb fragen.")).toBeTruthy();
+  });
 });
 
 describe("tags of a workflow (#63)", () => {

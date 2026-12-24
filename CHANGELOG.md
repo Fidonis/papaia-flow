@@ -41,6 +41,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Approval: a task opened again after its decision says "Bereits entschieden:
+  genehmigt von … am …" (`decision`, `decided_at`, `decided_by` in
+  `GET /approvals/{task}`) and offers no decision; one whose run moved on says
+  it is no longer open.
+- Versions: "Außer Betrieb nehmen" names why it was refused, in the words of
+  flow-api (e.g. only stage G), instead of a general question.
 - Editor: the rule on the card of a schedule names its time zone only when it
   is not the browser's, so "Jeden Montag um 08:00 Uhr" fits the card's line.
 - Editor: the name beside the first insert point wraps instead of running
