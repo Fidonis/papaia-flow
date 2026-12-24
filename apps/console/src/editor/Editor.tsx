@@ -1629,10 +1629,13 @@ export function Editor({
   );
 }
 
-/** The value of the field: `caller` or the account of a service run. */
+/** The value of the field: `caller`, `owner` or the account of a service run. */
 function identityOf(definition: Definition): string {
   const spec = (definition.spec ?? {}) as Record<string, unknown>;
   const runAs = (spec.run_as ?? {}) as Record<string, unknown>;
+  if (runAs.mode === "owner") {
+    return "owner";
+  }
   return runAs.mode === "service" && typeof runAs.identity === "string" ? runAs.identity : "caller";
 }
 
@@ -1655,6 +1658,10 @@ function withIdentity(definition: Definition, value: string): Definition {
     if (!hasServiceSection(spec)) {
       delete runAs.identity;
     }
+  } else if (value === "owner") {
+    // The owner's own account, also for a schedule or an event (ADR 0214).
+    runAs.mode = "owner";
+    delete runAs.identity;
   } else {
     runAs.mode = "service";
     runAs.identity = value;
@@ -1676,8 +1683,12 @@ function IdentityField(props: {
   const { lang, definition, accounts, readOnly, onChoose } = props;
   const current = identityOf(definition);
   const named = (value: string): string =>
-    value === "caller" ? text(lang, "editor.identityPerson") : text(lang, "editor.identityAccount", { account: value });
-  const foreign = current !== "caller" && !accounts.includes(current);
+    value === "caller"
+      ? text(lang, "editor.identityPerson")
+      : value === "owner"
+        ? text(lang, "editor.identityOwner")
+        : text(lang, "editor.identityAccount", { account: value });
+  const foreign = current !== "caller" && current !== "owner" && !accounts.includes(current);
   return (
     <div className={classes.field}>
       <label htmlFor="flow-identity">{text(lang, "editor.identity")}</label>
@@ -1692,6 +1703,7 @@ function IdentityField(props: {
         }}
       >
         <option value="caller">{named("caller")}</option>
+        <option value="owner">{named("owner")}</option>
         {foreign && (
           <option value={current} disabled>
             {text(lang, "editor.identityForeign", { account: current })}

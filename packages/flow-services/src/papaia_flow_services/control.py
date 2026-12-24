@@ -148,7 +148,7 @@ from papaia_flow_services.notifications import Notifications
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.ops_metrics import ControlMetrics
 from papaia_flow_services.releases import Releases, block_overdue, escalation_days
-from papaia_flow_services.run_delegation import Revocation, migrate_delegations
+from papaia_flow_services.run_delegation import Revocation, RunDelegations, migrate_delegations
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.secret_store import ListedSecrets, migrate_secrets
 from papaia_flow_services.siem import SiemExporter, sinks_from_env
@@ -467,6 +467,35 @@ async def migrate_schemas(con: asyncpg.Connection) -> None:
     await migrate_secrets(con)
     await migrate_broker(con)
     await migrate_delegations(con)
+
+
+async def owner_ready(
+    pool: asyncpg.Pool,
+    delegations: RunDelegations | None,
+    outbox: Notifications,
+    owner: str,
+    workflow: str,
+) -> bool:
+    """Whether a workflow in mode 'owner' may start a run as ``owner`` now
+    (ADR 0214): the owner holds an active delegation (a lock of the person
+    ends it, ADR 0137 decision 6). If not, the owner and the deputy get one
+    notice per workflow and day, and no run starts."""
+    if delegations is not None and await delegations.active(owner) is not None:
+        return True
+    async with pool.acquire() as con, con.transaction():
+        folder = await con.fetchval(
+            "SELECT folder FROM flow_api.deployments WHERE workflow = $1 AND state = 'active'",
+            workflow,
+        )
+        await outbox.owner_notice(
+            con,
+            kind="owner_delegation_missing",
+            owner=owner,
+            workflow=workflow,
+            folder=str(folder or ""),
+            day=dt.datetime.now(dt.UTC).date().isoformat(),
+        )
+    return False
 
 
 def files_part(  # noqa: PLR0913, PLR0917 - the parts a draft is planned with
@@ -807,6 +836,21 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
             )
 
     protocol.account_locked = account_locked
+
+    async def owner_reauth(run_id: int) -> None:
+        # A run as the owner waits for a new delegation (ADR 0214).
+        view = await layer.run(run_id)
+        async with pool.acquire() as con, con.transaction():
+            await outbox.owner_notice(
+                con,
+                kind="owner_reauth",
+                owner=view.started_by,
+                workflow=view.workflow,
+                folder=view.folder,
+                run_id=run_id,
+            )
+
+    protocol.owner_reauth = owner_reauth
     # Reading steps of test runs (ADR 0180): queued by commands, claimed by workers.
     trial_reads = TrialReads(
         auth,
@@ -943,6 +987,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
             admit=trigger_filter(interpreter),
             signal=trigger_signal(interpreter),
             identify=interpreter.subscription_identity,
+            owner_ready=functools.partial(owner_ready, pool, delegations, outbox),
         ),
         idempotency,
         exporter=governance.Exporter(pool, Path(env["FLOW_SIEM_EXPORT"]), pseudonyms),

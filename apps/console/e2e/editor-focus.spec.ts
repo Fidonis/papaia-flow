@@ -75,6 +75,9 @@ for (const size of [
     const editor = (await page.locator(".flow-editor-body").boundingBox())!;
     const whole = (await page.locator(".flow-editor-side").boundingBox())!;
     expect(whole.width / editor.width, "share of the settings").toBeGreaterThan(0.9);
+    // The editor's compact size: a text field is 2 rem high, not the kit's 2.5 rem.
+    const name = (await form.getByRole("textbox", { name: "Bezeichnung" }).boundingBox())!;
+    expect(name.height, "height of a text field").toBeLessThanOrEqual(33);
     // No card of the canvas shows through the settings: what lies at a card's
     // place is the form.
     const covered = await page.locator(".react-flow__node-step").evaluateAll((nodes) =>
@@ -116,6 +119,28 @@ for (const size of [
     await expect(page.getByRole("button", { name: "Aktionen für Freigabe" })).toBeFocused();
   });
 }
+
+test("a start field's checkbox stands on one line with its label", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, "/workflows");
+  await page.getByRole("link", { name: "Neuer Ablauf" }).click();
+  await page.getByLabel("Titel").fill("Fokus Startfeld");
+  await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
+  await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
+  const accounts = page.getByLabel("Dienstkonto", { exact: true });
+  if ((await accounts.count()) > 0) {
+    await accounts.selectOption("svc-flow-office");
+  }
+  await page.getByRole("button", { name: "Ablauf anlegen" }).click();
+  await page.getByRole("button", { name: "Auslöser einfügen" }).click();
+  await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: /^Von Hand starten/ }).click();
+  await page.getByRole("button", { name: "Feld hinzufügen" }).click();
+
+  const box = (await page.getByRole("checkbox", { name: "Pflichtangabe" }).boundingBox())!;
+  const label = (await page.locator(".flow-start-field-check > label").first().boundingBox())!;
+  expect(label.x, "the label after the box").toBeGreaterThan(box.x + box.width - 1);
+  expect(Math.abs(label.y + label.height / 2 - (box.y + box.height / 2)), "on one line").toBeLessThan(6);
+});
 
 /** Runs in the page: the scale and offset of the canvas view. */
 function viewOf(canvas: Element): string {

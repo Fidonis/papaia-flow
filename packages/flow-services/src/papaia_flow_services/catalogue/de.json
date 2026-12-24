@@ -1419,6 +1419,16 @@
   "cause": "Ein Ereignis startet den Lauf ohne Person und bestimmt nie seine Identität; ohne Dienstkonto startet kein Lauf, das Ereignis wird abgewiesen und protokolliert.",
   "next": "Unter „Weitere Einstellungen › Identität“ ein Dienstkonto svc-flow-<zweck> wählen."
  },
+ "FLOW-OWNER-ONLY": {
+  "text": "Dieser Ablauf läuft unter dem Konto seiner Eigentümerin oder seines Eigentümers; nur diese Person startet ihn von Hand.",
+  "cause": "Ein Ablauf im Modus „Eigentümer“ handelt mit der Vollmacht der Person, die seine Freigabe eingereicht hat. Würde ihn jemand anderes starten, handelte er mit deren Rechten.",
+  "next": "Die Eigentümerin oder den Eigentümer bitten, den Lauf zu starten, oder einen eigenen Ablauf anlegen."
+ },
+ "FLOW-OWNER-DELEGATION-MISSING": {
+  "text": "Der Ablauf startet nicht: seine Eigentümerin oder sein Eigentümer hat keine gültige Vollmacht für Abläufe.",
+  "cause": "Ein Ablauf im Modus „Eigentümer“ läuft nur, solange die Person aktiv ist und ihre Vollmacht gilt. Sie ist abgelaufen, beendet oder die Person ist gesperrt.",
+  "next": "Die Eigentümerin oder der Eigentümer erteilt die Vollmacht unter „Meine Vollmacht“ neu; bei einer gesperrten Person reicht die Vertretung eine neue Freigabe unter einem anderen Konto ein."
+ },
  "FLOW-IDENTITY-SERVICE-NAME": {
   "text": "Dienstkonten von Flow heißen svc-flow-<zweck>.",
   "cause": "Je Zweck gibt es ein eigenes Dienstkonto mit dem Namen aus dem Namensregister.",

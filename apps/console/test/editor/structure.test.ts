@@ -226,3 +226,27 @@ describe("notes", () => {
     expect(() => setNote(fiveSteps(), "lead", "x".repeat(2001))).toThrow(EditError);
   });
 });
+
+describe("the person's mode follows the triggers (ADR 0214)", () => {
+  const mine = (): Definition => ({ ...emptyDraft(), spec: { run_as: { mode: "caller" }, triggers: [], steps: [] } });
+  const mode = (d: Definition): unknown => ((d.spec as Record<string, unknown>).run_as as Record<string, unknown>).mode;
+
+  it("runs as the owner once a trigger starts by itself, and as the caller again without one", () => {
+    const scheduled = insertTrigger(mine(), { id: "t", type: "schedule/cron@1" });
+    expect(mode(scheduled)).toBe("owner");
+    const byHand = replaceTrigger(scheduled, "t", { id: "t", type: "manual@1" });
+    expect(mode(byHand)).toBe("caller");
+    expect(mode(removeTrigger(scheduled, "t"))).toBe("caller");
+  });
+
+  it("leaves a provider's webhook, a service account and a service section alone", () => {
+    expect(mode(insertTrigger(mine(), { id: "t", type: "webhook/receive@1" }))).toBe("caller");
+    const service: Definition = { ...emptyDraft(), spec: { run_as: { mode: "service", identity: "svc-flow-demo" }, triggers: [], steps: [] } };
+    expect(mode(insertTrigger(service, { id: "t", type: "schedule/cron@1" }))).toBe("service");
+    const section: Definition = {
+      ...emptyDraft(),
+      spec: { run_as: { mode: "caller", identity: "svc-flow-demo" }, triggers: [], steps: [{ id: "b", type: "block@1", as: "service", steps: [] }] },
+    };
+    expect(mode(insertTrigger(section, { id: "t", type: "schedule/cron@1" }))).toBe("caller");
+  });
+});

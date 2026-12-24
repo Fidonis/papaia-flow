@@ -186,9 +186,9 @@
       "todo": "Remove it and store it in a connection."
     },
     "FLOW-EVENT-NO-SA": {
-      "what": "Workflows that start on an event need a service account.",
+      "what": "Workflows that start on an event run under your account with your delegation or under a service account.",
       "consequence": "not_submitted",
-      "todo": "Choose a service account under “More settings › Identity” or ask {contact} for one."
+      "todo": "Choose “Me, also when it starts by itself” or a service account under “More settings › Identity”; ask {contact} for a service account."
     },
     "FLOW-EXPR-EMPTY": {
       "what": "An empty expression.",
@@ -471,9 +471,9 @@
       "todo": "Open the {kind} and fill in the field."
     },
     "FLOW-SCHEDULE-NO-SA": {
-      "what": "Scheduled workflows need a service account.",
+      "what": "Scheduled workflows run under your account with your delegation or under a service account.",
       "consequence": "not_submitted",
-      "todo": "Choose a service account under “More settings › Identity” or ask {contact} for one."
+      "todo": "Choose “Me, also when it starts by itself” or a service account under “More settings › Identity”; ask {contact} for a service account."
     },
     "FLOW-SCHEMA-INVALID": {
       "what": "The definition breaks the format.",

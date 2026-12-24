@@ -31,8 +31,21 @@ file mirrors the published releases.
 - "Testen" asks for the start fields of the draft as the editor holds it; a
   field added a moment ago no longer reads as "Der Auslöser bringt keine
   Felder mit".
+- Editor: text fields and lists in the settings are 2 rem high as meant;
+  the kit's fixed height of 2.5 rem no longer wins. The checkbox
+  "Pflichtangabe" of a start field stands on one line before its label.
 
 ### Added
+
+- A workflow that starts by itself (a schedule, a new mail, a new file) may
+  run as its owner under the owner's delegation for workflows
+  (`run_as: {mode: owner}`, ADR 0214). The owner is the person who submitted
+  the active release; only the owner starts it by hand. Without an active
+  delegation no run starts, and the owner and the deputy get one notice per
+  workflow and day; an expired delegation halts a run until it is granted
+  again. "Ich, unter meinem Konto" on the page "Neuer Ablauf" and in the
+  editor writes this mode as soon as a trigger starts by itself. New codes
+  `FLOW-OWNER-ONLY` and `FLOW-OWNER-DELEGATION-MISSING`.
 
 - A workflow shows a symbol of its choice (`metadata.icon`, a closed list
   of the kit's drawings, `flow` by default). It is chosen on the page "Neuer
@@ -533,6 +546,11 @@ file mirrors the published releases.
   26.8.4 fixes glibc. Its sqlite-libs 3.34.1-12.el9_9 is not rebuilt with the
   fix (3.34.1-13.el9_9) yet: two exception entries of a new submission, added
   2026-12-22, ending 2027-01-05, waiting for the countersignature.
+- Images: the standalone edition pins the rebuilt quay.io/keycloak/keycloak:26.8.4
+  (26.8.4-2, `sha256:d6fa62cd...b165`, was `sha256:787cf57b...7504`). The scan
+  of 2026-12-23 found nss and nspr (CVE-2026-149235) with a fix in the earlier
+  digest; the rebuilt image carries the fixes of nss, nspr and sqlite-libs,
+  and the exception entries of the earlier digest are deleted.
 - Exceptions: the two sqlite-libs entries of Keycloak 26.8.4
   (CVE-2026-154739, CVE-2026-154740) are countersigned by the security
   officer on 2026-12-22 with their statement and term (ending 2027-01-05).
