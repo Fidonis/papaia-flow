@@ -26,6 +26,9 @@ file mirrors the published releases.
 - "Testen" asks for the start fields of the draft as the editor holds it; a
   field added a moment ago no longer reads as "Der Auslöser bringt keine
   Felder mit".
+- Editor: text fields and lists in the settings are 2 rem high as meant;
+  the kit's fixed height of 2.5 rem no longer wins. The checkbox
+  "Pflichtangabe" of a start field stands on one line before its label.
 
 ### Added
 
