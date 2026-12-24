@@ -39,5 +39,6 @@ def test_optional_docking_is_within_the_required_generation() -> None:
 
 
 def test_studio_is_no_hard_requirement() -> None:
-    names = [a["name"] if isinstance(a, dict) else a for a in MANIFEST["requires"].get("addons", [])]
+    addons = MANIFEST["requires"].get("addons", [])
+    names = [a["name"] if isinstance(a, dict) else a for a in addons]
     assert "papaia-studio" not in names
