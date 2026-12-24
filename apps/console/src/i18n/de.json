@@ -341,7 +341,7 @@
   "editor.configure": "Einstellungen …",
   "editor.settingsTitle": "Einstellungen für {step}",
   "editor.stepTitle": "Bezeichnung",
-  "editor.approvalTitleHint": "Diesen Namen liest die entscheidende Person als Aufgabe. Nehmen Sie die Angaben auf, über die sie entscheidet, etwa „Urlaub für ${trigger.data.name} vom ${trigger.data.von}“.",
+  "editor.approvalTitleHint": "Diesen Namen liest die entscheidende Person als Aufgabe. Nehmen Sie die Angaben auf, über die sie entscheidet, etwa Name und Zeitraum aus dem Antrag.",
   "editor.required": "Pflichtfeld",
   "editor.choose": "Bitte wählen",
   "editor.noSettings": "Dieser Baustein hat keine weiteren Einstellungen im Formular.",

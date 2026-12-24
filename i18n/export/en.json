@@ -1711,7 +1711,7 @@
   },
   {
     "key": "console.editor.approvalTitleHint",
-    "text": "The deciding person reads this name as the task. Include what they decide on, for example “Leave for ${trigger.data.name} from ${trigger.data.from}”.",
+    "text": "The deciding person reads this name as the task. Include what they decide on, for example the name and dates from the request.",
     "kind": "text"
   },
   {
@@ -5051,7 +5051,7 @@
   },
   {
     "key": "console.risk.runAs.approver",
-    "text": "account of the approver",
+    "text": "account of the person who decides",
     "kind": "text"
   },
   {
