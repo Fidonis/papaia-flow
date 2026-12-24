@@ -3335,6 +3335,31 @@
     "kind": "text"
   },
   {
+    "key": "console.draft.scratchKept",
+    "text": "Der Zwischenstand ist für Sie gesichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchOffer",
+    "text": "Es gibt eine ungespeicherte Fassung vom {at}, die noch nicht gültig war.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchStale",
+    "text": "Seitdem wurde eine neuere Version gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchOpen",
+    "text": "Ungespeicherte Fassung öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchDrop",
+    "text": "Verwerfen",
+    "kind": "text"
+  },
+  {
     "key": "console.draft.someone",
     "text": "Jemand anderes",
     "kind": "text"
@@ -3412,6 +3437,16 @@
   {
     "key": "console.overview.problems",
     "text": "Läufe mit Problem",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.scratch",
+    "text": "Nicht gespeicherte Entwürfe",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.scratchSaved",
+    "text": "Zwischenstand vom {at}",
     "kind": "text"
   },
   {

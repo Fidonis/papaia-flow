@@ -3335,6 +3335,31 @@
     "kind": "text"
   },
   {
+    "key": "console.draft.scratchKept",
+    "text": "The interim state is kept for you.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchOffer",
+    "text": "There is an unsaved version from {at} that was not valid yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchStale",
+    "text": "A newer version was stored since.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchOpen",
+    "text": "Open the unsaved version",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchDrop",
+    "text": "Discard",
+    "kind": "text"
+  },
+  {
     "key": "console.draft.someone",
     "text": "Someone else",
     "kind": "text"
@@ -3412,6 +3437,16 @@
   {
     "key": "console.overview.problems",
     "text": "Runs with a problem",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.scratch",
+    "text": "Unsaved drafts",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.scratchSaved",
+    "text": "Interim state of {at}",
     "kind": "text"
   },
   {
