@@ -2151,6 +2151,17 @@
           "additionalProperties": false,
           "minProperties": 1
         },
+        "details": {
+          "type": "object",
+          "maxProperties": 20,
+          "propertyNames": {
+            "maxLength": 80
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
         "form": {
           "type": "object",
           "properties": {
