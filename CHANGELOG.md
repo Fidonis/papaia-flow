@@ -10,6 +10,17 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Added
+
+- Word documents from templates: `docs/docx_fill@1` fills the placeholders of a
+  `.docx` or `.dotx` written in Word, repeats table rows and paragraphs for
+  lists and writes amounts and dates the German or English way;
+  `docs/docx_fields@1` lists the values a template needs. See
+  [docs/document-templates.md](docs/document-templates.md) (ADR 0216).
+- `files/write_file@1` takes a file of an earlier step (`artifact`).
+- Template `s6-document-from-template`: an offer from a Word template, released
+  by a second person for exactly the file that was presented.
+
 ### Changed
 
 - Editor: a block inserted from the palette or the block choice opens its

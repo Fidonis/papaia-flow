@@ -3882,6 +3882,208 @@
       ]
     }
   },
+  "s6-document-from-template": {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {
+      "description": "Fill a Word template, have the document released and file it",
+      "folder": "sales",
+      "name": "offer-from-template",
+      "title": "Offer from a Word template"
+    },
+    "spec": {
+      "concurrency": {
+        "key": "${trigger.data.number}",
+        "max": 1,
+        "on_conflict": "reject"
+      },
+      "data_class": "internal",
+      "run_as": {
+        "identity": "svc-flow-sales",
+        "mode": "service"
+      },
+      "steps": [
+        {
+          "connection": "sales-share",
+          "id": "template",
+          "input": {
+            "path": "templates/offer.docx"
+          },
+          "type": "files/read_file@1"
+        },
+        {
+          "id": "fill",
+          "input": {
+            "artifact": "${steps.template.output.artifact}",
+            "data": "${trigger.data}",
+            "language": "en",
+            "missing": "empty"
+          },
+          "type": "docs/docx_fill@1"
+        },
+        {
+          "connection": "sales-share",
+          "id": "draft",
+          "idempotency_key": "draft-${trigger.id}",
+          "input": {
+            "artifact": "${steps.fill.output.artifact}",
+            "overwrite": true,
+            "path": "drafts/offer-${trigger.data.number}.docx"
+          },
+          "type": "files/write_file@1"
+        },
+        {
+          "assignees": {
+            "groups": [
+              "sales-lead"
+            ]
+          },
+          "details": {
+            "Checksum": "${steps.fill.output.artifact.sha256}",
+            "File": "${steps.draft.output.path}"
+          },
+          "id": "release",
+          "outcomes": [
+            "approve",
+            "reject"
+          ],
+          "title": "Release offer ${trigger.data.number} for ${trigger.data.customer}",
+          "type": "approval@1"
+        },
+        {
+          "cases": [
+            {
+              "steps": [
+                {
+                  "connection": "sales-share",
+                  "id": "presented",
+                  "input": {
+                    "path": "${steps.draft.output.path}"
+                  },
+                  "type": "files/read_file@1"
+                },
+                {
+                  "cases": [
+                    {
+                      "steps": [
+                        {
+                          "connection": "sales-share",
+                          "id": "file",
+                          "idempotency_key": "file-${trigger.id}",
+                          "input": {
+                            "from": "${steps.draft.output.path}",
+                            "to": "released/offer-${trigger.data.number}.docx"
+                          },
+                          "type": "files/move_file@1"
+                        }
+                      ],
+                      "when": "${steps.presented.output.artifact.sha256 == steps.fill.output.artifact.sha256}"
+                    }
+                  ],
+                  "default": [
+                    {
+                      "id": "changed",
+                      "text": "Offer ${trigger.data.number} was changed after it was presented and is not released.",
+                      "to": {
+                        "groups": [
+                          "sales",
+                          "sales-lead"
+                        ]
+                      },
+                      "type": "notify@1"
+                    }
+                  ],
+                  "id": "same",
+                  "type": "switch@1"
+                }
+              ],
+              "when": "${steps.release.output.decision == 'approve'}"
+            }
+          ],
+          "default": [
+            {
+              "id": "rejected",
+              "text": "Offer ${trigger.data.number} was not released; the draft is ${steps.draft.output.path}.",
+              "to": {
+                "groups": [
+                  "sales"
+                ]
+              },
+              "type": "notify@1"
+            }
+          ],
+          "id": "route",
+          "type": "switch@1"
+        }
+      ],
+      "triggers": [
+        {
+          "id": "requested",
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "customer": {
+                "maxLength": 200,
+                "minLength": 1,
+                "title": "Customer",
+                "type": "string"
+              },
+              "date": {
+                "format": "date",
+                "title": "Date",
+                "type": "string"
+              },
+              "items": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "price": {
+                      "minimum": 0,
+                      "title": "Price (EUR)",
+                      "type": "number"
+                    },
+                    "text": {
+                      "maxLength": 500,
+                      "title": "Text",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "price"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "title": "Items",
+                "type": "array"
+              },
+              "note": {
+                "maxLength": 4000,
+                "title": "Note",
+                "type": "string"
+              },
+              "number": {
+                "pattern": "^[A-Z0-9-]{1,40}$",
+                "title": "Offer number",
+                "type": "string"
+              }
+            },
+            "required": [
+              "number",
+              "customer",
+              "date",
+              "items"
+            ],
+            "type": "object"
+          },
+          "title": "Write an offer",
+          "type": "manual@1"
+        }
+      ]
+    }
+  },
   "x1-machine-signal": {
     "apiVersion": "flow.papaia/v1beta1",
     "kind": "Workflow",
