@@ -6,6 +6,7 @@
 // which checks the answers, the folder and the service account again.
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
+import { myScratch, type ScratchItem } from "./draftApi";
 import type { Fetch } from "./api";
 import { OverallFigures, readOverallFigures, type Figures } from "./Figures";
 import { readForms, type FormEntry } from "./Forms";
@@ -111,6 +112,7 @@ export function Overview({ lang, name, roles, search = "", storage = browserStor
           </div>
         </section>
       )}
+      {author && <UnsavedDrafts lang={lang} fetcher={fetcher} />}
       {author && <OverallFigures lang={lang} read={readFigures} />}
       <OpenTasks lang={lang} fetcher={fetcher} />
       <ProblemRuns lang={lang} fetcher={fetcher} />
@@ -172,6 +174,32 @@ function OpenTasks({ lang, fetcher }: { readonly lang: Language; readonly fetche
 }
 
 /** FLO-11: the runs with a problem the person may see; no block for a person who sees no runs. */
+/** The person's scratch copies of drafts that were not valid yet (ADR 0215); nothing without one. */
+function UnsavedDrafts({ lang, fetcher }: { readonly lang: Language; readonly fetcher: Fetch | undefined }) {
+  const [items, setItems] = useState<ScratchItem[]>([]);
+  useEffect(() => {
+    void myScratch(fetcher).then(setItems);
+  }, [fetcher]);
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <Section title={text(lang, "overview.scratch")} id="scratch-heading">
+      <List label={text(lang, "overview.scratch")}>
+        {items.map((item) => (
+          <ListRow
+            key={item.workflow}
+            primary={item.title}
+            href={`/workflows/${encodeURIComponent(item.workflow)}/edit`}
+            symbol="flow"
+            meta={text(lang, "overview.scratchSaved", { at: formatWhen(lang, item.savedAt) })}
+          />
+        ))}
+      </List>
+    </Section>
+  );
+}
+
 function ProblemRuns({ lang, fetcher }: { readonly lang: Language; readonly fetcher: Fetch | undefined }) {
   const [runs, setRuns] = useState<RunEntry[] | "hidden" | null | undefined>(undefined);
   useEffect(() => {

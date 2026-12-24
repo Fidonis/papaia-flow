@@ -10,7 +10,7 @@ import { BLOCK_TYPE } from "../src/editor/Canvas";
 import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
 import type { SubmitApi } from "../src/submitApi";
-import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved } from "../src/draftApi";
+import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved, type Scratch } from "../src/draftApi";
 import { EditWorkflowPage, incompleteLine, NewWorkflowPage, placeOf, retitle, workflowFolder } from "../src/EditorPage";
 import { choicesOf, readCatalogue } from "../src/editor/catalog";
 import fixture from "./fixtures/catalogue.json";
@@ -114,6 +114,18 @@ class StandIn implements DraftApi {
       this.locks.delete(workflow);
     }
   };
+
+  // The person's scratch copies (ADR 0215).
+  scratches = new Map<string, Scratch>();
+
+  keepScratch = async (workflow: string, definition: Definition, revision: string): Promise<boolean> => {
+    this.scratches.set(workflow, { document: JSON.parse(JSON.stringify(definition)) as Definition, baseRevision: revision, savedAt: SAVED_AT });
+    return true;
+  };
+
+  scratch = async (workflow: string): Promise<Scratch | null> => this.scratches.get(workflow) ?? null;
+
+  dropScratch = async (workflow: string): Promise<boolean> => this.scratches.delete(workflow);
 }
 
 function transfer(value: string): { dataTransfer: Partial<DataTransfer> } {
@@ -477,6 +489,8 @@ describe("saving safely", () => {
 
   it("says in the findings what the status line says when the save is refused, never that the change is kept", async () => {
     const server = new StandIn("anna");
+    // Without a scratch copy on the server: the change stays in this window only.
+    server.keepScratch = async () => false;
     storedIn(server);
     server.refuse = { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1 };
     render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
@@ -487,6 +501,61 @@ describe("saving safely", () => {
     expect(item?.textContent).toContain("Noch nicht gespeichert – wenn Sie die Seite jetzt verlassen, geht die Änderung verloren.");
     expect(screen.queryByText(/Ihre Änderung bleibt gespeichert/)).toBeNull();
     expect(screen.queryByText(/Einreichen ist gesperrt/)).toBeNull();
+  });
+
+  it("keeps an incomplete draft as the person's scratch copy and lets the page go", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    server.refuse = { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1 };
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    await drop("Schritt nach Werte setzen einfügen", "approval@1");
+    expect(await screen.findByText(/Der Zwischenstand ist für Sie gesichert\.$/, undefined, { timeout: 4000 })).toBeTruthy();
+    const kept = server.scratches.get("leave");
+    expect(kept?.baseRevision).toBe("4");
+    expect(JSON.stringify(kept?.document)).toContain("approval@1");
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("offers the scratch copy when the editor opens, and opens or discards it", async () => {
+    const user = userEvent.setup();
+    const server = new StandIn("anna");
+    storedIn(server);
+    const stored = server.versions.get("leave")?.at(-1)?.document as Definition;
+    const spec = stored.spec as { steps: unknown[] };
+    const draft = { ...stored, spec: { ...spec, steps: [...spec.steps, { id: "approval", type: "approval@1" }] } };
+    server.scratches.set("leave", { document: draft, baseRevision: "4", savedAt: SAVED_AT });
+    const read = server.read;
+    server.read = async (workflow: string) => {
+      const found = await read(workflow);
+      return found === "missing" ? found : { ...found, scratch: { savedAt: SAVED_AT, baseRevision: "4" } };
+    };
+    const { unmount } = render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    expect(await screen.findByText(/^Es gibt eine ungespeicherte Fassung vom .+, die noch nicht gültig war\.$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aktionen für Genehmigung" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ungespeicherte Fassung öffnen" }));
+    expect(await screen.findByRole("button", { name: "Aktionen für Genehmigung" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ungespeicherte Fassung öffnen" })).toBeNull();
+    unmount();
+
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
+    await user.click(await screen.findByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(server.scratches.has("leave")).toBe(false));
+  });
+
+  it("opens a new workflow that has only a scratch copy", async () => {
+    const server = new StandIn("anna");
+    const document: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "neu", folder: "personal", title: "Neu" },
+      spec: { data_class: "internal", run_as: { mode: "caller" }, triggers: [], steps: [{ id: "set", type: "set@1" }] },
+    };
+    server.scratches.set("neu", { document, baseRevision: "", savedAt: SAVED_AT });
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="neu" />);
+    expect(await screen.findByRole("button", { name: "Aktionen für Werte setzen" })).toBeTruthy();
+    expect(screen.queryByText("Diesen Ablauf gibt es nicht, oder Sie dürfen ihn nicht sehen.")).toBeNull();
   });
 
   it("names the step and the field of flow-api's first finding", () => {
@@ -520,6 +589,8 @@ describe("saving safely", () => {
 
   it("names the account the run needs as the reason it is not saved, not that it is incomplete", async () => {
     const server = new StandIn("anna");
+    // Without a scratch copy on the server: the change stays in this window only.
+    server.keepScratch = async () => false;
     storedIn(server);
     server.refuse = { kind: "refused", status: 422, problem: "Die Definition ist ungültig.", issues: 1, codes: ["FLOW-SCHEDULE-NO-SA"] };
     render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" />);
