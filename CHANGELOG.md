@@ -34,6 +34,8 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: the rule on the card of a schedule names its time zone only when it
+  is not the browser's, so "Jeden Montag um 08:00 Uhr" fits the card's line.
 - Editor: the name beside the first insert point wraps instead of running
   off the canvas. Library: "Paket importieren" stands at the end of its own
   row instead of between the filters and the folders.
