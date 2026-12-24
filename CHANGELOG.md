@@ -37,6 +37,9 @@ file mirrors the published releases.
 
 ### Added
 
+- "Mein Bereich" shows the delegation for your workflows (valid until, grant
+  or renew) and the workflows that start by themselves under your account;
+  `GET /api/v1/me/owner-workflows` lists them (ADR 0214).
 - A workflow that starts by itself (a schedule, a new mail, a new file) may
   run as its owner under the owner's delegation for workflows
   (`run_as: {mode: owner}`, ADR 0214). The owner is the person who submitted
