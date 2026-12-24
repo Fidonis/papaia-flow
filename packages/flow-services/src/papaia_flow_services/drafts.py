@@ -13,6 +13,9 @@ FLO-04-A4, FLO-04-A8; ADR 0166).
   ``409`` ``FLOW-DRAFT-LOCKED`` with the name of the holder while another
   person holds it.
 * ``POST /workflows/{name}/edit-lock/release``: end the caller's own lock.
+* ``PUT|GET|DELETE /workflows/{name}/draft/scratch`` and ``GET
+  /me/draft-scratch``: the caller's scratch copy of a draft that is not
+  valid yet (ADR 0215), the text only, for its author only.
 
 Every draft save of a workflow, on any route, is refused while another
 person holds its lock, and a draft that names a connection the caller has no
@@ -50,6 +53,8 @@ NAME = re.compile(r"[a-z][a-z0-9-]{0,62}")
 # A strong entity tag of a revision: the id of the newest stored version.
 _TAG = re.compile(r'"([0-9]{1,18})"')
 DEFINITION_MAX_BYTES = 1024 * 1024
+# A scratch copy not written for this long is deleted (ADR 0215).
+SCRATCH_DAYS = 30
 _SAVE_FIELDS = frozenset({"definition"})
 
 _TEXT = {"type": "string"}
@@ -81,6 +86,50 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
             "additionalProperties": False,
             "properties": {"definition": {**_TEXT, "description": "the definition (YAML or JSON)"}},
         },
+    },
+    {
+        "method": "PUT",
+        "path": "/workflows/{name}/draft/scratch",
+        "name": "save_draft_scratch",
+        "resource": "workflows",
+        "summary": "Keep the caller's scratch copy of a draft that is not valid yet"
+        " (ADR 0215); refused while another person holds the edit lock",
+        "action": Action.EDIT_DRAFT,
+        "writes": True,
+        "body": {
+            "type": "object",
+            "required": ["definition"],
+            "additionalProperties": False,
+            "properties": {
+                "definition": {**_TEXT, "description": "the definition as the editor holds it"},
+                "revision": {**_TEXT, "description": "the revision the editor read, or empty"},
+            },
+        },
+    },
+    {
+        "method": "GET",
+        "path": "/workflows/{name}/draft/scratch",
+        "name": "get_draft_scratch",
+        "resource": "workflows",
+        "summary": "The caller's scratch copy of a workflow's draft (ADR 0215)",
+        "action": Action.EDIT_DRAFT,
+    },
+    {
+        "method": "DELETE",
+        "path": "/workflows/{name}/draft/scratch",
+        "name": "delete_draft_scratch",
+        "resource": "workflows",
+        "summary": "Discard the caller's scratch copy of a workflow's draft (ADR 0215)",
+        "action": Action.EDIT_DRAFT,
+        "writes": True,
+    },
+    {
+        "method": "GET",
+        "path": "/me/draft-scratch",
+        "name": "list_my_draft_scratch",
+        "resource": "workflows",
+        "summary": "The caller's scratch copies of drafts that are not valid yet (ADR 0215)",
+        "action": Action.EDIT_DRAFT,
     },
     {
         "method": "POST",
@@ -227,6 +276,12 @@ async def store(  # noqa: PLR0913 - the facts of one save
         )
         if revision is not None and person:
             await _keep_lock(con, name, person)
+            # A valid draft stored: the author's scratch copy of it is done (ADR 0215).
+            await con.execute(
+                "DELETE FROM flow_api.draft_scratch WHERE workflow = $1 AND person = $2",
+                name,
+                person,
+            )
     return dep
 
 
@@ -283,6 +338,27 @@ async def get_draft(api: FlowApi, call: Call) -> tuple[int, Any]:
         "definition": row["definition"],
         "document": _document(row["definition"]),
         "lock": await _lock_view(api, call, name),
+        "scratch": await _scratch_view(api, call, name),
+    }
+
+
+async def _scratch_view(api: FlowApi, call: Call, name: str) -> dict[str, Any] | None:
+    """The caller's scratch copy of ``name``, without its text, or None."""
+    person = call.principal.person_id
+    if not person:
+        return None
+    row = await api.deployments.pool.fetchrow(
+        "SELECT base_revision, saved_at FROM flow_api.draft_scratch"
+        " WHERE workflow = $1 AND person = $2",
+        name,
+        person,
+    )
+    if row is None:
+        return None
+    base = row["base_revision"]
+    return {
+        "saved_at": row["saved_at"].isoformat(),
+        "base_revision": "" if base is None else str(base),
     }
 
 
@@ -335,6 +411,123 @@ async def save_draft(api: FlowApi, call: Call) -> tuple[int, Any]:
     }
 
 
+def _scratch_meta(text: str) -> tuple[str, str]:
+    """Name and folder of a draft that need not be valid otherwise."""
+    try:
+        data = load(text).data
+    except DefinitionError as exc:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "definition is no readable document") from exc
+    meta = data.get("metadata")
+    name = meta.get("name") if isinstance(meta, dict) else None
+    folder = meta.get("folder") if isinstance(meta, dict) else None
+    return (name if isinstance(name, str) else "", folder if isinstance(folder, str) else "")
+
+
+async def save_draft_scratch(api: FlowApi, call: Call) -> tuple[int, Any]:
+    name = _name(call)
+    person = _person(call)
+    _closed(call.body, frozenset({"definition", "revision"}))
+    text = call.body.get("definition")
+    if not isinstance(text, str) or not 0 < len(text.encode()) <= DEFINITION_MAX_BYTES:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "definition is a text of at most 1 MiB")
+    revision = call.body.get("revision", "")
+    if not isinstance(revision, str) or (revision and not revision.isdigit()):
+        raise ApiError("FLOW-API-INVALID-REQUEST", "revision is the id the editor read")
+    named, folder = _scratch_meta(text)
+    if named != name:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "metadata.name must be the workflow of the path")
+    history = await api.deployments.history(name)
+    # The rights of a draft: in the folder the workflow lives in, or for a new
+    # one in the folder its metadata names.
+    folder = str(history[0]["folder"]) if history else folder
+    if not folder:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "metadata.folder names the folder")
+    api.require_draft_rights(call, name, folder, history)
+    await api.require_folder(call, folder, history)
+    async with api.deployments.pool.acquire() as con, con.transaction():
+        await _serialise(con, name)
+        await _refuse_foreign_lock(api, con, name, person)
+        saved = await con.fetchval(
+            "INSERT INTO flow_api.draft_scratch (workflow, person, definition, base_revision)"
+            " VALUES ($1, $2, $3, $4) ON CONFLICT (workflow, person) DO UPDATE SET"
+            " definition = excluded.definition, base_revision = excluded.base_revision,"
+            " saved_at = clock_timestamp() RETURNING saved_at",
+            name,
+            person,
+            text,
+            int(revision) if revision else None,
+        )
+    return 200, {"workflow": name, "saved_at": saved.isoformat()}
+
+
+async def get_draft_scratch(api: FlowApi, call: Call) -> tuple[int, Any]:
+    name = _name(call)
+    person = _person(call)
+    row = await api.deployments.pool.fetchrow(
+        "SELECT definition, base_revision, saved_at FROM flow_api.draft_scratch"
+        " WHERE workflow = $1 AND person = $2",
+        name,
+        person,
+    )
+    if row is None:
+        raise ApiError("FLOW-API-NOT-FOUND")
+    base = row["base_revision"]
+    return 200, {
+        "workflow": name,
+        "definition": row["definition"],
+        "document": _document(row["definition"]),
+        "base_revision": "" if base is None else str(base),
+        "saved_at": row["saved_at"].isoformat(),
+    }
+
+
+async def delete_draft_scratch(api: FlowApi, call: Call) -> tuple[int, Any]:
+    name = _name(call)
+    person = _person(call)
+    gone = await api.deployments.pool.fetchval(
+        "DELETE FROM flow_api.draft_scratch WHERE workflow = $1 AND person = $2 RETURNING workflow",
+        name,
+        person,
+    )
+    return 200, {"workflow": name, "deleted": gone is not None}
+
+
+async def list_my_draft_scratch(api: FlowApi, call: Call) -> tuple[int, Any]:
+    person = _person(call)
+    rows = await api.deployments.pool.fetch(
+        "SELECT s.workflow, s.definition, s.saved_at,"
+        " EXISTS (SELECT 1 FROM flow_api.deployments d WHERE d.workflow = s.workflow) AS stored"
+        " FROM flow_api.draft_scratch s WHERE s.person = $1 ORDER BY s.saved_at DESC LIMIT 50",
+        person,
+    )
+    items = []
+    for r in rows:
+        doc = _document(r["definition"])
+        meta = doc.get("metadata") if isinstance(doc, dict) else None
+        title = meta.get("title") if isinstance(meta, dict) else None
+        items.append(
+            {
+                "workflow": r["workflow"],
+                "title": title if isinstance(title, str) and title else r["workflow"],
+                "saved_at": r["saved_at"].isoformat(),
+                "stored": r["stored"],
+            }
+        )
+    return 200, {"scratch": items}
+
+
+async def purge_draft_scratch(pool: asyncpg.Pool, days: int = SCRATCH_DAYS) -> int:
+    """Scratch copies not written for ``days`` and those of persons no longer
+    active in the directory (ADR 0215); the number deleted."""
+    gone = await pool.fetch(
+        "DELETE FROM flow_api.draft_scratch s WHERE s.saved_at < clock_timestamp()"
+        " - make_interval(days => $1) OR EXISTS (SELECT 1 FROM flow_directory.persons p"
+        " WHERE p.person_id = s.person AND NOT p.active) RETURNING 1",
+        days,
+    )
+    return len(gone)
+
+
 async def take_edit_lock(api: FlowApi, call: Call) -> tuple[int, Any]:
     name = _name(call)
     person = _person(call)
@@ -384,6 +577,10 @@ async def release_edit_lock(api: FlowApi, call: Call) -> tuple[int, Any]:
 HANDLERS = {
     "get_draft": get_draft,
     "save_draft": save_draft,
+    "save_draft_scratch": save_draft_scratch,
+    "get_draft_scratch": get_draft_scratch,
+    "delete_draft_scratch": delete_draft_scratch,
+    "list_my_draft_scratch": list_my_draft_scratch,
     "take_edit_lock": take_edit_lock,
     "release_edit_lock": release_edit_lock,
 }

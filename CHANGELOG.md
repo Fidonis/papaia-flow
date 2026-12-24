@@ -70,6 +70,12 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: a draft that is not valid yet is kept as the author's scratch copy
+  on the server (ADR 0215). Opening the workflow offers "Ungespeicherte
+  Fassung öffnen" or "Verwerfen"; a new workflow that was never valid opens
+  from "Nicht gespeicherte Entwürfe" on the overview. The copy ends with the
+  next valid save, after 30 days, or when the person is no longer active
+  (`/workflows/{name}/draft/scratch`, `GET /me/draft-scratch`, migration 0053).
 - Approval step: `details` names what the person decides on, one label and
   its value per row ("Angaben für die Entscheidung" in the editor), values
   from the trigger or earlier steps inserted. The task shows each row under

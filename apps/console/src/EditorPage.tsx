@@ -17,7 +17,7 @@ import { choicesOf, type Hidden } from "./editor/catalog";
 import { fieldsOf, type Problem } from "./editor/form";
 import { forStorage, type BlockChoice, type Definition } from "./editor/structure";
 import type { UsableConnection } from "./adminApi";
-import { draftApi, FOLDER, NAME, type DraftApi, type Saved } from "./draftApi";
+import { draftApi, FOLDER, NAME, type DraftApi, type Saved, type ScratchMark } from "./draftApi";
 import { FolderPicker } from "./FolderPicker";
 import { createFolder, renameFolder, rememberFolder, toMetadata, toPath, type FolderList, type Outcome } from "./folderApi";
 import { NewFolderDialog } from "./FolderManagement";
@@ -46,7 +46,7 @@ type Status =
   | { readonly kind: "idle" }
   | { readonly kind: "saving" }
   | { readonly kind: "saved"; readonly at: string }
-  | { readonly kind: "incomplete"; readonly codes: readonly string[]; readonly path?: string }
+  | { readonly kind: "incomplete"; readonly codes: readonly string[]; readonly path?: string; readonly kept?: boolean }
   | { readonly kind: "conflict"; readonly by: string }
   | { readonly kind: "refused"; readonly problem: string };
 
@@ -351,15 +351,30 @@ export function EditWorkflowPage({
   const [opened, setOpened] = useState<{ document: Definition; revision: string; holder: string | null } | "missing" | null | undefined>(
     undefined,
   );
+  // The person's scratch copy of a draft that was not valid yet (ADR 0215), offered once.
+  const [offer, setOffer] = useState<ScratchMark | null>(null);
+  // Bumped when the scratch copy is opened: the editor starts again from it.
+  const [generation, setGeneration] = useState(0);
   useEffect(() => {
     let live = true;
     void (async () => {
       const draft = await api.read(workflow);
-      if (draft === null || draft === "missing") {
+      if (draft === "missing") {
+        // No draft yet: a new workflow that was never valid may have a scratch copy only.
+        const only = (await api.scratch?.(workflow)) ?? null;
+        if (live) {
+          setOpened(only === null ? "missing" : { document: only.document, revision: "", holder: null });
+        }
+        return;
+      }
+      if (draft === null) {
         if (live) {
           setOpened(draft);
         }
         return;
+      }
+      if (live) {
+        setOffer(draft.scratch ?? null);
       }
       // Someone else's lock in force: only view. Otherwise take it.
       const foreign = draft.lock !== null && !draft.lock.mine;
@@ -390,8 +405,21 @@ export function EditWorkflowPage({
       </Alert>
     );
   }
-  return (
+  const openScratch = async () => {
+    const found = (await api.scratch?.(workflow)) ?? null;
+    setOffer(null);
+    if (found !== null && opened.holder === null) {
+      setOpened({ ...opened, document: found.document });
+      setGeneration((g) => g + 1);
+    }
+  };
+  const dropScratch = () => {
+    setOffer(null);
+    void api.dropScratch?.(workflow, csrf);
+  };
+  const editing = (
     <DraftEditor
+      key={generation}
       lang={lang}
       csrf={csrf}
       api={api}
@@ -406,6 +434,27 @@ export function EditWorkflowPage({
       trial={trial}
       trialResult={trialResult}
     />
+  );
+  return (
+    <>
+      {offer !== null && opened.holder === null && (
+        <Alert tone="info">
+          <Message>
+            {text(lang, "draft.scratchOffer", { at: new Date(offer.savedAt).toLocaleString(lang) })}
+            {offer.baseRevision !== opened.revision ? " " + text(lang, "draft.scratchStale") : ""}
+          </Message>
+          <p className={classes.formActions}>
+            <button type="button" className={classes.btn} data-pk-variant="primary" onClick={() => void openScratch()}>
+              {text(lang, "draft.scratchOpen")}
+            </button>
+            <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={dropScratch}>
+              {text(lang, "draft.scratchDrop")}
+            </button>
+          </p>
+        </Alert>
+      )}
+      {editing}
+    </>
   );
 }
 
@@ -469,6 +518,8 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   const evaluate = useMemo(() => evaluateWith(csrf), [csrf]);
   const [saves, setSaves] = useState(revision === "" ? 0 : 1);
   const stored = useRef(revision !== "");
+  // The change the editor holds is kept as the scratch copy on the server.
+  const kept = useRef(false);
   const [lockedBy, setLockedBy] = useState<string | null>(holder);
   const read = useRef(revision);
   const pending = useRef<Definition | null>(null);
@@ -569,8 +620,16 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
       setLockedBy(saved.holder);
       setStatus({ kind: "idle" });
     } else if (saved.status === 422 && saved.issues > 0) {
-      // Not yet a valid definition: the problems show under the canvas.
-      setStatus({ kind: "incomplete", codes: saved.codes ?? [], path: saved.firstPath ?? "" });
+      // Not yet a valid definition: the problems show under the canvas, and
+      // the text is kept as the person's scratch copy (ADR 0215).
+      const codes = saved.codes ?? [];
+      const at = saved.firstPath ?? "";
+      setStatus({ kind: "incomplete", codes, path: at });
+      const keptNow = (await api.keepScratch?.(workflow, forStorage(definition), read.current, csrf)) === true;
+      if (keptNow && pending.current === null) {
+        kept.current = true;
+        setStatus({ kind: "incomplete", codes, path: at, kept: true });
+      }
     } else {
       setStatus({ kind: "refused", problem: saved.problem });
     }
@@ -580,7 +639,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
   // incomplete draft is kept only in this window.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (!stored.current && lockedBy === null) {
+      if (!stored.current && !kept.current && lockedBy === null) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -593,6 +652,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
     current.current = definition;
     pending.current = definition;
     stored.current = false;
+    kept.current = false;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
     clearTimeout(checkTimer.current);
@@ -680,7 +740,7 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
         remoteProblems={remote}
         refusedCodes={status.kind === "incomplete" ? status.codes : NO_CODES}
         onBlocking={setBlocking}
-        unsaved={status.kind === "incomplete" || status.kind === "refused"}
+        unsaved={(status.kind === "incomplete" && status.kept !== true) || status.kind === "refused"}
         saveState={<StatusLine
             lang={lang}
             status={status}
@@ -733,7 +793,7 @@ function StatusLine({
     const time = Number.isNaN(at.getTime()) ? "" : at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
     shown = text(lang, "draft.saved", { time });
   } else if (status.kind === "incomplete") {
-    shown = incompleteLine(lang, status.codes, place(status.path ?? ""));
+    shown = incompleteLine(lang, status.codes, place(status.path ?? "")) + (status.kept === true ? " " + text(lang, "draft.scratchKept") : "");
   }
   return (
     <>

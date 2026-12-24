@@ -214,6 +214,8 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "submit_task_form",
         # The editor's draft and its edit lock (FL-04, ADR 0166).
         "save_draft",
+        "save_draft_scratch",
+        "delete_draft_scratch",
         "take_edit_lock",
         "release_edit_lock",
     }
@@ -1153,6 +1155,27 @@ async def _release_edit_lock(r: ApiRig) -> Any:
     return "/workflows/hello/edit-lock/release", {}, lambda: _count(r, _LOCKS)
 
 
+# The scratch copy of an incomplete draft (ADR 0215); a replay keeps its time.
+_SCRATCH = "SELECT count(*)::text || max(saved_at)::text FROM flow_api.draft_scratch"
+
+
+async def _save_draft_scratch(r: ApiRig) -> Any:
+    await r.apply(HELLO, state="draft")
+    body = {"definition": HELLO.replace("folder: demo", "folder: demo\n  title: Hallo")}
+    return "/workflows/hello/draft/scratch", body, lambda: _count(r, _SCRATCH)
+
+
+async def _delete_draft_scratch(r: ApiRig) -> Any:
+    await r.apply(HELLO, state="draft")
+    kept = await r.http.put(
+        PREFIX + "/workflows/hello/draft/scratch",
+        json={"definition": HELLO},
+        headers=auth("flow-admin", key=str(uuid.uuid4())),
+    )
+    assert kept.status_code == 200, kept.text  # noqa: PLR2004
+    return "/workflows/hello/draft/scratch", {}, lambda: _count(r, _SCRATCH)
+
+
 async def _import_bundle(r: ApiRig) -> Any:
     return "/imports", {"bundle": await _exportable(r)}, lambda: _count(r, _DRAFTS)
 
@@ -1463,6 +1486,8 @@ SETUPS: dict[str, Setup] = {
     "save_draft": _save_draft,
     "take_edit_lock": _take_edit_lock,
     "release_edit_lock": _release_edit_lock,
+    "save_draft_scratch": _save_draft_scratch,
+    "delete_draft_scratch": _delete_draft_scratch,
     "start_run": _start,
     "start_webhook": _start_webhook,
     "submit_form": _submit_form,
