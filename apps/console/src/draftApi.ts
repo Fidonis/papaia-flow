@@ -27,6 +27,25 @@ export interface Draft {
   readonly revision: string;
   readonly document: Definition;
   readonly lock: Lock | null;
+  /** The person's scratch copy of a draft that was not valid yet (ADR 0215), if any. */
+  readonly scratch?: ScratchMark | null;
+}
+
+/** When the scratch copy was kept and the revision it started from ("" for none). */
+export interface ScratchMark {
+  readonly savedAt: string;
+  readonly baseRevision: string;
+}
+
+export interface Scratch extends ScratchMark {
+  readonly document: Definition;
+}
+
+/** One of the person's scratch copies, for the overview. */
+export interface ScratchItem {
+  readonly workflow: string;
+  readonly title: string;
+  readonly savedAt: string;
 }
 
 /** What a save came to; `problem` is flow-api's own sentence of a refusal. */
@@ -60,6 +79,10 @@ export interface DraftApi {
   readonly assignees?: (definition: Definition, csrf: string, lang: string) => Promise<Problem[]>;
   /** Workflows of the library the person sees, offered to a subflow step (ADR 0064). */
   readonly workflows?: () => Promise<readonly { readonly workflow: string; readonly title: string; readonly status: string }[]>;
+  /** Keep the person's scratch copy of a draft flow-api refused as not valid yet (ADR 0215). */
+  readonly keepScratch?: (workflow: string, definition: Definition, revision: string, csrf: string) => Promise<boolean>;
+  readonly scratch?: (workflow: string) => Promise<Scratch | null>;
+  readonly dropScratch?: (workflow: string, csrf: string) => Promise<boolean>;
 }
 
 // The kind of an assignee in the words of the finding's sentence.
@@ -168,6 +191,29 @@ export function savedOf(answer: Answer): Saved {
   };
 }
 
+function scratchMarkOf(value: unknown): ScratchMark | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const savedAt = text(value.saved_at, 64);
+  const base = text(value.base_revision, 18);
+  return savedAt === "" || (base !== "" && !REVISION.test(base)) ? null : { savedAt, baseRevision: base };
+}
+
+/** The person's scratch copies (`GET /me/draft-scratch`), newest first. */
+export async function myScratch(fetcher: Fetch = (input, init) => fetch(input, init)): Promise<ScratchItem[]> {
+  const answer = await getJson(`${API}/me/draft-scratch`, fetcher);
+  if (answer.status !== 200 || !Array.isArray(answer.body.scratch)) {
+    return [];
+  }
+  return answer.body.scratch.flatMap((item: unknown) => {
+    if (!isRecord(item) || !NAME.test(text(item.workflow))) {
+      return [];
+    }
+    return [{ workflow: text(item.workflow), title: text(item.title, 200) || text(item.workflow), savedAt: text(item.saved_at, 64) }];
+  });
+}
+
 export function draftApi(fetcher: Fetch = (input, init) => fetch(input, init)): DraftApi {
   return {
     accounts: () => usableAccounts(fetcher),
@@ -204,7 +250,25 @@ export function draftApi(fetcher: Fetch = (input, init) => fetch(input, init)): 
       if (answer.status !== 200 || !isRecord(body.document) || !REVISION.test(text(body.revision))) {
         return null;
       }
-      return { workflow, revision: text(body.revision), document: body.document, lock: lockOf(body.lock) };
+      return { workflow, revision: text(body.revision), document: body.document, lock: lockOf(body.lock), scratch: scratchMarkOf(body.scratch) };
+    },
+    keepScratch: async (workflow, definition, revision, csrf) => {
+      const answer = await send(
+        fetcher,
+        path(workflow, "/draft/scratch"),
+        { method: "PUT", body: JSON.stringify({ definition: JSON.stringify(definition), revision }) },
+        csrf,
+      );
+      return answer.status === 200;
+    },
+    scratch: async (workflow) => {
+      const answer = await getJson(path(workflow, "/draft/scratch"), fetcher);
+      const mark = answer.status === 200 ? scratchMarkOf(answer.body) : null;
+      return mark !== null && isRecord(answer.body.document) ? { ...mark, document: answer.body.document } : null;
+    },
+    dropScratch: async (workflow, csrf) => {
+      const answer = await send(fetcher, path(workflow, "/draft/scratch"), { method: "DELETE" }, csrf);
+      return answer.status === 200;
     },
     save: async (workflow, definition, revision, csrf, lang) => {
       const tag: Record<string, string> = revision === "" ? { "If-None-Match": "*" } : { "If-Match": `"${revision}"` };
