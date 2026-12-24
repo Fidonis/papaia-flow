@@ -337,6 +337,7 @@
   "editor.configure": "Settings …",
   "editor.settingsTitle": "Settings for {step}",
   "editor.stepTitle": "Name",
+  "editor.approvalTitleHint": "The deciding person reads this name as the task. Include what they decide on, for example “Leave for ${trigger.data.name} from ${trigger.data.from}”.",
   "editor.required": "Required",
   "editor.choose": "Please choose",
   "editor.noSettings": "This building block has no further settings in the form.",

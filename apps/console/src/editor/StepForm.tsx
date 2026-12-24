@@ -55,6 +55,8 @@ export interface StepFormProps {
   readonly lang: Language;
   readonly step: string;
   readonly title: string;
+  /** What the name of the step is read as, when more than a name (the task of an approval). */
+  readonly titleHint?: string | undefined;
   readonly fields: readonly Field[];
   readonly values: Readonly<Record<string, unknown>>;
   readonly problems: readonly Problem[];
@@ -1097,9 +1099,14 @@ export function StepForm(props: StepFormProps): ReactElement {
             aria-label={text(lang, "editor.stepTitle")}
             placeholder={head?.block}
             aria-invalid={remote("title") === null ? undefined : true}
-            aria-describedby={remote("title") === null ? undefined : `${id}-title-error`}
+            aria-describedby={[remote("title") === null ? "" : `${id}-title-error`, props.titleHint === undefined ? "" : `${id}-title-hint`].filter((x) => x !== "").join(" ") || undefined}
             onChange={(e) => setTitle(e.target.value)}
           />
+          {props.titleHint !== undefined && (
+            <p id={`${id}-title-hint`} className="flow-focus-about">
+              {props.titleHint}
+            </p>
+          )}
           {remote("title") !== null && (
             <p id={`${id}-title-error`} className={classes.fieldError}>
               {remote("title")}
