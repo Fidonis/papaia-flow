@@ -38,6 +38,8 @@ file mirrors the published releases.
   message; it says the problems are listed under "Probleme". The hints of
   the status line and of submitting point to "Probleme", not to the canvas,
   which the source view does not show.
+- Overview: each run under "Läufe mit Problem" shows its number and the step
+  it stands at, so runs of one workflow are told apart.
 - Trial run: the start fields carry their label instead of the internal key,
   required ones are marked, and the trial starts nothing while one is empty.
 - Editor: leaving the page with a change that is not stored yet (an
