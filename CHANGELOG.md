@@ -23,6 +23,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Events of add-ons sent as the platform's event contract has it (papaia-kit
+  `contract/events.md`: signature without the target, `source` the entry id,
+  `type` `<entry>/<event>@<version>`) start flows: a link derived from the
+  platform catalog no longer answers them with `401` or `403`. Paperless'
+  `document.added` is one of them.
 - "Testen" asks for the start fields of the draft as the editor holds it; a
   field added a moment ago no longer reads as "Der Auslöser bringt keine
   Felder mit".
