@@ -4545,8 +4545,7 @@
                   "scope": "${steps.check.output.texts.scope}",
                   "sources": "${steps.check.output.sources}"
                 },
-                "language": "en",
-                "missing": "mark"
+                "language": "en"
               },
               "type": "docs/docx_fill@1"
             },

@@ -53,6 +53,7 @@ PART_MIN_WORDS = 2
 GAP_MAX = 600
 
 _NO_SOURCE = {"de": "[ohne Beleg]", "en": "[no source]"}
+_EMPTY = {"de": "[kein belegter Inhalt]", "en": "[nothing proven]"}
 _PAGE = {"de": "S.", "en": "p."}
 _UNTITLED = {"de": "Dokument ohne Titel", "en": "Untitled document"}
 
@@ -309,6 +310,9 @@ def cite(
             )
             if unsupported == "mark":
                 written.append(f"{text} {_NO_SOURCE[language]}")
+        if not written and unsupported == "mark":
+            # A heading with nothing below it is overlooked.
+            written.append(_EMPTY[language])
         texts[name] = "\n\n".join(written)
     if open_ and unsupported == "error":
         places = ", ".join(f"{o['section']} {o['paragraph']}" for o in open_[:20])
