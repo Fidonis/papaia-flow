@@ -31,6 +31,13 @@ texts:
   service_accounts_title: Dienstkonten
   help_welcome: Begrüßung erneut zeigen
   help_topics: Hilfethemen
+  # Flow's own words for the terms of the help page, the same as on the overview.
+  term_ablauf: "Die Beschreibung eines Vorgangs, der sich wiederholt, etwa ein Urlaubsantrag: was nacheinander geschieht und wer entscheidet."
+  term_schritt: "Ein Arbeitsschritt im Ablauf, etwa „Personalabteilung informieren“. Ein Lauf geht die Schritte nacheinander durch."
+  term_ausloeser: "Was einen Lauf beginnt: ein ausgefülltes Formular, eine Uhrzeit, eine Nachricht aus einem anderen System oder ein Klick."
+  term_lauf: "Ein einzelner Vorgang nach diesem Ablauf, etwa der Urlaubsantrag von Anna für die Woche ab 3. August. Jeder Lauf hat eine Nummer."
+  term_freigabe: "Ein Schritt, an dem eine Person entscheidet, etwa genehmigt oder ablehnt. Bis dahin wartet der Lauf."
+  term_aufgabe: "Etwas, das Sie tun müssen, damit ein Lauf weitergeht, etwa eine Freigabe oder ein Formular. Sie stehen unter „Meine Aufgaben“."
   help_contact_title: Ansprechstelle
   help_welcome_title: Begrüßung
   new_workflow: Neuer Ablauf
