@@ -4530,6 +4530,46 @@
     "kind": "text"
   },
   {
+    "key": "console.me.delegation",
+    "text": "Vollmacht für Ihre Abläufe",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationUntil",
+    "text": "Erteilt, gilt höchstens bis {date}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationNone",
+    "text": "Sie haben keine Vollmacht erteilt. Abläufe unter Ihrem Konto starten erst, wenn Sie sie erteilen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationGrant",
+    "text": "Vollmacht erteilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationRenew",
+    "text": "Vollmacht erneuern",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.ownerWorkflows",
+    "text": "Abläufe, die von selbst unter Ihrem Konto starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.ownerNone",
+    "text": "Kein Ablauf startet von selbst unter Ihrem Konto.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationFailed",
+    "text": "Der Stand Ihrer Vollmacht ist gerade nicht abrufbar.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.connection",
     "text": "Verbindung",
     "kind": "text"
