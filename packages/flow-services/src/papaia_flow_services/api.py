@@ -65,6 +65,7 @@ from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.schema import DATA_CLASSES, ID_PATTERN, NOTE_MAX_LENGTH
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import PERSON_WEBHOOK, ValidatorSettings, validate_text
+from papaia_flow_definition.walk import iter_steps
 from papaia_flow_engine import switches
 from papaia_flow_engine.interface import (
     InvalidTransitionError,
@@ -1953,6 +1954,7 @@ def run_list_body(
     names: Mapping[str, str],
     versions: Mapping[str, str | None],
     titles: Mapping[str, str | None],
+    step_titles: Mapping[tuple[str, str], str] | None = None,
 ) -> dict[str, Any]:
     """The answer of ``GET /runs``: the runs the caller may see, each with
     the version and title of its workflow and who it ran as in the shape of
@@ -1966,6 +1968,8 @@ def run_list_body(
                 "identity": run_view.who(r, names),
                 "version": versions.get(run_key(r.deployment_digest, r.started_at)),
                 "workflow_title": titles.get(r.deployment_digest),
+                # The name of the step a run stands at, from its version's definition.
+                "at_step_title": (step_titles or {}).get((r.deployment_digest, r.at_step or "")),
             }
             for r in seen
         ],
@@ -4270,6 +4274,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             names=await self._display_names(run_view.persons_of(seen)),
             versions=await self.versions.of_runs((r.deployment_digest, r.started_at) for r in seen),
             titles=await self._workflow_titles(r.deployment_digest for r in seen),
+            step_titles=await self._step_titles(seen),
         )
 
     def _run_id(self, call: Call) -> int:
@@ -4442,6 +4447,26 @@ class FlowApi(NotificationApi, DeadLettersApi):
             title = library.title_of(deployment["definition"]) if deployment else None
             if title is not None:
                 out[digest] = title
+        return out
+
+    async def _step_titles(self, seen: Sequence[RunSummary]) -> dict[tuple[str, str], str]:
+        """The title of the step each run stands at, by digest and step id;
+        a step without a title is absent (the console shows its id)."""
+        wanted: dict[str, set[str]] = {}
+        for r in seen:
+            if r.at_step:
+                wanted.setdefault(r.deployment_digest, set()).add(r.at_step)
+        out: dict[tuple[str, str], str] = {}
+        for digest, ids in wanted.items():
+            deployment = await self.deployments.by_digest(digest)
+            try:
+                data = load(deployment["definition"]).data if deployment else None
+            except DefinitionError:
+                continue
+            for ref in iter_steps(data) if isinstance(data, dict) else ():
+                step_id, title = ref.step.get("id"), ref.step.get("title")
+                if step_id in ids and isinstance(title, str) and title:
+                    out[(digest, step_id)] = title
         return out
 
     async def _display_names(self, persons: set[str]) -> dict[str, str]:
