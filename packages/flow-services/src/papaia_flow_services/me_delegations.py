@@ -37,7 +37,6 @@ from typing import TYPE_CHECKING, Any
 
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
-
 from papaia_flow_services.me_settings import not_found, operation_id, person_of
 from papaia_flow_services.problems import ApiError
 from papaia_flow_services.run_delegation import (

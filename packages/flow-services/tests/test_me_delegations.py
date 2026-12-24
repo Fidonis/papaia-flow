@@ -268,7 +268,8 @@ def test_the_view_shows_both_ends_from_the_limits_in_force(dsn: str) -> None:  #
 
 
 def _definition(name: str, title: str) -> str:
-    return f"apiVersion: flow.papaia/v1\nkind: Workflow\nmetadata:\n  name: {name}\n  title: {title}\n"
+    head = "apiVersion: flow.papaia/v1\nkind: Workflow\n"
+    return head + f"metadata:\n  name: {name}\n  title: {title}\n"
 
 
 async def _active(r: ApiRig, name: str, title: str, owner: str) -> None:
