@@ -555,14 +555,16 @@ describe("saving safely", () => {
     };
     const live = Object.assign(Object.create(server) as StandIn, { read: withState("active"), workflows: listed });
     const { unmount } = render(<EditWorkflowPage lang="de" csrf="c" api={live} workflow="leave" />);
-    expect(await screen.findByText(/^Diese Version ist aktiv\./)).toBeTruthy();
+    const line = await screen.findByText(/Diese Version ist aktiv\./);
+    // An "Aktiv" badge beside it says the state at a glance.
+    expect(line.textContent?.startsWith("Aktiv")).toBe(true);
     expect(screen.queryByText(/bis dieser Entwurf geprüft ist/)).toBeNull();
     // Nothing to submit until a change is stored as a new draft.
     expect(screen.getByText("Es gibt keinen neuen Entwurf zum Einreichen.")).toBeTruthy();
     unmount();
     const beside = Object.assign(Object.create(server) as StandIn, { read: withState("draft"), workflows: listed });
     render(<EditWorkflowPage lang="de" csrf="c" api={beside} workflow="leave" />);
-    expect(await screen.findByText("Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist.")).toBeTruthy();
+    expect(await screen.findByText(/Aktiv bleibt die freigegebene Version, bis dieser Entwurf geprüft ist\.$/)).toBeTruthy();
   });
 
   it("opens a new workflow that has only a scratch copy", async () => {

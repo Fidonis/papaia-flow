@@ -34,6 +34,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: submitting shows a confirmation in plain sight ("Eingereicht.
+  Wartet auf Prüfung durch …"), and an active workflow carries an "Aktiv"
+  badge in the status line.
 - Test run of a workflow started by a provider's trigger (a new file, an
   incoming mail): the form offers the data the trigger hands on, prefilled
   with the catalogue's example, instead of saying the trigger brings no
