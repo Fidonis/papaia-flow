@@ -1803,7 +1803,9 @@
   gap: var(--pk-space-1);
 }
 
-.flow-editor :is(input:not([type="checkbox"], [type="radio"]), select) {
+/* The kit's base layer gives a text field a fixed height of 2.5 rem. */
+.flow-editor :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select) {
+  height: var(--pk-space-8);
   min-height: var(--pk-space-8);
   padding-block: var(--pk-space-1);
 }
