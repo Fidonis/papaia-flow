@@ -42,6 +42,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Templates r1, r2, r3 and r8: every `llm@1` step has a test set, so a
+  workflow made from them is no longer refused at release with
+  FLOW-RELEASE-LLM-TESTSET-MISSING.
 - Editor: the rule on the card of a schedule names its time zone only when it
   is not the browser's, so "Jeden Montag um 08:00 Uhr" fits the card's line.
 - Editor: the name beside the first insert point wraps instead of running
