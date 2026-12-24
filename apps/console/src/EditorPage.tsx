@@ -555,6 +555,19 @@ function DraftEditor({ lang, csrf, api, review, workflow, initial, revision, hol
     }
   }, [api, workflow, csrf, lang, rename]);
 
+  // Leaving the page with a change that is not stored asks first: an
+  // incomplete draft is kept only in this window.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!stored.current && lockedBy === null) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [lockedBy]);
+
   const changed = (definition: Definition): void => {
     current.current = definition;
     pending.current = definition;

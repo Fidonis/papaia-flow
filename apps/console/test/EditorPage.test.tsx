@@ -199,6 +199,13 @@ describe("RA1 in the editor", () => {
     expect(screen.getByLabelText("Kurzname")).toHaveProperty("value", "urlaubsantrag");
     await user.selectOptions(await screen.findByLabelText("Ordner"), "/personal");
     await user.click(screen.getByRole("button", { name: "Ablauf anlegen" }));
+    // Not stored yet: leaving the page asks first.
+    const leaving = (): boolean => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leaving()).toBe(true);
 
     await drop("Auslöser einfügen", "form@1");
     await drop("Schritt nach Formular ausgefüllt einfügen", "approval@1");
@@ -208,6 +215,7 @@ describe("RA1 in the editor", () => {
     await savedOnce(server, 1);
     expect(server.saves[0]).toEqual({ workflow: "urlaubsantrag", revision: "" });
     expect(rename).toHaveBeenCalledWith("/workflows/urlaubsantrag/edit", ["Neuer Ablauf", "Ablauf bearbeiten"]);
+    expect(leaving()).toBe(false);
 
     // A further change goes under the revision just stored.
     await user.click(screen.getByRole("button", { name: "Rückgängig" }));
