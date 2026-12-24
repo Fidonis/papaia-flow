@@ -29,8 +29,8 @@ the end), and the walk does not enter it. Hidden files and folders
 and are no document of their own.
 
 Action ``write_file`` (``idempotent``): writes a text or base64 file below the
-configured root, at most :data:`WRITE_MAX_BYTES`. A call without ``text`` and
-without ``content_base64`` is refused (``invalid_input``, reason
+configured root, or an artifact of the run (``artifact``, ADR 0096), at most
+:data:`WRITE_MAX_BYTES`. A call without any of the three is refused (``invalid_input``, reason
 ``content_missing``) instead of writing an empty file; an empty file takes
 ``text: ""``. The file is written to a temporary name and renamed; the
 answer is recorded under the idempotency key before the call returns, so a
@@ -65,7 +65,7 @@ import os
 import time
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import uvicorn
@@ -74,7 +74,7 @@ from starlette.applications import Starlette
 from papaia_flow_contract import limits
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
-from papaia_flow_sdk.artifacts import Uploader
+from papaia_flow_sdk.artifacts import Fetcher, Uploader, fetch_input
 
 log = logging.getLogger(__name__)
 
@@ -163,10 +163,20 @@ MANIFEST: dict[str, Any] = {
                     "type": "object",
                     "required": ["path"],
                     # One of them; ``text: ""`` writes an empty file.
-                    "anyOf": [{"required": ["text"]}, {"required": ["content_base64"]}],
+                    "anyOf": [
+                        {"required": ["text"]},
+                        {"required": ["artifact"]},
+                        {"required": ["content_base64"]},
+                    ],
                     "properties": {
                         "path": {"type": "string"},
                         "text": {"type": "string"},
+                        # An artifact of the run, such as a filled document (ADR 0096).
+                        "artifact": {
+                            "type": "object",
+                            "required": ["ref"],
+                            "properties": {"ref": {"type": "string"}},
+                        },
                         "content_base64": {"type": "string"},
                         "overwrite": {"type": "boolean"},
                     },
@@ -429,7 +439,8 @@ class FilesProvider:
             # A missing value is a mistake in the flow, not an empty file.
             raise ActionFailure(
                 "invalid_input",
-                'content_missing: give text or content_base64; text "" writes an empty file',
+                "content_missing: give text, artifact or content_base64;"
+                ' text "" writes an empty file',
             )
         try:
             if "content_base64" in data:
@@ -541,11 +552,22 @@ def _sha(path: Path) -> bytes:
     return hashlib.sha256(path.read_bytes()).digest()
 
 
-def create_app(root: Path, artifacts: Uploader | None = None) -> Starlette:
-    """``artifacts``: the Flow client that takes read files (ADR 0096)."""
+class _Channel(Uploader, Fetcher, Protocol):
+    """The Flow client: takes read files, hands over artifacts to write."""
+
+
+def create_app(root: Path, artifacts: _Channel | None = None) -> Starlette:
+    """``artifacts``: the Flow client that takes read files and hands over the
+    artifacts of the run (ADR 0096)."""
     provider = FilesProvider(root)
 
     async def write(data: Any, call: dict[str, Any]) -> Any:
+        if isinstance(data, dict) and "artifact" in data:
+            if "text" in data or "content_base64" in data:
+                raise ActionFailure("invalid_input", "give artifact, text or content_base64")
+            content, _ = await fetch_input(artifacts, data["artifact"], WRITE_MAX_BYTES)
+            rest = {k: v for k, v in data.items() if k != "artifact"}
+            data = {**rest, "content_base64": base64.b64encode(content).decode("ascii")}
         return provider.write_file(data, str(call["idempotency_key"]))
 
     async def move(data: Any, call: dict[str, Any]) -> Any:

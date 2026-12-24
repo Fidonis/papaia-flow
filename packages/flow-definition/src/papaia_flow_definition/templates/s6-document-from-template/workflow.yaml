@@ -1,0 +1,104 @@
+# S6: a Word document from a template, released by a second person (ADR 0216).
+# The clerk fills in a form; the template templates/offer.docx of the shared
+# directory is filled and stored as a draft. The lead opens the draft there
+# and decides. A release holds for exactly the file that was presented: the
+# draft is read again and its checksum compared, so a draft somebody changed
+# in the meantime is not released but reported. The template names its values
+# in Word as {{number}}, {{customer}}, {{date|date}}, {{#items}}{{text}}
+# {{price|money}}{{/items}} and {{note}}; docs/docx_fields@1 lists them.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: offer-from-template
+  folder: sales
+  title: Offer from a Word template
+  description: Fill a Word template, have the document released and file it
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-sales}
+  concurrency: {key: "${trigger.data.number}", max: 1, on_conflict: reject}
+  triggers:
+    - id: requested
+      type: manual@1
+      title: Write an offer
+      input_schema:
+        type: object
+        required: [number, customer, date, items]
+        additionalProperties: false
+        properties:
+          number: {type: string, title: Offer number, pattern: "^[A-Z0-9-]{1,40}$"}
+          customer: {type: string, title: Customer, minLength: 1, maxLength: 200}
+          date: {type: string, title: Date, format: date}
+          items:
+            type: array
+            title: Items
+            minItems: 1
+            maxItems: 200
+            items:
+              type: object
+              required: [text, price]
+              additionalProperties: false
+              properties:
+                text: {type: string, title: Text, maxLength: 500}
+                price: {type: number, title: "Price (EUR)", minimum: 0}
+          note: {type: string, title: Note, maxLength: 4000}
+  steps:
+    - id: template
+      type: files/read_file@1
+      connection: sales-share
+      input: {path: templates/offer.docx}
+    - id: fill
+      type: docs/docx_fill@1
+      input:
+        artifact: "${steps.template.output.artifact}"
+        data: "${trigger.data}"
+        language: en
+        # The note is the only value a clerk may leave out.
+        missing: empty
+    - id: draft
+      type: files/write_file@1
+      connection: sales-share
+      idempotency_key: "draft-${trigger.id}"
+      input:
+        path: "drafts/offer-${trigger.data.number}.docx"
+        artifact: "${steps.fill.output.artifact}"
+        overwrite: true
+    - id: release
+      type: approval@1
+      title: "Release offer ${trigger.data.number} for ${trigger.data.customer}"
+      assignees: {groups: [sales-lead]}
+      details:
+        File: "${steps.draft.output.path}"
+        Checksum: "${steps.fill.output.artifact.sha256}"
+      outcomes: [approve, reject]
+    - id: route
+      type: switch@1
+      cases:
+        - when: "${steps.release.output.decision == 'approve'}"
+          steps:
+            - id: presented
+              type: files/read_file@1
+              connection: sales-share
+              input: {path: "${steps.draft.output.path}"}
+            - id: same
+              type: switch@1
+              cases:
+                - when: "${steps.presented.output.artifact.sha256 == steps.fill.output.artifact.sha256}"
+                  steps:
+                    - id: file
+                      type: files/move_file@1
+                      connection: sales-share
+                      idempotency_key: "file-${trigger.id}"
+                      input:
+                        from: "${steps.draft.output.path}"
+                        to: "released/offer-${trigger.data.number}.docx"
+              default:
+                - id: changed
+                  type: notify@1
+                  to: {groups: [sales, sales-lead]}
+                  text: "Offer ${trigger.data.number} was changed after it was presented and is not released."
+      default:
+        - id: rejected
+          type: notify@1
+          to: {groups: [sales]}
+          text: "Offer ${trigger.data.number} was not released; the draft is ${steps.draft.output.path}."

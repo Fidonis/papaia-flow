@@ -64,6 +64,12 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Die Zeilen der Tabelle, z. B. das Ergebnis eines früheren Schritts.",
             "The rows of the table, for example the result of an earlier step.",
         ),
+        ("docx_fill", "data"): (
+            "Inhalte",
+            "Contents",
+            "Die Werte für die Platzhalter der Vorlage, unter deren Namen.",
+            "The values for the placeholders of the template, under their names.",
+        ),
     },
     "files": {
         ("write_file", "path"): (
@@ -271,6 +277,19 @@ _OVERWRITE: Texts = (
 _LIST_SEP = "Je Zeile ein Eintrag."
 _LIST_SEP_EN = "One entry per line."
 
+_TEMPLATE: Texts = (
+    "Vorlage",
+    "Template",
+    "Eine Word-Datei (.docx, .dotx) mit Platzhaltern wie {{name}}, aus einem früheren Schritt.",
+    "A Word file (.docx, .dotx) with placeholders such as {{name}}, from an earlier step.",
+)
+_TEMPLATE_CONTENT: Texts = (
+    "Vorlage direkt angeben (Base64)",
+    "Template given directly (Base64)",
+    "Die Vorlage als Base64-Text, wenn sie nicht als Datei vorliegt.",
+    "The template as Base64 text when it is not at hand as a file.",
+)
+
 OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
     "docs": {
         ("csv_write", "columns"): (
@@ -290,6 +309,22 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Character set",
             "Wie eine Tabellenkalkulation die Datei liest; UTF-8 passt meistens.",
             "How a spreadsheet reads the file; UTF-8 fits in most cases.",
+        ),
+        ("docx_fields", "artifact"): _TEMPLATE,
+        ("docx_fields", "content"): _TEMPLATE_CONTENT,
+        ("docx_fill", "artifact"): _TEMPLATE,
+        ("docx_fill", "content"): _TEMPLATE_CONTENT,
+        ("docx_fill", "language"): (
+            "Schreibweise",
+            "Way of writing",
+            "Wie |money, |number und |date in der Vorlage geschrieben werden; leer = deutsch.",
+            "How |money, |number and |date in the template are written; empty = German.",
+        ),
+        ("docx_fill", "missing"): (
+            "Wenn ein Wert fehlt",
+            "When a value is missing",
+            "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
+            "Stop (error), leave it empty (empty) or mark the place (mark).",
         ),
         ("pdf_text", "artifact"): (
             "Datei",
@@ -335,11 +370,23 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "So lange darf sich eine Datei nicht mehr ändern, bevor sie gemeldet wird.",
             "How long a file must stay unchanged before it is reported.",
         ),
+        ("read_file", "as_text"): (
+            "Auch als Text",
+            "Also as text",
+            "Gibt den Inhalt einer kleinen Textdatei zusätzlich als Text weiter.",
+            "Hands on the content of a small text file as text as well.",
+        ),
         ("write_file", "text"): (
             "Text",
             "Text",
             "Der Inhalt der Datei als Text.",
             "The content of the file as text.",
+        ),
+        ("write_file", "artifact"): (
+            "Datei aus einem Schritt",
+            "File of a step",
+            "Eine Datei aus einem früheren Schritt, etwa ein ausgefülltes Dokument.",
+            "A file of an earlier step, such as a filled document.",
         ),
         ("write_file", "content_base64"): (
             "Inhalt (Base64)",
@@ -639,6 +686,30 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Wie viele Zeilen die Tabelle hat.",
             "How many rows the table has.",
         ),
+        ("docx_fields", "schema"): (
+            "Felder",
+            "Fields",
+            "Welche Werte die Vorlage braucht, als Beschreibung für ein Formular.",
+            "Which values the template needs, as a description for a form.",
+        ),
+        ("docx_fields", "names"): (
+            "Namen",
+            "Names",
+            "Die Namen der obersten Ebene.",
+            "The names on the top level.",
+        ),
+        ("docx_fill", "artifact"): (
+            "Dokument",
+            "Document",
+            "Das ausgefüllte Word-Dokument als Datei für die nächsten Schritte.",
+            "The filled Word document as a file for the next steps.",
+        ),
+        ("docx_fill", "missing"): (
+            "Fehlende Werte",
+            "Missing values",
+            "Platzhalter, für die kein Wert da war.",
+            "Placeholders without a value.",
+        ),
         ("pdf_text", "pages"): (
             "Text je Seite",
             "Text per page",
@@ -676,6 +747,36 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Changed",
             "Wann die Datei zuletzt geändert wurde.",
             "When the file was last changed.",
+        ),
+        ("read_file", "artifact"): (
+            "Datei",
+            "File",
+            "Die gelesene Datei für die nächsten Schritte.",
+            "The file that was read, for the next steps.",
+        ),
+        ("read_file", "path"): (
+            "Pfad",
+            "Path",
+            "Pfad der gelesenen Datei.",
+            "Path of the file read.",
+        ),
+        ("read_file", "size"): (
+            "Größe in Byte",
+            "Size in bytes",
+            "Wie groß die Datei ist.",
+            "How large the file is.",
+        ),
+        ("read_file", "media_type"): (
+            "Dateityp",
+            "File type",
+            "Der Typ der Datei, etwa application/pdf.",
+            "The type of the file, such as application/pdf.",
+        ),
+        ("read_file", "text"): (
+            "Text",
+            "Text",
+            "Der Inhalt als Text, wenn das eingeschaltet ist.",
+            "The content as text when that is switched on.",
         ),
         ("write_file", "path"): (
             "Pfad",
@@ -1273,6 +1374,54 @@ BLOCK_TEXTS: dict[str, dict[str, dict[str, Any]]] = {
                 "pages": ["Rechnung Nr. 4711 …", "Positionen …", "Summe 1.250,00 EUR"],
                 "page_count": 3,
                 "truncated": False,
+            },
+        ),
+        "docx_fields": _block(
+            (
+                "Zeigt, welche Werte eine Word-Vorlage braucht.",
+                "Shows which values a Word template needs.",
+            ),
+            (
+                "Die Angebotsvorlage braucht einen Kunden und eine Summe.",
+                "The offer template needs a customer and a total.",
+            ),
+            {"artifact": {"ref": "art-4711"}},
+            {
+                "schema": {
+                    "type": "object",
+                    "properties": {"kunde": {"type": "string"}, "summe": {"type": "number"}},
+                    "required": ["kunde", "summe"],
+                },
+                "names": ["kunde", "summe"],
+            },
+        ),
+        "docx_fill": _block(
+            (
+                "Füllt eine Word-Vorlage mit Werten und gibt das Dokument als Datei weiter.",
+                "Fills a Word template with values and hands the document on as a file.",
+            ),
+            (
+                "Aus der Angebotsvorlage wird ein Angebot für die Muster GmbH.",
+                "The offer template becomes an offer for Muster GmbH.",
+            ),
+            {
+                "artifact": {"ref": "art-4711"},
+                "data": {
+                    "kunde": "Muster GmbH",
+                    "positionen": [{"text": "Beratung", "preis": 1250}],
+                    "summe": 1250,
+                },
+            },
+            {
+                "artifact": {
+                    "ref": "art-4712",
+                    "sha256": "sha256:9f2c…",
+                    "size": 18432,
+                    "media_type": (
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    ),
+                },
+                "missing": [],
             },
         ),
     },

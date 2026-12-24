@@ -1,0 +1,60 @@
+# Word documents from templates
+
+`docs/docx_fill@1` turns a Word template and the values of a run into a
+document. Whoever writes the template needs Word and nothing else.
+
+## Placeholders
+
+| In the template | Result |
+|---|---|
+| `{{customer}}` | the value `customer`, in the format the placeholder has |
+| `{{customer.city}}` | `city` of the object `customer` |
+| `{{total\|money}}` | `1.234,50` (German) or `1,234.50` (English), two decimals; write the currency next to it |
+| `{{amount\|number}}` | `1.234,5` or `1,234.5`, the decimals as they are |
+| `{{due\|date}}` | `24.12.2026` or `24 December 2026` from `2026-12-24` |
+| `{{#items}}` … `{{/items}}` | what stands between, once for every entry of the list `items` |
+| `{{.}}`, `{{@number}}` | inside of it: the entry itself, its number from 1 |
+| `{{#urgent}}` … `{{/urgent}}` | shown only when `urgent` is `true` or has a value |
+| `{{^items}}` … `{{/items}}` | shown only when `items` is missing, empty or `false` |
+
+A name consists of letters, digits, `_` and `-` and begins with a letter;
+umlauts are allowed. Inside a repetition, a name the entry does not have is
+looked up outside of it.
+
+**Where the markers of a section stand**
+
+- *Table rows*: `{{#items}}` in the first cell and `{{/items}}` in the last cell
+  of the row. The row is repeated.
+- *Paragraphs, headings, whole tables*: each marker alone in a paragraph of its
+  own, before and behind. These two paragraphs disappear.
+- *Words in a sentence*: both markers in the same paragraph.
+
+A value that stands alone in its paragraph may hold several paragraphs,
+separated by an empty line; each takes the style of the template. That is how
+a longer text a model wrote gets in.
+
+## Using it
+
+1. Store the template where a step can read it, for example in the directory of
+   `files`, and read it with `files/read_file@1`.
+2. `docs/docx_fields@1` lists the values the template needs as JSON Schema, for
+   the input form of the workflow. A section with names inside is read as a
+   list; when it is meant as a condition, change it to a yes or no.
+3. `docs/docx_fill@1` takes the template as `artifact` and the values as `data`.
+4. The output `artifact` goes to `files/write_file@1` or any other step that takes a file.
+
+`missing` decides about values that are not there: `error` (default) stops the
+step and names all of them, `empty` leaves the place empty, `mark` writes
+`[name: fehlt]`. The output `missing` lists them.
+
+The template `s6-document-from-template` shows the whole way, with a release by
+a second person that holds only for the file that was presented.
+
+## What it does not do
+
+- No PDF. Convert the document with a service that does, or in Word.
+- No pictures, links or fields from values: a value is text, whatever it holds.
+- Page numbers and tables of contents are fields of Word, which updates them.
+- Templates with macros, controls, embedded programs or linked pictures are refused.
+
+Limits: template and document 25 MiB, 20 000 repetitions.

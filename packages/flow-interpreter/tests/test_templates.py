@@ -238,6 +238,7 @@ def test_every_reference_case_has_a_template() -> None:
     # S3 shows the answer of a run to the caller of its webhook (ADR 0121).
     # S4 shows a run started by an event that writes as an add-on's own
     # account and reads nothing (ADR 0123).
+    # S6 fills a Word template and binds the release to the file (ADR 0216).
     want = {f"r{i}" for i in range(1, 9)} | {f"a{i}" for i in range(1, 13)}
-    want |= {"x1", "s1", "s2", "s3", "s4"}
+    want |= {"x1", "s1", "s2", "s3", "s4", "s6"}
     assert {t.case.lower() for t in templates()} == want

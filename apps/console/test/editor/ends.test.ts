@@ -264,7 +264,7 @@ describe("the shipped templates", () => {
   const templates = Object.entries(shipped as unknown as Record<string, Definition>);
 
   it("are all there", () => {
-    expect(templates.length).toBe(25);
+    expect(templates.length).toBe(26);
   });
 
   it.each(templates)("%s: every step is reached and reads only steps that ran before", (_, definition) => {

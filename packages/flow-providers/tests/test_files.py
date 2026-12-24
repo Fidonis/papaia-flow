@@ -474,6 +474,10 @@ class _Flow:
             "expires_at": "later",
         }
 
+    async def fetch_artifact(self, ref: str, token: str) -> tuple[bytes, str]:
+        assert (ref, token) == ("art_" + "c" * 32, "t")
+        return b"PK filled", "application/octet-stream"
+
 
 def _read(app: Any, data: dict[str, Any], execution: str = "7:read:1") -> dict[str, Any]:
     # Every call its own key: the toolkit answers a repeated key from its record.
@@ -563,4 +567,46 @@ def test_read_file_refusals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert _read(app, {"path": "big.txt"})["error"]["class"] == "permanent"
     # Without Flow's artifact channel or execution nothing is read.
     no_channel = _read(files.create_app(tmp_path), {"path": "big.txt"})
+    assert no_channel["error"]["class"] == "permanent"
+
+
+def test_write_file_stores_an_artifact_of_the_run(tmp_path: Path) -> None:
+    # A document that docs/docx_fill@1 made reaches the shared directory.
+    app = files.create_app(tmp_path, artifacts=_Flow())
+    artifact = {
+        "ref": "art_" + "c" * 32,
+        "token": "t",
+        "size": 9,
+        "sha256": "sha256:" + hashlib.sha256(b"PK filled").hexdigest(),
+    }
+
+    def write(data: dict[str, Any], app: Any = app) -> dict[str, Any]:
+        key = f"k-{uuid.uuid4().hex}"
+        body = {
+            "idempotency_key": key,
+            "execution_id": "7:write:1",
+            "deadline": "2099-01-01T00:00:00+00:00",
+            "input": data,
+        }
+
+        async def call() -> dict[str, Any]:
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://f") as http:
+                r = await http.post(
+                    "/v1/actions/write_file", json=body, headers={"Idempotency-Key": key}
+                )
+            answer: dict[str, Any] = r.json()
+            return answer
+
+        return asyncio.run(call())
+
+    answer = write({"path": "out/offer.docx", "artifact": artifact})
+    assert answer["status"] == "succeeded", answer
+    assert (tmp_path / "out" / "offer.docx").read_bytes() == b"PK filled"
+
+    both = write({"path": "x", "artifact": artifact, "text": "y"})
+    assert both["error"]["class"] == "invalid_input"
+    changed = write({"path": "y.docx", "artifact": {**artifact, "sha256": "sha256:0"}})
+    assert changed["error"]["class"] == "permanent" and not (tmp_path / "y.docx").exists()
+    no_channel = write({"path": "z", "artifact": artifact}, files.create_app(tmp_path))
     assert no_channel["error"]["class"] == "permanent"
