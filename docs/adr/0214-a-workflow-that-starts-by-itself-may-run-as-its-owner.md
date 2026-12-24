@@ -107,5 +107,7 @@ days (90 idle).
 ## Open
 
 - Handing a workflow over to another owner without a new release.
-- Showing the owner's runs in "Meine Vollmacht" with the workflows that use
-  it.
+- Showing the owner's runs beside the delegation. "Mein Bereich" of the
+  standalone edition lists the workflows that run as the person
+  (`GET /me/owner-workflows`); the personal area of the platform may use the
+  same operation.
