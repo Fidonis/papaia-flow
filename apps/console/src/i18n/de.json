@@ -1268,6 +1268,7 @@
   "editor.previewLive": "Ergibt mit den Testdaten: {value}",
   "editor.previewFails": "Lässt sich mit den Testdaten nicht auswerten: {message}",
   "editor.previewFailsAt": "Lässt sich mit den Testdaten nicht auswerten (Zeile {line}, Spalte {column}): {message}",
+  "editor.previewNoSample": "Noch kein Beispielwert für „{name}“: Die Vorschau zeigt ihn nach einem Probelauf oder mit Testdaten des Schritts.",
   "bundle.export": "Als Paket herunterladen",
   "bundle.exportRefused": "Das Paket ließ sich nicht erstellen. Ein Ablauf, der selbst Personen nennt, verlässt Flow nur mit ausdrücklicher Bestätigung über die Programmierschnittstelle.",
   "bundle.import": "Paket importieren",

@@ -37,3 +37,16 @@ describe("a list of short names", () => {
     expect(fieldsOf(schema, "de")[0]?.itemPattern).toBe("^[a-z][a-z0-9_-]{0,62}$");
   });
 });
+
+describe("a title with expressions", () => {
+  it("reads a field of the trigger by its label and any other expression as «…»", async () => {
+    const { readableTitle } = await import("../../src/editor/Editor");
+    const definition = {
+      ...DEFINITION,
+      spec: { triggers: [{ id: "f", type: "form@1", input_schema: { type: "object", properties: { invoice_no: { type: "string", title: "Rechnungsnummer" } } } }], steps: [] },
+    } as unknown as Definition;
+    expect(readableTitle("Rechnung ${trigger.data.invoice_no} von ${trigger.data.supplier}", definition, "de")).toBe("Rechnung «Rechnungsnummer» von «supplier»");
+    expect(readableTitle("Summe ${steps.sum.output.total}", definition, "de")).toBe("Summe «…»");
+    expect(readableTitle("Ohne Ausdruck", definition, "de")).toBe("Ohne Ausdruck");
+  });
+});

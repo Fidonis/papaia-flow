@@ -50,6 +50,13 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: a step title with expressions reads on the canvas and in messages
+  as "Rechnung «Rechnungsnummer»" (a trigger field by its label, any other
+  expression as "«…»"), not as `${trigger.data.invoice_no}`.
+- Editor: the live preview of a value names a missing example ("Noch kein
+  Beispielwert für …") instead of the evaluator's "NOT_FOUND: Key not found
+  in map"; a form trigger with fields of its own no longer shows the
+  catalogue's example of other fields.
 - Editor: a rejected submission names who rejected it by the display name
   flow-api sends with the decision, not by the person's id.
 - Connections: a person a connection is shared with is named by the

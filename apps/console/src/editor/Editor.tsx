@@ -328,7 +328,7 @@ export function Editor({
   const label = useCallback(
     (id: string): string => {
       const step = findStep(definition, id)?.step ?? triggersOf(definition).find((t) => t.id === id);
-      const title = typeof step?.title === "string" ? step.title.trim() : "";
+      const title = typeof step?.title === "string" ? readableTitle(step.title.trim(), definition, lang) : "";
       if (title !== "") {
         return title;
       }
@@ -1850,7 +1850,8 @@ function Configure(props: {
       caseName={condition.inCase === true ? props.caseName : undefined}
       failure={failure}
       guarded={look?.guarded === true && step.on_error !== "continue"}
-      example={block?.example}
+      // A trigger with fields of its own (a form) would show the catalogue's example of other fields.
+      example={isTrigger && ownFields(step.input_schema) ? undefined : block?.example}
       steers={typeof step.type === "string" && onlySteers(step.type)}
       subjectLabel={props.subjectLabel}
       preview={<Preview lang={props.lang} definition={props.definition} id={id} />}
@@ -2251,4 +2252,30 @@ export function refusedUnseen(definition: Definition, codes: readonly string[], 
   }
   // The code comes from flow-api; its text is the catalogue's (or the general one for an unknown code).
   return [{ code: codes[0] as Problem["code"], step, field, values: {}, ...(step === "" ? { nowhere: true as const } : {}) }];
+}
+
+/**
+ * A title that holds expressions (`Rechnung ${trigger.data.invoice_no}`) as
+ * the person reads it on the canvas: a field of the trigger by its label in
+ * guillemets ("Rechnung «Rechnungsnummer»"), any other expression as "«…»".
+ * The stored title stays as it is; the run fills it in.
+ */
+export function readableTitle(title: string, definition: Definition, lang: Language): string {
+  if (!title.includes("${")) {
+    return title;
+  }
+  const labels: Record<string, string> = {};
+  for (const trigger of triggersOf(definition)) {
+    const schema = isRecordValue(trigger.input_schema) ? trigger.input_schema : undefined;
+    Object.assign(labels, propertyTitles(schema as Parameters<typeof propertyTitles>[0], lang));
+  }
+  return title.replace(/\$\{\s*([^}]*?)\s*\}/g, (_all, expr: string) => {
+    const field = /^trigger\.data\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(expr)?.[1];
+    return field === undefined ? "«…»" : `«${labels[field] ?? field}»`;
+  });
+}
+
+/** Whether a trigger's input schema names fields of its own. */
+function ownFields(schema: unknown): boolean {
+  return isRecordValue(schema) && isRecordValue(schema.properties) && Object.keys(schema.properties).length > 0;
 }

@@ -1383,6 +1383,9 @@ function LivePreview(props: {
     line = text(lang, "editor.preview", { value: fallback });
   } else if (answer.ok) {
     line = text(lang, "editor.previewLive", { value: shownValue(answer.value) });
+  } else if (MISSING_KEY.test(answer.message)) {
+    // A step without test data or a field the sample does not have: no evaluator jargon (round 2, no. 5).
+    line = text(lang, "editor.previewNoSample", { name: MISSING_KEY.exec(answer.message)?.[1] ?? "" });
   } else {
     line = text(lang, answer.line === null ? "editor.previewFails" : "editor.previewFailsAt", {
       message: answer.message,
@@ -1396,6 +1399,9 @@ function LivePreview(props: {
     </p>
   );
 }
+
+/** The evaluator's words for a name the sample context does not have (`NOT_FOUND: Key not found in map : "check"`). */
+const MISSING_KEY = /Key not found in map\s*:\s*"?([^"\s]{1,80})"?/;
 
 export function Problems(props: {
   readonly lang: Language;

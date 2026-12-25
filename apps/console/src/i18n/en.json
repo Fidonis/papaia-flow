@@ -1268,6 +1268,7 @@
   "editor.previewLive": "With the test data this gives: {value}",
   "editor.previewFails": "Cannot be evaluated with the test data: {message}",
   "editor.previewFailsAt": "Cannot be evaluated with the test data (line {line}, column {column}): {message}",
+  "editor.previewNoSample": "No example value for \"{name}\" yet: the preview shows it after a trial run or with test data of the step.",
   "bundle.export": "Download as bundle",
   "bundle.exportRefused": "The bundle could not be made. A workflow that names persons itself leaves Flow only with an explicit confirmation through the programming interface.",
   "bundle.import": "Import bundle",
