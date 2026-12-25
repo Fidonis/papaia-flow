@@ -165,7 +165,7 @@ from papaia_flow_services.guard import (
 from papaia_flow_services.health import Probe, ProcessState, health_routes
 from papaia_flow_services.llm_control import LlmControl
 from papaia_flow_services.notifications_api import NotificationApi
-from papaia_flow_services.oidc import OidcVerifier, Principal, TokenError, with_member_rights
+from papaia_flow_services.oidc import OidcVerifier, Principal, TokenError
 from papaia_flow_services.problems import ApiError, language, problem
 from papaia_flow_services.recertification import RecertError, Recertification
 from papaia_flow_services.releases import (
@@ -5369,7 +5369,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         token = Principal(
             subject=str(subject.get("subject") or subject.get("person_id") or "simulated"),
             person_id=str(subject.get("person_id", "")),
-            roles=with_member_rights(frozenset(str(r) for r in subject.get("roles", []))),
+            roles=frozenset(str(r) for r in subject.get("roles", [])),
             groups=frozenset(str(g) for g in subject.get("groups", [])),
             service=bool(subject.get("service", False)),
         )
