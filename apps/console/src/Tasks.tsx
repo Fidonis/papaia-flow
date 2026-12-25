@@ -8,7 +8,7 @@ import { FormFields } from "./FormFields";
 import { checkFields, fieldsOf, readErrors, valuesToSend, type FieldError, type Values } from "./fieldRules";
 import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Dl, Empty, Lead, List, ListRow, Loading, Message, Section } from "./kit";
-import { isRejecting, outcomeAction, primaryOutcome } from "./outcomes";
+import { isRejecting, outcomeAction, outcomeState, primaryOutcome } from "./outcomes";
 
 export interface TaskRow {
   readonly id: string;
@@ -473,8 +473,8 @@ function Decided({ lang, decided }: { readonly lang: Language; readonly decided:
   }
   const when = decided.at === null ? null : new Date(decided.at);
   const stamp = when === null || Number.isNaN(when.getTime()) ? "" : formatMoment(when, "due", lang, timeZone()).stamp;
-  const outcome =
-    decided.decision === "approved" ? text(lang, "approval.decision.approved") : decided.decision === "rejected" ? text(lang, "approval.decision.rejected") : (decided.decision ?? "");
+  // Both spellings of the editor (approve) and older definitions (approved) read "genehmigt".
+  const outcome = outcomeState(lang, decided.decision ?? "");
   const names = decided.by.join(", ");
   return (
     <Alert tone="info">

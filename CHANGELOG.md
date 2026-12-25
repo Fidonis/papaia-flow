@@ -42,6 +42,8 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Approval: a decided task names the editor's outcomes `approve` and `reject`
+  in words ("genehmigt", "abgelehnt") too, not as their value.
 - Approval: a task opened again after its decision says "Bereits entschieden:
   genehmigt von … am …" (`decision`, `decided_at`, `decided_by` in
   `GET /approvals/{task}`) and offers no decision; one whose run moved on says

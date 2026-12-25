@@ -1360,16 +1360,6 @@
     "kind": "text"
   },
   {
-    "key": "console.approval.decision.approved",
-    "text": "genehmigt",
-    "kind": "text"
-  },
-  {
-    "key": "console.approval.decision.rejected",
-    "text": "abgelehnt",
-    "kind": "text"
-  },
-  {
     "key": "console.approval.closed",
     "text": "Diese Freigabe ist nicht mehr offen. Der Lauf ist weitergegangen oder wurde beendet.",
     "kind": "text"

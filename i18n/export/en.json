@@ -1360,16 +1360,6 @@
     "kind": "text"
   },
   {
-    "key": "console.approval.decision.approved",
-    "text": "approved",
-    "kind": "text"
-  },
-  {
-    "key": "console.approval.decision.rejected",
-    "text": "rejected",
-    "kind": "text"
-  },
-  {
     "key": "console.approval.closed",
     "text": "This approval is no longer open. The run went on or was ended.",
     "kind": "text"
