@@ -1,6 +1,6 @@
 # Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
 # `gallery` describes it; `spec` becomes the draft with the name, folder,
-# title and service account the author gives. Roles are placeholders.
+# title, service account and people the author gives.
 gallery:
   title: {de: Urlaubsantrag, en: Leave request}
   description:
@@ -10,8 +10,19 @@ gallery:
     en: >-
       Whoever asks for leave fills in from, to and reason; the team lead
       decides, the HR office is notified.
+  who:
+    team-lead: {de: "Wer entscheidet über den Urlaub?", en: "Who decides on the leave?"}
+    hr: {de: "Wer erfährt die Entscheidung?", en: "Who is told the decision?"}
 spec:
-  data_class: personal
+  data_class: employee
+  # What a release asks for with personal data; author and reviewer check that
+  # it is true for their company.
+  compliance:
+    purpose: Urlaubsanträge entscheiden und der Personalabteilung mitteilen
+    legal_basis: contract
+    data_subjects: [employees]
+    retention: {class: default}
+    purpose_category: leave_management
   triggers:
     - id: request
       type: form@1

@@ -1,9 +1,8 @@
 # Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
 # `gallery` describes it; `spec` becomes the draft with the name, folder,
-# title, service account and connection the author gives. Roles are
-# placeholders. The way of the reference template S7 (ADR 0217): the search
-# runs as the person who starts (`run_as: caller`), everything after it under
-# the service account. A paragraph without a proven source is marked in the
+# title, service account, connection and people the author gives. The way of
+# the reference template S7 (ADR 0217): the search runs as the person who
+# starts (`run_as: caller`), everything after it under the service account. A paragraph without a proven source is marked in the
 # draft. The check proves that the quoted words exist, not that the paragraph
 # follows from them, so nothing leaves without a person who has read it.
 gallery:
@@ -31,6 +30,9 @@ gallery:
     docs/docx_fill@1: {de: "Dokumente: Word-Vorlage füllen", en: "Documents: fill a Word template"}
   connections:
     ablage: {provider: files, title: {de: Dateiablage, en: File storage}}
+  who:
+    sales-lead: {de: "Wer liest den Entwurf und gibt ihn frei?", en: "Who reads the draft and releases it?"}
+    sales: {de: "Wer erfährt das Ergebnis?", en: "Who is told the result?"}
 spec:
   data_class: internal
   compliance:

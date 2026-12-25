@@ -2835,6 +2835,16 @@
     "kind": "text"
   },
   {
+    "key": "console.start.problem.who",
+    "text": "Nennen Sie zu jeder Frage eine Gruppe oder eine Person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.whoKind",
+    "text": "Gruppe oder Person: {question}",
+    "kind": "text"
+  },
+  {
     "key": "console.start.connection",
     "text": "Verbindung für: {name}",
     "kind": "text"
@@ -2967,6 +2977,11 @@
   {
     "key": "console.templates.askBody",
     "text": "Bitte schalten Sie in Flow die Vorlage „{name}“ frei. Flow nennt als Grund: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.back",
+    "text": "Zurück zu den Vorlagen",
     "kind": "text"
   },
   {
