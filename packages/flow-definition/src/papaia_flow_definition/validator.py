@@ -138,6 +138,10 @@ _DOMAIN = re.compile(
     re.IGNORECASE,
 )
 _HOST_PATTERNS = (_SCHEME, _IPV4, _DOMAIN)
+# A mail address names a mailbox, not a server the step dials: the mail
+# provider sends through its connection alone. Its domain is no host of
+# AR-12, so a recipient or an address in a text is not refused for it.
+_MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}\b")
 # In the statement of a sql step a dotted name is schema.table or table.column
 # (``billing.info``, ``orders.de``), not a host: the provider dials only the
 # connection and refuses calls that reach another server (T-48). A URL or an
@@ -635,6 +639,7 @@ class _Checker:
             except InterpolationError:
                 continue
             key = pointer.rsplit("/", 1)[-1]
+            hosts = _MAIL_ADDRESS.sub(" ", literal)
             if _SECRET_KEY.match(key) and literal.strip() and literal == text:
                 self.add("FLOW-DEF-SECRET", pointer, "a secret value must come from a connection")
             elif any(p.search(literal) for p in _SECRET_PATTERNS):
@@ -642,7 +647,7 @@ class _Checker:
             elif pointer in names:
                 continue
             elif any(
-                p.search(literal)
+                p.search(hosts)
                 for p in (_SQL_HOST_PATTERNS if pointer in statements else _HOST_PATTERNS)
             ):
                 self.add("FLOW-DEF-HOST", pointer, "host names and addresses belong to connections")
