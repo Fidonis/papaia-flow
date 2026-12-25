@@ -6345,6 +6345,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.previewNoSample",
+    "text": "No example value for \"{name}\" yet: the preview shows it after a trial run or with test data of the step.",
+    "kind": "text"
+  },
+  {
     "key": "console.bundle.export",
     "text": "Download as bundle",
     "kind": "text"

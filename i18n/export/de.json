@@ -6345,6 +6345,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.previewNoSample",
+    "text": "Noch kein Beispielwert für „{name}“: Die Vorschau zeigt ihn nach einem Probelauf oder mit Testdaten des Schritts.",
+    "kind": "text"
+  },
+  {
     "key": "console.bundle.export",
     "text": "Als Paket herunterladen",
     "kind": "text"
