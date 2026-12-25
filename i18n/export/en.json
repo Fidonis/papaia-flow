@@ -426,7 +426,7 @@
   },
   {
     "key": "console.editor.source",
-    "text": "Source",
+    "text": "Code view",
     "kind": "text"
   },
   {

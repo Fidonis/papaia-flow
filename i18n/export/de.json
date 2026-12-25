@@ -426,7 +426,7 @@
   },
   {
     "key": "console.editor.source",
-    "text": "Quelltext",
+    "text": "Code-Ansicht",
     "kind": "text"
   },
   {
@@ -7391,7 +7391,7 @@
   },
   {
     "key": "console.startFields.kept",
-    "text": "Das Feld „{key}“ lässt sich hier nicht bearbeiten und bleibt, wie es ist. Ändern Sie es in der Quelltextansicht.",
+    "text": "Das Feld „{key}“ lässt sich hier nicht bearbeiten und bleibt, wie es ist. Ändern Sie es in der Code-Ansicht.",
     "kind": "text"
   },
   {
