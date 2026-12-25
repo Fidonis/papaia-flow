@@ -174,6 +174,11 @@ async def list_library(api: FlowApi, call: Call) -> tuple[int, Any]:
         # review (the status then reads in_review or approved): the library
         # lists the active deployment of a workflow first.
         item["has_active"] = dep["state"] == "active"
+        # The release that waits to be activated (status approved): the
+        # library and the editor link it, so "Jetzt aktivieren" is one step
+        # away (round 2, no. 10).
+        if item["status"] == "approved" and dep.get("release_id") is not None:
+            item["approved_release"] = int(dep["release_id"])
         if query.include_check:
             item["check"] = check
         items.append(item)
