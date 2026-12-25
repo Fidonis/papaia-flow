@@ -3589,6 +3589,16 @@
        "de": "Wie |money, |number und |date in der Vorlage geschrieben werden; leer = deutsch.",
        "en": "How |money, |number and |date in the template are written; empty = German."
       },
+      "x-enum-titles": {
+       "de": [
+        "Deutsch",
+        "Englisch"
+       ],
+       "en": [
+        "German",
+        "English"
+       ]
+      },
       "x-title": {
        "de": "Schreibweise",
        "en": "Way of writing"
@@ -3603,6 +3613,18 @@
       "x-description": {
        "de": "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
        "en": "Stop (error), leave it empty (empty) or mark the place (mark)."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Abbrechen mit Fehler",
+        "Leer lassen",
+        "Sichtbar markieren"
+       ],
+       "en": [
+        "Stop with an error",
+        "Leave empty",
+        "Mark visibly"
+       ]
       },
       "x-title": {
        "de": "Wenn ein Wert fehlt",
@@ -3749,6 +3771,16 @@
        "de": "Wie Seiten und fehlende Belege geschrieben werden; leer = deutsch.",
        "en": "How pages and missing sources are written; empty = German."
       },
+      "x-enum-titles": {
+       "de": [
+        "Deutsch",
+        "Englisch"
+       ],
+       "en": [
+        "German",
+        "English"
+       ]
+      },
       "x-title": {
        "de": "Sprache",
        "en": "Language"
@@ -3799,6 +3831,18 @@
       "x-description": {
        "de": "Abbrechen (error), im Text markieren (mark) oder weglassen (drop).",
        "en": "Stop (error), mark it in the text (mark) or leave it out (drop)."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Abbrechen mit Fehler",
+        "Sichtbar markieren",
+        "Weglassen"
+       ],
+       "en": [
+        "Stop with an error",
+        "Mark visibly",
+        "Leave out"
+       ]
       },
       "x-title": {
        "de": "Absatz ohne Beleg",
@@ -4864,12 +4908,24 @@
        "all"
       ],
       "x-description": {
-       "de": "Welche Mails beim ersten Start zählen: neue ab jetzt, ungelesene oder alle.",
-       "en": "Which mails count at the first start: new ones from now, unread or all."
+       "de": "Gilt nur einmal, wenn der Ablauf aktiviert wird: Welche Mails, die schon im Ordner liegen, ihn starten. Danach startet jede neu eingehende Mail einen Lauf.",
+       "en": "Applies once, when the workflow is activated: which mails already in the folder start it. After that every incoming mail starts a run."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Nur Mails, die ab jetzt eingehen",
+        "Alle ungelesenen Mails im Ordner",
+        "Alle Mails im Ordner"
+       ],
+       "en": [
+        "Only mails that arrive from now on",
+        "All unread mails in the folder",
+        "All mails in the folder"
+       ]
       },
       "x-title": {
-       "de": "Beginnen mit",
-       "en": "Start with"
+       "de": "Beim ersten Start",
+       "en": "At the first start"
       }
      },
      "subject_contains": {
@@ -5657,6 +5713,20 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Eingangsregister",
+        "Spule (Ausgang)",
+        "Digitaler Eingang"
+       ],
+       "en": [
+        "Holding register",
+        "Input register",
+        "Coil (output)",
+        "Discrete input"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -5675,7 +5745,17 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
@@ -5767,6 +5847,20 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Eingangsregister",
+        "Spule (Ausgang)",
+        "Digitaler Eingang"
+       ],
+       "en": [
+        "Holding register",
+        "Input register",
+        "Coil (output)",
+        "Discrete input"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -5785,7 +5879,17 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
@@ -5849,6 +5953,16 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Spule (Ausgang)"
+       ],
+       "en": [
+        "Holding register",
+        "Coil (output)"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -5879,7 +5993,17 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
@@ -5923,7 +6047,19 @@
        "assigned",
        "content_hash",
        "payload_field"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Beim Empfang vergeben",
+        "Aus dem Inhalt berechnet",
+        "Aus einem Feld der Nachricht"
+       ],
+       "en": [
+        "Assigned at receipt",
+        "Computed from the content",
+        "From a field of the message"
+       ]
+      }
      },
      "event_id_field": {
       "type": "string"
@@ -6484,6 +6620,18 @@
       "x-description": {
        "de": "Verpasste Termine auslassen, nur den letzten oder alle nachholen.",
        "en": "Leave out missed times, catch up only the last one or all."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Verpasste Termine auslassen",
+        "Nur den letzten verpassten nachholen",
+        "Alle verpassten nachholen"
+       ],
+       "en": [
+        "Skip missed times",
+        "Catch up only the latest missed one",
+        "Catch up all missed ones"
+       ]
       },
       "x-title": {
        "de": "Nach einem Ausfall",
@@ -7318,6 +7466,20 @@
       "x-description": {
        "de": "Wie Flow prüft, dass die Nachricht vom richtigen Absender kommt.",
        "en": "How Flow checks that the message comes from the right sender."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Standard Webhooks (signiert)",
+        "Eigene Signatur (HMAC)",
+        "Anmeldung (OIDC)",
+        "Zertifikat (mTLS)"
+       ],
+       "en": [
+        "Standard Webhooks (signed)",
+        "Own signature (HMAC)",
+        "Sign-in (OIDC)",
+        "Certificate (mTLS)"
+       ]
       },
       "x-title": {
        "de": "Art der Prüfung",

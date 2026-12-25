@@ -89,6 +89,12 @@ file mirrors the published releases.
 - A mail address in a definition (a recipient, an address in a text) is no
   longer refused as a host name (`FLOW-DEF-HOST`); a URL, an IP address or a
   host name beside it still is.
+- Editor: undo and redo are buttons with words instead of arrows, which read
+  as back and forward; "Quelltext" is now "Code-Ansicht".
+- Choices of the shipped blocks show words instead of raw values (the start of
+  the mail trigger, catch-up of the schedule, Word and cited-text options,
+  Modbus, MQTT, webhook profile); the start of the mail trigger is explained.
+
 - Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
   its hint no longer says "only for a local-dev core": the bundled Keycloak
   of the core is reached at `keycloak:8443` with a certificate of the
