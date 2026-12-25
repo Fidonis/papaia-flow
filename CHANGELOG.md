@@ -205,6 +205,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A person holding only the catalog role `flow-member` can start runs: the
+  role carries the rights of `flow-user` (it was refused with
+  `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
+  Flow without the far wider `flow-author`). Also in "what may X".
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.
