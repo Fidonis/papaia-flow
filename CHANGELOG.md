@@ -12,6 +12,10 @@ file mirrors the published releases.
 
 ### Added
 
+- Before a folder trigger is activated, the review says that a run starts
+  for every file already in the folder (and its subfolders), not only for
+  new ones (`existing_files` of `GET /releases/{id}`). A trigger the version
+  before already had keeps its position and is not named.
 - Word documents from templates: `docs/docx_fill@1` fills the placeholders of a
   `.docx` or `.dotx` written in Word, repeats table rows and paragraphs for
   lists and writes amounts and dates the German or English way;

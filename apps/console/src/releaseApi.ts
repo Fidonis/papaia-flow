@@ -69,6 +69,12 @@ export interface ModelDependent {
   readonly models: readonly string[];
 }
 
+export interface ExistingFiles {
+  /** The folder below the connection's root; "" is the root itself. */
+  readonly directory: string;
+  readonly subfolders: boolean;
+}
+
 export interface Release {
   readonly id: number;
   readonly workflow: string;
@@ -89,6 +95,8 @@ export interface Release {
   readonly modelDependent: readonly ModelDependent[];
   /** The service account whose slot no one can fill any more; null otherwise. */
   readonly unfillableAccount: string | null;
+  /** Folder triggers that start a run for every file already there once active (round 2, no. 8). */
+  readonly existingFiles: readonly ExistingFiles[];
   /** The title of the workflow; its name when it has none. */
   readonly title: string;
   /** Whether the caller may activate it (display only; flow-api decides). */
@@ -348,6 +356,11 @@ export function readRelease(body: Record<string, unknown>): Release | null {
       .map(readModelDependent)
       .filter((m): m is ModelDependent => m !== null),
     unfillableAccount: unfillableOf(review?.unfillable),
+    existingFiles: list(review?.existing_files).flatMap((raw) => {
+      const e = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
+      const directory = e === null ? null : str(e.directory);
+      return e === null ? [] : [{ directory: (directory ?? "").slice(0, 200), subfolders: e.subfolders === true }];
+    }),
   };
 }
 
