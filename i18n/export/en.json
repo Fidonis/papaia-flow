@@ -1800,6 +1800,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.listItemIdentifier",
+    "text": "\"{value}\" does not fit here: use small letters without accents, digits, \"-\" and \"_\", starting with a letter, for example \"approve\".",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listItemInvalid",
+    "text": "\"{value}\" does not have the form this field expects.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.numberRange",
     "text": "Enter a number from {min} to {max}.",
     "kind": "text"
@@ -5052,6 +5062,11 @@
   {
     "key": "console.submit.why.definition_invalid",
     "text": "The draft still has problems. Fix them first; they are listed under “Problems”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.releaseCheck",
+    "text": "The check before submitting refuses the draft:",
     "kind": "text"
   },
   {

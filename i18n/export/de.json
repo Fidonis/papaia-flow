@@ -1800,6 +1800,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.listItemIdentifier",
+    "text": "„{value}“ geht hier nicht: erlaubt sind kleine Buchstaben ohne Umlaute, Ziffern, „-“ und „_“, vorn ein Buchstabe, zum Beispiel „freigeben“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listItemInvalid",
+    "text": "„{value}“ hat nicht die Form, die dieses Feld erwartet.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.numberRange",
     "text": "Geben Sie eine Zahl von {min} bis {max} ein.",
     "kind": "text"
@@ -5052,6 +5062,11 @@
   {
     "key": "console.submit.why.definition_invalid",
     "text": "Der Entwurf hat noch Probleme. Beheben Sie sie zuerst; sie stehen unter „Probleme“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.releaseCheck",
+    "text": "Die Prüfung vor dem Einreichen lehnt den Entwurf ab:",
     "kind": "text"
   },
   {
