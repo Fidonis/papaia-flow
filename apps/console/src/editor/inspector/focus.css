@@ -227,3 +227,24 @@
   gap: var(--pk-space-2);
   margin-left: auto;
 }
+
+/* Compact inputs (feedback 2026-12-25): less space between the fields and
+   the help in the small muted size; the targets keep the kit's height. */
+.flow-focus-main .pk-field {
+  margin-block-end: var(--pk-space-2);
+}
+
+.flow-focus-main .pk-field > p {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-focus-main,
+.flow-focus-aside {
+  gap: var(--pk-space-3);
+}
+
+.flow-focus-section {
+  gap: var(--pk-space-2);
+}
