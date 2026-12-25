@@ -710,6 +710,7 @@
   "draft.incomplete": "Noch nicht gespeichert: Der Ablauf ist noch unvollständig. Was fehlt, steht unter „Probleme“.",
   "library.editTitle": "„{title}“ bearbeiten",
   "approval.due": "Fällig",
+  "approval.openStudioEntry": "Eintrag in Studio öffnen",
   "approval.request": "Antrag",
   "value.yes": "Ja",
   "value.no": "Nein",

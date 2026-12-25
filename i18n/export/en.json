@@ -3555,6 +3555,11 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.openStudioEntry",
+    "text": "Open the entry in Studio",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.request",
     "text": "Request",
     "kind": "text"

@@ -12,6 +12,12 @@ file mirrors the published releases.
 
 ### Added
 
+- Approval page: the address of an entry of Studio that a hand-over names
+  (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
+  Studio öffnen", so the person opens the case itself. Studio's origin comes
+  from the platform catalog (`GET /auth/studio-origin`); every other address
+  stays text.
+
 - The guided start names the fields of its form as the details of the
   approval, so the deciding person sees what was asked for.
 - The way to the activation of a reviewed version: the editor says "Diese
