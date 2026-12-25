@@ -8,6 +8,9 @@ with the reason. Needs no database; the API part is in ``test_start_api``.
 
 from __future__ import annotations
 
+import io
+import zipfile
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,25 +18,80 @@ from test_event_identity import PAPERLESS
 
 from papaia_flow_contract import link
 from papaia_flow_definition.strict_yaml import load
-from papaia_flow_providers import files, schedule, standins
-from papaia_flow_release.environment import Environment
+from papaia_flow_interpreter.evaluator import Evaluator
+from papaia_flow_interpreter.planner import Interpreter
+from papaia_flow_interpreter.regression import CaseResult, replay
+from papaia_flow_providers import docs, files, schedule, standins
+from papaia_flow_providers.cited_text import cite
+from papaia_flow_providers.docx_template import fields, fill
+from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_release.routes import policy_from
-from papaia_flow_services import block_catalogue, guided_start, workflows
+from papaia_flow_services import block_catalogue, forms, guided_start, workflows
 from papaia_flow_services.guided_start import StartError
 
 ROUTES = {
     "preset": "midsize",
     "models": [{"alias": "local-small", "location": "local", "max_class": "professional_secret"}],
 }
-ENV = Environment("dev", values={"default_model": "local-small"}, model_routes=policy_from(ROUTES))
+ENV = Environment(
+    "dev",
+    values={"default_model": "local-small"},
+    model_routes=policy_from(ROUTES),
+    connections={"vertrieb": ConnectionBinding("vertrieb", "files@1")},
+)
 # The archive under the link name the platform gives it: catalog entry
 # `paperless.documents` (papaia-addons paperless) is the link
 # `paperless-documents`, its types are `paperless_documents/...`.
 ARCHIVE = link.manifest_of("paperless-documents", "2.1.0", PAPERLESS)
-# Every block a template may use: the shipped providers and the archive link.
-FULL = workflows.registry_of([files.MANIFEST, schedule.MANIFEST, standins.MANIFEST, ARCHIVE])
+# The search of the platform, called as the person (platform catalog).
+SEARCH = link.manifest_of(
+    "qdrant-collections",
+    "1.16.0",
+    {
+        "api": 1,
+        "source": "urn:papaia:core:qdrant-collections",
+        "actions": [
+            {
+                "name": "search_my_collections",
+                "version": 1,
+                "title": {"de": "In eigenen Sammlungen suchen", "en": "Search own collections"},
+                "via": "tools",
+                "server": "qdrant-collections-mcp",
+                "tool": "search_my_collections",
+                "identity": "person",
+                "audience": "qdrant-collections",
+                "effect": "read",
+                "retry": "safe",
+                "input_schema": {
+                    "type": "object",
+                    "required": ["query"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "query": {"type": "string"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                    },
+                },
+                "output_schema": {"type": "object"},
+                "data_class_max": "professional_secret",
+                "timeout": "60s",
+            }
+        ],
+    },
+)
+# Every block a template may use: the shipped providers and the two links.
+FULL = workflows.registry_of(
+    [files.MANIFEST, docs.MANIFEST, schedule.MANIFEST, standins.MANIFEST, ARCHIVE, SEARCH]
+)
+EXAMPLES = Path(__file__).parents[3] / "docs" / "examples"
 START = {"name": "first-flow", "folder": "demo", "title": "Erster Ablauf"}
 ACCOUNT = {"service_account": "svc-flow-demo"}
+
+
+def answers(template: str) -> dict[str, Any]:
+    """The answers of an author, with every connection the template asks for."""
+    (found,) = (t for t in guided_start.GALLERY if t.ident == template)
+    chosen = {name: "vertrieb" for name in found.connections}
+    return START | ACCOUNT | ({"connections": chosen} if chosen else {})
 
 
 def planned(text: str, env: Environment = ENV) -> dict[str, Any]:
@@ -64,6 +122,8 @@ def test_the_gallery_offers_at_least_five_templates_with_the_named_ones() -> Non
         "Wöchentliche Übersicht per Benachrichtigung",
         "Urlaubsantrag",
         "Rechnungseingang prüfen",
+        "Angebot aus einer Word-Vorlage",
+        "Angebot aus der Wissensbasis mit Quellen",
     ):
         assert wanted in titles
     for entry in guided_start.gallery([]):
@@ -73,11 +133,209 @@ def test_the_gallery_offers_at_least_five_templates_with_the_named_ones() -> Non
 @pytest.mark.parametrize("template", [t.ident for t in guided_start.GALLERY])
 def test_template_creates_valid_draft(template: str) -> None:
     """Ticket test: every template, taken, is a valid draft with its blocks present."""
-    text = guided_start.from_template(template, START | ACCOUNT)
+    text = guided_start.from_template(template, answers(template))
     planned(text)
     meta = load(text).data["metadata"]
     assert (meta["name"], meta["folder"], meta["title"]) == ("first-flow", "demo", "Erster Ablauf")
-    assert load(text).data["spec"]["run_as"] == {"mode": "service", "identity": "svc-flow-demo"}
+    # The search of the knowledge base is the person's, the rest the account's.
+    mode = "caller" if template == "offer-with-sources" else "service"
+    assert load(text).data["spec"]["run_as"] == {"mode": mode, "identity": "svc-flow-demo"}
+
+
+@pytest.mark.parametrize("template", ["offer-from-word", "offer-with-sources"])
+def test_a_template_asks_for_the_connection_it_needs(template: str) -> None:
+    (entry,) = (e for e in guided_start.gallery([]) if e["template"] == template)
+    assert entry["connections"] == [
+        {
+            "name": "ablage",
+            "provider": "files",
+            "title": {"de": "Dateiablage", "en": "File storage"},
+        }
+    ]
+    text = guided_start.from_template(template, answers(template))
+    assert "connection: ablage" not in text
+    assert text.count("connection: vertrieb") == 4  # noqa: PLR2004 - every step of the files
+    for wrong in (None, {}, {"ablage": "Bad Name"}, {"ablage": "${env.x}"}, {"other": "vertrieb"}):
+        with pytest.raises(StartError) as caught:
+            guided_start.from_template(template, START | ACCOUNT | {"connections": wrong})
+        assert caught.value.code == guided_start.INVALID, wrong
+    # A template without a placeholder takes none.
+    with pytest.raises(StartError):
+        guided_start.from_template(
+            "leave-request", START | ACCOUNT | {"connections": {"ablage": "vertrieb"}}
+        )
+
+
+# -- the two Word templates, with the examples of docs/examples ------------------------
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _file(ref: str, digest: str) -> dict[str, Any]:
+    return {"ref": ref, "sha256": f"sha256:{digest}", "size": 9000, "media_type": DOCX}
+
+
+def _replayed(template: str, data: dict[str, Any], results: dict[str, Any]) -> CaseResult:
+    """A run of the draft an author gets, answered with these results."""
+    evaluator = Evaluator()
+    try:
+        interp = Interpreter(evaluator, env={"default_model": "local-small"})
+        workflow = interp.load(guided_start.from_template(template, answers(template)))
+        event = {"id": "r-1", "data": data}
+        done = replay(interp, workflow, {"trigger": "request", "event": event, "results": results})
+    finally:
+        evaluator.close()
+    assert done.problems == []
+    return done
+
+
+def _text(filled: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(filled)) as archive:
+        return archive.read("word/document.xml").decode("utf-8")
+
+
+def _wanted(template: bytes) -> set[str]:
+    return set(fields(template)["properties"])
+
+
+ORDER = {
+    "nummer": "A-2026-17",
+    "kunde": "Muster & Söhne GmbH",
+    "datum": "2026-12-24",
+    "leistung_1": "Beratung",
+    "preis_1": 1250,
+}
+RELEASED = {
+    "template": {"output": {"artifact": _file("art_1", "t")}},
+    "fill": {"output": {"artifact": _file("art_2", "d"), "missing": []}},
+    "draft": {"output": {"path": "entwuerfe/angebot-A-2026-17.docx"}},
+    "release": {"output": {"decision": "approve", "decided_by": ["anna"], "form": {}}},
+    "presented": {"output": {"artifact": _file("art_3", "d")}},
+    "file": {"output": {"path": "freigegeben/angebot-A-2026-17.docx"}},
+    "released": {"output": {}},
+}
+
+
+def test_the_offer_fills_the_example_with_its_items_and_the_total() -> None:
+    more = ORDER | {"leistung_3": "Schulung", "preis_3": 890.5, "anmerkung": "Lieferung im Mai."}
+    done = _replayed("offer-from-word", more, RELEASED)
+    assert done.outcome == "succeeded"
+    assert done.steps[-2:] == ["route[0]/same[0]/file", "route[0]/same[0]/released"]
+    # Whoever decides sees what it is about, not a file name alone.
+    details = done.configs["release"]["details"]
+    assert (details["Angebot"], details["Kunde"]) == ("A-2026-17", "Muster & Söhne GmbH")
+    given = done.configs["fill"]["input"]
+    assert given["data"]["positionen"] == [
+        {"leistung": "Beratung", "preis": 1250.0},
+        {"leistung": "Schulung", "preis": 890.5},
+    ]
+    example = (EXAMPLES / "angebot.docx").read_bytes()
+    assert _wanted(example) == set(given["data"])
+    filled, missing = fill(example, given["data"], language=given["language"])
+    text = _text(filled)
+    assert missing == []
+    for shown in ("Angebot A-2026-17", "24.12.2026", "1.250,00 €", "890,50 €", "2.140,50 €"):
+        assert shown in text
+    assert "Muster &amp; Söhne GmbH" in text
+    # One item and no note: nothing is missing, no empty row appears.
+    given = _replayed("offer-from-word", ORDER, RELEASED).configs["fill"]["input"]
+    text = _text(fill(example, given["data"])[0])
+    assert text.count("1.250,00 €") == 2  # noqa: PLR2004 - the item and the total
+    assert ">2<" not in text
+
+
+@pytest.mark.parametrize("template", ["offer-from-word", "offer-with-sources"])
+def test_a_draft_changed_after_it_was_presented_is_not_released(template: str) -> None:
+    other = {
+        "presented": {"output": {"artifact": _file("art_3", "other")}},
+        "changed": {"output": {}},
+    }
+    data, results = (ORDER, RELEASED) if template == "offer-from-word" else (ASKED, WRITTEN)
+    done = _replayed(template, data, results | other)
+    assert done.steps[-1].endswith("same/default/changed")
+    refused = {"release": {"output": {"decision": "reject"}}, "rejected": {"output": {}}}
+    done = _replayed(template, data, results | refused)
+    assert done.steps[-1].endswith("route/default/rejected")
+
+
+ASKED = {
+    "nummer": "A-2026-17",
+    "kunde": "Muster GmbH",
+    "datum": "2026-12-24",
+    "thema": "Wartung des Firmennetzes",
+}
+PASSAGES = [
+    {
+        "id": 1,
+        "payload": {
+            "title": "Rahmenvertrag",
+            "text": "Die Mindestlaufzeit der Wartung beträgt 24 Monate.",
+        },
+        "page_start": 3,
+        "page_end": 3,
+    }
+]
+WRITING = {
+    "leistung": [
+        {
+            "text": "Die Wartung läuft 24 Monate.",
+            "quotes": ["Mindestlaufzeit der Wartung beträgt 24 Monate"],
+        }
+    ],
+    "vorgehen": [],
+}
+CHECKED = cite(WRITING, PASSAGES, order=["leistung", "vorgehen"], unsupported="mark")
+WRITTEN = RELEASED | {
+    "search": {"output": {"structured": {"count": 1, "results": PASSAGES}}},
+    "text": {"output": {"text": "", "data": WRITING, "model": "local-small"}},
+    "check": {"output": CHECKED},
+}
+
+
+def test_the_offer_with_sources_fills_the_example_and_names_the_gap() -> None:
+    done = _replayed("offer-with-sources", ASKED, WRITTEN)
+    assert done.outcome == "succeeded"
+    assert done.steps[-1] == "write/route[0]/same[0]/released"
+    assert done.configs["write/check"]["input"]["passages"] == PASSAGES
+    given = done.configs["write/fill"]["input"]
+    example = (EXAMPLES / "angebot-mit-quellen.docx").read_bytes()
+    assert _wanted(example) == set(given["data"])
+    text = _text(fill(example, given["data"], language=given["language"])[0])
+    for shown in (
+        "Die Wartung läuft 24 Monate. [1]",
+        "[kein belegter Inhalt]",
+        "Rahmenvertrag, S. 3",
+    ):
+        assert shown in text
+
+
+def test_the_offer_with_sources_writes_nothing_without_a_source() -> None:
+    none = {
+        "search": {"output": {"structured": {"count": 0, "results": []}}},
+        "nothing": {"output": {}},
+    }
+    done = _replayed("offer-with-sources", ASKED, none)
+    assert done.steps == ["search", "write/any[0]/nothing"]
+    assert done.output == {"outcome": "skipped"}
+    unproven = {"check": {"output": CHECKED | {"supported": 0}}, "empty": {"output": {}}}
+    done = _replayed("offer-with-sources", ASKED, WRITTEN | unproven)
+    assert done.steps[-1] == "write/proven[0]/empty"
+    assert done.output == {"outcome": "skipped"}
+
+
+def test_an_item_has_text_and_price_or_neither() -> None:
+    spec = load(guided_start.from_template("offer-from-word", answers("offer-from-word"))).data[
+        "spec"
+    ]
+    schema = spec["triggers"][0]["input_schema"]
+    assert all(f["kind"] != "other" for f in forms.fields(schema))
+    assert forms.field_errors(schema, ORDER) == []
+    assert forms.field_errors(schema, ORDER | {"leistung_2": "Schulung"}) == [
+        {"field": "preis_2", "rule": "required"}
+    ]
+    assert forms.field_errors(schema, ORDER | {"leistung_2": "", "preis_2": 10}) == [
+        {"field": "leistung_2", "rule": "required"}
+    ]
 
 
 def test_standalone_locks_the_templates_whose_blocks_are_missing() -> None:
@@ -113,6 +371,7 @@ def test_a_locked_block_of_the_catalogue_locks_with_its_own_reason() -> None:
             "en": "No language model is set up in this installation.",
         },
     }
+    providers += [_accepted(m) for m in (files.MANIFEST, docs.MANIFEST, SEARCH)]
     open_ = block_catalogue.entries(providers, [], model_gateway=True)
     assert all("locked" not in e for e in guided_start.gallery(open_))
 

@@ -28,8 +28,16 @@ file mirrors the published releases.
 - Template `s7-document-with-sources`: a proposal a model drafts from the
   knowledge base with the rights of the person who asks, with checked sources
   and a release.
+- Template gallery: "Angebot aus einer Word-Vorlage" and "Angebot aus der
+  Wissensbasis mit Quellen", ready to use in German, with example Word
+  templates in `docs/examples`. A template can ask for the connection it needs
+  and can start as the person (ADR 0165, addendum 1).
 
 ### Changed
+
+- Forms: a text of 1000 characters or more is entered in a field with several
+  lines; a field another one asks for (`dependentRequired`) is named when it is
+  missing.
 
 - Editor: a block inserted from the palette or the block choice opens its
   settings at once. The settings take the whole width; "Ablauf daneben
@@ -54,6 +62,9 @@ file mirrors the published releases.
 - Forms: a workflow started by hand ("Von Hand starten") is listed under
   "Formulare" with its start fields and starts over `POST /runs`; before, an
   active one could not be started from the console at all.
+- Editor and template gallery: a connection of the installation file, such as
+  the shared directory `files` of the delivery, is offered to whoever may use
+  it. Before, only connections created in the console were listed.
 - Approval: a decided task names the editor's outcomes `approve` and `reject`
   in words ("genehmigt", "abgelehnt") too, not as their value.
 - Approval: a task opened again after its decision says "Bereits entschieden:

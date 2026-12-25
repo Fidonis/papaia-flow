@@ -2840,6 +2840,16 @@
     "kind": "text"
   },
   {
+    "key": "console.start.problem.connection",
+    "text": "Wählen Sie die Verbindung, die der Ablauf nutzt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.connection",
+    "text": "Verbindung für: {name}",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.title",
     "text": "Vorlagen",
     "kind": "text"

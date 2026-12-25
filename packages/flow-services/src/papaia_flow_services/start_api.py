@@ -86,6 +86,8 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
                 "folder": _TEXT,
                 "title": {"type": "string", "maxLength": guided_start.TITLE_MAX},
                 "service_account": _TEXT,
+                # Placeholder of the template -> name of a connection.
+                "connections": {"type": "object", "additionalProperties": _TEXT},
                 # An own template of the installation (ADR 0189).
                 "own_template": {"type": "integer", "minimum": 1},
             },

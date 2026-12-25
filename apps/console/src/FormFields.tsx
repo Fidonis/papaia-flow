@@ -12,6 +12,9 @@ export interface FormFieldsProps {
   readonly idPrefix?: string;
 }
 
+// From this length on a text gets several lines, so that a person sees what they wrote.
+const LONG_TEXT = 1000;
+
 // Fields with their labels, never keys or JSON (FL-08); the message stands at
 // the field and is named by it (aria-describedby).
 export function FormFields({ lang, fields, values, errors, onChange, idPrefix = "" }: FormFieldsProps) {
@@ -45,6 +48,10 @@ export function FormFields({ lang, fields, values, errors, onChange, idPrefix = 
                 </option>
               ))}
             </select>
+          );
+        } else if (f.kind === "text" && f.secret !== true && (f.max_length ?? 0) >= LONG_TEXT) {
+          control = (
+            <textarea {...common} rows={4} maxLength={f.max_length} value={typeof value === "string" ? value : ""} onChange={(e) => onChange(f.name, e.target.value)} />
           );
         } else {
           const numeric = f.kind === "number" || f.kind === "integer";

@@ -17,6 +17,8 @@ FLO-12-A1/A3/A5, FLO-55-A5, PLT-77).
   "Verbindung" of a step in a workflow of that folder. A connection in force
   whose folder holds the workflow's folder and which the caller may use
   (a right of use of the person, one of their groups, or an administrator).
+  A connection of the installation file (the shared directory of the
+  delivery) belongs to no folder and is offered under the same right.
   It names nothing else of the connection.
 
 Every page reads; every write behind them is one of the existing operations
@@ -25,10 +27,12 @@ and leaves its audit row there.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from papaia_flow_access.matrix import Action
 from papaia_flow_access.model import FolderError, Target, folder_path, within
+from papaia_flow_release.environment import ConnectionBinding
 from papaia_flow_services.connections import ConnectionStore, UseRights
 from papaia_flow_services.problems import ApiError
 
@@ -144,6 +148,20 @@ def usable(rows: list[dict[str, Any]], folder: str, may_use: Any) -> list[dict[s
     return [found[name] for name in sorted(found)]
 
 
+def installed(
+    bindings: Mapping[str, ConnectionBinding], rows: list[dict[str, Any]], may_use: Any
+) -> list[dict[str, str]]:
+    """The connections of the installation file that ``may_use(name)`` allows.
+    A name that is also a connection object is the object's alone, whatever
+    its state: a withdrawn one does not come back by this way."""
+    objects = {row["name"] for row in rows}
+    return [
+        {"name": name, "provider": binding.provider_name(), "effect": binding.effect}
+        for name, binding in bindings.items()
+        if name not in objects and may_use(name)
+    ]
+
+
 async def editor_connections(api: FlowApi, call: Call) -> tuple[int, Any]:
     _only(call, "folder")
     folder = str(call.query.get("folder") or "")
@@ -163,7 +181,9 @@ async def editor_connections(api: FlowApi, call: Call) -> tuple[int, Any]:
             Action.USE_CONNECTION, target.replace(connection=name)
         )
 
-    return 200, {"folder": folder, "connections": usable(rows, folder, may_use)}
+    found = usable(rows, folder, may_use)
+    found += installed(api.base_environment.connections, rows, may_use)
+    return 200, {"folder": folder, "connections": sorted(found, key=lambda c: c["name"])}
 
 
 HANDLERS = {

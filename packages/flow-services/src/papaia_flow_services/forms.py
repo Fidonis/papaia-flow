@@ -186,6 +186,22 @@ def _check(field: Mapping[str, Any], prop: Mapping[str, Any], value: Any) -> dic
     return {"field": name, "rule": {"date": "date", "choice": "choice"}.get(kind, "type")}
 
 
+def _asked_for(
+    schema: Mapping[str, Any], value: Mapping[str, Any], known: set[str]
+) -> list[dict[str, Any]]:
+    """The empty fields a filled one asks for (``dependentRequired``), named
+    here because the schema's own error names no field."""
+    needs = schema.get("dependentRequired") or {}
+    asked = (
+        other
+        for name, others in needs.items()
+        if value.get(name) not in (None, "")
+        for other in others
+    )
+    missing = dict.fromkeys(o for o in asked if value.get(o) in (None, "") and o not in known)
+    return [{"field": o, "rule": "required"} for o in missing]
+
+
 def field_errors(schema: Mapping[str, Any], value: Any) -> list[dict[str, Any]]:
     """The errors of a submission per field, in the order of the form.
 
@@ -207,6 +223,7 @@ def field_errors(schema: Mapping[str, Any], value: Any) -> list[dict[str, Any]]:
         found = _check(field, props.get(field["name"]) or {}, entered)
         if found is not None:
             errors.append(found)
+    errors += _asked_for(schema, value, {e["field"] for e in errors})
     if schema.get("additionalProperties") is False:
         for name in value:
             if name not in props:
