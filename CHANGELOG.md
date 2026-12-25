@@ -12,6 +12,8 @@ file mirrors the published releases.
 
 ### Added
 
+- The guided start names the fields of its form as the details of the
+  approval, so the deciding person sees what was asked for.
 - The way to the activation of a reviewed version: the editor says "Diese
   Version ist geprüft, aber noch nicht aktiv" with a link to it, and the
   library links "Aktivieren" beside the state (`approved_release` of
