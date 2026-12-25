@@ -57,6 +57,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Review: a submitted version whose slot "Dienstkonto" no one can fill any
+  more (every person with the right "zuordnen" for the account wrote it or
+  already decided another slot) says so and whom to ask
+  (`review.unfillable` of `GET /releases/{id}`), instead of waiting without
+  end.
 - Runs: a run an end step stopped with "failed" on purpose, also in a
   branch, names that step ("hat am Schritt … wie vorgesehen geendet") with
   its message, instead of "fehlgeschlagen, bevor ein Schritt lief" and

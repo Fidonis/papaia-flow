@@ -425,6 +425,7 @@
   "review.activeSince": "Active since {since}",
   "review.activeVersion": "Active since {since} (version {version})",
   "review.rejected": "Rejected by {person}",
+  "review.unfillable": "No one can fill the slot \"Service account\" any more: the right \"assign\" for {account} is held only by people who wrote this version or already decided here, and a person decides only once. Ask the administration to give this right to another person (Administration › Service accounts); that person can then approve here.",
   "review.other": "No longer in review",
   "review.reason": "Reason:",
   "review.changes": "What changes",
