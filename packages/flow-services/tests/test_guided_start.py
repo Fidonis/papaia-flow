@@ -557,6 +557,10 @@ def test_the_guided_way_ends_in_a_valid_draft_with_trigger_step_and_approval() -
     }
     assert [s["type"] for s in spec["steps"]] == ["approval@1", "notify@1"]
     assert spec["steps"][0]["assignees"] == {"persons": ["P-ben"]}
+    # The deciding person sees what was asked for (probe installation, no. 7).
+    details = spec["steps"][0]["details"]
+    assert details["Von"] == "${trigger.data.from}"
+    assert set(details.values()) == {f"${{trigger.data.{k}}}" for k in trigger["input_schema"]["properties"]}
     # "Eine Person aus einer Gruppe" names a group, never a role (FL-02, FLO-30).
     assert spec["steps"][1]["to"] == {"groups": ["hr"]}
 

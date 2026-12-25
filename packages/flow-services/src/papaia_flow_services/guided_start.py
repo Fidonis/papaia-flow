@@ -447,6 +447,21 @@ def _trigger(
     return {"id": "start", "type": "manual@1"}
 
 
+def _details(trigger: Mapping[str, Any]) -> dict[str, str]:
+    """What the deciding person sees in the task (round 2 of the probe
+    installation, no. 7): every field of the form under its label, so the
+    decision is not made blind. Other triggers carry no fields to name."""
+    if trigger.get("type") != "form@1":
+        return {}
+    rows: dict[str, str] = {}
+    for key, prop in trigger["input_schema"]["properties"].items():
+        label = str(prop.get("title") or key)
+        while label in rows:
+            label = f"{label[: LABEL_MAX - 4]} ({key})"[:LABEL_MAX] if f"({key})" not in label else f"{label}_"
+        rows[label] = "${trigger.data." + key + "}"
+    return rows
+
+
 def _run_as(account: str | None, *, starts_alone: str | None, waits: bool) -> dict[str, Any]:
     """``starts_alone``: the code to refuse a workflow that starts by itself
     without a service account, None when a person starts it."""
@@ -482,6 +497,8 @@ def guided(answers: Any, body: Mapping[str, Any], entries: Iterable[Mapping[str,
                 "outcomes": ["approve", "reject"],
             }
         )
+        if details := _details(first):
+            steps[-1]["details"] = details
         message = "${steps.decide.output.decision}"
     steps.append(
         {

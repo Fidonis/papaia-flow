@@ -12,6 +12,8 @@ file mirrors the published releases.
 
 ### Added
 
+- The guided start names the fields of its form as the details of the
+  approval, so the deciding person sees what was asked for.
 - The review of a version says what the workflow does, in order: its start
   and its steps with their titles and blocks, nested steps indented
   (`outline` of `GET /releases/{id}`), and links the workflow in the editor.
