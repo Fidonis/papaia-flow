@@ -1847,8 +1847,8 @@
       "minItems": 1,
       "type": "array",
       "x-description": {
-       "de": "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt; kleine Buchstaben ohne Umlaute. „approve“ und „reject“ heißen in der Aufgabe „Genehmigen“ und „Ablehnen“.",
-       "en": "The answers the person chooses from, separated by commas; small letters. \"approve\" and \"reject\" read \"Approve\" and \"Reject\" in the task."
+       "de": "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt, etwa „Genehmigen, Ablehnen, Rückfrage“. Eigene Wörter speichert Flow klein und ohne Umlaute (rueckfrage).",
+       "en": "The answers the person chooses from, separated by commas, such as \"Approve, Reject, Query\". Flow stores words of its own in small letters (query)."
       },
       "x-title": {
        "de": "Mögliche Entscheidungen",

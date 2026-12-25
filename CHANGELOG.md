@@ -16,6 +16,11 @@ file mirrors the published releases.
   Version ist geprüft, aber noch nicht aktiv" with a link to it, and the
   library links "Aktivieren" beside the state (`approved_release` of
   `GET /library`).
+- The review of a version says what the workflow does, in order: its start
+  and its steps with their titles and blocks, nested steps indented
+  (`outline` of `GET /releases/{id}`), and links the workflow in the editor.
+  The text compare of the definition is folded away below the list of
+  changes.
 - The escalation of an approval is set as stages in the editor: after a time
   (minutes, hours, days, work days) remind of the task, add a person, a group
   or a role, end as rejected or cancel. The value stays the JSON of the
@@ -79,6 +84,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The possible decisions of an approval read "Genehmigen, Ablehnen" in the
+  editor instead of the stored `approve, reject`; a typed word becomes the
+  short name the definition takes ("Freigeben" → `approve`, "Rückfrage" →
+  `rueckfrage`), so a capital letter or an umlaut no longer blocks saving.
 - A person holding only the catalog role `flow-member` can start runs: the
   role carries the rights of `flow-user` (it was refused with
   `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to

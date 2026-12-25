@@ -16,6 +16,7 @@ import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { text } from "../i18n";
+import { outcomeName, outcomeWord } from "../outcomes";
 import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
@@ -283,7 +284,12 @@ function liveOutputs(stored: readonly Output[], from: string | undefined, draft:
   );
 }
 
-function initial(fields: readonly Field[], values: Readonly<Record<string, unknown>>): Draft {
+/** The outcomes of an approval are typed and shown in words (round 2, no. 6). */
+function inWords(field: Field): boolean {
+  return field.kind === "list" && field.name === "outcomes";
+}
+
+function initial(fields: readonly Field[], values: Readonly<Record<string, unknown>>, lang: Language): Draft {
   const out: Draft = {};
   for (const field of fields) {
     const value = values[field.name];
@@ -297,7 +303,7 @@ function initial(fields: readonly Field[], values: Readonly<Record<string, unkno
         out[key] = value === true;
         break;
       case "list":
-        out[key] = listText(value) ?? "";
+        out[key] = inWords(field) && Array.isArray(value) ? value.map((v) => outcomeWord(lang, String(v))).join(", ") : (listText(value) ?? "");
         break;
       case "value":
         out[key] = value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value, null, 2);
@@ -412,7 +418,8 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
       if (field.itemPattern !== undefined) {
         // flow-api refuses an entry of another form (e.g. "Freigeben" for an outcome): said here, at the field.
         const form = patternOf(field.itemPattern);
-        const wrong = form === null ? undefined : listItems(raw).find((v) => !form.test(v));
+        const items = inWords(field) ? listItems(raw).map(outcomeName) : listItems(raw);
+        const wrong = form === null ? undefined : items.find((v) => !form.test(v));
         if (wrong !== undefined) {
           return text(lang, field.itemPattern === IDENTIFIER ? "editor.listItemIdentifier" : "editor.listItemInvalid", { value: wrong });
         }
@@ -473,6 +480,9 @@ function valueOf(field: Field, draft: Draft, stored: unknown): Value {
         return typed.trim();
       }
       // A list of numbers (or of any values) keeps its numbers as numbers.
+      if (inWords(field)) {
+        return [...new Set(listItems(typed).map(outcomeName))];
+      }
       return field.items === "number" || field.items === "any" ? listItems(typed).map((v) => (NUMBER.test(v) ? Number(v) : v)) : listItems(typed);
     case "principals":
       return typed.trim() === "" ? "" : { [String(draft[`${field.name}:kind`] ?? "persons")]: [typed.trim()] };
@@ -667,7 +677,7 @@ export function StepForm(props: StepFormProps): ReactElement {
   const fields = props.schedule ? props.fields.filter((f) => !SCHEDULE_FIELDS.has(f.name)) : props.fields;
   const id = useId();
   const [title, setTitle] = useState(props.title);
-  const [values, setValues] = useState(() => initial(fields, props.values));
+  const [values, setValues] = useState(() => initial(fields, props.values, lang));
   const [checked, setChecked] = useState(false);
   const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
   const [expert, setExpert] = useState<ExpertDraft | undefined>(props.expert);

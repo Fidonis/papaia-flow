@@ -75,6 +75,15 @@ export interface ExistingFiles {
   readonly subfolders: boolean;
 }
 
+/** One trigger or step of the workflow, in order (round 2, no. 9). */
+export interface OutlineItem {
+  readonly kind: "trigger" | "step";
+  readonly depth: number;
+  readonly name: string;
+  /** The title of the block, by language. */
+  readonly block: Readonly<Record<string, string>>;
+}
+
 export interface Release {
   readonly id: number;
   readonly workflow: string;
@@ -95,6 +104,7 @@ export interface Release {
   readonly modelDependent: readonly ModelDependent[];
   /** The service account whose slot no one can fill any more; null otherwise. */
   readonly unfillableAccount: string | null;
+  readonly outline: readonly OutlineItem[];
   /** Folder triggers that start a run for every file already there once active (round 2, no. 8). */
   readonly existingFiles: readonly ExistingFiles[];
   /** The title of the workflow; its name when it has none. */
@@ -356,6 +366,17 @@ export function readRelease(body: Record<string, unknown>): Release | null {
       .map(readModelDependent)
       .filter((m): m is ModelDependent => m !== null),
     unfillableAccount: unfillableOf(review?.unfillable),
+    outline: list(review?.outline).flatMap((raw): OutlineItem[] => {
+      const o = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
+      const name = o === null ? null : str(o.name);
+      if (o === null || name === null) {
+        return [];
+      }
+      const block = typeof o.block === "object" && o.block !== null ? (o.block as Record<string, unknown>) : {};
+      const titles = Object.fromEntries(Object.entries(block).filter((e): e is [string, string] => typeof e[1] === "string").map(([k, v]) => [k, v.slice(0, 120)]));
+      const depth = typeof o.depth === "number" && Number.isInteger(o.depth) ? Math.max(0, Math.min(o.depth, 8)) : 0;
+      return [{ kind: o.kind === "trigger" ? "trigger" : "step", depth, name: name.slice(0, 200), block: titles }];
+    }),
     existingFiles: list(review?.existing_files).flatMap((raw) => {
       const e = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
       const directory = e === null ? null : str(e.directory);

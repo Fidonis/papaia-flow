@@ -2250,6 +2250,31 @@
     "kind": "text"
   },
   {
+    "key": "console.review.outline",
+    "text": "Was der Ablauf tut",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineTrigger",
+    "text": "Start: {name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineStep",
+    "text": "{name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.openWorkflow",
+    "text": "„{name}“ im Editor ansehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.compareShow",
+    "text": "Textvergleich der Definition zeigen",
+    "kind": "text"
+  },
+  {
     "key": "console.review.activate",
     "text": "Jetzt aktivieren",
     "kind": "text"
