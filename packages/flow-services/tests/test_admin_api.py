@@ -43,7 +43,12 @@ def test_the_pages_are_reading_operations_with_their_rights() -> None:
     assert ops["admin_emergency_stop"].action == ops["set_switch"].action
     assert ops["editor_connections"].action == ops["create_start_draft"].action
     assert ops["editor_directory"].action == ops["create_start_draft"].action
-    for name in ("admin_connections", "admin_emergency_stop", "editor_connections", "editor_directory"):
+    for name in (
+        "admin_connections",
+        "admin_emergency_stop",
+        "editor_connections",
+        "editor_directory",
+    ):
         assert not ops[name].writes
         assert ops[name].method == "GET"
 
@@ -379,7 +384,9 @@ def test_a_shared_connection_is_offered_in_the_editor_and_its_secret_in_no_answe
             assert all("@" not in p["display"].split(" (")[0] for p in persons.json()["persons"])
             groups = await _get(r, "/editor/directory?kind=groups&q=fl", "flow-author", sub="anna")
             assert isinstance(groups.json()["groups"], list), groups.text
-            named = await _get(r, "/editor/directory?kind=persons&ids=P-anna", "flow-author", sub="anna")
+            named = await _get(
+                r, "/editor/directory?kind=persons&ids=P-anna", "flow-author", sub="anna"
+            )
             assert named.status_code == 200, named.text  # noqa: PLR2004
             for bad in ("q=a", "kind=roles&q=ab", "kind=groups&ids=x", "q=ab&other=1"):
                 refused = await _get(r, f"/editor/directory?{bad}", "flow-author", sub="anna")
