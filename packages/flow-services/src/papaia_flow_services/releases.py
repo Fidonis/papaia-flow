@@ -652,7 +652,8 @@ class Releases:
 
     async def assigners(self, release_id: int) -> tuple[str, list[str]]:
         """The service account of the release and the persons who hold
-        ``assign`` for it in the release's environment (FLO-27-A4)."""
+        ``assign`` for it in the release's environment and can still sign
+        in (FLO-27-A4)."""
         async with self.pool.acquire() as con:
             environment = await con.fetchval(
                 "SELECT environment FROM flow_api.releases WHERE id = $1", release_id
@@ -660,10 +661,15 @@ class Releases:
             account = await self._account(con, release_id)
             if not account or not environment:
                 return account, []
+            # A person the directory knows as inactive or locked cannot sign
+            # in to decide; one it does not know is kept, as ``may_assign`` does.
             rows = await con.fetch(
-                "SELECT subject FROM flow_access.service_account_rights WHERE revoked_at IS NULL"
-                " AND \"right\" = 'assign' AND kind = 'person' AND account = $1"
-                " AND environment = $2 ORDER BY subject",
+                "SELECT r.subject FROM flow_access.service_account_rights r"
+                " LEFT JOIN flow_directory.persons p ON p.person_id = r.subject"
+                " WHERE r.revoked_at IS NULL AND r.\"right\" = 'assign' AND r.kind = 'person'"
+                " AND r.account = $1 AND r.environment = $2"
+                " AND (p.person_id IS NULL OR (p.active AND p.locked_at IS NULL))"
+                " ORDER BY r.subject",
                 account,
                 str(environment),
             )
