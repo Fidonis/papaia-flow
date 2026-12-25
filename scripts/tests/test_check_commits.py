@@ -115,3 +115,46 @@ def test_foreign_domain_is_rejected(repo: Path) -> None:
         author=("Erika Muster", "erika@example.org"),
     )
     assert _run(repo, "--only", "register") == 1
+
+
+def _named(repo: Path, sha: str, counts_as: str) -> None:
+    entry = f'\n[[commit]]\nsha = "{sha}"\ncounts_as = "{counts_as}"\n'
+    (repo / "register.toml").write_text(REGISTER + entry)
+
+
+def _private_commit(repo: Path, message: str) -> str:
+    """A commit whose author address is private, as a merge on the website leaves it."""
+    author = ("Erika Muster", "erika@home.example")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", message, author=author)
+    done = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    )
+    return done.stdout.strip()
+
+
+SIGNED = "feat: website\n\nSigned-off-by: Erika Muster <erika.muster@fidonis.de>"
+
+
+def test_a_named_commit_counts_as_the_registered_address_and_no_other_does(repo: Path) -> None:
+    sha = _private_commit(repo, SIGNED)
+    assert _run(repo) == 1
+    _named(repo, sha, "erika.muster@fidonis.de")
+    assert _run(repo) == 0
+    assert _run(repo, "--only", "dco") == 0
+    _private_commit(repo, SIGNED)
+    assert _run(repo) == 1
+
+
+@pytest.mark.parametrize(
+    ("message", "counts_as"),
+    [
+        ("feat: unsigned", "erika.muster@fidonis.de"),
+        (SIGNED, "nobody@fidonis.de"),
+        (SIGNED, "erika@home.example"),
+    ],
+)
+def test_a_named_commit_still_needs_sign_off_and_registered_person(
+    repo: Path, message: str, counts_as: str
+) -> None:
+    _named(repo, _private_commit(repo, message), counts_as)
+    assert _run(repo) == 1
