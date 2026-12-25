@@ -97,7 +97,6 @@ def refusal_of(exc: ReleaseError) -> list[dict[str, str]]:
     found = [
         {"code": str(i.get("code", exc.code)), "path": str(i.get("path", ""))}
         for i in (exc.issues or [])
-        if isinstance(i, dict)
     ]
     return found[:20] or [{"code": exc.code, "path": ""}]
 
