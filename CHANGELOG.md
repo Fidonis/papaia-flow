@@ -12,6 +12,11 @@ file mirrors the published releases.
 
 ### Added
 
+- The escalation of an approval is set as stages in the editor: after a time
+  (minutes, hours, days, work days) remind of the task, add a person, a group
+  or a role, end as rejected or cancel. The value stays the JSON of the
+  definition; a value the stages cannot show (several actions in one stage,
+  an expression) keeps the JSON field.
 - Before a folder trigger is activated, the review says that a run starts
   for every file already in the folder (and its subfolders), not only for
   new ones (`existing_files` of `GET /releases/{id}`). A trigger the version
