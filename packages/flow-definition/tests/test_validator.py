@@ -213,6 +213,27 @@ def test_hosts_and_secrets_are_rejected(value: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "value",
+    [
+        "anna@firma.example.de",
+        "a.b@firma.example.com, buchhaltung@firma.de",
+        "Fragen an info@firma.de",
+    ],
+)
+def test_a_mail_address_is_no_host(value: str) -> None:
+    """A recipient names a mailbox; the mail step sends through its connection."""
+    text = with_steps(
+        f"    - {{id: a, type: mail/send@1, connection: m, input: {{to: '{value}'}}}}\n"
+    )
+    assert "FLOW-DEF-HOST" not in _codes(text)
+
+
+def test_a_host_beside_a_mail_address_is_still_rejected() -> None:
+    text = with_steps("    - {id: a, type: x/y@1, input: {v: 'info@firma.de via mail.firma.de'}}\n")
+    assert "FLOW-DEF-HOST" in _codes(text)
+
+
+@pytest.mark.parametrize(
     "value", ["urn:ec.europa.eu:taxud:vies:services:checkVat:types", "http://tempuri.org/"]
 )
 def test_the_namespace_and_action_of_a_soap_step_are_xml_names_not_hosts(value: str) -> None:
