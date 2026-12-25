@@ -86,6 +86,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: undo and redo are buttons with words instead of arrows, which read
+  as back and forward; "Quelltext" is now "Code-Ansicht".
+- Choices of the shipped blocks show words instead of raw values (the start of
+  the mail trigger, catch-up of the schedule, Word and cited-text options,
+  Modbus, MQTT, webhook profile); the start of the mail trigger is explained.
+
 - MCP: a tool refused for a missing delegation (`FLOW-DELEGATION-REQUIRED`)
   names the grant page as `grant_url`, so the chat can hand the person a link.
 - Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`

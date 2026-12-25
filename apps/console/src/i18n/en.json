@@ -84,7 +84,7 @@
   "editor.identityOwnerLink": "Grant or renew the delegation",
   "editor.identityChanged": "Identity changed: {who}",
   "editor.outline": "Outline",
-  "editor.source": "Source",
+  "editor.source": "Code view",
   "source.title": "Definition as text",
   "source.help": "JSON, which is valid YAML too. Change the text and choose “Apply” or Ctrl+Enter. Undo brings back the former version; on saving Flow checks the rules as for every change.",
   "source.helpReadOnly": "JSON, which is valid YAML too. The draft cannot be changed right now.",
