@@ -50,6 +50,28 @@ step and names all of them, `empty` leaves the place empty, `mark` writes
 The template `s6-document-from-template` shows the whole way, with a release by
 a second person that holds only for the file that was presented.
 
+## Ready to use from the gallery
+
+"Vorlagen" in the console offers two workflows in German. Both need a
+connection of `files` (the person chooses it when taking the template) and a
+Word template in the directory of this connection:
+
+| Template | Word template | Example to start from |
+|---|---|---|
+| Angebot aus einer Word-Vorlage | `vorlagen/angebot.docx` | [angebot.docx](examples/angebot.docx) |
+| Angebot aus der Wissensbasis mit Quellen | `vorlagen/angebot-mit-quellen.docx` | [angebot-mit-quellen.docx](examples/angebot-mit-quellen.docx) |
+
+The connection `files` of the installation file is for the administration
+alone. For a department the administration creates one of its own under
+"Verbindungen" (contract `files@1`, provider `files`, host `provider-files`,
+effect `write`), has it approved by a second person and shares it with the
+authors and the service account.
+
+Drafts go to `entwuerfe/`, released offers to `freigegeben/`. Open the example
+in Word, put your letterhead around the placeholders and keep their names. Set
+the groups of the approval and the notifications (`sales`, `sales-lead`) to
+those of your directory before the release.
+
 ## Sections a language model writes
 
 `docs/cited_text@1` stands between the model and the template, so that a

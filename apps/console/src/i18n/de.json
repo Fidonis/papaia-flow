@@ -565,6 +565,8 @@
   "start.problem.name": "Der Kurzname beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und Bindestriche.",
   "start.problem.folder": "Wählen Sie einen Ordner.",
   "start.problem.account": "Wählen Sie ein Dienstkonto.",
+  "start.problem.connection": "Wählen Sie die Verbindung, die der Ablauf nutzt.",
+  "start.connection": "Verbindung für: {name}",
   "templates.title": "Vorlagen",
   "templates.own": "Eigene Vorlagen",
   "templates.ownNone": "Noch keine eigenen Vorlagen. Wer einen Ordner verwaltet, kann einen aktiven Ablauf in der Bibliothek als Vorlage speichern.",

@@ -11,6 +11,7 @@ import type { Fetch } from "./api";
 import { OverallFigures, readOverallFigures, type Figures } from "./Figures";
 import { readForms, type FormEntry } from "./Forms";
 import { getJson } from "./api";
+import { usableConnections, type UsableConnection } from "./adminApi";
 import { text, type TextKey } from "./i18n";
 import { formatWhen } from "./labels";
 import { Alert, ButtonLink, Card, Empty, Icon, List, ListRow, Lead, Loading, Message, Section } from "./kit";
@@ -21,7 +22,7 @@ import { fieldsOf, type Field as SettingField } from "./editor/form";
 import { Confirm } from "./Confirm";
 import { FolderPicker } from "./FolderPicker";
 import { readFolders, rememberFolder, toMetadata, toPath } from "./folderApi";
-import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type Template } from "./startApi";
+import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type NeededConnection, type Template } from "./startApi";
 import { byDue, readTasks, TaskRows, type TaskList } from "./Tasks";
 
 export const AUTHOR_ROLES = ["flow-author", "flow-deployer", "flow-admin"];
@@ -329,6 +330,50 @@ export function AccountChoice({
             {accounts.map((a) => (
               <option key={a} value={a}>
                 {a}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The connection of the folder that takes the place of one a template names;
+ * the only fitting one is chosen already. flow-api checks the right of use. */
+function ConnectionChoice({
+  lang,
+  needed,
+  options,
+  value,
+  admin,
+  onChange,
+}: {
+  readonly lang: Language;
+  readonly needed: NeededConnection;
+  readonly options: readonly string[];
+  readonly value: string;
+  readonly admin: boolean;
+  readonly onChange: (v: string) => void;
+}) {
+  const id = `start-connection-${needed.name}`;
+  return (
+    <div className={classes.field}>
+      {options.length === 0 ? (
+        <Alert tone="warning">
+          <Message>
+            {needed.title}: {text(lang, admin ? "editor.noMatchingConnectionAdmin" : "editor.noMatchingConnection")}{" "}
+            {admin && <a href="/admin/connections">{text(lang, "templates.toConnections")}</a>}
+          </Message>
+        </Alert>
+      ) : (
+        <>
+          <label htmlFor={id}>{text(lang, "start.connection", { name: needed.title })}</label>
+          <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+            <option value="">{text(lang, "start.choose")}</option>
+            {options.map((name) => (
+              <option key={name} value={name}>
+                {name}
               </option>
             ))}
           </select>
@@ -778,6 +823,31 @@ export function TemplatesPage({
   const [removing, setRemoving] = useState<Template | null>(null);
   const [removeFailed, setRemoveFailed] = useState(false);
   const [version, setVersion] = useState(0);
+  // The connections of the chosen folder, null until they are read.
+  const [usable, setUsable] = useState<readonly UsableConnection[] | null>(null);
+  const [linked, setLinked] = useState<Readonly<Record<string, string>>>({});
+  const asks = chosen !== null && chosen.connections.length > 0;
+  useEffect(() => {
+    setUsable(null);
+    setLinked({});
+    if (!asks || place.folder === "") {
+      return;
+    }
+    let current = true;
+    void usableConnections(toPath(place.folder), fetcher).then((list) => {
+      if (current) {
+        setUsable(list);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [asks, place.folder, fetcher]);
+  const fitting = (needed: NeededConnection) => (usable ?? []).filter((c) => c.provider === needed.provider).map((c) => c.name);
+  const connectionOf = (needed: NeededConnection) => {
+    const options = fitting(needed);
+    return linked[needed.name] ?? (options.length === 1 ? (options[0] ?? "") : "");
+  };
   useEffect(() => {
     void templates(lang, fetcher).then(setList);
   }, [lang, fetcher, version]);
@@ -810,9 +880,14 @@ export function TemplatesPage({
       setProblem(text(lang, found));
       return;
     }
+    if (chosen.connections.some((c) => connectionOf(c) === "")) {
+      setProblem(text(lang, "start.problem.connection"));
+      return;
+    }
+    const connections = asks ? { connections: Object.fromEntries(chosen.connections.map((c) => [c.name, connectionOf(c)])) } : {};
     const where = { name: place.name, folder: place.folder, title: place.title.trim() };
     // An own template keeps the identity it was released with (ADR 0189).
-    const request = chosen.own === null ? { template: chosen.id, ...where, service_account: place.account } : { own_template: chosen.own, ...where };
+    const request = chosen.own === null ? { template: chosen.id, ...where, service_account: place.account, ...connections } : { own_template: chosen.own, ...where };
     const answer = await createDraft(request, csrf, key, lang, fetcher);
     if (answer.ok) {
       rememberFolder(toPath(place.folder));
@@ -899,6 +974,10 @@ export function TemplatesPage({
         <Card title={text(lang, "templates.from", { name: chosen.title })} id="templates-chosen">
           <PlacementFields lang={lang} value={place} onChange={setPlace} fetcher={fetcher} />
           {chosen.own === null && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
+          {usable !== null &&
+            chosen.connections.map((c) => (
+              <ConnectionChoice key={c.name} lang={lang} needed={c} options={fitting(c)} value={connectionOf(c)} admin={admin} onChange={(name) => setLinked({ ...linked, [c.name]: name })} />
+            ))}
           {problem !== "" && (
             <Alert tone="error">
               <Message>{problem}</Message>

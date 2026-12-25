@@ -354,6 +354,66 @@ describe("TemplatesPage", () => {
     await waitFor(() => expect(fetcher.mock.calls.some(([path, init]) => init?.method === "DELETE" && path === "/api/v1/start/templates/7")).toBe(true));
   });
 
+  const OFFER = {
+    templates: [
+      {
+        template: "offer-from-word",
+        title: { de: "Angebot aus einer Word-Vorlage", en: "Offer from a Word template" },
+        description: { de: "Kunde und Positionen.", en: "Customer and items." },
+        connections: [{ name: "ablage", provider: "files", title: { de: "Dateiablage", en: "File storage" } }, { name: "Bad Name" }],
+      },
+    ],
+  };
+  const takeOffer = async (connections: unknown[], roles: string[] = []) => {
+    const { fetcher, posts } = api({
+      ...ACCOUNTS,
+      ...CREATED,
+      "GET /api/v1/start/templates": { status: 200, body: OFFER },
+      "GET /api/v1/editor/connections?folder=%2Fsales": { status: 200, body: { folder: "/sales", connections } },
+    });
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} roles={roles} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Angebot aus einer Word-Vorlage übernehmen" }));
+    const folderField = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+    await waitFor(() => expect(folderField.value).not.toBe(""));
+    fireEvent.change(folderField, { target: { value: "/sales" } });
+    fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
+    return posts;
+  };
+  const create = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    });
+  };
+
+  it("asks for the connection a template needs among the fitting ones of the folder", async () => {
+    const posts = await takeOffer([
+      { name: "vertrieb", provider: "files" },
+      { name: "archiv", provider: "files" },
+      { name: "post", provider: "mail" },
+    ]);
+    const select = (await screen.findByLabelText("Verbindung für: Dateiablage")) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(["", "vertrieb", "archiv"]);
+    await create();
+    expect(screen.getByRole("alert").textContent).toBe("Wählen Sie die Verbindung, die der Ablauf nutzt.");
+    expect(posts).toHaveLength(0);
+    fireEvent.change(select, { target: { value: "archiv" } });
+    await create();
+    expect(posts[0]?.body).toMatchObject({ template: "offer-from-word", folder: "sales", connections: { ablage: "archiv" } });
+  });
+
+  it("takes the only fitting connection and says when there is none", async () => {
+    const posts = await takeOffer([{ name: "vertrieb", provider: "files" }]);
+    expect(((await screen.findByLabelText("Verbindung für: Dateiablage")) as HTMLSelectElement).value).toBe("vertrieb");
+    await create();
+    expect(posts[0]?.body.connections).toEqual({ ablage: "vertrieb" });
+    cleanup();
+    const none = await takeOffer([{ name: "post", provider: "mail" }], ["flow-admin"]);
+    expect(await screen.findByText(/Dateiablage: Keine passende Verbindung/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Verbindungen einrichten" })).toBeTruthy();
+    await create();
+    expect(none).toHaveLength(0);
+  });
+
   it("tells a person without the right of an author that they cannot create workflows", async () => {
     const { fetcher } = api({ "GET /api/v1/start/templates": { status: 403, body: { code: "FLOW-ACCESS-DENIED" } } });
     render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
