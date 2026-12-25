@@ -195,6 +195,22 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     expect(onApply).toHaveBeenCalledWith("", expect.objectContaining({ assignees: { roles: ["flow-reviewer"] } }), "");
   });
 
+  it("names the outcomes in words and stores their short names (round 2, no. 6)", async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    const fields = fieldsOf(block("approval@1").schema, "de");
+    render(
+      <StepForm lang="de" step="Freigabe" title="" fields={fields} values={{ assignees: { roles: ["flow-reviewer"] }, outcomes: ["approve", "reject"] }} problems={[]} focus={null} onApply={onApply} onCancel={vi.fn()} />,
+    );
+    const form = screen.getByRole("form", { name: "Einstellungen für Freigabe" });
+    const field = within(form).getByRole("textbox", { name: "Mögliche Entscheidungen" }) as HTMLInputElement;
+    expect(field.value).toBe("Genehmigen, Ablehnen");
+    await user.clear(field);
+    await user.type(field, "Freigeben, Ablehnen, Rückfrage");
+    await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
+    expect(onApply).toHaveBeenCalledWith("", expect.objectContaining({ outcomes: ["approve", "reject", "rueckfrage"] }), "");
+  });
+
   it("shows a stored group and a stored role in their own kind", () => {
     const fields = fieldsOf(block("approval@1").schema, "de");
     const shownKind = (values: Record<string, unknown>): string => {

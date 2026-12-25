@@ -612,12 +612,12 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                     (
                         "Mögliche Entscheidungen",
                         "Possible decisions",
-                        "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt;"
-                        " kleine Buchstaben ohne Umlaute. „approve“ und „reject“ heißen in der"
-                        " Aufgabe „Genehmigen“ und „Ablehnen“.",
-                        "The answers the person chooses from, separated by commas; small"
-                        ' letters. "approve" and "reject" read "Approve" and'
-                        ' "Reject" in the task.',
+                        "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt,"
+                        " etwa „Genehmigen, Ablehnen, Rückfrage“. Eigene Wörter speichert Flow"
+                        " klein und ohne Umlaute (rueckfrage).",
+                        "The answers the person chooses from, separated by commas, such as"
+                        ' "Approve, Reject, Query". Flow stores words of its own in small'
+                        " letters (query).",
                     )
                 ),
             },

@@ -57,6 +57,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The possible decisions of an approval read "Genehmigen, Ablehnen" in the
+  editor instead of the stored `approve, reject`; a typed word becomes the
+  short name the definition takes ("Freigeben" → `approve`, "Rückfrage" →
+  `rueckfrage`), so a capital letter or an umlaut no longer blocks saving.
 - Review: a submitted version whose slot "Dienstkonto" no one can fill any
   more (every person with the right "zuordnen" for the account wrote it or
   already decided another slot) says so and whom to ask
