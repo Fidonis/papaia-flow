@@ -225,6 +225,11 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
       <Alert tone={r.state === "active" || r.state === "approved" ? "success" : r.state === "rejected" ? "warning" : "info"}>
         <Message>{statusLine(lang, r, version)}</Message>
       </Alert>
+      {r.state === "submitted" && r.unfillableAccount !== null && (
+        <Alert tone="warning">
+          <Message>{text(lang, "review.unfillable", { account: r.unfillableAccount })}</Message>
+        </Alert>
+      )}
       {rejection !== undefined && (
         <p>
           {text(lang, "review.reason")} {rejection.reason}

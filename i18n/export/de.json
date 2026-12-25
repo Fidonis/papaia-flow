@@ -2130,6 +2130,11 @@
     "kind": "text"
   },
   {
+    "key": "console.review.unfillable",
+    "text": "Den Platz „Dienstkonto“ kann niemand mehr füllen: Das Recht „zuordnen“ für {account} hat nur, wer diese Version geschrieben oder hier schon entschieden hat, und eine Person entscheidet nur einmal. Bitten Sie die Verwaltung, einer weiteren Person dieses Recht zu geben (Verwaltung › Dienstkonten); danach kann sie hier freigeben.",
+    "kind": "text"
+  },
+  {
     "key": "console.review.other",
     "text": "Nicht mehr in Prüfung",
     "kind": "text"

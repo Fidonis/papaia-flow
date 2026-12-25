@@ -5,19 +5,25 @@
 # starts (`run_as: caller`), everything after it under the service account. A paragraph without a proven source is marked in the
 # draft. The check proves that the quoted words exist, not that the paragraph
 # follows from them, so nothing leaves without a person who has read it.
+#
+# One Word template gives two files. The one with sources is for the reader who
+# releases it. The one for the customer holds the proven paragraphs alone. Both
+# are there before the release, and it holds for exactly these two.
 gallery:
   title: {de: Angebot aus der Wissensbasis mit Quellen, en: Offer from the knowledge base with sources}
   description:
     de: >-
       Ein Sprachmodell schreibt Leistungsumfang und Vorgehen aus Ihren eigenen
-      Dokumenten in eine Word-Vorlage, mit geprüften Quellen. Die
-      Vertriebsleitung liest den Entwurf und gibt ihn frei. Die Vorlage liegt in
-      der Dateiablage unter vorlagen/angebot-mit-quellen.docx.
+      Dokumenten in eine Word-Vorlage. Es entstehen zwei Dateien: eine mit
+      geprüften Quellen zum Lesen und eine für den Kunden ohne Quellen. Die
+      Vertriebsleitung liest sie und gibt sie frei. Die Vorlage liegt in der
+      Dateiablage unter vorlagen/angebot-mit-quellen.docx.
     en: >-
       A language model writes scope and approach from your own documents into a
-      Word template, with checked sources. The sales lead reads the draft and
-      releases it. The template is vorlagen/angebot-mit-quellen.docx of the
-      file storage; the texts are German.
+      Word template. It gives two files: one with checked sources to read, and
+      one without them for the customer. The sales lead reads and releases
+      them. The template is vorlagen/angebot-mit-quellen.docx of the file
+      storage; the texts are German.
   run_as: caller
   blocks:
     qdrant_collections/search_my_collections@1:
@@ -206,10 +212,11 @@ spec:
           input: {path: vorlagen/angebot-mit-quellen.docx}
         - id: fill
           type: docs/docx_fill@1
-          title: Vorlage ausfüllen
+          title: Fassung mit Quellen ausfüllen
           input:
             artifact: "${steps.template.output.artifact}"
             data:
+              pruefung: true
               nummer: "${trigger.data.nummer}"
               kunde: "${trigger.data.kunde}"
               datum: "${trigger.data.datum}"
@@ -217,14 +224,37 @@ spec:
               vorgehen: "${steps.check.output.texts.vorgehen}"
               quellen: "${steps.check.output.sources}"
             language: de
+        - id: fill_customer
+          type: docs/docx_fill@1
+          title: Fassung für den Kunden ausfüllen
+          input:
+            artifact: "${steps.template.output.artifact}"
+            data:
+              pruefung: false
+              nummer: "${trigger.data.nummer}"
+              kunde: "${trigger.data.kunde}"
+              datum: "${trigger.data.datum}"
+              leistung: "${steps.check.output.plain.leistung}"
+              vorgehen: "${steps.check.output.plain.vorgehen}"
+              quellen: []
+            language: de
         - id: draft
           type: files/write_file@1
-          title: Entwurf ablegen
+          title: Entwurf mit Quellen ablegen
           connection: ablage
           idempotency_key: "draft-${trigger.id}"
           input:
-            path: "entwuerfe/angebot-${trigger.data.nummer}.docx"
+            path: "entwuerfe/angebot-${trigger.data.nummer}-mit-quellen.docx"
             artifact: "${steps.fill.output.artifact}"
+            overwrite: true
+        - id: draft_customer
+          type: files/write_file@1
+          title: Entwurf für den Kunden ablegen
+          connection: ablage
+          idempotency_key: "draft-customer-${trigger.id}"
+          input:
+            path: "entwuerfe/angebot-${trigger.data.nummer}.docx"
+            artifact: "${steps.fill_customer.output.artifact}"
             overwrite: true
         - id: release
           type: approval@1
@@ -234,9 +264,12 @@ spec:
             Angebot: "${trigger.data.nummer}"
             Kunde: "${trigger.data.kunde}"
             Thema: "${trigger.data.thema}"
-            Datei: "${steps.draft.output.path}"
-            Prüfsumme: "${steps.fill.output.artifact.sha256}"
+            Zum Prüfen, mit Quellen: "${steps.draft.output.path}"
+            Für den Kunden: "${steps.draft_customer.output.path}"
             Absätze mit Beleg: "${string(steps.check.output.supported)} von ${string(steps.check.output.paragraphs)}"
+            Absätze ohne Beleg, beim Kunden weggelassen: "${string(size(steps.check.output.unsupported))}"
+            Prüfsumme mit Quellen: "${steps.fill.output.artifact.sha256}"
+            Prüfsumme für den Kunden: "${steps.fill_customer.output.artifact.sha256}"
             Geschrieben von: "einem Sprachmodell, aus den als Quellen genannten Textstellen"
           outcomes: [approve, reject]
         - id: route
@@ -250,24 +283,42 @@ spec:
                   title: Entwurf noch einmal lesen
                   connection: ablage
                   input: {path: "${steps.draft.output.path}"}
+                - id: presented_customer
+                  type: files/read_file@1
+                  title: Kundenfassung noch einmal lesen
+                  connection: ablage
+                  input: {path: "${steps.draft_customer.output.path}"}
                 - id: same
                   type: switch@1
-                  title: Noch dieselbe Datei?
+                  title: Noch dieselben Dateien?
                   cases:
-                    - when: "${steps.presented.output.artifact.sha256 == steps.fill.output.artifact.sha256}"
+                    - when: >-
+                        ${steps.presented.output.artifact.sha256 == steps.fill.output.artifact.sha256
+                        && steps.presented_customer.output.artifact.sha256 == steps.fill_customer.output.artifact.sha256}
                       steps:
                         - id: file
                           type: files/move_file@1
-                          title: Freigegebenes Angebot ablegen
+                          title: Fassung mit Quellen ablegen
                           connection: ablage
                           idempotency_key: "file-${trigger.id}"
                           input:
                             from: "${steps.draft.output.path}"
+                            to: "freigegeben/angebot-${trigger.data.nummer}-mit-quellen.docx"
+                        - id: file_customer
+                          type: files/move_file@1
+                          title: Freigegebenes Angebot ablegen
+                          connection: ablage
+                          idempotency_key: "file-customer-${trigger.id}"
+                          input:
+                            from: "${steps.draft_customer.output.path}"
                             to: "freigegeben/angebot-${trigger.data.nummer}.docx"
                         - id: released
                           type: notify@1
                           to: {groups: [sales]}
-                          text: "Angebot ${trigger.data.nummer} ist freigegeben: ${steps.file.output.path}"
+                          text: >-
+                            Angebot ${trigger.data.nummer} ist freigegeben. Für den Kunden:
+                            ${steps.file_customer.output.path}. Mit Quellen, nur intern:
+                            ${steps.file.output.path}
                   default:
                     - id: changed
                       type: notify@1
@@ -279,4 +330,6 @@ spec:
             - id: rejected
               type: notify@1
               to: {groups: [sales]}
-              text: "Angebot ${trigger.data.nummer} wurde nicht freigegeben. Der Entwurf: ${steps.draft.output.path}"
+              text: >-
+                Angebot ${trigger.data.nummer} wurde nicht freigegeben. Die Entwürfe:
+                ${steps.draft_customer.output.path} und ${steps.draft.output.path}

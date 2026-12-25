@@ -32,6 +32,10 @@ file mirrors the published releases.
   Wissensbasis mit Quellen", ready to use in German, with example Word
   templates in `docs/examples`. A template can ask for the connection it needs
   and can start as the person (ADR 0165, addendum 1).
+- "Angebot aus der Wissensbasis mit Quellen" also writes the file for the
+  customer: the proven paragraphs alone, without source numbers, marks and
+  list of sources. Both files are released together. `docs/cited_text@1` gives
+  this text as `plain` (ADR 0217, addendum 1).
 
 ### Changed
 
@@ -57,6 +61,11 @@ file mirrors the published releases.
   role carries the rights of `flow-user` (it was refused with
   `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
   Flow without the far wider `flow-author`). Also in "what may X".
+- Review: a submitted version whose slot "Dienstkonto" no one can fill any
+  more (every person with the right "zuordnen" for the account wrote it or
+  already decided another slot) says so and whom to ask
+  (`review.unfillable` of `GET /releases/{id}`), instead of waiting without
+  end.
 - Runs: a run an end step stopped with "failed" on purpose, also in a
   branch, names that step ("hat am Schritt … wie vorgesehen geendet") with
   its message, instead of "fehlgeschlagen, bevor ein Schritt lief" and

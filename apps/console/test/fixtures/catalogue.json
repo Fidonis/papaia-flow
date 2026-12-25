@@ -3834,6 +3834,17 @@
        "en": "Paragraphs"
       }
      },
+     "plain": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Abschnitt nur die belegten Absätze, ohne Nummern und Vermerke.",
+       "en": "Per section the paragraphs with proof alone, without numbers and marks."
+      },
+      "x-title": {
+       "de": "Texte ohne Nummern",
+       "en": "Texts without numbers"
+      }
+     },
      "sources": {
       "type": "array",
       "x-description": {
