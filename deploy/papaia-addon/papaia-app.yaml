@@ -296,7 +296,9 @@ env_prompts:
 
   PAPAIA_FLOW_SSL_CERT_FILE:
     label: "Extra CA file for outbound TLS"
-    hint: "/certs/local-ca.crt, the platform CA of the core: Flow reaches the bundled Keycloak at keycloak:8443, whose certificate it signs; empty only with an external, publicly trusted identity provider"
+    # Flow reaches the bundled Keycloak at keycloak:8443, whose certificate the
+    # platform CA of the core signs on every installation.
+    hint: "/certs/local-ca.crt, the platform CA of the core; empty only with an external, publicly trusted IdP"
     type: text
     default: "/certs/local-ca.crt"
 
