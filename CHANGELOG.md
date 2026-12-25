@@ -86,6 +86,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: the id of the start (`${trigger.id}`) and who started it are values
+  with names, offered by "Wert einfügen" and shown in the preview with an
+  example; a value without test data no longer reads "Noch kein Beispielwert
+  …" but shows the text with example values.
+
 - MCP: a tool refused for a missing delegation (`FLOW-DELEGATION-REQUIRED`)
   names the grant page as `grant_url`, so the chat can hand the person a link.
 - Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`
