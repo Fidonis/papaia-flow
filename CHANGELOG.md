@@ -12,6 +12,10 @@ file mirrors the published releases.
 
 ### Added
 
+- The way to the activation of a reviewed version: the editor says "Diese
+  Version ist geprüft, aber noch nicht aktiv" with a link to it, and the
+  library links "Aktivieren" beside the state (`approved_release` of
+  `GET /library`).
 - The escalation of an approval is set as stages in the editor: after a time
   (minutes, hours, days, work days) remind of the task, add a person, a group
   or a role, end as rejected or cancel. The value stays the JSON of the

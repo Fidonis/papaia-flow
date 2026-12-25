@@ -418,6 +418,14 @@ describe("submit from the editor", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
+  it("says in the editor that a reviewed version is not active yet and links the activation (round 2, no. 10)", async () => {
+    const review = new Review();
+    review.newest = { id: 7, state: "approved", createdAt: "2026-11-24T08:00:00Z", slots: ["reviewer"], rejectedBy: null, rejectedAt: null, rejectReason: null };
+    await editor(review);
+    expect((await screen.findByText(/geprüft, aber noch nicht aktiv/)).textContent).toContain("Diese Version ist geprüft, aber noch nicht aktiv.");
+    expect(screen.getByRole("link", { name: "Zum Aktivieren" }).getAttribute("href")).toBe("/tasks/releases/7");
+  });
+
   it("goes from the editor to a submitted draft by keyboard only", async () => {
     const user = userEvent.setup();
     const review = new Review();
@@ -456,6 +464,16 @@ describe("submit from a library row", () => {
     expect(review.sent).toEqual([{ definition: JSON.stringify(STORED), changeNote: "", deputy: null }]);
     expect(await screen.findByText(/^Eingereicht\. Wartet auf Prüfung durch /)).toBeTruthy();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("links the activation of a reviewed workflow from its row (round 2, no. 10)", async () => {
+    const approved: Listing = {
+      workflows: [{ workflow: "leave", title: "Urlaubsantrag", description: "", status: "approved", triggers: ["form@1"], last_run: null, owner: "P-anna", folder: "/hr", approved_release: 9 }],
+      folders: ["/hr"],
+    };
+    render(<Library lang="de" csrf="c-1" read={async () => approved} review={new Review()} />);
+    const link = await screen.findByRole("link", { name: "„Urlaubsantrag“ aktivieren" });
+    expect(link.getAttribute("href")).toBe("/tasks/releases/9");
   });
 
   it("shows the row action disabled with the reason and none without a new draft", async () => {
