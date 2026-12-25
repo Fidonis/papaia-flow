@@ -86,6 +86,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
+  its hint no longer says "only for a local-dev core": the bundled Keycloak
+  of the core is reached at `keycloak:8443` with a certificate of the
+  platform CA on every installation.
 - MCP: a tool refused for a missing delegation (`FLOW-DELEGATION-REQUIRED`)
   names the grant page as `grant_url`, so the chat can hand the person a link.
 - Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`
