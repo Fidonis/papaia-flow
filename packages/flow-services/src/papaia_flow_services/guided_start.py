@@ -456,9 +456,9 @@ def _details(trigger: Mapping[str, Any]) -> dict[str, str]:
     rows: dict[str, str] = {}
     for key, prop in trigger["input_schema"]["properties"].items():
         label = str(prop.get("title") or key)
-        while label in rows:
-            label = f"{label[: LABEL_MAX - 4]} ({key})"[:LABEL_MAX] if f"({key})" not in label else f"{label}_"
-        rows[label] = "${trigger.data." + key + "}"
+        if label in rows:  # two fields of one label: the key tells them apart
+            label = f"{label[: LABEL_MAX - len(key) - 3]} ({key})"
+        rows[label if label not in rows else key] = "${trigger.data." + key + "}"
     return rows
 
 

@@ -560,9 +560,24 @@ def test_the_guided_way_ends_in_a_valid_draft_with_trigger_step_and_approval() -
     # The deciding person sees what was asked for (probe installation, no. 7).
     details = spec["steps"][0]["details"]
     assert details["Von"] == "${trigger.data.from}"
-    assert set(details.values()) == {f"${{trigger.data.{k}}}" for k in trigger["input_schema"]["properties"]}
+    assert set(details.values()) == {
+        f"${{trigger.data.{k}}}" for k in trigger["input_schema"]["properties"]
+    }
     # "Eine Person aus einer Gruppe" names a group, never a role (FL-02, FLO-30).
     assert spec["steps"][1]["to"] == {"groups": ["hr"]}
+
+
+def test_two_fields_of_one_label_stay_apart_in_the_details() -> None:
+    fields = [
+        {"key": "a", "label": "Datum", "type": "date"},
+        {"key": "b", "label": "Datum", "type": "date"},
+    ]
+    answers = {**LEAVE, "fields": fields}
+    spec = load(guided_start.guided(answers, START | ACCOUNT)).data["spec"]
+    assert spec["steps"][0]["details"] == {
+        "Datum": "${trigger.data.a}",
+        "Datum (b)": "${trigger.data.b}",
+    }
 
 
 def test_the_guided_approver_from_a_group_is_a_group() -> None:
