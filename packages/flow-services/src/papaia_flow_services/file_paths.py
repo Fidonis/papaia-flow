@@ -13,7 +13,7 @@ Every ``*.yaml`` or ``*.yml`` file there is handled once per content:
   the installation approved and activated it (ADR 0048);
 * a provider manifest becomes a **proposed** registration (ADR 0050); a
   known provider keeps endpoint, trust level and signing keys, and its
-  approved registration stays in force until a second person decides
+  approved registration stays in force until the proposal is decided
   (ADR 0066);
 * anything else has **no effect** (operational parameters of OP-26 are not
   read yet; the stricter rule holds).

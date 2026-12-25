@@ -20,6 +20,7 @@ import pytest
 
 from papaia_flow_services import control, reconcile_now
 from papaia_flow_services.directory import Person, listing_failure
+from papaia_flow_services.directory_report import DirectoryReport
 from papaia_flow_services.exchange import ExchangeError
 
 
@@ -164,7 +165,7 @@ def test_the_loop_logs_status_and_admin_base_never_a_token(
 ) -> None:
     loops = SimpleNamespace(
         directory=_LockingDirectory(), directory_reader=_RefusedReader(),
-        _last_sync=0.0, sync_every_s=300.0,
+        directory_report=DirectoryReport(), _last_sync=0.0, sync_every_s=300.0,
     )  # fmt: skip
     with caplog.at_level(logging.WARNING):
         asyncio.run(control.ControlLoops._directory(loops, 1000.0))  # type: ignore[arg-type]

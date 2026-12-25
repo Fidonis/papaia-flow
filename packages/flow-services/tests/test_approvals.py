@@ -7,7 +7,9 @@ Needs ``FLOW_TEST_DSN`` (``make test-db``).
 from __future__ import annotations
 
 import datetime as dt
+import json
 import uuid
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -16,8 +18,9 @@ from api_support import ApiRig, api_rig, approvals_of, auth
 from engine_support import backdate_wait, dsn, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
-from papaia_flow_services import four_eyes
+from papaia_flow_services import four_eyes, governance
 from papaia_flow_services.api import PREFIX
+from papaia_flow_services.platform_catalog import PlatformCatalog
 from papaia_flow_services.security_profile import KRITIS, STANDARD
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -201,7 +204,7 @@ def test_decision_rules_of_se48_and_t26(dsn: str) -> None:  # noqa: F811
             first = await _post(r, decision, vote, "flow-user", scope=DECIDE, azp=CONSOLE, **anna)
             assert first.json() == {
                 "task": task["id"], "outcome": "approved", "votes": 1, "quorum": 2,
-                "decided": False,
+                "decided": False, "selbstfreigabe": False,
             }  # fmt: skip
             again = await _post(r, decision, vote, "flow-user", scope=DECIDE, azp=CONSOLE, **anna)
             assert again.json()["code"] == "FLOW-APPROVAL-ALREADY-DECIDED"
@@ -289,33 +292,57 @@ async def _delegate(r: ApiRig, delegator: str, delegate: str) -> None:
     assert made.status_code == 201, made.text
 
 
+async def _follow(r: ApiRig, setting: four_eyes.Setting, profile: str = STANDARD) -> None:
+    """The profile of the deciding installation (activation under kritis
+    asks for a change note, which is not the point here) and the setting
+    flow-control follows and records for flow-api."""
+    r.api.control.security_profile = profile  # type: ignore[attr-defined]
+    r.api.control.releases.four_eyes = setting  # type: ignore[attr-defined]
+    await four_eyes.record(r.env.pool, on=setting.on())
+
+
+async def _own_tasks(r: ApiRig, sub: str) -> list[Any]:
+    answer = await r.http.get(
+        PREFIX + "/me/tasks", headers=auth("flow-user", sub=sub, groups=CLERKS)
+    )
+    assert answer.status_code == 200, answer.text
+    return [t["ref"] for t in answer.json()["tasks"] if t["id"].startswith("flow:approval:")]
+
+
+async def _decided_entries(r: ApiRig) -> list[dict[str, Any]]:
+    """The outcome entries of ``approval.decided`` in the chain."""
+    entries, _ = await governance.load(r.env.pool)
+    bodies = [json.loads(e.body) for e in entries]
+    return [
+        b["detail"]
+        for b in bodies
+        if b["action"] == "approval.decided" and b["detail"].get("phase") == "done"
+    ]
+
+
 @pytest.mark.parametrize(
-    ("profile", "setting"), [(STANDARD, False), (STANDARD, True), (KRITIS, False)]
+    ("profile", "setting"), [(STANDARD, True), (KRITIS, False), (KRITIS, True)]
 )
-def test_self_approval_is_refused_with_four_eyes_on_and_off(
+def test_self_approval_is_refused_while_four_eyes_are_on(
     dsn: str,  # noqa: F811
     profile: str,
     setting: bool,
 ) -> None:
-    """FLO-30-A1/A2 with E-18: under ``kritis`` the four-eyes rule is always
-    on, under ``standard`` it follows ``approvals.four_eyes``. Neither opens
-    the approval of the own run: not as administrator, not through a
-    deputy (Ä-54: FLO-30 stays without self-approval)."""
+    """FLO-30-A1/A2 with E-18 (ADR 0205): under ``kritis`` four eyes are
+    always on, under ``standard`` they follow ``approvals.four_eyes``. While
+    on, nobody who caused the run decides its approval: not as
+    administrator, not through a deputy, and the task is not listed."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:
             run_id = await _waiting_offer(r)  # started by P-u-1, who is assigned
-            # The profile of the deciding installation (activation under
-            # kritis asks for a change note, which is not the point here)
-            # and the setting flow-control follows and records.
-            r.api.control.security_profile = profile  # type: ignore[attr-defined]
             followed = four_eyes.Setting(kritis=profile == KRITIS, catalog=lambda: setting)
-            r.api.control.releases.four_eyes = followed  # type: ignore[attr-defined]
-            await four_eyes.record(r.env.pool, on=followed.on())
+            await _follow(r, followed, profile)
             await approvals_of(r).sync(now=berlin(18, 15))
             task = await r.env.pool.fetchrow(TASK)
             decision = f"/approvals/{task['id']}/decision"
             vote = {"outcome": "approved", "parameter_hash": task["parameter_hash"]}
+            assert await _own_tasks(r, "u-1") == []
 
             # A1: the initiator, also a clerk and an administrator.
             for roles in (("flow-user",), ("flow-admin",)):
@@ -339,11 +366,107 @@ def test_self_approval_is_refused_with_four_eyes_on_and_off(
                 r, decision, vote, "flow-user", sub="c-1", groups=CLERKS, scope=DECIDE, azp=CONSOLE
             )
             assert clerk.json()["decided"] is True, clerk.text
+            assert clerk.json()["selbstfreigabe"] is False
             persons = await r.env.pool.fetch(
                 "SELECT person, deputy FROM flow_gov.approval_evidence WHERE slot LIKE 'task:%'"
             )
             assert [(p["person"], p["deputy"]) for p in persons] == [("P-c-1", None)]
             assert (await r.env.layer.run(run_id)).state == "succeeded"
+            assert [d.get("selbstfreigabe") for d in await _decided_entries(r)] == [None]
+
+    run(body())
+
+
+def test_four_eyes_off_lets_the_starter_approve_the_own_run(dsn: str) -> None:  # noqa: F811
+    """ADR 0205: while ``approvals.four_eyes`` is off the person who started
+    the run sees its task and decides it, in their own name or through a
+    deputy; the answer, the chain entry and so the platform row carry
+    ``selbstfreigabe: true``. One vote per person stays (FLO-30-A3)."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            run_id = await _waiting_offer(r, quorum=2)  # started by P-u-1
+            await _follow(r, four_eyes.Setting(catalog=lambda: False))
+            await approvals_of(r).sync(now=berlin(18, 15))
+            task = await r.env.pool.fetchrow(TASK)
+            decision = f"/approvals/{task['id']}/decision"
+            vote = {"outcome": "approved", "parameter_hash": task["parameter_hash"]}
+            assert await _own_tasks(r, "u-1") == [{"run_id": run_id, "task": task["id"]}]
+
+            # The deputy of the starter fills the starter's slot: a self-approval.
+            await _delegate(r, "u-1", "P-xaver")
+            deputy = await _post(
+                r, decision, {**vote, "on_behalf_of": "P-u-1"},
+                "flow-user", sub="xaver", groups=("/flow/all",), scope=DECIDE, azp=CONSOLE,
+            )  # fmt: skip
+            assert deputy.status_code == 200, deputy.text
+            assert (deputy.json()["votes"], deputy.json()["selbstfreigabe"]) == (1, True)
+            # The starter's slot is filled; the starter votes no more.
+            again = await _post(
+                r, decision, vote, "flow-admin", sub="u-1", groups=CLERKS, scope=DECIDE, azp=CONSOLE
+            )
+            assert again.json()["code"] == "FLOW-APPROVAL-ALREADY-DECIDED", again.text
+            # Another clerk completes the quorum; no self-approval.
+            clerk = await _post(
+                r, decision, vote, "flow-user", sub="c-1", groups=CLERKS, scope=DECIDE, azp=CONSOLE
+            )
+            assert (clerk.json()["decided"], clerk.json()["selbstfreigabe"]) == (True, False)
+            assert (await r.env.layer.run(run_id)).state == "succeeded"
+            flags = [d.get("selbstfreigabe") for d in await _decided_entries(r)]
+            assert flags == [True, None]
+
+            # A second run: the starter decides alone.
+            second = await r.start("offer")
+            assert await r.env.layer.claim("w1", 5) == []
+            await approvals_of(r).sync(now=berlin(18, 15))
+            own_task = await r.env.pool.fetchrow(TASK + " WHERE run_id = $1", second)
+            vote = {"outcome": "approved", "parameter_hash": own_task["parameter_hash"]}
+            path = f"/approvals/{own_task['id']}/decision"
+            for sub in ("u-1", "c-1"):
+                answer = await _post(
+                    r, path, vote, "flow-user", sub=sub, groups=CLERKS, scope=DECIDE, azp=CONSOLE
+                )
+                assert answer.status_code == 200, answer.text
+            assert answer.json()["decided"] is True
+            assert [d.get("selbstfreigabe") for d in await _decided_entries(r)][-2:] == [True, None]
+
+    run(body())
+
+
+@pytest.mark.parametrize("reader", ["missing catalog", "failing catalog"])
+def test_an_unreadable_setting_counts_as_on(
+    dsn: str,  # noqa: F811
+    reader: str,
+    tmp_path: Path,
+) -> None:
+    """Fail closed (ADR 0205): a platform catalog that was never valid, or a
+    setting whose reading fails, refuses the starter like four eyes on;
+    flow-api, with nothing recorded, does not list the own task."""
+
+    def failing() -> bool:
+        raise OSError("catalog unreadable")
+
+    catalog = (
+        PlatformCatalog(tmp_path / "missing.json").four_eyes
+        if reader == "missing catalog"
+        else failing
+    )
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await _waiting_offer(r)  # started by P-u-1
+            r.api.control.releases.four_eyes = four_eyes.Setting(catalog=catalog)  # type: ignore[attr-defined]
+            assert await r.env.pool.fetchval("SELECT count(*) FROM flow_api.four_eyes") == 0
+            await approvals_of(r).sync(now=berlin(18, 15))
+            task = await r.env.pool.fetchrow(TASK)
+            assert await _own_tasks(r, "u-1") == []
+            own = await _post(
+                r, f"/approvals/{task['id']}/decision",
+                {"outcome": "approved", "parameter_hash": task["parameter_hash"]},
+                "flow-admin", sub="u-1", groups=CLERKS, scope=DECIDE, azp=CONSOLE,
+            )  # fmt: skip
+            assert (own.status_code, own.json()["code"]) == (403, "FLOW-APPROVAL-SELF")
+            assert await r.env.pool.fetchval("SELECT count(*) FROM flow_api.approval_votes") == 0
 
     run(body())
 

@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import yaml
 
-from papaia_flow_services import subnet_base
+from papaia_flow_services import doctor, subnet_base
 
 ROOT = Path(__file__).resolve().parents[2]
 ADDON = ROOT / "deploy" / "papaia-addon"
@@ -197,16 +197,27 @@ def test_the_listener_for_events_of_addons_has_one_way_in(stack: str) -> None:
     compose = STACKS[stack]["compose"]
     services = _services(stack)
     assert services["flow-ingress"]["environment"]["FLOW_LINK_PORT"] == "8446"
-    assert compose["networks"]["flow-link-in"]["internal"] is True
-    assert _members(stack, "flow-link-in") == {"flow-ingress", "flow-link-in"}
+    net = compose["networks"]["flow-link-ingress"]
+    assert net["internal"] is True
+    # No name of its own: the core attaches services to the named networks of the relay.
+    assert "name" not in net
+    assert _members(stack, "flow-link-ingress") == {"flow-ingress", "flow-link-in"}
     relay = services["flow-link-in"]
-    assert relay["profiles"] == ["flow-links"]
-    assert relay["command"] == ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:flow-ingress:8446"]
+    # In the add-on the core names the relay as the receiver of add-on events,
+    # so it runs whenever Flow runs (ADR 0204); the development stack opts in.
+    assert relay.get("profiles") == (None if stack == "addon" else ["flow-links"])
+    # The relay is given the address flow-ingress has on this network.
+    address = services["flow-ingress"]["networks"]["flow-link-ingress"]["ipv4_address"]
+    subnet = ipaddress.ip_network(net["ipam"]["config"][0]["subnet"])
+    assert ipaddress.ip_address(address) in subnet
+    assert relay["command"] == ["TCP-LISTEN:8446,fork,reuseaddr", f"TCP:{address}:8446"]
     assert relay["user"] == "10001:10001"
     assert "ports" not in relay
     assert "volumes" not in relay
     assert "environment" not in relay
-    assert len(_nets(stack, "flow-link-in")) == 2  # noqa: PLR2004
+    # In the add-on also the network senders dock onto (ADR 0204).
+    expected = 3 if stack == "addon" else 2
+    assert len(_nets(stack, "flow-link-in")) == expected
 
 
 def test_the_relay_of_the_addon_is_hardened_like_the_relay_to_the_identity_provider() -> None:
@@ -214,7 +225,7 @@ def test_the_relay_of_the_addon_is_hardened_like_the_relay_to_the_identity_provi
     relay, sibling = services["flow-link-in"], services["flow-idp-link"]
     for key in ("read_only", "cap_drop", "security_opt", "user", "image", "deploy", "restart"):
         assert relay[key] == sibling[key], key
-    assert _nets("addon", "flow-link-in") == {"app", "flow-link-in"}
+    assert _nets("addon", "flow-link-in") == {"app", "flow-link-ingress", "flow-modules"}
 
 
 @pytest.mark.parametrize("stack", STACK_NAMES)
@@ -255,6 +266,24 @@ def test_the_link_bridge_runs_like_a_shipped_provider(stack: str) -> None:
         assert bridge.get(key) == sibling.get(key), key
     assert bridge["labels"]["de.fidonis.flow.trust"] == "platform"
     assert env.get("FLOW_SECURITY_PROFILE") == sibling["environment"].get("FLOW_SECURITY_PROFILE")
+
+
+def test_the_core_finds_the_network_of_the_link_bridge_by_its_name() -> None:
+    """ADR 0198, amendments: the core attaches its TLS bridges of the search
+    server and of the ingester to this name, and the bridge calls them past
+    flow-egress, nothing else; flow-doctor accepts the same two. The subnet is
+    not the one of the unnamed network before (<base>.60): Docker would refuse
+    the new network while `addon upgrade` still has the old."""
+    compose = STACKS["addon"]["compose"]
+    net = compose["networks"]["flow-p-link"]
+    assert net["name"] == "${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link"
+    assert net["ipam"]["config"][0]["subnet"] == "10.231.61.0/24"
+    env = _services("addon")["provider-link"]["environment"]
+    assert env["NO_PROXY"] == "qdrant-mcp-tls,qdrant-ingest-tls"
+    assert set(env["NO_PROXY"].split(",")) == doctor.LINK_CORE_PEERS
+    assert "no_proxy" not in env
+    # Only the add-on: the development stack has no core.
+    assert "NO_PROXY" not in _services("dev")["provider-link"]["environment"]
 
 
 @pytest.mark.parametrize("stack", STACK_NAMES)

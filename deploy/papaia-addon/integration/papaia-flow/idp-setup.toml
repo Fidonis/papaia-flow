@@ -6,9 +6,10 @@
 # belongs to flow-engine. Add one [[identities]] block per service identity
 # listed in PAPAIA_FLOW_SERVICE_IDENTITIES.
 realm = "papaia"
+# flow-engine and the console (ADR 0129, ADR 0147) sign in with
+# private_key_jwt; the core's realm sync registers both keys from client_keys
+# of the manifest.
 engine_client_jwks = "idp-client-jwks.json"
-# The console (ADR 0147): flow-console with private_key_jwt; the core's realm
-# sync registers it from client_keys of the manifest.
 console_client_jwks = "flow-console-jwks.json"
 resources = []
 # Flow clients that may ask for flow:approval.decide (SE-48 b): the console,

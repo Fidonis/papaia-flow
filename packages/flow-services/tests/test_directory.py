@@ -285,6 +285,7 @@ def test_reconciliation_locks_what_the_idp_disabled_or_removed(dsn: str) -> None
             directory = Directory(r.env.pool, "idp")
             ann = Person("P-ann", "kc-1", "ann", True, ("/flow/a",))
             bob = Person("P-bob", "kc-2", "bob", True, ("/flow/b",))
+            assert not await directory.filled()
             counts = await directory.reconcile([ann, bob])
             assert counts == {"persons": 2, "locked": 0, "check_persons": 0}
             # Mover in the IdP: groups follow the listing.
@@ -296,6 +297,8 @@ def test_reconciliation_locks_what_the_idp_disabled_or_removed(dsn: str) -> None
             # Gone in the IdP: locked as well.
             assert await directory.reconcile([]) == {"persons": 0, "locked": 1, "check_persons": 0}
             assert await directory.apply_locks() == 2  # noqa: PLR2004
+            # They stay recorded, so a lost account of the directory is told.
+            assert await directory.filled()
             # Groups come from the IdP here: SCIM group writes are refused.
             with pytest.raises(Exception, match="IdP"):
                 await directory.put_group(None, "/flow/x", [], actor="t")

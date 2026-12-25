@@ -144,10 +144,10 @@ BASE = r"\$\{PAPAIA_FLOW_SUBNET_BASE:-10\.231\}"
         (
             _replace(
                 "docker-compose.yml",
-                rf"HTTPS_PROXY: http://{BASE}\.60\.10:3128",
-                "HTTPS_PROXY: http://192.168.60.10:3128",
+                rf"HTTPS_PROXY: http://{BASE}\.61\.10:3128",
+                "HTTPS_PROXY: http://192.168.61.10:3128",
             ),
-            "192.168.60.10",
+            "192.168.61.10",
         ),
         (
             _replace(

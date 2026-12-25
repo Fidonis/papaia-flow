@@ -3,14 +3,22 @@
 In the stack the core creates the proxy host of Flow from ``integration.nginx``
 of the manifest and forwards every path of that host to one port of one
 service. flow-api therefore opens a second listener, ``FLOW_API_EDGE_PORT``,
-in front of the same application. Only the API, the MCP surfaces and
-security.txt pass; the probes, the metrics and every other path end there
-with ``404``, as the proxy fragment of earlier bundles ended them.
+in front of the same application. Only the API, the MCP surfaces,
+security.txt and ``/healthz`` pass; ``/readyz``, the metrics and every other
+path end there with ``404``, as the proxy fragment of earlier bundles ended
+them.
+
+The same listener is the address of flow-api in the platform catalog
+(``flow.use``, ``flow.me``, ADR 0203): the personal area calls the routes of
+its contract under ``/api/``, and the core's ``doctor`` asks ``/healthz`` of
+every catalog address. ``/healthz`` answers the platform kit's form
+``healthz.v1`` (``{"status": "ok"}``), checks nothing and names nothing, so
+it passes also on the public host.
 
 With the console turned on (``FLOW_CONSOLE_CLIENT_KEY``, ADR 0147) the
 listener also passes the console: its pages under ``/`` (the kit's files
 under ``/_kit/`` among them), the sign-in under ``/auth/`` and the bundle under
-``/assets/``. The probes, the metrics and every ``/.well-known/`` address but
+``/assets/``. ``/readyz``, the metrics and every ``/.well-known/`` address but
 security.txt still end here. ``GET /auth/login`` needs no session and keeps a
 pending sign-in, so ``/auth/`` is limited per client address
 (:class:`AuthLimiter`): the core's proxy cannot be told a limit. The address
@@ -51,9 +59,10 @@ PORT_ENV = "FLOW_API_EDGE_PORT"
 CERT_ENV = "FLOW_API_EDGE_CERT"
 KEY_ENV = "FLOW_API_EDGE_KEY"
 PREFIXES = ("/api/", "/mcp/")
-EXACT = frozenset({"/.well-known/security.txt"})
-# Never passed, also with the console: the probes and the metrics.
-NOT_PUBLIC = frozenset({"/healthz", "/readyz", "/metrics"})
+# /healthz: liveness in the kit form healthz.v1, for the core's doctor (ADR 0203).
+EXACT = frozenset({"/.well-known/security.txt", "/healthz"})
+# Never passed, also with the console: readiness with its checks and the metrics.
+NOT_PUBLIC = frozenset({"/readyz", "/metrics"})
 WELL_KNOWN = "/.well-known/"
 AUTH_PREFIX = "/auth/"
 # The grant page at the holder of the delegation key (ADR 0139, ADR 0172).

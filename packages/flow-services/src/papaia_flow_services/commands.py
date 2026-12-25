@@ -109,7 +109,7 @@ from papaia_flow_services.bundles import (
     Publishers,
 )
 from papaia_flow_services.connections import ConnectionChangeError, ConnectionSpec, ConnectionStore
-from papaia_flow_services.four_eyes import Setting
+from papaia_flow_services.four_eyes import SELF_APPROVAL_FLAG, Setting
 from papaia_flow_services.llm_control import EvaluationError, LlmControl
 from papaia_flow_services.notifications import Notifications, NotifyError
 from papaia_flow_services.problems import STATUS, ApiError
@@ -380,6 +380,8 @@ class LocalControl:
             self.environment.name,
             Calendar.default(self.timezone, self.holidays),
             notifications=self.notifications,
+            # Run approvals follow the setting too (ADR 0205).
+            four_eyes=self.four_eyes_on,
         )
         self.base_environment = self.environment
         self.quotas = run_limits.Quotas(self.pool)
@@ -387,6 +389,12 @@ class LocalControl:
             # Runs are pinned to the settings in force (ADR 0117).
             workflow_settings.pin_runs(self.interpreter, self.pool)
         self.links = links.Links(self.pool, self.providers, self.secrets)
+
+    def four_eyes_on(self) -> bool:
+        """The four-eyes setting flow-control follows for every approval
+        (E-18, ADR 0205): the one of the releases, which flow-control wires
+        to the platform catalog; always on under kritis."""
+        return self.releases.four_eyes.on()
 
     def handlers(self) -> dict[str, Callable[[dict[str, Any]], Awaitable[Any]]]:
         return {
@@ -430,13 +438,17 @@ class LocalControl:
             "notification_preferences": self.notification_preferences,
             "notification_redeliver": self.notification_redeliver,
             **workflow_settings.commands(
-                self.pool, self.deployments, lambda: self.environment.connections
+                self.pool,
+                self.deployments,
+                lambda: self.environment.connections,
+                self.four_eyes_on,
             ),
             **run_limits.commands(self.quotas),
             **channels.commands(
                 self.pool,
                 lambda: self.environment.connections,
                 strict=self.security_profile == KRITIS,
+                four_eyes=self.four_eyes_on,
             ),
             "resume": self.resume,
             "bulk_runs": self.bulk_runs,
@@ -562,11 +574,16 @@ class LocalControl:
                 error_code=INTERNAL_ERROR,
             )
             raise
+        # A decision by the person who asked for it, made while four eyes are
+        # off, is flagged in the entry and so in the platform row (ADR 0205).
+        flagged = isinstance(answer, Mapping) and answer.get(SELF_APPROVAL_FLAG) is True
         await governance.append(
             self.pool,
             action,
             **entry,
-            detail={"phase": "done", "command": command} | way,
+            detail={"phase": "done", "command": command}
+            | way
+            | ({SELF_APPROVAL_FLAG: True} if flagged else {}),
             forward=name not in ROW_BY_HANDLER,
         )
         return answer
@@ -1397,11 +1414,12 @@ class LocalControl:
 
     async def decide_provider(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
-            state = await self.providers.decide(
+            state, own = await self.providers.decision(
                 str(args["name"]),
                 approve=args["decision"] == "approve",
                 actor=str(args.get("actor", "")),
                 reason=str(args.get("reason", "")),
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError as exc:
             raise _error("FLOW-API-NOT-FOUND", str(args["name"])) from exc
@@ -1414,7 +1432,7 @@ class LocalControl:
         # Runs halted before a capability of this provider are checked again
         # at their next claim (T-40, ADR 0066).
         await self.layer.release_unapproved()
-        return {"name": args["name"], "state": state}
+        return {"name": args["name"], "state": state, SELF_APPROVAL_FLAG: own}
 
     async def maintain_provider(self, args: dict[str, Any]) -> dict[str, Any]:
         """SE-96 a, T-70: a new image of an accepted provider (ADR 0100)."""
@@ -1554,6 +1572,7 @@ class LocalControl:
                 approve=args["decision"] == "approve",
                 person=person,
                 reason=str(args["reason"]),
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError_ as exc:
             raise _error(exc.code, exc.detail) from exc
@@ -1576,6 +1595,7 @@ class LocalControl:
                 approve=args["decision"] == "approve",
                 reason=str(args["reason"]),
                 may_decide=may,
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError as exc:
             raise _error("FLOW-API-NOT-FOUND", str(exc)) from exc
@@ -1738,6 +1758,7 @@ class LocalControl:
                 approve=args["decision"] == "approve",
                 actor=str(args.get("actor", "")),
                 reason=str(args.get("reason", "")),
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError as exc:
             raise _error("FLOW-API-NOT-FOUND") from exc

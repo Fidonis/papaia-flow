@@ -40,8 +40,9 @@ def _addon_secrets() -> set[str]:
         for name, prompt in (manifest.get("env_prompts") or {}).items()
         if isinstance(prompt, dict) and prompt.get("secret") is True
     }
-    # Written by the core (model key) or asked as text (registry client).
-    return names | {"PAPAIA_MODEL_KEY", "PAPAIA_FLOW_CONNECT_CLIENT_SECRET"}
+    # Written by the core (model key, signing secrets of add-on events, ADR
+    # 0185) or asked as text (registry client).
+    return names | {"PAPAIA_MODEL_KEY", "FLOW_EVENT_SECRETS", "PAPAIA_FLOW_CONNECT_CLIENT_SECRET"}
 
 
 def _services() -> dict[str, dict[str, Any]]:

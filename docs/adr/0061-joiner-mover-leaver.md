@@ -94,3 +94,24 @@ when the token expired, and a group change (mover) as well.
   directory protects from the first reconciliation on.
 * In a SCIM installation every person must also exist in the IdP, or the
   reconciliation locks them.
+
+## Addendum (2026-12-16): an installation without the directory client
+
+The platform creates no client `flow-directory`: its service accounts never
+hold a right on the administration API. The directory stays empty there until
+the operator sets the client up, and flow-control logged a failed
+reconciliation every five minutes.
+
+* **No account** is told once. It holds only when the provider answers 401
+  `invalid_client` and no person was ever recorded. Keycloak 26.7.0 answers
+  so for a client that is missing or turned off; a key it does not accept is
+  a 400, a client without a service account `unauthorized_client`.
+* **Everything else** stays a warning in every round: provider not reachable,
+  time-out, missing right, wrong key. So does a lost client once persons are
+  recorded, because a lock no longer arrives within P-11.
+* The reconciliation is tried on in both cases, so a client set up later works
+  without a restart.
+* flow-control writes the state, without a person or an address, for
+  `flow-doctor --bundle`, which holds no credential.
+* It is not switched off by a setting: an installation with a client set up
+  by hand would lose its locks without a word.

@@ -47,6 +47,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: Builder for both platforms
         run: |
           docker run --rm --privileged "${BINFMT_IMAGE}" --install arm64
@@ -160,6 +162,8 @@ jobs:
       # section (scripts/check_release.py --final).
       - name: The changelogs are released
         run: make check-release-final
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: Builder for both platforms
         run: |
           docker run --rm --privileged "${BINFMT_IMAGE}" --install arm64

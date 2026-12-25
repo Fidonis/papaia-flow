@@ -66,6 +66,16 @@ the database.
   und Dateien, und macht die Vollmachten aus der Sicherung ungültig
   (`post-restore`). Schlägt ein Schritt fehl, bleibt Flow aus; der nächste
   Start wiederholt ihn.
+- **Ohne Löschjournal am Sicherungsziel** (Profil `lifecycle` des Kerns aus,
+  Vorgabe) spielt Flow die lokale Kopie ein (Volume `papaia-erasure`). Ein
+  einfaches `restore` lässt das Volume stehen: gelöschte Läufe und
+  Benachrichtigungen bleiben gelöscht. `rollback` und
+  `restore --restart-clean` löschen es. Fehlt die Kopie oder reicht sie nicht
+  bis zum Sicherungspunkt, startet Flow trotzdem und `papaia-ctl` warnt:
+  Löschungen in Flow seit der Sicherung sind dann zu wiederholen.
+  Bei einer beschädigten Kopie bleibt Flow aus, bis sie ersetzt oder mit
+  `papaia-ctl addon run papaia-flow journal-set-aside` beiseitegelegt ist
+  (README des Add-ons, „Restore“).
 - **Nach der Wiederherstellung:** Läufe, die im Namen einer Person laufen,
   stehen auf „angehalten“ mit `identity_revoked`. Erteilt die Person die
   Vollmacht neu, laufen sie weiter und lassen sich entscheiden. Läufe von

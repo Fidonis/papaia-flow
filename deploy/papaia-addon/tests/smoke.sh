@@ -2,16 +2,20 @@
 # Smoke test of the add-on bundle (ADR 0074): starts it hardened as shipped,
 # next to a throw-away Keycloak with TLS under the name keycloak (as in the
 # core), brings the realm into Flow's state as the realm sync of the core
-# would (flow-idp setup twice, idempotent; the token goes over stdin and never
-# lies in a file), writes a platform catalog with Flow's entries, runs the
-# action doctor (no credential), checks that flow-control reads the directory
-# through the link container and that egress is enforced. It then runs the
-# action smoke (FLOW-088) as three throw-away check accounts of the realm:
+# would (flow-idp setup twice, idempotent; the keys of flow-console and
+# flow-engine from the files flow-pki-init hands to the core, as the realm
+# sync reads them; the token goes over stdin and never lies in a file),
+# writes a platform catalog with Flow's entries, checks that flow-control and
+# the action doctor name a realm without the directory client, that
+# flow-control reads the directory through the link container once the client
+# is there, that the doctor (no credential) is green and that egress is
+# enforced. It then runs the action smoke (FLOW-088) as three throw-away check accounts of the realm:
 # the full list passes, the counts stay equal, no password shows in the
 # output, and with the database stopped the action fails and names the
 # checkpoint (FLO-20-A1 to A3). A second project
 # with another subnet base starts flow-egress alone and checks that it listens
-# in that base (OPS-22). Everything lives in a temporary directory and the
+# in that base (OPS-22). At the end it runs the steps of a restore without an
+# erasure journal at a backup target (ADR 0160). Everything lives in a temporary directory and the
 # projects papaia-flow-smoke and papaia-flow-smoke-b, removed at the end.
 # Compose runs a copy of the bundle in that directory: Docker creates a
 # missing bind source (./pki/... without PAPAIA_PKI_DIR) as root, and
@@ -53,6 +57,16 @@ compose() {
 compose_b() {
     docker compose -p "$PROJECT_B" --env-file "$WORK/smoke-b.env" \
         -f "$BUNDLE/docker-compose.yml" -f "$WORK/override-b.yml" "$@"
+}
+# The bundle while the core keeps no erasure journal at a backup target.
+compose_no_journal() {
+    docker compose -p "$PROJECT" --env-file "$WORK/smoke.env" \
+        -f "$BUNDLE/docker-compose.yml" -f "$WORK/override.yml" "$@"
+}
+# One statement as the owner of the database.
+query() {
+    # shellcheck disable=SC2016 # expanded in the container
+    compose exec -T flow-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -qAtc "$1"' - "$1"
 }
 cleanup() {
     compose --profile actions down -v >/dev/null 2>&1 || true
@@ -96,16 +110,22 @@ openssl x509 -req -in "$WORK/kc.csr" -CA "$WORK/cfg/certs/local-ca.crt" -CAkey "
 chmod 0644 "$WORK/kc/tls.key"
 chmod 0755 "$WORK" "$WORK/cfg" "$WORK/cfg/addons" "$WORK/cfg/addons/papaia-flow"
 
-# The networks without a fixed subnet in the bundle get one in the base too,
-# so neither project takes a range from Docker's default pool.
+# Every network without a fixed subnet in the bundle gets one in the base too,
+# so neither project takes a range from Docker's default pool. The bundle names
+# them: a new network is covered without a change here.
 other_networks() {
-    # Start at .70, above every fixed subnet of the stack (.21 to .61).
-    local base="$1" i=70 net
-    for net in app flow-data flow-workers flow-commands flow-idp flow-redeem flow-outside \
-        flow-prefs; do
-        printf '  %s:\n    ipam: {config: [{subnet: %s.%s.0/24}]}\n' "$net" "$base" "$i"
-        i=$((i + 1))
-    done
+    (cd "$REPO" && uv run python - "$ADDON/docker-compose.yml" "$1") <<'PY'
+import sys
+from pathlib import Path
+
+import yaml
+
+networks = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))["networks"]
+free = [n for n, spec in networks.items() if not (spec or {}).get("ipam")]
+assert free and len(free) <= 30, free  # .70 to .99, above every fixed subnet of the stack
+for i, name in enumerate(free, 70):
+    print(f"  {name}:\n    ipam: {{config: [{{subnet: {sys.argv[2]}.{i}.0/24}}]}}")
+PY
 }
 
 {
@@ -209,12 +229,16 @@ echo "== erasure journal"
     fail "journal service not healthy"
 [[ "$(docker inspect -f '{{.Config.User}}' "$PROJECT-flow-lifecycle-1")" == "$(id -u):10001" ]] ||
     fail "journal service does not run as the account of the configuration"
-seq="$(compose exec -T flow-control python3 -c '
+journal_line() {
+    compose exec -T flow-control python3 -c '
+import sys
 from papaia_kit.erasure import Kind
 from papaia_flow_services import erasure_journal
 recorder = erasure_journal.from_env({"FLOW_ERASURE_SOCKET": "/run/flow-journal/journal.sock"})
-print(recorder.journal.record(Kind.ERASE, object_ref="run:999999", sub="smoke", reason="art17").seq)
-' 2>&1)" || fail "flow-control cannot hand a line to the journal service: $seq"
+print(recorder.journal.record(Kind.ERASE, object_ref=sys.argv[1], sub="smoke", reason="art17").seq)
+' "$1"
+}
+seq="$(journal_line run:999999 2>&1)" || fail "flow-control cannot hand a line to the journal service: $seq"
 python3 - "$JOURNAL" "$seq" <<'PY' || fail "no line of papaia-flow in the journal the core binds"
 import json, stat, sys
 from pathlib import Path
@@ -259,12 +283,77 @@ r = httpx.post("https://keycloak:8443/admin/realms", json={"realm": "papaia", "e
                headers={"Authorization": "Bearer " + os.environ["TOKEN"]}, verify="/certs/local-ca.crt")
 assert r.status_code == 201, r.status_code
 ' || fail "create realm"
+# The realm as the platform leaves it: no client flow-directory. flow-control
+# says once that it has no directory, and the doctor shows it as a note.
+echo "== without the directory client"
+flow_log() { compose logs --no-log-prefix --since "$1" flow-control 2>/dev/null; }
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+compose restart flow-control >/dev/null 2>&1
+for _ in $(seq 1 20); do
+    grep -q 'no directory of persons' <<<"$(flow_log "$since")" && break
+    sleep 3
+done
+[[ "$(grep -c 'no directory of persons' <<<"$(flow_log "$since")")" == 1 ]] ||
+    fail "flow-control does not say once that it has no directory"
+if grep -q 'directory reconciliation failed' <<<"$(flow_log "$since")"; then
+    fail "a missing directory client is logged as a failure"
+fi
+note="$(compose --profile actions run --rm -T flow-doctor 2>/dev/null | grep ' directory: ' || true)"
+[[ "$note" == "NOTE  directory: no client flow-directory"* ]] || fail "doctor without the client: $note"
+echo "OK    flow-control and the doctor name the missing directory client"
+# What the README gives for a person who leaves meanwhile: the host command
+# needs no directory, and the next round creates the tasks.
+leaver="11111111-2222-4333-8444-555555555555"
+query "INSERT INTO flow_access.bindings (kind, subject, folder, role, environment, created_by)
+       VALUES ('person', '$leaver', '/', 'owner', 'prod', 'smoke')" >/dev/null
+answer="$(compose exec -T flow-control flow-outage --actor "smoke" --reason "left" lock "$leaver")" ||
+    fail "flow-outage lock: $answer"
+grep -q '"kind": "lock"' <<<"$answer" || fail "flow-outage lock: $answer"
+tasks=""
+for _ in $(seq 1 20); do
+    tasks="$(query "SELECT kind || ' ' || object_id FROM flow_directory.tasks WHERE person_id = '$leaver'")"
+    [[ -n "$tasks" ]] && break
+    sleep 2
+done
+[[ "$tasks" == "hand_over_ownership /" ]] || fail "flow-outage lock left no task: $tasks"
+query "DELETE FROM flow_access.bindings WHERE subject = '$leaver'" >/dev/null
+echo "OK    flow-outage lock works without a directory: $answer"
+
+# The public keys Flow hands to the core: one file per client_keys entry of
+# the manifest, readable by everyone, writable by its owner only. The setup
+# below registers exactly these, so a client whose key is not handed over
+# fails here and not first in an installation.
+KEYS="$WORK/cfg/addons/papaia-flow/keys"
+handed="$(cd "$REPO" && uv run --quiet python - "$ADDON/papaia-app.yaml" "$KEYS" <<'PY'
+import json, stat, sys
+from pathlib import Path
+import yaml
+manifest, keys = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8")), Path(sys.argv[2])
+for entry in manifest["client_keys"]:
+    path = keys.parent / entry["jwks_file"]
+    if path.is_symlink() or not path.is_file():
+        sys.exit(f"no key file {entry['jwks_file']} of {entry['client']}")
+    if stat.S_IMODE(path.stat().st_mode) != 0o644:
+        sys.exit(f"mode of {entry['jwks_file']}")
+    for key in json.loads(path.read_text(encoding="utf-8"))["keys"]:
+        if set(key) != {"kty", "crv", "x", "y", "kid", "use", "alg"}:
+            sys.exit(f"members of {entry['jwks_file']}")
+    print(entry["client"], end=" ")
+PY
+)" || fail "the public keys are not handed to the core as client_keys declares them"
+echo "OK    public keys handed to the core: $handed"
+sed -e 's#^engine_client_jwks = .*#engine_client_jwks = "/client-keys/flow-engine.jwks.json"#' \
+    -e 's#^console_client_jwks = .*#console_client_jwks = "/client-keys/flow-console.jwks.json"#' \
+    "$ADDON/integration/papaia-flow/idp-setup.toml" >"$WORK/idp-setup.toml"
+[[ "$(grep -c '"/client-keys/' "$WORK/idp-setup.toml")" == 2 ]] || fail "key files of the realm setup"
+chmod 0644 "$WORK/idp-setup.toml"
+
 # The realm sync of the core, stood in for by Flow's own setup against the
 # throw-away realm. The token reaches it over stdin only.
 realm_setup() {
     printf '%s' "$TOKEN" | docker run --rm -i --name "$PROJECT-realm-setup" --network "$APP_NET" \
         -v "$WORK/cfg/certs:/certs:ro" -e SSL_CERT_FILE=/certs/local-ca.crt \
-        -v "$ADDON/integration/papaia-flow/idp-setup.toml:/etc/flow/idp-setup.toml:ro" \
+        -v "$WORK/idp-setup.toml:/etc/flow/idp-setup.toml:ro" -v "$KEYS:/client-keys:ro" \
         --mount "type=volume,src=${PROJECT}_flow-pki,dst=/run/flow,readonly,volume-subpath=control" \
         "$IMAGE" flow-idp setup --config /etc/flow/idp-setup.toml --keys-dir /run/flow \
         --idp https://keycloak:8443 --console-url https://flow.example.com \
@@ -349,10 +438,6 @@ doc = {"format": "papaia.platform-services/1", "generated_at": "2026-11-22T00:00
     "services": services, "models": []}
 open("/out/services.json", "w").write(json.dumps(doc))
 ' || fail "catalog"
-doctor="$(compose --profile actions run --rm -T flow-doctor 2>/dev/null | tail -1)"
-[[ "$doctor" == OK* ]] || fail "doctor: $doctor"
-echo "$doctor"
-
 echo "== directory through the link"
 compose restart flow-control >/dev/null 2>&1
 for _ in $(seq 1 20); do
@@ -368,6 +453,12 @@ compose logs --no-log-prefix --since 60s flow-control 2>/dev/null \
 docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$PROJECT-flow-control-1" \
     | grep -q "$APP_NET" && fail "flow-control is on the shared network"
 echo "OK    flow-control is not on $APP_NET"
+
+echo "== action doctor"
+doctor="$(compose --profile actions run --rm -T flow-doctor 2>/dev/null)" || fail "doctor: $doctor"
+grep -q '^OK    directory: reconciled with the realm' <<<"$doctor" || fail "doctor: $doctor"
+[[ "$(tail -1 <<<"$doctor")" == "OK    bundle: all "*" checks passed" ]] || fail "doctor: $doctor"
+tail -1 <<<"$doctor"
 
 echo "== action smoke"
 no_password() { # output
@@ -416,4 +507,69 @@ echo "== second subnet base"
 compose_b up -d --quiet-pull --no-deps flow-egress >/dev/null 2>&1 || fail "compose up ($PROJECT_B)"
 egress_in_base "$PROJECT_B" "$BASE_B"
 compose_b down -v >/dev/null 2>&1
+
+# The steps papaia-ctl runs after a restore while the core keeps no journal at a
+# backup target (ADR 0160, addendum): the local copy is applied, Flow starts.
+echo "== restore without a journal at a backup target"
+compose stop flow-control flow-api flow-lifecycle >/dev/null 2>&1
+query "UPDATE flow_api.erasure_applied SET seq = 0" >/dev/null
+action() {
+    local name="$1"
+    shift
+    compose_no_journal --profile actions run --rm -T -e PAPAIA_ERASURE_TRIGGER=restore \
+        -e PAPAIA_CORRELATION_ID=0b6f5c1e-7a2d-4c3b-9e8f-1a2b3c4d5e6f "$@" "$name"
+}
+if refused="$(action erasure-replay flow-lifecycle 2>&1)"; then
+    fail "erasure-replay without a target and without the word of the core: $refused"
+fi
+grep -q 'failed (journal_unavailable)' <<<"$refused" || fail "erasure-replay: $refused"
+replayed="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>/dev/null)" ||
+    fail "erasure-replay from the local copy: $replayed"
+replay_row() {
+    python3 - "$1" "$2" "$3" <<'PY'
+import json, sys
+(row,) = [json.loads(line) for line in sys.argv[1].splitlines() if line.startswith("{")]
+assert (row["event"], row["result"]) == ("erasure_replayed", "allowed"), row
+assert row["correlation_id"] == "0b6f5c1e-7a2d-4c3b-9e8f-1a2b3c4d5e6f", row
+detail = row["detail"]
+assert (detail["source"], detail["local_copy"]) == ("local_copy", sys.argv[2]), row
+assert detail["seq"] >= int(sys.argv[3]), row
+assert sys.argv[2] != "complete" or detail["by_kind"]["erase"] >= 1, row
+PY
+}
+replay_row "$replayed" complete "$seq" || fail "the row of erasure-replay: $replayed"
+# papaia-ctl rollback and restore --restart-clean delete the copy.
+compose_no_journal rm -sf flow-lifecycle flow-pki-init >/dev/null 2>&1
+docker volume rm "${PROJECT}_papaia-erasure" >/dev/null || fail "delete the volume of the local copy"
+replayed="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>/dev/null)" ||
+    fail "erasure-replay without the volume: $replayed"
+replay_row "$replayed" missing "$seq" || fail "the row without the volume: $replayed"
+echo "OK    erasure-replay names a local copy that was deleted"
+# A damaged copy stops the replay and names the way out; after it Flow starts.
+compose_no_journal --profile actions run --rm -T --entrypoint python3 flow-lifecycle -c '
+from pathlib import Path
+copy = Path("/var/lib/flow/erasure/papaia-flow.jsonl")
+copy.write_text("{damaged}\n" + copy.read_text(encoding="utf-8"), encoding="utf-8")
+' >/dev/null 2>&1 || fail "damage the local copy"
+if refused="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>&1)"; then
+    fail "erasure-replay accepts a damaged copy: $refused"
+fi
+grep -q 'failed (journal_unreadable).*addon run papaia-flow journal-set-aside' <<<"$refused" ||
+    fail "erasure-replay with a damaged copy: $refused"
+aside="$(action journal-set-aside flow-lifecycle 2>&1)" || fail "journal-set-aside: $aside"
+replayed="$(action erasure-replay -e PAPAIA_ERASURE_TARGET=none flow-lifecycle 2>/dev/null)" ||
+    fail "erasure-replay after journal-set-aside: $replayed"
+replay_row "$replayed" missing "$seq" || fail "the row after journal-set-aside: $replayed"
+echo "OK    a damaged local copy stops the replay, journal-set-aside is the way out"
+action post-restore flow-post-restore >/dev/null 2>&1 || fail "post-restore"
+compose_no_journal up -d >/dev/null 2>&1 || fail "start after the restore"
+for _ in $(seq 1 40); do
+    [[ "$(docker inspect -f '{{.State.Health.Status}}' "$PROJECT-flow-control-1")" == healthy ]] && break
+    sleep 3
+done
+[[ "$(docker inspect -f '{{.State.Health.Status}}' "$PROJECT-flow-control-1")" == healthy ]] ||
+    fail "flow-control not healthy after the restore"
+next="$(journal_line run:999998 2>&1)" || fail "no new line after the restore: $next"
+((next > seq)) || fail "the numbering starts again after the restore: $next"
+echo "OK    Flow starts after each of them, and the next deletion gets number $next"
 echo "add-on smoke passed"
