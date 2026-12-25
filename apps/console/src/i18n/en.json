@@ -775,7 +775,7 @@
   "principal.chosenPerson": "Chosen: {name}. The person is stored, not the name.",
   "principal.chosenGroup": "Chosen: group {name}.",
   "principal.typePerson": "Type a name and choose a suggestion from the list.",
-  "principal.typeGroup": "Type a group name and choose a suggestion from the list.",
+  "principal.typeGroup": "Type a group name; the list suggests known groups.",
   "editor.principal.group": "Group",
   "editor.principal.role": "Role",
   "editor.role.flow-member": "Member",

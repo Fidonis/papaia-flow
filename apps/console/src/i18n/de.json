@@ -775,7 +775,7 @@
   "principal.chosenPerson": "Gewählt: {name}. Gespeichert wird die Person, nicht der Name.",
   "principal.chosenGroup": "Gewählt: Gruppe {name}.",
   "principal.typePerson": "Namen eintippen und einen Vorschlag aus der Liste wählen.",
-  "principal.typeGroup": "Gruppennamen eintippen und einen Vorschlag aus der Liste wählen.",
+  "principal.typeGroup": "Gruppennamen eintippen; bekannte Gruppen schlägt die Liste vor.",
   "editor.principal.group": "Gruppe",
   "editor.principal.role": "Rolle",
   "editor.role.flow-member": "Mitglied",
