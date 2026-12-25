@@ -203,6 +203,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Add-on: flow-api and flow-control read the group paths from the claim
+  `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
+  group and approvals by group took no effect before.
+- Add-on: flow-pki-init no longer removes the socket of the erasure journal;
+  on every second start it broke the running flow-lifecycle, which then
+  turned unhealthy.
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.
