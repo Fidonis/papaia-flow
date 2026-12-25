@@ -94,6 +94,10 @@ file mirrors the published releases.
 - Choices of the shipped blocks show words instead of raw values (the start of
   the mail trigger, catch-up of the schedule, Word and cited-text options,
   Modbus, MQTT, webhook profile); the start of the mail trigger is explained.
+- Editor: the id of the start (`${trigger.id}`) and who started it are values
+  with names, offered by "Wert einfügen" and shown in the preview with an
+  example; a value without test data no longer reads "Noch kein Beispielwert
+  …" but shows the text with example values.
 
 - Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
   its hint no longer says "only for a local-dev core": the bundled Keycloak
