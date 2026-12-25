@@ -221,7 +221,8 @@ def test_a_template_asks_for_the_connection_it_needs(template: str) -> None:
     ]
     text = guided_start.from_template(template, answers(template))
     assert "connection: ablage" not in text
-    assert text.count("connection: vertrieb") == 4  # noqa: PLR2004 - every step of the files
+    # Every step of the files; the offer with sources has a second file.
+    assert text.count("connection: vertrieb") == (4 if template == "offer-from-word" else 7)
     for wrong in (None, {}, {"ablage": "Bad Name"}, {"ablage": "${env.x}"}, {"other": "vertrieb"}):
         with pytest.raises(StartError) as caught:
             guided_start.from_template(template, answers(template) | {"connections": wrong})
@@ -320,6 +321,11 @@ def test_a_draft_changed_after_it_was_presented_is_not_released(template: str) -
     data, results = (ORDER, RELEASED) if template == "offer-from-word" else (ASKED, WRITTEN)
     done = _replayed(template, data, results | other)
     assert done.steps[-1].endswith("same/default/changed")
+    if template == "offer-with-sources":
+        # The version for the customer is checked as well as the one with sources.
+        other["presented_customer"] = other.pop("presented")
+        done = _replayed(template, data, results | other)
+        assert done.steps[-1].endswith("same/default/changed")
     refused = {"release": {"output": {"decision": "reject"}}, "rejected": {"output": {}}}
     done = _replayed(template, data, results | refused)
     assert done.steps[-1].endswith("route/default/rejected")
@@ -356,6 +362,12 @@ WRITTEN = RELEASED | {
     "search": {"output": {"structured": {"count": 1, "results": PASSAGES}}},
     "text": {"output": {"text": "", "data": WRITING, "model": "local-small"}},
     "check": {"output": CHECKED},
+    "draft": {"output": {"path": "entwuerfe/angebot-A-2026-17-mit-quellen.docx"}},
+    "file": {"output": {"path": "freigegeben/angebot-A-2026-17-mit-quellen.docx"}},
+    "fill_customer": {"output": {"artifact": _file("art_4", "c"), "missing": []}},
+    "draft_customer": {"output": {"path": "entwuerfe/angebot-A-2026-17.docx"}},
+    "presented_customer": {"output": {"artifact": _file("art_5", "c")}},
+    "file_customer": {"output": {"path": "freigegeben/angebot-A-2026-17.docx"}},
 }
 
 
@@ -366,14 +378,43 @@ def test_the_offer_with_sources_fills_the_example_and_names_the_gap() -> None:
     assert done.configs["write/check"]["input"]["passages"] == PASSAGES
     given = done.configs["write/fill"]["input"]
     example = (EXAMPLES / "angebot-mit-quellen.docx").read_bytes()
-    assert _wanted(example) == set(given["data"])
+    # The list of sources stands inside of the part for the check.
+    assert _wanted(example) | {"quellen"} == set(given["data"])
     text = _text(fill(example, given["data"], language=given["language"])[0])
     for shown in (
         "Die Wartung läuft 24 Monate. [1]",
         "[kein belegter Inhalt]",
         "Rahmenvertrag, S. 3",
+        ">Quellen<",
     ):
         assert shown in text
+
+
+def test_the_customer_gets_the_proven_text_without_sources_and_marks() -> None:
+    writing = {
+        **WRITING,
+        "leistung": [*WRITING["leistung"], {"text": "Wir sind die Besten.", "quotes": []}],
+    }
+    checked = cite(writing, PASSAGES, order=["leistung", "vorgehen"], unsupported="mark")
+    done = _replayed("offer-with-sources", ASKED, WRITTEN | {"check": {"output": checked}})
+    given = done.configs["write/fill_customer"]["input"]
+    example = (EXAMPLES / "angebot-mit-quellen.docx").read_bytes()
+    filled, missing = fill(example, given["data"], language=given["language"])
+    text = _text(filled)
+    assert missing == []
+    for shown in ("Angebot A-2026-17", "Leistungsumfang", "Die Wartung läuft 24 Monate.<"):
+        assert shown in text
+    # No number, no mark, no source and no heading with nothing below it.
+    for internal in ("[", "{{", "Besten", "Beleg", "Quellen", "Rahmenvertrag", "Vorgehen"):
+        assert internal not in text, internal
+    # Whoever releases sees both files and what the customer does not get.
+    details = done.configs["write/release"]["details"]
+    assert details["Für den Kunden"] == "entwuerfe/angebot-A-2026-17.docx"
+    assert details["Zum Prüfen, mit Quellen"].endswith("-mit-quellen.docx")
+    assert details["Absätze ohne Beleg, beim Kunden weggelassen"] == "1"
+    # The file with the plain name is the one to send.
+    moved = done.configs["write/route[0]/same[0]/file_customer"]["input"]
+    assert moved["to"] == "freigegeben/angebot-A-2026-17.docx"
 
 
 def test_the_offer_with_sources_writes_nothing_without_a_source() -> None:

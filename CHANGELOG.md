@@ -32,6 +32,10 @@ file mirrors the published releases.
   Wissensbasis mit Quellen", ready to use in German, with example Word
   templates in `docs/examples`. A template can ask for the connection it needs
   and can start as the person (ADR 0165, addendum 1).
+- "Angebot aus der Wissensbasis mit Quellen" also writes the file for the
+  customer: the proven paragraphs alone, without source numbers, marks and
+  list of sources. Both files are released together. `docs/cited_text@1` gives
+  this text as `plain` (ADR 0217, addendum 1).
 
 ### Changed
 

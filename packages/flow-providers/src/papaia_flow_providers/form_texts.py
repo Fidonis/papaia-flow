@@ -746,6 +746,12 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Je Abschnitt der Text mit Nummern wie [1].",
             "Per section the text with numbers such as [1].",
         ),
+        ("cited_text", "plain"): (
+            "Texte ohne Nummern",
+            "Texts without numbers",
+            "Je Abschnitt nur die belegten Absätze, ohne Nummern und Vermerke.",
+            "Per section the paragraphs with proof alone, without numbers and marks.",
+        ),
         ("cited_text", "sources"): (
             "Fundorte",
             "References",

@@ -282,6 +282,7 @@ MANIFEST: dict[str, Any] = {
                 },
                 {
                     "texts": {"type": "object"},
+                    "plain": {"type": "object"},
                     "sources": {"type": "array"},
                     "unsupported": {"type": "array"},
                     "supported": {"type": "integer"},

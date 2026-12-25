@@ -276,17 +276,23 @@ def cite(
     unsupported: str = "error",
 ) -> dict[str, Any]:
     """The texts per section with source numbers, the sources, and every
-    paragraph without support with the quotations and figures not found."""
+    paragraph without support with the quotations and figures not found.
+
+    ``plain`` holds the same sections for a reader outside: the supported
+    paragraphs alone, without numbers and marks, whatever ``unsupported`` says.
+    A section without one is empty."""
     if language not in LANGUAGES:
         raise _bad("unknown language")
     if unsupported not in UNSUPPORTED:
         raise _bad("unsupported is error, mark or drop")
     sources = _Sources(_passages(passages, language), language)
     texts: dict[str, str] = {}
+    plain: dict[str, str] = {}
     open_: list[dict[str, Any]] = []
     count = 0
     for name, paragraphs in _sections(sections, order).items():
         written: list[str] = []
+        supported: list[str] = []
         for position, (text, quotes) in enumerate(paragraphs, 1):
             if not text:
                 continue
@@ -298,6 +304,7 @@ def cite(
             if any(_proves(q) for q in quotes) and not missing and not figures:
                 numbers = dict.fromkeys(sources.number(p) for _, p in found if p is not None)
                 written.append(text + " " + "".join(f"[{n}]" for n in numbers))
+                supported.append(text)
                 continue
             open_.append(
                 {
@@ -314,11 +321,13 @@ def cite(
             # A heading with nothing below it is overlooked.
             written.append(_EMPTY[language])
         texts[name] = "\n\n".join(written)
+        plain[name] = "\n\n".join(supported)
     if open_ and unsupported == "error":
         places = ", ".join(f"{o['section']} {o['paragraph']}" for o in open_[:20])
         raise _bad(f"{len(open_)} of {count} paragraphs have no proven source: {places}")
     return {
         "texts": texts,
+        "plain": plain,
         "sources": sources.listed,
         "unsupported": open_,
         "supported": count - len(open_),

@@ -71,6 +71,22 @@ Drafts go to `entwuerfe/`, released offers to `freigegeben/`. Open the example
 in Word, put your letterhead around the placeholders and keep their names. The
 console asks who releases the offer and who is told the result.
 
+"Angebot aus der Wissensbasis mit Quellen" fills its template twice:
+
+| File | For | Content |
+|---|---|---|
+| `angebot-<number>-mit-quellen.docx` | whoever releases it, internal | every paragraph, with source numbers, marks and the list of sources |
+| `angebot-<number>.docx` | the customer | the paragraphs with a proof alone |
+
+Both are there before the release, and it holds for exactly these two files. In
+the template, what stands between `{{#pruefung}}` and `{{/pruefung}}` appears
+only in the file with sources. Put a heading and its text between
+`{{#vorgehen}}` and `{{/vorgehen}}`, as the example does, so that the heading
+disappears where nothing was proven. A template without these markers still
+works; the file for the customer then keeps the headings, "Quellen" too.
+Read the file for the customer as well: a paragraph left out can take the
+sense from the one behind it.
+
 ## Sections a language model writes
 
 `docs/cited_text@1` stands between the model and the template, so that a
@@ -94,6 +110,9 @@ hold: `error` (default) stops the step, `mark` writes
 `[ohne Beleg]` behind it and `[kein belegter Inhalt]` into a section without a
 paragraph, `drop` leaves it out. The output `unsupported` lists
 them.
+
+The output `plain` holds the same sections for a reader outside: the paragraphs
+with a proof alone, without numbers and marks. A section without one is empty.
 
 The check proves that the quoted words and the figures exist, not that the paragraph follows
 from them: "we respond within 4 hours" can become "we repair within 4 hours"
