@@ -3965,6 +3965,81 @@
     "kind": "text"
   },
   {
+    "key": "console.escalation.none",
+    "text": "Keine Eskalation: Die Aufgabe bleibt, bis jemand entscheidet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.stage",
+    "text": "Stufe {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.after",
+    "text": "Nach",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.unit",
+    "text": "Einheit der Wartezeit in Stufe {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.action",
+    "text": "Dann",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.remind",
+    "text": "an die Aufgabe erinnern",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.add",
+    "text": "jemanden hinzunehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.reject",
+    "text": "als abgelehnt beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.cancel",
+    "text": "abbrechen",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.kind",
+    "text": "Art der hinzugenommenen in Stufe {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.who",
+    "text": "Wen",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.remove",
+    "text": "Stufe {n} entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.addStage",
+    "text": "Stufe hinzufügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.amountInvalid",
+    "text": "Bitte eine ganze Zahl ab 1 als Wartezeit eintragen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.whoMissing",
+    "text": "Bitte eintragen, wen die Stufe hinzunimmt.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.unit.m",
     "text": "Minuten",
     "kind": "text"
