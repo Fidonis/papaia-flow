@@ -20,7 +20,7 @@ export interface PrincipalInputProps {
   readonly onChange: (value: string) => void;
   /** Further attributes of the input (aria-describedby, aria-invalid, required, …). */
   readonly inputProps?: Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "value" | "onChange" | "list" | "type">;
-  readonly directory?: Directory;
+  readonly directory?: Directory | undefined;
 }
 
 export function PrincipalInput(props: PrincipalInputProps): ReactElement {

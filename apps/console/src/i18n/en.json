@@ -548,7 +548,7 @@
   "guided.who.none": "Nobody",
   "guided.who.person": "A particular person",
   "guided.who.group": "A person of a group",
-  "guided.who.personField": "Id of the person",
+  "guided.who.personField": "Name of the person",
   "guided.who.groupField": "Name of the group",
   "guided.next": "Next",
   "guided.back": "Back",
