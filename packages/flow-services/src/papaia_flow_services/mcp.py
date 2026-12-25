@@ -25,7 +25,7 @@ apps the relay names, never from a model or a chat (KE-28).
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -35,7 +35,7 @@ from starlette.responses import JSONResponse, Response
 from papaia_flow_contract.admin import NotFoundError
 from papaia_flow_definition import closed_schema
 from papaia_flow_engine.interface import InvalidTransitionError, RunNotFoundError
-from papaia_flow_services import mcp_tools, names
+from papaia_flow_services import delegation_page, mcp_tools, names
 from papaia_flow_services.api import (
     APPROVAL_SCOPE,
     AUTHORS,
@@ -54,6 +54,18 @@ PROTOCOL_VERSIONS = ("2026-07-28", "2025-06-18")
 BODY_MAX_BYTES = 1024 * 1024 + 64 * 1024
 
 _S = {"type": "string"}
+
+
+DELEGATION_REQUIRED = "FLOW-DELEGATION-REQUIRED"
+
+
+def with_grant_url(result: dict[str, Any], own_urls: Sequence[str]) -> dict[str, Any]:
+    """A missing delegation names the page that grants it, so the chat can
+    hand the person a link (``grant_url``); the address of the console,
+    nothing of the run. Without a known address the answer stays as it is."""
+    if result.get("code") != DELEGATION_REQUIRED or not own_urls:
+        return result
+    return {**result, "grant_url": own_urls[0].rstrip("/") + delegation_page.PATH}
 
 
 @dataclass(frozen=True)
@@ -457,7 +469,7 @@ class McpSurface:
             result = plain(await tool.run(self.api, who, args))
             failed = False
         except ApiError as exc:
-            result, failed = problem(exc), True
+            result, failed = with_grant_url(problem(exc), self.api.own_urls), True
         except (NotFoundError, RunNotFoundError) as exc:
             result, failed = problem(ApiError("FLOW-API-NOT-FOUND", str(exc))), True
         except InvalidTransitionError as exc:
