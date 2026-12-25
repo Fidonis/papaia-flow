@@ -340,6 +340,13 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           onCancel={() => setAsking(null)}
         >
           <p>{text(lang, "review.activateAffects", { name: r.title })}</p>
+          {r.existingFiles.map((e, i) => (
+            <p key={i} role="note">
+              {text(lang, e.subfolders ? "review.existingFilesBelow" : "review.existingFiles", {
+                folder: e.directory === "" ? text(lang, "review.existingFilesRoot") : `„${e.directory}“`,
+              })}
+            </p>
+          ))}
         </Confirm>
       )}
     </div>
