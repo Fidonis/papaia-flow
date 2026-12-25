@@ -80,6 +80,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The possible decisions of an approval read "Genehmigen, Ablehnen" in the
+  editor instead of the stored `approve, reject`; a typed word becomes the
+  short name the definition takes ("Freigeben" → `approve`, "Rückfrage" →
+  `rueckfrage`), so a capital letter or an umlaut no longer blocks saving.
 - A person holding only the catalog role `flow-member` can start runs: the
   role carries the rights of `flow-user` (it was refused with
   `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
