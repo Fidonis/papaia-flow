@@ -1,8 +1,9 @@
-// The editor of Flow as a builder (PLT-75-A8, FLO-13-A3 as of ADR 0213): at
-// 1280 × 800 with a step's settings open in the focus view, the catalogue's
-// rail, the canvas as a column of context and the settings are all in the
-// window and can be used at the same time, none of their controls lies under
-// another element; the catalogue opens over the context column and leaves
+// The editor of Flow as a builder (PLT-75-A8, FLO-13-A3 as of ADR 0213 and
+// its addendum 1): at 1280 × 800 with a step's settings open in the focus
+// view, the settings take the whole width and the hidden canvas takes no
+// focus; with "Ablauf daneben zeigen" the catalogue's rail, the canvas as a
+// column of context and the settings are all in the window and can be used
+// at the same time, none of their controls lies under another element; the catalogue opens over the context column and leaves
 // the settings as they are. Below 1024 px the fixed sentence and a link back
 // stand in place of an unusable layout. Both themes.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -77,6 +78,10 @@ for (const theme of THEMES) {
       const canvas = page.locator(".flow-editor-canvas");
       const settings = page.getByRole("form", { name: "Einstellungen für Antrag" });
       await expect(settings).toBeVisible();
+      // The form takes the whole width; the canvas behind it is out of reach (addendum 1).
+      expect(await canvas.evaluate((c) => c.closest("[inert]") !== null), "the hidden canvas is inert").toBe(true);
+      // On demand the workflow shows beside the settings.
+      await page.getByRole("button", { name: "Ablauf daneben zeigen" }).click();
       for (const [area, name] of [
         [rail, "catalogue's rail"],
         [canvas, "canvas"],
