@@ -607,6 +607,25 @@ class Links:
     _shadowed: set[str] = field(default_factory=set)
     _reading: tuple[Path, asyncio.Future[list[tuple[str, Found]]]] | None = None
 
+    async def adopt_endpoints(self) -> None:
+        """Take the addresses of the bridges as set now. The approval stored
+        the one of its moment, and a bridge starts only with the approved
+        declaration: without this its address stays empty for good. It is the
+        setting of the operator, as at the approval, so nothing is decided."""
+        rows = await self.pool.fetch(
+            "SELECT p.name, p.endpoint FROM flow_providers.providers p"
+            " JOIN flow_api.links l ON l.provider = p.name AND p.registered_by = 'link:' || l.addon"
+        )
+        for row in rows:
+            address = self.endpoint(row["name"])
+            if address != row["endpoint"]:
+                await self.pool.execute(
+                    "UPDATE flow_providers.providers SET endpoint = $2 WHERE name = $1",
+                    row["name"],
+                    address,
+                )
+                log.info("link %s: the address of its bridge follows the setting", row["name"])
+
     # -- reading the add-on directory -------------------------------------------------
 
     async def scan(

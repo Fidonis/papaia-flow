@@ -805,6 +805,9 @@ services:
       # by the core at addon start; never the master key (FL-32, M-02).
       # Empty switches model steps off; under the profile kritis name the
       # gateway's TLS address here (ADR 0111).
+      # A model on the host of the customer needs longer than the 30 s of
+      # the default for the long answers of a document (5 to 600).
+      FLOW_LLM_TIMEOUT_S: "180"
       FLOW_LLM_GATEWAY_URL: ${PAPAIA_FLOW_LLM_GATEWAY_URL-http://litellm:4000/v1}
       # The key as a file of the worker's own directory (flow-pki-init writes
       # it from the add-on's .env on every start).

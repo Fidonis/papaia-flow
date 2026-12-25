@@ -39,6 +39,7 @@ from papaia_flow_services import (
     core_prefs,
     delegation_forward,
     names,
+    platform_audit,
     platform_catalog,
     run_delegation,
 )
@@ -171,6 +172,7 @@ def keycloak_step_tokens(env: dict[str, str]) -> KeycloakExchange | None:
         http=http,
         identity_keys=identity_keys(env),
         mapping=ClaimMapping.from_env(env),
+        scope_prefix=PLATFORM_SCOPE_PREFIX if platform_audit.stack_mode(env) else "",
     )
 
 
@@ -261,6 +263,10 @@ def trial_custody(source: StepTokenSource | None) -> TrialCustody | None:
     if isinstance(found, TrialRedeemer):
         return TrialCustody(found)
     return None
+
+
+# The core names the client scope of every audience of the platform so.
+PLATFORM_SCOPE_PREFIX = "aud-"
 
 
 def run_token_targets(env: Mapping[str, str]) -> Mapping[str, str]:

@@ -912,8 +912,8 @@ by alias (ADR 0155):
   ("Ausgabe ungültig"), without repeat.
 - A gateway that does not answer is repeated by the step's settings; then
   the step ends with `FLOW-MODEL-UNREACHABLE` ("Sprachmodell nicht
-  erreichbar"). One call waits at most `FLOW_LLM_TIMEOUT_S` seconds (30 by
-  default, 5 to 600).
+  erreichbar"). One call waits at most `FLOW_LLM_TIMEOUT_S` seconds (180 in
+  this bundle, 5 to 600).
 - Without a cost header the cost of a call is unknown, not zero.
 
 `PAPAIA_FLOW_LLM_GATEWAY_URL` left unset keeps the address above; empty

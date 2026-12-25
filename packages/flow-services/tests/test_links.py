@@ -117,6 +117,34 @@ async def _proposer_refused(r: ApiRig, digest: str) -> str:
     return refused.value.reason
 
 
+def test_the_address_of_a_bridge_set_after_the_approval_is_taken(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """A bridge starts with the approved declaration, so its address is set
+    after the approval; the next start of flow-control takes it."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await _approve_both(r, tmp_path)
+            registry = _links(r)
+
+            async def addresses() -> dict[str, str | None]:
+                rows = await registry.pool.fetch(
+                    "SELECT name, endpoint FROM flow_providers.providers"
+                )
+                return {row["name"]: row["endpoint"] for row in rows}
+
+            before = await addresses()
+            assert before["crm_standin"] is None
+            registry.endpoint = links.endpoints_from("crm_standin=https://bridge:8443,demo=x")
+            await registry.adopt_endpoints()
+            # Links only: a provider of its own keeps its address.
+            assert await addresses() == {**before, "crm_standin": "https://bridge:8443"}
+
+    run(body())
+
+
 def test_a_scanned_declaration_is_a_proposal_until_a_second_person_approves(  # noqa: PLR0915
     dsn: str,  # noqa: F811
     tmp_path: Path,

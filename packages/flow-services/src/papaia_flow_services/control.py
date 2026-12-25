@@ -922,6 +922,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         install=link_install.policy_from(env),
         provisioned=event_secrets.SecretsFile(Path(secrets_file)) if secrets_file else dict,
     )
+    await link_registry.adopt_endpoints()
     protocol.link_refusal = link_registry.refusal
     # A read of a test run is refused like a run step of the link (ADR 0115).
     trial_reads.link_refusal = link_registry.refusal

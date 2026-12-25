@@ -239,9 +239,9 @@ def _claims_of(token: str) -> dict[str, Any]:
     return claims
 
 
-def _scope(audience: str) -> str:
+def _scope(audience: str, prefix: str = "") -> str:
     try:
-        return names.check_audience(audience)
+        return prefix + names.check_audience(audience)
     except (TypeError, ValueError) as exc:
         raise ExchangeError("refused", str(exc)) from exc
 
@@ -263,6 +263,9 @@ class KeycloakExchange:
     identity_keys: Mapping[str, IdentityKey] = field(default_factory=dict, repr=False)
     mapping: ClaimMapping = DEFAULT_MAPPING
     api_audience: str = names.API
+    # What stands before the audience in the name of its client scope. The
+    # realm of the platform names it ``aud-<audience>``.
+    scope_prefix: str = ""
 
     def _key_of(self, client_id: str) -> IdentityKey:
         if client_id == self.client_id:
@@ -358,14 +361,14 @@ class KeycloakExchange:
             "subject_token_type": ACCESS_TOKEN_TYPE,
             "requested_token_type": ACCESS_TOKEN_TYPE,
             "audience": audience,
-            "scope": _scope(audience),
+            "scope": _scope(audience, self.scope_prefix),
         }
         return await self._request(form, self.client_id, audience, subject)
 
     async def for_service(self, identity: str, audience: str) -> StepToken:
         if identity in {self.client_id, self.api_audience}:
             raise ExchangeError("refused", "a client of Flow is not a service identity")
-        form = {"grant_type": "client_credentials", "scope": _scope(audience)}
+        form = {"grant_type": "client_credentials", "scope": _scope(audience, self.scope_prefix)}
         try:
             step = await self._request(form, identity, audience, None)
         except ExchangeError as exc:

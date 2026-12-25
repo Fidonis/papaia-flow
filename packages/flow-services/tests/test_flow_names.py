@@ -78,6 +78,9 @@ def test_the_engine_exchanges_and_the_api_audience_is_not_the_exchanging_client(
     tmp_path: Path,
 ) -> None:
     source = wiring.keycloak_step_tokens(_env(tmp_path))
+    assert source.scope_prefix == ""
+    suite = wiring.keycloak_step_tokens(_env(tmp_path) | {"PAPAIA_MODE": "suite"})
+    assert suite.scope_prefix == "aud-"
     assert isinstance(source, KeycloakExchange)
     assert source.client_id == "flow-engine"
     with pytest.raises(ValueError, match="separation"):

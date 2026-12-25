@@ -112,7 +112,16 @@ file mirrors the published releases.
 - The link bridge `provider-link` starts. It refused for want of the settings
   of the context assertion (ADR 0056), which no delivery set, so no workflow
   could search the knowledge base of the platform. The audience comes from the
-  approved declaration.
+  approved declaration, and flow-control takes the address of a bridge that is
+  set after the approval (`FLOW_LINK_BRIDGES`); before, its steps failed with
+  `no_endpoint`.
+- Flow asks the realm of the platform for the client scope `aud-<audience>`, as
+  the core names it. Before, every run token for another module was refused
+  there (`Invalid scopes`).
+- A step with a language model sends its prompt and the marked data in one
+  message. Models whose chat template wants the roles to alternate, such as
+  Gemma, answered with an error.
+- In the add-on a call of a language model may take 180 s instead of 30.
 - Templates with a language model can be taken in the add-on: its environment
   files set `default_model` to the alias `papaia-structured`. Before, such a
   draft was refused with `FLOW-REL-UNRESOLVED-VARIABLE`.

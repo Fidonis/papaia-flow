@@ -18,6 +18,7 @@ from papaia_flow_services.language_model import (
     DATA_NOTE,
     Answer,
     Gateway,
+    messages,
     run_cases,
     standin_complete,
 )
@@ -81,7 +82,7 @@ def test_call_goes_to_the_gateway_with_the_cap_and_a_typed_answer() -> None:
     assert body["model"] == "local-small"
     assert body["max_tokens"] == 40
     assert body["response_format"]["json_schema"]["schema"] == SCHEMA
-    # Run data goes in its own message, marked as data (TB5).
+    # Run data is marked as data (TB5).
     assert body["messages"] == [
         {"role": "system", "content": "Classify."},
         {"role": "user", "content": DATA_NOTE + '\n{"text": "Offer, please"}'},
@@ -270,3 +271,13 @@ def test_cost_header_is_configurable(tmp_path: Path) -> None:
         ).output["usage"]["cost"]
         == 9.0
     )
+
+
+def test_prompt_and_data_are_one_message() -> None:
+    """Chat templates of Gemma and Mistral refuse two user messages in a row."""
+    sent = messages({"system": "S", "prompt": "Answer.", "input": {"a": 1}})
+    assert sent == [
+        {"role": "system", "content": "S"},
+        {"role": "user", "content": f'Answer.\n\n{DATA_NOTE}\n{{"a": 1}}'},
+    ]
+    assert messages({"system": "S"}) == [{"role": "system", "content": "S"}]

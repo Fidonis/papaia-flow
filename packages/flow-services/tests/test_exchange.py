@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import dataclasses
 import functools
 import json
 import time
@@ -131,6 +132,21 @@ async def test_caller_token_is_exchanged_with_private_key_jwt() -> None:
     assert claims["aud"] == ISSUER
     assert claims["exp"] - claims["iat"] <= 60  # noqa: PLR2004
     assert "client_secret" not in form
+
+
+@sync
+async def test_the_scope_carries_the_prefix_of_the_platform() -> None:
+    idp = FakeIdp()
+    idp.issue()
+    exchange = dataclasses.replace(_exchange(idp), scope_prefix="aud-")
+    await exchange.for_caller(OWN, "provider-sql", subject="u-1")
+    assert (idp.requests[0]["audience"], idp.requests[0]["scope"]) == (
+        "provider-sql",
+        "aud-provider-sql",
+    )
+    idp.issue(sub="sa-1", client_id="svc-flow-demo")
+    await exchange.for_service("svc-flow-demo", "provider-sql")
+    assert idp.requests[1]["scope"] == "aud-provider-sql"
 
 
 @sync

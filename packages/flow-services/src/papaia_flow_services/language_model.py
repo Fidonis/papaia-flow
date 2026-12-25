@@ -175,14 +175,20 @@ class Answer:
 
 
 def messages(config: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The system text and one message of the user. The chat templates of some
+    models (Gemma, Mistral) refuse two messages of the same role in a row, so
+    the prompt and the marked data go in one."""
     out = []
+    asked = []
     if config.get("system"):
         out.append({"role": "system", "content": str(config["system"])})
     if config.get("prompt"):
-        out.append({"role": "user", "content": str(config["prompt"])})
+        asked.append(str(config["prompt"]))
     if config.get("input") not in (None, {}):
         data = json.dumps(config["input"], ensure_ascii=False, sort_keys=True)
-        out.append({"role": "user", "content": f"{DATA_NOTE}\n{data}"})
+        asked.append(f"{DATA_NOTE}\n{data}")
+    if asked:
+        out.append({"role": "user", "content": "\n\n".join(asked)})
     return out
 
 
