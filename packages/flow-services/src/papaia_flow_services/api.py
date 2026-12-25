@@ -3072,6 +3072,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
             "compare": review_view.compare(old, after),
             # Steps whose value or condition comes from a model answer (FLO-45-A9).
             "model_dependent": review_view.model_dependent(after),
+            # Folder triggers that will pick up the files already there.
+            "existing_files": review_view.existing_files(
+                None if old is None else load(old).data, load(after).data
+            ),
             "version_before": None
             if before is None
             else await self.versions.known(release["workflow"], before["definition_digest"]),
@@ -3080,6 +3084,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         release["self_review"] = review_view.self_review(
             release, call.principal.person_id or "", review_needs(release, four_eyes=on)
         )
+        release["review"]["unfillable"] = await self._unfillable(release)
         # Display only: the page offers "Aktivieren" to whom the guard of
         # POST /releases/{id}/activate lets through, and names the workflow
         # by its title.
@@ -3090,6 +3095,34 @@ class FlowApi(NotificationApi, DeadLettersApi):
         title = meta.get("title") if isinstance(meta, dict) else None
         release["title"] = title if isinstance(title, str) and title else release["workflow"]
         return 200, await self._release_names(release)
+
+    async def _unfillable(self, release: dict[str, Any]) -> dict[str, str] | None:
+        """The open slot ``service_account`` of a submitted release that no
+        one can fill any more (round 2, no. 11): every person who holds
+        ``assign`` for the account wrote the version or already decided
+        another slot. Display only; the decision checks it again."""
+        if release["state"] != "submitted" or SERVICE_ACCOUNT_SLOT not in release["slots"]:
+            return None
+        taken = [
+            Decision(d["slot"], d["person"], d["decision"])
+            for d in await self.releases.decisions(release["id"])
+        ]
+        if SERVICE_ACCOUNT_SLOT not in open_slots(release, [d.slot for d in taken]):
+            return None
+        account, persons = await self.releases.assigners(release["id"])
+        able = [
+            p
+            for p in persons
+            if not refusal(
+                slots=release["slots"],
+                authors=authors_of(release),
+                decisions=taken,
+                person=p,
+                slot=SERVICE_ACCOUNT_SLOT,
+                designated=True,
+            )
+        ]
+        return None if able else {"slot": SERVICE_ACCOUNT_SLOT, "account": account}
 
     async def _release_names(self, release: dict[str, Any]) -> dict[str, Any]:
         """The display name of the directory next to the id of each person a

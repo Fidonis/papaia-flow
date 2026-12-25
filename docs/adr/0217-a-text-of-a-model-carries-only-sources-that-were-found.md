@@ -79,3 +79,17 @@ and is not is worse than one without sources.
   answer of a model. It can be added as a step of its own.
 - **A built-in step type.** Rejected: it transforms data for documents, like
   the other actions of `docs`.
+
+## Addendum 1: a version for the reader outside
+
+A text with source numbers, marks and names of internal documents cannot go to
+a customer, and whoever cleaned it by hand would change a file after its
+release. `docs/cited_text@1` therefore also gives `plain`: the supported
+paragraphs alone, without numbers and marks. The unsupported ones are left out
+whatever `unsupported` says, since a mark is the only thing that keeps such a
+paragraph from being read as proven.
+
+The gallery template fills one Word template twice and presents both files. The
+release holds for both: if either was changed afterwards, neither is released.
+The file for the customer carries the plain name, so that the one with internal
+sources is not sent by mistake.

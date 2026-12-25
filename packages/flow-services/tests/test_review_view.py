@@ -118,3 +118,22 @@ def test_the_model_dependent_list_is_bounded() -> None:
     found = review_view.model_dependent(text)
     assert len(found) == review_view.MAX_CHANGES
     assert all(item["models"] == ["Rechnung lesen"] for item in found)
+
+
+def _folder(trigger_id: str, kind: str = "files/new_file@1", **config: object) -> dict[str, object]:
+    return {"spec": {"triggers": [{"id": trigger_id, "type": kind, "config": config}]}}
+
+
+def test_a_folder_trigger_new_to_the_workflow_picks_up_the_files_already_there() -> None:
+    # Round 2, no. 8: activation started runs for files already in the folder
+    # without a word; the review names it before.
+    after = _folder("new-file", directory="/eingang/", subfolders=True)
+    assert review_view.existing_files(None, after) == [{"directory": "eingang", "subfolders": True}]
+    # The same trigger in the version before keeps its position: nothing again.
+    assert review_view.existing_files(_folder("new-file", directory="alt"), after) == []
+    # Another id or another type begins anew.
+    assert review_view.existing_files(_folder("other"), after) != []
+    assert review_view.existing_files(_folder("new-file", "mail/received@1"), after) != []
+    # Other triggers pick up nothing.
+    assert review_view.existing_files(None, _folder("m", "mail/received@1")) == []
+    assert review_view.existing_files(None, {"spec": {}}) == []

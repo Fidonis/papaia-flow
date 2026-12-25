@@ -69,6 +69,12 @@ export interface ModelDependent {
   readonly models: readonly string[];
 }
 
+export interface ExistingFiles {
+  /** The folder below the connection's root; "" is the root itself. */
+  readonly directory: string;
+  readonly subfolders: boolean;
+}
+
 export interface Release {
   readonly id: number;
   readonly workflow: string;
@@ -87,6 +93,10 @@ export interface Release {
   readonly versionBefore: string | null;
   readonly selfReview: boolean;
   readonly modelDependent: readonly ModelDependent[];
+  /** The service account whose slot no one can fill any more; null otherwise. */
+  readonly unfillableAccount: string | null;
+  /** Folder triggers that start a run for every file already there once active (round 2, no. 8). */
+  readonly existingFiles: readonly ExistingFiles[];
   /** The title of the workflow; its name when it has none. */
   readonly title: string;
   /** Whether the caller may activate it (display only; flow-api decides). */
@@ -345,6 +355,12 @@ export function readRelease(body: Record<string, unknown>): Release | null {
     modelDependent: list(review?.model_dependent)
       .map(readModelDependent)
       .filter((m): m is ModelDependent => m !== null),
+    unfillableAccount: unfillableOf(review?.unfillable),
+    existingFiles: list(review?.existing_files).flatMap((raw) => {
+      const e = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
+      const directory = e === null ? null : str(e.directory);
+      return e === null ? [] : [{ directory: (directory ?? "").slice(0, 200), subfolders: e.subfolders === true }];
+    }),
   };
 }
 
@@ -572,4 +588,12 @@ export function compareLines(before: string, after: string): Line[] {
   while (i < n) out.push({ op: "-", text: a[i++]! });
   while (j < m) out.push({ op: "+", text: b[j++]! });
   return out;
+}
+
+function unfillableOf(value: unknown): string | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const account = (value as Record<string, unknown>).account;
+  return typeof account === "string" && /^svc-flow-[a-z0-9-]{1,60}$/.test(account) ? account : null;
 }

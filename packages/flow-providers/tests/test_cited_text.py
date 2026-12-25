@@ -37,6 +37,7 @@ def one(quote: str, passages: list[Any] | None = None, **options: Any) -> dict[s
 def test_a_found_quotation_gives_a_numbered_source_with_its_page() -> None:
     assert one("minimum term is 24 months", language="en") == {
         "texts": {"scope": "It runs two years. [1]"},
+        "plain": {"scope": "It runs two years."},
         "sources": [
             {
                 "number": 1,
@@ -217,6 +218,24 @@ def test_mark_makes_an_empty_section_visible() -> None:
     assert result["supported"] == 0
     english = cite(sections, [], unsupported="mark", language="en")
     assert set(english["texts"].values()) == {"[nothing proven]"}
+
+
+@pytest.mark.parametrize("unsupported", ["mark", "drop"])
+def test_the_plain_texts_hold_the_proven_paragraphs_alone(unsupported: str) -> None:
+    sections = {
+        "scope": [
+            {"text": "It runs two years. [7]", "quotes": ["minimum term is 24 months"]},
+            {"text": "We are the best.", "quotes": []},
+            {"text": "It runs 36 months.", "quotes": ["minimum term is 24 months"]},
+            {"text": "It ends by itself.", "quotes": ["minimum term is 24 months"]},
+        ],
+        "approach": [{"text": "We are fast.", "quotes": []}],
+    }
+    result = cite(sections, [hit(TERM)], unsupported=unsupported)
+    assert result["plain"] == {
+        "scope": "It runs two years.\n\nIt ends by itself.",
+        "approach": "",
+    }
 
 
 @pytest.mark.parametrize(

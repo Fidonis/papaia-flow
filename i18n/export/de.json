@@ -2130,6 +2130,11 @@
     "kind": "text"
   },
   {
+    "key": "console.review.unfillable",
+    "text": "Den Platz „Dienstkonto“ kann niemand mehr füllen: Das Recht „zuordnen“ für {account} hat nur, wer diese Version geschrieben oder hier schon entschieden hat, und eine Person entscheidet nur einmal. Bitten Sie die Verwaltung, einer weiteren Person dieses Recht zu geben (Verwaltung › Dienstkonten); danach kann sie hier freigeben.",
+    "kind": "text"
+  },
+  {
     "key": "console.review.other",
     "text": "Nicht mehr in Prüfung",
     "kind": "text"
@@ -2287,6 +2292,21 @@
   {
     "key": "console.review.backToTasks",
     "text": "Zu meinen Aufgaben",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFiles",
+    "text": "Achtung: Beim Aktivieren startet für jede Datei, die schon im Ordner {folder} liegt, ein Lauf, nicht nur für neue. Wer das nicht will, verschiebt die vorhandenen Dateien vorher.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesBelow",
+    "text": "Achtung: Beim Aktivieren startet für jede Datei, die schon im Ordner {folder} oder in seinen Unterordnern liegt, ein Lauf, nicht nur für neue. Wer das nicht will, verschiebt die vorhandenen Dateien vorher.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesRoot",
+    "text": "der Verbindung",
     "kind": "text"
   },
   {

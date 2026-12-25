@@ -2130,6 +2130,11 @@
     "kind": "text"
   },
   {
+    "key": "console.review.unfillable",
+    "text": "No one can fill the slot \"Service account\" any more: the right \"assign\" for {account} is held only by people who wrote this version or already decided here, and a person decides only once. Ask the administration to give this right to another person (Administration › Service accounts); that person can then approve here.",
+    "kind": "text"
+  },
+  {
     "key": "console.review.other",
     "text": "No longer in review",
     "kind": "text"
@@ -2287,6 +2292,21 @@
   {
     "key": "console.review.backToTasks",
     "text": "To my tasks",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFiles",
+    "text": "Note: on activation a run starts for every file already in the folder {folder}, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesBelow",
+    "text": "Note: on activation a run starts for every file already in the folder {folder} or its subfolders, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesRoot",
+    "text": "of the connection",
     "kind": "text"
   },
   {

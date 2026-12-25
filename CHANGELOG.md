@@ -21,6 +21,10 @@ file mirrors the published releases.
   search bucket).
 - Service accounts: the persons responsible are named by the directory's
   display name (`responsible_names` of `GET /admin/service-accounts`).
+- Before a folder trigger is activated, the review says that a run starts
+  for every file already in the folder (and its subfolders), not only for
+  new ones (`existing_files` of `GET /releases/{id}`). A trigger the version
+  before already had keeps its position and is not named.
 - Word documents from templates: `docs/docx_fill@1` fills the placeholders of a
   `.docx` or `.dotx` written in Word, repeats table rows and paragraphs for
   lists and writes amounts and dates the German or English way;
@@ -41,6 +45,10 @@ file mirrors the published releases.
   Wissensbasis mit Quellen", ready to use in German, with example Word
   templates in `docs/examples`. A template can ask for the connection it needs
   and can start as the person (ADR 0165, addendum 1).
+- "Angebot aus der Wissensbasis mit Quellen" also writes the file for the
+  customer: the proven paragraphs alone, without source numbers, marks and
+  list of sources. Both files are released together. `docs/cited_text@1` gives
+  this text as `plain` (ADR 0217, addendum 1).
 
 ### Changed
 
@@ -62,6 +70,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Review: a submitted version whose slot "Dienstkonto" no one can fill any
+  more (every person with the right "zuordnen" for the account wrote it or
+  already decided another slot) says so and whom to ask
+  (`review.unfillable` of `GET /releases/{id}`), instead of waiting without
+  end.
 - Runs: a run an end step stopped with "failed" on purpose, also in a
   branch, names that step ("hat am Schritt … wie vorgesehen geendet") with
   its message, instead of "fehlgeschlagen, bevor ein Schritt lief" and
