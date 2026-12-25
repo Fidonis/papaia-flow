@@ -53,6 +53,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A person holding only the catalog role `flow-member` can start runs: the
+  role carries the rights of `flow-user` (it was refused with
+  `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
+  Flow without the far wider `flow-author`). Also in "what may X".
 - Runs: a run an end step stopped with "failed" on purpose, also in a
   branch, names that step ("hat am Schritt … wie vorgesehen geendet") with
   its message, instead of "fehlgeschlagen, bevor ein Schritt lief" and

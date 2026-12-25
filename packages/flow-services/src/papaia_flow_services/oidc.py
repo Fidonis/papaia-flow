@@ -46,6 +46,17 @@ TOKEN_MAX_BYTES = 16 * 1024
 # filter of flow-directory.
 PERSON_ID = re.compile(r"[!#-~]{1,255}")
 ROLE_PREFIX = "flow-"
+# The catalog role a person of the platform gets to use Flow (names.py,
+# CATALOG_ROLES): it carries the rights of ``flow-user`` and nothing more.
+# Without it a person holding only the catalog role could not start a run
+# (FLOW-ACCESS-NO-ROLE), and the only role that would help gives far more.
+MEMBER_ROLE = "flow-member"
+MEMBER_RIGHTS = "flow-user"
+
+
+def with_member_rights(roles: frozenset[str]) -> frozenset[str]:
+    """The Flow roles a person acts with: ``flow-member`` adds ``flow-user``."""
+    return roles | {MEMBER_RIGHTS} if MEMBER_ROLE in roles else roles
 # Asymmetric algorithms only: a shared secret would let every holder of the
 # JWKS sign tokens, and ``none`` signs nothing.
 ALGORITHMS = frozenset({"RS256", "PS256", "PS384", "ES256", "ES384", "EdDSA"})
@@ -345,7 +356,7 @@ class OidcVerifier:
             raise TokenError("token is both person and service")
         return Principal(
             subject=str(claims["sub"]),
-            roles=frozenset(r for r in roles if r.startswith(ROLE_PREFIX)),
+            roles=with_member_rights(frozenset(r for r in roles if r.startswith(ROLE_PREFIX))),
             name=str(claims.get("preferred_username", "")),
             person_id=person_id,
             groups=self.mapping.groups_of(claims),
