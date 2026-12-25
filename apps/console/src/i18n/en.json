@@ -710,6 +710,7 @@
   "draft.incomplete": "Not saved yet: the workflow is not complete. What is missing is listed under “Problems”.",
   "library.editTitle": "Edit “{title}”",
   "approval.due": "Due",
+  "approval.openStudioEntry": "Open the entry in Studio",
   "approval.request": "Request",
   "value.yes": "Yes",
   "value.no": "No",
