@@ -3072,6 +3072,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
             "compare": review_view.compare(old, after),
             # Steps whose value or condition comes from a model answer (FLO-45-A9).
             "model_dependent": review_view.model_dependent(after),
+            # Folder triggers that will pick up the files already there.
+            "existing_files": review_view.existing_files(
+                None if old is None else load(old).data, load(after).data
+            ),
             "version_before": None
             if before is None
             else await self.versions.known(release["workflow"], before["definition_digest"]),

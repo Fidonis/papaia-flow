@@ -73,6 +73,39 @@ def _listed(
     return out
 
 
+# The folder trigger of the shipped files provider: its first poll starts
+# without a position and delivers every file already in the folder.
+FOLDER_TRIGGER = "files/new_file@"
+
+
+def existing_files(
+    before: Mapping[str, Any] | None, after: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """The folder triggers that start a run for every file already in the
+    folder once the version is active (round 2, no. 8): the subscription of a
+    trigger keeps its position from the version before only when that version
+    had the same trigger (same id and type); every other folder trigger
+    begins without one. The review names them before the activation."""
+    old = _by_id(_spec(before).get("triggers"))
+    out: list[dict[str, Any]] = []
+    for key, trig in _by_id(_spec(after).get("triggers")).items():
+        kind = str(trig.get("type", ""))
+        if not kind.startswith(FOLDER_TRIGGER):
+            continue
+        if key in old and str(old[key].get("type", "")) == kind:
+            continue
+        config = trig.get("config")
+        config = config if isinstance(config, Mapping) else {}
+        directory = config.get("directory")
+        out.append(
+            {
+                "directory": directory.strip("/")[:NAME_MAX] if isinstance(directory, str) else "",
+                "subfolders": config.get("subfolders") is True,
+            }
+        )
+    return out
+
+
 def changes(before: Mapping[str, Any] | None, after: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The changes from ``before`` (None: the first version) to ``after``,
     by kind: ``step_added``, ``step_removed``, ``step_changed``,

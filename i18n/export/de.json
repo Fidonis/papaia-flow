@@ -2295,6 +2295,21 @@
     "kind": "text"
   },
   {
+    "key": "console.review.existingFiles",
+    "text": "Achtung: Beim Aktivieren startet für jede Datei, die schon im Ordner {folder} liegt, ein Lauf, nicht nur für neue. Wer das nicht will, verschiebt die vorhandenen Dateien vorher.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesBelow",
+    "text": "Achtung: Beim Aktivieren startet für jede Datei, die schon im Ordner {folder} oder in seinen Unterordnern liegt, ein Lauf, nicht nur für neue. Wer das nicht will, verschiebt die vorhandenen Dateien vorher.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesRoot",
+    "text": "der Verbindung",
+    "kind": "text"
+  },
+  {
     "key": "console.review.activateBy",
     "text": "Aktivieren darf bei dieser Version nur, wer im Ordner Flow betreibt (Rolle Flow-Betrieb).",
     "kind": "text"
