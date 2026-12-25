@@ -28,6 +28,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from papaia_flow_services.block_catalogue import TITLES, TRIGGER_TITLES
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import validate_text
@@ -70,6 +71,53 @@ def _listed(
     for key, item in new.items():
         if key in old and old[key] != item:
             out.append({"kind": f"{kind}_changed", "name": _name(item)})
+    return out
+
+
+OUTLINE_MAX = 200
+_NESTED = ("steps", "catch", "finally", "default")
+_BRANCHED = ("branches", "cases")
+
+
+def _block_title(kind: str, trigger: bool) -> dict[str, str]:
+    """The title of a block in German and English; a block of a provider by its type."""
+    name = kind.split("@", 1)[0]
+    words = (TRIGGER_TITLES.get(name) if trigger else None) or TITLES.get(name)
+    return {"de": words[0], "en": words[1]} if words else {"de": name, "en": name}
+
+
+def outline(after: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """What the workflow does, in order (round 2, no. 9): its triggers and
+    steps with their titles and the title of their block, nested steps one
+    level deeper. The review shows it above the text compare."""
+    out: list[dict[str, Any]] = []
+
+    def item(raw: Any, depth: int, trigger: bool) -> None:
+        if len(out) >= OUTLINE_MAX or not isinstance(raw, Mapping):
+            return
+        out.append(
+            {
+                "kind": "trigger" if trigger else "step",
+                "depth": depth,
+                "name": _name(raw),
+                "block": _block_title(str(raw.get("type", "")), trigger),
+            }
+        )
+        if not trigger:
+            for key in _NESTED:
+                for child in raw.get(key) or [] if isinstance(raw.get(key), list) else []:
+                    item(child, depth + 1, False)
+            for key in _BRANCHED:
+                for branch in raw.get(key) or [] if isinstance(raw.get(key), list) else []:
+                    if isinstance(branch, Mapping) and isinstance(branch.get("steps"), list):
+                        for child in branch["steps"]:
+                            item(child, depth + 1, False)
+
+    spec = _spec(after)
+    for trig in spec.get("triggers") or [] if isinstance(spec.get("triggers"), list) else []:
+        item(trig, 0, True)
+    for step in spec.get("steps") or [] if isinstance(spec.get("steps"), list) else []:
+        item(step, 0, False)
     return out
 
 

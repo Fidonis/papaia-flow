@@ -12,6 +12,7 @@ import {
   type Decision,
   type Line,
   type ModelDependent,
+  type OutlineItem,
   type Release,
   type Result,
 } from "./releaseApi";
@@ -89,6 +90,19 @@ export function ChangeList({ lang, changes }: { readonly lang: Language; readonl
         );
       })}
     </List>
+  );
+}
+
+/** What the workflow does, in order: triggers first, nested steps indented. */
+function Outline({ lang, items }: { readonly lang: Language; readonly items: readonly OutlineItem[] }) {
+  return (
+    <ol className="flow-review-outline">
+      {items.map((o, i) => (
+        <li key={i} style={{ marginInlineStart: `${o.depth * 1.5}rem` }}>
+          {text(lang, o.kind === "trigger" ? "review.outlineTrigger" : "review.outlineStep", { name: o.name, block: o.block[lang] ?? o.block.en ?? "" })}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -248,10 +262,22 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           {text(lang, "review.note")} {r.changeNote}
         </p>
       )}
+      {r.outline.length > 0 && (
+        <Card title={text(lang, "review.outline")} id="review-outline">
+          <Outline lang={lang} items={r.outline} />
+          <p>
+            <a href={`/workflows/${encodeURIComponent(r.workflow)}`}>{text(lang, "review.openWorkflow", { name: r.title })}</a>
+          </p>
+        </Card>
+      )}
       <Card title={text(lang, "review.changes")} id="review-changes">
         {r.versionBefore !== null && <p>{text(lang, "review.against", { version: r.versionBefore })}</p>}
         <ChangeList lang={lang} changes={r.changes} />
-        <Compare lang={lang} lines={r.lines} cut={r.cut} />
+        {/* The text compare is for those who want the details (round 2, no. 9). */}
+        <details>
+          <summary>{text(lang, "review.compareShow")}</summary>
+          <Compare lang={lang} lines={r.lines} cut={r.cut} />
+        </details>
       </Card>
       {r.modelDependent.length > 0 && <ModelNotice lang={lang} steps={r.modelDependent} />}
       {r.decisions.length > 0 && (
