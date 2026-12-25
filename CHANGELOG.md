@@ -12,6 +12,11 @@ file mirrors the published releases.
 
 ### Added
 
+- The review of a version says what the workflow does, in order: its start
+  and its steps with their titles and blocks, nested steps indented
+  (`outline` of `GET /releases/{id}`), and links the workflow in the editor.
+  The text compare of the definition is folded away below the list of
+  changes.
 - The escalation of an approval is set as stages in the editor: after a time
   (minutes, hours, days, work days) remind of the task, add a person, a group
   or a role, end as rejected or cancel. The value stays the JSON of the

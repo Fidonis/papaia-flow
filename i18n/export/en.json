@@ -2240,6 +2240,31 @@
     "kind": "text"
   },
   {
+    "key": "console.review.outline",
+    "text": "What the workflow does",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineTrigger",
+    "text": "Start: {name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineStep",
+    "text": "{name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.openWorkflow",
+    "text": "View “{name}” in the editor",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.compareShow",
+    "text": "Show the text compare of the definition",
+    "kind": "text"
+  },
+  {
     "key": "console.review.activate",
     "text": "Activate now",
     "kind": "text"

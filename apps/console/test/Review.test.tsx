@@ -248,6 +248,25 @@ describe("ReviewPage", () => {
     expect(screen.getByRole("status").textContent).toMatch(/^Aktiv seit .* \(Version 2\.0\)$/);
   });
 
+  it("says what the workflow does in order, links it and folds the text compare away (round 2, no. 9)", async () => {
+    const review = {
+      changes: [],
+      compare: { lines: [], cut: false },
+      version_before: null,
+      outline: [
+        { kind: "trigger", depth: 0, name: "hand", block: { de: "Von Hand starten", en: "Start by hand" } },
+        { kind: "step", depth: 0, name: "Chef fragen", block: { de: "Freigabe", en: "Approval" } },
+        { kind: "step", depth: 1, name: "tell", block: { de: "Benachrichtigen", en: "Notify" } },
+      ],
+    };
+    shown(release({ review }), vi.fn(), vi.fn());
+    const items = await screen.findAllByRole("listitem");
+    expect(items.map((i) => i.textContent)).toContain("Start: hand (Von Hand starten)");
+    expect(items.map((i) => i.textContent)).toContain("tell (Benachrichtigen)");
+    expect(screen.getByRole("link", { name: /im Editor ansehen/ }).getAttribute("href")).toBe("/workflows/ra1");
+    expect(screen.getByText("Textvergleich der Definition zeigen").tagName).toBe("SUMMARY");
+  });
+
   it("says before the activation that the files already in a folder start runs (round 2, no. 8)", async () => {
     const review = { changes: [], compare: { lines: [], cut: false }, version_before: null, existing_files: [{ directory: "eingang", subfolders: true }, { directory: "", subfolders: false }] };
     shown(release({ state: "approved", review }), vi.fn(), vi.fn());
