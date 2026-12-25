@@ -84,6 +84,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
+  its hint no longer says "only for a local-dev core": the bundled Keycloak
+  of the core is reached at `keycloak:8443` with a certificate of the
+  platform CA on every installation.
 - The possible decisions of an approval read "Genehmigen, Ablehnen" in the
   editor instead of the stored `approve, reject`; a typed word becomes the
   short name the definition takes ("Freigeben" → `approve`, "Rückfrage" →
