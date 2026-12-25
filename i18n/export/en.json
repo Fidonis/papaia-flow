@@ -2130,6 +2130,11 @@
     "kind": "text"
   },
   {
+    "key": "console.review.unfillable",
+    "text": "No one can fill the slot \"Service account\" any more: the right \"assign\" for {account} is held only by people who wrote this version or already decided here, and a person decides only once. Ask the administration to give this right to another person (Administration › Service accounts); that person can then approve here.",
+    "kind": "text"
+  },
+  {
     "key": "console.review.other",
     "text": "No longer in review",
     "kind": "text"
