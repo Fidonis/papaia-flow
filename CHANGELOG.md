@@ -50,6 +50,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Runs: a run an end step stopped with "failed" on purpose, also in a
+  branch, names that step ("hat am Schritt … wie vorgesehen geendet") with
+  its message, instead of "fehlgeschlagen, bevor ein Schritt lief" and
+  "Fragen Sie den Betrieb"; a step that got values it cannot use asks to
+  check its settings and inputs (`next: check_input`) instead of resuming.
 - Editor: a trigger or step of a block that acts through a connection (a
   new file in a folder, a new mail) without one is listed under "Probleme"
   as a warning at its connection (`FLOW-CONNECTION-MISSING`); before, the

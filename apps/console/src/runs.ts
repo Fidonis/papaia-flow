@@ -17,7 +17,7 @@ export type ProblemCode =
   | "FLOW-TARGET-FORBIDDEN"
   | "FLOW-STEP-FAILED"
   | "FLOW-CONNECTION-WITHDRAWN";
-export type NextAction = "resume" | "ask_operator" | "ask_target_owner" | "ask_connection_owner";
+export type NextAction = "resume" | "ask_operator" | "ask_target_owner" | "ask_connection_owner" | "check_input" | "ended";
 export interface Problem {
   readonly code: ProblemCode;
   /** The code of the run when it failed before any step; null otherwise. */
@@ -135,7 +135,7 @@ const CODES: readonly ProblemCode[] = [
   "FLOW-STEP-FAILED",
   "FLOW-CONNECTION-WITHDRAWN",
 ];
-const NEXT: readonly NextAction[] = ["resume", "ask_operator", "ask_target_owner", "ask_connection_owner"];
+const NEXT: readonly NextAction[] = ["resume", "ask_operator", "ask_target_owner", "ask_connection_owner", "check_input", "ended"];
 const ACTIONS: readonly Action[] = ["resume", "cancel"];
 const VIEWS: readonly PayloadView[] = ["full", "redacted", "withheld"];
 

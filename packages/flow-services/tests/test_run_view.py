@@ -391,6 +391,30 @@ def test_a_run_that_failed_before_any_step_names_its_code_without_a_step() -> No
     assert plain["problem"]["reason"] is None
 
 
+def test_a_run_an_end_step_stopped_names_that_step_and_no_retry() -> None:
+    """Round 2, no. 12: an end step in a branch stopped the run with
+    "failed" as built; the page named it "failed before any step"."""
+    view = _person_run(
+        _step("check"),
+        state="failed",
+        failed_step="check[0]/too-high",
+        error_class="ended_failed",
+    )
+    out = _decorated(view, actions=("resume",))
+    assert out["problem"] == {
+        "code": STEP_FAILED,
+        "attempts": 0,
+        "next": "ended",
+        "step": "check[0]/too-high",
+    }
+
+
+def test_a_step_with_values_it_cannot_use_asks_to_check_them_not_to_resume() -> None:
+    failed = _step("write", "failed", error={"class": "invalid_input"})
+    out = _decorated(_service_run(failed, state="failed"), actions=("resume",))
+    assert out["steps"][0]["problem"] == {"code": STEP_FAILED, "attempts": 1, "next": "check_input"}
+
+
 def test_actions_are_the_ones_the_server_allows() -> None:
     out = _decorated(_person_run(_step("a")), actions=("cancel",))
     assert out["actions"] == ["cancel"]

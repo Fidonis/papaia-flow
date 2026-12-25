@@ -133,6 +133,15 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
   if (found === null) {
     return null;
   }
+  if (found.next === "ended") {
+    // Stopped on purpose by an end step: its message stands below the error.
+    return {
+      what: found.step === "" ? text(lang, "problem.endedNowhere") : text(lang, "problem.ended", { step: named(found.step) }),
+      consequence: text(lang, "consequence.ended"),
+      todo: text(lang, "next.ended"),
+      reference: `${found.code} ${run.traceId ?? String(run.runId)}`,
+    };
+  }
   if (found.step === "") {
     return {
       what: text(lang, "problem.beforeSteps"),
@@ -162,7 +171,9 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
         ? text(lang, "next.askTargetOwner")
         : found.next === "ask_connection_owner"
           ? text(lang, "next.askConnectionOwner")
-          : text(lang, "next.askOperator");
+          : found.next === "check_input"
+            ? text(lang, "next.checkInput", { step: named(found.step) })
+            : text(lang, "next.askOperator");
   return { what, consequence, todo, reference: `${found.code} ${run.traceId ?? String(run.runId)}` };
 }
 
@@ -768,7 +779,11 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
   }
   const run = answer.run;
   const titles = run.tree === null ? null : stepTitles(run.tree);
-  const named: Named = (stepId) => titles?.get(stepId) ?? stepId;
+  // A step in a branch is named by its path (`check[0]/too-high`): its own id is the last part.
+  const named: Named = (stepId) => {
+    const own = stepId.split("/").pop() ?? stepId;
+    return titles?.get(stepId) ?? titles?.get(own) ?? own;
+  };
   const problem = runProblem(lang, run, named);
   return (
     <div>
