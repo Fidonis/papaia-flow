@@ -122,10 +122,7 @@ async def admin_connections(api: FlowApi, call: Call) -> tuple[int, Any]:
     # A person a connection is shared with is named by the directory's display
     # name; a group keeps its name, a person without one keeps the id.
     persons = {
-        str(r["subject"])
-        for c in connections
-        for r in c["use_rights"]
-        if r["kind"] == "person"
+        str(r["subject"]) for c in connections for r in c["use_rights"] if r["kind"] == "person"
     }
     names = await api._display_names(persons)  # noqa: SLF001 - the API's own directory read
     for c in connections:

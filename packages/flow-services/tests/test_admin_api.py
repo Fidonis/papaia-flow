@@ -356,6 +356,8 @@ def test_a_shared_connection_is_offered_in_the_editor_and_its_secret_in_no_answe
             listed = {c["name"]: c for c in page.json()["connections"]}
             assert listed["crm-read"]["in_force"] == version
             assert listed["crm-read"]["use_rights"][0]["subject"] == "P-anna"
+            # The display name of the directory, "" without one (round 2, no. 13).
+            assert isinstance(listed["crm-read"]["use_rights"][0]["name"], str)
             offered = await keep(
                 await _get(r, "/editor/connections?folder=/demo", "flow-author", sub="anna")
             )
