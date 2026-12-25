@@ -2295,6 +2295,21 @@
     "kind": "text"
   },
   {
+    "key": "console.review.existingFiles",
+    "text": "Note: on activation a run starts for every file already in the folder {folder}, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesBelow",
+    "text": "Note: on activation a run starts for every file already in the folder {folder} or its subfolders, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesRoot",
+    "text": "of the connection",
+    "kind": "text"
+  },
+  {
     "key": "console.review.activateBy",
     "text": "Only a person who runs Flow in the folder (role Flow operations) may activate this version.",
     "kind": "text"
@@ -2751,7 +2766,7 @@
   },
   {
     "key": "console.guided.who.personField",
-    "text": "Id of the person",
+    "text": "Name of the person",
     "kind": "text"
   },
   {
@@ -3867,6 +3882,26 @@
   {
     "key": "console.editor.principal.person",
     "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.chosenPerson",
+    "text": "Chosen: {name}. The person is stored, not the name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.chosenGroup",
+    "text": "Chosen: group {name}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typePerson",
+    "text": "Type a name and choose a suggestion from the list.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typeGroup",
+    "text": "Type a group name; the list suggests known groups.",
     "kind": "text"
   },
   {

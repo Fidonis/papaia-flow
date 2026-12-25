@@ -136,7 +136,7 @@ describe("overview and guided start", () => {
     fireEvent.click(screen.getByLabelText("Wenn ich ihn starte"));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
-    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
+    fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     await screen.findByLabelText("Ordner");
     for (const label of ["Titel", "Kurzname", "Ordner"]) {
