@@ -21,7 +21,9 @@ gallery:
       file storage; the texts are German.
   run_as: caller
   blocks:
-    qdrant_collections/search_my_collections@1: {de: "Wissensbasis: in eigenen Sammlungen suchen", en: "Knowledge base: search own collections"}
+    qdrant_collections/search_my_collections@1:
+      de: "Wissensbasis: in eigenen Sammlungen suchen"
+      en: "Knowledge base: search own collections"
     files/read_file@1: {de: "Dateien: Datei lesen", en: "Files: read a file"}
     files/write_file@1: {de: "Dateien: Datei schreiben", en: "Files: write a file"}
     files/move_file@1: {de: "Dateien: Datei verschieben", en: "Files: move a file"}
@@ -46,7 +48,11 @@ spec:
         additionalProperties: false
         required: [nummer, kunde, datum, thema]
         properties:
-          nummer: {type: string, title: "Angebotsnummer (Großbuchstaben, Ziffern, Bindestrich)", pattern: "^[A-Z0-9-]{1,40}$", maxLength: 40}
+          nummer:
+            type: string
+            title: Angebotsnummer (Großbuchstaben, Ziffern, Bindestrich)
+            pattern: "^[A-Z0-9-]{1,40}$"
+            maxLength: 40
           kunde: {type: string, title: Kunde, minLength: 1, maxLength: 200}
           datum: {type: string, title: Datum, format: date}
           thema: {type: string, title: "Worum geht es in dem Angebot?", minLength: 10, maxLength: 2000}

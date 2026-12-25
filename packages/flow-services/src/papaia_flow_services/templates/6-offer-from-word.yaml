@@ -34,7 +34,11 @@ spec:
         additionalProperties: false
         required: [nummer, kunde, datum, leistung_1, preis_1]
         properties:
-          nummer: {type: string, title: "Angebotsnummer (Großbuchstaben, Ziffern, Bindestrich)", pattern: "^[A-Z0-9-]{1,40}$", maxLength: 40}
+          nummer:
+            type: string
+            title: Angebotsnummer (Großbuchstaben, Ziffern, Bindestrich)
+            pattern: "^[A-Z0-9-]{1,40}$"
+            maxLength: 40
           kunde: {type: string, title: Kunde, minLength: 1, maxLength: 200}
           datum: {type: string, title: Datum, format: date}
           leistung_1: {type: string, title: "Position 1: Leistung", minLength: 1, maxLength: 400}
