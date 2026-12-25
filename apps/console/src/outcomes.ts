@@ -45,3 +45,36 @@ export function outcomeState(lang: Language, outcome: string): string {
 export function primaryOutcome(outcomes: readonly string[]): string | null {
   return outcomes.find(isApproving) ?? outcomes[0] ?? null;
 }
+
+// The editor names outcomes in words (round 2, no. 6): "Genehmigen, Ablehnen"
+// instead of "approve, reject". A typed word becomes the short name the
+// definition takes: the words of approving and rejecting in either language,
+// any other word in small letters without umlauts ("Rückfrage" → "rueckfrage").
+const APPROVE_WORDS: ReadonlySet<string> = new Set(["genehmigen", "freigeben", "zustimmen", "approve", "approved", "genehmigt"]);
+const REJECT_WORDS: ReadonlySet<string> = new Set(["ablehnen", "reject", "rejected", "abgelehnt"]);
+const UMLAUT: Readonly<Record<string, string>> = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
+
+/** The word the editor shows for a stored outcome. */
+export function outcomeWord(lang: Language, outcome: string): string {
+  return outcome === "approve" ? text(lang, "approval.approve") : outcome === "reject" ? text(lang, "approval.reject") : outcome;
+}
+
+/** The short name of a typed outcome; a word that gives none stays as typed (and the field says why). */
+export function outcomeName(word: string): string {
+  const lower = word.trim().toLowerCase();
+  if (APPROVE_WORDS.has(lower)) {
+    return "approve";
+  }
+  if (REJECT_WORDS.has(lower)) {
+    return "reject";
+  }
+  const name = lower
+    .replace(/[äöüß]/gu, (c) => UMLAUT[c] ?? c)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/gu, "")
+    .replace(/[^a-z0-9_-]+/gu, "_")
+    .replace(/^[^a-z]+/u, "")
+    .replace(/_+$/u, "")
+    .slice(0, 63);
+  return name === "" ? word.trim() : name;
+}
