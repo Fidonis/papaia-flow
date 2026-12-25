@@ -79,6 +79,7 @@ export type ProblemCode =
   | "FLOW-REQUIRED-MISSING"
   | "FLOW-REF-MISSING"
   | "FLOW-TRIGGER-MISSING"
+  | "FLOW-CONNECTION-MISSING"
   | "FLOW-EXPR-FORWARD-REFERENCE"
   | "FLOW-TRIGGER-FIELD-UNKNOWN"
   | "FLOW-SCHEDULE-NO-SA"
@@ -727,6 +728,11 @@ export function checkDefinition(
       }
     }
     out.push(...references);
+    // A block that acts through a connection (a file in a folder, a mail
+    // box) cannot work without one; the release does not refuse it.
+    if (block.connects === true && (typeof step.connection !== "string" || step.connection.trim() === "")) {
+      out.push({ code: "FLOW-CONNECTION-MISSING", step: id, field: "connection", values: { step: name, kind }, warning: true });
+    }
   }
   out.push(...structureProblems(definition, blocks, lang));
   // A read of a step that has not run there, in document order, as flow-api checks it.

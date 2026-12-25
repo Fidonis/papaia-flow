@@ -26,9 +26,15 @@ from __future__ import annotations
 # Codes of the editor's check of a block's settings against its schema in the
 # catalogue (fixed texts of FL-11): a required value left empty, a value taken
 # from a step or trigger field the workflow no longer has, and a draft without
-# a trigger (ADR 0211).
+# a trigger (ADR 0211), and a step of a block that acts through a connection
+# without one (a warning: the release does not refuse it, the run cannot work).
 EDITOR_CODES: frozenset[str] = frozenset(
-    {"FLOW-REQUIRED-MISSING", "FLOW-REF-MISSING", "FLOW-TRIGGER-MISSING"}
+    {
+        "FLOW-REQUIRED-MISSING",
+        "FLOW-REF-MISSING",
+        "FLOW-TRIGGER-MISSING",
+        "FLOW-CONNECTION-MISSING",
+    }
 )
 
 # Codes the API's check adds from other packages: a trigger field read that no

@@ -155,6 +155,11 @@
       "consequence": "submit_blocked",
       "todo": "Grundlage der Übermittlung wählen."
     },
+    "FLOW-CONNECTION-MISSING": {
+      "what": "{kind} „{step}“ hat keine Verbindung und kann so nicht arbeiten; aktiviert startet oder läuft der Ablauf an dieser Stelle nicht.",
+      "consequence": "change_kept",
+      "todo": "Wählen Sie im Schritt unter „Verbindung“ eine Verbindung; fehlt eine passende, bitten Sie {contact}."
+    },
     "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
       "what": "Eine Antwort ins Gespräch braucht den Start aus dem Gespräch.",
       "consequence": "submit_blocked",

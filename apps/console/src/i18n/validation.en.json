@@ -155,6 +155,11 @@
       "consequence": "submit_blocked",
       "todo": "Choose the basis of the transfer."
     },
+    "FLOW-CONNECTION-MISSING": {
+      "what": "{kind} \"{step}\" has no connection and cannot work like this; once active, the workflow does not start or go on at this point.",
+      "consequence": "change_kept",
+      "todo": "Choose a connection under \"Connection\" in the step; if none fits, ask {contact}."
+    },
     "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
       "what": "A reply into the conversation needs the start from a conversation.",
       "consequence": "submit_blocked",

@@ -716,6 +716,8 @@ export function StepForm(props: StepFormProps): ReactElement {
             [`${id}-x-when-subject`, `${id}-x-when-raw`, `${id}-start-subject`, `${id}-start-raw`, `${id}-x-when-mode`, `${id}-start-mode`, `${id}-x-when-open`, `${id}-start-open`]
           : props.focus === "cases"
             ? [`${id}-cases-error`]
+            : props.focus === "connection"
+              ? [`${id}-connection`, `${id}-title`]
             : kase !== null
               ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
               : [`${id}-f-${props.focus}`, `${id}-x-${props.focus}`];

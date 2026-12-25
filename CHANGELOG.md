@@ -50,6 +50,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: a trigger or step of a block that acts through a connection (a
+  new file in a folder, a new mail) without one is listed under "Probleme"
+  as a warning at its connection (`FLOW-CONNECTION-MISSING`); before, the
+  draft looked complete and the activated workflow never started.
 - Editor: a step title with expressions reads on the canvas and in messages
   as "Rechnung «Rechnungsnummer»" (a trigger field by its label, any other
   expression as "«…»"), not as `${trigger.data.invoice_no}`.

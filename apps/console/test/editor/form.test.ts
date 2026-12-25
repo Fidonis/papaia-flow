@@ -219,3 +219,21 @@ describe("order of the fields", () => {
   });
 });
 
+
+describe("a block that acts through a connection (round 2, no. 8)", () => {
+  const files: BlockChoice = { type: "nextcloud/file-added@1", kind: "trigger", name: "Neue Datei im Ordner", connects: true };
+  const draft = (connection?: string): Definition =>
+    ({
+      apiVersion: "flow.papaia.de/v1",
+      kind: "Workflow",
+      metadata: { name: "dateien", title: "Dateien" },
+      spec: { triggers: [{ id: "neu", type: "nextcloud/file-added@1", ...(connection === undefined ? {} : { connection }) }], steps: [] },
+    }) as unknown as Definition;
+
+  it("warns at the connection while the step names none, and the warning has a text", () => {
+    const found = checkDefinition(draft(), [files], "de").filter((p) => p.code === "FLOW-CONNECTION-MISSING");
+    expect(found).toEqual([{ code: "FLOW-CONNECTION-MISSING", step: "neu", field: "connection", values: { step: "Neue Datei im Ordner", kind: "Auslöser" }, warning: true }]);
+    expect(validationMessage("de", "FLOW-CONNECTION-MISSING", found[0]?.values ?? {}).what).toContain("„Neue Datei im Ordner“ hat keine Verbindung");
+    expect(checkDefinition(draft("nextcloud-team"), [files], "de").some((p) => p.code === "FLOW-CONNECTION-MISSING")).toBe(false);
+  });
+});
