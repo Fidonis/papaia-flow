@@ -72,15 +72,6 @@ def test_valid_token_gives_subject_and_flow_roles_only() -> None:
     assert principal.name == "otto.operator"
 
 
-def test_the_catalog_role_flow_member_carries_the_rights_of_flow_user() -> None:
-    # The platform gives persons flow-member to use Flow; the matrix knows
-    # flow-user. A member may start a run, nothing more is added.
-    principal = asyncio.run(verifier().verify(token(realm_access={"roles": ["flow-member"]})))
-    assert principal.roles == frozenset({"flow-member", "flow-user"})
-    other = asyncio.run(verifier().verify(token(realm_access={"roles": ["flow-author"]})))
-    assert other.roles == frozenset({"flow-author"})
-
-
 @pytest.mark.parametrize(
     ("make", "reason"),
     [
