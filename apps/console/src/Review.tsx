@@ -99,7 +99,7 @@ function Outline({ lang, items }: { readonly lang: Language; readonly items: rea
     <ol className="flow-review-outline">
       {items.map((o, i) => (
         <li key={i} style={{ marginInlineStart: `${o.depth * 1.5}rem` }}>
-          {text(lang, o.kind === "trigger" ? "review.outlineTrigger" : "review.outlineStep", { name: o.name, block: o.block[lang] ?? o.block.en ?? "" })}
+          {text(lang, o.kind === "trigger" ? "review.outlineTrigger" : "review.outlineStep", { name: o.name, kind: o.block[lang] ?? o.block.en ?? "" })}
         </li>
       ))}
     </ol>

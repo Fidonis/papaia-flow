@@ -2246,12 +2246,12 @@
   },
   {
     "key": "console.review.outlineTrigger",
-    "text": "Start: {name} ({block})",
+    "text": "Start: {name} ({kind})",
     "kind": "text"
   },
   {
     "key": "console.review.outlineStep",
-    "text": "{name} ({block})",
+    "text": "{name} ({kind})",
     "kind": "text"
   },
   {
