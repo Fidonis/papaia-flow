@@ -1619,6 +1619,11 @@
   "cause": "The check folder of the smoke cannot be renamed, moved, shared or deleted, has no subfolders, and no workflow is moved into or out of it.",
   "next": "Create the workflow anew in another folder; give shares and bindings in another folder."
  },
+ "FLOW-CONNECTION-MISSING": {
+  "text": "A step needs a connection and names none.",
+  "cause": "The block works through a connection of its provider (e.g. a folder or a mailbox); without one the workflow does not start or go on at this point.",
+  "next": "Choose a connection under \"Connection\" in the step."
+ },
  "FLOW-REQUIRED-MISSING": {
   "text": "A required value of a step is missing.",
   "cause": "The schema of the block in the catalogue requires this value.",
