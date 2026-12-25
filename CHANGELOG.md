@@ -90,6 +90,9 @@ file mirrors the published releases.
   its hint no longer says "only for a local-dev core": the bundled Keycloak
   of the core is reached at `keycloak:8443` with a certificate of the
   platform CA on every installation.
+- Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`
+  are empty in `.env.example` and optional in the manifest; an install without
+  questions no longer stops at the start with "still hold a placeholder".
 - The possible decisions of an approval read "Genehmigen, Ablehnen" in the
   editor instead of the stored `approve, reject`; a typed word becomes the
   short name the definition takes ("Freigeben" → `approve`, "Rückfrage" →

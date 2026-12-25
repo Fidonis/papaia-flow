@@ -314,6 +314,7 @@ env_prompts:
     label: "Client secret of flow-control at the connection registry"
     hint: "Issued by the connection registry for PAPAIA_FLOW_CONNECT_CLIENT_ID; empty while PAPAIA_FLOW_CONNECT_URL is empty"
     type: text
+    optional: true
 
   PAPAIA_FLOW_SIEM_TARGET:
     label: "SIEM target (optional)"
@@ -337,6 +338,7 @@ env_prompts:
     label: "Check accounts of the smoke test"
     hint: "Three user names of the platform realm, comma separated (A,B,C), each a person with a password only; empty for none"
     type: text
+    optional: true
     default: ""
     pattern: "^([A-Za-z0-9][A-Za-z0-9._@-]{0,63},[A-Za-z0-9][A-Za-z0-9._@-]{0,63},[A-Za-z0-9][A-Za-z0-9._@-]{0,63})?$"
 
