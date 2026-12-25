@@ -16,6 +16,14 @@ export interface Template {
   readonly own: number | null;
   /** Whether the person may remove the own template. */
   readonly removable: boolean;
+  /** The connections the author chooses when taking it: placeholder, provider and label. */
+  readonly connections: readonly NeededConnection[];
+}
+
+export interface NeededConnection {
+  readonly name: string;
+  readonly provider: string;
+  readonly title: string;
 }
 
 export interface Created {
@@ -77,6 +85,16 @@ function loaded<T>(answer: Answer, read: (body: Record<string, unknown>) => T): 
   return answer.status === 403 ? { kind: "forbidden" } : { kind: "failed" };
 }
 
+function readNeeded(value: unknown, lang: Language): NeededConnection[] {
+  return (Array.isArray(value) ? value : []).flatMap((raw): NeededConnection[] => {
+    const c = record(raw);
+    const name = str(c?.name);
+    const provider = str(c?.provider);
+    const title = c === null ? null : inLang(c.title, lang);
+    return name === null || !ID.test(name) || provider === null || title === null ? [] : [{ name, provider, title }];
+  });
+}
+
 /** The answer of `GET /api/v1/start/templates`; malformed entries are left out. */
 export function readTemplates(body: Record<string, unknown>, lang: Language): Template[] {
   const list = Array.isArray(body.templates) ? body.templates : [];
@@ -96,6 +114,7 @@ export function readTemplates(body: Record<string, unknown>, lang: Language): Te
         locked: locked === null ? null : inLang(locked.reason, lang) ?? "",
         own: null,
         removable: false,
+        connections: readNeeded(t.connections, lang),
       },
     ];
   });
@@ -121,6 +140,7 @@ function readOwn(body: Record<string, unknown>, lang: Language): Template[] {
         locked: locked === null ? null : inLang(locked.reason, lang) ?? "",
         own,
         removable: t.removable === true,
+        connections: [],
       },
     ];
   });

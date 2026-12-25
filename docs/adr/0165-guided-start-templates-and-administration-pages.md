@@ -86,3 +86,28 @@ newcomers: they name connections and identities an installation replaces.
   from the diagnosis of the delivery (FLO-12-A3). The link to Me from "Meine
   Einstellungen" (FLO-12-A4), and the archive variant of "Antrag mit Freigabe
   und Ablage" once the archive add-on declares an upload action.
+
+## Addendum 1 (2026-12-25): templates that need a connection, templates that start as the person
+
+Two templates fill Word documents (ADR 0216, ADR 0217): "Angebot aus einer
+Word-Vorlage" and "Angebot aus der Wissensbasis mit Quellen". They read and
+write files, and the second one searches with the rights of the person who
+starts it. Point 1 ("a template names no connection") is amended:
+
+- `gallery.connections` declares a placeholder with its provider and a label.
+  `GET /start/templates` lists it; the console offers the connections of the
+  chosen folder that belong to this provider. `POST /start/drafts` takes
+  `connections` (placeholder to name), refuses a missing or unknown one and
+  puts the name into the steps. The right of use is checked where it is
+  checked for every draft, in flow-api.
+- `gallery.run_as: caller` keeps the identity mode of the template. The
+  service account is still named: it runs the service blocks.
+- The forms of both templates hold only fields the console can show. An offer
+  has up to five items with a field each for text and price; a list of any
+  length needs a form field for lists, which does not exist yet.
+- `dependentRequired` of a form's schema is answered at the field that is
+  missing. A text field of 1000 characters or more is shown with several lines.
+- The texts inside a template are German, as in the five templates before;
+  title and description are given in both languages.
+- `docs/examples` holds a Word template for each, with the placeholders the
+  steps fill. A test fills both.

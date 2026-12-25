@@ -565,6 +565,8 @@
   "start.problem.name": "The short name starts with a lower-case letter and holds only lower-case letters, digits and hyphens.",
   "start.problem.folder": "Choose a folder.",
   "start.problem.account": "Choose a service account.",
+  "start.problem.connection": "Choose the connection the workflow uses.",
+  "start.connection": "Connection for: {name}",
   "templates.title": "Templates",
   "templates.own": "Own templates",
   "templates.ownNone": "No own templates yet. Whoever manages a folder can keep an active workflow of the library as a template.",

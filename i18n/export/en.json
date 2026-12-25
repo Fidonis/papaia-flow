@@ -2830,6 +2830,16 @@
     "kind": "text"
   },
   {
+    "key": "console.start.problem.connection",
+    "text": "Choose the connection the workflow uses.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.connection",
+    "text": "Connection for: {name}",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.title",
     "text": "Templates",
     "kind": "text"

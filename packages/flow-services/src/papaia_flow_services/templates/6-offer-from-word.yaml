@@ -1,0 +1,147 @@
+# Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
+# `gallery` describes it; `spec` becomes the draft with the name, folder,
+# title, service account and connection the author gives. Roles are
+# placeholders. The way of the reference template S6 (ADR 0216) with the
+# fields a form of the console can show: up to five items instead of a list.
+# A release holds for exactly the file that was presented.
+gallery:
+  title: {de: Angebot aus einer Word-Vorlage, en: Offer from a Word template}
+  description:
+    de: >-
+      Ein Formular füllt Ihre Word-Vorlage mit Kunde, Positionen und Summe. Die
+      Vertriebsleitung liest den Entwurf und gibt genau diese Datei frei. Die
+      Vorlage liegt in der Dateiablage unter vorlagen/angebot.docx.
+    en: >-
+      A form fills your Word template with customer, items and total. The sales
+      lead reads the draft and releases exactly this file. The template is
+      vorlagen/angebot.docx of the file storage; the texts are German.
+  blocks:
+    files/read_file@1: {de: "Dateien: Datei lesen", en: "Files: read a file"}
+    files/write_file@1: {de: "Dateien: Datei schreiben", en: "Files: write a file"}
+    files/move_file@1: {de: "Dateien: Datei verschieben", en: "Files: move a file"}
+    docs/docx_fill@1: {de: "Dokumente: Word-Vorlage ausfüllen", en: "Documents: fill a Word template"}
+  connections:
+    ablage: {provider: files, title: {de: Dateiablage, en: File storage}}
+spec:
+  data_class: internal
+  concurrency: {key: "${trigger.data.nummer}", max: 1, on_conflict: reject}
+  triggers:
+    - id: request
+      type: form@1
+      title: Angebot schreiben
+      input_schema:
+        type: object
+        additionalProperties: false
+        required: [nummer, kunde, datum, leistung_1, preis_1]
+        properties:
+          nummer: {type: string, title: "Angebotsnummer (Großbuchstaben, Ziffern, Bindestrich)", pattern: "^[A-Z0-9-]{1,40}$", maxLength: 40}
+          kunde: {type: string, title: Kunde, minLength: 1, maxLength: 200}
+          datum: {type: string, title: Datum, format: date}
+          leistung_1: {type: string, title: "Position 1: Leistung", minLength: 1, maxLength: 400}
+          preis_1: {type: number, title: "Position 1: Preis in Euro", minimum: 0}
+          leistung_2: {type: string, title: "Position 2: Leistung", minLength: 1, maxLength: 400}
+          preis_2: {type: number, title: "Position 2: Preis in Euro", minimum: 0}
+          leistung_3: {type: string, title: "Position 3: Leistung", minLength: 1, maxLength: 400}
+          preis_3: {type: number, title: "Position 3: Preis in Euro", minimum: 0}
+          leistung_4: {type: string, title: "Position 4: Leistung", minLength: 1, maxLength: 400}
+          preis_4: {type: number, title: "Position 4: Preis in Euro", minimum: 0}
+          leistung_5: {type: string, title: "Position 5: Leistung", minLength: 1, maxLength: 400}
+          preis_5: {type: number, title: "Position 5: Preis in Euro", minimum: 0}
+          anmerkung: {type: string, title: Anmerkung, maxLength: 4000}
+        # An item has both or neither: a price nobody entered is no zero.
+        dependentRequired:
+          leistung_2: [preis_2]
+          preis_2: [leistung_2]
+          leistung_3: [preis_3]
+          preis_3: [leistung_3]
+          leistung_4: [preis_4]
+          preis_4: [leistung_4]
+          leistung_5: [preis_5]
+          preis_5: [leistung_5]
+  steps:
+    - id: template
+      type: files/read_file@1
+      title: Word-Vorlage lesen
+      connection: ablage
+      input: {path: vorlagen/angebot.docx}
+    - id: fill
+      type: docs/docx_fill@1
+      title: Vorlage ausfüllen
+      input:
+        artifact: "${steps.template.output.artifact}"
+        data:
+          nummer: "${trigger.data.nummer}"
+          kunde: "${trigger.data.kunde}"
+          datum: "${trigger.data.datum}"
+          positionen: >-
+            ${[{'leistung': trigger.data.leistung_1, 'preis': double(trigger.data.preis_1)}]
+            + (has(trigger.data.leistung_2) ? [{'leistung': trigger.data.leistung_2, 'preis': double(trigger.data.preis_2)}] : [])
+            + (has(trigger.data.leistung_3) ? [{'leistung': trigger.data.leistung_3, 'preis': double(trigger.data.preis_3)}] : [])
+            + (has(trigger.data.leistung_4) ? [{'leistung': trigger.data.leistung_4, 'preis': double(trigger.data.preis_4)}] : [])
+            + (has(trigger.data.leistung_5) ? [{'leistung': trigger.data.leistung_5, 'preis': double(trigger.data.preis_5)}] : [])}
+          summe: >-
+            ${double(trigger.data.preis_1)
+            + (has(trigger.data.preis_2) ? double(trigger.data.preis_2) : 0.0)
+            + (has(trigger.data.preis_3) ? double(trigger.data.preis_3) : 0.0)
+            + (has(trigger.data.preis_4) ? double(trigger.data.preis_4) : 0.0)
+            + (has(trigger.data.preis_5) ? double(trigger.data.preis_5) : 0.0)}
+          anmerkung: "${has(trigger.data.anmerkung) ? trigger.data.anmerkung : ''}"
+        language: de
+    - id: draft
+      type: files/write_file@1
+      title: Entwurf ablegen
+      connection: ablage
+      idempotency_key: "draft-${trigger.id}"
+      input:
+        path: "entwuerfe/angebot-${trigger.data.nummer}.docx"
+        artifact: "${steps.fill.output.artifact}"
+        overwrite: true
+    - id: release
+      type: approval@1
+      title: "Angebot ${trigger.data.nummer} für ${trigger.data.kunde} freigeben"
+      assignees: {groups: [sales-lead]}
+      details:
+        Datei: "${steps.draft.output.path}"
+        Prüfsumme: "${steps.fill.output.artifact.sha256}"
+      outcomes: [approve, reject]
+    - id: route
+      type: switch@1
+      title: Freigegeben?
+      cases:
+        - when: "${steps.release.output.decision == 'approve'}"
+          steps:
+            - id: presented
+              type: files/read_file@1
+              title: Entwurf noch einmal lesen
+              connection: ablage
+              input: {path: "${steps.draft.output.path}"}
+            - id: same
+              type: switch@1
+              title: Noch dieselbe Datei?
+              cases:
+                - when: "${steps.presented.output.artifact.sha256 == steps.fill.output.artifact.sha256}"
+                  steps:
+                    - id: file
+                      type: files/move_file@1
+                      title: Freigegebenes Angebot ablegen
+                      connection: ablage
+                      idempotency_key: "file-${trigger.id}"
+                      input:
+                        from: "${steps.draft.output.path}"
+                        to: "freigegeben/angebot-${trigger.data.nummer}.docx"
+                    - id: released
+                      type: notify@1
+                      to: {groups: [sales]}
+                      text: "Angebot ${trigger.data.nummer} ist freigegeben: ${steps.file.output.path}"
+              default:
+                - id: changed
+                  type: notify@1
+                  to: {groups: [sales, sales-lead]}
+                  text: >-
+                    Angebot ${trigger.data.nummer} wurde nach der Vorlage zur Freigabe geändert
+                    und ist deshalb nicht freigegeben. Bitte neu starten.
+      default:
+        - id: rejected
+          type: notify@1
+          to: {groups: [sales]}
+          text: "Angebot ${trigger.data.nummer} wurde nicht freigegeben. Der Entwurf: ${steps.draft.output.path}"
