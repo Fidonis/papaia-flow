@@ -330,7 +330,7 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   await saved;
   await configure(page, "Benachrichtigen", async (form) => {
     await form.getByLabel("Art von „Empfänger“").selectOption({ label: "Gruppe" });
-    await form.getByRole("textbox", { name: "Empfänger" }).fill("office");
+    await form.getByRole("combobox", { name: "Empfänger", exact: true }).fill("office");
     await form.getByRole("textbox", { name: "Nachricht" }).fill("Ein PDF ist da.");
   });
   await configure(page, "Zwischenergebnis ablegen", FILED);

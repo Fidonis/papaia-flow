@@ -412,7 +412,15 @@ async def admin_service_accounts(api: FlowApi, call: Call) -> tuple[int, Any]:
     )
     # The workflows of the check folder are named nowhere (ADR 0176).
     library = [d for d in await api.deployments.library() if not in_check_folder(str(d["folder"]))]
-    return 200, {"service_accounts": overview(rights, targets, library)}
+    accounts = overview(rights, targets, library)
+    # The persons responsible by the directory's display name (round 2,
+    # no. 13); a person without one keeps the id.
+    names = await api._display_names(  # noqa: SLF001 - the API's own directory read
+        {p for a in accounts for p in a["responsible"]}
+    )
+    for a in accounts:
+        a["responsible_names"] = [names.get(p, p) for p in a["responsible"]]
+    return 200, {"service_accounts": accounts}
 
 
 async def admin_settings(api: FlowApi, call: Call) -> tuple[int, Any]:

@@ -257,7 +257,8 @@ export function readServiceAccounts(body: Record<string, unknown>): ServiceAccou
       {
         account,
         purpose: str(a.purpose) ?? "",
-        responsible: strings(a.responsible),
+        // The display names flow-api reads from the directory, the ids without them.
+        responsible: Array.isArray(a.responsible_names) && a.responsible_names.length === strings(a.responsible).length ? strings(a.responsible_names) : strings(a.responsible),
         targets: strings(a.targets),
         workflows: workflows.flatMap((w) => {
           const name = str(record(w)?.workflow);

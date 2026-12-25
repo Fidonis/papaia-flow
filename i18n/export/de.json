@@ -2791,7 +2791,7 @@
   },
   {
     "key": "console.guided.who.personField",
-    "text": "Kennung der Person",
+    "text": "Name der Person",
     "kind": "text"
   },
   {
@@ -3907,6 +3907,26 @@
   {
     "key": "console.editor.principal.person",
     "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.chosenPerson",
+    "text": "Gewählt: {name}. Gespeichert wird die Person, nicht der Name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.chosenGroup",
+    "text": "Gewählt: Gruppe {name}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typePerson",
+    "text": "Namen eintippen und einen Vorschlag aus der Liste wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typeGroup",
+    "text": "Gruppennamen eintippen; bekannte Gruppen schlägt die Liste vor.",
     "kind": "text"
   },
   {

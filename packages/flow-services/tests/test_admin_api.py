@@ -42,7 +42,13 @@ def test_the_pages_are_reading_operations_with_their_rights() -> None:
     assert ops["admin_connections"].action == ops["set_secret"].action  # flow-admin only
     assert ops["admin_emergency_stop"].action == ops["set_switch"].action
     assert ops["editor_connections"].action == ops["create_start_draft"].action
-    for name in ("admin_connections", "admin_emergency_stop", "editor_connections"):
+    assert ops["editor_directory"].action == ops["create_start_draft"].action
+    for name in (
+        "admin_connections",
+        "admin_emergency_stop",
+        "editor_connections",
+        "editor_directory",
+    ):
         assert not ops[name].writes
         assert ops[name].method == "GET"
 
@@ -368,6 +374,25 @@ def test_a_shared_connection_is_offered_in_the_editor_and_its_secret_in_no_answe
                 await _get(r, "/editor/connections?folder=/demo", "flow-author", sub="ben")
             )
             assert other.json()["connections"] == []
+            # Who decides by name (round 2, no. 4): an author finds persons and
+            # groups and the names of ids; bounds are refused, a member is not let in.
+            persons = await keep(
+                await _get(r, "/editor/directory?kind=persons&q=an", "flow-author", sub="anna")
+            )
+            assert persons.status_code == 200, persons.text  # noqa: PLR2004
+            assert all(set(p) == {"id", "display"} for p in persons.json()["persons"])
+            assert all("@" not in p["display"].split(" (")[0] for p in persons.json()["persons"])
+            groups = await _get(r, "/editor/directory?kind=groups&q=fl", "flow-author", sub="anna")
+            assert isinstance(groups.json()["groups"], list), groups.text
+            named = await _get(
+                r, "/editor/directory?kind=persons&ids=P-anna", "flow-author", sub="anna"
+            )
+            assert named.status_code == 200, named.text  # noqa: PLR2004
+            for bad in ("q=a", "kind=roles&q=ab", "kind=groups&ids=x", "q=ab&other=1"):
+                refused = await _get(r, f"/editor/directory?{bad}", "flow-author", sub="anna")
+                assert refused.status_code in (400, 422), (bad, refused.text)
+            member = await _get(r, "/editor/directory?q=an", "flow-user", sub="ben", groups=())
+            assert member.status_code in (403, 404), member.text
             for bad in ("demo", "/demo?x", "/" + "a" * 300):
                 refused = await _get(r, f"/editor/connections?folder={bad}", "flow-author")
                 assert refused.status_code in (400, 422), (bad, refused.text)

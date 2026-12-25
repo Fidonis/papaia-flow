@@ -17,6 +17,15 @@ file mirrors the published releases.
   (`outline` of `GET /releases/{id}`), and links the workflow in the editor.
   The text compare of the definition is folded away below the list of
   changes.
+- Who decides or is told is chosen by name: in the editor (Person, Gruppe),
+  the guided start and the gallery a field offers the matching persons and
+  groups of the directory and stores the person's id, as before; a stored id
+  shows by its name, a value the directory does not know stays as it is.
+  New `GET /editor/directory` (persons or groups by name, at most 20, or the
+  names of stored ids; for who may edit drafts, charged to the person's
+  search bucket).
+- Service accounts: the persons responsible are named by the directory's
+  display name (`responsible_names` of `GET /admin/service-accounts`).
 - Before a folder trigger is activated, the review says that a run starts
   for every file already in the folder (and its subfolders), not only for
   new ones (`existing_files` of `GET /releases/{id}`). A trigger the version
@@ -66,6 +75,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A person holding only the catalog role `flow-member` can start runs: the
+  role carries the rights of `flow-user` (it was refused with
+  `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
+  Flow without the far wider `flow-author`). Also in "what may X".
 - Review: a submitted version whose slot "Dienstkonto" no one can fill any
   more (every person with the right "zuordnen" for the account wrote it or
   already decided another slot) says so and whom to ask
