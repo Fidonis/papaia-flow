@@ -34,6 +34,7 @@ from papaia_flow_access.matrix import Action
 from papaia_flow_access.model import FolderError, Target, folder_path, within
 from papaia_flow_release.environment import ConnectionBinding
 from papaia_flow_services import me_settings
+from papaia_flow_services.limits import search_bucket
 from papaia_flow_services.connections import ConnectionStore, UseRights
 from papaia_flow_services.problems import ApiError
 
@@ -244,7 +245,7 @@ async def editor_directory(api: FlowApi, call: Call) -> tuple[int, Any]:
     person = call.principal.person_id or call.principal.azp or "service"
     await me_settings._charge(  # noqa: SLF001 - the shared search bucket of a person
         api,
-        me_settings.search_bucket(person),
+        search_bucket(person),
         me_settings.SEARCH_RATE,
         f"at most {me_settings.SEARCHES_PER_MINUTE} searches a minute",
     )
