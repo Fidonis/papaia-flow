@@ -86,6 +86,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Releases: the review an express release still owes no longer ends when a
+  cosmetic change is adopted on top of it or a further express release
+  follows. The debt passes to the release that runs, with its first due
+  time: the data owner decides on that release, and an overdue review
+  blocks it (SE-56 d).
+
 - Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
   its hint no longer says "only for a local-dev core": the bundled Keycloak
   of the core is reached at `keycloak:8443` with a certificate of the
