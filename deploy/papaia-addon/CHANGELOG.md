@@ -22,7 +22,9 @@ All notable changes to the papaia Flow add-on bundle.
   the platform does not create it. Without it:
   1. notifications have no recipient; tasks still appear in the console and in
      the personal area;
-  2. no deputy can be chosen in the personal area;
+  2. no workflow that writes, sends or deletes can be submitted: its deputy
+     counts as no active person (`FLOW-DEPUTY-REQUIRED`); no deputy can be
+     chosen in the personal area;
   3. a person who leaves causes no tasks (hand over folders, change secrets),
      and delegations to them and an active break-glass access do not end by
      themselves. Keycloak still keeps the person out. `flow-outage ... lock
@@ -69,6 +71,10 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
+- The bridge to the search of the platform (`provider-link`) starts, and the
+  README says how to switch it on ("Search of the platform").
+- `default_model` is set to `papaia-structured`, which the templates with a
+  language model need.
 - **The receiver of add-on events runs in an installation** (ADR 0204,
   Fidonis/papaia#621): the relay `flow-link-in` no longer sits in the compose
   profile `flow-links`, which nothing enables; it runs whenever Flow runs.

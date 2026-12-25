@@ -17,7 +17,9 @@ file mirrors the published releases.
   the platform does not create it. Without it:
   1. notifications have no recipient; tasks still appear in the console and in
      the personal area;
-  2. no deputy can be chosen in the personal area;
+  2. no workflow that writes, sends or deletes can be submitted: its deputy
+     counts as no active person (`FLOW-DEPUTY-REQUIRED`); no deputy can be
+     chosen in the personal area;
   3. a person who leaves causes no tasks (hand over folders, change secrets),
      and delegations to them and an active break-glass access do not end by
      themselves. Keycloak still keeps the person out. `flow-outage ... lock
@@ -102,6 +104,18 @@ file mirrors the published releases.
   tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
 
 ### Fixed
+
+- Workflows start from a conversation in papaia-work. It asks the surface
+  `/mcp/use` for the revision 2025-11-25, was answered with a newer one it
+  does not speak, and listed no tool. The catalog role `flow-member` is offered
+  `run_workflow` there like `flow-user`.
+- The link bridge `provider-link` starts. It refused for want of the settings
+  of the context assertion (ADR 0056), which no delivery set, so no workflow
+  could search the knowledge base of the platform. The audience comes from the
+  approved declaration.
+- Templates with a language model can be taken in the add-on: its environment
+  files set `default_model` to the alias `papaia-structured`. Before, such a
+  draft was refused with `FLOW-REL-UNRESOLVED-VARIABLE`.
 
 - The possible decisions of an approval read "Genehmigen, Ablehnen" in the
   editor instead of the stored `approve, reject`; a typed word becomes the

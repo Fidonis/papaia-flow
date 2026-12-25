@@ -554,3 +554,22 @@ def test_only_the_acting_services_mount_the_halt_folder_read_only() -> None:
         mounted.add(name)
     assert mounted == {"flow-control", "flow-worker", "flow-doctor"}
     assert "halt.json:" not in COMPOSE_TEXT
+
+
+def test_every_gallery_template_finds_its_values_on_the_platform() -> None:
+    """A template that names `env.<value>` can be taken in the add-on only when
+    the environment files of the bundle set it; the default model is an alias
+    every model gateway of the core has."""
+    package = ADDON.parents[1] / "packages"
+    shipped = [
+        *(package / "flow-services/src/papaia_flow_services/templates").glob("*.yaml"),
+        *(package / "flow-definition/src/papaia_flow_definition/templates").glob("*/workflow.yaml"),
+    ]
+    used = {v for p in shipped for v in re.findall(r"\benv\.([a-z_]+)", p.read_text("utf-8"))}
+    assert "default_model" in used
+    needs = {str(n["alias"]) for n in MANIFEST["exposes"]["models"]["needs"]}
+    for name in ("dev", "test", "prod"):
+        path = ADDON / "integration/papaia-flow" / f"environment-{name}.json"
+        values = json.loads(path.read_text("utf-8"))["values"]
+        assert used <= set(values), name
+        assert values["default_model"] in needs

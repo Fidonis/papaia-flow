@@ -509,6 +509,65 @@ the realm sync sets both from `client_addresses`, like the addresses of
 `flow-console`. `PAPAIA_FLOW_PUBLIC_URL` names the same origin as
 `FLOW_HOST`.
 
+### Start from papaia-work
+
+A person starts a workflow from a conversation in papaia-work once
+
+1. the operator confirmed the pairing and applied it:
+
+   ```sh
+   papaia-ctl pairing approve --client=papaia-work --audience=papaia-flow-use --effects=rw
+   papaia-ctl start
+   ```
+
+2. an administrator of papaia-work approved the server "Abläufe im Chat
+   (Flow)" and its tools under *Anbindungen freischalten*; `run_workflow`
+   writes, so papaia-work asks the person before each start;
+3. the person may start the workflow in Flow. For a workflow that runs as the
+   person who starts it they grant the delegation once at
+   `<PAPAIA_FLOW_PUBLIC_URL>/delegation`; without it the start is refused with
+   `FLOW-DELEGATION-REQUIRED`.
+
+### Search of the platform
+
+A workflow searches the collections of the platform (the template "Angebot aus
+der Wissensbasis mit Quellen") through the bridge `provider-link`, which is off
+by default:
+
+1. The core pairs `flow-engine` with `mcp-qdrant` (`papaia-ctl pairing list`).
+2. A person with the role `flow-reviewer` releases the function
+   `search_my_collections` of the link `qdrant-collections`:
+
+   ```sh
+   flow link show qdrant-collections
+   flow link approve qdrant-collections --digest sha256:... \
+     --function search_my_collections --reason "search for offers"
+   ```
+
+3. Write the approved declaration for the bridge, readable for uid 10001:
+
+   ```sh
+   mkdir -p "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link"
+   flow link show qdrant-collections --declaration \
+     > "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link/declaration.json"
+   ```
+
+4. Set in `$PAPAIA_CONFIG_DIR/addons/papaia-flow/.env`, with the full path of
+   the folder of step 3, and start the add-on again:
+
+   ```sh
+   COMPOSE_PROFILES=flow-link
+   PAPAIA_FLOW_LINK_ADDON=qdrant-collections
+   PAPAIA_FLOW_LINK_PROVIDER=qdrant_collections
+   PAPAIA_FLOW_LINK_DIR=/path/to/addons/papaia-flow/link
+   PAPAIA_FLOW_LINK_SERVERS=qdrant-collections=https://qdrant-mcp-tls:8443/mcp
+   PAPAIA_FLOW_LINK_BRIDGES=qdrant_collections=https://provider-link:8443
+   ```
+
+After a changed declaration was approved, repeat steps 3 and 4. The search
+runs with the rights of the person who starts the workflow
+(docs/operations/links.md).
+
 ### Person directory
 
 flow-control reads the persons of the realm (name, groups, roles, whether the
@@ -523,6 +582,10 @@ Without the directory:
 - **Notifications reach nobody.** Flow looks up recipients and their mail
   addresses in the directory. Tasks still appear in the console and in the
   personal area.
+- **No workflow that writes, sends or deletes can be submitted.** It needs a
+  deputy who is an active person (`FLOW-DEPUTY-REQUIRED`), and Flow knows no
+  person as active. Workflows that only read are not affected. Set the client
+  up before authors start.
 - **No deputy can be chosen in the personal area.** The search finds nobody.
 - **A person who leaves causes no follow-up.** No task to hand over their
   folders or to change the secrets they set, and delegations *to* them and an
