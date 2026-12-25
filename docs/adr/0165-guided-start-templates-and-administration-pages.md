@@ -113,3 +113,25 @@ starts it. Point 1 ("a template names no connection") is amended:
   title and description are given in both languages.
 - `docs/examples` holds a Word template for each, with the placeholders the
   steps fill. A test fills both.
+
+## Addendum 2 (2026-12-25): a template asks who decides, and starts a new workflow
+
+In use, a draft from a template could not be submitted: it named groups
+(`accounting`, `team-lead`) no installation has. The form stood below the
+tiles, out of sight, and asked for a short name.
+
+- `gallery.who` gives every placeholder group a question ("Wer gibt das
+  Angebot frei?"). `POST /start/drafts` takes `who` (placeholder to
+  `{kind: person | group, subject}`), refuses a missing or unknown one and
+  puts the answer into the approvals and notifications. Whether the group
+  exists is checked where it is for every draft.
+- `POST /start/drafts` always makes a new workflow. A name in use is refused
+  with `409 FLOW-CLONE-NAME-TAKEN`; before, the draft became the newest
+  version of the workflow that had the name.
+- The form takes the place of the tiles. The short name comes from the title
+  and stands under "Erweitert", which opens when the name was refused. The
+  only service account is chosen already. The confirmation names the title.
+- A draft of every template passes the check of a release: the two that hold
+  personal data state purpose, legal basis, data subjects and retention, and
+  every model step has its test cases. The statements are a proposal; author
+  and reviewer check that they are true for the company.

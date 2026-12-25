@@ -18,6 +18,13 @@ export interface Template {
   readonly removable: boolean;
   /** The connections the author chooses when taking it: placeholder, provider and label. */
   readonly connections: readonly NeededConnection[];
+  /** The people the author names when taking it: placeholder group and question. */
+  readonly who: readonly NeededPeople[];
+}
+
+export interface NeededPeople {
+  readonly name: string;
+  readonly title: string;
 }
 
 export interface NeededConnection {
@@ -30,6 +37,8 @@ export interface Created {
   readonly ok: boolean;
   readonly workflow: string;
   readonly problem: string;
+  /** The code of a refusal, "" without one. */
+  readonly code?: string;
 }
 
 export interface ServiceAccount {
@@ -95,6 +104,15 @@ function readNeeded(value: unknown, lang: Language): NeededConnection[] {
   });
 }
 
+function readPeople(value: unknown, lang: Language): NeededPeople[] {
+  return (Array.isArray(value) ? value : []).flatMap((raw): NeededPeople[] => {
+    const w = record(raw);
+    const name = str(w?.name);
+    const title = w === null ? null : inLang(w.title, lang);
+    return name === null || !ID.test(name) || title === null ? [] : [{ name, title }];
+  });
+}
+
 /** The answer of `GET /api/v1/start/templates`; malformed entries are left out. */
 export function readTemplates(body: Record<string, unknown>, lang: Language): Template[] {
   const list = Array.isArray(body.templates) ? body.templates : [];
@@ -115,6 +133,7 @@ export function readTemplates(body: Record<string, unknown>, lang: Language): Te
         own: null,
         removable: false,
         connections: readNeeded(t.connections, lang),
+        who: readPeople(t.who, lang),
       },
     ];
   });
@@ -141,6 +160,7 @@ function readOwn(body: Record<string, unknown>, lang: Language): Template[] {
         own,
         removable: t.removable === true,
         connections: [],
+        who: [],
       },
     ];
   });
@@ -221,7 +241,7 @@ export async function createDraft(
   const issues = Array.isArray(answer.body.issues) ? answer.body.issues : [];
   const first = record(issues[0]);
   const problem = (first === null ? null : str(first.message)) ?? str(answer.body.title) ?? "";
-  return { ok: false, workflow: "", problem };
+  return { ok: false, workflow: "", problem, code: str(answer.body.code) ?? "" };
 }
 
 export function readServiceAccounts(body: Record<string, unknown>): ServiceAccount[] {

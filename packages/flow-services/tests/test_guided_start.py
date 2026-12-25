@@ -17,7 +17,10 @@ import pytest
 from test_event_identity import PAPERLESS
 
 from papaia_flow_contract import link
+from papaia_flow_definition.compliance import Codetermination
 from papaia_flow_definition.strict_yaml import load
+from papaia_flow_definition.validator import ValidatorSettings, validate_text
+from papaia_flow_definition.walk import iter_steps
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_interpreter.regression import CaseResult, replay
@@ -27,6 +30,7 @@ from papaia_flow_providers.docx_template import fields, fill
 from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_release.routes import policy_from
 from papaia_flow_services import block_catalogue, forms, guided_start, workflows
+from papaia_flow_services.assignee_check import FLOW_ROLES
 from papaia_flow_services.guided_start import StartError
 
 ROUTES = {
@@ -91,7 +95,9 @@ def answers(template: str) -> dict[str, Any]:
     """The answers of an author, with every connection the template asks for."""
     (found,) = (t for t in guided_start.GALLERY if t.ident == template)
     chosen = {name: "vertrieb" for name in found.connections}
-    return START | ACCOUNT | ({"connections": chosen} if chosen else {})
+    who = {name: {"kind": "group", "subject": f"our-{name}"} for name in found.who}
+    out: dict[str, Any] = START | ACCOUNT
+    return out | ({"connections": chosen} if chosen else {}) | ({"who": who} if who else {})
 
 
 def planned(text: str, env: Environment = ENV) -> dict[str, Any]:
@@ -142,6 +148,67 @@ def test_template_creates_valid_draft(template: str) -> None:
     assert load(text).data["spec"]["run_as"] == {"mode": mode, "identity": "svc-flow-demo"}
 
 
+def _named(text: str) -> list[dict[str, list[str]]]:
+    """Everybody a definition names, in document order."""
+    steps = [ref.step for ref in iter_steps(load(text).data)]
+    return [step[k] for step in steps for k in ("assignees", "to") if k in step]
+
+
+@pytest.mark.parametrize("template", [t.ident for t in guided_start.GALLERY])
+def test_a_template_leaves_no_placeholder_group(template: str) -> None:
+    """A draft names nobody the author did not name: it can be submitted as it is."""
+    named = _named(guided_start.from_template(template, answers(template)))
+    assert named
+    for who in named:
+        assert set(who) <= {"groups", "roles"}
+        assert all(g.startswith("our-") for g in who.get("groups", []))
+        assert all(r in FLOW_ROLES for r in who.get("roles", []))
+
+
+@pytest.mark.parametrize("works_council", [False, True])
+@pytest.mark.parametrize("template", [t.ident for t in guided_start.GALLERY])
+def test_a_draft_of_a_template_passes_the_check_of_a_release(
+    template: str, works_council: bool
+) -> None:
+    """The author can submit it as it is: statements on personal data are there
+    and every model step has the cases a release runs."""
+    text = guided_start.from_template(template, answers(template))
+    policy = Codetermination(enabled=works_council)
+    report = validate_text(text, ValidatorSettings(codetermination=policy, release=True))
+    assert report.ok, report.issues
+    for ref in iter_steps(load(text).data):
+        if ref.type == "llm@1":
+            assert len(ref.step["tests"]["cases"]) >= 2, ref.id  # noqa: PLR2004
+            assert "${" not in str(ref.step.get("system")) + str(ref.step.get("prompt")), ref.id
+
+
+def test_the_author_says_who_decides_and_who_is_told() -> None:
+    (entry,) = (e for e in guided_start.gallery([]) if e["template"] == "offer-from-word")
+    assert [w["name"] for w in entry["who"]] == ["sales-lead", "sales"]
+    body = answers("offer-from-word") | {
+        "who": {
+            "sales-lead": {"kind": "person", "subject": "P-ben"},
+            "sales": {"kind": "group", "subject": "vertrieb"},
+        }
+    }
+    text = guided_start.from_template("offer-from-word", body)
+    planned(text)
+    named = _named(text)
+    assert named[0] == {"persons": ["P-ben"]}
+    # The notice to both names the person and the group.
+    assert {"groups": ["vertrieb"], "persons": ["P-ben"]} in named
+    # One group for both questions is named once.
+    same = {"kind": "group", "subject": "vertrieb"}
+    text = guided_start.from_template(
+        "offer-from-word", body | {"who": {"sales-lead": same, "sales": same}}
+    )
+    assert all(who == {"groups": ["vertrieb"]} for who in _named(text))
+    for wrong in (None, {}, {"sales": same}, {"sales": same, "sales-lead": {"kind": "none"}}):
+        with pytest.raises(StartError) as caught:
+            guided_start.from_template("offer-from-word", body | {"who": wrong})
+        assert caught.value.code == guided_start.INVALID, wrong
+
+
 @pytest.mark.parametrize("template", ["offer-from-word", "offer-with-sources"])
 def test_a_template_asks_for_the_connection_it_needs(template: str) -> None:
     (entry,) = (e for e in guided_start.gallery([]) if e["template"] == template)
@@ -157,12 +224,12 @@ def test_a_template_asks_for_the_connection_it_needs(template: str) -> None:
     assert text.count("connection: vertrieb") == 4  # noqa: PLR2004 - every step of the files
     for wrong in (None, {}, {"ablage": "Bad Name"}, {"ablage": "${env.x}"}, {"other": "vertrieb"}):
         with pytest.raises(StartError) as caught:
-            guided_start.from_template(template, START | ACCOUNT | {"connections": wrong})
+            guided_start.from_template(template, answers(template) | {"connections": wrong})
         assert caught.value.code == guided_start.INVALID, wrong
     # A template without a placeholder takes none.
     with pytest.raises(StartError):
         guided_start.from_template(
-            "leave-request", START | ACCOUNT | {"connections": {"ablage": "vertrieb"}}
+            "leave-request", answers("leave-request") | {"connections": {"ablage": "vertrieb"}}
         )
 
 
@@ -379,14 +446,31 @@ def test_a_locked_block_of_the_catalogue_locks_with_its_own_reason() -> None:
 def test_a_template_refuses_unknown_and_bad_answers() -> None:
     cases: list[tuple[Any, dict[str, Any], str]] = [
         ("no-such", START | ACCOUNT, "FLOW-API-NOT-FOUND"),
+        ("leave-request", START | ACCOUNT, "FLOW-API-INVALID-REQUEST"),
         ("leave-request", START, "FLOW-API-INVALID-REQUEST"),
         ("weekly-overview", START, "FLOW-SCHEDULE-NO-SA"),
-        ("leave-request", START | ACCOUNT | {"extra": 1}, "FLOW-API-INVALID-REQUEST"),
-        ("leave-request", START | ACCOUNT | {"name": "Bad Name"}, "FLOW-API-INVALID-REQUEST"),
-        ("leave-request", START | ACCOUNT | {"folder": "/demo"}, "FLOW-API-INVALID-REQUEST"),
-        ("leave-request", START | ACCOUNT | {"title": "x" * 121}, "FLOW-API-INVALID-REQUEST"),
-        ("leave-request", START | ACCOUNT | {"title": "a\nb"}, "FLOW-API-INVALID-REQUEST"),
-        ("leave-request", START | {"service_account": "root"}, "FLOW-API-INVALID-REQUEST"),
+        ("leave-request", answers("leave-request") | {"extra": 1}, "FLOW-API-INVALID-REQUEST"),
+        (
+            "leave-request",
+            answers("leave-request") | {"name": "Bad Name"},
+            "FLOW-API-INVALID-REQUEST",
+        ),
+        (
+            "leave-request",
+            answers("leave-request") | {"folder": "/demo"},
+            "FLOW-API-INVALID-REQUEST",
+        ),
+        (
+            "leave-request",
+            answers("leave-request") | {"title": "x" * 121},
+            "FLOW-API-INVALID-REQUEST",
+        ),
+        ("leave-request", answers("leave-request") | {"title": "a\nb"}, "FLOW-API-INVALID-REQUEST"),
+        (
+            "leave-request",
+            answers("leave-request") | {"service_account": "root"},
+            "FLOW-API-INVALID-REQUEST",
+        ),
     ]
     for template, body, code in cases:
         with pytest.raises(StartError) as caught:
@@ -396,7 +480,7 @@ def test_a_template_refuses_unknown_and_bad_answers() -> None:
 
 def test_a_title_stays_text_in_the_definition() -> None:
     title = "Antrag: \"x\" 'y' # - [a] {b}: c"
-    text = guided_start.from_template("leave-request", START | ACCOUNT | {"title": title})
+    text = guided_start.from_template("leave-request", answers("leave-request") | {"title": title})
     assert load(text).data["metadata"]["title"] == title
     planned(text)
     with pytest.raises(StartError) as caught:
@@ -531,7 +615,7 @@ def test_a_request_names_exactly_one_way() -> None:
         with pytest.raises(StartError) as caught:
             guided_start.definition(body)
         assert caught.value.code == "FLOW-API-INVALID-REQUEST"
-    text = guided_start.definition({"template": "leave-request"} | START | ACCOUNT)
+    text = guided_start.definition({"template": "leave-request"} | answers("leave-request"))
     assert load(text).data["metadata"]["name"] == "first-flow"
     text = guided_start.definition({"guided": LEAVE} | START | ACCOUNT)
     assert load(text).data["spec"]["triggers"][0]["type"] == "form@1"

@@ -35,6 +35,9 @@ file mirrors the published releases.
 
 ### Changed
 
+- Template gallery: taking a template asks who decides and who is told, takes
+  the place of the tiles, and derives the short name from the title (ADR 0165,
+  addendum 2).
 - Forms: a text of 1000 characters or more is entered in a field with several
   lines; a field another one asks for (`dependentRequired`) is named when it is
   missing.
@@ -50,6 +53,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Template gallery: "Rechnungseingang prüfen", "Urlaubsantrag" and "Neues
+  Dokument verschlagworten" can be submitted; they lacked the statements on
+  personal data and the test cases of the model step a release asks for.
+- Template gallery and guided start: a name in use is refused. Before, the
+  draft became the newest version of the workflow that had the name.
 - Editor and template gallery: a connection of the installation file, such as
   the shared directory `files` of the delivery, is offered to whoever may use
   it. Before, only connections created in the console were listed.
