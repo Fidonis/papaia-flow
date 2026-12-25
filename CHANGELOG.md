@@ -50,6 +50,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor and template gallery: a connection of the installation file, such as
+  the shared directory `files` of the delivery, is offered to whoever may use
+  it. Before, only connections created in the console were listed.
 - Approval: a decided task names the editor's outcomes `approve` and `reject`
   in words ("genehmigt", "abgelehnt") too, not as their value.
 - Approval: a task opened again after its decision says "Bereits entschieden:

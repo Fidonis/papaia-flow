@@ -19,6 +19,7 @@ from api_support import ApiRig, api_rig, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
 from papaia_kit._resources import contract_dir
 
+from papaia_flow_release.environment import ConnectionBinding
 from papaia_flow_services import admin_api, connected_services, console_shell, doctor
 from papaia_flow_services.api import OPERATIONS, PREFIX, FlowApi, audit_page
 from papaia_flow_services.problems import ApiError
@@ -103,6 +104,18 @@ def test_the_editor_is_offered_connections_in_force_of_the_folder_the_person_may
     assert admin_api.usable(ROWS, "/sales", lambda n: n != "crm") == []
     assert admin_api.usable(ROWS, "/hr", lambda _n: True) == []  # not yet approved
     assert admin_api.usable(ROWS, "/other", lambda _n: True) == []
+
+
+def test_connections_of_the_installation_file_are_offered_by_right() -> None:
+    """The shared directory of the delivery is declared in the file, not as an object."""
+    bindings = {
+        "files": ConnectionBinding("files", "files@1"),
+        str(ROWS[0]["name"]): ConnectionBinding(str(ROWS[0]["name"]), "http@1"),
+    }
+    assert admin_api.installed(bindings, ROWS, lambda _n: True) == [
+        {"name": "files", "provider": "files", "effect": ""}
+    ]
+    assert admin_api.installed(bindings, ROWS, lambda _n: False) == []
 
 
 def test_the_audit_trail_is_newest_first_and_filtered() -> None:

@@ -16,10 +16,10 @@ gallery:
       lead reads the draft and releases exactly this file. The template is
       vorlagen/angebot.docx of the file storage; the texts are German.
   blocks:
-    files/read_file@1: {de: "Dateien: Datei lesen", en: "Files: read a file"}
+    files/read_file@1: {de: "Dateien: Datei aus Ordner lesen", en: "Files: read a file"}
     files/write_file@1: {de: "Dateien: Datei schreiben", en: "Files: write a file"}
     files/move_file@1: {de: "Dateien: Datei verschieben", en: "Files: move a file"}
-    docs/docx_fill@1: {de: "Dokumente: Word-Vorlage ausfüllen", en: "Documents: fill a Word template"}
+    docs/docx_fill@1: {de: "Dokumente: Word-Vorlage füllen", en: "Documents: fill a Word template"}
   connections:
     ablage: {provider: files, title: {de: Dateiablage, en: File storage}}
 spec:
@@ -105,6 +105,8 @@ spec:
       title: "Angebot ${trigger.data.nummer} für ${trigger.data.kunde} freigeben"
       assignees: {groups: [sales-lead]}
       details:
+        Angebot: "${trigger.data.nummer}"
+        Kunde: "${trigger.data.kunde}"
         Datei: "${steps.draft.output.path}"
         Prüfsumme: "${steps.fill.output.artifact.sha256}"
       outcomes: [approve, reject]

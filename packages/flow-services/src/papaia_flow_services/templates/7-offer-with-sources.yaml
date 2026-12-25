@@ -24,11 +24,11 @@ gallery:
     qdrant_collections/search_my_collections@1:
       de: "Wissensbasis: in eigenen Sammlungen suchen"
       en: "Knowledge base: search own collections"
-    files/read_file@1: {de: "Dateien: Datei lesen", en: "Files: read a file"}
+    files/read_file@1: {de: "Dateien: Datei aus Ordner lesen", en: "Files: read a file"}
     files/write_file@1: {de: "Dateien: Datei schreiben", en: "Files: write a file"}
     files/move_file@1: {de: "Dateien: Datei verschieben", en: "Files: move a file"}
-    docs/cited_text@1: {de: "Dokumente: Text mit geprüften Quellen", en: "Documents: text with checked sources"}
-    docs/docx_fill@1: {de: "Dokumente: Word-Vorlage ausfüllen", en: "Documents: fill a Word template"}
+    docs/cited_text@1: {de: "Dokumente: Belege eines Textes prüfen", en: "Documents: text with checked sources"}
+    docs/docx_fill@1: {de: "Dokumente: Word-Vorlage füllen", en: "Documents: fill a Word template"}
   connections:
     ablage: {provider: files, title: {de: Dateiablage, en: File storage}}
 spec:
@@ -229,6 +229,9 @@ spec:
           title: "Angebot ${trigger.data.nummer} für ${trigger.data.kunde} freigeben"
           assignees: {groups: [sales-lead]}
           details:
+            Angebot: "${trigger.data.nummer}"
+            Kunde: "${trigger.data.kunde}"
+            Thema: "${trigger.data.thema}"
             Datei: "${steps.draft.output.path}"
             Prüfsumme: "${steps.fill.output.artifact.sha256}"
             Absätze mit Beleg: "${string(steps.check.output.supported)} von ${string(steps.check.output.paragraphs)}"

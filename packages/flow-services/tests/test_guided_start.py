@@ -221,6 +221,9 @@ def test_the_offer_fills_the_example_with_its_items_and_the_total() -> None:
     done = _replayed("offer-from-word", more, RELEASED)
     assert done.outcome == "succeeded"
     assert done.steps[-2:] == ["route[0]/same[0]/file", "route[0]/same[0]/released"]
+    # Whoever decides sees what it is about, not a file name alone.
+    details = done.configs["release"]["details"]
+    assert (details["Angebot"], details["Kunde"]) == ("A-2026-17", "Muster & Söhne GmbH")
     given = done.configs["fill"]["input"]
     assert given["data"]["positionen"] == [
         {"leistung": "Beratung", "preis": 1250.0},

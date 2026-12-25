@@ -99,7 +99,9 @@ starts it. Point 1 ("a template names no connection") is amended:
   chosen folder that belong to this provider. `POST /start/drafts` takes
   `connections` (placeholder to name), refuses a missing or unknown one and
   puts the name into the steps. The right of use is checked where it is
-  checked for every draft, in flow-api.
+  checked for every draft, in flow-api. `GET /editor/connections` therefore
+  also names the connections of the installation file the person may use: the
+  shared directory of the delivery is one of them.
 - `gallery.run_as: caller` keeps the identity mode of the template. The
   service account is still named: it runs the service blocks.
 - The forms of both templates hold only fields the console can show. An offer

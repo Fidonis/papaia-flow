@@ -61,6 +61,12 @@ Word template in the directory of this connection:
 | Angebot aus einer Word-Vorlage | `vorlagen/angebot.docx` | [angebot.docx](examples/angebot.docx) |
 | Angebot aus der Wissensbasis mit Quellen | `vorlagen/angebot-mit-quellen.docx` | [angebot-mit-quellen.docx](examples/angebot-mit-quellen.docx) |
 
+The connection `files` of the installation file is for the administration
+alone. For a department the administration creates one of its own under
+"Verbindungen" (contract `files@1`, provider `files`, host `provider-files`,
+effect `write`), has it approved by a second person and shares it with the
+authors and the service account.
+
 Drafts go to `entwuerfe/`, released offers to `freigegeben/`. Open the example
 in Word, put your letterhead around the placeholders and keep their names. Set
 the groups of the approval and the notifications (`sales`, `sales-lead`) to
