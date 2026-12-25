@@ -1490,6 +1490,16 @@
     "kind": "text"
   },
   {
+    "key": "console.library.activate",
+    "text": "Aktivieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.activateTitle",
+    "text": "„{title}“ aktivieren",
+    "kind": "text"
+  },
+  {
     "key": "console.library.status",
     "text": "Status",
     "kind": "text"
@@ -5192,6 +5202,16 @@
   {
     "key": "console.submit.rejected",
     "text": "Abgelehnt von {person} am {date}",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.approvedNotActive",
+    "text": "Diese Version ist geprüft, aber noch nicht aktiv.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.toActivate",
+    "text": "Zum Aktivieren",
     "kind": "text"
   },
   {
