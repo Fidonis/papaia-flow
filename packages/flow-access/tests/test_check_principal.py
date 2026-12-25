@@ -35,3 +35,15 @@ def test_a_check_principal_acts_with_the_check_roles_only() -> None:
 def test_every_other_principal_acts_with_its_own_roles() -> None:
     for roles in (frozenset(), frozenset({"flow-user"}), EVERY_ROLE):
         assert Principal(subject="s", person_id="P", roles=roles).acting_roles() == roles
+
+
+def test_the_catalog_role_flow_member_acts_as_flow_user_and_no_more() -> None:
+    # The platform gives persons flow-member to use Flow; the matrix knows
+    # flow-user (the joint proof with Studio: a member could start nothing).
+    member = Principal(subject="s", person_id="P", roles=frozenset({"flow-member"}))
+    assert member.acting_roles() == frozenset({"flow-member", "flow-user"})
+    assert member.roles == frozenset({"flow-member"})  # shown as the token names it
+    both = Principal(subject="s", person_id="P", roles=frozenset({"flow-member", "flow-author"}))
+    assert both.acting_roles() == frozenset({"flow-member", "flow-user", "flow-author"})
+    check = Principal(subject="s", person_id="P", roles=frozenset({"flow-member"}), check=True)
+    assert check.acting_roles() == CHECK_ROLES

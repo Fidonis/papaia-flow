@@ -33,7 +33,9 @@ from typing import TYPE_CHECKING, Any
 from papaia_flow_access.matrix import Action
 from papaia_flow_access.model import FolderError, Target, folder_path, within
 from papaia_flow_release.environment import ConnectionBinding
+from papaia_flow_services import me_settings
 from papaia_flow_services.connections import ConnectionStore, UseRights
+from papaia_flow_services.limits import search_bucket
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -59,6 +61,18 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
         "summary": "The emergency stop page: whether Flow is stopped and every switch that is"
         " on; needs the kill switch at the root (FLO-55-A5)",
         "action": Action.KILL_SWITCH,
+    },
+    {
+        "method": "GET",
+        "path": "/editor/directory",
+        "name": "editor_directory",
+        "resource": "workflows",
+        "summary": "Persons (id and display name) or groups of the directory an author may"
+        " name as who decides or is told, found by name (q, at most 20), or the display"
+        " names of stored person ids (ids, at most 50)",
+        "action": Action.EDIT_DRAFT,
+        "query": ("kind", "q", "ids"),
+        "no_store": True,
     },
     {
         "method": "GET",
@@ -195,8 +209,78 @@ async def editor_connections(api: FlowApi, call: Call) -> tuple[int, Any]:
     return 200, {"folder": folder, "connections": sorted(found, key=lambda c: c["name"])}
 
 
+# The person search of the editor (round 2, no. 4): bounded like the search
+# of a deputy, and charged to the same bucket of the caller.
+QUERY_MIN, QUERY_MAX = 2, 64
+FOUND_MAX = 20
+IDS_MAX = 50
+ID_MAX = 128
+
+
+def _like(text: str) -> str:
+    return "%" + text.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+async def editor_directory(api: FlowApi, call: Call) -> tuple[int, Any]:
+    """Who an author may name in an approval or a notice: active persons
+    by display name with a hint of their login (never a mail address as the
+    name), groups as the draft check knows them (memberships), or the names
+    of person ids a stored draft holds. The draft keeps ids; this only shows
+    names (FL-16, FLO-30)."""
+    _only(call, "kind", "q", "ids")
+    call.guard.capable(Action.EDIT_DRAFT)
+    kind = str(call.query.get("kind") or "persons")
+    if kind not in {"persons", "groups"}:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "kind is persons or groups")
+    raw_ids = call.query.get("ids")
+    if raw_ids is not None:
+        ids = [i for i in str(raw_ids).split(",") if i]
+        if kind != "persons" or not 0 < len(ids) <= IDS_MAX or any(len(i) > ID_MAX for i in ids):
+            raise ApiError("FLOW-API-INVALID-REQUEST", f"ids names 1 to {IDS_MAX} person ids")
+        names = await api._display_names(set(ids))  # noqa: SLF001 - the API's own directory read
+        return 200, {"persons": [{"id": i, "display": names[i]} for i in ids if i in names]}
+    text = str(call.query.get("q") or "").strip()
+    if not QUERY_MIN <= len(text) <= QUERY_MAX:
+        raise ApiError("FLOW-API-INVALID-REQUEST", f"q needs {QUERY_MIN} to {QUERY_MAX} characters")
+    person = call.principal.person_id or call.principal.azp or "service"
+    await me_settings._charge(  # noqa: SLF001 - the shared search bucket of a person
+        api,
+        search_bucket(person),
+        me_settings.SEARCH_RATE,
+        f"at most {me_settings.SEARCHES_PER_MINUTE} searches a minute",
+    )
+    pool = api.access.pool
+    if kind == "groups":
+        rows = await pool.fetch(
+            "SELECT DISTINCT group_name FROM flow_directory.memberships"
+            " WHERE lower(group_name) LIKE $1 ORDER BY group_name LIMIT $2",
+            _like(text),
+            FOUND_MAX,
+        )
+        return 200, {"groups": [str(r["group_name"]) for r in rows]}
+    rows = await pool.fetch(
+        "SELECT person_id, user_name, display_name FROM flow_directory.persons WHERE active"
+        " AND locked_at IS NULL AND strpos(display_name, '@') = 0"
+        " AND lower(display_name) LIKE $1 ORDER BY display_name, person_id LIMIT $2",
+        _like(text),
+        FOUND_MAX,
+    )
+    return 200, {
+        "persons": [
+            {
+                "id": str(r["person_id"]),
+                "display": me_settings.picked(
+                    r["display_name"], r["user_name"], str(r["person_id"])
+                ),
+            }
+            for r in rows
+        ]
+    }
+
+
 HANDLERS = {
     "admin_connections": admin_connections,
     "admin_emergency_stop": admin_emergency_stop,
     "editor_connections": editor_connections,
+    "editor_directory": editor_directory,
 }

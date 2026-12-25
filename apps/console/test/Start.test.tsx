@@ -130,7 +130,7 @@ describe("GuidedStartPage", () => {
 
     expect(screen.getByRole("heading", { name: "Wer entscheidet?" })).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Eine bestimmte Person"));
-    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-ben" } });
+    fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-ben" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
 
     expect(screen.getByRole("heading", { name: "Wer erfährt das Ergebnis?" })).toBeTruthy();
@@ -183,7 +183,7 @@ describe("GuidedStartPage", () => {
     expect(screen.getByRole("heading", { name: "Wann soll der Ablauf starten?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
-    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
+    fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Bericht" } });
     expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
@@ -231,7 +231,7 @@ describe("GuidedStartPage", () => {
     fireEvent.change(screen.getByLabelText("Schlagwort"), { target: { value: "Rechnung" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
-    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
+    fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Rechnungen" } });
     fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/office" } });
@@ -340,8 +340,8 @@ describe("TemplatesPage", () => {
     expect(screen.getByRole("alert").textContent).toBe("Nennen Sie zu jeder Frage eine Gruppe oder eine Person.");
     expect(posts).toHaveLength(0);
     const decides = within(screen.getByRole("group", { name: "Wer entscheidet über den Urlaub?" }));
-    fireEvent.change(decides.getByRole("combobox"), { target: { value: "person" } });
-    fireEvent.change(decides.getByLabelText("Kennung der Person"), { target: { value: "P-ben" } });
+    fireEvent.change(decides.getAllByRole("combobox")[0] as HTMLElement, { target: { value: "person" } });
+    fireEvent.change(decides.getByLabelText("Name der Person"), { target: { value: "P-ben" } });
     fireEvent.change(within(screen.getByRole("group", { name: "Wer erfährt die Entscheidung?" })).getByLabelText("Name der Gruppe"), { target: { value: " personal " } });
     await send();
     expect(posts[0]?.body).toMatchObject({ service_account: "svc-flow-hr", who: { "team-lead": { kind: "person", subject: "P-ben" }, hr: { kind: "group", subject: "personal" } } });

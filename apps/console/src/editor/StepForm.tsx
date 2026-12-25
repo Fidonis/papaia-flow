@@ -11,6 +11,7 @@
 // trigger a person starts its start fields. Findings of the editor's own
 // check have no correlation id: no request was made.
 
+import { PrincipalInput } from "../PrincipalInput";
 import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -980,7 +981,15 @@ export function StepForm(props: StepFormProps): ReactElement {
               )}
             </select>
           ) : (
-            <input {...common} type="text" maxLength={128} value={typed} onChange={(e) => set(field.name, e.target.value)} />
+            // A person or group by name; the draft keeps the id (round 2, no. 4).
+            <PrincipalInput
+              id={common.id}
+              lang={lang}
+              kind={values[`${field.name}:kind`] === "groups" ? "groups" : "persons"}
+              value={typed}
+              onChange={(v) => set(field.name, v)}
+              inputProps={{ "aria-invalid": common["aria-invalid"], "aria-describedby": common["aria-describedby"], required: common.required, "aria-required": common["aria-required"] }}
+            />
           )}
         </>
       );
