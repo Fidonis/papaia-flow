@@ -126,7 +126,7 @@ function ConnectionTable({ lang, list }: { readonly lang: Language; readonly lis
                   <Badge text={text(lang, "admin.connections.inForce")} tone="success" />
                 )}
               </td>
-              <td>{c.useRights.length === 0 ? "–" : c.useRights.map((r) => r.subject).join(", ")}</td>
+              <td>{c.useRights.length === 0 ? "–" : c.useRights.map((r) => (r.name === "" ? r.subject : r.name)).join(", ")}</td>
             </tr>
           ))}
         </tbody>

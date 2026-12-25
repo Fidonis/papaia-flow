@@ -194,7 +194,8 @@ function latestOf(body: Record<string, unknown>): Latest | null {
         .filter((d) => d !== null && d.decision === "approve")
         .map((d) => d?.slot),
     ),
-    rejectedBy: str(rejection?.person, 255),
+    // The display name flow-api reads from the directory, the id only without one.
+    rejectedBy: str(rejection?.name, 255) ?? str(rejection?.person, 255),
     rejectedAt: str(rejection?.decided_at, 64),
     rejectReason: str(rejection?.reason, 1000),
   };

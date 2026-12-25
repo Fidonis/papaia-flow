@@ -50,6 +50,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: a rejected submission names who rejected it by the display name
+  flow-api sends with the decision, not by the person's id.
+- Connections: a person a connection is shared with is named by the
+  directory's display name (`use_rights[].name` of `GET /admin/connections`).
 - Editor: a save flow-api refuses for a finding the editor does not check
   itself is named in "Probleme" at the step and field it points to; the list
   no longer stays empty while saving and submitting are blocked.
