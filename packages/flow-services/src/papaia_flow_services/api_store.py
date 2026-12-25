@@ -372,19 +372,24 @@ class Deployments:
     async def library(self) -> list[dict[str, Any]]:
         """The newest deployment of every workflow with its definition, its
         owner (who saved its first deployment) and the state of its newest
-        release (FL-03)."""
+        release with its id (FL-03; the way to the activation, round 2, no. 10)."""
         rows = await self.pool.fetch(
             "SELECT DISTINCT ON (d.workflow) d.*,"
             " (SELECT o.created_by FROM flow_api.deployments o WHERE o.workflow = d.workflow"
             "  ORDER BY o.id LIMIT 1) AS owner,"
-            " (SELECT r.state FROM flow_api.releases r WHERE r.workflow = d.workflow"
-            "  ORDER BY r.id DESC LIMIT 1) AS release_state"
+            " n.state AS release_state, n.id AS release_id"
             " FROM flow_api.deployments d"
+            " LEFT JOIN LATERAL (SELECT r.state, r.id FROM flow_api.releases r"
+            "  WHERE r.workflow = d.workflow ORDER BY r.id DESC LIMIT 1) n ON true"
             " ORDER BY d.workflow, (d.state = 'active') DESC, d.id DESC"
         )
         return [
             _deployment(r, with_definition=True)
-            | {"owner": r["owner"], "release_state": r["release_state"]}
+            | {
+                "owner": r["owner"],
+                "release_state": r["release_state"],
+                "release_id": r["release_id"],
+            }
             for r in rows
         ]
 

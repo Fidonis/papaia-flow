@@ -667,6 +667,15 @@ function Results({
                   </td>
                   <td>
                     <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />
+                    {item.status === "approved" && Number.isInteger(item.approved_release) && (
+                      // Reviewed, not yet active: the way to the activation (round 2, no. 10).
+                      <>
+                        {" "}
+                        <a href={`/tasks/releases/${String(item.approved_release)}`} aria-label={text(lang, "library.activateTitle", { title: item.title })}>
+                          {text(lang, "library.activate")}
+                        </a>
+                      </>
+                    )}
                   </td>
                   <td>{triggerLabels(lang, item.triggers) || "–"}</td>
                   <td>{lastRun(item)}</td>
