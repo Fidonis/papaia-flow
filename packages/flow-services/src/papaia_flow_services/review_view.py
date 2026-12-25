@@ -28,10 +28,10 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from papaia_flow_services.block_catalogue import TITLES, TRIGGER_TITLES
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import validate_text
+from papaia_flow_services.block_catalogue import TITLES, TRIGGER_TITLES
 
 # Bounds of what one review shows; a longer compare is cut and says so.
 MAX_LINES = 4000

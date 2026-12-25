@@ -156,7 +156,9 @@ def test_the_outline_names_triggers_and_steps_in_order_with_their_block() -> Non
         ("step", 1, "tell", "Benachrichtigen"),
         ("step", 1, "stop", "Ende"),
     ]
-    assert review_view.outline({"spec": {"steps": [{"id": "x", "type": "files/write_file@1"}]}})[0]["block"] == {
+    assert review_view.outline({"spec": {"steps": [{"id": "x", "type": "files/write_file@1"}]}})[0][
+        "block"
+    ] == {
         "de": "files/write_file",
         "en": "files/write_file",
     }
