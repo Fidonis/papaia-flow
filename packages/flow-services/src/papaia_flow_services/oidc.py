@@ -57,6 +57,8 @@ MEMBER_RIGHTS = "flow-user"
 def with_member_rights(roles: frozenset[str]) -> frozenset[str]:
     """The Flow roles a person acts with: ``flow-member`` adds ``flow-user``."""
     return roles | {MEMBER_RIGHTS} if MEMBER_ROLE in roles else roles
+
+
 # Asymmetric algorithms only: a shared secret would let every holder of the
 # JWKS sign tokens, and ``none`` signs nothing.
 ALGORITHMS = frozenset({"RS256", "PS256", "PS384", "ES256", "ES384", "EdDSA"})
