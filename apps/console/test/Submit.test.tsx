@@ -93,6 +93,7 @@ const LEVEL_T: Preview = {
     { op: "+", text: "  - id: set" },
   ],
   cut: false,
+  refused: [],
 };
 
 const LEVEL_H: Preview = {
@@ -167,7 +168,13 @@ describe("submission client", () => {
       changes: [{ kind: "step_added", name: "Ablage", from: "", to: "" }],
       lines: [{ op: "+", text: "x" }],
       cut: true,
+      refused: [],
     });
+    // The codes of a refused release check, without anything that is not a code.
+    const checked = readPreview({
+      submission: { allowed: false, reason: "definition_invalid", refused: [{ code: "FLOW-RELEASE-LLM-TESTSET-MISSING", path: "/spec/steps/0" }, { code: "<b>" }] },
+    });
+    expect(checked?.refused).toEqual([{ code: "FLOW-RELEASE-LLM-TESTSET-MISSING", path: "/spec/steps/0" }]);
     // No compare for a caller who may not see the active version; an unknown reason is never "allowed".
     const hidden = readPreview({ submission: { allowed: false, reason: "odd", risk_level: null, changes: null, compare: null } });
     expect(hidden?.reason).toBe("definition_invalid");
@@ -348,6 +355,15 @@ describe("submit from the editor", () => {
     await user.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(review.sent).toEqual([]);
+  });
+
+  it("names the release check's reasons instead of an empty list of problems", async () => {
+    const review = new Review({ ...LEVEL_T, allowed: false, reason: "definition_invalid", refused: [{ code: "FLOW-NO-SUCH-CODE", path: "" }] });
+    await editor(review);
+    const action = screen.getByRole("button", { name: "Zur Prüfung einreichen" });
+    await waitFor(() => expect(action.getAttribute("aria-disabled")).toBe("true"));
+    expect(screen.getByText("Die Prüfung vor dem Einreichen lehnt den Entwurf ab:")).toBeTruthy();
+    expect(screen.queryByText(/stehen unter „Probleme“/)).toBeNull();
   });
 
   it.each([

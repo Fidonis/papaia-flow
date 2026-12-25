@@ -118,7 +118,16 @@ async def admin_connections(api: FlowApi, call: Call) -> tuple[int, Any]:
     rows = await store.all_versions()
     uses = UseRights(api.deployments.pool)
     rights = {name: await uses.of_connection(name) for name in {r["name"] for r in rows}}
-    return 200, {"connections": overview(rows, rights)}
+    connections = overview(rows, rights)
+    # A person a connection is shared with is named by the directory's display
+    # name; a group keeps its name, a person without one keeps the id.
+    persons = {
+        str(r["subject"]) for c in connections for r in c["use_rights"] if r["kind"] == "person"
+    }
+    names = await api._display_names(persons)  # noqa: SLF001 - the API's own directory read
+    for c in connections:
+        c["use_rights"] = [r | {"name": names.get(str(r["subject"]), "")} for r in c["use_rights"]]
+    return 200, {"connections": connections}
 
 
 async def admin_emergency_stop(api: FlowApi, call: Call) -> tuple[int, Any]:

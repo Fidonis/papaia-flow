@@ -53,6 +53,38 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Runs: a run an end step stopped with "failed" on purpose, also in a
+  branch, names that step ("hat am Schritt … wie vorgesehen geendet") with
+  its message, instead of "fehlgeschlagen, bevor ein Schritt lief" and
+  "Fragen Sie den Betrieb"; a step that got values it cannot use asks to
+  check its settings and inputs (`next: check_input`) instead of resuming.
+- Editor: a trigger or step of a block that acts through a connection (a
+  new file in a folder, a new mail) without one is listed under "Probleme"
+  as a warning at its connection (`FLOW-CONNECTION-MISSING`); before, the
+  draft looked complete and the activated workflow never started.
+- Editor: a step title with expressions reads on the canvas and in messages
+  as "Rechnung «Rechnungsnummer»" (a trigger field by its label, any other
+  expression as "«…»"), not as `${trigger.data.invoice_no}`.
+- Editor: the live preview of a value names a missing example ("Noch kein
+  Beispielwert für …") instead of the evaluator's "NOT_FOUND: Key not found
+  in map"; a form trigger with fields of its own no longer shows the
+  catalogue's example of other fields.
+- Editor: a rejected submission names who rejected it by the display name
+  flow-api sends with the decision, not by the person's id.
+- Connections: a person a connection is shared with is named by the
+  directory's display name (`use_rights[].name` of `GET /admin/connections`).
+- Editor: a save flow-api refuses for a finding the editor does not check
+  itself is named in "Probleme" at the step and field it points to; the list
+  no longer stays empty while saving and submitting are blocked.
+- Editor: "Mögliche Entscheidungen" of an approval says at the field when an
+  entry has another form than small letters, digits, "-" and "_" (e.g.
+  "Freigeben"); its help names the form and what approve/reject read as.
+- Submission: when the release check refuses a draft that plans, the plan
+  answer names its codes (`submission.refused`) and the editor lists them
+  instead of pointing to an empty "Probleme".
+- Forms: a workflow started by hand ("Von Hand starten") is listed under
+  "Formulare" with its start fields and starts over `POST /runs`; before, an
+  active one could not be started from the console at all.
 - Template gallery: "Rechnungseingang prüfen", "Urlaubsantrag" and "Neues
   Dokument verschlagworten" can be submitted; they lacked the statements on
   personal data and the test cases of the model step a release asks for.

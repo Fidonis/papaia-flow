@@ -74,6 +74,9 @@ def _empty(four_eyes_on: bool) -> dict[str, Any]:
         "change_class": None,
         "changes": None,
         "compare": None,
+        # Why the release check refused a draft that plans (``definition_invalid``):
+        # its codes and the places they point to, so the console can name them.
+        "refused": [],
     }
 
 
@@ -82,11 +85,20 @@ def may_edit(api: FlowApi, call: Call, folders: set[str]) -> bool:
     return all(call.guard.allows(Action.EDIT_DRAFT, api._wf(f)) for f in sorted(folders))  # noqa: SLF001
 
 
-async def _prepared(api: FlowApi, call: Call, text: str) -> Prepared | None:
+async def _prepared(api: FlowApi, call: Call, text: str) -> Prepared | ReleaseError:
     try:
         return await api.prepare_only(call, text)
-    except ReleaseError:
-        return None
+    except ReleaseError as exc:
+        return exc
+
+
+def refusal_of(exc: ReleaseError) -> list[dict[str, str]]:
+    """The codes and places of a refused release check, without its detail text."""
+    found = [
+        {"code": str(i.get("code", exc.code)), "path": str(i.get("path", ""))}
+        for i in (exc.issues or [])
+    ]
+    return found[:20] or [{"code": exc.code, "path": ""}]
 
 
 async def _first_refusal(
@@ -149,8 +161,9 @@ async def preview(api: FlowApi, call: Call, text: str) -> dict[str, Any]:
         out["reason"] = NO_EDIT_RIGHT
         return out
     prepared = await _prepared(api, call, text)
-    if prepared is None:
+    if isinstance(prepared, ReleaseError):
         out["reason"] = DEFINITION_INVALID
+        out["refused"] = refusal_of(prepared)
         return out
     release = prepared.release
     capabilities = prepared.planned["capabilities"]

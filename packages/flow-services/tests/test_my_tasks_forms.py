@@ -197,6 +197,27 @@ def test_form_fields_follow_the_input_schema() -> None:
     assert fields[3]["options"] == ["travel", "training"]
 
 
+def test_a_start_by_hand_is_listed_as_a_form_to_start_over_runs() -> None:
+    """A workflow started by hand has no other way to start in the console:
+    its start fields are listed with the forms, marked ``start: manual``."""
+    data = {
+        "metadata": {"name": "leave", "title": "Urlaubsantrag"},
+        "spec": {"triggers": [{"id": "start", "type": "manual@1", "input_schema": REQUEST_SCHEMA}]},
+    }
+    described = forms.describe(data, digest="sha256:x")
+    assert described is not None
+    assert (described["start"], described["workflow"], described["title"]) == (
+        "manual",
+        "leave",
+        "Urlaubsantrag",
+    )
+    assert [f["name"] for f in described["fields"]][:2] == ["subject", "amount"]
+    form = {"metadata": {"name": "f"}, "spec": {"triggers": [{"id": "f", "type": "form@1"}]}}
+    assert forms.describe(form, digest="sha256:y")["start"] == "form"  # type: ignore[index]
+    timed = {"metadata": {"name": "t"}, "spec": {"triggers": [{"id": "t", "type": "schedule@1"}]}}
+    assert forms.describe(timed, digest="sha256:z") is None
+
+
 def test_empty_required_field_and_number_out_of_range_are_named_at_the_field() -> None:
     errors = forms.field_errors(REQUEST_SCHEMA, {"subject": "", "amount": 9000})
     assert errors == [

@@ -57,6 +57,8 @@ export interface Field {
   readonly group?: { readonly id: string; readonly members: readonly string[]; readonly preferred: string };
   /** A list holds numbers (or any values, read as numbers where they are). */
   readonly items?: "string" | "number" | "any";
+  /** The form every entry of a list of texts must have (`items.pattern`), checked while typing. */
+  readonly itemPattern?: string;
   /** The options of a choice are numbers. */
   readonly numeric?: boolean;
   /** Names of named values may hold dots and dashes (header names). */
@@ -77,6 +79,7 @@ export type ProblemCode =
   | "FLOW-REQUIRED-MISSING"
   | "FLOW-REF-MISSING"
   | "FLOW-TRIGGER-MISSING"
+  | "FLOW-CONNECTION-MISSING"
   | "FLOW-EXPR-FORWARD-REFERENCE"
   | "FLOW-TRIGGER-FIELD-UNKNOWN"
   | "FLOW-SCHEDULE-NO-SA"
@@ -314,6 +317,7 @@ export function fieldsOf(schema: Schema | undefined, lang: Language): Field[] {
       ...(isFile(prop) || (prop.type === "array" && isRecord(prop.items) && isFile(prop.items)) ? { accepts: "file" as const } : {}),
       ...(group === undefined ? {} : { group }),
       ...(kind === "list" ? { items: itemsOf(prop) } : {}),
+      ...(kind === "list" && isRecord(prop.items) && typeof prop.items.pattern === "string" ? { itemPattern: prop.items.pattern } : {}),
       ...(kind === "pairs" && prop["x-widget"] !== "pairs" ? { looseNames: true } : {}),
       ...(prop.default !== undefined ? { preset: true } : {}),
       ...(prop["x-level"] === "more" && !required.has(name) ? { rare: true } : {}),
@@ -724,6 +728,11 @@ export function checkDefinition(
       }
     }
     out.push(...references);
+    // A block that acts through a connection (a file in a folder, a mail
+    // box) cannot work without one; the release does not refuse it.
+    if (block.connects === true && (typeof step.connection !== "string" || step.connection.trim() === "")) {
+      out.push({ code: "FLOW-CONNECTION-MISSING", step: id, field: "connection", values: { step: name, kind }, warning: true });
+    }
   }
   out.push(...structureProblems(definition, blocks, lang));
   // A read of a step that has not run there, in document order, as flow-api checks it.

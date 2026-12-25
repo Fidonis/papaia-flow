@@ -487,6 +487,22 @@ describe("built-in forms", () => {
     expect((await screen.findByRole("status")).textContent).toContain("Gesendet.");
   });
 
+  it("starts a workflow started by hand over POST /runs", async () => {
+    const manual = { forms: FORMS.forms.map((f) => ({ ...f, start: "manual" })) };
+    const { fetcher, calls } = api({
+      "GET /api/v1/forms": { status: 200, body: manual },
+      "POST /api/v1/runs": { status: 201, body: { run_id: 9 } },
+    });
+    render(<FormPage lang="de" name="travel-request" csrf="tok" fetcher={fetcher} />);
+    fireEvent.change(await screen.findByLabelText(/Betreff/), { target: { value: "Messe" } });
+    fireEvent.change(screen.getByLabelText(/Betrag/), { target: { value: "120" } });
+    fireEvent.click(screen.getByRole("button", { name: "Senden" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Gesendet.");
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/v1/runs");
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ workflow: "travel-request", input: { subject: "Messe", amount: 120 } });
+  });
+
   it("points a missing delegation to the grant page (FLOW-108)", async () => {
     const { fetcher } = api({
       "GET /api/v1/forms": { status: 200, body: FORMS },

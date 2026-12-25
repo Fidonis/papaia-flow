@@ -93,6 +93,11 @@ _WITHDRAWN = "connection_withdrawn"
 # now, and resuming later may help. ``rate_limited`` likewise.
 _UNREACHABLE = frozenset({"not_sent", "unknown_outcome", "retryable", "rate_limited"})
 _FORBIDDEN = frozenset({"forbidden"})
+# A step that got values it cannot work with: running it again with the
+# same values cannot help, the draft or the start values have to change.
+_INVALID_INPUT = "invalid_input"
+# A run an end step stopped with "failed" on purpose (end@1, #63).
+_ENDED_FAILED = "ended_failed"
 WRITING_EFFECTS = frozenset({"write", "send"})
 # Built-in effect steps that only read; every other built-in one writes.
 READING_BUILTINS = frozenset({"llm", "llm.tools", "state.get", "artifact.get"})
@@ -272,6 +277,8 @@ def problem(step: StepView, actions: Iterable[str]) -> dict[str, Any] | None:
         # only the target system can grant the right.
         return {"code": TARGET_FORBIDDEN, "attempts": step.attempts, "next": "ask_target_owner"}
     code = TARGET_UNREACHABLE if cls in _UNREACHABLE else STEP_FAILED
+    if cls == _INVALID_INPUT:
+        return {"code": code, "attempts": step.attempts, "next": "check_input"}
     following = "resume" if "resume" in actions else "ask_operator"
     return {"code": code, "attempts": step.attempts, "next": following}
 
@@ -321,6 +328,16 @@ def decorate(
             row["problem"] = problem(step, allowed) or _held(view, step, allowed)
         if row["problem"] is not None and (failed is None or step.id == view.failed_step):
             failed = row["problem"] | {"step": step.id}
+    if failed is None and view.state == "failed" and view.error_class == _ENDED_FAILED:
+        # An end step stopped the run with "failed" as the workflow says;
+        # it may stand in a branch (``check[0]/too-high``), so no row of
+        # the steps names it. Nothing broke; resuming would end it again.
+        failed = {
+            "code": STEP_FAILED,
+            "attempts": 0,
+            "next": "ended",
+            "step": view.failed_step or "",
+        }
     if failed is None and view.state == "failed":
         # A run that failed before any step failed (an identity refused at
         # the start, a definition that could not be planned): the page names

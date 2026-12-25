@@ -1619,6 +1619,11 @@
   "cause": "Der Prüfordner des Rauchtests kann nicht umbenannt, verschoben, geteilt oder gelöscht werden, hat keine Unterordner, und kein Ablauf wird in ihn hinein oder aus ihm heraus verschoben.",
   "next": "Den Ablauf in einem anderen Ordner neu anlegen; Freigaben und Bindungen in einem anderen Ordner vergeben."
  },
+ "FLOW-CONNECTION-MISSING": {
+  "text": "Ein Schritt braucht eine Verbindung und nennt keine.",
+  "cause": "Der Baustein arbeitet über eine Verbindung seines Anbieters (z. B. einen Ordner oder ein Postfach); ohne sie startet oder läuft der Ablauf an dieser Stelle nicht.",
+  "next": "Im Schritt unter „Verbindung“ eine Verbindung wählen."
+ },
  "FLOW-REQUIRED-MISSING": {
   "text": "Ein Pflichtwert eines Schritts fehlt.",
   "cause": "Das Schema des Bausteins im Katalog verlangt diesen Wert.",

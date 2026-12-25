@@ -398,12 +398,34 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
     case "value":
       return structured(raw) && parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
     case "list":
-      if (WHOLE.test(raw.trim()) || field.items !== "number") {
+      if (WHOLE.test(raw.trim())) {
+        return null;
+      }
+      if (field.itemPattern !== undefined) {
+        // flow-api refuses an entry of another form (e.g. "Freigeben" for an outcome): said here, at the field.
+        const form = patternOf(field.itemPattern);
+        const wrong = form === null ? undefined : listItems(raw).find((v) => !form.test(v));
+        if (wrong !== undefined) {
+          return text(lang, field.itemPattern === IDENTIFIER ? "editor.listItemIdentifier" : "editor.listItemInvalid", { value: wrong });
+        }
+      }
+      if (field.items !== "number") {
         return null;
       }
       return listItems(raw).every((v) => NUMBER.test(v) || WHOLE.test(v)) ? null : text(lang, "editor.numberInvalid");
     default:
       return null;
+  }
+}
+
+/** The form of a short name of the definition (outcomes): small letters, digits, "-" and "_". */
+const IDENTIFIER = "^[a-z][a-z0-9_-]{0,62}$";
+
+function patternOf(source: string): RegExp | null {
+  try {
+    return new RegExp(source, "u");
+  } catch {
+    return null;
   }
 }
 
@@ -694,6 +716,8 @@ export function StepForm(props: StepFormProps): ReactElement {
             [`${id}-x-when-subject`, `${id}-x-when-raw`, `${id}-start-subject`, `${id}-start-raw`, `${id}-x-when-mode`, `${id}-start-mode`, `${id}-x-when-open`, `${id}-start-open`]
           : props.focus === "cases"
             ? [`${id}-cases-error`]
+            : props.focus === "connection"
+              ? [`${id}-connection`, `${id}-title`]
             : kase !== null
               ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
               : [`${id}-f-${props.focus}`, `${id}-x-${props.focus}`];
@@ -1361,6 +1385,9 @@ function LivePreview(props: {
     line = text(lang, "editor.preview", { value: fallback });
   } else if (answer.ok) {
     line = text(lang, "editor.previewLive", { value: shownValue(answer.value) });
+  } else if (MISSING_KEY.test(answer.message)) {
+    // A step without test data or a field the sample does not have: no evaluator jargon (round 2, no. 5).
+    line = text(lang, "editor.previewNoSample", { name: MISSING_KEY.exec(answer.message)?.[1] ?? "" });
   } else {
     line = text(lang, answer.line === null ? "editor.previewFails" : "editor.previewFailsAt", {
       message: answer.message,
@@ -1374,6 +1401,9 @@ function LivePreview(props: {
     </p>
   );
 }
+
+/** The evaluator's words for a name the sample context does not have (`NOT_FOUND: Key not found in map : "check"`). */
+const MISSING_KEY = /Key not found in map\s*:\s*"?([^"\s]{1,80})"?/;
 
 export function Problems(props: {
   readonly lang: Language;

@@ -805,6 +805,16 @@
     "kind": "text"
   },
   {
+    "key": "console.problem.ended",
+    "text": "The workflow ended at step \"{step}\" with \"Failed\", as it is built to.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.endedNowhere",
+    "text": "The workflow ended with \"Failed\", as it is built to.",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.connectionWithdrawn",
     "text": "Connection no longer shared.",
     "kind": "text"
@@ -817,6 +827,11 @@
   {
     "key": "console.consequence.noStepRan",
     "text": "No step was carried out.",
+    "kind": "text"
+  },
+  {
+    "key": "console.consequence.ended",
+    "text": "This is how the workflow is built; no step is broken, and a retry would end there again.",
     "kind": "text"
   },
   {
@@ -843,6 +858,16 @@
     "key": "console.next.askOperator",
     "text": "Ask the operators of Flow.",
     "kind": "message"
+  },
+  {
+    "key": "console.next.ended",
+    "text": "Read the message below. If the end is unexpected, check the condition before it and the values given at the start.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.checkInput",
+    "text": "Step \"{step}\" got values it cannot work with, so a retry does not help. Check its settings in the workflow and the values it gets from before, then start again.",
+    "kind": "text"
   },
   {
     "key": "console.next.askTargetOwner",
@@ -1797,6 +1822,16 @@
   {
     "key": "console.editor.numberInvalid",
     "text": "Enter a number.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listItemIdentifier",
+    "text": "\"{value}\" does not fit here: use small letters without accents, digits, \"-\" and \"_\", starting with a letter, for example \"approve\".",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listItemInvalid",
+    "text": "\"{value}\" does not have the form this field expects.",
     "kind": "text"
   },
   {
@@ -5080,6 +5115,11 @@
     "kind": "text"
   },
   {
+    "key": "console.submit.why.releaseCheck",
+    "text": "The check before submitting refuses the draft:",
+    "kind": "text"
+  },
+  {
     "key": "console.submit.why.review_not_needed",
     "text": "This change needs no review by a second person.",
     "kind": "text"
@@ -6342,6 +6382,11 @@
   {
     "key": "console.editor.previewFailsAt",
     "text": "Cannot be evaluated with the test data (line {line}, column {column}): {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewNoSample",
+    "text": "No example value for \"{name}\" yet: the preview shows it after a trial run or with test data of the step.",
     "kind": "text"
   },
   {

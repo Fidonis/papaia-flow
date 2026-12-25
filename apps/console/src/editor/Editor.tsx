@@ -110,6 +110,8 @@ export interface EditorProps {
    * settings) blocks then, as flow-api says.
    */
   readonly refusedCodes?: readonly string[];
+  /** Where flow-api's first finding of the refused save points (a JSON pointer into the definition). */
+  readonly refusedAt?: string;
   /** Told whether a finding that blocks the submission is open: the submission follows the list. */
   readonly onBlocking?: (blocking: boolean) => void;
   /** Saving state of the draft, shown beside its title. */
@@ -200,6 +202,7 @@ export function Editor({
   draftActions,
   remoteProblems = NO_PROBLEMS,
   refusedCodes = NO_CODES,
+  refusedAt = "",
   onBlocking,
   saveState,
   unsaved = false,
@@ -272,26 +275,25 @@ export function Editor({
   // The triggers of the last state that had any: after a removal the
   // findings still name a field by its label.
   const former = useMemo(() => [...history.past].reverse().map(triggersOf).find((t) => t.length > 0) ?? [], [history.past]);
-  const problems = useMemo(
-    () =>
-      [
-        ...checkDefinition(definition, blocks, lang, former),
-        ...remoteProblems,
-        // flow-api checks the length of a person's run only where the
-        // installation does not continue such runs (delegated_person_runs),
-        // which the editor cannot know: named only once a save was refused for it.
-        ...(refusedCodes.includes(SECTION_TOO_LONG) && !remoteProblems.some((p) => p.code === SECTION_TOO_LONG)
-          ? [{ code: SECTION_TOO_LONG, step: "", field: "", values: {} } satisfies Problem]
-          : []),
-      ].map((p): Problem => {
-        if (p.warning === true && refusedCodes.includes(p.code)) {
-          const { warning: _warning, ...refused } = p;
-          return refused;
-        }
-        return p;
-      }),
-    [definition, blocks, lang, former, remoteProblems, refusedCodes],
-  );
+  const problems = useMemo(() => {
+    const own = [
+      ...checkDefinition(definition, blocks, lang, former),
+      ...remoteProblems,
+      // flow-api checks the length of a person's run only where the
+      // installation does not continue such runs (delegated_person_runs),
+      // which the editor cannot know: named only once a save was refused for it.
+      ...(refusedCodes.includes(SECTION_TOO_LONG) && !remoteProblems.some((p) => p.code === SECTION_TOO_LONG)
+        ? [{ code: SECTION_TOO_LONG, step: "", field: "", values: {} } satisfies Problem]
+        : []),
+    ].map((p): Problem => {
+      if (p.warning === true && refusedCodes.includes(p.code)) {
+        const { warning: _warning, ...refused } = p;
+        return refused;
+      }
+      return p;
+    });
+    return [...own, ...refusedUnseen(definition, refusedCodes, refusedAt, own)];
+  }, [definition, blocks, lang, former, remoteProblems, refusedCodes, refusedAt]);
   // The submission is blocked exactly while the list shows a finding that blocks.
   const blocking = problems.some((p) => p.warning !== true);
   useEffect(() => onBlocking?.(blocking), [blocking, onBlocking]);
@@ -326,7 +328,7 @@ export function Editor({
   const label = useCallback(
     (id: string): string => {
       const step = findStep(definition, id)?.step ?? triggersOf(definition).find((t) => t.id === id);
-      const title = typeof step?.title === "string" ? step.title.trim() : "";
+      const title = typeof step?.title === "string" ? readableTitle(step.title.trim(), definition, lang) : "";
       if (title !== "") {
         return title;
       }
@@ -1848,7 +1850,8 @@ function Configure(props: {
       caseName={condition.inCase === true ? props.caseName : undefined}
       failure={failure}
       guarded={look?.guarded === true && step.on_error !== "continue"}
-      example={block?.example}
+      // A trigger with fields of its own (a form) would show the catalogue's example of other fields.
+      example={isTrigger && ownFields(step.input_schema) ? undefined : block?.example}
       steers={typeof step.type === "string" && onlySteers(step.type)}
       subjectLabel={props.subjectLabel}
       preview={<Preview lang={props.lang} definition={props.definition} id={id} />}
@@ -2219,4 +2222,60 @@ function ConfirmTrigger(props: {
       <p>{text(lang, "editor.undoPossible")}</p>
     </Confirm>
   );
+}
+
+/**
+ * flow-api refused the last save for a finding the editor's own checks do not
+ * know (e.g. the form of an outcome): named in the list at the place flow-api
+ * points to, so the list never stays empty while saving and submitting are
+ * blocked.
+ */
+export function refusedUnseen(definition: Definition, codes: readonly string[], pointer: string, shown: readonly Problem[]): Problem[] {
+  if (codes.length === 0 || shown.some((p) => p.warning !== true)) {
+    return [];
+  }
+  const parts = pointer.split("/").slice(1).map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
+  let at: unknown = definition;
+  let step = "";
+  let field = "";
+  for (const [n, part] of parts.entries()) {
+    at = Array.isArray(at) ? at[Number(part)] : at !== null && typeof at === "object" ? (at as Record<string, unknown>)[part] : undefined;
+    if (at === undefined) {
+      break;
+    }
+    const node = at !== null && typeof at === "object" && !Array.isArray(at) ? (at as Record<string, unknown>) : null;
+    if (node !== null && typeof node.id === "string" && typeof node.type === "string") {
+      step = node.id;
+      const rest = parts.slice(n + 1);
+      field = (rest[0] === "input" || rest[0] === "config" ? rest[1] : rest[0]) ?? "";
+    }
+  }
+  // The code comes from flow-api; its text is the catalogue's (or the general one for an unknown code).
+  return [{ code: codes[0] as Problem["code"], step, field, values: {}, ...(step === "" ? { nowhere: true as const } : {}) }];
+}
+
+/**
+ * A title that holds expressions (`Rechnung ${trigger.data.invoice_no}`) as
+ * the person reads it on the canvas: a field of the trigger by its label in
+ * guillemets ("Rechnung «Rechnungsnummer»"), any other expression as "«…»".
+ * The stored title stays as it is; the run fills it in.
+ */
+export function readableTitle(title: string, definition: Definition, lang: Language): string {
+  if (!title.includes("${")) {
+    return title;
+  }
+  const labels: Record<string, string> = {};
+  for (const trigger of triggersOf(definition)) {
+    const schema = isRecordValue(trigger.input_schema) ? trigger.input_schema : undefined;
+    Object.assign(labels, propertyTitles(schema as Parameters<typeof propertyTitles>[0], lang));
+  }
+  return title.replace(/\$\{\s*([^}]*?)\s*\}/g, (_all, expr: string) => {
+    const field = /^trigger\.data\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(expr)?.[1];
+    return field === undefined ? "«…»" : `«${labels[field] ?? field}»`;
+  });
+}
+
+/** Whether a trigger's input schema names fields of its own. */
+function ownFields(schema: unknown): boolean {
+  return isRecordValue(schema) && isRecordValue(schema.properties) && Object.keys(schema.properties).length > 0;
 }

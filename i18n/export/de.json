@@ -805,6 +805,16 @@
     "kind": "text"
   },
   {
+    "key": "console.problem.ended",
+    "text": "Der Ablauf hat am Schritt „{step}“ wie vorgesehen mit „Fehlgeschlagen“ geendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.endedNowhere",
+    "text": "Der Ablauf hat wie vorgesehen mit „Fehlgeschlagen“ geendet.",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.connectionWithdrawn",
     "text": "Verbindung nicht mehr freigegeben.",
     "kind": "text"
@@ -817,6 +827,11 @@
   {
     "key": "console.consequence.noStepRan",
     "text": "Kein Schritt wurde ausgeführt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.consequence.ended",
+    "text": "Das ist im Ablauf so gebaut; kein Schritt ist kaputt, und Wiederholen würde wieder dort enden.",
     "kind": "text"
   },
   {
@@ -843,6 +858,16 @@
     "key": "console.next.askOperator",
     "text": "Fragen Sie den Betrieb von Flow.",
     "kind": "message"
+  },
+  {
+    "key": "console.next.ended",
+    "text": "Lesen Sie die Meldung darunter. Ist das Ende unerwartet, prüfen Sie die Bedingung davor und die Angaben beim Start.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.checkInput",
+    "text": "Der Schritt „{step}“ hat Angaben bekommen, mit denen er nicht arbeiten kann; Wiederholen hilft deshalb nicht. Prüfen Sie im Ablauf seine Einstellungen und die Werte, die er von vorher bekommt, und starten Sie danach neu.",
+    "kind": "text"
   },
   {
     "key": "console.next.askTargetOwner",
@@ -1797,6 +1822,16 @@
   {
     "key": "console.editor.numberInvalid",
     "text": "Geben Sie eine Zahl ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listItemIdentifier",
+    "text": "„{value}“ geht hier nicht: erlaubt sind kleine Buchstaben ohne Umlaute, Ziffern, „-“ und „_“, vorn ein Buchstabe, zum Beispiel „freigeben“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listItemInvalid",
+    "text": "„{value}“ hat nicht die Form, die dieses Feld erwartet.",
     "kind": "text"
   },
   {
@@ -5080,6 +5115,11 @@
     "kind": "text"
   },
   {
+    "key": "console.submit.why.releaseCheck",
+    "text": "Die Prüfung vor dem Einreichen lehnt den Entwurf ab:",
+    "kind": "text"
+  },
+  {
     "key": "console.submit.why.review_not_needed",
     "text": "Diese Änderung braucht keine Prüfung durch eine zweite Person.",
     "kind": "text"
@@ -6342,6 +6382,11 @@
   {
     "key": "console.editor.previewFailsAt",
     "text": "Lässt sich mit den Testdaten nicht auswerten (Zeile {line}, Spalte {column}): {message}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.previewNoSample",
+    "text": "Noch kein Beispielwert für „{name}“: Die Vorschau zeigt ihn nach einem Probelauf oder mit Testdaten des Schritts.",
     "kind": "text"
   },
   {

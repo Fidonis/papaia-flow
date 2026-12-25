@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "./i18n";
+import { validationMessage } from "./i18n/validation";
 import { Alert, Message } from "./kit";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, rejectedLine, waitingLine } from "./submitText";
@@ -70,6 +71,7 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
       ? "definition_invalid"
       : (blocked ??
         (preview !== undefined && preview !== null && !preview.allowed && preview.reason !== "deputy_missing" ? preview.reason : null));
+  const refused = reason === "definition_invalid" && blocked === null && preview !== undefined && preview !== null ? preview.refused : [];
   // Shown once after "Einreichen": the person sees at a glance that it went through.
   const [justDone, setJustDone] = useState(false);
   const rejected = latest !== null && latest.state === "rejected";
@@ -128,7 +130,18 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
           {text(lang, rejected ? "submit.again" : "submit.action")}
         </button>
       </div>
-      {reason !== null && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
+      {reason !== null && refused.length === 0 && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
+      {/* The release check refused a draft the editor finds in order: its own reasons, not "see Probleme". */}
+      {reason !== null && refused.length > 0 && (
+        <div id={REASON_ID}>
+          <p>{text(lang, "submit.why.releaseCheck")}</p>
+          <ul>
+            {refused.map((r, i) => (
+              <li key={`${i}:${r.code}`}>{validationMessage(lang, r.code, {}).what}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {unreachable && (
         <div className="flow-editor-submit-band">
           <Alert tone="error">

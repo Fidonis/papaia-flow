@@ -9,6 +9,8 @@ import { text } from "./i18n";
 import { Alert, Empty, ErrorSummary, Lead, List, ListRow, Loading, Message, Section } from "./kit";
 
 export interface FormEntry {
+  /** "manual": the start by hand of a workflow, started over POST /runs; else its form trigger. */
+  readonly start: "form" | "manual";
   readonly workflow: string;
   readonly title: string;
   readonly description: string | null;
@@ -36,7 +38,7 @@ export function readForms(body: Record<string, unknown>): FormEntry[] {
     if (workflow === null || !NAME.test(workflow)) {
       return [];
     }
-    return [{ workflow, title: str(f.title) ?? workflow, description: str(f.description), fields: readFields(f.fields) }];
+    return [{ start: f.start === "manual" ? "manual" : "form", workflow, title: str(f.title) ?? workflow, description: str(f.description), fields: readFields(f.fields) }];
   });
 }
 
@@ -145,13 +147,11 @@ export function FormPage({ lang, name, csrf, fetcher }: FormPageProps) {
       return;
     }
     setState("sending");
-    const answer = await postJson(
-      `/api/v1/forms/${encodeURIComponent(form.workflow)}/submissions`,
-      { input: valuesToSend(form.fields, values) },
-      csrf,
-      key,
-      fetcher,
-    );
+    // A start by hand starts over POST /runs (ADR 0202); a form trigger takes a submission.
+    const answer =
+      form.start === "manual"
+        ? await postJson("/api/v1/runs", { workflow: form.workflow, input: valuesToSend(form.fields, values) }, csrf, key, fetcher)
+        : await postJson(`/api/v1/forms/${encodeURIComponent(form.workflow)}/submissions`, { input: valuesToSend(form.fields, values) }, csrf, key, fetcher);
     if (answer.status === 201) {
       const runId = answer.body.run_id;
       setStarted(typeof runId === "number" && Number.isSafeInteger(runId) && runId > 0 ? runId : null);
