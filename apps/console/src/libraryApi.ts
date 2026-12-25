@@ -35,6 +35,8 @@ export interface Item {
   readonly may_edit?: boolean;
   /** flow-api: whether a version of it runs today, also while a newer one is in review (ADR 0210). */
   readonly has_active?: boolean;
+  /** flow-api: the reviewed release that waits to be activated (status approved; round 2, no. 10). */
+  readonly approved_release?: number;
   /** flow-api: why not, one code of the closed list of submitApi.REASONS. */
   readonly reason?: string | null;
 }

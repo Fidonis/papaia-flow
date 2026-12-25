@@ -1490,6 +1490,16 @@
     "kind": "text"
   },
   {
+    "key": "console.library.activate",
+    "text": "Activate",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.activateTitle",
+    "text": "Activate “{title}”",
+    "kind": "text"
+  },
+  {
     "key": "console.library.status",
     "text": "Status",
     "kind": "text"
@@ -5217,6 +5227,16 @@
   {
     "key": "console.submit.rejected",
     "text": "Rejected by {person} on {date}",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.approvedNotActive",
+    "text": "This version is reviewed but not active yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.toActivate",
+    "text": "Go to activation",
     "kind": "text"
   },
   {
