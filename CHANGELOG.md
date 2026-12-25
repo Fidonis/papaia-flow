@@ -104,6 +104,11 @@ file mirrors the published releases.
   with names, offered by "Wert einfügen" and shown in the preview with an
   example; a value without test data no longer reads "Noch kein Beispielwert
   …" but shows the text with example values.
+- Releases: the review an express release still owes no longer ends when a
+  cosmetic change is adopted on top of it or a further express release
+  follows. The debt passes to the release that runs, with its first due
+  time: the data owner decides on that release, and an overdue review
+  blocks it (SE-56 d).
 
 - Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
   its hint no longer says "only for a local-dev core": the bundled Keycloak
