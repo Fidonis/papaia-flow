@@ -89,6 +89,8 @@ file mirrors the published releases.
 - A mail address in a definition (a recipient, an address in a text) is no
   longer refused as a host name (`FLOW-DEF-HOST`); a URL, an IP address or a
   host name beside it still is.
+- MCP: a tool refused for a missing delegation (`FLOW-DELEGATION-REQUIRED`)
+  names the grant page as `grant_url`, so the chat can hand the person a link.
 - Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`
   are empty in `.env.example` and optional in the manifest; an install without
   questions no longer stops at the start with "still hold a placeholder".
