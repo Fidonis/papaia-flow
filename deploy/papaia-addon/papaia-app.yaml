@@ -234,17 +234,20 @@ env_prompts:
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
-  # Responsible persons of the service account svc-flow-notify (security
-  # 1.9): the realm sync records them at the account.
+  # Responsible persons of Flow's service accounts svc-flow-notify and
+  # svc-flow-events (security 1.9, ADR 0209): the realm sync records them at
+  # each account. The names stay those of the first account.
   PAPAIA_FLOW_NOTIFY_OWNER:
-    label: "Owner of the notification account (Keycloak user id)"
-    hint: "Person responsible for the service account svc-flow-notify, which reads notification preferences"
+    label: "Owner of Flow's service accounts (Keycloak user id)"
+    hint: >-
+      Person responsible for svc-flow-notify, which reads notification preferences,
+      and svc-flow-events, the identity of runs started by webhooks, schedules and events
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
   PAPAIA_FLOW_NOTIFY_DEPUTY:
-    label: "Deputy of the notification account (Keycloak user id)"
-    hint: "Deputy of the owner of svc-flow-notify; another person than the owner"
+    label: "Deputy of Flow's service accounts (Keycloak user id)"
+    hint: "Deputy of the owner of svc-flow-notify and svc-flow-events; another person than the owner"
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
@@ -520,6 +523,23 @@ exposes:
         roles: [prefs-read]
         audiences: [papaia-prefs]
         effects: [read]
+        realm_management_roles: []
+        credential: private_key_jwt
+      # The identity of runs that no person starts (ADR 0133, ADR 0209): a
+      # webhook of a sender, a schedule, an event. Its rights come from Flow:
+      # the rights of use and assignment per account (ADR 0152) and the
+      # connections its workflows name, which carry their own credentials.
+      # It has no realm role and no audience: a step against a module of the
+      # platform as this account is refused until it declares one.
+      - id: svc-flow-events
+        purpose:
+          de: "Abläufe aus Webhooks, Zeitplänen und Ereignissen"
+          en: "Runs started by webhooks, schedules and events"
+        owner_sub: ${PAPAIA_FLOW_NOTIFY_OWNER}
+        deputy_sub: ${PAPAIA_FLOW_NOTIFY_DEPUTY}
+        roles: []
+        audiences: []
+        effects: [read, write, send, delete]
         realm_management_roles: []
         credential: private_key_jwt
   # The MCP surface "use" for the chat (ADR 0039, ADR 0070): the tools act with
@@ -1123,8 +1143,9 @@ install_notes:
     the binding is created only while none exists.
   - >-
     Set PAPAIA_FLOW_NOTIFY_OWNER and PAPAIA_FLOW_NOTIFY_DEPUTY to two persons responsible
-    for the service account svc-flow-notify; the realm sync creates it with the read right
-    on the notification preference only. Flow reads the preference from prefs of the
+    for Flow's service accounts: svc-flow-notify, which the realm sync creates with the read
+    right on the notification preference only, and svc-flow-events, the identity of runs
+    started by webhooks, schedules and events, without realm role or audience (ADR 0209). Flow reads the preference from prefs of the
     profile me at http://prefs:8080 without further setting. For a core without the
     profile me set PAPAIA_FLOW_PREFS_URL to an empty value: the defaults apply and
     GET /api/v1/services says so. After

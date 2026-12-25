@@ -6,6 +6,11 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Known issues
 
+- The service account `svc-flow-events` for runs started by webhooks,
+  schedules and events (ADR 0209): no realm role, no audience; owner and
+  deputy are those of `svc-flow-notify`, whose questions now name both
+  accounts. Without it the add-on refused every such workflow with
+  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
 - **In the platform notifications reach nobody, until the operator sets up the
   client `flow-directory`.** Flow reads the persons of the realm with it, and
   the platform does not create it. Without it:
