@@ -137,16 +137,16 @@ async def test_caller_token_is_exchanged_with_private_key_jwt() -> None:
 @sync
 async def test_the_scope_carries_the_prefix_of_the_platform() -> None:
     idp = FakeIdp()
-    idp.issue()
-    exchange = dataclasses.replace(_exchange(idp), scope_prefix="aud-")
-    await exchange.for_caller(OWN, "provider-sql", subject="u-1")
+    idp.issue(aud="mcp-qdrant")
+    exchange = dataclasses.replace(_exchange(idp), platform_scopes=True)
+    await exchange.for_caller(OWN, "mcp-qdrant", subject="u-1")
     assert (idp.requests[0]["audience"], idp.requests[0]["scope"]) == (
-        "provider-sql",
-        "aud-provider-sql",
+        "mcp-qdrant",
+        "aud-mcp-qdrant",
     )
-    idp.issue(sub="sa-1", client_id="svc-flow-demo")
-    await exchange.for_service("svc-flow-demo", "provider-sql")
-    assert idp.requests[1]["scope"] == "aud-provider-sql"
+    idp.issue(aud="mcp-qdrant", sub="sa-1", client_id="svc-flow-demo")
+    await exchange.for_service("svc-flow-demo", "mcp-qdrant")
+    assert idp.requests[1]["scope"] == "aud-mcp-qdrant"
 
 
 @sync

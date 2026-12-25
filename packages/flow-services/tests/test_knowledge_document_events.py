@@ -560,15 +560,15 @@ def test_an_event_with_the_entry_id_as_its_source_starts_nothing(
     tmp_path: Path,
     evaluator: Evaluator,
 ) -> None:
-    """The source is part of the approved declaration; the entry id the core
-    writes into the ingester's setting today is refused (CORE-P09)."""
+    """The entry id as source counts only with the type of the platform's event
+    contract, ``<entry>/<event>@<version>``; the bare event name is refused."""
 
     async def body() -> None:
         async with world(dsn, tmp_path, evaluator, {SEARCH: AUDIENCE}) as w:
             await w.subscribe(_template())
             answer = await w.post("document.added", "handbook", "added-5", source="qdrant.ingest")
             assert answer.status_code == 403, answer.text  # noqa: PLR2004
-            assert answer.json() == {"reason": "wrong_source"}
+            assert answer.json() == {"reason": "undeclared_event"}
             assert await w.consumer.run_once() == 0
             assert w.search.calls == []
 

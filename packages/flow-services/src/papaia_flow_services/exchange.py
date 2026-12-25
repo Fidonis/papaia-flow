@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from papaia_kit.names import exchange_scope
 
 from papaia_flow_contract.context import TEST_MODE, ContextAssertions, jwk_thumbprint
 from papaia_flow_services import names
@@ -239,9 +240,10 @@ def _claims_of(token: str) -> dict[str, Any]:
     return claims
 
 
-def _scope(audience: str, prefix: str = "") -> str:
+def _scope(audience: str, platform: bool) -> str:
     try:
-        return prefix + names.check_audience(audience)
+        checked = names.check_audience(audience)
+        return exchange_scope(checked) if platform else checked
     except (TypeError, ValueError) as exc:
         raise ExchangeError("refused", str(exc)) from exc
 
@@ -263,9 +265,9 @@ class KeycloakExchange:
     identity_keys: Mapping[str, IdentityKey] = field(default_factory=dict, repr=False)
     mapping: ClaimMapping = DEFAULT_MAPPING
     api_audience: str = names.API
-    # What stands before the audience in the name of its client scope. The
-    # realm of the platform names it ``aud-<audience>``.
-    scope_prefix: str = ""
+    # The realm of the platform names the client scope of an audience
+    # ``aud-<audience>`` (the kit's ``exchange_scope``).
+    platform_scopes: bool = False
 
     def _key_of(self, client_id: str) -> IdentityKey:
         if client_id == self.client_id:
@@ -361,14 +363,14 @@ class KeycloakExchange:
             "subject_token_type": ACCESS_TOKEN_TYPE,
             "requested_token_type": ACCESS_TOKEN_TYPE,
             "audience": audience,
-            "scope": _scope(audience, self.scope_prefix),
+            "scope": _scope(audience, self.platform_scopes),
         }
         return await self._request(form, self.client_id, audience, subject)
 
     async def for_service(self, identity: str, audience: str) -> StepToken:
         if identity in {self.client_id, self.api_audience}:
             raise ExchangeError("refused", "a client of Flow is not a service identity")
-        form = {"grant_type": "client_credentials", "scope": _scope(audience, self.scope_prefix)}
+        form = {"grant_type": "client_credentials", "scope": _scope(audience, self.platform_scopes)}
         try:
             step = await self._request(form, identity, audience, None)
         except ExchangeError as exc:

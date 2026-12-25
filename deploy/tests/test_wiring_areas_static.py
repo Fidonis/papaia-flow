@@ -275,7 +275,10 @@ def test_the_link_bridge_can_check_the_context_assertion(stack: str) -> None:
     control = _services(stack)["flow-control"]["environment"]
     assert env["FLOW_CONTEXT_ISSUER"] == control["FLOW_CONTEXT_ISSUER"]
     assert env["FLOW_CONTEXT_JWKS"] == "/run/flow/context-jwks.json"
-    script = {"dev": "deploy/compose/dev/flow", "addon": "deploy/papaia-addon/integration/papaia-flow"}
+    script = {
+        "dev": "deploy/compose/dev/flow",
+        "addon": "deploy/papaia-addon/integration/papaia-flow",
+    }
     text = (ROOT / script[stack] / "pki-init.sh").read_text("utf-8")
     assert 'cp "$PKI/keys/context-jwks.json" "$PKI/provider-link/context-jwks.json"' in text
 

@@ -416,7 +416,7 @@ def test_four_eyes_off_lets_the_starter_approve_the_own_run(dsn: str) -> None:  
             assert flags == [True, None]
 
             # A second run: the starter decides alone.
-            second = await r.start("offer")
+            second = await r.start("offer", {"kunde": "Muster GmbH"})
             assert await r.env.layer.claim("w1", 5) == []
             await approvals_of(r).sync(now=berlin(18, 15))
             own_task = await r.env.pool.fetchrow(TASK + " WHERE run_id = $1", second)

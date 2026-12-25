@@ -1151,7 +1151,7 @@ services:
   # the core's proxy ends TLS (ADR 0200).
   provider-webhook:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:46c05ee5462fb29f6df5e752b47bdfdf1b2ed00a1a1cf82f3f28e66ae6540862}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1191,7 +1191,7 @@ services:
   # kritis, refused without it there. It holds no secret.
   flow-hook-relay:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:49b8dc6dd555408baed7d578b77a6e86638bd7988efb7db917a05b94617d76f0}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.1.0@sha256:46c05ee5462fb29f6df5e752b47bdfdf1b2ed00a1a1cf82f3f28e66ae6540862}
     command: ["flow-hook-relay"]
     depends_on:
       provider-webhook:

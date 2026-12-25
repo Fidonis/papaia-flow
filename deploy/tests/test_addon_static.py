@@ -567,7 +567,7 @@ def test_every_gallery_template_finds_its_values_on_the_platform() -> None:
     ]
     used = {v for p in shipped for v in re.findall(r"\benv\.([a-z_]+)", p.read_text("utf-8"))}
     assert "default_model" in used
-    needs = {str(n["alias"]) for n in MANIFEST["exposes"]["models"]["needs"]}
+    needs = {n["alias"] for e in MANIFEST["exposes"] if "models" in e for n in e["models"]["needs"]}
     for name in ("dev", "test", "prod"):
         path = ADDON / "integration/papaia-flow" / f"environment-{name}.json"
         values = json.loads(path.read_text("utf-8"))["values"]

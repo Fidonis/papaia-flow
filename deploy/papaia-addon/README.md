@@ -534,13 +534,15 @@ A workflow searches the collections of the platform (the template "Angebot aus
 der Wissensbasis mit Quellen") through the bridge `provider-link`, which is off
 by default:
 
-1. The core pairs `flow-engine` with `mcp-qdrant` (`papaia-ctl pairing list`).
+1. The core pairs `flow-engine` with the audience of its search server
+   (`papaia-ctl pairing list`). `flow link list` then shows the link of that
+   server. The commands below use its name as `$LINK`.
 2. A person with the role `flow-reviewer` releases the function
-   `search_my_collections` of the link `qdrant-collections`:
+   `search_my_collections` of that link:
 
    ```sh
-   flow link show qdrant-collections
-   flow link approve qdrant-collections --digest sha256:... \
+   flow link show "$LINK"
+   flow link approve "$LINK" --digest sha256:... \
      --function search_my_collections --reason "search for offers"
    ```
 
@@ -548,20 +550,21 @@ by default:
 
    ```sh
    mkdir -p "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link"
-   flow link show qdrant-collections --declaration \
+   flow link show "$LINK" --declaration \
      > "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link/declaration.json"
    ```
 
 4. Set in `$PAPAIA_CONFIG_DIR/addons/papaia-flow/.env`, with the full path of
-   the folder of step 3, and start the add-on again:
+   the folder of step 3, and start the add-on again. `<link>` is the name of
+   the link, `<link_>` the same name with `_` for every `-`:
 
    ```sh
    COMPOSE_PROFILES=flow-link
-   PAPAIA_FLOW_LINK_ADDON=qdrant-collections
-   PAPAIA_FLOW_LINK_PROVIDER=qdrant_collections
+   PAPAIA_FLOW_LINK_ADDON=<link>
+   PAPAIA_FLOW_LINK_PROVIDER=<link_>
    PAPAIA_FLOW_LINK_DIR=/path/to/addons/papaia-flow/link
-   PAPAIA_FLOW_LINK_SERVERS=qdrant-collections=https://qdrant-mcp-tls:8443/mcp
-   PAPAIA_FLOW_LINK_BRIDGES=qdrant_collections=https://provider-link:8443
+   PAPAIA_FLOW_LINK_SERVERS=<link>=https://qdrant-mcp-tls:8443/mcp
+   PAPAIA_FLOW_LINK_BRIDGES=<link_>=https://provider-link:8443
    ```
 
 After a changed declaration was approved, repeat steps 3 and 4. The search
