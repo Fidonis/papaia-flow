@@ -46,6 +46,8 @@ export interface Preview {
   readonly changes: readonly Change[] | null;
   readonly lines: readonly Line[] | null;
   readonly cut: boolean;
+  /** Why the release check refused a draft that plans: flow-api's codes (and where they point). */
+  readonly refused: readonly { readonly code: string; readonly path: string }[];
 }
 
 export interface SubmitRequest {
@@ -155,6 +157,11 @@ export function readPreview(body: Record<string, unknown>): Preview | null {
     changes: changesOf(block.changes),
     lines: linesOf(block.compare),
     cut: record(block.compare)?.cut === true,
+    refused: list(block.refused)
+      .map((r) => record(r))
+      .filter((r): r is Record<string, unknown> => r !== null && typeof r.code === "string" && /^FLOW-[A-Z0-9-]{1,80}$/.test(r.code))
+      .slice(0, 20)
+      .map((r) => ({ code: r.code as string, path: str(r.path, 500) ?? "" })),
   };
 }
 

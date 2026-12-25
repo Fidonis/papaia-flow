@@ -612,8 +612,12 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                     (
                         "Mögliche Entscheidungen",
                         "Possible decisions",
-                        "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt.",
-                        "The answers the person chooses from, separated by commas.",
+                        "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt;"
+                        " kleine Buchstaben ohne Umlaute. „approve“ und „reject“ heißen in der"
+                        " Aufgabe „Genehmigen“ und „Ablehnen“.",
+                        "The answers the person chooses from, separated by commas; small"
+                        " letters. \"approve\" and \"reject\" read \"Approve\" and \"Reject\" in the"
+                        " task.",
                     )
                 ),
             },

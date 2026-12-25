@@ -752,6 +752,7 @@ function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial
         manageConnections={admin}
         remoteProblems={remote}
         refusedCodes={status.kind === "incomplete" ? status.codes : NO_CODES}
+        refusedAt={status.kind === "incomplete" ? (status.path ?? "") : ""}
         onBlocking={setBlocking}
         unsaved={(status.kind === "incomplete" && status.kept !== true) || status.kind === "refused"}
         saveState={<StatusLine

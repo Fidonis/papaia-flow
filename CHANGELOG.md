@@ -42,6 +42,18 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: a save flow-api refuses for a finding the editor does not check
+  itself is named in "Probleme" at the step and field it points to; the list
+  no longer stays empty while saving and submitting are blocked.
+- Editor: "Mögliche Entscheidungen" of an approval says at the field when an
+  entry has another form than small letters, digits, "-" and "_" (e.g.
+  "Freigeben"); its help names the form and what approve/reject read as.
+- Submission: when the release check refuses a draft that plans, the plan
+  answer names its codes (`submission.refused`) and the editor lists them
+  instead of pointing to an empty "Probleme".
+- Forms: a workflow started by hand ("Von Hand starten") is listed under
+  "Formulare" with its start fields and starts over `POST /runs`; before, an
+  active one could not be started from the console at all.
 - Approval: a decided task names the editor's outcomes `approve` and `reject`
   in words ("genehmigt", "abgelehnt") too, not as their value.
 - Approval: a task opened again after its decision says "Bereits entschieden:

@@ -398,12 +398,34 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
     case "value":
       return structured(raw) && parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
     case "list":
-      if (WHOLE.test(raw.trim()) || field.items !== "number") {
+      if (WHOLE.test(raw.trim())) {
+        return null;
+      }
+      if (field.itemPattern !== undefined) {
+        // flow-api refuses an entry of another form (e.g. "Freigeben" for an outcome): said here, at the field.
+        const form = patternOf(field.itemPattern);
+        const wrong = form === null ? undefined : listItems(raw).find((v) => !form.test(v));
+        if (wrong !== undefined) {
+          return text(lang, field.itemPattern === IDENTIFIER ? "editor.listItemIdentifier" : "editor.listItemInvalid", { value: wrong });
+        }
+      }
+      if (field.items !== "number") {
         return null;
       }
       return listItems(raw).every((v) => NUMBER.test(v) || WHOLE.test(v)) ? null : text(lang, "editor.numberInvalid");
     default:
       return null;
+  }
+}
+
+/** The form of a short name of the definition (outcomes): small letters, digits, "-" and "_". */
+const IDENTIFIER = "^[a-z][a-z0-9_-]{0,62}$";
+
+function patternOf(source: string): RegExp | null {
+  try {
+    return new RegExp(source, "u");
+  } catch {
+    return null;
   }
 }
 

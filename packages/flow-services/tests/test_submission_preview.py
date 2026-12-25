@@ -59,6 +59,7 @@ FIELDS = (
     "change_class",
     "changes",
     "compare",
+    "refused",
 )
 
 
@@ -245,6 +246,9 @@ def test_each_reason_code_has_its_cause(dsn: str) -> None:  # noqa: F811
             broken = await _preview(r, T_TEXT.replace("type: set@1", "type: nothing@9"))
             assert (broken["allowed"], broken["reason"]) == (False, "definition_invalid")
             assert (broken["risk_level"], broken["slots"]) == (None, [])
+            # The console names why: the codes of the refused check.
+            assert broken["refused"], broken
+            assert all(f["code"].startswith("FLOW-") for f in broken["refused"]), broken
             # A class above every build role of the caller (GV-20).
             ceilings = r.api.build_ceilings
             r.api.build_ceilings = ceilings_from("flow-author=internal")
