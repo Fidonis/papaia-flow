@@ -415,6 +415,41 @@ def test_promotion_to_prod_is_a_submission_approved_there(dsn: str) -> None:  # 
     run(body())
 
 
+def test_a_service_account_slot_no_one_can_fill_is_named_on_the_review(
+    dsn: str,  # noqa: F811
+) -> None:
+    """Round 2, no. 11: the only person with ``assign`` for the account
+    decided the reviewer slot; the slot ``service_account`` can no longer be
+    filled, and the review says so instead of waiting without end."""
+
+    async def body() -> None:
+        async with api_rig(dsn, environment("prod"), shipped=("files",)) as r:
+            deputy = await r.deputy()
+            promoted = await post(
+                r, "/promotions", bundle(A5, deputy=deputy), "flow-operator", sub="otto"
+            )
+            assert promoted.status_code == 201, promoted.text  # noqa: PLR2004
+            release = promoted.json()
+            path = f"/releases/{release['id']}"
+            fresh = await get(r, path, "flow-reviewer", sub="rev")
+            assert fresh.json()["review"]["unfillable"] is None, fresh.text
+            decided = await post(
+                r,
+                f"{path}/decision",
+                {"slot": "reviewer", "decision": "approve"},
+                "flow-reviewer",
+                sub="sao",
+            )
+            assert decided.status_code == 200, decided.text  # noqa: PLR2004
+            stuck = await get(r, path, "flow-reviewer", sub="rev")
+            unfillable = stuck.json()["review"]["unfillable"]
+            assert unfillable is not None, stuck.text
+            assert unfillable["slot"] == "service_account"
+            assert unfillable["account"].startswith("svc-flow-")
+
+    run(body())
+
+
 def test_promotion_checks_and_stores_the_deputy_it_names(dsn: str) -> None:  # noqa: F811
     """GV-18 (ADR 0167): prod has no version of the workflow yet, so the
     deputy comes with the promotion; the owner's own person or a person who

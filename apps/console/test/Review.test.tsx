@@ -59,6 +59,16 @@ describe("ReviewPage", () => {
     expect(screen.getByRole("status").textContent).toMatch(/^Wartet auf Prüfung seit /);
   });
 
+  it("says when no one can fill the service account slot any more (round 2, no. 11)", async () => {
+    shown(
+      release({
+        slots: ["reviewer", "service_account"],
+        review: { changes: [], compare: { lines: [], cut: false }, version_before: null, unfillable: { slot: "service_account", account: "svc-flow-demo" } },
+      }),
+    );
+    expect(await screen.findByText(/Den Platz „Dienstkonto“ kann niemand mehr füllen: Das Recht „zuordnen“ für svc-flow-demo/)).toBeTruthy();
+  });
+
   it("marks the steps that depend on a model answer with the notice (FLO-45-A9)", async () => {
     const r = release();
     shown(
