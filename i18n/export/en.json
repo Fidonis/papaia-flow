@@ -2766,7 +2766,7 @@
   },
   {
     "key": "console.guided.who.personField",
-    "text": "Id of the person",
+    "text": "Name of the person",
     "kind": "text"
   },
   {
@@ -3882,6 +3882,26 @@
   {
     "key": "console.editor.principal.person",
     "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.chosenPerson",
+    "text": "Chosen: {name}. The person is stored, not the name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.chosenGroup",
+    "text": "Chosen: group {name}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typePerson",
+    "text": "Type a name and choose a suggestion from the list.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typeGroup",
+    "text": "Type a group name; the list suggests known groups.",
     "kind": "text"
   },
   {

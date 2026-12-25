@@ -155,7 +155,8 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     render(<StepForm lang="de" step="Freigabe" title="" fields={fields} values={{}} problems={[]} focus={null} onApply={onApply} onCancel={vi.fn()} />);
     const form = screen.getByRole("form", { name: "Einstellungen für Freigabe" });
     await user.selectOptions(within(form).getByRole("combobox", { name: "Art von „Wer entscheidet“" }), "Gruppe");
-    await user.type(within(form).getByRole("textbox", { name: "Wer entscheidet" }), "team-lead");
+    // A field with suggestions of the directory is a combobox (round 2, no. 4).
+    await user.type(within(form).getByRole("combobox", { name: "Wer entscheidet" }), "team-lead");
     await user.type(within(form).getByRole("textbox", { name: "Mögliche Entscheidungen" }), "ja, nein");
     await user.type(within(form).getByRole("textbox", { name: "Werte" }), "status = offen{Enter}stufe = 2");
     await user.type(within(form).getByRole("textbox", { name: "Frist" }), "3");
@@ -240,7 +241,7 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     const fields = [...fieldsOf(block("notify@1").schema, "de"), ...fieldsOf(block("set@1").schema, "de"), ...fieldsOf(block("wait@1").schema, "de")];
     render(<StepForm lang="de" step="Schritt" title="" fields={fields} values={{}} problems={[]} focus={null} onApply={onApply} onCancel={vi.fn()} />);
     const form = screen.getByRole("form", { name: "Einstellungen für Schritt" });
-    await user.type(within(form).getByRole("textbox", { name: "Empfänger" }), "zwei Wörter");
+    await user.type(within(form).getByRole("combobox", { name: "Empfänger" }), "zwei Wörter");
     await user.type(within(form).getByRole("textbox", { name: "Werte" }), "ohne Gleichheitszeichen");
     await user.type(within(form).getByRole("textbox", { name: "Dauer" }), "0");
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));

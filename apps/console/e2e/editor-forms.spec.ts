@@ -82,7 +82,7 @@ test("RA1: form, approval and filing in K1, built with forms only", async ({ pag
 
   const approval = await settings(page, "Freigabe");
   await approval.getByLabel("Art von „Wer entscheidet“").selectOption({ label: "Gruppe" });
-  await approval.getByRole("textbox", { name: "Wer entscheidet" }).fill("flow-reviewer");
+  await approval.getByRole("combobox", { name: "Wer entscheidet", exact: true }).fill("flow-reviewer");
   await apply(page, approval, "antrag-ra1");
 
   const filing = await settings(page, "Dokument ablegen");
@@ -129,7 +129,7 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
 
   const notify = await settings(page, "Benachrichtigen");
   await notify.getByLabel("Art von „Empfänger“").selectOption({ label: "Gruppe" });
-  await notify.getByRole("textbox", { name: "Empfänger" }).fill("office");
+  await notify.getByRole("combobox", { name: "Empfänger", exact: true }).fill("office");
   await notify.getByRole("textbox", { name: "Nachricht" }).fill("Der Wochenbericht liegt bereit.");
   expect(await apply(page, notify, "bericht-ra3")).toEqual([]);
 

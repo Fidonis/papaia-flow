@@ -4,6 +4,8 @@
 // without the right of an author gets no offer of a new workflow but the
 // tasks and the workflows they may start. Every draft is stored by flow-api,
 // which checks the answers, the folder and the service account again.
+import { directoryWith, type Directory } from "./directoryApi";
+import { PrincipalInput } from "./PrincipalInput";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { myScratch, type ScratchItem } from "./draftApi";
@@ -391,7 +393,7 @@ interface Named {
 const NOBODY: Named = { kind: "group", subject: "" };
 
 /** Who takes the place of a placeholder group: a group or a person, as in the guided start. */
-function PeopleChoice({ lang, needed, value, onChange }: { readonly lang: Language; readonly needed: NeededPeople; readonly value: Named; readonly onChange: (v: Named) => void }) {
+function PeopleChoice({ lang, needed, value, onChange, directory }: { readonly lang: Language; readonly needed: NeededPeople; readonly value: Named; readonly onChange: (v: Named) => void; readonly directory?: Directory | undefined }) {
   const id = `start-who-${needed.name}`;
   return (
     <fieldset className={classes.field}>
@@ -401,7 +403,7 @@ function PeopleChoice({ lang, needed, value, onChange }: { readonly lang: Langua
         <option value="person">{text(lang, "editor.principal.person")}</option>
       </select>
       <label htmlFor={id}>{text(lang, value.kind === "person" ? "guided.who.personField" : "guided.who.groupField")}</label>
-      <input id={id} value={value.subject} maxLength={128} onChange={(e) => onChange({ ...value, subject: e.target.value })} />
+      <PrincipalInput id={id} lang={lang} kind={value.kind === "person" ? "persons" : "groups"} value={value.subject} onChange={(subject) => onChange({ ...value, subject })} directory={directory} />
     </fieldset>
   );
 }
@@ -457,6 +459,24 @@ function TextField({
     <div className={classes.field}>
       <label htmlFor={id}>{label}</label>
       <input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+/** A person or group of the guided start by name; the draft keeps the id (round 2, no. 4). */
+function WhoField(props: {
+  readonly id: string;
+  readonly lang: Language;
+  readonly kind: "persons" | "groups";
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (v: string) => void;
+  readonly directory?: Directory | undefined;
+}) {
+  return (
+    <div className={classes.field}>
+      <label htmlFor={props.id}>{props.label}</label>
+      <PrincipalInput id={props.id} lang={props.lang} kind={props.kind} value={props.value} onChange={props.onChange} directory={props.directory} />
     </div>
   );
 }
@@ -531,6 +551,7 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
   const [fields, setFields] = useState<Field[]>([{ label: "", type: "text", required: true }]);
   const [approver, setApprover] = useState<Who>("none");
   const [decider, setDecider] = useState("");
+  const [directory] = useState(() => directoryWith(fetcher));
   const [recipient, setRecipient] = useState<"person" | "group">("person");
   const [reader, setReader] = useState("");
   const [place, setPlace] = useState<Placement>({ title: "", name: "", folder: "", account: "" });
@@ -750,12 +771,14 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
             </>,
           )}
           {approver !== "none" && (
-            <TextField
+            <WhoField
               id="guided-decider"
+              lang={lang}
+              kind={approver === "person" ? "persons" : "groups"}
               label={text(lang, approver === "person" ? "guided.who.personField" : "guided.who.groupField")}
               value={decider}
-              max={128}
               onChange={setDecider}
+              directory={directory}
             />
           )}
         </>
@@ -768,12 +791,14 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
               {choice("group", recipient, setRecipient, "guided.who.group", "result")}
             </>,
           )}
-          <TextField
+          <WhoField
             id="guided-reader"
+            lang={lang}
+            kind={recipient === "person" ? "persons" : "groups"}
             label={text(lang, recipient === "person" ? "guided.who.personField" : "guided.who.groupField")}
             value={reader}
-            max={128}
             onChange={setReader}
+            directory={directory}
           />
         </>
       )}
@@ -858,6 +883,7 @@ export function TemplatesPage({
   const [usable, setUsable] = useState<readonly UsableConnection[] | null>(null);
   const [linked, setLinked] = useState<Readonly<Record<string, string>>>({});
   const [people, setPeople] = useState<Readonly<Record<string, Named>>>({});
+  const [directory] = useState(() => directoryWith(fetcher));
   const asks = chosen !== null && chosen.connections.length > 0;
   useEffect(() => {
     setUsable(null);
@@ -1007,7 +1033,7 @@ export function TemplatesPage({
         <PlacementFields lang={lang} value={place} onChange={setPlace} fetcher={fetcher} nameProblem={problem !== "" && (problem === text(lang, "copy.taken") || problem === text(lang, "start.problem.name"))} />
         {chosen.own === null && <AccountChoice lang={lang} accounts={accounts} value={account} onChange={(next) => setPlace({ ...place, account: next })} />}
         {chosen.who.map((w) => (
-          <PeopleChoice key={w.name} lang={lang} needed={w} value={people[w.name] ?? NOBODY} onChange={(v) => setPeople({ ...people, [w.name]: v })} />
+          <PeopleChoice key={w.name} lang={lang} needed={w} value={people[w.name] ?? NOBODY} onChange={(v) => setPeople({ ...people, [w.name]: v })} directory={directory} />
         ))}
         {usable !== null &&
           chosen.connections.map((c) => (
