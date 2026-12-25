@@ -86,6 +86,8 @@ file mirrors the published releases.
 
 ### Fixed
 
+- MCP: a tool refused for a missing delegation (`FLOW-DELEGATION-REQUIRED`)
+  names the grant page as `grant_url`, so the chat can hand the person a link.
 - The possible decisions of an approval read "Genehmigen, Ablehnen" in the
   editor instead of the stored `approve, reject`; a typed word becomes the
   short name the definition takes ("Freigeben" → `approve`, "Rückfrage" →

@@ -333,3 +333,17 @@ def test_each_surface_audience_opens_its_own_surface_only(dsn: str) -> None:  # 
                 assert own.status_code == 200, own.text  # noqa: PLR2004
 
     run(body())
+
+
+def test_a_missing_delegation_names_the_page_that_grants_it() -> None:
+    """The chat gets the address of the grant page with the refusal
+    (finding of the platform test of 2026-12-25), nothing else changes."""
+    from papaia_flow_services.mcp import with_grant_url
+
+    refused = {"code": "FLOW-DELEGATION-REQUIRED", "status": 403}
+    assert with_grant_url(refused, ("https://flow.example/",))["grant_url"] == (
+        "https://flow.example/delegation"
+    )
+    assert "grant_url" not in with_grant_url(refused, ())
+    other = {"code": "FLOW-API-NOT-FOUND", "status": 404}
+    assert with_grant_url(other, ("https://flow.example",)) == other
