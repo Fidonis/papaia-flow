@@ -2295,6 +2295,21 @@
     "kind": "text"
   },
   {
+    "key": "console.review.existingFiles",
+    "text": "Note: on activation a run starts for every file already in the folder {folder}, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesBelow",
+    "text": "Note: on activation a run starts for every file already in the folder {folder} or its subfolders, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesRoot",
+    "text": "of the connection",
+    "kind": "text"
+  },
+  {
     "key": "console.review.activateBy",
     "text": "Only a person who runs Flow in the folder (role Flow operations) may activate this version.",
     "kind": "text"
