@@ -2240,6 +2240,31 @@
     "kind": "text"
   },
   {
+    "key": "console.review.outline",
+    "text": "What the workflow does",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineTrigger",
+    "text": "Start: {name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineStep",
+    "text": "{name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.openWorkflow",
+    "text": "View “{name}” in the editor",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.compareShow",
+    "text": "Show the text compare of the definition",
+    "kind": "text"
+  },
+  {
     "key": "console.review.activate",
     "text": "Activate now",
     "kind": "text"
@@ -3937,6 +3962,81 @@
   {
     "key": "console.editor.durationUnit",
     "text": "Unit of “{field}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.none",
+    "text": "No escalation: the task stays until someone decides.",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.stage",
+    "text": "Stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.after",
+    "text": "After",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.unit",
+    "text": "Unit of the waiting time in stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.action",
+    "text": "Then",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.remind",
+    "text": "remind of the task",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.add",
+    "text": "add someone",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.reject",
+    "text": "end as rejected",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.cancel",
+    "text": "cancel",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.kind",
+    "text": "Kind of who is added in stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.who",
+    "text": "Whom",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.remove",
+    "text": "Remove stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.addStage",
+    "text": "Add stage",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.amountInvalid",
+    "text": "Enter a whole number from 1 as the waiting time.",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.whoMissing",
+    "text": "Enter whom the stage adds.",
     "kind": "text"
   },
   {

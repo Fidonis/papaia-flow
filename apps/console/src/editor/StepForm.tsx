@@ -22,6 +22,7 @@ import { isEmpty, preview, takesValues, type Field, type Output, type Problem, t
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { Icon } from "./Icon";
+import { EscalationFields, stageProblem, stagesOf, stagesText } from "./EscalationFields";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
 import { expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
@@ -400,8 +401,14 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
       return parsePairs(raw, field.looseNames === true) === null ? text(lang, "editor.pairsInvalid") : null;
     case "duration":
       return DURATION.test(`${raw.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`) ? null : text(lang, "editor.durationInvalid");
-    case "json":
+    case "json": {
+      const stages = field.name === "escalation" ? stagesOf(raw) : null;
+      const wrong = stages?.map((s) => stageProblem(lang, s)).find((p) => p !== null);
+      if (wrong !== undefined && wrong !== null) {
+        return wrong;
+      }
       return WHOLE.test(raw.trim()) || parseJson(raw) !== undefined ? null : text(lang, "editor.jsonInvalid");
+    }
     case "value":
       return structured(raw) && parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
     case "list":
@@ -936,6 +943,18 @@ export function StepForm(props: StepFormProps): ReactElement {
       );
     } else if (field.kind === "reference" || picked) {
       control = <input {...common} type="text" readOnly value={typed === "" ? "" : (source?.label ?? typed)} placeholder={text(lang, "editor.picker.empty")} />;
+    } else if (field.kind === "json" && field.name === "escalation" && stagesOf(typed) !== null) {
+      // Stages instead of JSON (round 2, no. 7); a value of another form keeps the JSON field.
+      control = (
+        <EscalationFields
+          id={fieldId}
+          lang={lang}
+          label={field.label}
+          stages={stagesOf(typed) ?? []}
+          onChange={(next) => set(field.name, stagesText(next))}
+          describedBy={common["aria-describedby"]}
+        />
+      );
     } else if (field.kind === "json") {
       control = (
         <textarea {...common} className="flow-editor-json" rows={6} maxLength={20000} spellCheck={false} value={typed} onChange={(e) => set(field.name, e.target.value)} />
