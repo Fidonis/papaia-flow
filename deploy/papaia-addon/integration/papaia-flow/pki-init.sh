@@ -248,6 +248,8 @@ done
 rm -f "$PKI/control/token.pem"
 # Public keys (ADR 0056): the IdP client key for the realm setup on the host,
 # the context assertion key for the providers that verify it.
+cp "$PKI/keys/context-jwks.json" "$PKI/provider-link/context-jwks.json"
+chown 10001:10001 "$PKI/provider-link/context-jwks.json"
 cp "$PKI/keys/idp-client-jwks.json" "$PKI/control/idp-client-jwks.json"
 # The public half of the console's key, for the realm setup outside the stack
 # (flow-idp setup reads flow-control's directory); the private key stays with

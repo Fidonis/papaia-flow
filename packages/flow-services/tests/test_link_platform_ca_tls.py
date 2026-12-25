@@ -328,3 +328,27 @@ def test_a_broken_file_sends_nothing_either(tmp_path: Path) -> None:
     assert answer["error"]["class"] == "permanent"
     assert answer["error"]["message"].startswith("tls:")
     assert heads == []
+
+
+def test_the_bridge_reads_its_audience_from_the_declaration() -> None:
+    settings = {"FLOW_CONTEXT_ISSUER": "urn:papaia:flow:t", "FLOW_CONTEXT_JWKS": "/run/jwks"}
+    one = {"actions": [{"audience": "mcp-qdrant"}, {"audience": "mcp-qdrant"}]}
+    assert provider_host.link_context(settings, one)["FLOW_CONTEXT_AUDIENCE"] == "mcp-qdrant"
+    fixed = {**settings, "FLOW_CONTEXT_AUDIENCE": "own"}
+    assert provider_host.link_context(fixed, one) == fixed
+    # No audience, no run token: nothing to verify.
+    assert provider_host.link_context(settings, {"actions": [{}]})["FLOW_CONTEXT_MODE"] == "off"
+    two = {"actions": [{"audience": "a"}, {"audience": "b"}]}
+    with pytest.raises(SystemExit, match="several audiences: a, b"):
+        provider_host.link_context(settings, two)
+
+
+def test_the_bridge_does_not_start_without_the_keys_of_the_assertion(tmp_path: Path) -> None:
+    env = _env(tmp_path, 1, None)
+    del env["FLOW_CONTEXT_MODE"]
+    declaration = json.loads(Path(env["FLOW_LINK_DECLARATION"]).read_text("utf-8"))
+    for action in declaration["declaration"]["actions"]:
+        action["audience"] = "mcp-qdrant"
+    Path(env["FLOW_LINK_DECLARATION"]).write_text(json.dumps(declaration), "utf-8")
+    with pytest.raises(SystemExit, match="FLOW_CONTEXT_ISSUER, FLOW_CONTEXT_JWKS"):
+        provider_host.link_app(env)

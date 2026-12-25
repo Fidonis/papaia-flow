@@ -286,6 +286,21 @@ def platform_context(env: dict[str, str]) -> ssl.SSLContext | None:
     return context
 
 
+def link_context(env: dict[str, str], declaration: dict[str, Any]) -> dict[str, str]:
+    """The settings of the context assertion for the link bridge. Its audience
+    is the one the approved declaration names, so nobody sets it a second time.
+    A declaration without an audience gets no run token, and there is nothing
+    to verify."""
+    if env.get("FLOW_CONTEXT_MODE") == "off" or env.get("FLOW_CONTEXT_AUDIENCE"):
+        return env
+    audiences = {a["audience"] for a in declaration.get("actions", []) if a.get("audience")}
+    if not audiences:
+        return {**env, "FLOW_CONTEXT_MODE": "off"}
+    if len(audiences) > 1:
+        raise SystemExit(f"the declaration names several audiences: {', '.join(sorted(audiences))}")
+    return {**env, "FLOW_CONTEXT_AUDIENCE": audiences.pop()}
+
+
 def link_app(env: dict[str, str]) -> Any:
     """The link bridge of one add-on from its approved declaration."""
     addon = env["FLOW_LINK_ADDON"]
@@ -295,7 +310,7 @@ def link_app(env: dict[str, str]) -> Any:
         for item in env.get("FLOW_LINK_SERVERS", "").split(",")
         if "=" in item
     )
-    verifier, mode = context_verifier(env)
+    verifier, mode = context_verifier(link_context(env, approved["declaration"]))
     redeem = None
     if "FLOW_INGRESS_URL" in env:
         redeem = SecretRedeemer(stream_client(env), link.provider_id(addon), _certificate_key(env))

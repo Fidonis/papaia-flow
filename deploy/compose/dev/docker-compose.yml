@@ -984,6 +984,10 @@ services:
       FLOW_LINK_ADDON: ${FLOW_DEV_LINK_ADDON:-}
       FLOW_LINK_DECLARATION: /etc/flow/link/declaration.json
       FLOW_LINK_SERVERS: ${FLOW_DEV_LINK_SERVERS:-}
+      # The bridge passes the person's token on, so it checks Flow's context
+      # assertion (ADR 0056); the audience is the one of its declaration.
+      FLOW_CONTEXT_ISSUER: urn:papaia:flow:dev
+      FLOW_CONTEXT_JWKS: /run/flow/context-jwks.json
       FLOW_INGRESS_URL: https://flow-ingress:8443
       FLOW_PROVIDER_CERT: /run/flow/provider-link.pem
       FLOW_PROVIDER_KEY: /run/flow/provider-link.key
