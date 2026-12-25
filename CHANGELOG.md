@@ -12,6 +12,15 @@ file mirrors the published releases.
 
 ### Added
 
+- Who decides or is told is chosen by name: in the editor (Person, Gruppe),
+  the guided start and the gallery a field offers the matching persons and
+  groups of the directory and stores the person's id, as before; a stored id
+  shows by its name, a value the directory does not know stays as it is.
+  New `GET /editor/directory` (persons or groups by name, at most 20, or the
+  names of stored ids; for who may edit drafts, charged to the person's
+  search bucket).
+- Service accounts: the persons responsible are named by the directory's
+  display name (`responsible_names` of `GET /admin/service-accounts`).
 - Word documents from templates: `docs/docx_fill@1` fills the placeholders of a
   `.docx` or `.dotx` written in Word, repeats table rows and paragraphs for
   lists and writes amounts and dates the German or English way;
