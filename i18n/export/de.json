@@ -805,6 +805,16 @@
     "kind": "text"
   },
   {
+    "key": "console.problem.ended",
+    "text": "Der Ablauf hat am Schritt „{step}“ wie vorgesehen mit „Fehlgeschlagen“ geendet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.endedNowhere",
+    "text": "Der Ablauf hat wie vorgesehen mit „Fehlgeschlagen“ geendet.",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.connectionWithdrawn",
     "text": "Verbindung nicht mehr freigegeben.",
     "kind": "text"
@@ -817,6 +827,11 @@
   {
     "key": "console.consequence.noStepRan",
     "text": "Kein Schritt wurde ausgeführt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.consequence.ended",
+    "text": "Das ist im Ablauf so gebaut; kein Schritt ist kaputt, und Wiederholen würde wieder dort enden.",
     "kind": "text"
   },
   {
@@ -843,6 +858,16 @@
     "key": "console.next.askOperator",
     "text": "Fragen Sie den Betrieb von Flow.",
     "kind": "message"
+  },
+  {
+    "key": "console.next.ended",
+    "text": "Lesen Sie die Meldung darunter. Ist das Ende unerwartet, prüfen Sie die Bedingung davor und die Angaben beim Start.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.checkInput",
+    "text": "Der Schritt „{step}“ hat Angaben bekommen, mit denen er nicht arbeiten kann; Wiederholen hilft deshalb nicht. Prüfen Sie im Ablauf seine Einstellungen und die Werte, die er von vorher bekommt, und starten Sie danach neu.",
+    "kind": "text"
   },
   {
     "key": "console.next.askTargetOwner",
