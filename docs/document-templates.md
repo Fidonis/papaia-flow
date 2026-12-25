@@ -68,9 +68,8 @@ effect `write`), has it approved by a second person and shares it with the
 authors and the service account.
 
 Drafts go to `entwuerfe/`, released offers to `freigegeben/`. Open the example
-in Word, put your letterhead around the placeholders and keep their names. Set
-the groups of the approval and the notifications (`sales`, `sales-lead`) to
-those of your directory before the release.
+in Word, put your letterhead around the placeholders and keep their names. The
+console asks who releases the offer and who is told the result.
 
 ## Sections a language model writes
 

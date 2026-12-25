@@ -1,6 +1,6 @@
 # Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
 # `gallery` describes it; `spec` becomes the draft with the name, folder,
-# title and service account the author gives. Roles are placeholders.
+# title, service account and people the author gives.
 gallery:
   title: {de: Wöchentliche Übersicht per Benachrichtigung, en: Weekly overview by notification}
   description:
@@ -8,6 +8,8 @@ gallery:
     en: Every Monday at 7 the team gets a notification with the overview of the week.
   blocks:
     schedule/cron@1: {de: Zu festen Zeiten, en: At fixed times}
+  who:
+    team: {de: "Wer bekommt die Übersicht?", en: "Who gets the overview?"}
 spec:
   data_class: internal
   triggers:

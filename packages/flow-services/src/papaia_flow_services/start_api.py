@@ -88,6 +88,8 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
                 "service_account": _TEXT,
                 # Placeholder of the template -> name of a connection.
                 "connections": {"type": "object", "additionalProperties": _TEXT},
+                # Placeholder group -> {kind: person | group, subject}.
+                "who": {"type": "object", "additionalProperties": {"type": "object"}},
                 # An own template of the installation (ADR 0189).
                 "own_template": {"type": "integer", "minimum": 1},
             },
@@ -288,6 +290,13 @@ async def remove_template(api: FlowApi, call: Call) -> tuple[int, Any]:
     return 200, {"own_template": ident, "removed": True}
 
 
+async def _free_name(api: FlowApi, name: str) -> None:
+    """A start makes a new workflow: a name in use is refused, else the draft
+    would become the newest version of the workflow that has it."""
+    if await api.deployments.history(name):
+        raise ApiError("FLOW-CLONE-NAME-TAKEN", name)
+
+
 async def _from_own_template(api: FlowApi, call: Call) -> tuple[int, Any]:
     """A draft from an own template (ADR 0189 decision 3): the bundle is
     checked again, then the root definition under the new place goes the
@@ -305,6 +314,7 @@ async def _from_own_template(api: FlowApi, call: Call) -> tuple[int, Any]:
     document, signer = await bundle_api._verified(api, call, row["bundle"])  # noqa: SLF001
     if signer.trust != OWN:
         raise ApiError("FLOW-BUNDLE-TAMPERED", "not signed by this installation")
+    await _free_name(api, metadata["name"])
     text = own_templates.draft_text(own_templates.root_definition(document), metadata)
     status, stored = await api.apply_workflow(
         dataclasses.replace(call, body={"definition": text}), force_draft=True
@@ -324,6 +334,7 @@ async def create_start_draft(api: FlowApi, call: Call) -> tuple[int, Any]:
         text = guided_start.definition(call.body, entries)
     except StartError as exc:
         raise ApiError(exc.code, exc.detail) from exc
+    await _free_name(api, str(call.body["name"]))
     # The same path, rights and chain entry as every other draft.
     status, stored = await api.apply_workflow(
         dataclasses.replace(call, body={"definition": text}), force_draft=True

@@ -166,7 +166,7 @@ describe("GuidedStartPage", () => {
       title: "Urlaubsantrag",
       service_account: "svc-flow-hr",
     });
-    expect(screen.getByRole("status").textContent).toContain("Entwurf „urlaubsantrag“ angelegt.");
+    expect(screen.getByRole("status").textContent).toContain("Entwurf „Urlaubsantrag“ angelegt.");
     expect(screen.getByRole("link", { name: "Entwurf öffnen" }).getAttribute("href")).toBe("/workflows/urlaubsantrag/edit");
   });
 
@@ -283,6 +283,7 @@ describe("TemplatesPage", () => {
     const { fetcher, posts } = api({
       ...ACCOUNTS,
       ...CREATED,
+      "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr", "svc-flow-it"] } },
       "GET /api/v1/start/templates": { status: 200, body: GALLERY },
     });
     render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
@@ -293,6 +294,9 @@ describe("TemplatesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Urlaubsantrag übernehmen" }));
     expect((screen.getByLabelText("Titel") as HTMLInputElement).value).toBe("Urlaubsantrag");
     fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/personal" } });
+    // The form takes the place of the tiles, with the keyboard in it.
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText("Titel"));
     fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     expect(screen.getByRole("alert").textContent).toBe("Wählen Sie ein Dienstkonto.");
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
@@ -306,7 +310,47 @@ describe("TemplatesPage", () => {
       title: "Urlaubsantrag",
       service_account: "svc-flow-hr",
     });
-    expect(screen.getByRole("status").textContent).toContain("angelegt");
+    // The title, not the short name.
+    expect(screen.getByRole("status").textContent).toContain("Entwurf „Urlaubsantrag“ angelegt");
+  });
+
+  it("asks who decides and who is told, and says when the name is taken", async () => {
+    const who = [
+      { name: "team-lead", title: { de: "Wer entscheidet über den Urlaub?", en: "Who decides?" } },
+      { name: "hr", title: { de: "Wer erfährt die Entscheidung?", en: "Who is told?" } },
+      { name: "Bad Name", title: { de: "x" } },
+    ];
+    const { fetcher, posts } = api({
+      ...ACCOUNTS,
+      "GET /api/v1/start/templates": { status: 200, body: { templates: [{ ...GALLERY.templates[0], who }] } },
+      "POST /api/v1/start/drafts": { status: 409, body: { code: "FLOW-CLONE-NAME-TAKEN", title: "x" } },
+    });
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Urlaubsantrag übernehmen" }));
+    const folderField = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+    await waitFor(() => expect(folderField.value).not.toBe(""));
+    // The only service account is chosen already.
+    expect(((await screen.findByLabelText("Dienstkonto")) as HTMLSelectElement).value).toBe("svc-flow-hr");
+    const send = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+      });
+    };
+    await send();
+    expect(screen.getByRole("alert").textContent).toBe("Nennen Sie zu jeder Frage eine Gruppe oder eine Person.");
+    expect(posts).toHaveLength(0);
+    const decides = within(screen.getByRole("group", { name: "Wer entscheidet über den Urlaub?" }));
+    fireEvent.change(decides.getByRole("combobox"), { target: { value: "person" } });
+    fireEvent.change(decides.getByLabelText("Kennung der Person"), { target: { value: "P-ben" } });
+    fireEvent.change(within(screen.getByRole("group", { name: "Wer erfährt die Entscheidung?" })).getByLabelText("Name der Gruppe"), { target: { value: " personal " } });
+    await send();
+    expect(posts[0]?.body).toMatchObject({ service_account: "svc-flow-hr", who: { "team-lead": { kind: "person", subject: "P-ben" }, hr: { kind: "group", subject: "personal" } } });
+    expect(screen.getByRole("alert").textContent).toBe("Diesen Kurznamen hat schon ein Ablauf. Wählen Sie einen anderen.");
+    expect(screen.getByLabelText("Kurzname").closest("details")?.open).toBe(true);
+    await send();
+    expect(posts[1]?.headers["Idempotency-Key"]).not.toBe(posts[0]?.headers["Idempotency-Key"]);
+    fireEvent.click(screen.getByRole("button", { name: "Zurück zu den Vorlagen" }));
+    expect(screen.getByRole("button", { name: "Urlaubsantrag übernehmen" })).toBeTruthy();
   });
 
   it("shows an administrator the way to the connections a locked template needs", async () => {

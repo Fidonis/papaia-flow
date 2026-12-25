@@ -22,7 +22,7 @@ import { fieldsOf, type Field as SettingField } from "./editor/form";
 import { Confirm } from "./Confirm";
 import { FolderPicker } from "./FolderPicker";
 import { readFolders, rememberFolder, toMetadata, toPath } from "./folderApi";
-import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type NeededConnection, type Template } from "./startApi";
+import { createDraft, eventTriggers, removeTemplate, templates, usableAccounts, type Loaded, type NeededConnection, type NeededPeople, type Template } from "./startApi";
 import { byDue, readTasks, TaskRows, type TaskList } from "./Tasks";
 
 export const AUTHOR_ROLES = ["flow-author", "flow-deployer", "flow-admin"];
@@ -383,13 +383,39 @@ function ConnectionChoice({
   );
 }
 
+interface Named {
+  readonly kind: "group" | "person";
+  readonly subject: string;
+}
+
+const NOBODY: Named = { kind: "group", subject: "" };
+
+/** Who takes the place of a placeholder group: a group or a person, as in the guided start. */
+function PeopleChoice({ lang, needed, value, onChange }: { readonly lang: Language; readonly needed: NeededPeople; readonly value: Named; readonly onChange: (v: Named) => void }) {
+  const id = `start-who-${needed.name}`;
+  return (
+    <fieldset className={classes.field}>
+      <legend>{needed.title}</legend>
+      <select aria-label={text(lang, "start.whoKind", { question: needed.title })} value={value.kind} onChange={(e) => onChange({ ...value, kind: e.target.value === "person" ? "person" : "group" })}>
+        <option value="group">{text(lang, "editor.principal.group")}</option>
+        <option value="person">{text(lang, "editor.principal.person")}</option>
+      </select>
+      <label htmlFor={id}>{text(lang, value.kind === "person" ? "guided.who.personField" : "guided.who.groupField")}</label>
+      <input id={id} value={value.subject} maxLength={128} onChange={(e) => onChange({ ...value, subject: e.target.value })} />
+    </fieldset>
+  );
+}
+
 function PlacementFields({
   lang,
   value,
   onChange,
   fetcher,
+  nameProblem = false,
 }: {
   readonly lang: Language;
+  /** Whether the short name was refused: it is shown then. */
+  readonly nameProblem?: boolean;
   readonly value: Placement;
   readonly onChange: (p: Placement) => void;
   readonly fetcher: Fetch | undefined;
@@ -402,8 +428,13 @@ function PlacementFields({
   return (
     <div className={classes.stack}>
       <TextField id="start-title" label={text(lang, "start.titleField")} value={value.title} max={120} onChange={(title) => onChange({ ...value, title, name: slug(title) })} />
-      <TextField id="start-name" label={text(lang, "start.nameField")} value={value.name} max={63} onChange={(name) => onChange({ ...value, name })} />
       <FolderPicker lang={lang} id="start-folder" value={toPath(value.folder)} onChange={pick} load={load} />
+      {/* The short name comes from the title; it is asked for only when it was refused. */}
+      <details className="flow-new-advanced" open={nameProblem ? true : undefined}>
+        <summary>{text(lang, "new.advanced")}</summary>
+        <TextField id="start-name" label={text(lang, "start.nameField")} value={value.name} max={63} onChange={(name) => onChange({ ...value, name })} />
+        <p>{text(lang, "new.nameHelp")}</p>
+      </details>
     </div>
   );
 }
@@ -430,11 +461,11 @@ function TextField({
   );
 }
 
-function Done({ lang, workflow }: { readonly lang: Language; readonly workflow: string }) {
+function Done({ lang, workflow, title }: { readonly lang: Language; readonly workflow: string; readonly title: string }) {
   return (
     <Alert tone="success">
       <Message>
-        {text(lang, "start.created", { name: workflow })} <a href={`/workflows/${encodeURIComponent(workflow)}/edit`}>{text(lang, "start.openDraft")}</a>{" "}
+        {text(lang, "start.created", { name: title })} <a href={`/workflows/${encodeURIComponent(workflow)}/edit`}>{text(lang, "start.openDraft")}</a>{" "}
         <a href="/workflows">{text(lang, "start.toLibrary")}</a>
       </Message>
     </Alert>
@@ -509,7 +540,7 @@ export function GuidedStartPage({ lang, csrf, fetcher }: StartPageProps) {
   const [busy, setBusy] = useState(false);
 
   if (created !== null) {
-    return <Done lang={lang} workflow={created} />;
+    return <Done lang={lang} workflow={created} title={place.title.trim()} />;
   }
   const needsAccount = trigger === "schedule" || trigger === "event" || approver !== "none";
   const chosenEvent = events.find((e) => e.type === event);
@@ -826,6 +857,7 @@ export function TemplatesPage({
   // The connections of the chosen folder, null until they are read.
   const [usable, setUsable] = useState<readonly UsableConnection[] | null>(null);
   const [linked, setLinked] = useState<Readonly<Record<string, string>>>({});
+  const [people, setPeople] = useState<Readonly<Record<string, Named>>>({});
   const asks = chosen !== null && chosen.connections.length > 0;
   useEffect(() => {
     setUsable(null);
@@ -852,6 +884,16 @@ export function TemplatesPage({
     void templates(lang, fetcher).then(setList);
   }, [lang, fetcher, version]);
 
+  const chosenId = chosen?.id ?? null;
+  useEffect(() => {
+    // The form takes the place of the tiles: the keyboard goes with it.
+    if (chosenId !== null) {
+      document.getElementById("start-title")?.focus();
+    }
+  }, [chosenId]);
+  // The only service account is chosen already.
+  const account = place.account !== "" ? place.account : accounts.length === 1 ? (accounts[0] ?? "") : "";
+
   if (list === null) {
     return <Loading lang={lang} />;
   }
@@ -863,11 +905,12 @@ export function TemplatesPage({
     );
   }
   if (created !== null) {
-    return <Done lang={lang} workflow={created} />;
+    return <Done lang={lang} workflow={created} title={place.title.trim()} />;
   }
   const take = (t: Template) => {
     setChosen(t);
     setPlace({ title: t.title, name: slug(t.title), folder: "", account: "" });
+    setPeople({});
     setProblem("");
     setKey(crypto.randomUUID());
   };
@@ -875,7 +918,7 @@ export function TemplatesPage({
     if (chosen === null) {
       return;
     }
-    const found = placementProblem(place, chosen.own === null);
+    const found = placementProblem({ ...place, account }, chosen.own === null);
     if (found !== null) {
       setProblem(text(lang, found));
       return;
@@ -884,16 +927,23 @@ export function TemplatesPage({
       setProblem(text(lang, "start.problem.connection"));
       return;
     }
+    if (chosen.who.some((w) => (people[w.name] ?? NOBODY).subject.trim() === "")) {
+      setProblem(text(lang, "start.problem.who"));
+      return;
+    }
+    const who = chosen.who.length > 0 ? { who: Object.fromEntries(chosen.who.map((w) => [w.name, { kind: (people[w.name] ?? NOBODY).kind, subject: (people[w.name] ?? NOBODY).subject.trim() }])) } : {};
     const connections = asks ? { connections: Object.fromEntries(chosen.connections.map((c) => [c.name, connectionOf(c)])) } : {};
     const where = { name: place.name, folder: place.folder, title: place.title.trim() };
     // An own template keeps the identity it was released with (ADR 0189).
-    const request = chosen.own === null ? { template: chosen.id, ...where, service_account: place.account, ...connections } : { own_template: chosen.own, ...where };
+    const request = chosen.own === null ? { template: chosen.id, ...where, service_account: account, ...connections, ...who } : { own_template: chosen.own, ...where };
     const answer = await createDraft(request, csrf, key, lang, fetcher);
     if (answer.ok) {
       rememberFolder(toPath(place.folder));
       setCreated(answer.workflow);
     } else {
-      setProblem(answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
+      // A new try is a new command: the refused one is answered from its key.
+      setKey(crypto.randomUUID());
+      setProblem(answer.code === "FLOW-CLONE-NAME-TAKEN" ? text(lang, "copy.taken") : answer.problem === "" ? text(lang, "unreachable.text") : answer.problem);
     }
   };
   const remove = async () => {
@@ -951,6 +1001,34 @@ export function TemplatesPage({
         ))}
       </ul>
   );
+  if (chosen !== null) {
+    return (
+      <Card title={text(lang, "templates.from", { name: chosen.title })} id="templates-chosen">
+        <PlacementFields lang={lang} value={place} onChange={setPlace} fetcher={fetcher} nameProblem={problem !== "" && (problem === text(lang, "copy.taken") || problem === text(lang, "start.problem.name"))} />
+        {chosen.own === null && <AccountChoice lang={lang} accounts={accounts} value={account} onChange={(next) => setPlace({ ...place, account: next })} />}
+        {chosen.who.map((w) => (
+          <PeopleChoice key={w.name} lang={lang} needed={w} value={people[w.name] ?? NOBODY} onChange={(v) => setPeople({ ...people, [w.name]: v })} />
+        ))}
+        {usable !== null &&
+          chosen.connections.map((c) => (
+            <ConnectionChoice key={c.name} lang={lang} needed={c} options={fitting(c)} value={connectionOf(c)} admin={admin} onChange={(name) => setLinked({ ...linked, [c.name]: name })} />
+          ))}
+        {problem !== "" && (
+          <Alert tone="error">
+            <Message>{problem}</Message>
+          </Alert>
+        )}
+        <div className={classes.formActions}>
+          <button type="button" className={classes.btn} data-pk-variant="primary" onClick={() => void send()}>
+            {text(lang, "start.create")}
+          </button>
+          <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setChosen(null)}>
+            {text(lang, "templates.back")}
+          </button>
+        </div>
+      </Card>
+    );
+  }
   const shipped = list.value.filter((t) => t.own === null);
   const own = list.value.filter((t) => t.own !== null);
   return (
@@ -969,26 +1047,6 @@ export function TemplatesPage({
         <Confirm lang={lang} action="template.remove" title={text(lang, "templates.removeTitle", { name: removing.title })} confirm={text(lang, "templates.remove")} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
           <p>{text(lang, "templates.removeText")}</p>
         </Confirm>
-      )}
-      {chosen !== null && (
-        <Card title={text(lang, "templates.from", { name: chosen.title })} id="templates-chosen">
-          <PlacementFields lang={lang} value={place} onChange={setPlace} fetcher={fetcher} />
-          {chosen.own === null && <AccountChoice lang={lang} accounts={accounts} value={place.account} onChange={(account) => setPlace({ ...place, account })} />}
-          {usable !== null &&
-            chosen.connections.map((c) => (
-              <ConnectionChoice key={c.name} lang={lang} needed={c} options={fitting(c)} value={connectionOf(c)} admin={admin} onChange={(name) => setLinked({ ...linked, [c.name]: name })} />
-            ))}
-          {problem !== "" && (
-            <Alert tone="error">
-              <Message>{problem}</Message>
-            </Alert>
-          )}
-          <div className={classes.formActions}>
-            <button type="button" className={classes.btn} data-pk-variant="primary" onClick={() => void send()}>
-              {text(lang, "start.create")}
-            </button>
-          </div>
-        </Card>
       )}
     </Section>
     </>

@@ -2870,6 +2870,16 @@
     "kind": "text"
   },
   {
+    "key": "console.start.problem.who",
+    "text": "Name a group or a person for every question.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.whoKind",
+    "text": "Group or person: {question}",
+    "kind": "text"
+  },
+  {
     "key": "console.start.connection",
     "text": "Connection for: {name}",
     "kind": "text"
@@ -3002,6 +3012,11 @@
   {
     "key": "console.templates.askBody",
     "text": "Please unlock the template “{name}” in Flow. Flow gives as the reason: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.templates.back",
+    "text": "Back to the templates",
     "kind": "text"
   },
   {

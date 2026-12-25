@@ -1183,6 +1183,10 @@ async def _import_bundle(r: ApiRig) -> Any:
 async def _start_draft(r: ApiRig) -> Any:
     request = {
         "template": "leave-request",
+        "who": {
+            "team-lead": {"kind": "person", "subject": "P-ben"},
+            "hr": {"kind": "group", "subject": "hr"},
+        },
         "name": "leave",
         "folder": "demo",
         "title": "Urlaubsantrag",
