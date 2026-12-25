@@ -32,6 +32,176 @@ file mirrors the published releases.
   database, the next deletions get numbers the database counts as applied, and a
   restore leaves them out without a message. Release 0.1.0 is affected as well;
   Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+- Template gallery: taking a template asks who decides and who is told, takes
+  the place of the tiles, and derives the short name from the title (ADR 0165,
+  addendum 2).
+- Forms: a text of 1000 characters or more is entered in a field with several
+  lines; a field another one asks for (`dependentRequired`) is named when it is
+  missing.
+
+- Editor: a block inserted from the palette or the block choice opens its
+  settings at once. The settings take the whole width; "Ablauf daneben
+  zeigen" shows the steps around the open one beside them (ADR 0213,
+  addendum 1). Buttons, fields, step cards and the palette are more compact.
+- Editor: the source view has a visible label "Quelltext" instead of a
+  symbol only.
+- A draft may have its trigger alone (`spec.steps: []`): it is saved and
+  tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
+
+### Fixed
+
+- Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`
+  are empty in `.env.example` and optional in the manifest; an install without
+  questions no longer stops at the start with "still hold a placeholder".
+- The possible decisions of an approval read "Genehmigen, Ablehnen" in the
+  editor instead of the stored `approve, reject`; a typed word becomes the
+  short name the definition takes ("Freigeben" → `approve`, "Rückfrage" →
+  `rueckfrage`), so a capital letter or an umlaut no longer blocks saving.
+- A person holding only the catalog role `flow-member` can start runs: the
+  role carries the rights of `flow-user` (it was refused with
+  `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
+  Flow without the far wider `flow-author`). Also in "what may X".
+- Review: a submitted version whose slot "Dienstkonto" no one can fill any
+  more (every person with the right "zuordnen" for the account wrote it or
+  already decided another slot) says so and whom to ask
+  (`review.unfillable` of `GET /releases/{id}`), instead of waiting without
+  end.
+- Runs: a run an end step stopped with "failed" on purpose, also in a
+  branch, names that step ("hat am Schritt … wie vorgesehen geendet") with
+  its message, instead of "fehlgeschlagen, bevor ein Schritt lief" and
+  "Fragen Sie den Betrieb"; a step that got values it cannot use asks to
+  check its settings and inputs (`next: check_input`) instead of resuming.
+- Editor: a trigger or step of a block that acts through a connection (a
+  new file in a folder, a new mail) without one is listed under "Probleme"
+  as a warning at its connection (`FLOW-CONNECTION-MISSING`); before, the
+  draft looked complete and the activated workflow never started.
+- Editor: a step title with expressions reads on the canvas and in messages
+  as "Rechnung «Rechnungsnummer»" (a trigger field by its label, any other
+  expression as "«…»"), not as `${trigger.data.invoice_no}`.
+- Editor: the live preview of a value names a missing example ("Noch kein
+  Beispielwert für …") instead of the evaluator's "NOT_FOUND: Key not found
+  in map"; a form trigger with fields of its own no longer shows the
+  catalogue's example of other fields.
+- Editor: a rejected submission names who rejected it by the display name
+  flow-api sends with the decision, not by the person's id.
+- Connections: a person a connection is shared with is named by the
+  directory's display name (`use_rights[].name` of `GET /admin/connections`).
+- Editor: a save flow-api refuses for a finding the editor does not check
+  itself is named in "Probleme" at the step and field it points to; the list
+  no longer stays empty while saving and submitting are blocked.
+- Editor: "Mögliche Entscheidungen" of an approval says at the field when an
+  entry has another form than small letters, digits, "-" and "_" (e.g.
+  "Freigeben"); its help names the form and what approve/reject read as.
+- Submission: when the release check refuses a draft that plans, the plan
+  answer names its codes (`submission.refused`) and the editor lists them
+  instead of pointing to an empty "Probleme".
+- Forms: a workflow started by hand ("Von Hand starten") is listed under
+  "Formulare" with its start fields and starts over `POST /runs`; before, an
+  active one could not be started from the console at all.
+- Template gallery: "Rechnungseingang prüfen", "Urlaubsantrag" and "Neues
+  Dokument verschlagworten" can be submitted; they lacked the statements on
+  personal data and the test cases of the model step a release asks for.
+- Template gallery and guided start: a name in use is refused. Before, the
+  draft became the newest version of the workflow that had the name.
+- Editor and template gallery: a connection of the installation file, such as
+  the shared directory `files` of the delivery, is offered to whoever may use
+  it. Before, only connections created in the console were listed.
+- Approval: a decided task names the editor's outcomes `approve` and `reject`
+  in words ("genehmigt", "abgelehnt") too, not as their value.
+- Approval: a task opened again after its decision says "Bereits entschieden:
+  genehmigt von … am …" (`decision`, `decided_at`, `decided_by` in
+  `GET /approvals/{task}`) and offers no decision; one whose run moved on says
+  it is no longer open.
+- Versions: "Außer Betrieb nehmen" names why it was refused, in the words of
+  flow-api (e.g. only stage G), instead of a general question.
+- Templates r1, r2, r3 and r8: every `llm@1` step has a test set, so a
+  workflow made from them is no longer refused at release with
+  FLOW-RELEASE-LLM-TESTSET-MISSING.
+- Editor: the rule on the card of a schedule names its time zone only when it
+  is not the browser's, so "Jeden Montag um 08:00 Uhr" fits the card's line.
+- Editor: the name beside the first insert point wraps instead of running
+  off the canvas. Library: "Paket importieren" stands at the end of its own
+  row instead of between the filters and the folders.
+- Source view: line numbers stand beside the text, and a syntax error has
+  "Zur Fehlerstelle", which puts the caret on the place it names.
+- Editor: submitting shows a confirmation in plain sight ("Eingereicht.
+  Wartet auf Prüfung durch …"), and an active workflow carries an "Aktiv"
+  badge in the status line.
+- Editor: the card of a schedule says its rule, e.g. "Werktags um 08:00 Uhr
+  (Europe/Berlin)", without opening it.
+- Editor: a step without a matching connection links an administrator of
+  Flow to "Verbindungen einrichten" instead of ending in a dead end.
+- Overview: each figure card reads label, number, note from the top, with
+  the numbers of a row on one line; a time saved that is not set says
+  "Noch offen" and where to set it instead of a bare dash.
+- Test run of a workflow started by a provider's trigger (a new file, an
+  incoming mail): the form offers the data the trigger hands on, prefilled
+  with the catalogue's example, instead of saying the trigger brings no
+  fields and starting without input.
+- Editor: the example of a trigger names what it hands on by its titles
+  ("Pfad", "Größe in Byte") instead of its keys (`path`, `size`).
+- Schedule: the time zone field suggests the zones, Europe/Berlin first, and a
+  schedule in UTC says that 8 o'clock then runs at 9 or 10 German time.
+- Editor: the block chooser of an insert point searches and groups the
+  blocks as the palette does, each with its symbol; Enter in the search
+  takes the first hit. A short choice stays a plain list.
+- Source view: a text that still has problems is taken without a success
+  message; it says the problems are listed under "Probleme". The hints of
+  the status line and of submitting point to "Probleme", not to the canvas,
+  which the source view does not show.
+- Overview: each run under "Läufe mit Problem" shows its number and the step
+  it stands at, so runs of one workflow are told apart.
+- Editor: an active workflow without a draft beside it says "Diese Version
+  ist aktiv" instead of "Aktiv bleibt die freigegebene Version, bis dieser
+  Entwurf geprüft ist", which named a draft that was not there.
+  "Einreichen" then says "Es gibt keinen neuen Entwurf zum Einreichen"
+  instead of "braucht keine Prüfung".
+- Editor: "Wartet auf Prüfung durch …" names only the roles still to decide;
+  after the reviewer's approval it names the data owner alone.
+- Trial run: the start fields carry their label instead of the internal key,
+  required ones are marked, and the trial starts nothing while one is empty.
+- Editor: leaving the page with a change that is not stored yet (an
+  incomplete draft) asks first.
+- "Neuer Ablauf": a missing title is named at its field, which takes the focus.
+- Tasks: a release task names the workflow by its title.
+- Editor: the list of problems folds to its count line ("Ausblenden"), so it
+  leaves the room to the canvas or the settings.
+- An address no page of the console takes shows "Seite nicht gefunden" with
+  links to the overview and the workflows.
+- Runs: the list names the step a run stands at by its title
+  (`at_step_title` of `GET /runs`).
+- Approvals: a task whose step has no name reads as the workflow's title; in
+  the editor the name of an approval step says the deciding person reads it
+  as the task.
+- Submission: the reasons of the risk level name who the workflow runs as and
+  its data class in words instead of the internal value.
+- Review page: after the own decision the buttons give way to "Ihre
+  Entscheidung ist gespeichert" with a link to the tasks, and the compare
+  stays. The page names the submitter, the note on the change and the title
+  of the workflow. "Jetzt aktivieren" is offered only to whom flow-api lets
+  activate (`may_activate` of `GET /releases/{id}`); others read who may.
+- A new schedule carries the rule its form shows (workdays at 08:00), so no
+  finding "Wiederholung fehlt" stands beside it.
+- A step that may use one connection only has it chosen at once.
+- A run that failed before any step names that, with its code
+  (`problem.reason`); the run view's heading names the run ("Lauf 12").
+- The guided start links the new draft.
+- The identity "Ich, auch wenn er von selbst startet" points to the grant
+  page of the delegation.
+- The forms of shipped blocks keep the order of their settings
+  (`x-order`); the stored catalogue keeps no key order, so "Verzeichnis" of
+  the file trigger stood last.
+- Events of add-ons sent as the platform's event contract has it (papaia-kit
+  `contract/events.md`: signature without the target, `source` the entry id,
+  `type` `<entry>/<event>@<version>`) start flows: a link derived from the
+  platform catalog no longer answers them with `401` or `403`. Paperless'
+  `document.added` is one of them.
+- "Testen" asks for the start fields of the draft as the editor holds it; a
+  field added a moment ago no longer reads as "Der Auslöser bringt keine
+  Felder mit".
+- Editor: text fields and lists in the settings are 2 rem high as meant;
+  the kit's fixed height of 2.5 rem no longer wins. The checkbox
+  "Pflichtangabe" of a start field stands on one line before its label.
 
 ### Added
 
@@ -203,6 +373,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Add-on: flow-api and flow-control read the group paths from the claim
+  `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
+  group and approvals by group took no effect before.
+- Add-on: flow-pki-init no longer removes the socket of the erasure journal;
+  on every second start it broke the running flow-lifecycle, which then
+  turned unhealthy.
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.
