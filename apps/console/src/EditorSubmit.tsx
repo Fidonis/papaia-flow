@@ -76,6 +76,8 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
   const [justDone, setJustDone] = useState(false);
   const rejected = latest !== null && latest.state === "rejected";
   const waiting = latest !== null && latest.state === "submitted";
+  // Reviewed, not yet active: the editor says so and links the activation (round 2, no. 10).
+  const approved = latest !== null && latest.state === "approved";
 
   const open = async () => {
     if (reason !== null || busy) {
@@ -105,6 +107,15 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         <div className="flow-editor-submit-band">
           <Alert tone="success">
             <Message>{text(lang, "submit.done", { status: waitingLine(lang, latest) })}</Message>
+          </Alert>
+        </div>
+      )}
+      {approved && (
+        <div className="flow-editor-submit-band">
+          <Alert tone="info">
+            <Message>
+              {text(lang, "submit.approvedNotActive")} <a href={`/tasks/releases/${String(latest.id)}`}>{text(lang, "submit.toActivate")}</a>
+            </Message>
           </Alert>
         </div>
       )}
