@@ -123,6 +123,10 @@ file mirrors the published releases.
   or shows the whole workflow as new when there is none. Before, it was
   taken against the unreviewed version and left out what nobody had
   reviewed.
+- Releases: when the data owner refuses the review of an express release,
+  or the review runs out, the earlier versions that owe the same review are
+  blocked with it. Before, a rollback made the refused version run again
+  until its own period ended.
 - Workflows start from a conversation in papaia-work. It asks the surface
   `/mcp/use` for the revision 2025-11-25, was answered with a newer one it
   does not speak, and listed no tool. The catalog role `flow-member` is offered

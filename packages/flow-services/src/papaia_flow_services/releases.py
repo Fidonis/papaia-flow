@@ -609,6 +609,8 @@ class Releases:
                     release_id,
                     decision == "reject",
                 )
+                if decision == "reject":
+                    await _block_unreviewed(con, row)
             else:
                 state = outcome(
                     row["slots"], [*taken, Decision(slot, person, decision)], express=row["express"]
@@ -722,6 +724,13 @@ class Releases:
             )
             if workflow is None:
                 return False
+            await _block_unreviewed(
+                con,
+                await con.fetchrow(
+                    "SELECT id, workflow, environment FROM flow_api.releases WHERE id = $1",
+                    release_id,
+                ),
+            )
             await governance.append(
                 con,
                 "release.blocked",
@@ -878,6 +887,21 @@ class Releases:
             detail={"release": release_id, "digest": release["deployment_digest"]},
         )
         return release_id
+
+
+async def _block_unreviewed(con: asyncpg.Connection, release: Any) -> None:
+    """With a release whose review was refused or ran out, block every
+    earlier version of the workflow that went live and still owes that
+    review: the debt came from them, and a rollback must not make what was
+    refused run again (SE-56 d)."""
+    await con.execute(
+        "UPDATE flow_api.releases SET blocked_at = clock_timestamp()"
+        " WHERE workflow = $1 AND environment = $2 AND id < $3"
+        " AND review_due IS NOT NULL AND blocked_at IS NULL AND activated_at IS NOT NULL",
+        release["workflow"],
+        release["environment"],
+        release["id"],
+    )
 
 
 async def _reviewed_base(

@@ -328,6 +328,46 @@ def test_a_change_on_an_unreviewed_version_is_compared_with_the_last_reviewed_on
     run(body())
 
 
+@pytest.mark.parametrize("ending", ["rejected", "overdue"])
+def test_what_the_data_owner_refused_does_not_run_again_by_a_rollback(
+    dsn: str,  # noqa: F811
+    ending: str,
+) -> None:
+    """SE-56 d: the express version below an adopted change owes the same
+    review. When that review is refused or runs out, a rollback to it is
+    refused as well."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            old, new = await _express_then_adopted(r)
+            if ending == "rejected":
+                no = {"slot": "data_owner", "decision": "reject", "reason": "not like this"}
+                done = await post(
+                    r, f"/releases/{new['id']}/decision", no, "flow-reviewer", sub="dob"
+                )
+                assert done.status_code == 200, done.text  # noqa: PLR2004
+            else:
+                await r.env.pool.execute(
+                    "UPDATE flow_api.releases SET review_due = now() - interval '1 second'"
+                    " WHERE id = $1",
+                    new["id"],
+                )
+                assert await block_overdue(r.api.releases, r.env.layer) == 1
+            back = await post(
+                r,
+                "/workflows/hello/rollback",
+                {"deployment_digest": old["deployment_digest"]},
+                "flow-admin",
+                sub="adm",
+            )
+            assert back.status_code == 404, back.text  # noqa: PLR2004
+            first = await r.api.releases.get(old["id"])
+            assert first is not None
+            assert (first["state"], first["blocked_at"] is not None) == ("superseded", True)
+
+    run(body())
+
+
 def test_deployer_never_activates(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
