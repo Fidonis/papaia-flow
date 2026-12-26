@@ -554,7 +554,9 @@ Under "Arbeiten" the console shows "Meine Aufgaben" (`/tasks`),
   manifest declares `decision_clients: [flow-console]` for the realm sync of
   the core, and both realm setups of Flow name it (`decision_clients`). If
   the identity provider refuses the scope (`invalid_scope`) or leaves it out,
-  the page says `FLOW-APPROVAL-SCOPE-REQUIRED` and nothing is sent.
+  the page says `FLOW-APPROVAL-NOT-SET-UP` (the installation is not set up; the
+  person is sent to the administration), flow-api logs a warning, and nothing
+  is sent. `flow-doctor realm` names the missing scope or assignment.
 - flow-api accepts a token with `flow:approval.decide` on the three
   decisions only (`/approvals/{task}/decision`, `/tasks/{task}/decision`,
   `/tasks/{task}/form`); every other route answers 403

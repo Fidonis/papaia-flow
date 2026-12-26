@@ -100,6 +100,9 @@ STATUS.update(
         "FLOW-LOOKUP-NOT-PROPOSED": 409,
         "FLOW-LOOKUP-PENDING": 409,
         "FLOW-APPROVAL-SCOPE-REQUIRED": 403,
+        # The identity provider gives the console no decision scope (SE-48 b):
+        # the installation is not set up, the person can do nothing about it.
+        "FLOW-APPROVAL-NOT-SET-UP": 503,
         # A token with the decision scope outside the decision (ADR 0147).
         "FLOW-APPROVAL-SCOPE-DECISION-ONLY": 403,
         # A decision from a client that is no decision client (FLO-30-A6).

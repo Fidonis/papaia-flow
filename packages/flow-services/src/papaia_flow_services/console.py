@@ -1591,9 +1591,13 @@ class Console:
         code = query.get("code", "")
         if query.get("error") == "invalid_scope":
             # flow-console is not among the decision clients of the realm.
-            status, body = _refused(
-                "FLOW-APPROVAL-SCOPE-REQUIRED", "not a decision client", pending
+            log.warning(
+                "console decision refused: the identity provider knows no scope %s for %s;"
+                " approvals cannot be decided until the realm is set up (flow-doctor realm)",
+                DECIDE,
+                self.config.client_id,
             )
+            status, body = _refused("FLOW-APPROVAL-NOT-SET-UP", "not a decision client", pending)
         elif "error" in query or not _PARAM.fullmatch(code):
             status, body = _refused("FLOW-API-UNAUTHENTICATED", "no code", pending)
         else:
@@ -1637,7 +1641,13 @@ class Console:
         if principal.subject != pending.subject or claims["sub"] != pending.subject:
             raise RefusalError("FLOW-API-UNAUTHENTICATED", "another person")
         if DECIDE not in principal.scopes:
-            raise RefusalError("FLOW-APPROVAL-SCOPE-REQUIRED", "scope not granted")
+            log.warning(
+                "console decision refused: the token of %s lacks the scope %s;"
+                " approvals cannot be decided until the realm is set up (flow-doctor realm)",
+                self.config.client_id,
+                DECIDE,
+            )
+            raise RefusalError("FLOW-APPROVAL-NOT-SET-UP", "scope not granted")
         return str(tokens["access_token"])
 
     async def _decide(self, pending: _Decision, code: str) -> tuple[int, Any]:

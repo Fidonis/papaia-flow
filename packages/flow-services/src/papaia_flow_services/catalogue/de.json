@@ -659,6 +659,11 @@
   "cause": "Dem Token fehlt die Berechtigung flow:approval.decide. Chat- und Assistant-Anwendungen erhalten sie nie.",
   "next": "Öffnen Sie die Aufgabe in Flow und melden Sie sich dort an."
  },
+ "FLOW-APPROVAL-NOT-SET-UP": {
+  "text": "Freigaben können in dieser Installation gerade nicht entschieden werden.",
+  "cause": "Die Anmeldung gibt Flow die Berechtigung flow:approval.decide nicht. Das ist eine Einstellung der Installation, nicht Ihres Kontos. Ihre Entscheidung wurde nicht gesendet.",
+  "next": "Wenden Sie sich an die Verwaltung. Sie findet den fehlenden Schritt mit der Diagnose der Anmeldung (flow-doctor realm)."
+ },
  "FLOW-APPROVAL-SCOPE-DECISION-ONLY": {
   "text": "Dieses Token gilt nur für eine Entscheidung.",
   "cause": "Es trägt die Berechtigung flow:approval.decide, die Flow nur bei der Entscheidung über eine Freigabe annimmt.",

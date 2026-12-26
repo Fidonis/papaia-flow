@@ -186,6 +186,14 @@ file mirrors the published releases.
 
 ### Fixed
 
+- An approval that cannot be decided because the identity provider gives
+  the console no scope `flow:approval.decide` now says so
+  (`FLOW-APPROVAL-NOT-SET-UP`: the installation is not set up, contact the
+  administration) instead of telling the person to open the task in Flow,
+  where they already were. flow-api logs a warning, and `flow-doctor realm`
+  reports a console that may not ask for the scope, or a realm without it,
+  before a person runs into it.
+
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
   group and approvals by group took no effect before.
