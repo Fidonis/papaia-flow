@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-services"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow services: flow-control with the worker protocol, flow-api, flow-ingress, remote workers, flow-egress and doctor (part 2.3)."
 readme = "README.md"
 requires-python = ">=3.12"

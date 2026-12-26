@@ -12,7 +12,14 @@ variable = "PAPAIA_FLOW_IMAGE"
 dockerfile = "deploy/images/flow/Dockerfile"
 target = "services"
 
-# Debian packages of the final image whose fix the pinned base does not carry
+# PostgreSQL without gosu, run as 999:999 (ADR 0220).
+[[image]]
+name = "ghcr.io/fidonis/papaia-flow-postgres"
+variable = "PAPAIA_FLOW_POSTGRES_IMAGE"
+dockerfile = "deploy/images/postgres/Dockerfile"
+target = "postgres"
+
+# Debian packages of the final Flow image whose fix the pinned base does not carry
 # yet. The final stages upgrade each to exactly this version (`apt-get install
 # --only-upgrade NAME=VERSION`; make check-images refuses any other package
 # step) and `make image-packages` checks that the built image holds at least
@@ -69,19 +76,6 @@ fixes = ["CVE-2026-150246"]
 # profiles, devices and the runtime socket cannot be listed at all.
 [[deviation]]
 compose = "deploy/papaia-addon/docker-compose.yml"
-service = "flow-db"
-rule = "root"
-reason = "the PostgreSQL entrypoint starts as root, hands the data directory to the postgres user (999) once and runs the server as that user"
-
-[[deviation]]
-compose = "deploy/papaia-addon/docker-compose.yml"
-service = "flow-db"
-rule = "capabilities"
-capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
-reason = "CHOWN, DAC_OVERRIDE, FOWNER, SETGID and SETUID for that one change of ownership and the drop to the postgres user; all others are dropped"
-
-[[deviation]]
-compose = "deploy/papaia-addon/docker-compose.yml"
 service = "flow-pki-init"
 rule = "root"
 reason = "one-shot setup without a network: writes keys into fresh volumes and hands each directory to uid 10001, then exits"
@@ -94,19 +88,6 @@ capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
 reason = "CHOWN, DAC_OVERRIDE and FOWNER to hand the key directories to uid 10001; all others are dropped"
 
 # Standalone delivery: the same two deviations as the add-on bundle.
-[[deviation]]
-compose = "editions/standalone/docker-compose.yml"
-service = "flow-db"
-rule = "root"
-reason = "the PostgreSQL entrypoint starts as root, hands the data directory to the postgres user (999) once and runs the server as that user"
-
-[[deviation]]
-compose = "editions/standalone/docker-compose.yml"
-service = "flow-db"
-rule = "capabilities"
-capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
-reason = "CHOWN, DAC_OVERRIDE, FOWNER, SETGID and SETUID for that one change of ownership and the drop to the postgres user; all others are dropped"
-
 [[deviation]]
 compose = "editions/standalone/docker-compose.yml"
 service = "flow-pki-init"

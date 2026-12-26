@@ -9,6 +9,7 @@
 !packages/
 !vendor/
 !deploy/images/flow/build-constraints.txt
+!deploy/images/postgres/start-as-root.sh
 # The console's sources and lock file; never node_modules or a local build.
 !apps/console/package.json
 !apps/console/package-lock.json
