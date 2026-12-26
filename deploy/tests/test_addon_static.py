@@ -52,9 +52,9 @@ def test_every_service_is_hardened() -> None:
         assert "no-new-privileges:true" in svc.get("security_opt", []), name
 
 
-def test_only_setup_and_database_keep_capabilities() -> None:
+def test_only_the_setup_keeps_capabilities() -> None:
     added = {name for name, svc in SERVICES.items() if svc.get("cap_add")}
-    assert added == {"flow-db", "flow-pki-init"}
+    assert added == {"flow-pki-init"}
 
 
 def test_every_image_is_a_variable_with_an_exact_default() -> None:

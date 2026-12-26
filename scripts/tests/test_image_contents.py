@@ -372,3 +372,18 @@ def test_the_packages_command_fails_on_an_old_package(tmp_path: Path) -> None:
         check=False,
     )
     assert refused.returncode == 2  # noqa: PLR2004
+
+
+def test_a_public_key_of_the_base_passes_only_as_that_exact_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0220: known upstream files by path and hash; nothing else passes."""
+    path = "etc/ssl/private/ssl-cert-snakeoil.key"
+    data = PLANTED_PEM.encode()
+    assert ic.secret_findings(image(tmp_path / "a", [CLEAN, {path: data}]))
+    monkeypatch.setattr(ic, "PUBLIC_KEYS", {(path, hashlib.sha256(data).hexdigest())})
+    assert ic.secret_findings(image(tmp_path / "b", [CLEAN, {path: data}])) == []
+    changed = ic.secret_findings(image(tmp_path / "c", [CLEAN, {path: data + b"\n"}]))
+    assert [f.rule for f in changed] == ["private-key"]
+    moved = ic.secret_findings(image(tmp_path / "d", [CLEAN, {"opt/flow/id.key": data}]))
+    assert [f.rule for f in moved] == ["private-key"]

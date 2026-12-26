@@ -23,7 +23,7 @@
 # may land in the checkout. The cleanup hands the directory back to the
 # caller before removing it.
 #
-#   make addon-smoke                      # builds papaia-flow:addon-smoke
+#   make addon-smoke                      # builds both images as :addon-smoke
 #   FLOW_IMAGE=papaia-flow:dev deploy/papaia-addon/tests/smoke.sh
 #   SMOKE_SUBNET_BASE=10.243 SMOKE_SUBNET_BASE_B=10.244 deploy/papaia-addon/tests/smoke.sh
 #   SMOKE_PROJECT=x-flow SMOKE_CORE_PROJECT=x-core deploy/papaia-addon/tests/smoke.sh
@@ -40,6 +40,7 @@ set -euo pipefail
 ADDON="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(cd "$ADDON/../.." && pwd)"
 IMAGE="${FLOW_IMAGE:-papaia-flow:addon-smoke}"
+DB_IMAGE="${FLOW_POSTGRES_IMAGE:-papaia-flow-postgres:addon-smoke}"
 PROJECT="${SMOKE_PROJECT:-papaia-flow-smoke}"
 PROJECT_B="$PROJECT-b"
 CORE="${SMOKE_CORE_PROJECT:-papaia-smoke}"
@@ -175,8 +176,8 @@ chmod 0700 "$WORK/backup/erasure-journal"
 } >"$WORK/journal.yml"
 printf 'PAPAIA_CONFIG_DIR=%s\nUID=%s\nOIDC_ISSUER=%s\n' \
     "$WORK/cfg" "$(id -u)" "https://keycloak:8443/realms/papaia" > "$WORK/core.env"
-printf 'PAPAIA_PROJECT=%s\nPAPAIA_FLOW_SSL_CERT_FILE=/certs/local-ca.crt\nPAPAIA_FLOW_IMAGE=%s\nPAPAIA_FLOW_SUBNET_BASE=%s\n' \
-    "$CORE" "$IMAGE" "$BASE" > "$WORK/run.txt"
+printf 'PAPAIA_PROJECT=%s\nPAPAIA_FLOW_SSL_CERT_FILE=/certs/local-ca.crt\nPAPAIA_FLOW_IMAGE=%s\nPAPAIA_FLOW_POSTGRES_IMAGE=%s\nPAPAIA_FLOW_SUBNET_BASE=%s\n' \
+    "$CORE" "$IMAGE" "$DB_IMAGE" "$BASE" > "$WORK/run.txt"
 answers="$( (cd "$REPO" && uv run --quiet python scripts/smoke_answers.py --bundle "$ADDON" \
     --answers "$ADDON/tests/smoke-answers.txt" --answers "$WORK/run.txt" \
     --core-env "$WORK/core.env" --out "$WORK/smoke.env") 2>&1)" || fail "$answers"
@@ -435,13 +436,13 @@ import json
 from papaia_kit.catalog import content_hash
 text = {"de": "Flow", "en": "Flow"}
 roles = ["flow-member", "flow-author", "flow-reviewer", "flow-admin"]
-console = {"id": "flow.console", "provider": "papaia-flow", "version": "0.1.0", "kind": "ui",
+console = {"id": "flow.console", "provider": "papaia-flow", "version": "0.2.0", "kind": "ui",
     "state": "running", "trust": "platform", "title": text, "identity": ["person"],
     "ui": [{"id": "flow", "title": text, "icon": "flow", "order": 30,
             "public_url": "https://flow.example.com/", "visible_for_roles": roles,
             "opens_in": "same_tab"}],
     "roles": [{"name": r, "title": {"de": r, "en": r}} for r in roles]}
-runs = {"id": "flow.runs", "provider": "papaia-flow", "version": "0.1.0", "kind": "rest",
+runs = {"id": "flow.runs", "provider": "papaia-flow", "version": "0.2.0", "kind": "rest",
     "state": "running", "trust": "platform", "title": text,
     "address": "http://flow-module-relay:8080/", "audience": "flow", "identity": ["person"],
     "operations": [{"name": "list_tasks", "version": 1, "title": text, "via": "rest",
@@ -458,17 +459,15 @@ doc = {"format": "papaia.platform-services/1", "generated_at": "2026-11-22T00:00
 open("/out/services.json", "w").write(json.dumps(doc))
 ' || fail "catalog"
 echo "== directory through the link"
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 compose restart flow-control >/dev/null 2>&1
 for _ in $(seq 1 20); do
-    if compose logs --no-log-prefix --since 60s flow-control 2>/dev/null \
-        | grep -q 'admin/realms/papaia/users.*200 OK'; then
-        echo "OK    flow-control reads the directory via flow-idp-link (TLS verified)"
-        break
-    fi
+    grep -q 'admin/realms/papaia/users.*200 OK' <<<"$(flow_log "$since")" && break
     sleep 3
 done
-compose logs --no-log-prefix --since 60s flow-control 2>/dev/null \
-    | grep -q 'admin/realms/papaia/users.*200 OK' || fail "directory reconciliation"
+# Not as a pipe: grep -q ends early, and pipefail would report the writer.
+grep -q 'admin/realms/papaia/users.*200 OK' <<<"$(flow_log "$since")" || fail "directory reconciliation"
+echo "OK    flow-control reads the directory via flow-idp-link (TLS verified)"
 docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$PROJECT-flow-control-1" \
     | grep -q "$APP_NET" && fail "flow-control is on the shared network"
 echo "OK    flow-control is not on $APP_NET"

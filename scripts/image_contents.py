@@ -39,6 +39,7 @@ Standard library only. Usage::
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import posixpath
 import re
@@ -90,6 +91,31 @@ CONTENT_RULES: tuple[tuple[str, re.Pattern[bytes], int], ...] = (
     ("model-api-key", re.compile(rb"\bsk-(?:ant|proj)-([A-Za-z0-9_-]{20,})"), 1),
     ("age-secret-key", re.compile(rb"AGE-SECRET-KEY-1([0-9A-Z]{58})"), 1),
     ("google-api-key", re.compile(rb"\bAIza([0-9A-Za-z_-]{35})\b"), 1),
+)
+# Private keys the official PostgreSQL image publishes itself, so they are no
+# secret of anyone (ADR 0220): the self-test keys compiled into GnuTLS and the
+# example key of Debian's ssl-cert, which a later layer of the Flow image
+# deletes. Each is one exact file, by path and SHA-256: a changed file, or the
+# same key anywhere else, is a finding again.
+PUBLIC_KEYS = frozenset(
+    {
+        (
+            "usr/lib/x86_64-linux-gnu/libgnutls.so.30.40.3",
+            "4b14edde42e7cbeefd8a6d88d035e096f2e6412a535388bb1d073a1c196e2822",
+        ),
+        (
+            "usr/lib/aarch64-linux-gnu/libgnutls.so.30.40.3",
+            "560c04722d04d0331b0eeda8a249491139ba46bf0e294897ebceb04993380596",
+        ),
+        (
+            "etc/ssl/private/ssl-cert-snakeoil.key",
+            "60518ee4861a13120bb95a3a3b3e627befc4eb6b72fe58bfd45128a01903ccdb",
+        ),
+        (
+            "etc/ssl/private/ssl-cert-snakeoil.key",
+            "e6db97b7b5fcd00cef1cc81ff0a0c3266f54356e53ef959efc330a200c90c63e",
+        ),
+    }
 )
 # Files that hold credentials by their name.
 _CREDENTIAL_FILES = re.compile(r"^(\.git-credentials|\.netrc|\.pgpass|id_rsa|id_ecdsa|id_ed25519)$")
@@ -208,7 +234,10 @@ def _file_findings(where: str, path: str, data: bytes) -> list[Finding]:
         found.append(Finding(where, "env-file"))
     elif _CREDENTIAL_FILES.match(base):
         found.append(Finding(where, "credential-file"))
-    return found + [Finding(where, rule) for rule in content_rules(data)]
+    rules = content_rules(data)
+    if "private-key" in rules and (path, hashlib.sha256(data).hexdigest()) in PUBLIC_KEYS:
+        rules.remove("private-key")
+    return found + [Finding(where, rule) for rule in rules]
 
 
 def secret_findings(layout: Path) -> list[Finding]:
