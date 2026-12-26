@@ -172,7 +172,8 @@ In the add-on bundle this needs no setting:
   read right only; the realm sync of the core creates the client and keeps
   its key in `$PAPAIA_CONFIG_DIR/security/service-accounts/svc-flow-notify/`.
   The persons responsible for it are `PAPAIA_FLOW_NOTIFY_OWNER` and
-  `PAPAIA_FLOW_NOTIFY_DEPUTY`.
+  `PAPAIA_FLOW_NOTIFY_DEPUTY`; they are also responsible for
+  `svc-flow-events`, the account of runs no person starts (ADR 0209).
 - `flow-pki-init` copies that key read-only into the folder of
   `FLOW_PREFS_IDENTITY_KEYS` (`flow-pki idp-account`, `kid` = RFC 7638
   thumbprint as the core registers it), apart from the keys of the service

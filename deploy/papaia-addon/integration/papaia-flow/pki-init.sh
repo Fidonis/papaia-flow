@@ -423,7 +423,9 @@ if [ -d /erasure ]; then
     chmod 0700 /erasure
 fi
 if [ -d /journal ]; then
-    rm -f /journal/journal.sock
+    # The socket is left alone: flow-lifecycle replaces a stale one when it
+    # starts, and removing it here broke a running flow-lifecycle whenever
+    # this init ran again on a later start.
     chown "$JOURNAL_OWNER" /journal
     chmod 0750 /journal
 fi

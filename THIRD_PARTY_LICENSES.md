@@ -116,7 +116,7 @@ services of the license policy, ADR 0019).
 | `prom/prometheus` | 3.17.0 | Apache-2.0 | add-on (`flow-prometheus`) | Prometheus 3.17.0 and 445 Go modules; no OS packages |
 | `alpine/socat` | 1.8.1.3 | GPL-2.0-only WITH OpenSSL-Exception (socat); Alpine 3.25.1 base | add-on (`flow-*-link`, `flow-link-in`, `flow-notice-out`: forwarders between Flow's networks) | `socat` 1.8.1.3, 20 Alpine packages (busybox GPL-2.0-only, musl MIT and others) |
 | `nginx` | 1.31.11-alpine-slim | BSD-2-Clause (nginx); Alpine 3.24.4 base | standalone (`flow-edge`, `flow-edge-cert`: TLS edge) | `nginx` 1.31.11 without the dynamic modules, 21 Alpine packages |
-| `quay.io/keycloak/keycloak` | 26.8.3 | Apache-2.0 | standalone (bundled identity provider) | Keycloak 26.8.3 with 515 Java libraries (the CycloneDX list names no license for them), OpenJDK 21.0.13 (GPL-2.0-only WITH Classpath-exception-2.0), 44 RPM packages of the base (Red Hat 9.9) |
+| `quay.io/keycloak/keycloak` | 26.8.4 | Apache-2.0 | standalone (bundled identity provider) | Keycloak 26.8.4 with 515 Java libraries (the CycloneDX list names no license for them), OpenJDK 21.0.13 (GPL-2.0-only WITH Classpath-exception-2.0), 44 RPM packages of the base (Red Hat 9.9) |
 
 `alpine/socat` is the only pinned image with a copyleft license for its main
 program. It forwards connections unchanged as its own process; Flow neither
