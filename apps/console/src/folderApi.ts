@@ -39,7 +39,8 @@ export interface FolderList {
 
 export type Purpose = "create" | "view";
 
-export type Outcome = { readonly ok: true } | { readonly ok: false; readonly code: string; readonly text: string };
+/** `detail` names the rule a refused change broke (flow-api, e.g. "binding_exists"), when there is one. */
+export type Outcome = { readonly ok: true } | { readonly ok: false; readonly code: string; readonly text: string; readonly detail?: string };
 
 function isFolder(raw: unknown): raw is Folder {
   const f = raw as Partial<Folder> | null;
@@ -190,6 +191,7 @@ function refused(body: Record<string, unknown>): Outcome {
     ok: false,
     code: typeof body.code === "string" ? body.code : "",
     text: typeof body.title === "string" ? body.title : "",
+    ...(typeof body.detail === "string" && /^[a-z_]{1,60}$/.test(body.detail) ? { detail: body.detail } : {}),
   };
 }
 
@@ -220,4 +222,111 @@ export function moveWorkflow(workflow: string, folder: string, csrf: string, fet
 /** Copy a workflow under a new name into a folder, as a draft (ADR 0114). */
 export function copyWorkflow(workflow: string, newName: string, folder: string, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
   return outcome(send("POST", `/workflows/${encodeURIComponent(workflow)}/clone`, { new_name: newName, folder: toPath(folder) }, csrf, fetcher), 201);
+}
+
+/** The roles of a folder, from the least to the most (flow-access, FolderRole). */
+export const FOLDER_ROLES = ["viewer", "runner", "editor", "reviewer", "support", "owner"] as const;
+export type FolderRole = (typeof FOLDER_ROLES)[number];
+export type SubjectKind = "person" | "group" | "service";
+
+/** One role one person, group or service account has in a folder. */
+export interface Binding {
+  readonly id: number;
+  readonly kind: SubjectKind;
+  /** The person's id, the group's path or the service account's name. */
+  readonly subject: string;
+  readonly role: FolderRole;
+}
+
+function isBinding(raw: unknown): raw is Binding {
+  const b = raw as Partial<Binding> | null;
+  return (
+    typeof b === "object" &&
+    b !== null &&
+    typeof b.id === "number" &&
+    (b.kind === "person" || b.kind === "group" || b.kind === "service") &&
+    typeof b.subject === "string" &&
+    (FOLDER_ROLES as readonly string[]).includes(String(b.role))
+  );
+}
+
+/** The roles given in this folder itself; null when flow-api does not answer or refuses. */
+export async function readBindings(folder: string, fetcher: Fetch = fetch): Promise<readonly Binding[] | null> {
+  try {
+    const answer = await fetcher(`${API}/access/bindings?folder=${encodeURIComponent(folder)}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (answer.status !== 200) {
+      return null;
+    }
+    const body = (await answer.json()) as { readonly bindings?: unknown };
+    return Array.isArray(body.bindings) ? body.bindings.filter(isBinding) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Give a person or a group a role in a folder; the owner of the folder only. */
+export function addBinding(folder: string, kind: "person" | "group", subject: string, role: FolderRole, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", "/access/bindings", { kind, subject, folder, role }, csrf, fetcher), 201);
+}
+
+/** Take a role away again; it ends with the person's next request. */
+export function revokeBinding(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", `/access/bindings/${id}/revoke`, {}, csrf, fetcher), 200);
+}
+
+export type DesignationKind = "data_owner" | "dpo" | "works_council";
+
+/** A person named for a slot of the release of versions, on a folder and the folders below it. */
+export interface Designation {
+  readonly id: number;
+  readonly kind: DesignationKind;
+  readonly person: string;
+  readonly folder: string;
+}
+
+function isDesignation(raw: unknown): raw is Designation {
+  const d = raw as Partial<Designation> | null;
+  return (
+    typeof d === "object" &&
+    d !== null &&
+    typeof d.id === "number" &&
+    (d.kind === "data_owner" || d.kind === "dpo" || d.kind === "works_council") &&
+    typeof d.person === "string" &&
+    typeof d.folder === "string"
+  );
+}
+
+/** Whether a designation on `on` holds for `folder`: on the folder itself or on one above it. */
+export function reaches(on: string, folder: string): boolean {
+  return on === "/" || on === folder || folder.startsWith(on + "/");
+}
+
+/** The persons named for `folder`, on it or above it; null when flow-api does not answer or refuses. */
+export async function readDesignations(folder: string, fetcher: Fetch = fetch): Promise<readonly Designation[] | null> {
+  try {
+    const answer = await fetcher(`${API}/access/designations?folder=${encodeURIComponent(folder)}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (answer.status !== 200) {
+      return null;
+    }
+    const body = (await answer.json()) as { readonly designations?: unknown };
+    // flow-api also lists the folders below; they say nothing about this one.
+    return Array.isArray(body.designations) ? body.designations.filter(isDesignation).filter((d) => reaches(d.folder, folder)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Name the person who answers for the data of a folder. */
+export function addDataOwner(folder: string, person: string, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", "/access/designations", { kind: "data_owner", person, folder }, csrf, fetcher), 201);
+}
+
+export function revokeDesignation(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", `/access/designations/${id}/revoke`, {}, csrf, fetcher), 200);
 }

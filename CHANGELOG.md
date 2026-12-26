@@ -37,6 +37,23 @@ file mirrors the published releases.
 
 ### Added
 
+- Library, "Teilen": the dialog lists who the workflow is shared with, by
+  name, with the level and the end, and ends a share after a question
+  (until now `POST /shares/{id}/revoke` only). The person or group is chosen
+  by name as in the editor instead of typed as an id.
+- Administration, service accounts: "Nutzung verwalten" opens who may use an
+  account and who answers for it in releases, by name; the use is given to a
+  person or a group chosen by name and taken away after a question. Until
+  now only `POST /service-accounts/{account}/rights` did this, and an author
+  without the right found no account to choose in the editor.
+- Library: the owner of a folder opens "Zugriff …" in the folder's menu and
+  reads who has which role in the folder, by name and in words; gives a
+  person or a group chosen by name a role (Ansehen, Starten, Bearbeiten,
+  Prüfen und freigeben, Betreuen, Verwalten) and takes one away after a
+  question. The same dialog names the person who answers for the data of
+  the folder in releases and shows who is named on a folder above. Until now
+  only `POST /access/bindings` and `POST /access/designations` did this. The request no
+  longer has to name the environment; it is the installation's own.
 - Approval page: the address of an entry of Studio that a hand-over names
   (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
   Studio öffnen", so the person opens the case itself. Studio's origin comes

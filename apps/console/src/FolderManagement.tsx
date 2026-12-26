@@ -44,15 +44,20 @@ export interface FolderTreeProps {
   /** Create a folder below `parent` ("/" for the top level). */
   readonly createBelow: (parent: string) => void;
   readonly rename: (folder: Folder) => void;
+  /** Open who has which role in the folder; absent: the menu does not offer it. */
+  readonly access?: ((folder: Folder) => void) | undefined;
   readonly mayCreateTop: boolean;
 }
 
-export function FolderTree({ lang, nodes, chosen, pick, createBelow, rename, mayCreateTop }: FolderTreeProps): ReactElement {
+export function FolderTree({ lang, nodes, chosen, pick, createBelow, rename, access, mayCreateTop }: FolderTreeProps): ReactElement {
   const menu = (folder: Folder) => {
     const items: MenuItem[] = [
       { label: text(lang, "folder.newBelow"), onSelect: () => createBelow(folder.path) },
       { label: text(lang, "folder.rename"), onSelect: () => rename(folder) },
     ];
+    if (access !== undefined) {
+      items.push({ label: text(lang, "folder.access"), onSelect: () => access(folder) });
+    }
     return <Menu label={text(lang, "folder.more", { name: folderName(folder) })} items={items} />;
   };
   const current = nodes.find((n) => n.path === chosen)?.folder ?? null;
