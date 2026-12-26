@@ -6845,6 +6845,26 @@
     "kind": "text"
   },
   {
+    "key": "console.access.rule.folder_without_owner",
+    "text": "Ein Ordner braucht mindestens eine Person mit der Rolle „Verwalten“. Bitte zuerst eine andere Person mit „Verwalten“ eintragen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.shared_folder_needs_two_owners",
+    "text": "Ein Ordner, den mehrere nutzen, braucht zwei Personen mit der Rolle „Verwalten“. Bitte zuerst eine zweite Person mit „Verwalten“ eintragen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_exists",
+    "text": "Diese Rolle ist hier schon vergeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_invalid",
+    "text": "Diese Rolle kann so nicht vergeben werden. Bitte die Person oder Gruppe aus den Vorschlägen wählen.",
+    "kind": "text"
+  },
+  {
     "key": "console.folder.newWorkflowHere",
     "text": "Neuer Ablauf in diesem Ordner",
     "kind": "text"

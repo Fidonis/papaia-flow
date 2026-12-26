@@ -6845,6 +6845,26 @@
     "kind": "text"
   },
   {
+    "key": "console.access.rule.folder_without_owner",
+    "text": "A folder needs at least one person with the role “Manage”. Please add another person with “Manage” first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.shared_folder_needs_two_owners",
+    "text": "A folder several people use needs two persons with the role “Manage”. Please add a second person with “Manage” first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_exists",
+    "text": "This role has already been given here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_invalid",
+    "text": "This role cannot be given like this. Please choose the person or group from the suggestions.",
+    "kind": "text"
+  },
+  {
     "key": "console.folder.newWorkflowHere",
     "text": "New workflow in this folder",
     "kind": "text"
