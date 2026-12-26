@@ -426,7 +426,8 @@ def test_the_settings_name_a_person_directory_that_was_never_filled(dsn: str) ->
                 got = await _get(r, "/admin/settings", "flow-admin", sub="dana")
                 assert got.status_code == 200, got.text  # noqa: PLR2004
                 services = got.json()["connected_services"]["services"]
-                return next(s for s in services if s["id"] == "directory")
+                found: dict[str, Any] = next(s for s in services if s["id"] == "directory")
+                return found
 
             empty = await line()
             assert empty["state"] == "not_configured"
