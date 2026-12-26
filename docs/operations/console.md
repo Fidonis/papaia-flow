@@ -533,6 +533,9 @@ Under "Arbeiten" the console shows "Meine Aufgaben" (`/tasks`),
 - An approval task of another person, and one that does not exist, is
   answered with 403 `FLOW-APPROVAL-NOT-ASSIGNED` (FLO-09-A2). The console
   page says "Diese Seite gibt es nicht, oder Sie dürfen sie nicht sehen." for
+  it. A task that is the person's own through a role or a short group name,
+  on a folder they hold no role on, is answered with 403
+  `FLOW-APPROVAL-FOLDER-ROLE`, and the page shows the catalogue's text for
   it. Every other refusal of a decision (for example
   `FLOW-APPROVAL-SCOPE-REQUIRED`, `FLOW-APPROVAL-SELF`,
   `FLOW-APPROVAL-STALE`) is shown on the page with the catalogue's text,
