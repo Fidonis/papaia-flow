@@ -3130,6 +3130,101 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.accounts.use",
+    "text": "Nutzung",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOpen",
+    "text": "Nutzung …",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOf",
+    "text": "{account}: wer es verwenden darf",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.title",
+    "text": "Wer darf {account} verwenden?",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.help",
+    "text": "Wer ein Dienstkonto verwenden darf, kann es im Editor als Konto eines Ablaufs wählen. Ohne dieses Recht bietet der Editor das Konto nicht an. Was das Konto in den Zielsystemen darf, ändert sich dadurch nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.loading",
+    "text": "Die Rechte werden geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.unreachable",
+    "text": "Die Rechte dieses Dienstkontos konnten nicht geladen werden. Bitte später erneut versuchen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.none",
+    "text": "Noch niemand darf dieses Dienstkonto verwenden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.list",
+    "text": "Rechte an diesem Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right",
+    "text": "Recht",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.use",
+    "text": "Verwenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.assign",
+    "text": "Freigaben verantworten",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.use",
+    "text": "Darf das Konto als Konto eines Ablaufs wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.assign",
+    "text": "Entscheidet bei der Freigabe von Versionen mit, die dieses Konto nennen. Das kann nur eine Person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grantTitle",
+    "text": "Recht erteilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grant",
+    "text": "Recht erteilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.granted",
+    "text": "Das Recht „{right}“ ist erteilt. Es gilt ab der nächsten Anfrage.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revokeOf",
+    "text": "{name}: Recht „{right}“ entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revoked",
+    "text": "{name} hat das Recht „{right}“ nicht mehr.",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.settings.title",
     "text": "Einstellungen",
     "kind": "text"

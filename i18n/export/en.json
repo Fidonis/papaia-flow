@@ -3130,6 +3130,101 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.accounts.use",
+    "text": "Use",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOpen",
+    "text": "Use …",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOf",
+    "text": "{account}: who may use it",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.title",
+    "text": "Who may use {account}?",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.help",
+    "text": "Whoever may use a service account can choose it in the editor as the account of a workflow. Without this right the editor does not offer the account. What the account may do in the target systems does not change.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.loading",
+    "text": "Loading the rights …",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.unreachable",
+    "text": "The rights of this service account could not be loaded. Please try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.none",
+    "text": "Nobody may use this service account yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.list",
+    "text": "Rights on this service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right",
+    "text": "Right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.use",
+    "text": "Use",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.assign",
+    "text": "Answer for releases",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.use",
+    "text": "May choose the account as the account of a workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.assign",
+    "text": "Decides with others on the release of versions that name this account. Only a person can.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grantTitle",
+    "text": "Give a right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grant",
+    "text": "Give the right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.granted",
+    "text": "The right “{right}” has been given. It applies from the next request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revokeOf",
+    "text": "{name}: take away the right “{right}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revoked",
+    "text": "{name} no longer has the right “{right}”.",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.settings.title",
     "text": "Settings",
     "kind": "text"
