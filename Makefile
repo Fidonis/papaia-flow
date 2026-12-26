@@ -41,7 +41,7 @@ bootstrap: ## Install the Python tool chain and the pre-commit hooks
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-words check-static check-code-step check-root-markdown check-traceability check-release check-foreign-marks check-edition-boundary check-licenses check-connect-client check-error-catalogue check-validation-texts check-catalogue-fixture check-template-fixture check-names check-manifest check-catalog-consumer check-images check-bundle check-ci-surfaces check-console-ui lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-words check-static check-code-step check-root-markdown check-traceability check-release check-capability-compat check-foreign-marks check-edition-boundary check-licenses check-connect-client check-error-catalogue check-validation-texts check-catalogue-fixture check-template-fixture check-names check-manifest check-catalog-consumer check-images check-bundle check-ci-surfaces check-console-ui lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-words
 # words-baseline.toml lists the few places where a denied term is the file name
@@ -89,6 +89,21 @@ check-release: ## One version in every manifest, dated changelogs, README instal
 .PHONY: check-release-final
 check-release-final: check-exceptions-signed ## The version tag: check-release, no changelog entries left under [Unreleased], no pending exception
 	$(UV_RUN) python scripts/check_release.py --final
+	$(UV_RUN) python scripts/capability_compat.py released
+
+.PHONY: capability-compat
+capability-compat: ## Write the earlier capability hashes a live workflow may keep (issue 206, ADR 0066 addendum 1)
+	$(UV_RUN) python scripts/capability_compat.py write
+
+.PHONY: check-capability-compat
+check-capability-compat: ## That file is current; the released capabilities that halt are listed
+	$(UV_RUN) python scripts/capability_compat.py check
+	@$(UV_RUN) python scripts/capability_compat.py report
+
+.PHONY: capability-release
+capability-release: ## Record the shipped capabilities as those of release VERSION (before its tag)
+	$(UV_RUN) python scripts/capability_compat.py dump deploy/released-capabilities/$(VERSION).json
+	$(UV_RUN) python scripts/capability_compat.py write
 
 .PHONY: check-exceptions-signed
 # Not part of `make lint`: a milestone branch may carry pending entries; the

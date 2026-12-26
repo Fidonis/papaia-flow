@@ -8,6 +8,7 @@ The unit tests need no database; the protocol tests need ``FLOW_TEST_DSN``
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from papaia_flow_contract.registry import Target
 from papaia_flow_definition.mcp import effective_type, mcp_refused
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_providers import files
+from papaia_flow_services import capability_approval
 from papaia_flow_services.capability_approval import hashes, unapproved
 
 WRITE_TYPE = "files/write_file@1"
@@ -234,3 +236,178 @@ def test_mcp_target_outside_allow_is_refused_before_any_call() -> None:
     assert mcp_refused("mcp@1", {"server": None, "tool": "search_pages", "allow": allow})
     assert not mcp_refused("mcp@1", {"server": "Wiki", "tool": "delete_page"})
     assert not mcp_refused(WRITE_TYPE, {"allow": []})
+
+
+# -- a new release of Flow (ADR 0066, addendum 1) ------------------------------------
+
+
+UPGRADED = WRITE.replace("name: writer,", "name: upgraded,")
+
+
+def test_a_workflow_released_before_an_upgrade_runs_after_it(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    monkeypatch: Any,
+) -> None:
+    """Issue 206 over the worker protocol: the release pinned the hash the
+    shipped capability had in the release before. With the table of this
+    release the step runs and writes; without it the run halts as before."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            root = tmp_path / "share"
+            root.mkdir()
+            url = await r.provider("files", files.create_app(root))
+            await r.registry.register(files.MANIFEST, endpoint=url, trust="platform")
+            earlier = "sha256:" + "1" * 64
+            pins = hashes(files.MANIFEST) | {WRITE_TYPE: earlier}
+            worker = await r.worker()
+
+            monkeypatch.setattr(capability_approval, "_compatible", dict)
+            halted = await r.start(WRITE, capabilities=pins)
+            assert await r.until(worker, halted, {"paused", "failed", "succeeded"}) == "paused"
+            assert (await r.env.layer.journal(halted))[-1].cause == "unapproved"
+
+            _table(monkeypatch, earlier)
+            kept = await r.start(UPGRADED, capabilities=pins)
+            assert await r.until(worker, kept, {"paused", "failed", "succeeded"}) == "succeeded"
+            assert (root / "out" / "a.txt").read_text() == "hello"
+
+    run(body())
+
+
+def _shipped(trust: str = "platform") -> Target:
+    return Target(
+        "files",
+        "https://files",
+        "direct",
+        trust,
+        "accepted",
+        approved_manifest=files.MANIFEST,
+        manifest=files.MANIFEST,
+    )
+
+
+def _table(monkeypatch: Any, earlier: str, current: str | None = None) -> None:
+    now = current or hashes(files.MANIFEST)[WRITE_TYPE]
+    monkeypatch.setattr(
+        capability_approval, "_compatible", lambda: {WRITE_TYPE: (now, frozenset({earlier}))}
+    )
+
+
+def test_a_release_of_an_earlier_compatible_capability_goes_on(monkeypatch: Any) -> None:
+    """Issue 206: the hash a release pinned is one the shipped capability of
+    this release stands for; the step is not halted."""
+    earlier = "sha256:" + "1" * 64
+    _table(monkeypatch, earlier)
+    assert not unapproved(_shipped(), WRITE_TYPE, earlier)
+    # Any other hash is drift as before.
+    assert unapproved(_shipped(), WRITE_TYPE, "sha256:" + "2" * 64)
+    # Another capability of the provider has no entry.
+    assert unapproved(_shipped(), MOVE_TYPE, earlier)
+
+
+def test_only_a_shipped_provider_stands_for_an_earlier_hash(monkeypatch: Any) -> None:
+    earlier = "sha256:" + "1" * 64
+    _table(monkeypatch, earlier)
+    assert unapproved(_shipped("operator"), WRITE_TYPE, earlier)
+
+
+def test_the_table_counts_for_the_capability_of_this_release_only(monkeypatch: Any) -> None:
+    """The approved capability is not the one the table was written for (an
+    older or changed provider): nothing is waved through."""
+    earlier = "sha256:" + "1" * 64
+    _table(monkeypatch, earlier, current="sha256:" + "3" * 64)
+    assert unapproved(_shipped(), WRITE_TYPE, earlier)
+
+
+def test_a_pending_change_still_halts_a_release_of_an_earlier_hash(monkeypatch: Any) -> None:
+    earlier = "sha256:" + "1" * 64
+    _table(monkeypatch, earlier)
+    changed = _changed(files.MANIFEST, "write_file", "Write file, now also appends")
+    target = Target(
+        "files",
+        "https://files",
+        "direct",
+        "platform",
+        "proposed",
+        approved_manifest=files.MANIFEST,
+        manifest=changed,
+    )
+    assert unapproved(target, WRITE_TYPE, earlier)
+
+
+def test_the_shipped_table_names_the_capabilities_of_this_release() -> None:
+    """Every entry of ``compatible_capabilities.json`` is for the hash a
+    shipped provider has now, and release 0.2.0 keeps its file steps."""
+    capability_approval._compatible.cache_clear()
+    table = capability_approval._compatible()
+    now = hashes(files.MANIFEST)
+    assert table, "compatible_capabilities.json is missing or empty"
+    for name in (WRITE_TYPE, MOVE_TYPE):
+        current, earlier = table[name]
+        assert current == now[name]
+        assert earlier
+        assert not unapproved(_shipped(), name, next(iter(earlier)))
+
+
+# -- the list at the start of flow-control (issue 206) --------------------------------
+
+
+class _Deployments:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+
+    async def fetch(self, _query: str) -> list[dict[str, Any]]:
+        return self.rows
+
+
+class _Registered:
+    def __init__(self, **targets: Target) -> None:
+        self.targets = targets
+
+    async def target(self, provider: str) -> Target:
+        if provider not in self.targets:
+            raise LookupError(provider)
+        return self.targets[provider]
+
+
+def _lock(**pins: str) -> dict[str, Any]:
+    return {"capabilities": {name: {"hash": value} for name, value in pins.items()}}
+
+
+def test_the_start_names_the_live_workflows_that_halt(
+    monkeypatch: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A workflow whose release pinned a hash the shipped building block no
+    longer answers is named with that building block; one with the current
+    hash, one with a compatible earlier hash and one of an unknown provider
+    are not."""
+    now = hashes(files.MANIFEST)
+    earlier = "sha256:" + "1" * 64
+    _table(monkeypatch, earlier)
+    pool = _Deployments(
+        [
+            {"workflow": "current", "lock": _lock(**{WRITE_TYPE: now[WRITE_TYPE]})},
+            {"workflow": "kept", "lock": json.dumps(_lock(**{WRITE_TYPE: earlier}))},
+            {
+                "workflow": "stale",
+                "lock": _lock(**{WRITE_TYPE: "sha256:" + "2" * 64, MOVE_TYPE: now[MOVE_TYPE]}),
+            },
+            {"workflow": "elsewhere", "lock": _lock(**{"other/thing@1": earlier})},
+        ]
+    )
+    with caplog.at_level("WARNING"):
+        found = run(capability_approval.warn_of_halting(pool, _Registered(files=_shipped())))
+    assert found == {"stale": [WRITE_TYPE]}
+    assert "workflow stale halts at files/write_file@1" in caplog.text
+    assert "1 live workflow(s) need a new release" in caplog.text
+
+
+def test_a_failed_check_does_not_stop_the_start() -> None:
+    class Broken:
+        async def fetch(self, _query: str) -> list[dict[str, Any]]:
+            raise RuntimeError("no database")
+
+    assert run(capability_approval.warn_of_halting(Broken(), _Registered())) == {}

@@ -23,8 +23,14 @@ from papaia_flow_definition.validator import validate_text
 from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import approval_rules, workflows
 from papaia_flow_services.api import PREFIX
+from papaia_flow_services.notifications import Notifications
 from papaia_flow_services.problems import ApiError
-from papaia_flow_services.releases import block_overdue, escalation_days, prepare
+from papaia_flow_services.releases import (
+    block_overdue,
+    escalate_and_remind,
+    escalation_days,
+    prepare,
+)
 from papaia_flow_services.responsibility import ceilings_from
 from papaia_flow_services.service_accounts import ServiceAccountRights
 
@@ -639,6 +645,48 @@ def test_a_submission_tells_the_designated_person_and_who_assigns_the_account(ds
                 release["id"],
             )
             assert [t["person_id"] for t in told] == ["P-dob", "P-sao"]
+
+    run(body())
+
+
+def test_an_escalated_decision_reminds_who_can_decide_it(dsn: str) -> None:  # noqa: F811
+    """Issue 189: a version that waited too long is escalated; who can
+    decide it is reminded once per decision, with the way to the release."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            for person in ("P-dob", "P-sao"):
+                await r.env.sql(
+                    "INSERT INTO flow_directory.persons (person_id, external_id, user_name,"
+                    " active, source) VALUES ($1, $1, $1, true, 'idp') ON CONFLICT DO NOTHING",
+                    person,
+                )
+            release = await submit(r)
+            await r.env.pool.execute(
+                "UPDATE flow_api.releases SET created_at = now() - interval '10 days'"
+                " WHERE id = $1",
+                release["id"],
+            )
+            outbox = Notifications(r.env.pool)
+            assert await escalate_and_remind(r.api.releases, outbox) == len(release["slots"])
+            assert await escalate_and_remind(r.api.releases, outbox) == 0
+            told = await r.env.pool.fetch(
+                "SELECT n.dedup_key, d.person_id FROM flow_api.notifications n"
+                " JOIN flow_api.notification_deliveries d ON d.notification_id = n.id"
+                " WHERE n.kind = 'release_waiting' AND n.release_id = $1 ORDER BY 1, 2",
+                release["id"],
+            )
+            assert {t["dedup_key"] for t in told} == {
+                f"release:{release['id']}:waiting:{slot}" for slot in release["slots"]
+            }
+            assert {t["person_id"] for t in told} == {"P-dob", "P-sao"}
+            page = await r.http.get(
+                PREFIX + "/me/notifications", headers=auth("flow-reviewer", sub="dob")
+            )
+            first = page.json()["notifications"][0]
+            assert first["kind"] == "release_waiting"
+            assert first["href"] == f"/tasks/releases/{release['id']}"
+            assert "wartet weiter" in first["title"]
 
     run(body())
 

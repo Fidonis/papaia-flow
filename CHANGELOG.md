@@ -23,7 +23,9 @@ file mirrors the published releases.
   task list, once per release, with the way to the page of the release. Who
   submitted or wrote the version is not told. Who may assign the service
   account of the workflow is told for that decision too. The submission stands when
-  nobody is reached. Not yet: a reminder when the release is escalated.
+  nobody is reached. When a decision is escalated because the version waited
+  too long (ADR 0059), the same persons and the administrators are reminded,
+  once per decision.
 
 - Sharing with a group: when the directory knows no member of the group
   yet, the dialog says so below "Geteilt." (members see the workflow after
@@ -322,6 +324,23 @@ file mirrors the published releases.
   does not fit becomes no event and no run; nothing of it reaches Flow.
 
 ### Changed
+
+- An upgrade of Flow no longer halts the live workflows whose building
+  blocks changed in a compatible way (issue 206, ADR 0066 addendum 1). Until
+  now every run halted before a step whose capability had another hash than
+  the one its version was approved with, also when only a text, a new
+  optional input or a new field of the result had changed; all 26 shipped
+  capabilities differ from release 0.2.0 in this way. Flow now records the
+  capabilities of every release (`deploy/released-capabilities/`) and ships
+  the earlier hashes that stay valid; `make lint` checks the list, and an
+  incompatible change still halts. Three changes were checked by hand and
+  are written down with their reason (`accepted.json`): `files/write_file`,
+  `docs/csv_read` and `docs/xml_read` now refuse a call that names no
+  content instead of writing or reading nothing.
+- After an upgrade flow-control names in its log, at the start, every live
+  workflow that halts because a building block changed in a way its
+  approved version does not cover, with the building block (issue 206).
+  Until now this showed only when a run of the workflow reached the step.
 
 - papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
   console. The release changes no markup and no variable of the shell; it
