@@ -117,6 +117,7 @@ describe("changing the rules", () => {
     fireEvent.change(first.getByLabelText("Rolle"), { target: { value: "dpo" } });
     fireEvent.click(first.getByRole("button", { name: "Hinzufügen" }));
     // The same one twice is not offered.
+    fireEvent.change(first.getByLabelText("Rolle"), { target: { value: "dpo" } });
     expect((first.getByRole("button", { name: "Hinzufügen" }) as HTMLButtonElement).disabled).toBe(true);
     const second = within(high.getByRole("group", { name: "Zweite Freigabe" }));
     fireEvent.change(second.getByLabelText("Art"), { target: { value: "group" } });
