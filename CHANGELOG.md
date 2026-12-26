@@ -12,6 +12,12 @@ file mirrors the published releases.
 
 ### Added
 
+- Library: the owner of a folder opens "Zugriff …" in the folder's menu and
+  reads who has which role in the folder, by name and in words; gives a
+  person or a group chosen by name a role (Ansehen, Starten, Bearbeiten,
+  Prüfen und freigeben, Betreuen, Verwalten) and takes one away after a
+  question. Until now only `POST /access/bindings` did this. The request no
+  longer has to name the environment; it is the installation's own.
 - Approval page: the address of an entry of Studio that a hand-over names
   (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
   Studio öffnen", so the person opens the case itself. Studio's origin comes

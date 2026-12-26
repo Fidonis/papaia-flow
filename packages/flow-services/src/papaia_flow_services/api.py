@@ -1264,7 +1264,7 @@ OPERATIONS += (
         action=Action.MANAGE_BINDINGS,
         writes=True,
         body=_obj(
-            ["kind", "subject", "folder", "role", "environment"],
+            ["kind", "subject", "folder", "role"],
             kind={"enum": [k.value for k in SubjectKind]},
             subject=_TEXT,
             folder=_TEXT,

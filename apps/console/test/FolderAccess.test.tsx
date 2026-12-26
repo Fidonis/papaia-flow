@@ -107,7 +107,7 @@ describe("who has which role in a folder", () => {
 });
 
 describe("the calls for roles in a folder", () => {
-  const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  const answer = (status: number, body: unknown) => vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify(body), { status }));
 
   it("reads the roles of one folder and drops what is no role", async () => {
     const fetcher = answer(200, { bindings: [{ ...ANNA, folder: "/fahrdienst", environment: "prod" }, { id: 9, kind: "person", subject: "x", role: "root" }] });
@@ -119,7 +119,7 @@ describe("the calls for roles in a folder", () => {
   it("gives and takes a role with the CSRF token", async () => {
     const given = answer(201, { id: 3 });
     expect(await addBinding("/fahrdienst", "group", "/dispo", "runner", "c-1", given)).toEqual({ ok: true });
-    const sent = given.mock.calls[0] as unknown as [string, RequestInit];
+    const sent = given.mock.calls[0] as [string, RequestInit];
     expect(sent[0]).toBe("/api/v1/access/bindings");
     expect(JSON.parse(String(sent[1].body))).toEqual({ kind: "group", subject: "/dispo", folder: "/fahrdienst", role: "runner" });
     expect((sent[1].headers as Record<string, string>)["X-Flow-CSRF"]).toBe("c-1");
