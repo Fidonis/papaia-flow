@@ -14,8 +14,8 @@ import logging
 from typing import Any
 
 import asyncpg
-from papaia_flow_release.rules import DEFAULT, ApprovalRules, RulesError, parse
 
+from papaia_flow_release.rules import DEFAULT, ApprovalRules, RulesError, parse
 from papaia_flow_services import governance
 
 log = logging.getLogger(__name__)
