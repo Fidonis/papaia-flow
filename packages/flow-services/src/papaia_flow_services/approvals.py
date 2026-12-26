@@ -172,6 +172,17 @@ def assigned_as(
     return None
 
 
+def named_exactly(named: Mapping[str, Any], *, person: str, groups: Iterable[str]) -> bool:
+    """Whether ``named`` names this person as exactly one entry of the
+    directory: the person by id, or a group of theirs by its full path. A
+    group by its last segment and a role match several entries and are no
+    such naming."""
+    if person and person in (named.get("persons") or ()):
+        return True
+    mine = set(groups)
+    return any(str(g).startswith("/") and g in mine for g in named.get("groups") or ())
+
+
 def excluded(started_by: str, identity: Mapping[str, Any] | None) -> frozenset[str]:
     """Persons who caused a run and therefore never decide its approvals:
     the person who started it, the initiator and, for a person run, the
