@@ -423,6 +423,8 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
                 "level": "T",
                 "choices": ["before_use", "none"],
                 "mode": "before_use",
+                "entries": [],
+                "entries_allowed": True,
                 "two_persons": False,
             }
             assert [rows[level]["choices"] for level in "GHK"] == [
