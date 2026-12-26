@@ -37,6 +37,12 @@ file mirrors the published releases.
 
 ### Added
 
+- The page of an approval says who started the run ("Gestartet von") and
+  since when the approval waits ("Wartet seit"). Until now an approval of a
+  step that names no details showed the workflow and nothing else, so the
+  person did not see who asks (found in the browser).
+  `GET /approvals/{task}` returns `started_by_name` and `since`.
+
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.

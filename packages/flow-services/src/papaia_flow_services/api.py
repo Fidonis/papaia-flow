@@ -4097,10 +4097,16 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 "decided_at": plain(task["decided_at"]),
                 "decided_by": [names.get(p, "") for p in people],
             }
+        starter = str(task["started_by"] or "")
         return 200, {
             **decided,
             "task": task["id"],
             "run_id": task["run_id"],
+            # Who asks and since when: the least a person needs to decide,
+            # also where the step names no details. The name as the
+            # directory shows it; a run nobody started by hand names nobody.
+            "started_by_name": (await self._display_names({starter})).get(starter, ""),
+            "since": plain(task["since"]),
             "workflow": task["workflow"],
             "folder": task["folder"],
             "state": task["state"],
