@@ -4218,6 +4218,17 @@
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
+      }
+     },
      "path": {
       "type": "string",
       "x-description": {
@@ -4349,6 +4360,17 @@
        "en": "Former path"
       }
      },
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
+      }
+     },
      "path": {
       "type": "string",
       "x-description": {
@@ -4466,6 +4488,17 @@
       "x-title": {
        "de": "Datei",
        "en": "File"
+      }
+     },
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
       }
      },
      "media_type": {

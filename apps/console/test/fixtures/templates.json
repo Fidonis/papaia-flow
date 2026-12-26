@@ -4318,7 +4318,7 @@
           },
           "details": {
             "Checksum": "${steps.fill.output.artifact.sha256}",
-            "File": "${steps.draft.output.path}"
+            "File": "${steps.draft.output.link}"
           },
           "id": "release",
           "outcomes": [
@@ -4767,7 +4767,7 @@
               },
               "details": {
                 "Checksum": "${steps.fill.output.artifact.sha256}",
-                "File": "${steps.draft.output.path}",
+                "File": "${steps.draft.output.link}",
                 "Paragraphs with a source": "${string(steps.check.output.supported)} of ${string(steps.check.output.paragraphs)}",
                 "Written by": "a language model, from the passages listed as sources"
               },

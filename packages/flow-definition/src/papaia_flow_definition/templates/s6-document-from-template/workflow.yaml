@@ -68,7 +68,7 @@ spec:
       title: "Release offer ${trigger.data.number} for ${trigger.data.customer}"
       assignees: {groups: [sales-lead]}
       details:
-        File: "${steps.draft.output.path}"
+        File: "${steps.draft.output.link}"
         Checksum: "${steps.fill.output.artifact.sha256}"
       outcomes: [approve, reject]
     - id: route

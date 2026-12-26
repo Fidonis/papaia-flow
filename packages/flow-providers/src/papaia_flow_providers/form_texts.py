@@ -828,6 +828,30 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Pfad der gelesenen Datei.",
             "Path of the file read.",
         ),
+        ("read_file", "link"): (
+            "Link zur Datei",
+            "Link to the file",
+            "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners "
+            "kennt; sonst der Pfad.",
+            "Address of the file in a browser when the connection knows the web address of "
+            "the folder; else the path.",
+        ),
+        ("write_file", "link"): (
+            "Link zur Datei",
+            "Link to the file",
+            "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners "
+            "kennt; sonst der Pfad.",
+            "Address of the file in a browser when the connection knows the web address of "
+            "the folder; else the path.",
+        ),
+        ("move_file", "link"): (
+            "Link zur Datei",
+            "Link to the file",
+            "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners "
+            "kennt; sonst der Pfad.",
+            "Address of the file in a browser when the connection knows the web address of "
+            "the folder; else the path.",
+        ),
         ("read_file", "size"): (
             "Größe in Byte",
             "Size in bytes",
