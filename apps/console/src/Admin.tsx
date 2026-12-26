@@ -3,11 +3,12 @@
 // in force (FLO-58-A2). flow-api lets only flow-admin
 // read them; anyone else gets 403 there and "Kein Zugang" here (FLO-12-A5).
 // The console never decides access from the roles it was told.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
 import { text } from "./i18n";
 import { Alert, ButtonLink, Card, Dl, Empty, Grid, List, ListRow, Loading, Message, Section, StatePage } from "./kit";
+import { AccountUseDialog, accountRightOps, type AccountRightOps } from "./ServiceAccountUse";
 import { serviceAccounts, settings, type Loaded, type ServiceAccount, type Settings } from "./startApi";
 
 function useLoaded<T>(load: () => Promise<Loaded<T>>): Loaded<T> | null {
@@ -45,9 +46,18 @@ export interface AdminProps {
   readonly fetcher?: Fetch;
 }
 
-export function ServiceAccountsPage({ lang, fetcher }: AdminProps) {
+export interface ServiceAccountsProps extends AdminProps {
+  /** The session's CSRF token; without it the page only lists. */
+  readonly csrf?: string | undefined;
+  readonly rightOps?: (csrf: string) => AccountRightOps;
+}
+
+export function ServiceAccountsPage({ lang, fetcher, csrf, rightOps = accountRightOps }: ServiceAccountsProps) {
   const [load] = useState(() => () => serviceAccounts(fetcher));
   const state = useLoaded<ServiceAccount[]>(load);
+  const ops = useMemo(() => (csrf === undefined ? null : rightOps(csrf)), [csrf, rightOps]);
+  // The account whose rights of use are open.
+  const [using, setUsing] = useState<string | null>(null);
   if (state === null || state.kind !== "ok") {
     return <Refused lang={lang} state={state} />;
   }
@@ -65,6 +75,7 @@ export function ServiceAccountsPage({ lang, fetcher }: AdminProps) {
                 <th scope="col">{text(lang, "admin.accounts.responsible")}</th>
                 <th scope="col">{text(lang, "admin.accounts.targets")}</th>
                 <th scope="col">{text(lang, "admin.accounts.workflows")}</th>
+                {ops !== null && <th scope="col">{text(lang, "admin.accounts.use")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -75,12 +86,20 @@ export function ServiceAccountsPage({ lang, fetcher }: AdminProps) {
                   <td>{list(a.responsible)}</td>
                   <td>{list(a.targets)}</td>
                   <td>{list(a.workflows)}</td>
+                  {ops !== null && (
+                    <td>
+                      <button type="button" className={classes.btn} data-pk-variant="secondary" aria-label={text(lang, "admin.accounts.useOf", { account: a.account })} onClick={() => setUsing(a.account)}>
+                        {text(lang, "admin.accounts.useOpen")}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {ops !== null && using !== null && <AccountUseDialog lang={lang} account={using} ops={ops} close={() => setUsing(null)} />}
     </Section>
   );
 }

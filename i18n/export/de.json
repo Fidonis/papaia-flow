@@ -1670,6 +1670,46 @@
     "kind": "text"
   },
   {
+    "key": "console.share.existing",
+    "text": "Geteilt mit",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.row",
+    "text": "{name}: {level}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowUntil",
+    "text": "{name}: {level}, bis {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowEnded",
+    "text": "{name}: {level}, abgelaufen am {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.end",
+    "text": "Beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endOf",
+    "text": "Teilen mit {name} beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endSure",
+    "text": "Wirklich beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.ended",
+    "text": "Mit {name} ist der Ablauf nicht mehr geteilt.",
+    "kind": "text"
+  },
+  {
     "key": "console.level.run",
     "text": "Ausführen",
     "kind": "text"
@@ -1722,6 +1762,21 @@
   {
     "key": "console.editor.hiddenMany",
     "text": "{n} Bausteine sind ausgeblendet: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.title",
+    "text": "Weitere Bausteine ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.file",
+    "text": "Diese Bausteine lesen eine Datei. Bisher bringt kein Auslöser und kein Schritt des Ablaufs eine Datei mit. Fügen Sie zuerst einen Baustein ein, der eine Datei liefert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.data",
+    "text": "Diese Bausteine verarbeiten Daten aus einem früheren Schritt. Bisher liefert der Ablauf keine.",
     "kind": "text"
   },
   {
@@ -3130,6 +3185,101 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.accounts.use",
+    "text": "Nutzung",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOpen",
+    "text": "Nutzung verwalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOf",
+    "text": "Nutzung verwalten: {account}",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.title",
+    "text": "Wer darf {account} verwenden?",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.help",
+    "text": "Wer ein Dienstkonto verwenden darf, kann es im Editor als Konto eines Ablaufs wählen. Ohne dieses Recht bietet der Editor das Konto nicht an. Was das Konto in den Zielsystemen darf, ändert sich dadurch nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.loading",
+    "text": "Die Rechte werden geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.unreachable",
+    "text": "Die Rechte dieses Dienstkontos konnten nicht geladen werden. Bitte später erneut versuchen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.none",
+    "text": "Noch niemand darf dieses Dienstkonto verwenden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.list",
+    "text": "Rechte an diesem Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right",
+    "text": "Recht",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.use",
+    "text": "Verwenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.assign",
+    "text": "Freigaben verantworten",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.use",
+    "text": "Darf das Konto als Konto eines Ablaufs wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.assign",
+    "text": "Entscheidet bei der Freigabe von Versionen mit, die dieses Konto nennen. Das kann nur eine Person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grantTitle",
+    "text": "Recht erteilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grant",
+    "text": "Recht erteilen",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.granted",
+    "text": "Das Recht „{right}“ ist erteilt. Es gilt ab der nächsten Anfrage.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revokeOf",
+    "text": "{name}: Recht „{right}“ entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revoked",
+    "text": "{name} hat das Recht „{right}“ nicht mehr.",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.settings.title",
     "text": "Einstellungen",
     "kind": "text"
@@ -3557,6 +3707,11 @@
   {
     "key": "console.approval.openStudioEntry",
     "text": "Eintrag in Studio öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.openOwnAddress",
+    "text": "In {host} öffnen",
     "kind": "text"
   },
   {
@@ -6672,6 +6827,276 @@
   {
     "key": "console.folder.rename",
     "text": "Umbenennen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.access",
+    "text": "Zugriff …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.title",
+    "text": "Zugriff auf den Ordner „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.help",
+    "text": "Eine Rolle gilt für alle Abläufe in diesem Ordner und in den Ordnern darunter. Rollen aus übergeordneten Ordnern gelten hier ebenfalls; sie stehen dort. Rechte in den Zielsystemen bleiben unverändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.loading",
+    "text": "Die Rollen werden geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.unreachable",
+    "text": "Die Rollen dieses Ordners konnten nicht geladen werden. Bitte später erneut versuchen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.none",
+    "text": "In diesem Ordner hat noch niemand eine eigene Rolle.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.list",
+    "text": "Rollen in diesem Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.who",
+    "text": "Wer",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind",
+    "text": "Art",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.group",
+    "text": "Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.service",
+    "text": "Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role",
+    "text": "Rolle",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.action",
+    "text": "Aktion",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.viewer",
+    "text": "Ansehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.runner",
+    "text": "Starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.editor",
+    "text": "Bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.reviewer",
+    "text": "Prüfen und freigeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.support",
+    "text": "Betreuen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.owner",
+    "text": "Verwalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.viewer",
+    "text": "Sieht die Abläufe des Ordners, ändert und startet nichts.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.runner",
+    "text": "Sieht die Abläufe und startet sie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.editor",
+    "text": "Bearbeitet Abläufe, reicht sie zur Prüfung ein und startet sie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.reviewer",
+    "text": "Prüft eingereichte Versionen und gibt sie frei. Bearbeitet und startet nichts.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.support",
+    "text": "Betreut Läufe, die Hilfe brauchen. Bearbeitet und startet nichts.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.owner",
+    "text": "Verwaltet den Ordner und vergibt Rollen; bearbeitet und startet Abläufe. Prüfen und Betreuen sind eigene Rollen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.addTitle",
+    "text": "Rolle vergeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.add",
+    "text": "Rolle vergeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.added",
+    "text": "Die Rolle „{role}“ ist vergeben. Sie gilt ab der nächsten Anfrage.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.remove",
+    "text": "Entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeOf",
+    "text": "{name}: Rolle „{role}“ entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeSure",
+    "text": "Wirklich entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removed",
+    "text": "{name} hat die Rolle „{role}“ nicht mehr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.problem.who",
+    "text": "Bitte eine Person oder Gruppe wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.folder_without_owner",
+    "text": "Ein Ordner braucht mindestens eine Person mit der Rolle „Verwalten“. Bitte zuerst eine andere Person mit „Verwalten“ eintragen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.shared_folder_needs_two_owners",
+    "text": "Ein Ordner, den mehrere nutzen, braucht zwei Personen mit der Rolle „Verwalten“. Bitte zuerst eine zweite Person mit „Verwalten“ eintragen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_exists",
+    "text": "Diese Rolle ist hier schon vergeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_invalid",
+    "text": "Diese Rolle kann so nicht vergeben werden. Bitte die Person oder Gruppe aus den Vorschlägen wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.title",
+    "text": "Verantwortlich für die Daten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.help",
+    "text": "Bei Abläufen mit persönlichen oder vertraulichen Daten entscheidet diese Person bei der Freigabe einer Version mit. Die Benennung gilt auch für die Ordner darunter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.none",
+    "text": "Für diesen Ordner ist noch niemand benannt. Abläufe mit solchen Daten können erst freigegeben werden, wenn jemand benannt ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.unreachable",
+    "text": "Die benannten Personen konnten nicht geladen werden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.data_owner",
+    "text": "Verantwortlich für die Daten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.dpo",
+    "text": "Datenschutz",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.works_council",
+    "text": "Betriebsrat",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.from",
+    "text": "benannt im Ordner {folder}",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.fromAll",
+    "text": "benannt für alle Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.who",
+    "text": "Person, die für die Daten verantwortlich ist",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.add",
+    "text": "Person benennen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.added",
+    "text": "Die Person ist benannt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removeOf",
+    "text": "{name}: Benennung aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removed",
+    "text": "{name} ist hier nicht mehr benannt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.problem",
+    "text": "Bitte eine Person wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.designation_exists",
+    "text": "Diese Person ist hier schon benannt.",
     "kind": "text"
   },
   {

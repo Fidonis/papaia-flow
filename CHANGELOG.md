@@ -37,6 +37,29 @@ file mirrors the published releases.
 
 ### Added
 
+- Library, "Teilen": the dialog lists who the workflow is shared with, by
+  name, with the level and the end, and ends a share after a question
+  (until now `POST /shares/{id}/revoke` only). The person or group is chosen
+  by name as in the editor instead of typed as an id.
+- Administration, service accounts: "Nutzung verwalten" opens who may use an
+  account and who answers for it in releases, by name; the use is given to a
+  person or a group chosen by name and taken away after a question. Until
+  now only `POST /service-accounts/{account}/rights` did this, and an author
+  without the right found no account to choose in the editor.
+- Library: the owner of a folder opens "Zugriff …" in the folder's menu and
+  reads who has which role in the folder, by name and in words; gives a
+  person or a group chosen by name a role (Ansehen, Starten, Bearbeiten,
+  Prüfen und freigeben, Betreuen, Verwalten) and takes one away after a
+  question. The same dialog names the person who answers for the data of
+  the folder in releases and shows who is named on a folder above. Until now
+  only `POST /access/bindings` and `POST /access/designations` did this. The request no
+  longer has to name the environment; it is the installation's own.
+- Approval page: a detail whose whole value is an https address under one
+  of the installation's own user interfaces (the catalog's `ui[].public_url`,
+  for example the file share) is a link "In <host> öffnen"; the target
+  system checks the person's rights. Every other address stays text (#167,
+  the display rule; a files provider that returns such an address is still
+  to come).
 - Approval page: the address of an entry of Studio that a hand-over names
   (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
   Studio öffnen", so the person opens the case itself. Studio's origin comes
@@ -99,6 +122,13 @@ file mirrors the published releases.
 
 ### Changed
 
+- Editor: the palette and the block choice show first the blocks that fit
+  the workflow as it stands. A block that reads a file (PDF, Excel, a Word
+  template) is listed under "Weitere Bausteine" until a trigger or a step
+  brings a file, a block that works on data of an earlier step (CSV, XML)
+  until the workflow gives data; the list says what is missing, and the
+  block can still be taken. The rule is read from the catalogue (`effect`,
+  the `artifact` field), for add-on blocks too.
 - Template gallery: taking a template asks who decides and who is told, takes
   the place of the tiles, and derives the short name from the title (ADR 0165,
   addendum 2).
@@ -117,6 +147,16 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Releases: while the version that runs still owes the data owner's review
+  (an express release, or a change adopted on top of one), the diff of the
+  next version is taken against the last version that met its requirement,
+  or shows the whole workflow as new when there is none. Before, it was
+  taken against the unreviewed version and left out what nobody had
+  reviewed.
+- Releases: when the data owner refuses the review of an express release,
+  or the review runs out, the earlier versions that owe the same review are
+  blocked with it. Before, a rollback made the refused version run again
+  until its own period ended.
 - Workflows start from a conversation in papaia-work. It asks the surface
   `/mcp/use` for the revision 2025-11-25, was answered with a newer one it
   does not speak, and listed no tool. The catalog role `flow-member` is offered
@@ -137,6 +177,10 @@ file mirrors the published releases.
 - Templates with a language model can be taken in the add-on: its environment
   files set `default_model` to the alias `papaia-structured`. Before, such a
   draft was refused with `FLOW-REL-UNRESOLVED-VARIABLE`.
+- Approvals: a person a step names, or a member of a group it names by its
+  full path, opens and decides the task without a role on the folder. Before,
+  the task was in the list and its page answered 403 until the person was
+  bound to the folder (ADR 0077, addendum of 2026-12-26).
 - A mail address in a definition (a recipient, an address in a text) is no
   longer refused as a host name (`FLOW-DEF-HOST`); a URL, an IP address or a
   host name beside it still is.

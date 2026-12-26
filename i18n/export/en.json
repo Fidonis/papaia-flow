@@ -1670,6 +1670,46 @@
     "kind": "text"
   },
   {
+    "key": "console.share.existing",
+    "text": "Shared with",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.row",
+    "text": "{name}: {level}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowUntil",
+    "text": "{name}: {level}, until {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowEnded",
+    "text": "{name}: {level}, ended on {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.end",
+    "text": "End",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endOf",
+    "text": "End sharing with {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endSure",
+    "text": "Really end",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.ended",
+    "text": "The workflow is no longer shared with {name}.",
+    "kind": "text"
+  },
+  {
     "key": "console.level.run",
     "text": "Run",
     "kind": "text"
@@ -1722,6 +1762,21 @@
   {
     "key": "console.editor.hiddenMany",
     "text": "{n} building blocks are hidden: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.title",
+    "text": "More building blocks ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.file",
+    "text": "These building blocks read a file. So far no trigger and no step of the workflow brings a file. Insert a building block that gives a file first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.data",
+    "text": "These building blocks work on data of an earlier step. So far the workflow gives none.",
     "kind": "text"
   },
   {
@@ -3130,6 +3185,101 @@
     "kind": "text"
   },
   {
+    "key": "console.admin.accounts.use",
+    "text": "Use",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOpen",
+    "text": "Manage use",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOf",
+    "text": "Manage use: {account}",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.title",
+    "text": "Who may use {account}?",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.help",
+    "text": "Whoever may use a service account can choose it in the editor as the account of a workflow. Without this right the editor does not offer the account. What the account may do in the target systems does not change.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.loading",
+    "text": "Loading the rights …",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.unreachable",
+    "text": "The rights of this service account could not be loaded. Please try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.none",
+    "text": "Nobody may use this service account yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.list",
+    "text": "Rights on this service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right",
+    "text": "Right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.use",
+    "text": "Use",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.assign",
+    "text": "Answer for releases",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.use",
+    "text": "May choose the account as the account of a workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.assign",
+    "text": "Decides with others on the release of versions that name this account. Only a person can.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grantTitle",
+    "text": "Give a right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grant",
+    "text": "Give the right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.granted",
+    "text": "The right “{right}” has been given. It applies from the next request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revokeOf",
+    "text": "{name}: take away the right “{right}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revoked",
+    "text": "{name} no longer has the right “{right}”.",
+    "kind": "text"
+  },
+  {
     "key": "console.admin.settings.title",
     "text": "Settings",
     "kind": "text"
@@ -3557,6 +3707,11 @@
   {
     "key": "console.approval.openStudioEntry",
     "text": "Open the entry in Studio",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.openOwnAddress",
+    "text": "Open in {host}",
     "kind": "text"
   },
   {
@@ -6672,6 +6827,276 @@
   {
     "key": "console.folder.rename",
     "text": "Rename …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.access",
+    "text": "Access …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.title",
+    "text": "Access to the folder “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.help",
+    "text": "A role applies to all workflows in this folder and in the folders below it. Roles from the folders above apply here as well; they are listed there. Rights in the target systems stay as they are.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.loading",
+    "text": "Loading the roles …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.unreachable",
+    "text": "The roles of this folder could not be loaded. Please try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.none",
+    "text": "Nobody has a role of their own in this folder yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.list",
+    "text": "Roles in this folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.who",
+    "text": "Who",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind",
+    "text": "Kind",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.group",
+    "text": "Group",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.service",
+    "text": "Service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role",
+    "text": "Role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.action",
+    "text": "Action",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.viewer",
+    "text": "View",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.runner",
+    "text": "Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.editor",
+    "text": "Edit",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.reviewer",
+    "text": "Review and release",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.support",
+    "text": "Support",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.owner",
+    "text": "Manage",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.viewer",
+    "text": "Sees the workflows of the folder, changes and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.runner",
+    "text": "Sees the workflows and starts them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.editor",
+    "text": "Edits workflows, submits them for review and starts them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.reviewer",
+    "text": "Reviews submitted versions and releases them. Edits and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.support",
+    "text": "Looks after runs that need help. Edits and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.owner",
+    "text": "Manages the folder and gives roles; edits and starts workflows. Reviewing and support are roles of their own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.addTitle",
+    "text": "Give a role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.add",
+    "text": "Give the role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.added",
+    "text": "The role “{role}” has been given. It applies from the next request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.remove",
+    "text": "Take away",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeOf",
+    "text": "{name}: take away the role “{role}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeSure",
+    "text": "Really take away",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removed",
+    "text": "{name} no longer has the role “{role}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.problem.who",
+    "text": "Please choose a person or a group.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.folder_without_owner",
+    "text": "A folder needs at least one person with the role “Manage”. Please add another person with “Manage” first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.shared_folder_needs_two_owners",
+    "text": "A folder several people use needs two persons with the role “Manage”. Please add a second person with “Manage” first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_exists",
+    "text": "This role has already been given here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_invalid",
+    "text": "This role cannot be given like this. Please choose the person or group from the suggestions.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.title",
+    "text": "Answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.help",
+    "text": "For workflows with personal or confidential data this person decides with others on the release of a version. The naming also holds for the folders below.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.none",
+    "text": "Nobody has been named for this folder yet. Workflows with such data can only be released once somebody is named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.unreachable",
+    "text": "The persons named could not be loaded.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.data_owner",
+    "text": "Answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.dpo",
+    "text": "Data protection",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.works_council",
+    "text": "Works council",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.from",
+    "text": "named in the folder {folder}",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.fromAll",
+    "text": "named for all folders",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.who",
+    "text": "Person who answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.add",
+    "text": "Name the person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.added",
+    "text": "The person has been named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removeOf",
+    "text": "{name}: end the naming",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removed",
+    "text": "{name} is no longer named here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.problem",
+    "text": "Please choose a person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.designation_exists",
+    "text": "This person has already been named here.",
     "kind": "text"
   },
   {

@@ -277,6 +277,70 @@ async def _waiting_for_ben(r: ApiRig, form: str = "") -> dict[str, Any]:
     return {"run_id": run_id, "id": task["id"], "hash": task["parameter_hash"]}
 
 
+def test_a_named_person_opens_and_decides_without_a_role_on_the_folder(dsn: str) -> None:  # noqa: F811
+    """ADR 0077, addendum of 2026-12-26: the task that names Ben is his,
+    also when no binding reaches the folder for him."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            task = await _waiting_for_ben(r)
+            path = f"/approvals/{task['id']}"
+            alone = auth("flow-user", sub="ben", groups=())
+            listed = await r.http.get(PREFIX + "/me/tasks", headers=alone)
+            assert [t["id"] for t in listed.json()["tasks"]] == [f"flow:approval:{task['id']}"]
+            shown = await r.http.get(PREFIX + path, headers=alone)
+            assert shown.status_code == 200, shown.text  # noqa: PLR2004
+            # The folder itself stays closed to him.
+            library = await r.http.get(PREFIX + "/workflows", headers=alone)
+            assert "purchase" not in library.text
+            # Carla, not named and without a binding, learns nothing.
+            other = await r.http.get(
+                PREFIX + path, headers=auth("flow-user", sub="carla", groups=())
+            )
+            assert (other.status_code, other.json()["code"]) == (403, "FLOW-APPROVAL-NOT-ASSIGNED")
+            vote = {"outcome": "approved", "parameter_hash": task["hash"]}
+            done = await _post(
+                r, path + "/decision", vote, "flow-user",
+                sub="ben", groups=(), scope=DECIDE, azp=CONSOLE,
+            )  # fmt: skip
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+
+    run(body())
+
+
+@pytest.mark.parametrize(
+    ("named", "mine", "status"),
+    [
+        ("/dispo/clerk", ("/dispo/clerk",), 200),
+        # The last segment matches several groups: the folder decides.
+        ("clerk", ("/dispo/clerk",), 403),
+    ],
+)
+def test_a_group_by_its_full_path_opens_the_task_a_short_name_needs_the_folder(
+    dsn: str,  # noqa: F811
+    named: str,
+    mine: tuple[str, ...],
+    status: int,
+) -> None:
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.apply(
+                APPROVE_FOR_BEN.replace("FORM", "").replace(
+                    "{persons: [P-ben]}", f"{{groups: [{named}]}}"
+                )
+            )
+            await r.start("purchase")
+            assert await r.env.layer.claim("w1", 5) == []
+            await approvals_of(r).sync(now=dt.datetime.now(dt.UTC))
+            task = await r.env.pool.fetchval("SELECT id FROM flow_api.approval_tasks")
+            shown = await r.http.get(
+                PREFIX + f"/approvals/{task}", headers=auth("flow-user", sub="dora", groups=mine)
+            )
+            assert shown.status_code == status, shown.text
+
+    run(body())
+
+
 def test_bens_task_appears_and_carla_sees_none(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:

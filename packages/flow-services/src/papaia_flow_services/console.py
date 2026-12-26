@@ -1489,7 +1489,9 @@ class Console:
 
     async def studio_origin(self, request: Request) -> Response:
         """Studio's public origin from the catalog (``{"origin": null}`` without
-        Studio): the approval page links an entry of Studio only under it."""
+        Studio) and the origins of all user interfaces of the installation
+        (``own``): the approval page links an entry of Studio only under the
+        first and any other address only under one of the second."""
         found = await self._session(request)
         session = found[1] if found is not None else None
         lang = console_shell.language(
@@ -1499,8 +1501,11 @@ class Console:
             return _problem(ApiError("FLOW-API-UNAUTHENTICATED", "no session"), lang)
         if request.url.query:
             return _problem(ApiError("FLOW-API-INVALID-REQUEST", "no parameters"), lang)
-        origin = self._studio_app_reader().origin()
-        return JSONResponse({"origin": origin}, headers={"cache-control": "no-store"})
+        reader = self._studio_app_reader()
+        return JSONResponse(
+            {"origin": reader.origin(), "own": reader.own_origins()},
+            headers={"cache-control": "no-store"},
+        )
 
     # -- decisions with the decision scope (FLO-09, FLO-10-A4; SE-48 b) -----------------
 

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { AccessDialog, type AccessOps } from "./FolderAccess";
+import { PrincipalInput } from "./PrincipalInput";
+import { directoryWith, type Directory } from "./directoryApi";
 import { CopyDialog, FolderTree, MoveDialog, NewFolderDialog, RenameFolderDialog, treeNodes } from "./FolderManagement";
-import { copyWorkflow, createFolder, moveWorkflow, readFolders, renameFolder, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
+import { addBinding, addDataOwner, copyWorkflow, createFolder, moveWorkflow, readBindings, readDesignations, readFolders, renameFolder, revokeBinding, revokeDesignation, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
 import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
@@ -18,6 +21,8 @@ import {
   LEVELS,
   readLibrary,
   readLibraryFigures,
+  readShares,
+  revokeShare,
   share,
   STATUSES,
   withoutCheckFolder,
@@ -27,6 +32,7 @@ import {
   type Listing,
   type Outcome,
   type RunFigures,
+  type Share,
   type ShareRequest,
   type Status,
 } from "./libraryApi";
@@ -50,6 +56,10 @@ export interface LibraryProps {
   readonly csrf: string;
   readonly read?: (filter: Filter) => Promise<Listing | null>;
   readonly send?: (request: ShareRequest, csrf: string) => Promise<Outcome>;
+  /** The shares of a workflow and the way to end one. */
+  readonly shares?: ShareOps;
+  /** Names persons and groups in the dialogs; the default asks flow-api. */
+  readonly directory?: Directory | undefined;
   /** Submission for review (FL-06); flow-api decides. */
   readonly review?: SubmitApi;
   readonly bundles?: { readonly take: typeof exportBundle; readonly bring: typeof importBundle; readonly keep: typeof save };
@@ -62,6 +72,8 @@ export interface LibraryProps {
   /** The folders to move or copy a workflow into. */
   readonly targets?: () => Promise<FolderList | null>;
   readonly folderOps?: FolderOps;
+  /** Reads and changes who has which role in a folder, with the session's CSRF token. */
+  readonly accessOps?: (csrf: string) => AccessOps;
   /** Opens an address, e.g. the editor of a copy. */
   readonly go?: (href: string) => void;
 }
@@ -75,6 +87,25 @@ export interface FolderOps {
 }
 
 const FOLDER_OPS: FolderOps = { create: createFolder, rename: renameFolder, move: moveWorkflow, copy: copyWorkflow };
+
+const ACCESS_OPS = (csrf: string): AccessOps => ({
+  list: (folder) => readBindings(folder),
+  add: (folder, kind, subject, role) => addBinding(folder, kind, subject, role, csrf),
+  revoke: (id) => revokeBinding(id, csrf),
+  named: {
+    list: (folder) => readDesignations(folder),
+    add: (folder, person) => addDataOwner(folder, person, csrf),
+    revoke: (id) => revokeDesignation(id, csrf),
+  },
+});
+
+/** What the share dialog reads and ends over flow-api (libraryApi). */
+export interface ShareOps {
+  readonly list: (workflow: string) => Promise<readonly Share[] | null>;
+  readonly revoke: (id: number, csrf: string) => Promise<Outcome>;
+}
+
+const SHARE_OPS: ShareOps = { list: (workflow) => readShares(workflow), revoke: (id, csrf) => revokeShare(id, csrf) };
 
 const VIEWED = () => readFolders("view");
 const TARGETS = () => readFolders("create");
@@ -104,6 +135,8 @@ export function Library({
   csrf,
   read = readLibrary,
   send = share,
+  shares = SHARE_OPS,
+  directory,
   review = REVIEW,
   bundles = BUNDLES,
   keepTemplate = saveTemplate,
@@ -111,8 +144,11 @@ export function Library({
   folders = VIEWED,
   targets = TARGETS,
   folderOps = FOLDER_OPS,
+  accessOps = ACCESS_OPS,
   go = goTo,
 }: LibraryProps) {
+  const access = useMemo(() => accessOps(csrf), [accessOps, csrf]);
+  const [accessing, setAccessing] = useState<Folder | null>(null);
   const [folderList, setFolderList] = useState<FolderList | null>(null);
   const loadFolders = useCallback(() => {
     void folders().then(setFolderList);
@@ -280,6 +316,7 @@ export function Library({
           tree={folderList}
           createBelow={setCreatingBelow}
           rename={setRenaming}
+          access={setAccessing}
           move={setMoving}
           copy={setCopying}
           share={setSharing}
@@ -322,7 +359,15 @@ export function Library({
         />
       )}
       {sharing !== null && (
-        <ShareDialog lang={lang} item={sharing} close={() => setSharing(null)} send={(request) => send(request, csrf)} />
+        <ShareDialog
+          lang={lang}
+          item={sharing}
+          close={() => setSharing(null)}
+          send={(request) => send(request, csrf)}
+          list={shares.list}
+          revoke={(id) => shares.revoke(id, csrf)}
+          directory={directory}
+        />
       )}
       {creatingBelow !== null && (
         <NewFolderDialog
@@ -352,6 +397,7 @@ export function Library({
           }}
         />
       )}
+      {accessing !== null && <AccessDialog lang={lang} folder={accessing} ops={access} close={() => setAccessing(null)} />}
       {renaming !== null && (
         <RenameFolderDialog
           lang={lang}
@@ -428,6 +474,7 @@ interface ResultsProps {
   readonly tree?: FolderList | null;
   readonly createBelow?: (parent: string) => void;
   readonly rename?: (folder: Folder) => void;
+  readonly access?: ((folder: Folder) => void) | undefined;
   readonly move?: (item: Item) => void;
   readonly copy?: (item: Item) => void;
   readonly share: (item: Item) => void;
@@ -509,6 +556,7 @@ function Results({
   tree = null,
   createBelow = () => undefined,
   rename = () => undefined,
+  access,
   move,
   copy,
   share: open,
@@ -591,6 +639,7 @@ function Results({
         pick={pick}
         createBelow={createBelow}
         rename={rename}
+        access={access}
         mayCreateTop={tree?.may_create_top === true}
       />
       {listing.workflows.length === 0 ? (
@@ -841,30 +890,133 @@ interface ShareDialogProps {
   readonly item: Item;
   readonly close: () => void;
   readonly send: (request: ShareRequest) => Promise<Outcome>;
+  readonly list: (workflow: string) => Promise<readonly Share[] | null>;
+  readonly revoke: (id: number) => Promise<Outcome>;
+  readonly directory?: Directory | undefined;
 }
 
-function ShareDialog({ lang, item, close, send }: ShareDialogProps) {
+function ShareDialog({ lang, item, close, send, list, revoke, directory: given }: ShareDialogProps) {
+  const directory = useRef(given ?? directoryWith()).current;
   const [kind, setKind] = useState<"person" | "group">("person");
   const [subject, setSubject] = useState("");
   const [level, setLevel] = useState<Level>("run");
   const [until, setUntil] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // null: still reading or not readable; the dialog then shows no list.
+  const [existing, setExisting] = useState<readonly Share[] | null>(null);
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [asking, setAsking] = useState<number | null>(null);
+  const [ended, setEnded] = useState<{ readonly tone: "success" | "error"; readonly text: string } | null>(null);
+  // A new field after each share: the name shown starts empty again.
+  const [round, setRound] = useState(0);
+
+  const load = useCallback(async () => {
+    const rows = await list(item.workflow);
+    setExisting(rows);
+    const persons = (rows ?? []).filter((r) => r.kind === "person").map((r) => r.subject);
+    if (persons.length > 0) {
+      const found = await directory.names(persons);
+      setNames((known) => new Map([...known, ...found.map((f) => [f.id, f.display] as const)]));
+    }
+  }, [list, item.workflow, directory]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The sentence names the person chosen, not their id.
+  useEffect(() => {
+    let live = true;
+    const who = subject.trim();
+    if (kind === "person" && who !== "") {
+      void directory.names([who]).then((found) => {
+        if (live && found.length > 0) {
+          setNames((known) => new Map([...known, ...found.map((f) => [f.id, f.display] as const)]));
+        }
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [subject, kind, directory]);
+
+  const shown = (who: string, as: "person" | "group"): string => (as === "person" ? (names.get(who) ?? who) : who);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const result = await send({ workflow: item.workflow, kind, subject, level, until: until === "" ? null : endOfDay(until) });
     setOutcome(result);
+    if (result.ok) {
+      setSubject("");
+      setRound((n) => n + 1);
+      await load();
+    }
   };
-  const name = subject.trim() === "" ? "…" : subject.trim();
+  const end = async (row: Share) => {
+    const done = await revoke(row.id);
+    setAsking(null);
+    setEnded(
+      done.ok
+        ? { tone: "success", text: text(lang, "share.ended", { name: shown(row.subject, row.kind) }) }
+        : { tone: "error", text: done.text === "" ? text(lang, "unreachable.text") : done.text },
+    );
+    if (done.ok) {
+      await load();
+    }
+  };
+  const name = subject.trim() === "" ? "…" : shown(subject.trim(), kind);
   return (
     <Dialog labelledBy="share-title" onCancel={close}>
       <h2 id="share-title">{text(lang, "share.title", { title: item.title })}</h2>
+      {existing !== null && existing.length > 0 && (
+        <section aria-labelledby="share-existing-title">
+          <h3 id="share-existing-title">{text(lang, "share.existing")}</h3>
+          <ul>
+            {existing.map((row) => (
+              <li key={row.id}>
+                {text(lang, row.until === null ? "share.row" : Date.parse(row.until) < Date.now() ? "share.rowEnded" : "share.rowUntil", {
+                  name: shown(row.subject, row.kind),
+                  level: text(lang, `level.${row.level}` as TextKey),
+                  until: row.until === null ? "" : new Date(row.until).toLocaleDateString(lang),
+                })}{" "}
+                {asking === row.id ? (
+                  <>
+                    <button type="button" className={classes.btn} data-pk-variant="danger" onClick={() => void end(row)}>
+                      {text(lang, "share.endSure")}
+                    </button>{" "}
+                    <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => setAsking(null)}>
+                      {text(lang, "editor.cancel")}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className={classes.btn} data-pk-variant="ghost" aria-label={text(lang, "share.endOf", { name: shown(row.subject, row.kind) })} onClick={() => setAsking(row.id)}>
+                    {text(lang, "share.end")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ended !== null && (
+        <Alert tone={ended.tone}>
+          <Message>{ended.text}</Message>
+        </Alert>
+      )}
       <form onSubmit={(e) => void submit(e)}>
         <div className={classes.field}>
           <label htmlFor="share-kind">
             {text(lang, "share.kind")}
           </label>
-          <select id="share-kind" value={kind} onChange={(e) => setKind(e.target.value as "person" | "group")}>
+          <select
+            id="share-kind"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as "person" | "group");
+              setSubject("");
+              setRound((n) => n + 1);
+            }}
+          >
             <option value="person">{text(lang, "share.person")}</option>
             <option value="group">{text(lang, "share.group")}</option>
           </select>
@@ -873,7 +1025,16 @@ function ShareDialog({ lang, item, close, send }: ShareDialogProps) {
           <label htmlFor="share-subject">
             {text(lang, "share.subject")}
           </label>
-          <input id="share-subject" required maxLength={255} value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <PrincipalInput
+            key={round}
+            id="share-subject"
+            lang={lang}
+            kind={kind === "person" ? "persons" : "groups"}
+            value={subject}
+            onChange={setSubject}
+            inputProps={{ required: true }}
+            directory={directory}
+          />
         </div>
         <div className={classes.field}>
           <label htmlFor="share-level">
