@@ -1670,6 +1670,46 @@
     "kind": "text"
   },
   {
+    "key": "console.share.existing",
+    "text": "Geteilt mit",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.row",
+    "text": "{name}: {level}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowUntil",
+    "text": "{name}: {level}, bis {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowEnded",
+    "text": "{name}: {level}, abgelaufen am {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.end",
+    "text": "Beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endOf",
+    "text": "Teilen mit {name} beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endSure",
+    "text": "Wirklich beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.ended",
+    "text": "Mit {name} ist der Ablauf nicht mehr geteilt.",
+    "kind": "text"
+  },
+  {
     "key": "console.level.run",
     "text": "Ausführen",
     "kind": "text"

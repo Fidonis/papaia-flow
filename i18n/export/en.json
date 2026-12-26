@@ -1670,6 +1670,46 @@
     "kind": "text"
   },
   {
+    "key": "console.share.existing",
+    "text": "Shared with",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.row",
+    "text": "{name}: {level}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowUntil",
+    "text": "{name}: {level}, until {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowEnded",
+    "text": "{name}: {level}, ended on {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.end",
+    "text": "End",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endOf",
+    "text": "End sharing with {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endSure",
+    "text": "Really end",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.ended",
+    "text": "The workflow is no longer shared with {name}.",
+    "kind": "text"
+  },
+  {
     "key": "console.level.run",
     "text": "Run",
     "kind": "text"
