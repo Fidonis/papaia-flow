@@ -148,6 +148,24 @@ describe("changing the rules", () => {
     });
   });
 
+  it("saves a name that was typed but not added", async () => {
+    const save = vi.fn(async (rows: readonly RuleRow[]): Promise<Saved> => ({ ok: true, value: { version: 3, rows } }));
+    render(<ApprovalRulesCard lang="de" csrf="t" read={reading(rules())} save={save} directory={DIRECTORY} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ändern" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const team = within(dialog.getByRole("group", { name: "Für ein Team" }));
+    fireEvent.change(team.getByLabelText("Wer gibt frei?"), { target: { value: "one" } });
+    fireEvent.change(team.getByLabelText("Art"), { target: { value: "group" } });
+    fireEvent.change(team.getByLabelText("Gruppe"), { target: { value: " /leads " } });
+    // Straight to "Speichern", without "Hinzufügen".
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Speichern" }));
+    });
+    expect(documentOf(save.mock.calls[0]?.[0] ?? [])).toEqual({
+      tiers: { T: { mode: "before_use", entries: [{ alternatives: [{ kind: "group", id: "/leads" }] }] } },
+    });
+  });
+
   it("keeps the dialog and says why when flow-api refuses", async () => {
     const save = vi.fn(async (): Promise<Saved> => ({ ok: false, text: "Die Angabe ist ungültig." }));
     render(<ApprovalRulesCard lang="de" csrf="t" read={reading(rules())} save={save} directory={DIRECTORY} />);
