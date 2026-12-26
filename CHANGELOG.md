@@ -23,7 +23,9 @@ file mirrors the published releases.
   task list, once per release, with the way to the page of the release. Who
   submitted or wrote the version is not told. Who may assign the service
   account of the workflow is told for that decision too. The submission stands when
-  nobody is reached. Not yet: a reminder when the release is escalated.
+  nobody is reached. When a decision is escalated because the version waited
+  too long (ADR 0059), the same persons and the administrators are reminded,
+  once per decision.
 
 - Sharing with a group: when the directory knows no member of the group
   yet, the dialog says so below "Geteilt." (members see the workflow after
