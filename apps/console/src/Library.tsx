@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { AccessDialog, type AccessOps } from "./FolderAccess";
 import { CopyDialog, FolderTree, MoveDialog, NewFolderDialog, RenameFolderDialog, treeNodes } from "./FolderManagement";
-import { copyWorkflow, createFolder, moveWorkflow, readFolders, renameFolder, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
+import { addBinding, copyWorkflow, createFolder, moveWorkflow, readBindings, readFolders, renameFolder, revokeBinding, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
 import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
@@ -62,6 +63,8 @@ export interface LibraryProps {
   /** The folders to move or copy a workflow into. */
   readonly targets?: () => Promise<FolderList | null>;
   readonly folderOps?: FolderOps;
+  /** Reads and changes who has which role in a folder, with the session's CSRF token. */
+  readonly accessOps?: (csrf: string) => AccessOps;
   /** Opens an address, e.g. the editor of a copy. */
   readonly go?: (href: string) => void;
 }
@@ -75,6 +78,12 @@ export interface FolderOps {
 }
 
 const FOLDER_OPS: FolderOps = { create: createFolder, rename: renameFolder, move: moveWorkflow, copy: copyWorkflow };
+
+const ACCESS_OPS = (csrf: string): AccessOps => ({
+  list: (folder) => readBindings(folder),
+  add: (folder, kind, subject, role) => addBinding(folder, kind, subject, role, csrf),
+  revoke: (id) => revokeBinding(id, csrf),
+});
 
 const VIEWED = () => readFolders("view");
 const TARGETS = () => readFolders("create");
@@ -111,8 +120,11 @@ export function Library({
   folders = VIEWED,
   targets = TARGETS,
   folderOps = FOLDER_OPS,
+  accessOps = ACCESS_OPS,
   go = goTo,
 }: LibraryProps) {
+  const access = useMemo(() => accessOps(csrf), [accessOps, csrf]);
+  const [accessing, setAccessing] = useState<Folder | null>(null);
   const [folderList, setFolderList] = useState<FolderList | null>(null);
   const loadFolders = useCallback(() => {
     void folders().then(setFolderList);
@@ -280,6 +292,7 @@ export function Library({
           tree={folderList}
           createBelow={setCreatingBelow}
           rename={setRenaming}
+          access={setAccessing}
           move={setMoving}
           copy={setCopying}
           share={setSharing}
@@ -352,6 +365,7 @@ export function Library({
           }}
         />
       )}
+      {accessing !== null && <AccessDialog lang={lang} folder={accessing} ops={access} close={() => setAccessing(null)} />}
       {renaming !== null && (
         <RenameFolderDialog
           lang={lang}
@@ -428,6 +442,7 @@ interface ResultsProps {
   readonly tree?: FolderList | null;
   readonly createBelow?: (parent: string) => void;
   readonly rename?: (folder: Folder) => void;
+  readonly access?: ((folder: Folder) => void) | undefined;
   readonly move?: (item: Item) => void;
   readonly copy?: (item: Item) => void;
   readonly share: (item: Item) => void;
@@ -509,6 +524,7 @@ function Results({
   tree = null,
   createBelow = () => undefined,
   rename = () => undefined,
+  access,
   move,
   copy,
   share: open,
@@ -591,6 +607,7 @@ function Results({
         pick={pick}
         createBelow={createBelow}
         rename={rename}
+        access={access}
         mayCreateTop={tree?.may_create_top === true}
       />
       {listing.workflows.length === 0 ? (

@@ -385,6 +385,17 @@ describe("folders in the library", () => {
     expect(nav.queryByLabelText("Ordner „B“: weitere Aktionen")).toBeNull();
   });
 
+  it("opens who has which role from the menu of a folder the person owns", async () => {
+    const list = vi.fn(async () => [{ id: 1, kind: "group" as const, subject: "/dispo", role: "runner" as const }]);
+    const accessOps = vi.fn(() => ({ list, add: vi.fn(), revoke: vi.fn() }));
+    render(<Library lang="de" csrf="c-9" read={async () => LISTING} folders={tree} accessOps={accessOps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Zugriff …" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Zugriff auf den Ordner „Abteilung A“" }));
+    expect(await dialog.findByRole("row", { name: /\/dispo/ })).toBeTruthy();
+    expect(accessOps).toHaveBeenCalledWith("c-9");
+    expect(list).toHaveBeenCalledWith("/a");
+  });
+
   it("renames the display name only and creates a subfolder with a name", async () => {
     const folderOps = ops();
     const folders = vi.fn(tree);

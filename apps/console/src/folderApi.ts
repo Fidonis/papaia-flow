@@ -221,3 +221,56 @@ export function moveWorkflow(workflow: string, folder: string, csrf: string, fet
 export function copyWorkflow(workflow: string, newName: string, folder: string, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
   return outcome(send("POST", `/workflows/${encodeURIComponent(workflow)}/clone`, { new_name: newName, folder: toPath(folder) }, csrf, fetcher), 201);
 }
+
+/** The roles of a folder, from the least to the most (flow-access, FolderRole). */
+export const FOLDER_ROLES = ["viewer", "runner", "editor", "reviewer", "support", "owner"] as const;
+export type FolderRole = (typeof FOLDER_ROLES)[number];
+export type SubjectKind = "person" | "group" | "service";
+
+/** One role one person, group or service account has in a folder. */
+export interface Binding {
+  readonly id: number;
+  readonly kind: SubjectKind;
+  /** The person's id, the group's path or the service account's name. */
+  readonly subject: string;
+  readonly role: FolderRole;
+}
+
+function isBinding(raw: unknown): raw is Binding {
+  const b = raw as Partial<Binding> | null;
+  return (
+    typeof b === "object" &&
+    b !== null &&
+    typeof b.id === "number" &&
+    (b.kind === "person" || b.kind === "group" || b.kind === "service") &&
+    typeof b.subject === "string" &&
+    (FOLDER_ROLES as readonly string[]).includes(String(b.role))
+  );
+}
+
+/** The roles given in this folder itself; null when flow-api does not answer or refuses. */
+export async function readBindings(folder: string, fetcher: Fetch = fetch): Promise<readonly Binding[] | null> {
+  try {
+    const answer = await fetcher(`${API}/access/bindings?folder=${encodeURIComponent(folder)}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (answer.status !== 200) {
+      return null;
+    }
+    const body = (await answer.json()) as { readonly bindings?: unknown };
+    return Array.isArray(body.bindings) ? body.bindings.filter(isBinding) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Give a person or a group a role in a folder; the owner of the folder only. */
+export function addBinding(folder: string, kind: "person" | "group", subject: string, role: FolderRole, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", "/access/bindings", { kind, subject, folder, role }, csrf, fetcher), 201);
+}
+
+/** Take a role away again; it ends with the person's next request. */
+export function revokeBinding(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", `/access/bindings/${id}/revoke`, {}, csrf, fetcher), 200);
+}
