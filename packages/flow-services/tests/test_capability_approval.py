@@ -441,4 +441,3 @@ def test_every_shipped_provider_is_known_to_the_check() -> None:
     shipped = upgrade_check.shipped_hashes()
     assert shipped["files"] == hashes(files.MANIFEST)
     assert upgrade_check.halting([{"workflow": "w", "lock": _lock(**shipped["files"])}]) == {}
-

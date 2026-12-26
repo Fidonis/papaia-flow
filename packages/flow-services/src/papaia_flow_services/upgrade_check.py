@@ -24,9 +24,8 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from papaia_flow_release.lock import pinned_capabilities
-
-from papaia_flow_services import secret_files
-from papaia_flow_services.capability_approval import _compatible, hashes
+from papaia_flow_services import capability_approval, secret_files
+from papaia_flow_services.capability_approval import hashes
 
 PROGRAM = "flow-upgrade-check"
 QUERY = (
@@ -49,7 +48,7 @@ def halting(
     """Per workflow the building blocks of shipped providers whose pinned
     hash this release neither has nor stands for."""
     now = shipped_hashes() if shipped is None else shipped
-    table = _compatible()
+    table = capability_approval._compatible()
     out: dict[str, list[str]] = {}
     for row in deployments:
         lock = row["lock"]

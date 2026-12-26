@@ -691,4 +691,3 @@ def test_a_list_that_cannot_be_drawn_does_not_stop_the_upgrade(delivery: Deliver
     assert done.code == OK, done.out + done.err
     assert "ließ sich vorab nicht prüfen" in done.out
     assert "version=0.2.0" in _marker(delivery)
-
