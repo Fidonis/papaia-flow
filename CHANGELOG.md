@@ -37,6 +37,12 @@ file mirrors the published releases.
 
 ### Added
 
+- Administration, "Angebundene Dienste": the line "Personenverzeichnis" says
+  when no person was ever recorded: notifications reach nobody then, and ids
+  stand in place of names. Until now only the log of flow-control said so
+  (ADR 0061). `GET /admin/settings` carries the line; `GET /services` and
+  `flow-doctor --services` are unchanged.
+
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.
