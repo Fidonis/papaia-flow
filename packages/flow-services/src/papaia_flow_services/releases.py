@@ -880,6 +880,32 @@ class Releases:
         return release_id
 
 
+async def _reviewed_base(
+    pool: asyncpg.Pool, workflow: str, environment: str
+) -> tuple[bool, str | None]:
+    """Whether the active release of ``workflow`` still owes a review, and
+    then the definition of the last release that went live and owes none
+    (None when every version so far owes one)."""
+    owed = await pool.fetchval(
+        "SELECT review_due IS NOT NULL FROM flow_api.releases"
+        " WHERE workflow = $1 AND environment = $2 AND state = 'active'"
+        " ORDER BY id DESC LIMIT 1",
+        workflow,
+        environment,
+    )
+    if not owed:
+        return False, None
+    base: str | None = await pool.fetchval(
+        "SELECT definition FROM flow_api.releases"
+        " WHERE workflow = $1 AND environment = $2 AND state = 'superseded'"
+        " AND activated_at IS NOT NULL AND review_due IS NULL AND blocked_at IS NULL"
+        " ORDER BY id DESC LIMIT 1",
+        workflow,
+        environment,
+    )
+    return True, base
+
+
 async def blocked_capabilities(
     pool: asyncpg.Pool, capabilities: list[str], switches: list[str]
 ) -> list[str]:
@@ -986,7 +1012,16 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         old = Version(
             report.behaviour_digest, active.get("lock") or {}, tuple(active["capabilities"])
         )
-        diff = workflows.diff(active["definition"], text, registry, environment)
+        # The diff is what a reviewer reads. While the version that runs
+        # still owes a review (an express release, or a change adopted on top
+        # of one), a diff against it would leave out what nobody reviewed:
+        # compare with the last version that met its requirement instead, or
+        # show the whole workflow as new when there is none (SE-56 d).
+        owed, base = await _reviewed_base(deployments.pool, meta["name"], environment.name)
+        if not owed:
+            diff = workflows.diff(active["definition"], text, registry, environment)
+        elif base is not None:
+            diff = workflows.diff(base, text, registry, environment)
         if environment.evaluation_gate:
             known = await verdicts(deployments.pool, meta["name"])
             await _evaluated(planner, active, text, lock, known)

@@ -280,6 +280,53 @@ def test_the_data_owner_reviews_the_adopted_change_that_runs(dsn: str) -> None: 
     run(body())
 
 
+def test_a_change_on_an_unreviewed_version_is_compared_with_the_last_reviewed_one(
+    dsn: str,  # noqa: F811
+) -> None:
+    """SE-56 d: while the version that runs owes a review, the diff of the
+    next version must not leave out what nobody reviewed."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            # No version met its requirement yet: the adopted change shows as
+            # a new workflow, not as a new title alone.
+            old, new = await _express_then_adopted(r)
+            assert old["diff"] is None
+            assert new["diff"] is None
+            # The data owner reviews: the version that runs is the base again.
+            done = await decide(r, new["id"], "data_owner", "flow-reviewer", sub="dob")
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            titled = AS_CALLER.replace("  folder: demo\n", "  folder: demo\n  title: Hello\n")
+            changed = titled.replace("{n: 1}", "{n: 2}")
+            second = await post(
+                r, "/releases", {"definition": changed, "express": True}, "flow-author", sub="anna"
+            )
+            assert second.status_code == 201, second.text  # noqa: PLR2004
+            behaviour = second.json()["diff"]
+            assert behaviour is not None
+            await decide(r, second.json()["id"], "reviewer", "flow-reviewer", sub="rev")
+            live = await post(
+                r, f"/releases/{second.json()['id']}/activate", None, "flow-operator", sub="otto"
+            )
+            assert live.status_code == 201, live.text  # noqa: PLR2004
+            # A cosmetic change on top: still adopted, and its diff holds the
+            # change of behaviour the data owner has not seen.
+            renamed = changed.replace("title: Hello", "title: Hallo")
+            adopted = await post(r, "/workflows", {"definition": renamed}, "flow-author", sub="anna")
+            assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
+            third = await r.api.releases.get(adopted.json()["release"])
+            assert third is not None
+            assert (third["state"], third["change_class"]) == ("active", "cosmetic")
+            assert third["review_due"] is not None
+            only_title = workflows.diff(changed, renamed, r.api.registry, r.api.environment)
+            assert third["diff"] != only_title
+            assert third["diff"] == workflows.diff(
+                titled, renamed, r.api.registry, r.api.environment
+            )
+
+    run(body())
+
+
 def test_deployer_never_activates(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
