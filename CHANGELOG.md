@@ -35,6 +35,8 @@ file mirrors the published releases.
 
 ### Added
 
+- The add-on declares the service account `svc-flow-events`, so workflows
+  started by webhooks, schedules and events can run there (ADR 0209).
 - Template S5 "new document in the knowledge base, summary to a team" (#68,
   ADR 0197): a change event of the ingester starts a service run that reads
   the document from the search server with a run token of its service
@@ -203,6 +205,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A person holding only the catalog role `flow-member` can start runs: the
+  role carries the rights of `flow-user` (it was refused with
+  `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
+  Flow without the far wider `flow-author`). Also in "what may X".
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.
