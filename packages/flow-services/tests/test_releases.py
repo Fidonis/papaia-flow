@@ -23,8 +23,8 @@ from papaia_flow_definition.validator import validate_text
 from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import approval_rules, workflows
 from papaia_flow_services.api import PREFIX
-from papaia_flow_services.problems import ApiError
 from papaia_flow_services.notifications import Notifications
+from papaia_flow_services.problems import ApiError
 from papaia_flow_services.releases import (
     block_overdue,
     escalate_and_remind,
