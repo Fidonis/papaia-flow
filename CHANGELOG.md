@@ -199,9 +199,9 @@ file mirrors the published releases.
 
 ### Fixed
 
-
 - Approval page: the title of the step stood a second time among the request,
   as a row named "title" (found in the browser).
+
 - An approval that cannot be decided because the identity provider gives
   the console no scope `flow:approval.decide` now says so
   (`FLOW-APPROVAL-NOT-SET-UP`: the installation is not set up, contact the
