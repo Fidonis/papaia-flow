@@ -41,7 +41,8 @@ file mirrors the published releases.
   groups the approval rules name, the designated persons of the folder and
   the reviewers bound to it get a notice through their channels and on the
   task list, once per release, with the way to the page of the release. Who
-  submitted or wrote the version is not told. The submission stands when
+  submitted or wrote the version is not told. Who may assign the service
+  account of the workflow is told for that decision too. The submission stands when
   nobody is reached. Not yet: a reminder when the release is escalated.
 
 - Settings, "Freigabe von Versionen": a warning names an approval that
