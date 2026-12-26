@@ -1,7 +1,7 @@
 # Third-party licenses
 
-This file lists the third-party components of papaia Flow 0.1.0: the contents
-of the Flow image `ghcr.io/fidonis/papaia-flow:0.1.0` and every image the two
+This file lists the third-party components of papaia Flow 0.2.0: the contents
+of the Flow image `ghcr.io/fidonis/papaia-flow:0.2.0` and every image the two
 deliveries (`deploy/papaia-addon/`, `editions/standalone/`) pin, followed by
 the tools that build and check the repository and are never shipped. The
 image carries this file, [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE) under
@@ -20,7 +20,7 @@ environment (C4-03) and `scripts/check_release.py`, which fails when an image
 the deliveries pin has no row below. Regenerate the Python tables with
 `uv run python scripts/check_licenses.py --project . --markdown`.
 
-## Flow image `ghcr.io/fidonis/papaia-flow:0.1.0`
+## Flow image `ghcr.io/fidonis/papaia-flow:0.2.0`
 
 ### Base and system packages
 
@@ -110,9 +110,16 @@ redistribute it, link against it or change it. Each runs as a separate
 service in its own container (the rule for separately running third-party
 services of the license policy, ADR 0019).
 
+`postgres` is the exception: the deliveries name
+`ghcr.io/fidonis/papaia-flow-postgres`, the official image without its helper
+`gosu` (ADR 0220). Fidonis redistributes the server and the Debian packages of
+the base unchanged; their license texts are in the image under
+`/usr/share/doc/*/copyright`, their sources at `snapshot.debian.org` and
+`apt.postgresql.org`.
+
 | Image | Version | License | Delivery | Contents (CycloneDX list) |
 |---|---|---|---|---|
-| `postgres` | 18.7 | PostgreSQL License (server); Debian 13.8 base with GPL and LGPL system programs | add-on (`flow-db`), standalone (`flow-db`) | `postgresql-18` 18.7 (PostgreSQL), 148 Debian packages, `gosu` 1.20.0 (Go) |
+| `postgres` | 18.7 | PostgreSQL License (server); Debian 13.8 base with GPL and LGPL system programs | add-on (`flow-db`), standalone (`flow-db`) | `postgresql-18` 18.7 (PostgreSQL), 148 Debian packages |
 | `prom/prometheus` | 3.17.0 | Apache-2.0 | add-on (`flow-prometheus`) | Prometheus 3.17.0 and 445 Go modules; no OS packages |
 | `alpine/socat` | 1.8.1.3 | GPL-2.0-only WITH OpenSSL-Exception (socat); Alpine 3.25.1 base | add-on (`flow-*-link`, `flow-link-in`, `flow-notice-out`: forwarders between Flow's networks) | `socat` 1.8.1.3, 20 Alpine packages (busybox GPL-2.0-only, musl MIT and others) |
 | `nginx` | 1.31.11-alpine-slim | BSD-2-Clause (nginx); Alpine 3.24.4 base | standalone (`flow-edge`, `flow-edge-cert`: TLS edge) | `nginx` 1.31.11 without the dynamic modules, 21 Alpine packages |
@@ -129,7 +136,7 @@ database and the provider tests. None is part of a delivery.
 
 | Image | Version | License | Source checked |
 |---|---|---|---|
-| `postgres` | 18.7 | PostgreSQL License (server); Debian base image with GPL system programs | image labels and `/usr/share/doc/*/copyright`; the same image as the deliveries (above) |
+| `postgres` | 18.7 | PostgreSQL License (server); Debian base image with GPL system programs | image labels and `/usr/share/doc/*/copyright`; the base of the image of the deliveries (above) |
 | `quay.io/keycloak/keycloak` | 26.7.0 | Apache-2.0 | `/opt/keycloak/LICENSE.txt` in the image; pinned as in papaia Core |
 | `prom/prometheus` | 3.17.0 | Apache-2.0 | `/LICENSE` in the image `prom/prometheus:v3.17.0`; pinned as in papaia Core; the same image as the add-on (above) |
 | `axllent/mailpit` | 1.27.10 | MIT | `LICENSE` at tag v1.27.10 of the source repository; demonstration mail server of the dev profile `flow-mail`, listed in spec 4.7 |

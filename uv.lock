@@ -902,12 +902,12 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-access"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-access" }
 
 [[package]]
 name = "papaia-flow-contract"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-contract" }
 dependencies = [
     { name = "asyncpg" },
@@ -936,7 +936,7 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-contract-core"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-contract-core" }
 dependencies = [
     { name = "cryptography" },
@@ -959,7 +959,7 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-definition"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-definition" }
 dependencies = [
     { name = "cel-expr-python" },
@@ -976,7 +976,7 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-engine"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-engine" }
 dependencies = [
     { name = "asyncpg" },
@@ -987,7 +987,7 @@ requires-dist = [{ name = "asyncpg", specifier = ">=0.30" }]
 
 [[package]]
 name = "papaia-flow-interpreter"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-interpreter" }
 dependencies = [
     { name = "cel-expr-python" },
@@ -1006,12 +1006,12 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-model"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-model" }
 
 [[package]]
 name = "papaia-flow-providers"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-providers" }
 dependencies = [
     { name = "asyncpg" },
@@ -1042,7 +1042,7 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-release"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-release" }
 dependencies = [
     { name = "jsonschema" },
@@ -1057,7 +1057,7 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-repo"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "papaia-flow-access" },
@@ -1114,7 +1114,7 @@ dev = [
 
 [[package]]
 name = "papaia-flow-sdk"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-sdk" }
 dependencies = [
     { name = "cryptography" },
@@ -1135,7 +1135,7 @@ requires-dist = [
 
 [[package]]
 name = "papaia-flow-services"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/flow-services" }
 dependencies = [
     { name = "asyncpg" },
