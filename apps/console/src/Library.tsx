@@ -946,6 +946,8 @@ function ShareDialog({ lang, item, close, send, list, revoke, directory: given }
     event.preventDefault();
     const result = await send({ workflow: item.workflow, kind, subject, level, until: until === "" ? null : endOfDay(until) });
     setOutcome(result);
+    // One message at a time: what was said about an ended share is over.
+    setEnded(null);
     if (result.ok) {
       setSubject("");
       setRound((n) => n + 1);
@@ -955,6 +957,8 @@ function ShareDialog({ lang, item, close, send, list, revoke, directory: given }
   const end = async (row: Share) => {
     const done = await revoke(row.id);
     setAsking(null);
+    // "Geteilt." of a share made before no longer holds once one is ended.
+    setOutcome(null);
     setEnded(
       done.ok
         ? { tone: "success", text: text(lang, "share.ended", { name: shown(row.subject, row.kind) }) }
@@ -1063,6 +1067,11 @@ function ShareDialog({ lang, item, close, send, list, revoke, directory: given }
         {outcome !== null && outcome.ok && (
           <Alert tone="success">
             <Message>{text(lang, "share.done")}</Message>
+          </Alert>
+        )}
+        {outcome !== null && outcome.ok && outcome.nobody === true && (
+          <Alert tone="warning">
+            <Message>{text(lang, "share.nobody")}</Message>
           </Alert>
         )}
         <div className={classes.dialogActions}>

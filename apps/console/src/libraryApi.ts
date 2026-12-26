@@ -62,7 +62,8 @@ export interface ShareRequest {
   readonly until: string | null;
 }
 
-export type Outcome = { readonly ok: true } | { readonly ok: false; readonly code: string; readonly text: string };
+/** `nobody`: the share stands, but the directory knows no member of the group yet. */
+export type Outcome = { readonly ok: true; readonly nobody?: true } | { readonly ok: false; readonly code: string; readonly text: string };
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -180,7 +181,8 @@ export async function share(request: ShareRequest, csrf: string, fetcher: Fetch 
       body: JSON.stringify(body),
     });
     if (answer.status === 201) {
-      return { ok: true };
+      const made = (await answer.json().catch(() => ({}))) as { nobody_known?: unknown };
+      return made.nobody_known === true ? { ok: true, nobody: true } : { ok: true };
     }
     const problem = (await answer.json()) as { code?: unknown; title?: unknown };
     return {

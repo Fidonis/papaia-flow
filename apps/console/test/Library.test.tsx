@@ -142,6 +142,7 @@ describe("library client", () => {
     expect(headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.parse(init.body as string)).toEqual({ workflow: "x", kind: "person", subject: "P-cem", level: "review" });
     expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1 }))).toEqual({ ok: true });
+    expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1, nobody_known: true }))).toEqual({ ok: true, nobody: true });
   });
 
   it("leaves the check folder and its workflows out of every listing", async () => {
@@ -278,6 +279,25 @@ describe("Library", () => {
     expect(part.queryByText(/Cem Demir/)).toBeNull();
   });
 
+  it("takes back the confirmation of a share once a share is ended", async () => {
+    const rows = [{ id: 3, kind: "group" as const, subject: "/dispo", level: "run" as const, until: null }];
+    const shares = { list: vi.fn(async () => [...rows]), revoke: vi.fn(async () => ({ ok: true as const })) };
+    render(<Library lang="de" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} shares={shares} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    fireEvent.change(screen.getByLabelText("Person oder Gruppe"), { target: { value: "P-cem" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Teilen" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText("Geteilt.")).toBeTruthy();
+    const part = within(await screen.findByRole("region", { name: "Geteilt mit" }));
+    fireEvent.click(part.getByRole("button", { name: "Teilen mit /dispo beenden" }));
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich beenden" }));
+    });
+    expect(screen.queryByText("Geteilt.")).toBeNull();
+    expect(screen.getByText("Mit /dispo ist der Ablauf nicht mehr geteilt.")).toBeTruthy();
+  });
+
   it("confirms a share", async () => {
     render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} />);
     fireEvent.click(await screen.findByRole("button", { name: "Share" }));
@@ -287,6 +307,16 @@ describe("Library", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
     });
     expect(screen.getByRole("status").textContent).toBe("Shared.");
+  });
+
+  it("says when nobody is known in the group it shared with", async () => {
+    render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const, nobody: true as const })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    fireEvent.change(screen.getByLabelText("Person or group"), { target: { value: "/sales" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText(/Flow knows nobody in this group yet/)).toBeTruthy();
   });
 });
 

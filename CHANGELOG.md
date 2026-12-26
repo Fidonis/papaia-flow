@@ -21,8 +21,21 @@ file mirrors the published releases.
   groups the approval rules name, the designated persons of the folder and
   the reviewers bound to it get a notice through their channels and on the
   task list, once per release, with the way to the page of the release. Who
-  submitted or wrote the version is not told. The submission stands when
+  submitted or wrote the version is not told. Who may assign the service
+  account of the workflow is told for that decision too. The submission stands when
   nobody is reached. Not yet: a reminder when the release is escalated.
+
+- Sharing with a group: when the directory knows no member of the group
+  yet, the dialog says so below "Geteilt." (members see the workflow after
+  they next sign in; else check the name of the group). The share stands.
+  `POST /shares` answers `nobody_known: true` then.
+
+- The page of an approval says who started the run ("Gestartet von") and
+  since when the approval waits ("Wartet seit"). Until now an approval of a
+  step that names no details showed the workflow and nothing else, so the
+  person did not see who asks (found in the browser).
+  `GET /approvals/{task}` returns `started_by_name` and `since`.
+
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.
@@ -389,6 +402,14 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Run page: a run that waits because a building block has changed since the
+  version was approved (after an upgrade, for example) said "Angehalten" and
+  nothing else. It now names the step, says that nothing was sent and that a
+  new version of the workflow is the way out (found in the browser).
+
+- Approval page: the title of the step stood a second time among the request,
+  as a row named "title" (found in the browser).
+
 - An approval that cannot be decided because the identity provider gives
   the console no scope `flow:approval.decide` now says so
   (`FLOW-APPROVAL-NOT-SET-UP`: the installation is not set up, contact the
@@ -412,6 +433,23 @@ file mirrors the published releases.
   certificate of the identity provider was not trusted. It now names the
   cause and the remedy: `PAPAIA_FLOW_SSL_CERT_FILE` with the CA file of the
   platform. Other failures name the class of the error as before.
+
+- Sharing: after a share was ended, the dialog still said "Geteilt." of the
+  share made before. It now shows one message at a time (found in the
+  browser).
+
+- Settings, "Freigabe von Versionen": a person or group typed into the
+  dialog and not yet added with "Hinzufügen" was dropped when the dialog was
+  saved, and the level silently stayed with the reviewers of the folder.
+  Saving now takes the typed name along (found in the browser).
+
+- Add-on: flow-api and flow-control read the group paths from the claim
+  `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
+  group and approvals by group took no effect before.
+- Add-on: flow-pki-init no longer removes the socket of the erasure journal;
+  on every second start it broke the running flow-lifecycle, which then
+  turned unhealthy.
+
 - Releases: while the version that runs still owes the data owner's review
   (an express release, or a change adopted on top of one), the diff of the
   next version is taken against the last version that met its requirement,

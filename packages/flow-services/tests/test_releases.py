@@ -618,6 +618,31 @@ def test_a_submission_tells_the_persons_who_can_decide_it(dsn: str) -> None:  # 
     run(body())
 
 
+def test_a_submission_tells_the_designated_person_and_who_assigns_the_account(dsn: str) -> None:  # noqa: F811
+    """Without rules: the data owner of the folder and the person who may
+    assign the service account are told, each for a decision of their own."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            for person in ("P-dob", "P-sao", "P-zoe"):
+                await r.env.sql(
+                    "INSERT INTO flow_directory.persons (person_id, external_id, user_name,"
+                    " active, source) VALUES ($1, $1, $1, true, 'idp') ON CONFLICT DO NOTHING",
+                    person,
+                )
+            release = await submit(r)
+            assert release["slots"] == ["reviewer", "data_owner", "service_account"]
+            told = await r.env.pool.fetch(
+                "SELECT DISTINCT d.person_id FROM flow_api.notification_deliveries d"
+                " JOIN flow_api.notifications n ON n.id = d.notification_id"
+                " WHERE n.kind = 'release' AND n.release_id = $1 ORDER BY 1",
+                release["id"],
+            )
+            assert [t["person_id"] for t in told] == ["P-dob", "P-sao"]
+
+    run(body())
+
+
 def test_a_promoted_version_is_approved_by_the_persons_the_rules_name(dsn: str) -> None:  # noqa: F811
     """ADR 0218 with AR-37: a promotion is a submission here, so the rules of
     this installation name who approves it."""

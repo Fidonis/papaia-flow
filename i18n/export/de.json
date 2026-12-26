@@ -820,6 +820,11 @@
     "kind": "text"
   },
   {
+    "key": "console.problem.unapproved",
+    "text": "Dieser Baustein hat sich geändert, seit die Version freigegeben wurde.",
+    "kind": "text"
+  },
+  {
     "key": "console.consequence.pausedAfterAttempts",
     "text": "Der Lauf wurde nach {n} Versuchen angehalten.",
     "kind": "message"
@@ -877,6 +882,11 @@
   {
     "key": "console.next.askConnectionOwner",
     "text": "Bitten Sie die Eigentümerin der Verbindung, sie wieder zu teilen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.submitVersion",
+    "text": "Dieser Lauf kann nicht weiterlaufen. Reichen Sie eine neue Version des Ablaufs zur Freigabe ein und starten Sie den Lauf danach neu.",
     "kind": "text"
   },
   {
@@ -1355,6 +1365,16 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.startedBy",
+    "text": "Gestartet von",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.since",
+    "text": "Wartet seit",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.approve",
     "text": "Genehmigen",
     "kind": "text"
@@ -1662,6 +1682,11 @@
   {
     "key": "console.share.done",
     "text": "Geteilt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.nobody",
+    "text": "In dieser Gruppe kennt Flow noch niemanden. Wer zur Gruppe gehört, sieht den Ablauf nach der nächsten Anmeldung. Prüfen Sie sonst den Namen der Gruppe.",
     "kind": "text"
   },
   {

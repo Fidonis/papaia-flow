@@ -200,6 +200,18 @@ describe("RunPage", () => {
     expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-CONNECTION-WITHDRAWN 42");
   });
 
+  it("says why a run waits before a building block that has changed, and what to do", async () => {
+    const problem = { code: "FLOW-STEP-UNAPPROVED", attempts: 0, next: "submit_version", step: "lesen" } as const;
+    shown({ kind: "found", run: run({ state: "paused", problem }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector('[data-pk-part="what"]')?.textContent).toBe(
+      "Dieser Baustein hat sich geändert, seit die Version freigegeben wurde. Der Lauf wartet vor dem Schritt „lesen“; es wurde nichts gesendet.",
+    );
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toBe(
+      "Dieser Lauf kann nicht weiterlaufen. Reichen Sie eine neue Version des Ablaufs zur Freigabe ein und starten Sie den Lauf danach neu.",
+    );
+  });
+
   it("marks withheld payloads and shows no payload", async () => {
     shown({ kind: "found", run: run({ payloadView: "withheld", input: null }) });
     expect(await screen.findByText("Die Daten dieses Laufs sind für Sie nicht sichtbar.")).toBeTruthy();

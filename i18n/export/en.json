@@ -820,6 +820,11 @@
     "kind": "text"
   },
   {
+    "key": "console.problem.unapproved",
+    "text": "This building block has changed since the version was approved.",
+    "kind": "text"
+  },
+  {
     "key": "console.consequence.pausedAfterAttempts",
     "text": "The run was paused after {n} attempts.",
     "kind": "message"
@@ -877,6 +882,11 @@
   {
     "key": "console.next.askConnectionOwner",
     "text": "Ask the owner of the connection to share it again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.submitVersion",
+    "text": "This run cannot continue. Submit a new version of the workflow for approval and start the run again afterwards.",
     "kind": "text"
   },
   {
@@ -1355,6 +1365,16 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.startedBy",
+    "text": "Started by",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.since",
+    "text": "Waiting since",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.approve",
     "text": "Approve",
     "kind": "text"
@@ -1662,6 +1682,11 @@
   {
     "key": "console.share.done",
     "text": "Shared.",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.nobody",
+    "text": "Flow knows nobody in this group yet. Members see the workflow after they next sign in. Otherwise check the name of the group.",
     "kind": "text"
   },
   {

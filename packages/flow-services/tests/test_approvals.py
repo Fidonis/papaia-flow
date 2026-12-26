@@ -182,6 +182,9 @@ def test_decision_rules_of_se48_and_t26(dsn: str) -> None:  # noqa: F811
             assert details == {"Kunde": "Muster GmbH", "Stand": "fest"}
             # The title of the workflow from its definition (FLOW-051).
             assert shown.json()["workflow_title"] == "Angebot freigeben"
+            # Who asks and since when, also for a step without details.
+            assert shown.json()["since"].startswith("2026-12-18T")
+            assert "started_by_name" in shown.json()
             assert shown.json()["parameter_hash"] == task["parameter_hash"]
             stranger = auth("flow-user", sub="zoe", groups=("/flow/all",))
             # Not assigned: 403, the same as for a task that does not exist (FLO-09-A2).

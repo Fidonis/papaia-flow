@@ -280,6 +280,9 @@ interface Approval {
   readonly title: string;
   readonly outcomes: readonly string[];
   readonly dueAt: string | null;
+  /** Who started the run (display name) and since when the approval waits. */
+  readonly startedBy: string | null;
+  readonly since: string | null;
   readonly hash: string;
   readonly formSchema: unknown;
   /** The task reached the person through an escalation stage (FLO-09-A4). */
@@ -300,7 +303,9 @@ export function commentError(outcome: string, comment: string): "required" | "le
 
 // The settings of the approval step itself: who decides, how, until when, the
 // form and the app. Everything else the step carries is what is decided on.
-const STEP_SETTINGS = new Set(["assignees", "outcomes", "quorum", "due", "escalation", "form", "studio_app"]);
+// "title" is the heading of the page: it stands in the parameters so that the
+// decision covers it, and is not said a second time among the request.
+const STEP_SETTINGS = new Set(["title", "assignees", "outcomes", "quorum", "due", "escalation", "form", "studio_app"]);
 const MAX_REQUEST = 50;
 const MAX_VALUE = 500;
 
@@ -422,6 +427,8 @@ function readApproval(lang: Language, body: Record<string, unknown>): Approval |
     title: (str(body.title) === str(body.workflow) ? null : str(body.title)) ?? str(body.workflow_title) ?? str(body.workflow) ?? "",
     outcomes,
     dueAt: str(body.due_at),
+    startedBy: str(body.started_by_name) || null,
+    since: str(body.since),
     hash: str(body.parameter_hash) ?? "",
     formSchema: form?.schema ?? null,
     escalated: body.escalated === true,
@@ -520,6 +527,12 @@ function readResult(answer: Answer): Answer | null {
 
 
 /** A task opened again after its decision: what was decided, when and by whom; nothing to decide. */
+/** Since when the approval waits, as the page shows moments; empty when unknown. */
+function sinceStamp(lang: Language, value: string | null): string {
+  const when = value === null ? null : new Date(value);
+  return when === null || Number.isNaN(when.getTime()) ? "" : formatMoment(when, "due", lang, timeZone()).stamp;
+}
+
 function Decided({ lang, decided }: { readonly lang: Language; readonly decided: NonNullable<Approval["decided"]> }) {
   if (decided.state !== "decided") {
     return (
@@ -663,6 +676,8 @@ export function ApprovalPage({
       <Dl
         items={[
           [text(lang, "approval.workflow"), approval.workflowTitle ?? approval.workflow],
+          ...(approval.startedBy === null ? [] : [[text(lang, "approval.startedBy"), approval.startedBy] as const]),
+          ...(sinceStamp(lang, approval.since) === "" ? [] : [[text(lang, "approval.since"), sinceStamp(lang, approval.since)] as const]),
           // An escalated task keeps the due date it was given (FLO-09-A4).
           [
             text(lang, approval.escalated ? "approval.dueOriginal" : "approval.due"),
