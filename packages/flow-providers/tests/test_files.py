@@ -17,8 +17,8 @@ import pytest
 
 from papaia_flow_contract import limits
 from papaia_flow_providers import docs, files
-from papaia_flow_sdk import ActionFailure
 from papaia_flow_providers.files import KEYS_DIR, FilesProvider
+from papaia_flow_sdk import ActionFailure
 
 SRC = "urn:files:s"
 
