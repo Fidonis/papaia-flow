@@ -74,6 +74,10 @@ file mirrors the published releases.
 
 ### Changed
 
+- Editor: the settings of a step and the fields of the start take less
+  room. The fields of a step stand closer together with their help in the
+  small size, and a field of the start form shows its label, name, kind and
+  "Pflichtfeld" side by side where the panel is wide enough.
 - Template gallery: taking a template asks who decides and who is told, takes
   the place of the tiles, and derives the short name from the title (ADR 0165,
   addendum 2).
