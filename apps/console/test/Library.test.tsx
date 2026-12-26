@@ -279,6 +279,25 @@ describe("Library", () => {
     expect(part.queryByText(/Cem Demir/)).toBeNull();
   });
 
+  it("takes back the confirmation of a share once a share is ended", async () => {
+    const rows = [{ id: 3, kind: "group" as const, subject: "/dispo", level: "run" as const, until: null }];
+    const shares = { list: vi.fn(async () => [...rows]), revoke: vi.fn(async () => ({ ok: true as const })) };
+    render(<Library lang="de" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} shares={shares} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    fireEvent.change(screen.getByLabelText("Person oder Gruppe"), { target: { value: "P-cem" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Teilen" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText("Geteilt.")).toBeTruthy();
+    const part = within(await screen.findByRole("region", { name: "Geteilt mit" }));
+    fireEvent.click(part.getByRole("button", { name: "Teilen mit /dispo beenden" }));
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich beenden" }));
+    });
+    expect(screen.queryByText("Geteilt.")).toBeNull();
+    expect(screen.getByText("Mit /dispo ist der Ablauf nicht mehr geteilt.")).toBeTruthy();
+  });
+
   it("confirms a share", async () => {
     render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} />);
     fireEvent.click(await screen.findByRole("button", { name: "Share" }));

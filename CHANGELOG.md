@@ -187,6 +187,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Sharing: after a share was ended, the dialog still said "Geteilt." of the
+  share made before. It now shows one message at a time (found in the
+  browser).
+
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
   group and approvals by group took no effect before.
