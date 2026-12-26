@@ -376,7 +376,7 @@ def test_a_share_with_a_group_nobody_is_known_in_says_so(dsn: str) -> None:  # n
                 " ON CONFLICT DO NOTHING"
             )
             # Persons, but no group at all: the hint is as true.
-            assert (await shared("/sales/leads"))["nobody_known"] is True
+            assert (await shared("/sales/first"))["nobody_known"] is True
             await r.env.sql(
                 "INSERT INTO flow_directory.memberships (person_id, group_name)"
                 " VALUES ('P-lea', '/sales/leads')"
