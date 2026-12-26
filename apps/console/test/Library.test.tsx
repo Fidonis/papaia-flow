@@ -249,6 +249,35 @@ describe("Library", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("lists who the workflow is shared with by name and ends a share after a question", async () => {
+    const rows = [
+      { id: 3, kind: "person" as const, subject: "P-cem", level: "review" as const, until: null },
+      { id: 4, kind: "group" as const, subject: "/dispo", level: "run" as const, until: "2020-01-31T22:59:59Z" },
+    ];
+    const shares = {
+      list: vi.fn(async () => [...rows]),
+      revoke: vi.fn(async () => {
+        rows.splice(0, 1);
+        return { ok: true as const };
+      }),
+    };
+    const directory = { search: async () => [], names: async (ids: readonly string[]) => (ids.includes("P-cem") ? [{ id: "P-cem", display: "Cem Demir (cem)" }] : []) };
+    render(<Library lang="de" csrf="c-5" read={async () => LISTING} shares={shares} directory={directory} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    const part = within(await screen.findByRole("region", { name: "Geteilt mit" }));
+    expect(await part.findByText(/Cem Demir \(cem\): Prüfen/)).toBeTruthy();
+    expect(part.getByText(/\/dispo: Ausführen, abgelaufen am/)).toBeTruthy();
+    expect(shares.list).toHaveBeenCalledWith("x");
+    fireEvent.click(part.getByRole("button", { name: "Teilen mit Cem Demir (cem) beenden" }));
+    expect(shares.revoke).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich beenden" }));
+    });
+    expect(shares.revoke).toHaveBeenCalledWith(3, "c-5");
+    expect(screen.getByText("Mit Cem Demir (cem) ist der Ablauf nicht mehr geteilt.")).toBeTruthy();
+    expect(part.queryByText(/Cem Demir/)).toBeNull();
+  });
+
   it("confirms a share", async () => {
     render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} />);
     fireEvent.click(await screen.findByRole("button", { name: "Share" }));

@@ -12,6 +12,10 @@ file mirrors the published releases.
 
 ### Added
 
+- Library, "Teilen": the dialog lists who the workflow is shared with, by
+  name, with the level and the end, and ends a share after a question
+  (until now `POST /shares/{id}/revoke` only). The person or group is chosen
+  by name as in the editor instead of typed as an id.
 - Administration, service accounts: "Nutzung verwalten" opens who may use an
   account and who answers for it in releases, by name; the use is given to a
   person or a group chosen by name and taken away after a question. Until
