@@ -3136,12 +3136,12 @@
   },
   {
     "key": "console.admin.accounts.useOpen",
-    "text": "Nutzung …",
+    "text": "Nutzung verwalten",
     "kind": "text"
   },
   {
     "key": "console.admin.accounts.useOf",
-    "text": "{account}: wer es verwenden darf",
+    "text": "Nutzung verwalten: {account}",
     "kind": "text"
   },
   {
