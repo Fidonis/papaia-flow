@@ -59,5 +59,30 @@ not say whether a review is needed at all.
 - With the choice "no approval", a team workflow without the facts of point 3
   goes live without a second person. The level and the rules version on the
   release show afterwards why.
-- Who approves a level (persons, groups, roles) and the settings page follow
-  in later changes on this document.
+- The settings page follows in a later change.
+
+## Addendum 2026-12-26: who approves a level
+
+9. For the levels T and H the document may name who approves: one or two
+   entries per level, each a list of 1 to 20 alternatives. An alternative is
+   a person by id, a group of the directory by its full path, or a role:
+   `reviewer` (the reviewers of the folder), `data_owner` or `dpo` (the
+   designated persons). Any one of an entry decides it; two entries are two
+   decisions.
+10. The entries take the place of the slot `reviewer` (`entry:1`,
+    `entry:2`). Every other slot of the level stays: the data owner, data
+    protection, the works council, the assigner of a service account.
+11. The entries are frozen with the version (`releases.approvers`). Whether
+    a person is named is asked when the person decides: a person who left a
+    group no longer decides, a new member does.
+12. A named person sees the release and its task and decides the entry
+    without a role in the folder. Nothing else of the folder opens by it.
+13. The four-eyes setting holds as for every slot (ADR 0205): while it is
+    on, no author decides and one person decides one slot only.
+14. Groups are named by path, as bindings, shares and approval steps name
+    them: Flow keeps no stable id of a group. A group that is renamed no
+    longer matches and one created anew under the same path does. This
+    differs from papaia Studio, which names groups by directory id.
+15. Level K keeps its fixed slots. An entry nobody can decide is not found
+    when the rules are stored; such a version waits and is escalated like an
+    undecided review (ADR 0059).

@@ -41,6 +41,13 @@ file mirrors the published releases.
   (`papaia-studio-modules`, optional, generation 22), so the task list and
   the app choice of an approval step reach Studio 0.3 (#129).
 
+- The approval rules name who approves a team workflow or a workflow with
+  personal or confidential data: one or two entries per level, each with
+  named persons, groups of the directory or roles as alternatives. The
+  entries take the place of the review by the folder's reviewers and are
+  kept with the version; a named person sees the task and decides without a
+  role in the folder (ADR 0218, addendum).
+
 - Administrators set whether team workflows need an approval. Without a
   stored setting nothing changes. With the choice "no approval" the author
   of a team workflow puts it live; workflows with personal or confidential

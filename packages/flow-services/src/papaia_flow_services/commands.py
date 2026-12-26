@@ -1055,6 +1055,8 @@ class LocalControl:
             deputy=str(args.get("deputy") or ""),
             reason=str(args.get("reason") or ""),
             check_owner=args.get("check_owner") is True,
+            reviewer=args.get("reviewer") is True,
+            groups=[str(g) for g in args.get("groups") or []],
         )
         if out["blocked_at"] and out["state"] == "active":
             # The data owner rejected an express release after activation.

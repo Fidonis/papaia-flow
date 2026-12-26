@@ -5480,6 +5480,16 @@
     "kind": "text"
   },
   {
+    "key": "console.slot.entry:1",
+    "text": "Approval by named persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.entry:2",
+    "text": "Second approval by named persons",
+    "kind": "text"
+  },
+  {
     "key": "console.who.self",
     "text": "yourself",
     "kind": "text"
@@ -5507,6 +5517,16 @@
   {
     "key": "console.who.service_account",
     "text": "the assigner of the service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.entry:1",
+    "text": "one of the persons named for it",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.entry:2",
+    "text": "a second person named for it",
     "kind": "text"
   },
   {
