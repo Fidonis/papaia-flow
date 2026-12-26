@@ -32,3 +32,23 @@ email = "dev-bot@fidonis.de"
 # Automated account operated by Fidonis GmbH; its commits belong to Fidonis GmbH
 # (entry approved by the management, 2026-12-23).
 rights_grant = true
+
+# Single commits that carry another address of a registered person as author.
+# They are published and cannot be changed. The full SHA is named, so nothing
+# else passes; the sign-off of the registered address is still required.
+# Entries are added by the management of Fidonis GmbH only.
+#
+# Merged on the GitHub website on 2026-12-21, which took the account's private
+# address. Rights with Fidonis GmbH confirmed by the management, 2026-12-26.
+
+[[commit]]
+sha = "4528d788aade2cfa84f22726001866026d8edf40"  # #64
+counts_as = "sebastian.wilhelm@fidonis.de"
+
+[[commit]]
+sha = "82138784e71b1599c376f9cc3779dd34abf20300"  # #70
+counts_as = "sebastian.wilhelm@fidonis.de"
+
+[[commit]]
+sha = "3f7c8e8b870203efb1d2eb89b99832879d98875e"  # #90
+counts_as = "sebastian.wilhelm@fidonis.de"

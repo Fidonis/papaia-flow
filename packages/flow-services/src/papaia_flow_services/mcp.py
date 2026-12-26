@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from papaia_flow_access.model import acting_roles
 from papaia_flow_contract.admin import NotFoundError
 from papaia_flow_definition import closed_schema
 from papaia_flow_engine.interface import InvalidTransitionError, RunNotFoundError
@@ -50,7 +51,10 @@ from papaia_flow_services.problems import ApiError, problem
 if TYPE_CHECKING:
     from papaia_flow_services.api import FlowApi
 
-PROTOCOL_VERSIONS = ("2026-07-28", "2025-06-18")
+# Revisions a client may ask for. For the plain requests and answers of tools
+# they read alike. An unknown one is answered with the first, and a client that
+# does not know that one hangs up: papaia-work asks for 2025-11-25.
+PROTOCOL_VERSIONS = ("2026-07-28", "2025-11-25", "2025-06-18")
 BODY_MAX_BYTES = 1024 * 1024 + 64 * 1024
 
 _S = {"type": "string"}
@@ -404,8 +408,9 @@ class McpSurface:
     surface: str
 
     async def tools(self, who: Principal) -> list[Tool]:
-        fixed = [t for t in SURFACES[self.surface] if not t.roles or who.has_any(t.roles)]
-        if self.surface != "use" or not who.has_any(RUNNERS):
+        roles = acting_roles(who.roles)
+        fixed = [t for t in SURFACES[self.surface] if not t.roles or roles & t.roles]
+        if self.surface != "use" or not roles & RUNNERS:
             return fixed
         return fixed + await _exposed(self.api, who, {t.name for t in fixed})
 

@@ -238,7 +238,8 @@ it show "–".
   Modells als Wert oder Bedingung. …", each with the badge "modellabhängig"
   and "Antwort von: <model step>" (FLO-45-A9; flow-api derives the list from
   the check of the version, ADR 0159). "Freigeben" or "Ablehnen"
-  (reason required); while four eyes hold, the author sees no buttons but
+  (reason required); while four eyes hold (setting on or profile `kritis`),
+  the author sees no buttons but
   "Sie können Ihre eigene Version nicht prüfen. Es wurde nichts geändert." /
   "Bitten Sie eine zweite Person mit der Rolle Flow-Prüfer um die Prüfung.".
   A reviewed version is activated with "Jetzt aktivieren"; running runs end
@@ -276,7 +277,7 @@ it show "–".
 - Reason codes: `no_edit_right`, `deputy_missing`, `class_outside_role`,
   `service_account_not_selectable`, `already_in_review`,
   `definition_invalid`, `review_not_needed` (level G or a cosmetic change
-  without a second person; flow-control would answer
+  that needs no release; flow-control would answer
   `FLOW-RELEASE-NOT-NEEDED`), `no_draft` (library rows only). Each has a
   plain text in the console; a disabled action carries it through
   `aria-describedby`.
@@ -326,8 +327,10 @@ without a step by hand.
   `flow-console-jwks.json`); only flow-api mounts it, read-only. The client
   has no secret.
 - Add-on: the manifest declares the public key under `client_keys`
-  (`keys/flow-console.jwks.json` of the add-on's configuration folder); the
-  core's realm sync registers it. The console's origin is `FLOW_HOST`. The
+  (`keys/flow-console.jwks.json` of the add-on's configuration folder), next
+  to the key of `flow-engine`, which takes the delegations and the silent
+  sign-in of test runs; the core's realm sync registers both. The console's
+  origin is `FLOW_HOST`. The
   sign-in addresses come from `client_addresses` (contract generation 18):
   `flow-console` gets `/auth/callback`, the web origin, `/` after logout and
   `/auth/backchannel-logout`; `flow-engine` gets `/auth/delegation/callback`

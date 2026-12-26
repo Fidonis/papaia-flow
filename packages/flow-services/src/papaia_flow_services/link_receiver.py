@@ -71,6 +71,10 @@ from papaia_flow_interpreter.evaluator import Evaluator, ExpressionFailedError
 from papaia_flow_services import links
 from papaia_flow_services.links_api import LINK_SECRETS_PATH
 
+# The route of a delivery; the platform core renders its address up to
+# /events (ADR 0204), the sender appends the event.
+ROUTE = "/links/{addon}/events/{event}"
+
 log = logging.getLogger("flow.ingress.links")
 
 BODY_MAX_BYTES = limits.ENVELOPE_MAX_BYTES
@@ -503,6 +507,4 @@ class LinkReceiver:
                 headers["Retry-After"] = str(answer.retry_after)
             return JSONResponse(answer.body, status_code=answer.status, headers=headers)
 
-        return Starlette(
-            routes=[Route("/links/{addon}/events/{event}", endpoint, methods=["POST"])]
-        )
+        return Starlette(routes=[Route(ROUTE, endpoint, methods=["POST"])])

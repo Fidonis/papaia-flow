@@ -401,7 +401,7 @@
   },
   {
     "key": "console.editor.identityHint",
-    "text": "A workflow that starts by itself (schedule, mail, file) runs under your account with your delegation for workflows, or under a service account. A second person who may assign a service account approves it.",
+    "text": "A workflow that starts by itself (schedule, mail, file) runs under your account with your delegation for workflows, or under a service account. A person who may assign a service account approves it.",
     "kind": "text"
   },
   {
@@ -2641,7 +2641,7 @@
   },
   {
     "key": "console.welcome.text",
-    "text": "With Flow, recurring work runs by fixed rules: a trigger starts the workflow, steps do the work, and where needed a second person decides.",
+    "text": "With Flow, recurring work runs by fixed rules: a trigger starts the workflow, steps do the work, and where needed a person approves.",
     "kind": "text"
   },
   {

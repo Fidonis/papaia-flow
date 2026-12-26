@@ -44,6 +44,9 @@ def test_build_surface_creates_drafts_only(dsn: str) -> None:  # noqa: F811
         async with api_rig(dsn) as r:
             init = await _rpc(r.http, "build", "initialize", {"protocolVersion": "2026-07-28"})
             assert init["result"]["protocolVersion"] == "2026-07-28"
+            # papaia-work asks for this one and accepts no newer answer.
+            work = await _rpc(r.http, "use", "initialize", {"protocolVersion": "2025-11-25"})
+            assert work["result"]["protocolVersion"] == "2025-11-25"
             listed = await _rpc(r.http, "build", "tools/list")
             names = {t["name"] for t in listed["result"]["tools"]}
             assert names == {
@@ -102,6 +105,9 @@ def test_use_surface_is_trimmed_per_caller_and_runs_workflows(dsn: str) -> None:
                 "describe_access",
                 "check_access",
             }
+            # The role the platform gives a person to use Flow lists the same.
+            member = await _rpc(r.http, "use", "tools/list", roles=("flow-member",))
+            assert member["result"] == listed["result"]
             found = await _tool(r.http, "use", "find_workflows", user, purpose="say hello")
             content = found["structuredContent"]
             assert content["format"] == "papaia.find/1"

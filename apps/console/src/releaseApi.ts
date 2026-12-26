@@ -46,7 +46,7 @@ export interface Decision {
   readonly decision: "approve" | "reject";
   readonly reason: string | null;
   readonly decidedAt: string;
-  /** Decided by an author while four eyes were off ("selbst geprüft", E-18). */
+  /** Decided by an author, or by a person in several slots, while four eyes were off ("selbst geprüft", E-18). */
   readonly self: boolean;
 }
 

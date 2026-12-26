@@ -13,7 +13,13 @@ Runs on the Docker host against a Compose project. Errors:
   CA and refuse provider certificates where a provider must not call
   (ADR 0036); ``metrics`` is flow-prometheus, which only scrapes and
   listens on its own loopback (ADR 0098). ``flow-control`` holds the
-  database connection and is never a member (ADR 0038);
+  database connection and is never a member (ADR 0038). One exception, on
+  the network of Flow's own link bridge only: the core's TLS bridges of the
+  search server and of the ingester, the compose services ``qdrant-mcp-tls``
+  and ``qdrant-ingest-tls`` of another project, which the bridge calls
+  directly with the platform CA (ADR 0198, amendments); a container that only
+  carries such a name, or such a service on any other provider network, still
+  counts as another member;
 * the provider container has an IPv4 or IPv6 default route.
 
 Providers of add-ons (OP-108, ADR 0101) run in compose projects of their
@@ -93,6 +99,11 @@ PROVIDER_LABEL = "de.fidonis.flow.provider"
 TRUST_LABEL = "de.fidonis.flow.trust"
 SERVICE_LABEL = "com.docker.compose.service"
 ROLE_LABEL = "de.fidonis.flow.role"
+PROJECT_LABEL = "com.docker.compose.project"
+# Flow's own link bridge and the core services on its network (ADR 0198,
+# amendments): the core's fixed service names, not entries of the catalog.
+LINK_PROVIDER = "link"
+LINK_CORE_PEERS = frozenset({"qdrant-mcp-tls", "qdrant-ingest-tls"})
 PEER_ROLES = {"worker", "ingress", "poller", "metrics"}
 # The exceptions to "one network per provider" (ADR 0199, ADR 0200): a
 # shipped provider may have one second, labelled network whose only other
@@ -148,6 +159,19 @@ def _default_routes(run: Docker, container: str) -> list[str]:
             errors.append("IPv6 default route present")
             break
     return errors
+
+
+def _core_peers(run: Docker, project: str, net: dict[str, Any], names: set[str]) -> set[str]:
+    """Those of ``names`` (members of ``net``) that are a core service of
+    :data:`LINK_CORE_PEERS`: the compose service label says so and the
+    container belongs to a compose project other than Flow's own."""
+    ids = [cid for cid, m in (net.get("Containers") or {}).items() if m["Name"] in names]
+    return {
+        c["Name"].lstrip("/")
+        for c in _inspect(run, "container", ids)
+        if c["Config"]["Labels"].get(SERVICE_LABEL) in LINK_CORE_PEERS
+        and c["Config"]["Labels"].get(PROJECT_LABEL) not in (None, "", project)
+    }
 
 
 def _second_networks(provider: str, networks: list[dict[str, Any]]) -> dict[str, str]:
@@ -225,6 +249,8 @@ def check(project: str, run: Docker = docker) -> Report:
             members = {m["Name"] for m in (net.get("Containers") or {}).values()}
             allowed = by_role.get(second[name], set()) if name in second else egress_names | peers
             others = members - {cname} - allowed
+            if others and not addon and provider == LINK_PROVIDER:
+                others -= _core_peers(run, project, net, others)
             if others:
                 errors.append(f"network {name} has other members {sorted(others)}")
             if addon and not members & peers:
@@ -252,6 +278,7 @@ def _bundle(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         catalog=args.catalog,
         halt_dir=args.halt_dir,
         discovery=bundle_doctor.fetch_discovery(args.idp, realm),
+        directory_state=args.directory_state,
         realm=realm,
     )
     lines, code = bundle_doctor.report(results)
@@ -288,6 +315,9 @@ def main(argv: list[str] | None = None, run: Docker = docker) -> int:  # noqa: P
     parser.add_argument("--bundle", action="store_true")
     parser.add_argument("--catalog", type=Path, default=Path("/etc/flow/platform/services.json"))
     parser.add_argument("--halt-dir", type=Path, default=Path("/run/papaia-halt"))
+    parser.add_argument(
+        "--directory-state", type=Path, default=Path("/run/flow-status/directory.json")
+    )
     parser.add_argument("--services", action="store_true")
     parser.add_argument("--chain", action="store_true")
     parser.add_argument("--directory", action="store_true")

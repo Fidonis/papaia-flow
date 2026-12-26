@@ -12,7 +12,7 @@ PostgreSQL.
 | Component | Version | Role | Image variable |
 |---|---|---|---|
 | [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.1.0` | primary | `PAPAIA_FLOW_IMAGE` |
-| [PostgreSQL](https://www.postgresql.org) | `18.7` (floating) | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
+| [PostgreSQL](https://www.postgresql.org) | `18.7-trixie` (floating) | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
 | [socat (identity provider link)](https://github.com/alpine-docker/socat) | `1.8.1.3` | sidecar | `PAPAIA_FLOW_LINK_IMAGE` |
 | [Prometheus (metrics and SLO rules of Flow)](https://github.com/prometheus/prometheus) | `v3.17.0` | sidecar | `PAPAIA_FLOW_PROMETHEUS_IMAGE` |
 <!-- components:end -->
@@ -21,7 +21,8 @@ PostgreSQL.
 
 | Network | Members | Why |
 |---|---|---|
-| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-hook-relay (webhooks on 8080), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core |
+| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-hook-relay (webhooks on 8080), flow-module-relay (alias `papaia-flow-api`), flow-link-in (events of add-ons, relayed to flow-ingress only), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0203) |
+| `flow-link-ingress` (internal, `<base>.62.0/24`) | flow-ingress (`<base>.62.10`), flow-link-in | the relay of add-on events connects to that address of flow-ingress (ADR 0204) |
 | `flow-model` (internal) | flow-worker, flow-model-link (alias `litellm`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
@@ -31,17 +32,18 @@ PostgreSQL.
 | `flow-p-webhook` (internal, isolated gateway, `<base>.32.0/24`) | provider-webhook, flow-ingress, flow-egress (`<base>.32.10`) | the receiver delivers events to flow-ingress and fetches the key sets of `oidc` hooks through flow-egress only (ADR 0207) |
 | `flow-webhook-in` (internal, isolated gateway) | flow-hook-relay, provider-webhook | the only way to the receiver; flow-doctor allows the receiver this one second network (ADR 0200, ADR 0207) |
 | `flow-notice-out` (internal) | provider-http, flow-notice-out (profile `flow-notice`) | signed events to one approved receiver inside the installation, directly and never through the proxy (ADR 0120) |
+| `${PAPAIA_PROJECT}-papaia-flow-p-link` (`flow-p-link`, internal, isolated gateway, `<base>.61.0/24`; profile `flow-link`) | provider-link (`<base>.61.21`), flow-egress (`<base>.61.10`), flow-worker, flow-ingress; attached by the core: `qdrant-mcp-tls` and `qdrant-ingest-tls`, each while its pairing counts | the link bridge leaves through flow-egress only, except for that core service, which it calls directly with the platform CA (`NO_PROXY`, ADR 0198) |
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
 | `flow-siem-out` (internal, isolated gateway, `<base>.50.0/24`) | flow-control, flow-egress (`<base>.50.10`) | the SIEM export, through the channel `siem` of flow-egress only (ADR 0098) |
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
-| `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`), Flow's only member; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio | other modules start runs as the person (ADR 0127, ADR 0173) |
+| `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`) and the receiver of add-on events flow-link-in, Flow's only members; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio or a sender of events | other add-ons start runs as the person (ADR 0127, ADR 0173); add-ons post signed events (ADR 0204) |
 | `flow-relay` (internal) | flow-api, flow-module-relay | the relay reaches flow-api only |
 
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16
 (default `10.231`, i.e. `10.231.0.0/16`). Every fixed subnet, fixed address
 and proxy address of the bundle derives from it: the provider networks of
 the profile `flow-link`
-(`<base>.60.0/24`, flow-egress at `<base>.60.10`) as well. The installer asks
+(`<base>.61.0/24`, flow-egress at `<base>.61.10`) as well. The installer asks
 for it and accepts only `10.0`-`10.255`, `172.16`-`172.31` and `192.168`;
 flow-egress gets the same base (`FLOW_EGRESS_SUBNET_BASE`) and does not start
 without a valid one. Pick a range no other network of the host uses: Docker
@@ -68,14 +70,21 @@ papaia Studio apps start workflows and send signals as the signed-in person
    (ADR 0173). `flow-module-relay` listens on `http://papaia-flow-api:8080`
    (and under its service name `flow-module-relay:8080`, the address of the
    catalog entry) in the network `${PAPAIA_PROJECT}-papaia-flow-modules`,
-   is Flow's only member of it, holds no key and no token, and forwards only
+   is Flow's only member of it that forwards to flow-api, holds no key and no
+   token, and forwards only
    the routes of [`contract/relay-routes.yaml`](../../contract/relay-routes.yaml) to
    flow-api (ADR 0162); every other path answers `404`. Each route names the
    clients (`azp`) that may call it, from
    [`security/azp-allowlist.json`](../../security/azp-allowlist.json):
    a request without a person token answers `401`, a client not named for
    the route or a service account `403`. The same rule holds for every module.
-   Under `kritis` it needs `FLOW_RELAY_CERT`/`FLOW_RELAY_KEY` (TLS).
+   `GET /healthz` is answered by the relay itself in the kit form
+   (`{"status": "ok"}`). The relay also joins Flow's app network under the
+   same alias, where the core's own services reach it: the task list of the
+   personal area (`me-web`) and the probe of `papaia-ctl doctor` (ADR 0203).
+   It speaks what the catalog names: plain HTTP in `standard`, also with the
+   suite PKI set, and TLS under `kritis`, where it needs
+   `FLOW_RELAY_CERT`/`FLOW_RELAY_KEY`.
 2. Realm: the gateway client exchanges the person's token for the audience
    `flow` with the scope `aud-flow`, assigned by the platform's realm sync
    from a confirmed pairing (Flow's setup changes no foreign client, ADR
@@ -201,12 +210,16 @@ core's `pki` component, an enterprise CA or your own tooling writes
 `<PAPAIA_PKI_DIR>/papaia-flow/<service>/` for the services requested under
 `pki:` in `papaia-app.yaml`. Then flow-db speaks TLS 1.3 and refuses network
 connections without TLS, flow-control, flow-api and flow-ingress connect with
-`verify-full`, and the relay for other modules listens on
-`https://papaia-flow-api:8080` (consumers verify it with `ca-bundle.crt`).
-flow-db, flow-api and the relay request a server certificate; flow-control
-and flow-ingress, which need only `ca.crt`, request a client certificate they
-never present, because the core writes a directory only for a server or a
-client certificate. The audit of the platform takes a certificate of its own
+`verify-full`. Under `kritis` the relay for other modules listens on
+`https://papaia-flow-api:8080` and flow-api's way in on `https://flow-api:8080`
+(consumers verify both with `ca-bundle.crt`); in `standard` both speak plain
+HTTP, as the platform catalog names them (ADR 0203).
+flow-db, flow-api, the relay and `flow-link-in` request a server certificate;
+flow-control and flow-ingress, which need only `ca.crt`, request a client
+certificate they never present, because the core writes a directory only for a
+server or a client certificate. The certificate of `flow-link-in` is mounted
+into flow-ingress, which serves the events of add-ons behind that relay with
+it under `kritis` (ADR 0204). The audit of the platform takes a certificate of its own
 ingest CA only (see "Audit in the stack").
 Each service mounts only its own directory, read-only. When `generation`
 changes, flow-db reloads and the other services drain and restart. A missing
@@ -352,8 +365,20 @@ and nothing is created by hand in an administration interface (FLO-44-A1).
      area); any other route answers `401` for them.
    - Pairings: `papaia-ctl pairing list` names those other modules need for
      Flow: `papaia-me` → `papaia-flow-me` (r, w, d), `assist-gate` → `flow`
-     (r, w; workflow starts through the relay) and `assist-gate` →
-     `papaia-flow-use` (r, w; Flow's tools in the assistant).
+     (r, w; workflow starts through the relay), `assist-gate` →
+     `papaia-flow-use` (r, w; Flow's tools in the assistant), `papaia-work` →
+     `papaia-flow-use` (r, and w to start workflows; Flow's tools in the
+     workplace, which an administrator of the workplace also switches on
+     there) and `papaia-me` → `papaia-flow-use` (r; the rights overview in
+     "Meine Anbindungen").
+   - The task list "Meine Aufgaben" of the personal area needs one more,
+     `papaia-me` → `flow` (r). Without it the list shows no tasks from Flow.
+     Confirm it on the host; the realm sync of the next start assigns it:
+
+     ```sh
+     papaia-ctl pairing approve --client=papaia-me --audience=flow --effects=r
+     papaia-ctl start
+     ```
    - Reverse proxy: the core creates the proxy host of the host key `flow`
      from `integration.nginx` (generation 12); `papaia-ctl proxy list` names
      the host and its target `flow-api:8080` (see "Way in from the proxy").
@@ -377,8 +402,8 @@ flow-api opens a second listener for the core's proxy on port 8080
 (`FLOW_API_EDGE_PORT`, network app). It passes the console (its pages under
 `/`, the kit's files under `/_kit/` among them, the sign-in under `/auth/`
 and the bundle under `/assets/`), `/api/`, `/mcp/` and
-`/.well-known/security.txt`. The probes and the metrics (`/healthz`,
-`/readyz`, `/metrics`), every other `/.well-known/` address and every path
+`/.well-known/security.txt` and `/healthz`. Readiness and the metrics
+(`/readyz`, `/metrics`), every other `/.well-known/` address and every path
 with a dot or an empty segment answer `404` (`FLOW-EDGE-NOT-SERVED`), and
 websockets are closed. `/auth/` is limited to 10 requests per second per
 client address with a burst of 20 (`429` `FLOW-API-RATE-LIMITED` with
@@ -399,6 +424,11 @@ it presents the server certificate of flow-api from the PKI, and flow-api
 refuses to start without it. The host answers there only once the core
 forwards with TLS to add-on interfaces (betrieb K-03). The main listener on
 8444 keeps Flow's own certificate.
+
+The same listener is the address of the catalog entries `flow.use` and
+`flow.me` (ADR 0203), and it passes `/healthz` (liveness in the kit form
+`{"status": "ok"}`, no detail) for the probe of `papaia-ctl doctor`;
+`/readyz` and `/metrics` stay closed.
 
 ### Webhooks
 
@@ -445,11 +475,11 @@ redirect `FLOW_HOST/auth/callback`, the web origin `FLOW_HOST`, the
 post-logout address `FLOW_HOST/` and the back-channel logout
 `FLOW_HOST/auth/backchannel-logout` on the host of `integration.nginx`, and
 nothing else. Nobody enters an address in the realm, and Flow holds no realm
-token in the stack (FLO-44-A1). A core that does not serve generation 20
-refuses the add-on (`requires.addon_api: [20]`). The realm sync reads the key
-file when it runs; a sync that ran before flow-pki-init wrote the file leaves
-the client without the key, and `papaia-ctl realm keys apply papaia-flow`
-registers it.
+token in the stack (FLO-44-A1). A core that does not serve generation 23
+refuses the add-on (`requires.addon_api: [23]`). The realm sync reads the key
+files when it runs; `papaia-ctl addon start` runs it after flow-pki-init has
+written them. `papaia-ctl addon upgrade` runs no realm sync: afterwards
+`papaia-ctl realm keys apply papaia-flow` registers the keys once.
 
 ### Delegations
 
@@ -464,12 +494,167 @@ flow-control and never backed up; the sealed material lies in the database.
 The manifest declares the delegation (`delegation` of the entry
 `flow.runs`), so the realm sync keeps `offline_access` at `flow-engine`.
 
+`flow-engine` signs in with `private_key_jwt` like the console: flow-pki-init
+writes its public JWK set to `keys/flow-engine.jwks.json` next to the
+console's file, and `client_keys` declares it. Without the registered key
+Keycloak answers every request of the client with 401
+(`invalid_client_credentials` in its events): no person can grant the
+delegation, and no run acts as a person. `papaia-ctl realm sync --check`
+names a declared client without its key.
+
 The client `flow-engine` takes the grant at
 `FLOW_HOST/auth/delegation/callback` and the silent sign-in of a test run at
 `FLOW_HOST/auth/test-run/callback`, both with the code flow and PKCE `S256`;
 the realm sync sets both from `client_addresses`, like the addresses of
 `flow-console`. `PAPAIA_FLOW_PUBLIC_URL` names the same origin as
 `FLOW_HOST`.
+
+### Start from papaia-work
+
+A person starts a workflow from a conversation in papaia-work once
+
+1. the operator confirmed the pairing and applied it:
+
+   ```sh
+   papaia-ctl pairing approve --client=papaia-work --audience=papaia-flow-use --effects=rw
+   papaia-ctl start
+   ```
+
+2. an administrator of papaia-work approved the server "Abläufe im Chat
+   (Flow)" and its tools under *Anbindungen freischalten*; `run_workflow`
+   writes, so papaia-work asks the person before each start;
+3. the person may start the workflow in Flow. For a workflow that runs as the
+   person who starts it they grant the delegation once at
+   `<PAPAIA_FLOW_PUBLIC_URL>/delegation`; without it the start is refused with
+   `FLOW-DELEGATION-REQUIRED`.
+
+### Search of the platform
+
+A workflow searches the collections of the platform (the template "Angebot aus
+der Wissensbasis mit Quellen") through the bridge `provider-link`, which is off
+by default:
+
+1. The core pairs `flow-engine` with the audience of its search server
+   (`papaia-ctl pairing list`). `flow link list` then shows the link of that
+   server. The commands below use its name as `$LINK`.
+2. A person with the role `flow-reviewer` releases the function
+   `search_my_collections` of that link:
+
+   ```sh
+   flow link show "$LINK"
+   flow link approve "$LINK" --digest sha256:... \
+     --function search_my_collections --reason "search for offers"
+   ```
+
+3. Write the approved declaration for the bridge, readable for uid 10001:
+
+   ```sh
+   mkdir -p "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link"
+   flow link show "$LINK" --declaration \
+     > "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link/declaration.json"
+   ```
+
+4. Set in `$PAPAIA_CONFIG_DIR/addons/papaia-flow/.env`, with the full path of
+   the folder of step 3, and start the add-on again. `<link>` is the name of
+   the link, `<link_>` the same name with `_` for every `-`:
+
+   ```sh
+   COMPOSE_PROFILES=flow-link
+   PAPAIA_FLOW_LINK_ADDON=<link>
+   PAPAIA_FLOW_LINK_PROVIDER=<link_>
+   PAPAIA_FLOW_LINK_DIR=/path/to/addons/papaia-flow/link
+   PAPAIA_FLOW_LINK_SERVERS=<link>=https://qdrant-mcp-tls:8443/mcp
+   PAPAIA_FLOW_LINK_BRIDGES=<link_>=https://provider-link:8443
+   ```
+
+After a changed declaration was approved, repeat steps 3 and 4. The search
+runs with the rights of the person who starts the workflow
+(docs/operations/links.md).
+
+### Person directory
+
+flow-control reads the persons of the realm (name, groups, roles, whether the
+account is active) every 5 minutes with a client of its own,
+`flow-directory` (ADR 0061). **The platform does not create this client**:
+its accounts never hold a right on Keycloak's administration API. Flow runs
+without it. flow-control says so once at its start, and
+`papaia-ctl addon run papaia-flow doctor` shows it as a note.
+
+Without the directory:
+
+- **Notifications reach nobody.** Flow looks up recipients and their mail
+  addresses in the directory. Tasks still appear in the console and in the
+  personal area.
+- **No workflow that writes, sends or deletes can be submitted.** It needs a
+  deputy who is an active person (`FLOW-DEPUTY-REQUIRED`), and Flow knows no
+  person as active. Workflows that only read are not affected. Set the client
+  up before authors start.
+- **No deputy can be chosen in the personal area.** The search finds nobody.
+- **A person who leaves causes no follow-up.** No task to hand over their
+  folders or to change the secrets they set, and delegations *to* them and an
+  active break-glass access do not end by themselves. Keycloak still keeps the
+  person out: a disabled account gets no new token, the last one is valid for
+  minutes, and runs in the person's name stop at their next token.
+- A connection shared with a group only is refused in the run of a person,
+  names of persons are missing, and an approval nobody can decide is not
+  reported.
+
+When a person leaves, the host command `flow-outage` does what is missing.
+The person id is the `ID` of the user in Keycloak:
+
+```sh
+docker compose -p papaia-flow exec -T flow-control \
+  flow-outage --actor "<your name>" --reason "<why>" lock <person id>
+```
+
+Flow refuses the person from the next request on. Delegations to them and an
+active break-glass access end, and the tasks are created
+(`flow access tasks`). flow-admin lifts the lock with `flow access host-locks`
+and `flow access lift-lock <id> --reason ...`; see
+docs/operations/idp-outage.md.
+
+#### Setting the client up by hand
+
+This is the operator's decision, because the account reads **every** user of
+the realm, not only those who use Flow: user name, name, mail address,
+attributes, groups, roles, sessions, and which kinds of credentials exist
+(never a password). It cannot change anything and sees no clients and no
+events. Flow keeps the id, names, mail address, groups, roles and the active
+state.
+
+1. Save the public key. The private key (`.pem`) stays in the volume:
+
+   ```sh
+   docker compose -p papaia-flow exec -T flow-control \
+     cat /run/flow/idp-directory/flow-directory-jwks.json > flow-directory-jwks.json
+   ```
+
+2. Admin console of Keycloak, realm `papaia`, **Clients > Create client**:
+   type OpenID Connect, client ID `flow-directory`. **Client authentication**
+   on; of the flows only **Service account roles**. No address under **Login
+   settings**. Save.
+3. Tab **Credentials**: **Client Authenticator** `Signed Jwt`, **Signature
+   algorithm** `ES256`. Save.
+4. Tab **Keys**: **Use JWKS URL** off, then **Import**: archive format
+   `JSON Web Key Set`, the file of step 1.
+5. Tab **Service account roles > Assign role**, client roles: `view-users` of
+   `realm-management`, nothing else.
+6. Tab **Client scopes > flow-directory-dedicated > Scope**: **Full scope
+   allowed** off, then **Assign role** with the same `view-users`. Without
+   it Keycloak answers 403.
+7. Check it:
+
+   ```sh
+   docker compose -p papaia-flow exec -T flow-control flow-control reconcile-directory
+   ```
+
+   The line counts the persons or names the reason. flow-control itself
+   follows within 5 minutes, then the doctor shows `OK    directory`.
+
+The realm sync of the core leaves the client as it is and names it in a note.
+Once persons are recorded, a missing client is a fault: locks no longer
+arrive, flow-control warns in every round and the doctor reports an error.
+Removing the add-on does not delete the client.
 
 ### Test runs
 
@@ -511,8 +696,10 @@ entry.
 | `roles` | the entry of Flow carries `flow-member`, `flow-author`, `flow-reviewer`, `flow-admin` |
 | `realm` | the discovery document of the realm offers the scope `aud-flow` |
 | `halt` | the halt folder of the core is there; a `halt.json` in it is readable |
+| `directory` | the last reconciliation with the persons of the realm went through; without the client `flow-directory` a `NOTE`, see "Person directory" |
 
-It mounts only the catalog folder and the halt folder, read-only, reaches
+A `NOTE` is green. It mounts only the catalog folder, the halt folder and the
+volume `flow-status` with the state flow-control reports, read-only, reaches
 Keycloak through the link and holds no credential. The realm in full is the
 core's to compare (`papaia-ctl realm sync --check`).
 
@@ -530,10 +717,10 @@ Standalone-Ausgabe: 0, wenn alle Prüfpunkte bestanden sind, sonst 1.
 | API ohne Token 401 | ein Aufruf der API ohne Token wird abgewiesen |
 | Prüfkonten eingetragen | `PAPAIA_FLOW_CHECK_ACCOUNTS` nennt drei Konten und die Kennwortdatei passt dazu |
 | Anmeldung einer Person über den Code-Weg | jedes Prüfkonto meldet sich an der Konsole an (Code-Weg, PKCE `S256`) |
-| Beispielablauf Webhook → Schritt → Freigabe durch zweite Person → Abschluss | A startet, B gibt frei, der Lauf endet `succeeded` |
+| Beispielablauf Webhook → Schritt → Freigabe durch zweite Person → Abschluss | A startet, B gibt frei (bei ausgeschaltetem Vier-Augen-Prinzip A selbst), der Lauf endet `succeeded` |
 | Webhook ohne Token 401 | der Webhook ohne Sitzung oder Token wird abgewiesen |
 | Zeitplan ohne Dienstkonto abgelehnt | `FLOW-SCHEDULE-NO-SA` |
-| Selbstfreigabe abgelehnt | `FLOW-ACCESS-OWN-WORK` und `FLOW-APPROVAL-SELF` |
+| Selbstfreigabe abgelehnt | `FLOW-ACCESS-OWN-WORK` (Vier-Augen-Prinzip an) oder `FLOW-RELEASE-NOT-DESIGNATED` (aus) und `FLOW-APPROVAL-SELF` (an) oder `selbstfreigabe` (aus) |
 | Prüfkette verifiziert | Governance-Kette und Anker sind unverändert |
 | Bestand unverändert | Personen, Abläufe und Verbindungen zählen vorher und nachher gleich |
 
@@ -599,6 +786,25 @@ copied into the bundle and no setting names an add-on. The directory
 creates it when it renders the catalog. While `services.json` is not there
 yet, flow-control changes no link; approvals outlast a restart.
 
+A block that acts as the person (a search over the collections of the
+knowledge base, for example) needs a run token for the audience of its
+entry. flow-control asks for one only where the catalog names `flow-engine`
+among the approved callers of the entry (`azp`), which the core renders from
+the confirmed pairings (ADR 0196). With a core that renders `azp`, confirm the
+pairing with
+`papaia-ctl pairing approve --client=flow-engine --audience=<audience>
+--effects=r` and run `papaia-ctl start`; the next render of the catalog
+reaches Flow without a restart. Without the pairing the step fails with
+`FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
+
+A tool server the core serves behind a TLS bridge of its own (an address
+with a single service name) carries a certificate of the suite PKI. The link
+bridge checks it against
+`$PAPAIA_PKI_DIR/ca-bundle.crt` (mounted read-only, `FLOW_LINK_PLATFORM_CA`)
+and nothing else (ADR 0198); without `PAPAIA_PKI_DIR` the step fails with a
+message starting `tls:` and sends nothing. Restart `provider-link` after a new
+CA.
+
 ## Providers of other add-ons
 
 An add-on that brings a provider (OP-108; `flow provider init` writes one)
@@ -634,6 +840,26 @@ and of the Flow image.
   project must be labelled `operator`.
 - Run the command again with every `--provider` to add or remove one;
   without any, it removes the override.
+
+## Four eyes
+
+Flow keeps no four-eyes setting of its own. Every approval of Flow follows
+`approvals.four_eyes` of the core (ADR 0205), read from the platform catalog:
+
+- `off` (the default): the person who asked approves alone - an author the
+  own version (every slot the designation allows), the registering person a
+  provider, the proposer a publisher key, lookup table, setting or channel,
+  the creator a connection version, the activating person the break-glass
+  access to payloads. Each such approval is flagged `selbstfreigabe: true`
+  in the chain and in the platform row.
+- `on`, and always under the profile `kritis`: a second person approves.
+  Change it in the core with `tools/papaia-ctl settings set
+  approvals.four_eyes on|off`.
+
+Run approvals (`approval@1`) follow the setting too: with `off` whoever
+started a run, or the person it acts as, may decide its approval step (flagged
+`selbstfreigabe: true`); with `on` and under `kritis` they never do
+(`FLOW-APPROVAL-SELF`).
 
 ## Works council
 
@@ -689,8 +915,8 @@ by alias (ADR 0155):
   ("Ausgabe ungültig"), without repeat.
 - A gateway that does not answer is repeated by the step's settings; then
   the step ends with `FLOW-MODEL-UNREACHABLE` ("Sprachmodell nicht
-  erreichbar"). One call waits at most `FLOW_LLM_TIMEOUT_S` seconds (30 by
-  default, 5 to 600).
+  erreichbar"). One call waits at most `FLOW_LLM_TIMEOUT_S` seconds (180 in
+  this bundle, 5 to 600).
 - Without a cost header the cost of a call is unknown, not zero.
 
 `PAPAIA_FLOW_LLM_GATEWAY_URL` left unset keeps the address above; empty
@@ -717,7 +943,7 @@ refused when it is checked (`FLOW-KNOWLEDGE-NEEDS-PERSON`, FL-33).
 
 ## Contract generations
 
-The manifest requires `addon_api: [20]`, the generation of core 1.10.1. A core
+The manifest requires `addon_api: [23]`, the generation of core 1.13.0. A core
 that serves fewer generations reports the add-on as `INCOMPATIBLE` and names
 the missing ones (`papaia-ctl addon check`). The comment under `requires:` in
 `papaia-app.yaml` lists the generations the manifest uses with the meaning the
@@ -728,8 +954,14 @@ ingress).
 ## Personal area
 
 The personal area of the platform (`me-web`) reaches Flow over the entry
-`flow.me` of `exposes` (kind `me`): flow-api on port 8444 over TLS, base
-`/api/v1/me/settings`, a token for the audience `flow` of a person only.
+`flow.me` of `exposes` (kind `me`): flow-api's way in on port 8080, base
+`/api/v1/me/settings`, a token for the audience `papaia-flow-me` of a person
+only (ADR 0183, ADR 0203). The entry names no scheme: the catalog gives
+`http://flow-api:8080` in `standard` and `https://flow-api:8080` under
+`kritis`, where the way in presents the certificate of the suite PKI and
+`me-web` checks it against the platform CA. The bundle writes nothing into
+the folder `personal-settings/` of the core. The task list of the person
+comes over `flow.runs` from the relay on the app network.
 The declaration `personal_settings:` follows version 2 of the contract
 (ADR 0142): the groups `notifications`, `deputies` (role `delegation`) and
 `workflows` ("Abläufe": start page greeting and default folder, ADR 0175),
@@ -756,11 +988,12 @@ instance:
 
 ```sh
 uv run --locked papaia-kit conformance me-v2 deploy/papaia-addon/papaia-app.yaml \
-  --url https://<flow-api>:8444/api/v1/me/settings --issuer <kit test issuer> \
+  --url http://<flow-api>:8080/api/v1/me/settings --issuer <kit test issuer> \
   --audience papaia-flow-me --role flow-user --subject <person id>
 ```
 
-Run it against a test instance only: it writes one settings write that keeps
+Under `kritis` the address is `https://<flow-api>:8080/...`, as the catalog
+names it. Run it against a test instance only: it writes one settings write that keeps
 the values and deletes the notifications of the test person.
 
 ## Platform halt
@@ -786,7 +1019,8 @@ signature of the audit chain can be verified), `flow-files`,
 `${PAPAIA_PROJECT}-papaia-flow-federation`, `flow-block`, `flow-siem` and
 `flow-egress`. `flow-prometheus`, `flow-delegation-key` ("Vollmachten gelten
 nach Wiederherstellung nicht"), `papaia-erasure` (local copy of the erasure
-journal) and `flow-journal` (socket of the journal service) are never backed up.
+journal), `flow-journal` (socket of the journal service) and `flow-status`
+(state for the doctor) are never backed up.
 
 ### Erasure journal
 
@@ -820,7 +1054,8 @@ starts; `addon run` does not offer them:
 
 1. `erasure-replay` applies every journal line after the last one the
    restored database knows. A journal that cannot be read in full keeps Flow
-   down; the core retries on the next start.
+   down; the core retries on the next start. Without a journal at a backup
+   target it reads the local copy, see below.
 2. `post-restore` (service `flow-post-restore`) replaces the delegation key
    flow-control reads, ends every
    delegation of the restore point and halts every unfinished run that acts
@@ -831,8 +1066,64 @@ starts; `addon run` does not offer them:
    grant (ADR 0172). No step of the operator is needed beyond
    `papaia-ctl restore`.
 
+**Without a journal at a backup target** (the core's profile `lifecycle` is
+off, the default) every line lies in the local copy alone, the volume
+`papaia-erasure`. `papaia-ctl restore` leaves that volume as it is, so
+`erasure-replay` applies its lines again: deleted runs and notifications stay
+deleted. `papaia-ctl rollback` and `restore --restart-clean` delete the volumes
+of every add-on first, this one too. `papaia-ctl` says when the copy does not
+reach far enough:
+
+| Copy | Meaning |
+|---|---|
+| `complete` | every deletion since the restore point is applied again |
+| `behind` | the copy ends before the state of the restore point |
+| `missing` | no copy: `rollback` or `--restart-clean` deleted it, or this is a new host |
+
+With `behind` and `missing` Flow starts, and runs and notifications deleted in
+Flow since the restore point may be back. **Repeat those deletions.** The audit
+of the platform names them, in the rows of `papaia-flow`: `run.erased` carries
+the id of the run, `person.notifications_erased` the person, who deletes them
+again in the personal area. No delegation comes back: `post-restore` ends them
+all. But a run whose person had revoked the delegation after the restore point
+continues once that person grants a new one.
+
+A copy that is damaged or has a gap keeps Flow down. Bring back an intact copy
+of the volume, or set it aside; nothing is deleted, and Flow then starts as
+with `missing`:
+
+```sh
+papaia-ctl addon run papaia-flow journal-set-aside
+papaia-ctl addon start papaia-flow
+```
+
+The audit of the platform records it as `restore.journal_set_aside` with the
+new name of the file.
+
+Turn the profile `lifecycle` on to keep the journal outside this host. It then
+survives the loss of the host too.
+
 ## Upgrade
 
 `papaia-ctl addon upgrade` keeps the volumes; flow-control migrates the
 database on start before any other service connects. From the release with
 ADR 0099 on, the start stops until `PAPAIA_FLOW_INSTALLATION_ID` is set.
+
+From the release with ADR 0198 decision 6 on, the network of the link bridge
+has a name (`${PAPAIA_PROJECT}-papaia-flow-p-link`) and the range
+`<base>.61.0/24` instead of `<project>_flow-p-link` on `<base>.60.0/24`. The
+upgrade creates the new network, moves provider-link, flow-egress, flow-worker
+and flow-ingress onto it and removes the old one; nothing to do by hand. A
+firewall or address plan that names the old range follows the move.
+
+The network between the event relay and flow-ingress is now
+`flow-link-ingress` with the range `<base>.62.0/24`. The upgrade creates it and
+moves both containers onto it; the old network `<project>_flow-link-in` stays
+behind unused and can be removed (`docker network rm`). An address plan or
+firewall that lists Flow's ranges takes the new one in, and the range must be
+free when the add-on starts.
+
+The upgrade runs no realm sync. `papaia-ctl realm keys apply papaia-flow`
+afterwards registers the public keys of `flow-console` and `flow-engine` in
+the realm; from 0.1.0 it is needed once, since that release did not hand over
+the key of `flow-engine`.

@@ -26,7 +26,7 @@
  },
  "FLOW-ACCESS-OWN-WORK": {
   "text": "You cannot decide about your own work.",
-  "cause": "You submitted or authored what is to be decided (separation of duties).",
+  "cause": "You submitted or authored what is to be decided, and the four-eyes rule is on (profile kritis or the installation setting).",
   "next": "Ask another reviewer."
  },
  "FLOW-ACCESS-OWN-WORKFLOW-ONLY": {
@@ -35,9 +35,9 @@
   "next": "Ask an operator or an author of the workflow."
  },
  "FLOW-ACCESS-SECOND-PERSON": {
-  "text": "Emergency access to run data needs a second person.",
-  "cause": "A second person has not confirmed the access.",
-  "next": "Ask a second authorised person to confirm."
+  "text": "Emergency access to run data needs a confirmation.",
+  "cause": "The access to payloads has not been confirmed. While the four-eyes rule is on, a second person confirms.",
+  "next": "Confirm the access with a reason, or, with the four-eyes rule on, ask a second authorised person to confirm."
  },
  "FLOW-ACCESS-SERVICE-RUN-ONLY": {
   "text": "This action is possible only for runs under a service or owner identity.",
@@ -300,8 +300,8 @@
   "next": "Sign in with a personal account."
  },
  "FLOW-RELEASE-SAME-PERSON": {
-  "text": "A person gives one approval per version.",
-  "cause": "You have already decided on this version in another role.",
+  "text": "A person gives one approval per version while the four-eyes rule is on.",
+  "cause": "You have already decided on this version in another role, and the four-eyes rule is on (profile kritis or the installation setting).",
   "next": "Ask another authorised person."
  },
  "FLOW-RELEASE-SLOT-TAKEN": {
@@ -590,8 +590,8 @@
   "next": "Register the provider again if its manifest, endpoint or trust changed."
  },
  "FLOW-PROVIDER-SAME-PERSON": {
-  "text": "The person who registered a provider does not approve it.",
-  "cause": "Registration and approval need two people.",
+  "text": "The person who registered a provider does not approve it while the four-eyes rule is on.",
+  "cause": "Registration and approval need two people while the four-eyes rule is on (profile kritis or the installation setting).",
   "next": "Ask another reviewer."
  },
  "FLOW-PROVIDER-SIGNATURE-REFUSED": {
@@ -625,8 +625,8 @@
   "next": "Ask the person with that role or designation."
  },
  "FLOW-CONNECTION-SAME-PERSON": {
-  "text": "A person approves a connection version once and never their own.",
-  "cause": "The version was created by you or you already decided another slot.",
+  "text": "While the four-eyes rule is on, a person approves a connection version once and never their own.",
+  "cause": "The version was created by you or you already decided another slot, and the four-eyes rule is on (profile kritis or the installation setting).",
   "next": "Ask another authorised person."
  },
  "FLOW-CONNECTION-NOT-APPROVED": {
@@ -640,8 +640,8 @@
   "next": "Use the integration block with that integration, or contact your administrator."
  },
  "FLOW-LOOKUP-SAME-PERSON": {
-  "text": "A lookup table is never approved by the person who proposed it.",
-  "cause": "You proposed this version.",
+  "text": "While the four-eyes rule is on, a lookup table is never approved by the person who proposed it.",
+  "cause": "You proposed this version, and the four-eyes rule is on (profile kritis or the installation setting).",
   "next": "Ask another authorised person."
  },
  "FLOW-LOOKUP-NOT-PROPOSED": {
@@ -676,7 +676,7 @@
  },
  "FLOW-APPROVAL-SELF": {
   "text": "You do not approve your own run.",
-  "cause": "You started this run, or it runs for you. This holds for administrators and for your deputy too; no setting lifts it.",
+  "cause": "You started this run, or it runs for you, and four eyes are on in this installation. This holds for administrators and for your deputy too.",
   "next": "Ask another assigned person."
  },
  "FLOW-APPROVAL-STALE": {
@@ -941,7 +941,7 @@
  },
  "FLOW-API-EMERGENCY-REFUSED": {
   "text": "The break-glass or support request was refused.",
-  "cause": "It breaks a rule of break-glass or support view: a reason, at most 240 minutes of break-glass, one activation at a time, a second person other than the activating one, a person rather than a service, a data class the installation allows for support views; the detail names the rule.",
+  "cause": "It breaks a rule of break-glass or support view: a reason, at most 240 minutes of break-glass, one activation at a time, while the four-eyes rule is on a second person other than the activating one, a person rather than a service, a data class the installation allows for support views; the detail names the rule.",
   "next": "Correct the request, ask a second person to confirm, or ask the data protection officer about the data class."
  },
  "FLOW-API-HANDOVER-REFUSED": {
@@ -1125,8 +1125,8 @@
   "next": "Propose the key again, then let a second person decide."
  },
  "FLOW-PUBLISHER-SAME-PERSON": {
-  "text": "The person who proposed the key cannot accept it.",
-  "cause": "A publisher key is trusted only after a second person accepted it.",
+  "text": "The person who proposed the key cannot accept it while the four-eyes rule is on.",
+  "cause": "With the four-eyes rule on (profile kritis or the installation setting), a publisher key is trusted only after a second person accepted it.",
   "next": "Ask another reviewer to decide."
  },
  "FLOW-NOTIFY-RUN-CAP": {
@@ -1195,8 +1195,8 @@
   "next": "Read the settings of the workflow and decide on the proposed version, if there is one."
  },
  "FLOW-SETTINGS-SAME-PERSON": {
-  "text": "The proposer cannot decide on the settings.",
-  "cause": "Values of settings can steer a workflow, for example who approves. They take effect only after a second person approved them.",
+  "text": "The proposer cannot decide on the settings while the four-eyes rule is on.",
+  "cause": "Values of settings can steer a workflow, for example who approves. With the four-eyes rule on (profile kritis or the installation setting), they take effect only after a second person approved them.",
   "next": "Ask another person with the right to approve releases in this folder."
  },
  "FLOW-API-RATE-LIMITED": {
@@ -1221,7 +1221,7 @@
  },
  "FLOW-LINK-SAME-PERSON": {
   "text": "Decision by the same person refused.",
-  "cause": "A link is approved or resumed by a second person, never by the one who proposed or suspended it.",
+  "cause": "While the four-eyes rule is on (profile kritis or the installation setting), a link is approved or resumed by a second person, never by the one who proposed or suspended it.",
   "next": "Ask another person with the right to approve providers."
  },
  "FLOW-LINK-NOT-ACTIVE": {
@@ -1280,8 +1280,8 @@
   "next": "Raise the data class of this workflow at least to the class of the emitting workflow."
  },
  "FLOW-NOTIFY-CHANNEL-SAME-PERSON": {
-  "text": "You proposed this channel and cannot decide on it.",
-  "cause": "A notification channel that leaves the installation needs a second person.",
+  "text": "You proposed this channel and cannot decide on it while the four-eyes rule is on.",
+  "cause": "With the four-eyes rule on (profile kritis or the installation setting), a notification channel that leaves the installation needs a second person.",
   "next": "Ask another person with the right to approve providers to decide."
  },
  "FLOW-NOTIFY-CHANNEL-NOT-PROPOSED": {
@@ -1307,7 +1307,7 @@
  "FLOW-LINK-NO-RUN-TOKEN": {
   "text": "No run token for an action as the person.",
   "cause": "The action forwards the token of the run's identity to the application: the person's in a section of a person, the service identity's in a run started by an event. The installation lists the add-on as no resource of run tokens, so there is no token the call could carry; nothing was sent.",
-  "next": "Ask operations to list the add-on in FLOW_OIDC_RESOURCES with the audience the add-on declares, and to give the service identity that audience in the identity provider; or take what the step needs from the event."
+  "next": "Ask operations to list the add-on in FLOW_OIDC_RESOURCES with the audience the add-on declares, or, with a core that shows the approved callers of an entry in the platform catalog, to confirm the pairing of flow-engine with that audience (papaia-ctl pairing approve); in a run started by an event the service identity needs the audience in the identity provider as well. Or take what the step needs from the event."
  },
  "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
   "text": "The decision does not name the internal target of the proposal.",

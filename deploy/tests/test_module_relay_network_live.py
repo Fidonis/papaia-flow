@@ -4,9 +4,9 @@ Starts the add-on bundle without ``COMPOSE_PROFILES`` up to the relay
 ``flow-module-relay`` (with what it depends on) and probes the network
 ``<project>-papaia-flow-modules`` from a container on it, the way a module
 that joined it sees it: the relay answers on port 8080 under its service name
-and its alias, a path outside the relay routes gets ``404``, and flow-api is
-neither resolvable nor reachable. Everything the run creates is removed
-afterwards (``down -v``)::
+and its alias, ``/healthz`` in the kit form, a path outside the relay routes
+gets ``404``, and flow-api is neither resolvable nor reachable. Everything
+the run creates is removed afterwards (``down -v``)::
 
     make image-build   # or: docker build -f deploy/images/flow/Dockerfile --target services ...
     PAPAIA_FLOW_TEST_IMAGE=papaia-flow:local \\
@@ -65,6 +65,7 @@ while time.monotonic() < deadline:
         time.sleep(2)
 seen["outside_alias"] = status("http://papaia-flow-api:8080/api/v1/admin/kill-switch")
 seen["start_without_token"] = status("http://papaia-flow-api:8080/api/v1/runs", b"{}")
+seen["healthz"] = status("http://flow-module-relay:8080/healthz")
 try:
     socket.getaddrinfo("flow-api", 8444)
     seen["flow_api_resolves"] = True
@@ -171,5 +172,6 @@ def test_a_module_on_the_network_reaches_the_relay_and_never_flow_api(
     assert seen["outside"] == 404  # noqa: PLR2004 - outside the relay routes
     assert seen["outside_alias"] == 404  # noqa: PLR2004
     assert seen["start_without_token"] == 401  # noqa: PLR2004 - a relay route, no person token
+    assert seen["healthz"] == 200  # noqa: PLR2004 - the relay's own, for doctor (ADR 0203)
     assert seen["flow_api_resolves"] is False
     assert seen["flow_api_by_address"] is False

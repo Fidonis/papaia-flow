@@ -12,7 +12,10 @@ host); everything it reads is public or the core's, read-only:
 * ``realm``: the discovery document of the realm offers the scope
   ``aud-flow`` the realm sync creates for confirmed pairings;
 * ``halt``: the halt folder of the core is there and, when it holds
-  ``halt.json``, that file is readable.
+  ``halt.json``, that file is readable;
+* ``directory``: what flow-control reports of its last reconciliation with
+  the persons of the realm. An installation without the client
+  ``flow-directory`` is a note, not a fault: the platform does not create it.
 
 The realm itself belongs to the core; ``papaia-ctl realm sync --check``
 compares it in full. Lines never carry values of an answer or an address
@@ -28,9 +31,9 @@ from pathlib import Path
 
 from papaia_kit import catalog as kit
 
-from papaia_flow_services import names
+from papaia_flow_services import directory_report, names
 
-CHECKS = ("catalog", "roles", "realm", "halt")
+CHECKS = ("catalog", "roles", "realm", "halt", "directory")
 PROVIDER = "papaia-flow"
 ENTRIES = ("flow.console", "flow.runs")
 CONSOLE = "flow.console"
@@ -46,6 +49,8 @@ class Result:
     name: str
     ok: bool
     detail: str
+    # Green, with something the administrator should know.
+    note: bool = False
 
 
 def _read_catalog(path: Path) -> tuple[kit.Catalog | None, str]:
@@ -131,8 +136,39 @@ def _halt(folder: Path) -> Result:
     return Result("halt", True, "readable")
 
 
+def _directory(path: Path) -> Result:
+    try:
+        state, at = directory_report.read(path)
+    except FileNotFoundError:
+        return Result("directory", True, "flow-control has not reported yet", note=True)
+    except (OSError, ValueError):
+        return Result("directory", False, f"{path} is not readable")
+    last = f" (last round {at})" if at else ""
+    if state == directory_report.NO_ACCOUNT:
+        return Result(
+            "directory",
+            True,
+            "no client flow-directory in the realm: notifications reach nobody, no deputy can"
+            " be chosen in the personal area, a person who leaves causes no follow-up tasks;"
+            f' see "Person directory" in the README{last}',
+            note=True,
+        )
+    if state == directory_report.FAILING:
+        return Result(
+            "directory",
+            False,
+            f"the reconciliation with the realm fails, the log of flow-control says why{last}",
+        )
+    return Result("directory", True, f"reconciled with the realm{last}")
+
+
 def check(
-    *, catalog: Path, halt_dir: Path, discovery: Discovery, realm: str = "papaia"
+    *,
+    catalog: Path,
+    halt_dir: Path,
+    discovery: Discovery,
+    directory_state: Path,
+    realm: str = "papaia",
 ) -> list[Result]:
     """The results in the order of :data:`CHECKS`."""
     parsed, problem = _read_catalog(catalog)
@@ -141,6 +177,7 @@ def check(
         _roles(parsed),
         _realm(discovery, realm),
         _halt(halt_dir),
+        _directory(directory_state),
     ]
 
 
@@ -165,10 +202,15 @@ def fetch_discovery(idp: str, realm: str) -> Discovery:  # pragma: no cover - ne
 
 def report(results: list[Result]) -> tuple[list[str], int]:
     """The printed lines and the exit code (0 all green, 1 otherwise)."""
-    lines = [f"{'OK   ' if r.ok else 'ERROR'} {r.name}: {r.detail}" for r in results]
+    lines = [
+        f"{'ERROR' if not r.ok else 'NOTE ' if r.note else 'OK   '} {r.name}: {r.detail}"
+        for r in results
+    ]
     failed = sum(1 for r in results if not r.ok)
+    notes = sum(1 for r in results if r.ok and r.note)
     if failed:
         lines.append(f"ERROR bundle: {failed} of {len(results)} checks failed")
     else:
-        lines.append(f"OK    bundle: all {len(results)} checks passed")
+        noted = f", {notes} with a note" if notes else ""
+        lines.append(f"OK    bundle: all {len(results)} checks passed{noted}")
     return lines, 1 if failed else 0

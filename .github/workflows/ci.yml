@@ -37,6 +37,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make lint
         run: make lint
 
@@ -81,6 +83,8 @@ jobs:
           echo "COMPOSE_PROJECT_NAME=papaia-flow-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_ENV}"
           port="$(uv run --locked python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
           echo "FLOW_TEST_DB_PORT=${port}" >> "${GITHUB_ENV}"
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       # Starts a throw-away database with a password generated for this run,
       # runs the database tests including the model conformance and removes it.
       - name: make test-db
@@ -106,6 +110,8 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make core-isolated
         env:
           # The tree is left for inspection (Makefile); it goes to the job's
@@ -238,6 +244,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make edition-lint
         run: make edition-lint
       - name: make edition-test
@@ -267,6 +275,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make addon-smoke
         run: flock --timeout 1800 /tmp/papaia-flow-bundle-smoke.lock make addon-smoke
 
@@ -342,6 +352,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: Run shellcheck
         env:
           SHELLCHECK_IMAGE: docker.io/koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d

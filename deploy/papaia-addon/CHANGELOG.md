@@ -15,6 +15,122 @@ All notable changes to the papaia Flow add-on bundle.
   accounts. Without it the add-on refused every such workflow with
   `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
 
+### Known issues
+
+- **In the platform notifications reach nobody, until the operator sets up the
+  client `flow-directory`.** Flow reads the persons of the realm with it, and
+  the platform does not create it. Without it:
+  1. notifications have no recipient; tasks still appear in the console and in
+     the personal area;
+  2. no workflow that writes, sends or deletes can be submitted: its deputy
+     counts as no active person (`FLOW-DEPUTY-REQUIRED`); no deputy can be
+     chosen in the personal area;
+  3. a person who leaves causes no tasks (hand over folders, change secrets),
+     and delegations to them and an active break-glass access do not end by
+     themselves. Keycloak still keeps the person out. `flow-outage ... lock
+     <person id>` in flow-control does the rest.
+
+  Release 0.1.0 is affected as well; the standalone edition is not. Section
+  "Person directory" of the README has the command and the steps to
+  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
+
+- **After the loss of the erasure journal a later restore can bring deletions
+  back.** When the journal at the backup target begins anew while Flow keeps its
+  database, the next deletions get numbers the database counts as applied, and a
+  restore leaves them out without a message. Release 0.1.0 is affected as well;
+  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+
+### Changed
+
+- **The network of the link bridge has a name and a new range** (ADR 0198,
+  decision 6): `${PAPAIA_PROJECT}-papaia-flow-p-link` on `<base>.61.0/24`
+  (before `<project>_flow-p-link` on `<base>.60.0/24`; flow-egress now at
+  `<base>.61.10`). The core attaches its TLS bridge `qdrant-mcp-tls` to it;
+  provider-link calls that service directly (`NO_PROXY`) with the platform
+  CA, everything else still through flow-egress. `addon upgrade` replaces the
+  network by itself.
+- `PAPAIA_FLOW_POSTGRES_IMAGE` names `postgres:18.7-trixie` at its rebuild of
+  2026-12-16 with fixes for zstd, OpenSSL and glibc. The PostgreSQL version
+  and the sort order (glibc 2.41) are the same: an existing database volume
+  starts as it is, without a REINDEX or any other step.
+- **Signing secrets of add-on events come from the core** (ADR 0204, core
+  1.13.0, contract generation 23). The manifest declares `events.receive`
+  with the relay `flow-link-in`; papaia-ctl renders every secret into
+  `FLOW_EVENT_SECRETS` of the `.env`, flow-pki-init writes it into a file of
+  flow-control (`FLOW_EVENT_SECRETS_FILE`), and the sender gets the
+  receiver's address. For such a link the secret of `flow link secret` no
+  longer counts; during a rotation the old secret counts until the window
+  ends. `flow-link-in` joins the network `flow-modules`, which senders dock
+  onto. The bundle needs core 1.13.0 or later (`requires.addon_api: [23]`).
+- **Events of add-ons reach Flow under `kritis`** (ADR 0204). The manifest
+  requests a server certificate of the suite PKI for `flow-link-in`, so the
+  core writes the receiver's address with `https` there; flow-ingress serves
+  the listener behind the relay with it (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`)
+  under `kritis` only and keeps plain HTTP in `standard`. The relay stays a
+  byte relay without a key.
+
+### Fixed
+
+- The bridge to the search of the platform (`provider-link`) starts, and the
+  README says how to switch it on ("Search of the platform").
+- `default_model` is set to `papaia-structured`, which the templates with a
+  language model need.
+- **The receiver of add-on events runs in an installation** (ADR 0204,
+  Fidonis/papaia#621): the relay `flow-link-in` no longer sits in the compose
+  profile `flow-links`, which nothing enables; it runs whenever Flow runs.
+- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
+  addendum): their network is now `flow-link-ingress` with the range
+  `<base>.62.0/24`. The upgrade creates it and leaves the old network
+  `<project>_flow-link-in` unused; an address plan or firewall that lists
+  Flow's ranges takes the new one in.
+- **Flow starts after a restore without an erasure journal at a backup
+  target** (the core's profile `lifecycle` is off, the default): with core
+  1.14.0 or later `erasure-replay` applies the deletions since the restore
+  point from the local copy (volume `papaia-erasure`), so deleted runs and
+  notifications stay deleted. After `papaia-ctl
+  rollback` or `restore --restart-clean`, which delete that volume, and on a new
+  host there is no copy: Flow starts too, and `papaia-ctl` says that deletions
+  in Flow since the restore point have to be repeated. New action
+  `journal-set-aside` for a damaged copy. See "Restore" in the README.
+- **Flow starts after `papaia-ctl recover-snapshot`.** Release 0.1.0 does not
+  know this command: `post-restore` fails there, and Flow stays down.
+- The action `doctor` shows the person directory: a note while the realm has no
+  client `flow-directory`, an error when the reconciliation fails. flow-control
+  logs the missing client once instead of every five minutes. New volume
+  `flow-status` (never backed up).
+- **Delegations work in the platform.** `client_keys` declares the public key
+  of `flow-engine` too (`keys/flow-engine.jwks.json`, written by
+  flow-pki-init), and the realm sync registers it. Up to 0.1.0 the realm held
+  no key for this client, Keycloak refused it with 401, nobody could grant
+  the delegation and no workflow ran as a person. **After `papaia-ctl addon
+  upgrade papaia-flow` run `papaia-ctl realm keys apply papaia-flow` once**:
+  the upgrade writes the key file but runs no realm sync. A new installation
+  needs no step, `papaia-ctl addon start` runs it. `papaia-ctl realm sync
+  --check` names a declared client without its key.
+- flow-api starts only with a `PAPAIA_FLOW_BOOTSTRAP_ADMIN` that is a
+  Keycloak user id or empty (#20). An install without questions leaves
+  `CHANGE_ME` there; 0.1.0 bound it as owner for good. Check the value before
+  the upgrade; see "A first administrator that is no person" in
+  docs/operations/recovery.md.
+- `flow.me` names flow-api's way in (`flow-api:8080`, no scheme) instead of
+  the main listener 8444 with Flow's own CA, so the personal area can call
+  it: plain HTTP in `standard`, TLS of the suite PKI under `kritis` (#25,
+  ADR 0203). `flow-pki-init` no longer mounts
+  `$PAPAIA_CONFIG_DIR/personal-settings/module-ca` and writes no trust
+  bundle there.
+- `flow-module-relay` joins the app network as well (alias
+  `papaia-flow-api`), so `me-web` and the probe of `papaia-ctl doctor`
+  resolve the address of `flow.runs`; it listens with TLS under `kritis`
+  only and answers `/healthz` in the kit form. The way in of flow-api passes
+  `/healthz` (#24, ADR 0203).
+- The README and the install notes name the pairing `papaia-me` -> `flow` (r)
+  and the command that confirms it. Without it the task list "Meine Aufgaben"
+  of the personal area shows no tasks from Flow.
+- **The link bridge reaches the ingester's tool server** (ADR 0198,
+  Fidonis/papaia#868): `qdrant-ingest-tls` is in `NO_PROXY` of
+  `provider-link` and accepted by `flow-doctor` on its network, beside
+  `qdrant-mcp-tls`.
+
 ## [0.1.0] - 2026-12-05
 
 The first release of the bundle: Flow installed as an add-on of the papaia

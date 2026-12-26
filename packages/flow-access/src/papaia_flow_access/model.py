@@ -35,6 +35,11 @@ CHECK_ROLES = frozenset({"flow-user", "flow-author", "flow-reviewer"})
 MEMBER_ROLE = "flow-member"
 
 
+def acting_roles(roles: frozenset[str]) -> frozenset[str]:
+    """The realm roles with what the catalog role of a member stands for."""
+    return roles | {"flow-user"} if MEMBER_ROLE in roles else roles
+
+
 class FolderError(ValueError):
     pass
 
@@ -140,7 +145,8 @@ class Binding:
 @dataclass(frozen=True)
 class BreakGlass:
     """An activation of break-glass in Flow (SE-27); the realm role alone
-    grants nothing. Payloads need the confirmation of a second person."""
+    grants nothing. Payloads need a confirmation; who may confirm (a second
+    person while four eyes are on) was decided when it was given (ADR 0205)."""
 
     until: dt.datetime
     payload_confirmed_by: str | None = None
@@ -251,7 +257,7 @@ class Principal:
         use this, so they see what the matrix sees."""
         if self.check:
             return CHECK_ROLES
-        return self.roles | {"flow-user"} if MEMBER_ROLE in self.roles else self.roles
+        return acting_roles(self.roles)
 
     def persons(self) -> frozenset[str]:
         """Every person whose duties count for separation of duties."""

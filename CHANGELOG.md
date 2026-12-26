@@ -10,6 +10,31 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Known issues
+
+- **In the platform notifications reach nobody, until the operator sets up the
+  client `flow-directory`.** Flow reads the persons of the realm with it, and
+  the platform does not create it. Without it:
+  1. notifications have no recipient; tasks still appear in the console and in
+     the personal area;
+  2. no workflow that writes, sends or deletes can be submitted: its deputy
+     counts as no active person (`FLOW-DEPUTY-REQUIRED`); no deputy can be
+     chosen in the personal area;
+  3. a person who leaves causes no tasks (hand over folders, change secrets),
+     and delegations to them and an active break-glass access do not end by
+     themselves. Keycloak still keeps the person out. `flow-outage ... lock
+     <person id>` in flow-control does the rest.
+
+  Release 0.1.0 is affected as well; the standalone edition is not. Section
+  "Person directory" of the add-on's README has the command and the steps to
+  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
+
+- **After the loss of the erasure journal a later restore can bring deletions
+  back.** When the journal at the backup target begins anew while Flow keeps its
+  database, the next deletions get numbers the database counts as applied, and a
+  restore leaves them out without a message. Release 0.1.0 is affected as well;
+  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+
 ### Added
 
 - Approval page: the address of an entry of Studio that a hand-over names
@@ -92,6 +117,26 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Workflows start from a conversation in papaia-work. It asks the surface
+  `/mcp/use` for the revision 2025-11-25, was answered with a newer one it
+  does not speak, and listed no tool. The catalog role `flow-member` is offered
+  `run_workflow` there like `flow-user`.
+- The link bridge `provider-link` starts. It refused for want of the settings
+  of the context assertion (ADR 0056), which no delivery set, so no workflow
+  could search the knowledge base of the platform. The audience comes from the
+  approved declaration, and flow-control takes the address of a bridge that is
+  set after the approval (`FLOW_LINK_BRIDGES`); before, its steps failed with
+  `no_endpoint`.
+- Flow asks the realm of the platform for the client scope `aud-<audience>`, as
+  the core names it. Before, every run token for another module was refused
+  there (`Invalid scopes`).
+- A step with a language model sends its prompt and the marked data in one
+  message. Models whose chat template wants the roles to alternate, such as
+  Gemma, answered with an error.
+- In the add-on a call of a language model may take 180 s instead of 30.
+- Templates with a language model can be taken in the add-on: its environment
+  files set `default_model` to the alias `papaia-structured`. Before, such a
+  draft was refused with `FLOW-REL-UNRESOLVED-VARIABLE`.
 - A mail address in a definition (a recipient, an address in a text) is no
   longer refused as a host name (`FLOW-DEF-HOST`); a URL, an IP address or a
   host name beside it still is.
@@ -451,6 +496,41 @@ file mirrors the published releases.
 - `mail/received@1` takes filters: `from` (addresses or `@domain`),
   `subject_contains`, `with_attachment` and `skip_automatic`. A mail that
   does not fit becomes no event and no run; nothing of it reaches Flow.
+- Template S5 "new document in the knowledge base, summary to a team" (#68,
+  ADR 0197): a change event of the ingester starts a service run that reads
+  the document from the search server with a run token of its service
+  identity, has a language model summarise it and notifies a role. The
+  workflow is `confidential`; without a run token nothing is read
+  (`FLOW-LINK-NO-RUN-TOKEN`). Needs the ingester's catalog entry, the
+  pairing `flow-engine` → `mcp-qdrant` and a core that sends the source Flow
+  expects (CORE-P09).
+- Events of add-ons reach Flow under `kritis` too (#39, ADR 0204): the
+  manifest requests a certificate of the suite PKI for the relay
+  `flow-link-in`, whose address the core writes with `https` there, and
+  flow-ingress serves the listener for events of add-ons with it under
+  `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
+  `standard`, where the core writes `http`.
+- Blocks of the platform catalog that act as the person get a run token where
+  the core confirmed the pairing of `flow-engine` with the entry's audience
+  (#67, ADR 0196): flow-control reads the approved callers of an entry
+  (`azp`) from the catalog and follows them without a restart.
+  `FLOW_OIDC_RESOURCES` stays as explicit override; an entry without the
+  pairing still fails with `FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
+  Needs a core that renders `azp`.
+- The link bridge checks an `https` address inside the installation (a single
+  service name, such as the TLS bridge of the search server
+  `qdrant-mcp-tls`) against the CA bundle of the suite PKI and nothing else
+  (#71, ADR 0198); the add-on mounts `$PAPAIA_PKI_DIR/ca-bundle.crt`
+  read-only for it. Without the bundle, or with a certificate of another CA,
+  the step fails with a message starting `tls:` before the token is sent,
+  instead of being retried.
+- The link bridge reaches the core's TLS bridge of the search server on its
+  own network (ADR 0198, decision 6): the add-on names `flow-p-link`
+  `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link` for the core to attach
+  `qdrant-mcp-tls` to, `provider-link` sets `NO_PROXY: qdrant-mcp-tls`, and
+  `flow-doctor` accepts exactly that core service on the network of the link
+  bridge. The network moves from `<base>.60.0/24` to `<base>.61.0/24`, so that
+  `addon upgrade` can create it next to the old one.
 - The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
   runs always, and `flowctl hooks --host NAME` puts it behind the edge
   under a host name of its own, with that name in the edge certificate.
@@ -629,6 +709,27 @@ file mirrors the published releases.
   is the same in every module of the platform. The audit writer runs without
   the kit's new quarantine option, as before, so no migration is needed.
 
+### Changed
+
+- Every approval of Flow follows the platform setting `approvals.four_eyes`
+  (Fidonis/papaia#808, ADR 0205). With `off` (the default outside
+  `kritis`) the person who asked approves alone: an author the own version
+  in every slot the designation allows, the registering person a provider,
+  the proposer a publisher key, lookup table, setting or channel, the
+  creator a connection version, the person who suspended a link its
+  resumption, the activating person the break-glass access to payloads, and
+  the person who started a run, its initiator or the person it acts as the
+  run's approval step (`approval@1`), also through a deputy; one person may
+  fill several slots of a release or a connection version. Such a run
+  approval is listed to the starter and the starter is told about it. Each
+  such approval carries `selbstfreigabe: true` in the chain and the platform
+  row. Neither the data class `confidential` and above nor an unsigned
+  bundle keeps a second person any more. With `on`, and always under
+  `kritis`, the second person stays as before (`FLOW-APPROVAL-SELF` for run
+  approvals); a setting that cannot be read counts as `on`. Delegations
+  keep their rule. Migrations `0051_approvals_follow_four_eyes.sql` and access
+  `0019_breakglass_confirmation_follows_four_eyes.sql`.
+
 ### Fixed
 
 - Editor: Escape in a focus view with changes asks "Änderungen übernehmen?"
@@ -706,6 +807,78 @@ file mirrors the published releases.
   and again when a calendar changes; a schedule configuration the provider
   refuses stops the activation with `FLOW-API-NOT-RUNNABLE`, and the
   provider logs a refused schedule once.
+- **The receiver of add-on events runs in an installation** (ADR 0204,
+  Fidonis/papaia#621). The relay `flow-link-in` sat in the compose profile
+  `flow-links`, which neither the bundle nor an installation enables: an
+  add-on got the address of the receiver from the core and found nobody there.
+  The relay now runs whenever Flow runs; the development stack keeps the
+  profile.
+- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
+  addendum): their network is now `flow-link-ingress` with the range
+  `<base>.62.0/24`. The upgrade creates it; an address plan or firewall that
+  lists Flow's ranges takes it in.
+- Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
+  erasure journal at a backup target, the default (ADR 0160, amended).
+  `erasure-replay` failed with `journal_unavailable` there.
+  With core 1.14.0 or later it applies the deletions since the restore point
+  from the local copy and says when the copy is too old or missing, as after
+  `rollback` and `restore --restart-clean`, which delete its volume. The new
+  action `journal-set-aside` is the way out of a damaged copy. Release 0.1.0
+  keeps the fault: there core 1.14.0 leaves the step out, so deletions since
+  the restore point have to be repeated.
+- Flow starts after `papaia-ctl recover-snapshot`. Release 0.1.0 does not know
+  this trigger: `post-restore` fails there with `trigger`, and Flow stays down.
+- Without a client for the person directory flow-control says so once, with the
+  way to set it up, instead of logging a failed reconciliation every five
+  minutes (ADR 0061, amended). Every other failure stays a warning in each
+  round, and so does a client that is lost once persons are recorded.
+  `papaia-ctl addon run papaia-flow doctor` shows the state of the directory.
+- Persons can grant Flow a delegation in the platform, and test runs of the
+  console sign in. The manifest declares the public key of `flow-engine`
+  under `client_keys`, and `flow-pki-init` hands it to the core next to the
+  key of `flow-console`. Until now the realm held no key for this client:
+  Keycloak answered it with 401 (`invalid_client_credentials` in its events),
+  so nobody could grant the delegation and no workflow ran as a person.
+  Release 0.1.0 is affected; the standalone edition is not. After
+  `papaia-ctl addon upgrade papaia-flow` run
+  `papaia-ctl realm keys apply papaia-flow` once: the upgrade writes the key
+  file but runs no realm sync. A new installation needs no step, `addon
+  start` runs it.
+- The smoke test of the add-on registers the key files handed to the core
+  instead of the keys in Flow's own volume, and a test requires a key file
+  for every client Flow signs in with.
+- flow-api refuses to start with a `FLOW_BOOTSTRAP_ADMIN` that is no person
+  id (#20), the placeholder `CHANGE_ME` of an install without questions
+  included; release 0.1.0 bound such a value as owner of `/` for good. It
+  expects a Keycloak user id, and with a claim of the issuer's own
+  (`FLOW_OIDC_PERSON_CLAIM`) an id as that claim carries it. Empty still skips
+  the bootstrap. Before an upgrade check the setting; the runbook for an
+  installation that holds such a binding is in docs/operations/recovery.md.
+- The personal area of the platform reaches Flow (#25, ADR 0203): the
+  catalog entry `flow.me` names flow-api's way in on port 8080 without a
+  scheme, so the core gives `http` in `standard` and `https` under `kritis`,
+  where the way in presents the certificate of the suite PKI that `me-web`
+  checks against the platform CA. The main listener 8444 with Flow's own CA
+  is no catalog address any more, and `flow-pki-init` no longer writes a
+  trust bundle into the core's folder `personal-settings/module-ca`.
+- `papaia-ctl doctor` and the task list of the personal area reach Flow's
+  catalog entries (#24, ADR 0203): `flow-module-relay` also joins Flow's app
+  network under its alias `papaia-flow-api`, speaks plain HTTP in
+  `standard` (TLS under `kritis` only, as the catalog names it) and answers
+  `GET /healthz` in the kit form `healthz.v1`; the way in of flow-api passes
+  `/healthz` (`/readyz` and `/metrics` stay closed).
+- MCP surface `use`: the standard operations `describe_access` and
+  `check_access` answer in the form of the kit's conformance contract (V-05),
+  so the personal area shows a person's rights on Flow instead of discarding
+  the answer as off-contract. `describe_access` answers `{scopes, as_of}`: one
+  scope of resource type `workflow` per set of rights, naming its workflows
+  (at most 500 in all), `as_of` in UTC. `check_access` takes
+  `resources: [{type, id}]` and the right `read`, `write` or `delete` and
+  answers `{results}` with one `{type, id, allowed}` per asked resource in the
+  asked order. Seeing a workflow is `read`, starting a run of it `write`; no
+  one has `delete`, and a resource that is not a visible workflow is not
+  allowed. The manifest declares the new input and output schemas (ADR 0070,
+  amended).
 - The standalone network `flow-p-schedule` was internal but gave the Docker
   host an address on it; it now has the isolated gateway of every other
   provider network, and a static test covers all `flow-p-*` networks.
@@ -734,9 +907,20 @@ file mirrors the published releases.
   dialled over IPv6, which the networks of the deliveries do not carry:
   HTTP APIs and mail servers with both kinds of address were unreachable.
   Every address of the host is still checked against the blocked ranges.
+- **The link bridge reaches the ingester's tool server** (ADR 0198,
+  Fidonis/papaia#868). The core serves it at
+  `https://qdrant-ingest-tls:8443/mcp` and attaches that bridge to the network
+  of the link bridge: `provider-link` calls it directly, as it does
+  `qdrant-mcp-tls`, and `flow-doctor` accepts it there instead of reporting a
+  foreign member.
 
 ### Security
 
+- Images: the runtime stage of the flow image upgrades passwd and login.defs to
+  1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
+- Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
+  2.41-12+deb13u6, which fixes CVE-2026-136270 (glibc); the base digest
+  carries 2.41-12+deb13u4 (Fidonis/papaia-flow#40).
 - `POST /runs` starts only a workflow that declares a start by a person
   (`manual@1`, `api@1`, `mcp@1`, `form@1`); a workflow that starts by a
   schedule, a webhook or another workflow answers `409
@@ -746,6 +930,7 @@ file mirrors the published releases.
   `id`) in its `with` replaced it at run time, while the release checked
   the declared type and its effect: a tool declared as reading could run
   another action without the approval of a writing one.
+
 - Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
   its rebuilt digest (`sha256:0e7fa202...6771`, was `sha256:c95c67c1...d5fe`).
   The rebuilt image carries busybox 1.38.0-r9 and libcrypto3 and libssl3

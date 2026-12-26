@@ -30,12 +30,12 @@ An entry of the catalog that has no declaration (it cannot be named, shares
 its name, refers outside itself, ...) keeps nothing in use either: while the
 catalog declares the link so, no action approved before gets a call.
 
-Who releases a proposal follows the rule of four eyes (E-18, ADR 0141):
-with the platform setting on (always under ``kritis``) the first person
-asks (``link.release_requested``) and a second, other person releases; with
-it off one person releases alone and the chain flags ``selbstfreigabe``. A
-function that writes or sends data from the class ``confidential`` up is
-released by two persons in either case.
+Who releases a proposal follows the rule of four eyes (E-18, ADR 0141,
+ADR 0205): with the platform setting on (always under ``kritis``) the first
+person asks (``link.release_requested``) and a second, other person
+releases; with it off one person releases alone, whatever the data class of
+a function, and the chain flags ``selbstfreigabe``. The same holds for the
+resumption of a link a person suspended.
 
 A release names the functions (actions) it covers (FLO-58-A2, ADR 0174):
 what is released goes into force, every other function of the declaration
@@ -58,6 +58,7 @@ import dataclasses
 import hashlib
 import json
 import logging
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -73,7 +74,8 @@ from papaia_flow_contract.roles import ROLE_NAME
 from papaia_flow_contract.signing import SECRET_MIN_BYTES
 from papaia_flow_definition.schema import DATA_CLASSES
 from papaia_flow_release.registry import Registry
-from papaia_flow_services import governance, link_install
+from papaia_flow_services import event_secrets, governance, link_install
+from papaia_flow_services.four_eyes import person_rule
 from papaia_flow_services.secret_store import BuiltinSecrets, SecretError
 
 log = logging.getLogger("papaia.flow.links")
@@ -597,9 +599,32 @@ class Links:
     # The four-eyes setting of the platform (ADR 0141); None: no platform
     # catalog, the default off. Always on under kritis.
     four_eyes: Callable[[], bool] | None = None
+    # Signing secrets the platform core provisions, by link (ADR 0204); they
+    # replace the stored ones of those links.
+    provisioned: Callable[[], Mapping[str, event_secrets.Provisioned]] = dict
+    clock: Callable[[], float] = time.time
     _invalid: dict[str, str] = field(default_factory=dict)
     _shadowed: set[str] = field(default_factory=set)
     _reading: tuple[Path, asyncio.Future[list[tuple[str, Found]]]] | None = None
+
+    async def adopt_endpoints(self) -> None:
+        """Take the addresses of the bridges as set now. The approval stored
+        the one of its moment, and a bridge starts only with the approved
+        declaration: without this its address stays empty for good. It is the
+        setting of the operator, as at the approval, so nothing is decided."""
+        rows = await self.pool.fetch(
+            "SELECT p.name, p.endpoint FROM flow_providers.providers p"
+            " JOIN flow_api.links l ON l.provider = p.name AND p.registered_by = 'link:' || l.addon"
+        )
+        for row in rows:
+            address = self.endpoint(row["name"])
+            if address != row["endpoint"]:
+                await self.pool.execute(
+                    "UPDATE flow_providers.providers SET endpoint = $2 WHERE name = $1",
+                    row["name"],
+                    address,
+                )
+                log.info("link %s: the address of its bridge follows the setting", row["name"])
 
     # -- reading the add-on directory -------------------------------------------------
 
@@ -889,7 +914,8 @@ class Links:
         functions: list[str] | None = None,
     ) -> dict[str, Any]:
         """Approve or reject the proposal of ``addon``, or resume a link a
-        person suspended. Never the proposer, never the suspending person.
+        person suspended. The proposer and the suspending person decide only
+        while four eyes are off (ADR 0205).
         ``digest`` is the digest of the declaration the person read
         (``decision_digest`` of the link); it is compared under the row
         lock, so a file that changed in between is not decided unread.
@@ -907,7 +933,12 @@ class Links:
                 raise LinkError("not_proposed", addon)
             if not digest or digest != _decision_digest(row):
                 raise LinkError("changed", addon)
-            if not actor or actor in (row["proposed_by"], row["suspended_by"]):
+            rule = person_rule(
+                self.four_eyes_on(),
+                earlier=[row["proposed_by"], row["suspended_by"]],
+                approver=actor,
+            )
+            if not rule.allowed:
                 raise LinkError("same_person", addon)
             if not approve:
                 if functions is not None:
@@ -923,10 +954,11 @@ class Links:
                 )
                 return {"addon": addon, "state": row["state"], "pending": False}
             if resume:
-                # Back into force as approved; the suspending person is the other one.
+                # Back into force as approved; with four eyes on the suspending
+                # person is the other one.
                 declaration, version = row["approved_declaration"], row["approved_version"]
                 await self._activate(con, row, declaration, str(version), actor, reason)
-                return {"addon": addon, "state": "active", "pending": False}
+                return {"addon": addon, "state": "active", "pending": False, **rule.detail()}
             names = self._named(row, functions)
             persons, needs = self._persons(row, actor, names)
             if needs:
@@ -943,7 +975,7 @@ class Links:
                     "version": row["addon_version"],
                     "persons": persons,
                     "four_eyes": self.four_eyes_on(),
-                    "selbstfreigabe": len(persons) == 1,
+                    "selbstfreigabe": len(persons) == 1 or rule.self_approval,
                     "at_install": False,
                     "functions": names,
                     "kept": kept,
@@ -954,7 +986,7 @@ class Links:
             "state": "active",
             "pending": bool(kept),
             "released_by": persons,
-            "selbstfreigabe": len(persons) == 1,
+            "selbstfreigabe": len(persons) == 1 or rule.self_approval,
             "functions": names,
             "kept": kept,
         }
@@ -985,9 +1017,9 @@ class Links:
         """Who releases the functions ``names`` of the pending declaration of
         ``row`` when ``actor`` does: the persons, and why a second one is
         still missing (empty: ``actor`` may release). A first person counts
-        for the functions they asked for only; the person who asked never
-        releases what needs two; asking ``again`` keeps them the first
-        person."""
+        for the functions they asked for only; while four eyes are on the
+        person who asked never releases them; asking ``again`` keeps them the
+        first person."""
         first = requested_by(row)
         part = {"actions": [a for n in names for a in _entries(row["declaration"], n)]}
         needs = link_install.second_person(part, four_eyes=self.four_eyes_on())
@@ -1114,8 +1146,7 @@ class Links:
         policy holds (``data_class:``, ``egress:``) stays a proposal, the
         rest is released (FLO-58-A2). Switched off, under kritis or for a
         link a person suspended nothing changes. Where the release needs a
-        second person (four eyes, a confidential write) the installer is the
-        first one."""
+        second person (four eyes on) the installer is the first one."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 f"SELECT {_COLUMNS} FROM flow_api.links WHERE addon = $1 FOR UPDATE",  # noqa: S608
@@ -1127,7 +1158,9 @@ class Links:
                 raise LinkError("not_proposed", addon)
             if digest != row["declaration_digest"] or version != row["addon_version"]:
                 raise LinkError("changed", addon)
-            if not actor or actor == row["proposed_by"]:
+            if not person_rule(
+                self.four_eyes_on(), earlier=[row["proposed_by"]], approver=actor
+            ).allowed:
                 raise LinkError("same_person", addon)
             declaration = row["declaration"]
             wider = link_install.widened(row["approved_declaration"], declaration)
@@ -1240,7 +1273,12 @@ class Links:
         return {"addon": addon, "version": stored["version"], "set_at": stored["set_at"]}
 
     async def signing_secrets(self, addon: str) -> tuple[bytes, ...]:
-        """The signing secret of ``addon`` and the one before it."""
+        """The signing secret of ``addon`` and the one before it. A secret the
+        platform core provisions for the link replaces the stored one; its
+        predecessor counts until the rotation window ends (ADR 0204)."""
+        provisioned = self.provisioned().get(addon)
+        if provisioned is not None:
+            return provisioned.secrets(self.clock())
         if self.secrets is None:
             return ()
         out = []

@@ -52,14 +52,14 @@ chat window of the person (its endpoint `POST /hooks/flow` on the service
 `assist-api`). It normally runs in the same installation and is reachable by
 a service name only. The provider `http` refuses such names. A channel of
 kind `webhook` may therefore name one **internal target**: a whole address
-(scheme, host, port and path) that a second person approved for exactly this
-channel (ADR 0120). Three places must agree on the address, letter for
+(scheme, host, port and path) that a person approved for exactly this
+channel (ADR 0120; a second person while four eyes are on, ADR 0205). Three places must agree on the address, letter for
 letter:
 
 | Where | What | Who |
 |---|---|---|
 | proposal of the channel | `flow channel set <name> --kind webhook --connection <connection> --internal-target <address>` | a person who may register providers |
-| approval | `flow channel approve <name> --reason ... --internal-target <address>` | a second person who may approve providers |
+| approval | `flow channel approve <name> --reason ... --internal-target <address>` | a person who may approve providers; while four eyes are on, not the proposer |
 | provider `http` | `FLOW_HTTP_INTERNAL_TARGETS` (add-on: `PAPAIA_FLOW_NOTICE_TARGETS`), comma separated | the operator of the deployment |
 
 An address is always shown and compared in one spelling:
@@ -252,9 +252,11 @@ flow channel disable chat --reason "provider outage"
 ```
 
 A channel marked `external` hands messages to a service outside the
-installation. It is in force only after a second person with the right to
-approve providers decided (`flow channel approve|reject`); the proposer
-never decides. Whatever ceiling it names, an external channel sends the text
+installation. It is in force only after a person with the right to approve
+providers decided (`flow channel approve|reject`); while the four-eyes
+setting of the platform is on (always under `kritis`) the proposer never
+decides, while it is off the proposer may, flagged `selbstfreigabe`
+(ADR 0205). Whatever ceiling it names, an external channel sends the text
 of a message only up to the class `internal`, above it a pointer. A channel
 that is not external is in force at once. The channel `mail` of
 `FLOW_NOTIFY_MAIL_CONNECTION` is set at every start of flow-control and is

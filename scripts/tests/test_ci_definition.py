@@ -356,3 +356,109 @@ def test_the_scan_reports_are_kept_for_90_days(name: str) -> None:
     assert upload["with"]["retention-days"] == 90  # noqa: PLR2004
     runs = [str(s.get("run", "")) for s in steps]
     assert steps.index(upload) > max(i for i, run in enumerate(runs) if "make deps-scan" in run)
+
+
+SIGN_IN_CHECK = ".github/scripts/check-docker-hub-sign-in.sh"
+# What pulls from Docker Hub: a container, a builder or a make target that starts one.
+_PULLS = re.compile(
+    r"\bdocker (?:run|pull|build|buildx create)\b|\bmake (?:lint|edition-lint|core-isolated"
+    r"|test-db|standalone-smoke|addon-smoke|dev-up|test-providers-live"
+    r"|image-(?:build|sbom|packages|secrets|scan|push|sign)|deps-scan)(?![\w-])"
+)
+
+
+def _jobs_with_pulls() -> list[tuple[str, str]]:
+    return [
+        (path.name, name)
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        for name, job in _workflow(path.name)["jobs"].items()
+        if any(_PULLS.search(run) for run in _runs(job))
+    ]
+
+
+def test_the_jobs_that_pull_from_docker_hub_are_found() -> None:
+    assert set(_jobs_with_pulls()) == {
+        *(("ci.yml", j) for j in ("lint", "test-db", "core-isolated", "standalone")),
+        *(("ci.yml", j) for j in ("bundle-smoke", "shellcheck")),
+        *(("images.yml", j) for j in ("images", "release")),
+        *(("nightly.yml", j) for j in ("dev-smoke", "bundle-smoke", "image-scan")),
+        ("providers.yml", "providers-live"),
+    }
+
+
+@pytest.mark.parametrize(("workflow", "job"), _jobs_with_pulls())
+def test_the_sign_in_to_docker_hub_is_checked_before_the_first_pull(
+    workflow: str, job: str
+) -> None:
+    """While Docker Hub refuses the account the hosted runner brings, every
+    pull fails; the job then pulls without a sign-in."""
+    definition = _workflow(workflow)["jobs"][job]
+    runs = _runs(definition)
+    assert runs.count(SIGN_IN_CHECK) == 1
+    check = runs.index(SIGN_IN_CHECK)
+    assert check < min(i for i, run in enumerate(runs) if _PULLS.search(run))
+    # A sign-in of the job itself comes later, so the check never removes it.
+    assert all(check < i for i, run in enumerate(runs) if "docker login" in run)
+    # Service containers are pulled before any step runs.
+    assert "services" not in definition
+
+
+_TOKEN_SERVICE = "unexpected status from GET request to https://auth.docker.io/token?scope=x"
+
+
+@pytest.mark.parametrize(
+    ("answer", "signs_out"),
+    [
+        ("", False),
+        (f"{_TOKEN_SERVICE}: 401 Unauthorized: incorrect username or password", True),
+        (
+            "unexpected status from POST request to https://auth.docker.io/token: "
+            "429 Too Many Requests",
+            True,
+        ),
+        (f"{_TOKEN_SERVICE}: 503 Service Unavailable", False),
+        ("dial tcp: lookup registry-1.docker.io: no such host", False),
+    ],
+)
+def test_a_job_signs_out_only_when_docker_hub_refuses_the_sign_in(
+    tmp_path: Path, answer: str, signs_out: bool
+) -> None:
+    """A network error is no refusal, and only the sign-in to Docker Hub goes.
+    The builder the image jobs name does not exist yet when the check runs."""
+    stand_ins = {
+        "docker": 'echo "$*" >> "$CALLS"\n[ "$1" = logout ] && exit 0\n'
+        '[ -z "$BUILDX_BUILDER" ] || { echo "ERROR: no builder found" >&2; exit 1; }\n'
+        '[ -z "$ANSWER" ] || { echo "$ANSWER" >&2; exit 1; }\n',
+        "sleep": ":\n",
+    }
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in stand_ins.items():
+        (bin_dir / name).write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
+        (bin_dir / name).chmod(0o755)
+    calls = tmp_path / "calls"
+    done = subprocess.run(
+        ["bash", str(ROOT / SIGN_IN_CHECK)],
+        env={
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "BUILDX_BUILDER": "flow-release-1-1-images",
+            "ANSWER": answer,
+            "CALLS": str(calls),
+        },
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    assert ("logout" in calls.read_text(encoding="utf-8").splitlines()) is signs_out
+
+
+def test_the_sign_in_check_is_executable() -> None:
+    listed = subprocess.run(
+        ["git", "ls-files", "--stage", "--", SIGN_IN_CHECK],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert listed.startswith("100755 ")

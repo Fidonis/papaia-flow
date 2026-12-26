@@ -83,6 +83,8 @@ def test_only_api_and_link_share_the_app_network() -> None:
     # flow-prefs-link flow-control's only way to prefs (FL-25) and
     # flow-audit-link its only way to papaia-audit (ADR 0132); flow-hook-relay
     # is the only way to the webhook receiver (ADR 0207).
+    # flow-module-relay is the address of flow.runs for the core's own
+    # services, the personal area and doctor's probe (ADR 0203).
     assert shared == {
         "flow-api",
         "flow-audit-link",
@@ -90,6 +92,7 @@ def test_only_api_and_link_share_the_app_network() -> None:
         "flow-idp-link",
         "flow-link-in",
         "flow-model-link",
+        "flow-module-relay",
         "flow-notice-out",
         "flow-prefs-link",
     }
@@ -217,11 +220,14 @@ def test_bootstrap_admin_is_a_keycloak_user_id() -> None:
 # Run by papaia-ctl restore and rollback only (generation 14, ADR 0160);
 # deploy/tests/test_ops_stack_static.py checks them.
 RESERVED_ACTIONS = ("erasure-replay", "post-restore")
+# Runs in the journal service, which holds the local copy; checked by
+# deploy/tests/test_erasure_journal_contract_static.py.
+JOURNAL_ACTIONS = ("journal-set-aside",)
 
 
 def test_actions_name_services_of_the_actions_profile() -> None:
     for name, action in MANIFEST["actions"].items():
-        if name in RESERVED_ACTIONS:
+        if name in RESERVED_ACTIONS + JOURNAL_ACTIONS:
             continue
         svc = SERVICES[action["service"]]
         assert svc["profiles"] == ["actions"]
@@ -275,9 +281,10 @@ def test_idp_setup_needs_no_resources_of_the_dev_stack() -> None:
 
 def test_reverse_proxy_exposes_api_and_mcp_only() -> None:
     # The core's proxy forwards the whole host; the way in of flow-api passes
-    # only these paths (papaia_flow_services.edge), everything else is 404.
+    # only these paths (papaia_flow_services.edge), everything else is 404;
+    # /healthz is the liveness of the kit form for the core's doctor (ADR 0203).
     assert edge.PREFIXES == ("/api/", "/mcp/")
-    assert frozenset({"/.well-known/security.txt"}) == edge.EXACT
+    assert frozenset({"/.well-known/security.txt", "/healthz"}) == edge.EXACT
     route = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert route["service"] == "flow-api"
     assert str(route["port"]) == SERVICES["flow-api"]["environment"][edge.PORT_ENV]
@@ -332,14 +339,18 @@ def test_every_flow_process_takes_the_platform_security_profile() -> None:
 
 
 def test_other_modules_reach_flow_api_only_through_the_relay() -> None:
-    # ADR 0127, FLOW-P01: one relay on the module network, alias papaia-flow-api.
+    # ADR 0127, FLOW-P01: one relay on the module network, alias papaia-flow-api;
+    # on the app network as well, under the same alias, for the core's own
+    # services (me-web, doctor's probe; ADR 0203).
     relay = SERVICES["flow-module-relay"]
     assert "profiles" not in relay  # runs whenever Flow runs (ADR 0173)
     assert relay["command"] == ["flow-module-relay"]
-    assert _networks("flow-module-relay") == {"flow-relay", "flow-modules"}
+    assert _networks("flow-module-relay") == {"app", "flow-relay", "flow-modules"}
     assert relay["networks"]["flow-modules"]["aliases"] == ["papaia-flow-api"]
+    assert relay["networks"]["app"]["aliases"] == ["papaia-flow-api"]
     members = {n for n in SERVICES if "flow-modules" in _networks(n)}
-    assert members == {"flow-module-relay"}
+    # flow-link-in relays signed events of add-ons (ADR 0204), in every installation.
+    assert members == {"flow-module-relay", "flow-link-in"}
     assert {n for n in SERVICES if "flow-relay" in _networks(n)} == {
         "flow-api",
         "flow-module-relay",
@@ -383,6 +394,7 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
         "flow-ingress",
         "flow-module-relay",
         "flow-hook-relay",
+        "flow-link-in",
     }
     assert requested["flow-db"]["uid"] == 999  # noqa: PLR2004 - postgres of the image
     assert requested["flow-db"]["server"]["dns"] == ["flow-db"]
@@ -397,13 +409,27 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     for name in ("flow-control", "flow-ingress"):
         assert requested[name]["client"] is True, name
         assert "server" not in requested[name], name
-    for name in requested:
+    # The relay flow-link-in passes bytes and holds no key (ADR 0204): its
+    # directory goes to flow-ingress, which serves the listener behind it.
+    link_tls = "${PAPAIA_PKI_DIR:-./pki}/papaia-flow/flow-link-in:/etc/papaia-flow/link-tls:ro"
+    assert requested["flow-link-in"]["server"]["dns"] == ["flow-link-in"]
+    # The core names a service by its container name, else its service name,
+    # or an alias; under kritis one of them must be a name of the certificate.
+    assert SERVICES["flow-link-in"].get("container_name", "flow-link-in") == "flow-link-in"
+    assert "volumes" not in SERVICES["flow-link-in"]
+    for name in set(requested) - {"flow-link-in"}:
         mounts = [
             v for v in SERVICES[name]["volumes"] if isinstance(v, str) and "PAPAIA_PKI_DIR" in v
         ]
-        assert mounts == [
-            f"${{PAPAIA_PKI_DIR:-./pki}}/papaia-flow/{name}:/etc/papaia-flow/tls:ro"
-        ], name
+        expected = [f"${{PAPAIA_PKI_DIR:-./pki}}/papaia-flow/{name}:/etc/papaia-flow/tls:ro"]
+        assert mounts == expected + ([link_tls] if name == "flow-ingress" else []), name
+    assert [n for n, s in SERVICES.items() if link_tls in (s.get("volumes") or [])] == [
+        "flow-ingress"
+    ]
+    ingress = SERVICES["flow-ingress"]["environment"]
+    assert ingress["FLOW_LINK_CERT"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls/tls.crt}"
+    assert ingress["FLOW_LINK_KEY"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls/tls.key}"
+    assert ingress["FLOW_LINK_TLS_DIR"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/link-tls}"
     for name in ("flow-control", "flow-api", "flow-ingress"):
         env = SERVICES[name]["environment"]
         assert env["FLOW_DSN"].endswith(
@@ -422,6 +448,23 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
     # The whole PKI directory is never mounted, and no Flow CA key comes from it.
     assert "${PAPAIA_PKI_DIR}:" not in COMPOSE_TEXT
     assert "PAPAIA_PKI_DIR" in ENV_KEYS
+
+
+def test_the_link_bridge_trusts_the_bundle_of_the_suite_pki_inside() -> None:
+    """ADR 0198: the link bridge checks https addresses inside the
+    installation (the TLS bridge of the search server) against the CA bundle
+    of the suite PKI, mounted read-only on its own; no other file of the PKI
+    and nothing of the core's folder personal-settings/ (ADR 0184)."""
+    bundle = "${PAPAIA_PKI_DIR:-./pki}/ca-bundle.crt:/etc/papaia-flow/ca-bundle.crt:ro"
+    bridge = SERVICES["provider-link"]
+    pki = [v for v in bridge["volumes"] if isinstance(v, str) and "PAPAIA_PKI_DIR" in v]
+    assert pki == [bundle]
+    env = bridge["environment"]
+    assert env["FLOW_LINK_PLATFORM_CA"] == "${PAPAIA_PKI_DIR:+/etc/papaia-flow/ca-bundle.crt}"
+    # Only the bridge and the smoke test read the bundle.
+    readers = {n for n, s in SERVICES.items() if bundle in (s.get("volumes") or [])}
+    assert readers == {"provider-link", "flow-smoke"}
+    assert "SSL_CERT_FILE" not in env
 
 
 # -- the exit of the platform and its protected hosts (FLO-56-A2, ADR 0131) ----------
@@ -511,3 +554,22 @@ def test_only_the_acting_services_mount_the_halt_folder_read_only() -> None:
         mounted.add(name)
     assert mounted == {"flow-control", "flow-worker", "flow-doctor"}
     assert "halt.json:" not in COMPOSE_TEXT
+
+
+def test_every_gallery_template_finds_its_values_on_the_platform() -> None:
+    """A template that names `env.<value>` can be taken in the add-on only when
+    the environment files of the bundle set it; the default model is an alias
+    every model gateway of the core has."""
+    package = ADDON.parents[1] / "packages"
+    shipped = [
+        *(package / "flow-services/src/papaia_flow_services/templates").glob("*.yaml"),
+        *(package / "flow-definition/src/papaia_flow_definition/templates").glob("*/workflow.yaml"),
+    ]
+    used = {v for p in shipped for v in re.findall(r"\benv\.([a-z_]+)", p.read_text("utf-8"))}
+    assert "default_model" in used
+    needs = {n["alias"] for e in MANIFEST["exposes"] if "models" in e for n in e["models"]["needs"]}
+    for name in ("dev", "test", "prod"):
+        path = ADDON / "integration/papaia-flow" / f"environment-{name}.json"
+        values = json.loads(path.read_text("utf-8"))["values"]
+        assert used <= set(values), name
+        assert values["default_model"] in needs

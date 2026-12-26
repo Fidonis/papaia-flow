@@ -5,6 +5,10 @@ C4-02: every commit author is listed in ``docs/provenance/rights-register.toml``
 with a rights grant to Fidonis GmbH and uses an address in an allowed domain.
 No clean-room declaration is required (ADR 0037).
 
+A ``[[commit]]`` entry of the register names one published commit by its full
+SHA and the registered address it counts as. Both checks then run with that
+address, so the commit still needs the sign-off of the registered person.
+
 Usage:
     uv run python scripts/check_commits.py BASE..HEAD [--register FILE] [--only dco|register]
 """
@@ -15,7 +19,7 @@ import argparse
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +38,7 @@ class Commit:
 class Register:
     domains: tuple[str, ...]
     people: dict[str, dict[str, object]]  # keyed by lower-case email
+    counts_as: dict[str, str] = field(default_factory=dict)  # full SHA -> registered address
 
 
 def load_register(path: Path) -> Register:
@@ -41,7 +46,12 @@ def load_register(path: Path) -> Register:
         raise SystemExit(f"rights register missing: {path}")
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     people = {str(p["email"]).lower(): p for p in data.get("person", [])}
-    return Register(domains=tuple(d.lower() for d in data["allowed_domains"]), people=people)
+    counts_as = {str(c["sha"]): str(c["counts_as"]) for c in data.get("commit", [])}
+    return Register(
+        domains=tuple(d.lower() for d in data["allowed_domains"]),
+        people=people,
+        counts_as=counts_as,
+    )
 
 
 def commits(rev_range: str, cwd: Path) -> list[Commit]:
@@ -92,14 +102,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", type=Path, default=REPO_ROOT)
     args = parser.parse_args(argv)
 
-    register = load_register(args.register) if args.only != "dco" else None
+    register = load_register(args.register)
     failures = []
-    found = commits(args.rev_range, args.repo)
+    found = [
+        replace(c, email=register.counts_as.get(c.sha, c.email))
+        for c in commits(args.rev_range, args.repo)
+    ]
     for commit in found:
         reasons = []
         if args.only != "register":
             reasons.append(check_dco(commit))
-        if register is not None:
+        if args.only != "dco":
             reasons.append(check_register(commit, register))
         failures += [f"  {commit.sha[:12]}: {r}" for r in reasons if r]
     if failures:

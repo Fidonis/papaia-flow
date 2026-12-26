@@ -367,6 +367,8 @@ async def world(
             to_archive,
             servers={"paperless-mcp": "https://paperless-mcp/mcp"},
             context_mode="off",
+            # A service inside the installation: checked against the platform CA (ADR 0198).
+            platform=to_archive,
         )
         wiki_bridge = link_bridge.create_app(
             "mediawiki",
@@ -376,6 +378,7 @@ async def world(
             servers={"mediawiki-flow": "https://mediawiki-flow/mcp"},
             redeem=_redeem,
             context_mode="off",
+            platform=to_wiki,
         )
         urls = {
             "paperless": await r.provider("paperless", archive_bridge),

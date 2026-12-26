@@ -13,6 +13,7 @@ patches stay the source. Regenerate this file when a proposal changes.
 - [CORE-P05: The model gateway over TLS under the profile kritis](#core-p05-the-model-gateway-over-tls-under-the-profile-kritis)
 - [CORE-P06: A `flow:` section in the add-on manifest](#core-p06-a-flow-section-in-the-add-on-manifest)
 - [CORE-P07: A directory of the manifests of installed add-ons, and a way in for their events](#core-p07-a-directory-of-the-manifests-of-installed-add-ons-and-a-way-in-for-their-events)
+- [CORE-P08: Approved callers of an entry in the platform catalog](#core-p08-approved-callers-of-an-entry-in-the-platform-catalog)
 - [ADDONS-P01: The document archive declares `document.added` and a read action](#addons-p01-the-document-archive-declares-documentadded-and-a-read-action)
 - [SUITE-P01: One security policy and one reporting path for the suite](#suite-p01-one-security-policy-and-one-reporting-path-for-the-suite)
 - [ASSIST-P01: Gate bindings persisted and tied to the Flow run](#assist-p01-gate-bindings-persisted-and-tied-to-the-flow-run)
@@ -25,6 +26,7 @@ patches stay the source. Regenerate this file when a proposal changes.
 - [STUDIO-P04: One deputy record for the suite, 90 days](#studio-p04-one-deputy-record-for-the-suite-90-days)
 - [SUITE-P03: Data-subject requests across the suite](#suite-p03-data-subject-requests-across-the-suite)
 - [SUITE-P04: Model catalogue for modules and a gateway key per module](#suite-p04-model-catalogue-for-modules-and-a-gateway-key-per-module)
+- [CORE-P09: The CloudEvents source of events a core profile sends to Flow](#core-p09-the-cloudevents-source-of-events-a-core-profile-sends-to-flow)
 - [KM-P01: Token profile: one audience, mandatory client allowlist](#km-p01-token-profile-one-audience-mandatory-client-allowlist)
 - [KM-P02: README and ADR: persons and per-workflow service principals](#km-p02-readme-and-adr-persons-and-per-workflow-service-principals)
 - [KM-P03: Client allowlist rendered from add-on manifests](#km-p03-client-allowlist-rendered-from-add-on-manifests)
@@ -491,6 +493,70 @@ core installed an add-on against a running Flow, `docker exec` into
 (MANAGER-P02).
 
 Source: [core-p07-manifests-of-installed-add-ons.md](core-p07-manifests-of-installed-add-ons.md)
+
+---
+
+## CORE-P08: Approved callers of an entry in the platform catalog
+
+| | |
+|---|---|
+| Target | `papaia` (core) at `830e6e5` (`releases/1.15.0`) |
+| Status | draft, not filed |
+| IDs | Flow ADR 0196, ADR 0136, ADR 0056; SE-93; Fidonis/papaia-flow#67 |
+| Dependencies | none |
+| Patch | no |
+
+## Problem
+
+- A step of a workflow that acts as the person on a tool server of the
+  catalog needs a token for the server's audience. Flow asks for one only
+  where the installation decided that `flow-engine` may obtain that audience
+  (ADR 0196). That decision is the confirmed pairing `flow-engine` →
+  audience, which the realm sync applies.
+- Flow does not see the pairings. The catalog contract has the field for
+  it, `azp` of an entry ("caller clients approved for this audience;
+  rendered from approvals, never from manifests"), but the core does not
+  render it yet. Without it no catalog entry is a run-token target, and the
+  operator has to repeat the pairing in `FLOW_OIDC_RESOURCES`.
+- No pairing `flow-engine` → `mcp-qdrant` is proposed, so a workflow cannot
+  search a collection as the delegating person.
+
+## Proposal
+
+1. **`catalog render` writes `azp`** for every entry with an `audience`:
+   the clients of the pairings with that audience that the realm sync
+   counts (confirmed; a self-approved write pairing only while
+   `approvals.four_eyes` is off) and assigns, sorted, at most 100 (the
+   schema's limit). No entry gets `azp` from a manifest. An audience
+   without such a pairing gets no `azp` (absent, not empty).
+2. **The catalog follows the pairings.** `pairing approve`, `pairing
+   revoke` and the realm sync render the catalog again when the set of
+   counted pairings changes, so a module sees a new or revoked pairing
+   without an add-on operation. The content hash of an entry changes with
+   it; Flow does not bind decisions to that hash (ADR 0136 rule 4), so no
+   approval in Flow is lost.
+3. **With an external identity provider** no realm is synced; `azp`
+   follows the confirmed pairings whose sides are both installed, as the
+   allow lists of the add-on audiences do.
+4. **Pairing for the knowledge base.** The bill of materials of the suite
+   proposes `flow-engine` → `mcp-qdrant`, effect `r`, so that a workflow can
+   search a collection as the delegating person. Writing stays out of it.
+
+## Effect on Flow
+
+flow-control reads `azp` of every entry that declares operations and serves
+persons; where it names `flow-engine` the link of the entry becomes a target
+of run tokens with the entry's audience (ADR 0196). Nothing changes in
+Flow's bundle. Until the core renders `azp`, the setting
+`FLOW_OIDC_RESOURCES` stays the way, and steps without a target fail with
+`FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
+
+## Not checked
+
+No core renders `azp` yet; Flow's side is tested against catalog files that
+carry it.
+
+Source: [core-p08-approved-callers-in-the-catalog.md](core-p08-approved-callers-in-the-catalog.md)
 
 ---
 
@@ -1279,6 +1345,51 @@ Two pieces it needs live elsewhere:
   operator; the add-on bundle does not set them.
 
 Source: [suite-p04-model-catalogue-and-service-keys.md](suite-p04-model-catalogue-and-service-keys.md)
+
+---
+
+## CORE-P09: The CloudEvents source of events a core profile sends to Flow
+
+| | |
+|---|---|
+| Target | `papaia` (core) at `1ccc59a` (`feat/rag-isolation-and-classes`, Fidonis/papaia#878) |
+| Status | draft, not filed |
+| IDs | Flow ADR 0197, ADR 0136, ADR 0115; Fidonis/papaia-flow#68 |
+| Dependencies | none |
+| Patch | no |
+
+### Problem
+
+- The core renders the delivery of the ingester's change events (profile
+  `rag`, `CORE_SENDS` in `tools/lib/events.py`) and writes the entry id into
+  `QI_EVENTS_SOURCE`: `qdrant.ingest`.
+- The ingester puts that value into the CloudEvents `source` of every event.
+  Left empty, it derives `urn:papaia:addon:<link>` from a target that ends in
+  `/links/<link>/events`.
+- Flow derives the link `qdrant-ingest` from the entry and declares its
+  events with the source `urn:papaia:addon:qdrant-ingest` (ADR 0136). Its
+  receiver refuses a structured CloudEvent with any other source
+  (`wrong_source`, ADR 0115). Every change event of the knowledge base would
+  be refused, and template S5 would never start.
+
+### Proposal
+
+1. For a core send whose receiver is Flow's `/links/{entry_slug}/events`,
+   render `QI_EVENTS_SOURCE` empty, so the ingester derives
+   `urn:papaia:addon:<entry slug>` itself; or render that value directly
+   (`urn:papaia:addon:qdrant-ingest`).
+2. Name the rule in `docs/events.md`: the source of a delivery to a receiver
+   of the catalog is `urn:papaia:addon:<entry slug>`, the same for add-ons
+   and core profiles.
+3. A test of the render: the `rag` profile with a receiving Flow gives the
+   source Flow's receiver accepts.
+
+### What Flow does until then
+
+Nothing: the receiver keeps refusing an event whose source differs from the
+declaration, because the source is part of what a person approved.
+
+Source: [core-p09-source-of-core-events.md](core-p09-source-of-core-events.md)
 
 ---
 
