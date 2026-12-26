@@ -1725,6 +1725,21 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.later.title",
+    "text": "Weitere Bausteine ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.file",
+    "text": "Diese Bausteine lesen eine Datei. Bisher bringt kein Auslöser und kein Schritt des Ablaufs eine Datei mit. Fügen Sie zuerst einen Baustein ein, der eine Datei liefert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.data",
+    "text": "Diese Bausteine verarbeiten Daten aus einem früheren Schritt. Bisher liefert der Ablauf keine.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.group.triggers",
     "text": "Auslöser",
     "kind": "text"
