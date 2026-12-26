@@ -365,6 +365,25 @@ echo "OK    realm setup: $first"
 second="$(realm_setup)"
 [[ "$second" == *"(0 changes)" ]] || fail "realm setup not idempotent: $second"
 echo "OK    realm setup again: $second"
+# The core's realm gives the group paths as "groups" (the add-on reads them
+# there, FLOW_OIDC_GROUPS_CLAIM): the stand-in adds that mapper to the scope
+# flow-groups, beside Flow's own kc_groups, which the setup alone looks at.
+TOKEN="$(token)"
+docker run --rm --name "$PROJECT-groups" --network "$APP_NET" -v "$WORK/cfg/certs:/certs:ro" -e TOKEN="$TOKEN" \
+    --entrypoint python3 "$IMAGE" -c '
+import os, httpx
+h = {"Authorization": "Bearer " + os.environ["TOKEN"]}
+base = "https://keycloak:8443/admin/realms/papaia"
+scope = next(s for s in httpx.get(base + "/client-scopes", headers=h, verify="/certs/local-ca.crt").json()
+             if s["name"] == "flow-groups")
+mapper = {"name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
+          "config": {"claim.name": "groups", "full.path": "true", "access.token.claim": "true",
+                     "id.token.claim": "false", "userinfo.token.claim": "false"}}
+r = httpx.post(base + "/client-scopes/" + scope["id"] + "/protocol-mappers/models", json=mapper,
+               headers=h, verify="/certs/local-ca.crt")
+assert r.status_code == 201, r.status_code
+' || fail "groups mapper of the core"
+echo "OK    group paths as groups, as the core gives them"
 find "$WORK/cfg" -name '*token*' | grep -q . && fail "a token file lies in the configuration"
 echo "OK    no token file in the configuration (T58)"
 
