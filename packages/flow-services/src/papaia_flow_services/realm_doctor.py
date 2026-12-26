@@ -215,7 +215,9 @@ ADMIN_API_SCOPE = "kc-admin-api"
 DIRECTORY_ROLES = frozenset({"view-users", "query-users", "query-groups"})
 
 
-def _decision_scope(by_name: dict[str, dict[str, Any]], scopes: list[dict[str, Any]]) -> list[str]:
+def _decision_scope(
+    get: Get, base: str, by_name: dict[str, dict[str, Any]], scopes: list[dict[str, Any]]
+) -> list[str]:
     """SE-48 b: the console asks the identity provider for the scope of a
     decision. Without the scope in the realm, or while the console may not
     ask for it, every approval is refused only when a person decides."""
@@ -225,7 +227,11 @@ def _decision_scope(by_name: dict[str, dict[str, Any]], scopes: list[dict[str, A
     cannot = "approvals cannot be decided in the console"
     if all(s.get("name") != DECISION_SCOPE for s in scopes):
         return [f"{cannot}: the realm has no client scope {DECISION_SCOPE} (SE-48)"]
-    held = {*console.get("optionalClientScopes", ()), *console.get("defaultClientScopes", ())}
+    held = {
+        s.get("name")
+        for kind in ("optional", "default")
+        for s in get(f"{base}/clients/{console['id']}/{kind}-client-scopes") or []
+    }
     if DECISION_SCOPE not in held:
         return [
             f"{cannot}: client {names.CONSOLE} may not ask for the scope"
@@ -249,7 +255,7 @@ def check_realm(get: Get, realm: str) -> list[str]:
     errors.extend(_policies(get, base))
     scopes = get(f"{base}/client-scopes") or []
     errors.extend(_never_audiences(clients, scopes))
-    errors.extend(_decision_scope(by_name, scopes))
+    errors.extend(_decision_scope(get, base, by_name, scopes))
     errors.extend(_person_id(clients, scopes))
     owners: dict[str, list[str]] = {c: [names.ENGINE] for c in _credentials(engine)}
     for client in clients:

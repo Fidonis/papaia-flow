@@ -251,9 +251,9 @@ def _person_id_from_username(api: dict[str, Any]) -> None:
 
 
 def _console(api: dict[str, Any], *optional: str) -> None:
-    api[f"{BASE}/clients"].append(
-        {"id": "c", "clientId": "flow-console", "optionalClientScopes": list(optional)}
-    )
+    api[f"{BASE}/clients"].append({"id": "c", "clientId": "flow-console"})
+    api[f"{BASE}/clients/c/optional-client-scopes"] = [{"name": name} for name in optional]
+    api[f"{BASE}/clients/c/default-client-scopes"] = [{"name": "profile"}]
 
 
 def _console_without_the_decision_scope(api: dict[str, Any]) -> None:
