@@ -97,12 +97,13 @@ def test_scim_needs_a_key_and_keys_rotate(dsn: str, tmp_path: Path) -> None:  # 
                 assert (await scim.get(url, headers=bearer("wrong"))).status_code == 401  # noqa: PLR2004
                 assert (await scim.get(url, headers=bearer(KEY))).status_code == 200  # noqa: PLR2004
                 # Rotation: both keys during the change, then the old one is gone.
-                key_file(tmp_path, ("k1", KEY), ("k2", NEXT))
-                assert (await scim.get(url, headers=bearer(NEXT))).status_code == 200  # noqa: PLR2004
-                key_file(tmp_path, ("k2", NEXT))
                 # A rewrite within the same mtime tick would not be read again.
                 later = keys.stat().st_mtime + 1
+                key_file(tmp_path, ("k1", KEY), ("k2", NEXT))
                 os.utime(keys, (later, later))
+                assert (await scim.get(url, headers=bearer(NEXT))).status_code == 200  # noqa: PLR2004
+                key_file(tmp_path, ("k2", NEXT))
+                os.utime(keys, (later + 1, later + 1))
                 assert (await scim.get(url, headers=bearer(KEY))).status_code == 401  # noqa: PLR2004
                 assert (await scim.get(url, headers=bearer(NEXT))).status_code == 200  # noqa: PLR2004
 
