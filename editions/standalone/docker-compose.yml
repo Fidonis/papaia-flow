@@ -85,10 +85,10 @@ x-gateway: &gateway
 services:
   flow-db:
     <<: *hardened
-    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579}
-    # The entrypoint changes ownership of the data directory once and drops
-    # to the postgres user.
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    # yamllint disable-line rule:line-length
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-ghcr.io/fidonis/papaia-flow-postgres:0.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000000}
+    # postgres of the image, from the start: no root and no capability (ADR 0220).
+    user: "999:999"
     tmpfs: ["/tmp:size=64m,mode=1777", "/var/run/postgresql:size=8m,mode=2777"]
     environment:
       POSTGRES_DB: flow
@@ -114,7 +114,8 @@ services:
   flow-db-init:
     <<: *hardened
     profiles: [idp-bundled]
-    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579}
+    # yamllint disable-line rule:line-length
+    image: ${PAPAIA_FLOW_POSTGRES_IMAGE:-ghcr.io/fidonis/papaia-flow-postgres:0.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000000}
     restart: "no"
     user: "999:999"
     depends_on:

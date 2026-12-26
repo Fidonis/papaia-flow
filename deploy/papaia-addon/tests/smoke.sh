@@ -23,7 +23,7 @@
 # may land in the checkout. The cleanup hands the directory back to the
 # caller before removing it.
 #
-#   make addon-smoke                      # builds papaia-flow:addon-smoke
+#   make addon-smoke                      # builds both images as :addon-smoke
 #   FLOW_IMAGE=papaia-flow:dev deploy/papaia-addon/tests/smoke.sh
 #   SMOKE_SUBNET_BASE=10.243 SMOKE_SUBNET_BASE_B=10.244 deploy/papaia-addon/tests/smoke.sh
 #   SMOKE_PROJECT=x-flow SMOKE_CORE_PROJECT=x-core deploy/papaia-addon/tests/smoke.sh
@@ -40,6 +40,7 @@ set -euo pipefail
 ADDON="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(cd "$ADDON/../.." && pwd)"
 IMAGE="${FLOW_IMAGE:-papaia-flow:addon-smoke}"
+DB_IMAGE="${FLOW_POSTGRES_IMAGE:-papaia-flow-postgres:addon-smoke}"
 PROJECT="${SMOKE_PROJECT:-papaia-flow-smoke}"
 PROJECT_B="$PROJECT-b"
 CORE="${SMOKE_CORE_PROJECT:-papaia-smoke}"
@@ -175,8 +176,8 @@ chmod 0700 "$WORK/backup/erasure-journal"
 } >"$WORK/journal.yml"
 printf 'PAPAIA_CONFIG_DIR=%s\nUID=%s\nOIDC_ISSUER=%s\n' \
     "$WORK/cfg" "$(id -u)" "https://keycloak:8443/realms/papaia" > "$WORK/core.env"
-printf 'PAPAIA_PROJECT=%s\nPAPAIA_FLOW_SSL_CERT_FILE=/certs/local-ca.crt\nPAPAIA_FLOW_IMAGE=%s\nPAPAIA_FLOW_SUBNET_BASE=%s\n' \
-    "$CORE" "$IMAGE" "$BASE" > "$WORK/run.txt"
+printf 'PAPAIA_PROJECT=%s\nPAPAIA_FLOW_SSL_CERT_FILE=/certs/local-ca.crt\nPAPAIA_FLOW_IMAGE=%s\nPAPAIA_FLOW_POSTGRES_IMAGE=%s\nPAPAIA_FLOW_SUBNET_BASE=%s\n' \
+    "$CORE" "$IMAGE" "$DB_IMAGE" "$BASE" > "$WORK/run.txt"
 answers="$( (cd "$REPO" && uv run --quiet python scripts/smoke_answers.py --bundle "$ADDON" \
     --answers "$ADDON/tests/smoke-answers.txt" --answers "$WORK/run.txt" \
     --core-env "$WORK/core.env" --out "$WORK/smoke.env") 2>&1)" || fail "$answers"
