@@ -440,7 +440,8 @@ class Releases:
         submitted or wrote the version). A named person or group comes from
         the entries frozen with the version, a designated person from the
         designations of the folder, a reviewer from the bindings of the
-        folder. The slot of a service account names nobody here."""
+        folder, and for the slot of a service account the persons who may
+        assign that account (FLO-27-A4)."""
         persons: set[str] = set()
         groups: set[str] = set()
         row = await self.pool.fetchrow(
@@ -455,6 +456,20 @@ class Releases:
         roles: set[str] = set()
         for slot in [s for s in _json(row["slots"]) if s not in set(row["decided"])]:
             entry = entry_of(slot, _json(row["approvers"]))
+            if slot == service_accounts.SLOT:
+                async with self.pool.acquire() as con:
+                    account = await self._account(con, release_id)
+                persons |= {
+                    r["subject"]
+                    for r in await self.pool.fetch(
+                        "SELECT subject FROM flow_access.service_account_rights"
+                        " WHERE revoked_at IS NULL AND \"right\" = 'assign' AND kind = 'person'"
+                        " AND account = $1 AND environment = $2",
+                        account,
+                        row["environment"],
+                    )
+                }
+                continue
             if entry is None:
                 roles |= {slot} & (DESIGNATED | {"reviewer"})
                 continue
