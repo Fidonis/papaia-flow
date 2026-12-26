@@ -608,7 +608,7 @@ def test_a_submission_tells_the_persons_who_can_decide_it(dsn: str) -> None:  # 
             assert [t["person_id"] for t in told] == ["P-lea", "P-nora"]
             (mine,) = await r.api.control.notifications.mine("P-nora")
             assert mine["href"].endswith(f"/tasks/releases/{rid}")
-            assert mine["title"] == "A version of “hello” waits for approval"
+            assert mine["title"] == "Version von „hello“ wartet auf Freigabe"
 
     run(body())
 
