@@ -106,6 +106,15 @@ def test_deputy_decides_for_a_person_the_approval_rules_name(dsn: str) -> None: 
                 await approval_rules.store(
                     con, {"tiers": {"T": {"mode": "before_use", "entries": [rules]}}}, actor="P-adm"
                 )
+            # Without a binding of their own a named person has nothing to
+            # hand on: a second name in the entry is their deputy then.
+            bare = await delegate(r, "flow-user", sub="nora", to="P-xaver")
+            assert bare.json()["code"] == "FLOW-API-DELEGATION-REFUSED", bare.text
+            for person in ("P-nora", "P-otto"):
+                await r.api.access.bind(
+                    SubjectKind.PERSON, person, "/", FolderRole.REVIEWER,
+                    r.api.environment.name, "t",
+                )  # fmt: skip
             made = await delegate(r, "flow-user", sub="nora", to="P-xaver")
             assert made.status_code == 201, made.text  # noqa: PLR2004
             submitted = await post(
@@ -123,11 +132,11 @@ def test_deputy_decides_for_a_person_the_approval_rules_name(dsn: str) -> None: 
             assert other.status_code == 201, other.text  # noqa: PLR2004
             unnamed = await post(
                 r, f"/releases/{rid}/decision", {**as_deputy, "on_behalf_of": "P-otto"},
-                "flow-user", sub="xaver", groups=(),
+                "flow-reviewer", sub="xaver", groups=(),
             )  # fmt: skip
             assert unnamed.status_code >= 400, unnamed.text  # noqa: PLR2004
             done = await post(
-                r, f"/releases/{rid}/decision", as_deputy, "flow-user", sub="xaver", groups=()
+                r, f"/releases/{rid}/decision", as_deputy, "flow-reviewer", sub="xaver", groups=()
             )
             assert done.status_code == 200, done.text  # noqa: PLR2004
             assert done.json()["state"] == "approved", done.text
