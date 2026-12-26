@@ -13,8 +13,8 @@ from typing import Any
 from api_support import ApiRig, api_rig, auth, reset_broker
 from engine_support import dsn, run  # noqa: F401 - fixture
 from test_broker import CALLER_API
-from test_releases import CALLER_SET
 from test_oidc import token
+from test_releases import CALLER_SET
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_release.environment import ConnectionBinding, Environment
