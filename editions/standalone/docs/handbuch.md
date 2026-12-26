@@ -867,6 +867,15 @@ Ablauf:
 3. **Images** der neuen Version laden, jedes mit Version und Prüfsumme
    (Digest). Die Einstellungen übernehmen die neuen Image-Angaben und neue
    Einstellungen der Lieferung mit ihrer Vorgabe; eigene Werte bleiben.
+   Danach nennt der Befehl die laufenden Abläufe, die auf der neuen Version
+   anhalten, weil sich ein Baustein so geändert hat, dass ihre freigegebene
+   Version ihn nicht mehr deckt, jeweils mit dem Baustein. Ein solcher
+   Ablauf läuft wieder, sobald eine neue Version von ihm eingereicht und
+   freigegeben ist. Das Upgrade läuft weiter; lässt sich die Liste nicht
+   ermitteln, sagt der Befehl das, und flow-control nennt die Abläufe nach
+   dem Start in seinem Protokoll. Verträgliche Änderungen (ein neues
+   optionales Feld, ein neues Ergebnisfeld, ein geänderter Text) halten
+   keinen Ablauf an.
 4. **Neustart.** Migrationen der Datenbank laufen beim Start. Vorher legt
    der Befehl den festgehaltenen Migrationsstand, den Namen des Archivs und
    die bisherigen Einstellungen in `config/` ab

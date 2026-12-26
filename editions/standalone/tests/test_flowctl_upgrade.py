@@ -73,14 +73,14 @@ def test_with_consent_the_change_is_named_first_and_the_upgrade_runs(delivery: D
     assert done.code == OK, done.out + done.err
     assert done.out.index("FLOW_OLD heißt jetzt FLOW_NEW") < done.out.index("1/4")
     # State of the migrations (the databases, then each of the two), backup
-    # (dump, pack), images, start in order, smoke test.
+    # (dump, pack), images, the workflows that halt, start in order, smoke test.
     verbs = delivery.verbs()[before:]
-    assert verbs[:9] == ["exec", "exec", "exec", "exec", "run", "pull", "up", "run", "up"]
+    assert verbs[:10] == ["exec", "exec", "exec", "exec", "run", "pull", "run", "up", "run", "up"]
     # Before any change the archive was read once in full.
     calls = delivery.calls()
     verified = next(index for index, call in enumerate(calls) if "verify" in call)
     assert verified < next(index for index, call in enumerate(calls) if "pull" in call)
-    assert set(verbs[9:]) <= {"ps", "exec", "run"}
+    assert set(verbs[10:]) <= {"ps", "exec", "run"}
     # The one action of the smoke test: its check persons, created and removed.
     actions = [c[c.index("check-persons") + 1] for c in calls if "check-persons" in c]
     assert actions == ["remove", "create", "remove"]
@@ -653,3 +653,42 @@ def test_an_upgrade_gives_an_installation_without_roles_the_person_roles(
     # A missing role fails the smoke of the upgrade, which ends on the version before.
     assert done.code == FAILED
     assert "realm role flow-member is missing" in done.out + done.err
+
+
+def test_the_workflows_that_halt_are_named_before_anything_restarts(delivery: Delivery) -> None:
+    """Issue 206: the image of the new version names the live workflows that
+    halt at a changed building block; the list stands before the restart and
+    the upgrade goes on."""
+    _installed(delivery)
+    _release(delivery)
+    delivery.scenario(halting="rechnung-ablegen\tfiles/write_file@1, docs/csv_read@1\n")
+    done = delivery.run("upgrade", "--version=0.2.0")
+    assert done.code == OK, done.out + done.err
+    assert "rechnung-ablegen: files/write_file@1, docs/csv_read@1" in done.out
+    assert done.out.index("rechnung-ablegen") < done.out.index("3/4")
+    # Asked of the image of the new version, without starting a service for it.
+    asked = next(c for c in delivery.calls() if "papaia_flow_services.upgrade_check" in c)
+    assert "--no-deps" in asked
+    assert asked[asked.index("--project-directory") + 1] == str(delivery.home)
+    calls = delivery.calls()
+    assert calls.index(asked) > next(i for i, c in enumerate(calls) if "pull" in c)
+    assert "version=0.2.0" in _marker(delivery)
+
+
+def test_without_halting_workflows_the_upgrade_says_so(delivery: Delivery) -> None:
+    _installed(delivery)
+    _release(delivery)
+    done = delivery.run("upgrade", "--version=0.2.0")
+    assert done.code == OK, done.out + done.err
+    assert "Kein laufender Ablauf hält wegen eines geänderten Bausteins an." in done.out
+
+
+def test_a_list_that_cannot_be_drawn_does_not_stop_the_upgrade(delivery: Delivery) -> None:
+    _installed(delivery)
+    _release(delivery)
+    delivery.scenario(halting_code=1)
+    done = delivery.run("upgrade", "--version=0.2.0")
+    assert done.code == OK, done.out + done.err
+    assert "ließ sich vorab nicht prüfen" in done.out
+    assert "version=0.2.0" in _marker(delivery)
+

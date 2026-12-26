@@ -341,6 +341,11 @@ file mirrors the published releases.
   workflow that halts because a building block changed in a way its
   approved version does not cover, with the building block (issue 206).
   Until now this showed only when a run of the workflow reached the step.
+- `flowctl upgrade` names, after loading the images and before anything
+  restarts, the live workflows that halt on the new version at a changed
+  building block (issue 206). The image of the new version reads the
+  approved versions of the running one; the upgrade goes on, also when the
+  list cannot be drawn.
 
 - papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
   console. The release changes no markup and no variable of the shell; it
