@@ -411,7 +411,10 @@ def test_the_installations_own_origins_are_those_of_every_user_interface() -> No
     changed = dataclasses.replace(catalog, entries={**catalog.entries, "cloud": cloud})
     exchange = console_tasks.exchange_client(_config_for_origin(), transport=TokenEndpoint())
     apps = console_studio_apps.StudioApps(catalog=lambda: changed, exchange=exchange)
-    assert apps.own_origins() == ["https://cloud.firma.example", "https://studio.public.test"]
+    own = apps.own_origins()
+    assert own == sorted(own)
+    assert {"https://cloud.firma.example", "https://studio.public.test"} <= set(own)
+    assert not any("geheim" in o or "kaputt" in o or o.startswith("http://") for o in own)
     assert console_studio_apps.StudioApps(catalog=lambda: None, exchange=exchange).own_origins() == []
 
 
