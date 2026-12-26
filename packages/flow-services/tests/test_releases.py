@@ -19,7 +19,7 @@ from engine_support import dsn, reset_schema, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_definition.compliance import Codetermination
-from papaia_flow_definition.validation import validate_text
+from papaia_flow_definition.validator import validate_text
 from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import approval_rules, workflows
 from papaia_flow_services.api import PREFIX
