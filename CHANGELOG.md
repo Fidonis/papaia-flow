@@ -116,6 +116,13 @@ file mirrors the published releases.
 
 ### Changed
 
+- Editor: the palette and the block choice show first the blocks that fit
+  the workflow as it stands. A block that reads a file (PDF, Excel, a Word
+  template) is listed under "Weitere Bausteine" until a trigger or a step
+  brings a file, a block that works on data of an earlier step (CSV, XML)
+  until the workflow gives data; the list says what is missing, and the
+  block can still be taken. The rule is read from the catalogue (`effect`,
+  the `artifact` field), for add-on blocks too.
 - Template gallery: taking a template asks who decides and who is told, takes
   the place of the tiles, and derives the short name from the title (ADR 0165,
   addendum 2).
