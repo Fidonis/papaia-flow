@@ -250,6 +250,28 @@ def _person_id_from_username(api: dict[str, Any]) -> None:
     api[f"{BASE}/client-scopes"][1]["protocolMappers"][0]["config"]["user.attribute"] = "username"
 
 
+def _console(api: dict[str, Any], *optional: str) -> None:
+    api[f"{BASE}/clients"].append(
+        {"id": "c", "clientId": "flow-console", "optionalClientScopes": list(optional)}
+    )
+
+
+def _console_without_the_decision_scope(api: dict[str, Any]) -> None:
+    _console(api, "offline_access")
+    api[f"{BASE}/client-scopes"].append({"id": "s-d", "name": "flow:approval.decide"})
+
+
+def _no_decision_scope_in_the_realm(api: dict[str, Any]) -> None:
+    _console(api, "flow:approval.decide")
+
+
+def test_a_console_that_may_ask_for_the_decision_scope_passes() -> None:
+    api = copy.deepcopy(good())
+    _console(api, "flow:approval.decide")
+    api[f"{BASE}/client-scopes"].append({"id": "s-d", "name": "flow:approval.decide"})
+    assert run(api) == []
+
+
 def _api_keeps_a_key(api: dict[str, Any]) -> None:
     attributes = _client(api, "flow")["attributes"]
     attributes.update({"use.jwks.string": "true", "jwks.string": _jwks("old-1")})
@@ -282,6 +304,11 @@ def _api_keeps_a_key(api: dict[str, Any]) -> None:
         (_identity_secret, "client svc-flow-demo does not use private_key_jwt"),
         (_shares_flow_key, "clients flow-engine, svc-flow-demo share a credential"),
         (_no_jwks, "client svc-flow-demo has no registered key"),
+        (
+            _console_without_the_decision_scope,
+            "client flow-console may not ask for the scope flow:approval.decide",
+        ),
+        (_no_decision_scope_in_the_realm, "the realm has no client scope flow:approval.decide"),
     ],
 )
 def test_each_deviation_is_an_error(change: Any, expected: str) -> None:

@@ -30,6 +30,10 @@ Reads the realm over the Keycloak admin API (read only) and reports errors:
   realm defines the provider's scope ``kc-admin-api`` and the directory
   client lacks it as a default scope (the administration API then refuses
   its token with 401 and the directory never fills).
+* SE-48 b: the client ``flow-console`` (if present) may not ask for the
+  scope ``flow:approval.decide``, or the realm has no such client scope: the
+  console could then decide no approval, which nothing else shows before a
+  person decides.
 * ADR 0069, SE-12 b: no mapper puts the Keycloak user id into the claim
   ``person_id``, or a mapper fills it from anything else. A user attribute
   or the user name can be changed, and a person who can change the own
@@ -58,6 +62,7 @@ from papaia_flow_services.exchange import FORBIDDEN_ROLES
 
 Get = Callable[[str], Any]
 MARKER_ROLE = "flow-service-identity"
+DECISION_SCOPE = "flow:approval.decide"
 DOWNSCOPE = "downscope-assertion-grant-enforcer"
 # Conditions that limit a client policy to named clients or scopes (PLT-16-A1);
 # grant-type, any-client or client-access-type name no set of clients.
@@ -210,6 +215,25 @@ ADMIN_API_SCOPE = "kc-admin-api"
 DIRECTORY_ROLES = frozenset({"view-users", "query-users", "query-groups"})
 
 
+def _decision_scope(by_name: dict[str, dict[str, Any]], scopes: list[dict[str, Any]]) -> list[str]:
+    """SE-48 b: the console asks the identity provider for the scope of a
+    decision. Without the scope in the realm, or while the console may not
+    ask for it, every approval is refused only when a person decides."""
+    console = by_name.get(names.CONSOLE)
+    if console is None:
+        return []
+    cannot = "approvals cannot be decided in the console"
+    if all(s.get("name") != DECISION_SCOPE for s in scopes):
+        return [f"{cannot}: the realm has no client scope {DECISION_SCOPE} (SE-48)"]
+    held = {*console.get("optionalClientScopes", ()), *console.get("defaultClientScopes", ())}
+    if DECISION_SCOPE not in held:
+        return [
+            f"{cannot}: client {names.CONSOLE} may not ask for the scope"
+            f" {DECISION_SCOPE} (SE-48); assign it as an optional client scope"
+        ]
+    return []
+
+
 def check_realm(get: Get, realm: str) -> list[str]:
     """Errors of ``realm``; ``get`` returns the parsed JSON of an admin API path."""
     base = f"/admin/realms/{realm}"
@@ -225,6 +249,7 @@ def check_realm(get: Get, realm: str) -> list[str]:
     errors.extend(_policies(get, base))
     scopes = get(f"{base}/client-scopes") or []
     errors.extend(_never_audiences(clients, scopes))
+    errors.extend(_decision_scope(by_name, scopes))
     errors.extend(_person_id(clients, scopes))
     owners: dict[str, list[str]] = {c: [names.ENGINE] for c in _credentials(engine)}
     for client in clients:

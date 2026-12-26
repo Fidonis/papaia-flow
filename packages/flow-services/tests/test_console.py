@@ -936,10 +936,11 @@ def test_without_the_decision_scope_at_the_issuer_the_page_names_the_refusal(
         assert page.path == "/tasks/approvals/7"
         result_id = parse_qs(page.query)["decision"][0]
         result = (await r.browser.get(f"/auth/decision/{result_id}")).json()
-        assert result["status"] == 403  # noqa: PLR2004
-        assert result["body"]["code"] == "FLOW-APPROVAL-SCOPE-REQUIRED"
-        # The catalogue's words in the page's language (pattern 8).
-        assert result["body"]["title"].startswith("Freigaben entscheiden Sie in Flow")
+        assert result["status"] == 503  # noqa: PLR2004
+        assert result["body"]["code"] == "FLOW-APPROVAL-NOT-SET-UP"
+        # The catalogue's words in the page's language (pattern 8): the
+        # installation is not set up, the person is sent to the administration.
+        assert result["body"]["title"].startswith("Freigaben können in dieser Installation")
 
     run(tmp_path, scenario, decision_scope=False)
 
