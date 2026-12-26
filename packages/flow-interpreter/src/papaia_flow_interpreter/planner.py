@@ -1256,6 +1256,12 @@ class Interpreter:
                 config=config,
             )
         if kind in ("wait_signal", "approval"):
+            if kind == "approval" and isinstance(step.get("title"), str):
+                # What the person is asked, with the values of the run: the
+                # task shows it and the decision's hash covers it (SE-48).
+                # ``title`` is a field of every step and so no part of the
+                # configuration otherwise.
+                config["title"] = str(self._render(step["title"], scope))
             if kind == "approval" and "due" in step:
                 # In working time the due time comes from the calendar (ADR 0077).
                 timeout = None if is_business(step["due"]) else seconds(step["due"])
