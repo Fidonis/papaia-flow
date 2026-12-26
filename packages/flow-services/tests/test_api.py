@@ -442,6 +442,13 @@ async def _set_calendar(r: ApiRig) -> Any:
     return "/calendars", body, effect
 
 
+async def _set_approval_rules(r: ApiRig) -> Any:
+    async def effect() -> Any:
+        return await r.env.pool.fetchval("SELECT version FROM flow_api.approval_rules")
+
+    return "/approval-rules", {"document": {"tiers": {"T": {"mode": "none"}}}}, effect
+
+
 async def _set_deputy(r: ApiRig) -> Any:
     """The deputy of a workflow (ADR 0167): an active person who is not the owner."""
     await r.apply(HELLO, state="draft")
@@ -1518,6 +1525,7 @@ SETUPS: dict[str, Setup] = {
     "decide_task": _decide_task,
     "submit_task_form": _submit_task_form,
     "set_calendar": _set_calendar,
+    "set_approval_rules": _set_approval_rules,
     "set_deputy": _set_deputy,
     "create_subject_request": _subject_request,
     "propose_lookup": _propose_lookup,

@@ -101,3 +101,25 @@ def no_approval(
         and not service_account
         and set(slots) <= {REVIEWER}
     )
+
+
+# What a level means in the words of the settings page, and its mode while
+# it is fixed.
+_FIXED = {"G": NONE, "H": BEFORE_USE, "K": BEFORE_USE}
+
+
+def rows(rules: ApprovalRules) -> list[dict[str, Any]]:
+    """One row per level for the settings page: the modes an administrator
+    may choose (one: the level is fixed) and the mode in force."""
+    out = []
+    for level in ("G", "T", "H", "K"):
+        choices = CHOICES.get(level)
+        out.append(
+            {
+                "level": level,
+                "choices": list(choices) if choices else [_FIXED[level]],
+                "mode": rules.team if level == "T" else _FIXED[level],
+                "two_persons": level == "K",
+            }
+        )
+    return out

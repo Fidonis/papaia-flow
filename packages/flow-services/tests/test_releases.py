@@ -407,6 +407,46 @@ def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> No
     run(body())
 
 
+def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            get = lambda *roles, sub: r.http.get(  # noqa: E731
+                PREFIX + "/approval-rules", headers=auth(*roles, sub=sub)
+            )
+            assert (await get("flow-author", sub="anna")).status_code == 403  # noqa: PLR2004
+            first = await get("flow-admin", sub="adm")
+            assert first.status_code == 200, first.text  # noqa: PLR2004
+            assert (first.json()["version"], first.json()["document"]) == (0, {})
+            rows = {row["level"]: row for row in first.json()["rows"]}
+            assert rows["T"] == {
+                "level": "T",
+                "choices": ["before_use", "none"],
+                "mode": "before_use",
+                "two_persons": False,
+            }
+            assert [rows[level]["choices"] for level in "GHK"] == [
+                ["none"],
+                ["before_use"],
+                ["before_use"],
+            ]
+            free = {"document": {"tiers": {"T": {"mode": "none"}}}}
+            refused = await post(r, "/approval-rules", free, "flow-author", sub="anna")
+            assert refused.status_code == 403, refused.text  # noqa: PLR2004
+            for wrong in ({"tiers": {"H": {"mode": "none"}}}, {"tiers": {"T": {"mode": "x"}}}):
+                bad = await post(r, "/approval-rules", {"document": wrong}, "flow-admin", sub="adm")
+                assert bad.status_code == 400, bad.text  # noqa: PLR2004
+            done = await post(r, "/approval-rules", free, "flow-admin", sub="adm")
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert (done.json()["version"], done.json()["changed_by"]) == (1, "P-adm")
+            assert {row["level"]: row["mode"] for row in done.json()["rows"]}["T"] == "none"
+            chained = await r.env.pool.fetchval(
+                "SELECT count(*) FROM flow_gov.chain WHERE action = 'approval_rules.changed'"
+            )
+            assert chained == 1
+
+    run(body())
+
+
 def test_deployer_never_activates(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
