@@ -72,7 +72,13 @@ const COMPLETE: Saved = { empty: [], issues: [] };
 /** Picks a block in the block choice of an insert point. */
 async function insertAt(page: Page, point: string, block: string, keepOpen = false): Promise<void> {
   await page.getByRole("button", { name: point }).click();
-  await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: block, exact: true }).click();
+  const choice = page.getByRole("dialog", { name: "Baustein wählen" });
+  const wanted = choice.getByRole("button", { name: block, exact: true });
+  if (!(await wanted.isVisible())) {
+    // A block that needs a file or data the workflow does not bring yet is listed under "Weitere Bausteine".
+    await choice.locator("summary").click();
+  }
+  await wanted.click();
   if (keepOpen) {
     // The settings stay open; the workflow shows beside them.
     await page.getByRole("button", { name: "Ablauf daneben zeigen" }).click();

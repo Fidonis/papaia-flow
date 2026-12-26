@@ -31,6 +31,7 @@ import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
 import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule, ruleText } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
+import { fitting, type Later } from "./fitting";
 import { Palette, sourceHeading } from "./Palette";
 import { Problems, StepForm, type FormHandle, type Neighbour } from "./StepForm";
 import { formOf, FormPreview } from "./FormPreview";
@@ -271,6 +272,8 @@ export function Editor({
   const current = useRef(history);
   current.current = history;
   const definition = history.present;
+  // The blocks that fit the workflow as it stands; the others are listed last with what is missing.
+  const fit = useMemo(() => fitting(blocks, definition), [blocks, definition]);
   const readOnly = lockedBy !== null;
   // The triggers of the last state that had any: after a removal the
   // findings still name a field by its label.
@@ -1444,7 +1447,7 @@ export function Editor({
         {!readOnly &&
           trial === null &&
           (paletteOpen && !focusing ? (
-            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={() => togglePalette(false)} onPick={pickBlock} />
+            <Palette lang={lang} blocks={fit.now} later={fit.later} hidden={hidden} onHide={() => togglePalette(false)} onPick={pickBlock} />
           ) : (
             <div className="flow-editor-rail">
               <button
@@ -1465,7 +1468,7 @@ export function Editor({
           ))}
         {focusing && paletteOver && (
           <div id="flow-editor-palette-over" className="flow-editor-palette-over" ref={paletteOverBox}>
-            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={closePaletteOver} onPick={pickBlock} />
+            <Palette lang={lang} blocks={fit.now} later={fit.later} hidden={hidden} onHide={closePaletteOver} onPick={pickBlock} />
           </div>
         )}
         <div className="flow-editor-stage" data-side={side === null ? undefined : "focus"} data-context={side !== null && contextShown ? "shown" : undefined}>
@@ -1495,7 +1498,8 @@ export function Editor({
           {chooser !== null && (
             <Chooser
               lang={lang}
-              blocks={blocks.filter((b) => b.kind === (chooser.list === TRIGGERS ? "trigger" : "step"))}
+              blocks={fit.now.filter((b) => b.kind === (chooser.list === TRIGGERS ? "trigger" : "step"))}
+              later={chooser.list === TRIGGERS ? [] : fit.later}
               onChoose={(block) => insert(chooser, block)}
               onClose={() => {
                 setChooser(null);
@@ -1950,6 +1954,8 @@ function Chooser(props: {
   /** The name of the dialog, shown as its heading; "Baustein wählen" (not shown) by default. */
   readonly title?: string;
   readonly blocks: readonly BlockChoice[];
+  /** Blocks that need something the workflow does not bring yet; listed last, with what is missing. */
+  readonly later?: readonly Later[];
   readonly onChoose: (block: BlockChoice) => void;
   readonly onClose: () => void;
 }): ReactElement {
@@ -1957,7 +1963,9 @@ function Chooser(props: {
   const heading = useId();
   const [query, setQuery] = useState("");
   // Many blocks are searched and grouped as in the palette; a few stay a plain list.
-  const searchable = props.blocks.length > CHOOSER_PLAIN;
+  const later = props.later ?? [];
+  const searchable = props.blocks.length + later.length > CHOOSER_PLAIN;
+  const laterHits = searchBlocks(later.map((l) => l.block), query);
   useEffect(() => box.current?.querySelector<HTMLElement>("input, button")?.focus(), []);
   const named = props.title === undefined ? { "aria-label": text(props.lang, "editor.chooseBlock") } : { "aria-labelledby": heading };
   const groups = searchable ? groupBlocks(searchBlocks(props.blocks, query)) : [{ group: "", source: undefined, blocks: props.blocks }];
@@ -1993,9 +2001,9 @@ function Chooser(props: {
           />
         </div>
       )}
-      {props.blocks.length === 0 ? (
+      {props.blocks.length === 0 && later.length === 0 ? (
         <p>{text(props.lang, "editor.noBlocks")}</p>
-      ) : hits.length === 0 ? (
+      ) : hits.length === 0 && laterHits.length === 0 ? (
         <p role="status">{text(props.lang, "editor.noHits")}</p>
       ) : searchable ? (
         groups.map(({ group, source, blocks }) => (
@@ -2006,6 +2014,19 @@ function Chooser(props: {
         ))
       ) : (
         <ul>{props.blocks.map(choice)}</ul>
+      )}
+      {laterHits.length > 0 && (
+        <details className="flow-editor-palette-later" open={query.trim() !== "" ? true : undefined}>
+          <summary>{text(props.lang, "editor.later.title", { n: String(laterHits.length) })}</summary>
+          {(["file", "data"] as const)
+            .filter((need) => later.some((l) => l.need === need && laterHits.includes(l.block)))
+            .map((need) => (
+              <section key={need} aria-labelledby={`${heading}-later-${need}`}>
+                <p id={`${heading}-later-${need}`}>{text(props.lang, `editor.later.${need}` as TextKey)}</p>
+                <ul>{later.filter((l) => l.need === need && laterHits.includes(l.block)).map((l) => choice(l.block))}</ul>
+              </section>
+            ))}
+        </details>
       )}
       <button type="button" className={classes.btn} onClick={props.onClose}>
         {text(props.lang, "editor.close")}
