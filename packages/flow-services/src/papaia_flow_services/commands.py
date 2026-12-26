@@ -73,8 +73,10 @@ from papaia_flow_release.approval import EXPRESS_LEVELS, promotion_slots
 from papaia_flow_release.bundle import BundleError
 from papaia_flow_release.environment import Environment
 from papaia_flow_release.lock import pinned_env
+from papaia_flow_release.rules import RulesError
 from papaia_flow_release.versioning import VersionError, clean_label, clean_note
 from papaia_flow_services import (
+    approval_rules,
     blocklog,
     channels,
     declared_secrets,
@@ -420,6 +422,7 @@ class LocalControl:
             "decide_connection": self.decide_connection,
             "decide_approval": self.decide_approval,
             "set_calendar": self.set_calendar,
+            "set_approval_rules": self.set_approval_rules,
             "propose_lookup": self.propose_lookup,
             "decide_lookup": self.decide_lookup,
             "list_secrets": self.list_secrets,
@@ -956,7 +959,7 @@ class LocalControl:
         if held:
             raise _error(declared_secrets.NOT_DECLARED, "; ".join(held))
         release = prepared.release
-        alone = prepared.change == "cosmetic" or prepared.assessment.level == "G"
+        alone = prepared.change == "cosmetic" or prepared.alone
         if alone and not prepared.second_person:
             raise _error(
                 "FLOW-RELEASE-NOT-NEEDED",
@@ -1271,7 +1274,7 @@ class LocalControl:
         elif prepared.second_person:
             # A draft of unknown origin: no path of one person alone.
             release = None
-        elif path == "self" and person and prepared.assessment.level == "G":
+        elif path == "self" and person and prepared.alone:
             self._selectable(args)
             release, slot = prepared.release, "self"
         elif path == "adopt" and person and prepared.change == "cosmetic":
@@ -1551,6 +1554,18 @@ class LocalControl:
         # Running schedules follow the new working days and holidays (ADR 0077).
         await schedule_calendar.refresh(self.providers.pool, self.approvals.calendars)
         return result
+
+    async def set_approval_rules(self, args: dict[str, Any]) -> dict[str, Any]:
+        """ADR 0218: put the approval rules of the installation in force. The
+        chain entry is written with the row (``approval_rules.store``)."""
+        try:
+            async with self.pool.acquire() as con, con.transaction():
+                rules = await approval_rules.store(
+                    con, args.get("document"), actor=str(args["actor"])
+                )
+        except RulesError as exc:
+            raise _error("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+        return {"version": rules.version}
 
     async def propose_lookup(self, args: dict[str, Any]) -> dict[str, Any]:
         try:

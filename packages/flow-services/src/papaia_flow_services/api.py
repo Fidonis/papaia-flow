@@ -79,10 +79,14 @@ from papaia_flow_engine.run_identity import RunIdentityError, is_service_account
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.approval import CONFIRM, REVIEWER, Decision, refusal, self_review
 from papaia_flow_release.environment import Environment
+from papaia_flow_release.rules import RulesError
+from papaia_flow_release.rules import parse as approval_rule_parse
+from papaia_flow_release.rules import rows as approval_rule_rows
 from papaia_flow_release.versioning import VersionError
 from papaia_flow_services import (
     admin_api,
     answer_sources,
+    approval_rules,
     assignee_check,
     audit_view,
     authoring,
@@ -455,6 +459,27 @@ OPERATIONS: tuple[Op, ...] = (
         "Operating calendar of a folder: its own and the one in effect (FA-37)",
         action=Action.VIEW_WORKFLOW,
         query=("folder",),
+    ),
+    Op(
+        "GET",
+        "/approval-rules",
+        "get_approval_rules",
+        "releases",
+        "Approval rules of the installation: per level the choices and the mode in force"
+        " (flow-admin, auditors; ADR 0218)",
+        # flow-admin or an auditor; checked by the handler.
+        action=None,
+    ),
+    Op(
+        "POST",
+        "/approval-rules",
+        "set_approval_rules",
+        "releases",
+        "Put approval rules in force (flow-admin); an empty document returns to the default",
+        # flow-admin; checked by the handler.
+        action=None,
+        writes=True,
+        body=_obj(["document"], document={"type": "object"}),
     ),
     Op(
         "POST",
@@ -2781,7 +2806,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             # Alone, the editor proposes the account (FLO-27-A5).
             self._account_selectable(call, text)
             path = "adopt"
-        elif prepared.assessment.level == "G" and person and not prepared.second_person:
+        elif prepared.alone and person and not prepared.second_person:
             self._account_selectable(call, text)
             path = "self"
             for target in targets:
@@ -4181,6 +4206,34 @@ class FlowApi(NotificationApi, DeadLettersApi):
             {"folder": folder.strip("/"), "calendar": calendar, "actor": self._actor(call)},
             call.command,
         )
+
+    # -- approval rules of the installation (ADR 0218) -----------------------------
+
+    async def _rules_shown(self) -> dict[str, Any]:
+        shown = await approval_rules.shown(self.deployments.pool)
+        rules = await approval_rules.in_force(self.deployments.pool)
+        return {**shown, "rows": approval_rule_rows(rules)}
+
+    async def get_approval_rules(self, call: Call) -> tuple[int, Any]:
+        auditor = capable(call.guard.principal, Action.VIEW_APPROVAL_EVIDENCE, call.guard.now)
+        if not auditor and not self._admin(call):
+            raise ApiError("FLOW-API-FORBIDDEN", "flow-admin or an auditor")
+        return 200, await self._rules_shown()
+
+    async def set_approval_rules(self, call: Call) -> tuple[int, Any]:
+        if not self._admin(call):
+            raise ApiError("FLOW-API-FORBIDDEN", "flow-admin")
+        document = call.body.get("document")
+        try:
+            approval_rule_parse(document)
+        except RulesError as exc:
+            raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+        await self.control.send(
+            "set_approval_rules",
+            {"document": document, "actor": self._actor(call)},
+            call.command,
+        )
+        return 200, await self._rules_shown()
 
     async def records_of_processing(self, call: Call) -> tuple[int, Any]:
         """ADR 0073 point 5: auditors and the data protection officer."""

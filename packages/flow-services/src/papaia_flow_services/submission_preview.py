@@ -119,7 +119,7 @@ async def _first_refusal(
         await responsibility_api.require_deputy(api, call, name, prepared.planned["capabilities"])
     except ApiError:
         return DEPUTY_MISSING
-    alone = prepared.change == "cosmetic" or prepared.assessment.level == "G"
+    alone = prepared.change == "cosmetic" or prepared.alone
     if alone and not prepared.second_person:
         return REVIEW_NOT_NEEDED
     return None
