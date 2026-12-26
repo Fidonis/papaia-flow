@@ -15,6 +15,7 @@ either way, and the chain flags such a decision ``selbstfreigabe: true``.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -65,6 +66,8 @@ _COLUMNS = (
     " ARRAY(SELECT x.slot FROM flow_api.release_escalations x"
     " WHERE x.release_id = flow_api.releases.id ORDER BY x.slot) AS escalations"
 )
+
+log = logging.getLogger(__name__)
 
 # Slots filled by a designated person (ADR 0048, ADR 0073).
 DESIGNATED = frozenset({"data_owner", "dpo", "works_council"})
@@ -234,15 +237,20 @@ class Releases:
         return [_release(r) for r in rows]
 
     async def escalate_stalled(self, working_days: int | None = None) -> int:
+        """The number of new escalations of ``escalate`` (ADR 0059)."""
+        return len(await self.escalate(working_days))
+
+    async def escalate(self, working_days: int | None = None) -> list[dict[str, Any]]:
         """Record each open slot of a submitted release that is older than
         ``working_days`` working days and whose holders have no active
         deputy for the folder (ADR 0059). Once per slot; the governance chain
-        gets ``release.escalated``. Returns the number of new escalations."""
+        gets ``release.escalated``. Returns the new escalations: release,
+        slot, workflow, folder and submitter of each."""
         working_days = self.escalation_days if working_days is None else working_days
         now = dt.datetime.now(dt.UTC)
-        count = 0
+        new: list[dict[str, Any]] = []
         rows = await self.pool.fetch(
-            "SELECT r.id, r.workflow, r.folder, r.environment, r.slots, r.created_at,"
+            "SELECT r.id, r.workflow, r.folder, r.environment, r.slots, r.created_at, r.submitter,"
             " ARRAY(SELECT d.slot FROM flow_api.release_decisions d WHERE d.release_id = r.id)"
             " AS decided,"
             " ARRAY(SELECT x.slot FROM flow_api.release_escalations x WHERE x.release_id = r.id)"
@@ -275,8 +283,16 @@ class Releases:
                         actor="flow-control",
                         detail={"release": row["id"], "slot": slot, "working_days": working_days},
                     )
-                    count += 1
-        return count
+                    new.append(
+                        {
+                            "release": row["id"],
+                            "slot": slot,
+                            "workflow": row["workflow"],
+                            "folder": row["folder"],
+                            "submitter": row["submitter"],
+                        }
+                    )
+        return new
 
     async def _deputised(self, slot: str, folder: str, environment: str) -> bool:
         """Whether a designated holder of ``slot`` for ``folder`` has an
@@ -1324,6 +1340,32 @@ def escalation_days(text: str | None) -> int:
     if not 1 <= value <= 30:  # noqa: PLR2004 - documented bound
         raise ValueError("FLOW_RELEASE_ESCALATION_DAYS must be between 1 and 30")
     return value
+
+
+async def escalate_and_remind(releases: Releases, notifications: Any) -> int:
+    """Escalate what waited too long (ADR 0059) and remind who can decide it
+    and the administrators it went to (issue 189). The escalation stands
+    when nobody is reached: a failure of the reminder is logged."""
+    new = await releases.escalate()
+    for one in new if notifications is not None else ():
+        try:
+            persons, groups, never = await releases.deciders(int(one["release"]))
+            async with releases.pool.acquire() as con, con.transaction():
+                await notifications.release_waiting(
+                    con,
+                    release=int(one["release"]),
+                    slot=str(one["slot"]),
+                    workflow=str(one["workflow"]),
+                    folder=str(one["folder"]),
+                    submitter=str(one["submitter"] or ""),
+                    persons=persons,
+                    groups=groups,
+                    roles=("flow-admin",),
+                    exclude=never,
+                )
+        except Exception as exc:  # noqa: BLE001 - the escalation stands without the reminder
+            log.warning("release %s: reminder not sent (%s)", one["release"], type(exc).__name__)
+    return len(new)
 
 
 async def block_overdue(releases: Releases, layer: Any) -> int:

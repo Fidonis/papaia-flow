@@ -134,6 +134,10 @@ MAIL_TITLES: dict[str, dict[str, str]] = {
     },
     "owner_reauth": {"de": "Vollmacht erneuern {w}", "en": "Renew delegation {w}"},
     "release": {"de": "Version freigeben {w}", "en": "Approve version {w}"},
+    "release_waiting": {
+        "de": "Version wartet weiter {w}",
+        "en": "Version still waits {w}",
+    },
     "unreachable": {
         "de": "Freigabe erreicht niemanden {w}",
         "en": "Approval reaches nobody {w}",
@@ -234,6 +238,20 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
             " the owner holds no valid delegation for workflows or is locked. Grant the"
             " delegation again under “My delegation”; if the owner is locked, the deputy"
             " submits a new release.",
+        ),
+    },
+    "release_waiting": {
+        "de": (
+            "Version von „{w}“ wartet weiter auf Freigabe",
+            "Eine eingereichte Version des Ablaufs „{w}“ wartet länger als vorgesehen auf"
+            " eine Freigabe. Die Verwaltung von Flow kann sie jetzt ebenfalls geben. Öffnen"
+            " Sie die Aufgabe, lesen Sie, was sich ändert, und entscheiden Sie.",
+        ),
+        "en": (
+            "A version of “{w}” still waits for approval",
+            "A submitted version of workflow “{w}” has waited longer than intended for an"
+            " approval. The administrators of Flow can now give it as well. Open the task,"
+            " read what changes, and decide.",
         ),
     },
     "release": {
@@ -475,7 +493,7 @@ def render(
         if row["approval_task"] is not None and row["kind"] != "unreached"
         else f"/notifications/{row['id']}"
     )
-    if row["kind"] == "release" and row.get("release_id") is not None:
+    if row["kind"] in ("release", "release_waiting") and row.get("release_id") is not None:
         href = f"/tasks/releases/{row['release_id']}"
     lang = locale if locale in LOCALES else "en"
     texts = TEXTS[row["kind"]][lang]
@@ -917,6 +935,41 @@ class Notifications:
         )
         return await self._record(con, message)
 
+    async def release_waiting(  # noqa: PLR0913 - the facts of one escalation
+        self,
+        con: asyncpg.Connection,
+        *,
+        release: int,
+        slot: str,
+        workflow: str,
+        folder: str,
+        submitter: str,
+        persons: Iterable[str],
+        groups: Iterable[str],
+        roles: Iterable[str],
+        exclude: Iterable[str] = (),
+    ) -> Recorded:
+        """A decision of a submitted version was escalated (ADR 0059, issue
+        189): who can decide it and the roles it went to are reminded, once
+        per release and slot, with the way to the page of the release."""
+        message = Message(
+            dedup_key=f"release:{release}:waiting:{slot}",
+            kind="release_waiting",
+            run_id=0,
+            step="",
+            workflow=workflow,
+            folder=folder,
+            started_by=submitter,
+            data_class=DATA_CLASSES[-1],
+            urgency="action",
+            persons=sorted(set(persons)),
+            groups=sorted(set(groups)),
+            roles=sorted(set(roles)),
+            exclude=frozenset(exclude),
+            release=release,
+        )
+        return await self._record(con, message)
+
     async def task_closed(self, con: asyncpg.Connection, task: Mapping[str, Any]) -> Recorded:
         """The notice that a decided task is done, to the persons it was
         assigned to, over webhook channels only (``task.closed``, ADR 0150).
@@ -1066,7 +1119,15 @@ class Notifications:
             kind = (
                 kind
                 if kind
-                in ("step", "held", "account_locked", "unreachable", "release", *OWNER_NOTICES)
+                in (
+                    "step",
+                    "held",
+                    "account_locked",
+                    "unreachable",
+                    "release",
+                    "release_waiting",
+                    *OWNER_NOTICES,
+                )
                 else "unreached"
             )
             log.warning("notification of run %s reached nobody", message.run_id)
