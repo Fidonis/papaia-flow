@@ -270,6 +270,8 @@
   "tasks.kind.review": "Review needed",
   "tasks.kind.release": "Approve version",
   "approval.workflow": "Workflow",
+  "approval.startedBy": "Started by",
+  "approval.since": "Waiting since",
   "approval.approve": "Approve",
   "approval.reject": "Reject",
   "approval.done": "Done. The run continues.",

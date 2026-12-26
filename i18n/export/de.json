@@ -1355,6 +1355,16 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.startedBy",
+    "text": "Gestartet von",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.since",
+    "text": "Wartet seit",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.approve",
     "text": "Genehmigen",
     "kind": "text"

@@ -270,6 +270,8 @@
   "tasks.kind.review": "Prüfung nötig",
   "tasks.kind.release": "Version freigeben",
   "approval.workflow": "Ablauf",
+  "approval.startedBy": "Gestartet von",
+  "approval.since": "Wartet seit",
   "approval.approve": "Genehmigen",
   "approval.reject": "Ablehnen",
   "approval.done": "Erledigt. Der Lauf geht weiter.",
