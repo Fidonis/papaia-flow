@@ -99,7 +99,7 @@ def _roles(catalog: kit.Catalog | None) -> Result:
     return Result("roles", True, ", ".join(names.CATALOG_ROLES))
 
 
-class Unreachable(OSError):
+class UnreachableError(OSError):
     """The discovery was not read; ``reason`` says why in words fit to print."""
 
     def __init__(self, reason: str) -> None:
@@ -117,7 +117,7 @@ def _realm(discovery: Discovery, realm: str) -> Result:
     try:
         document = discovery()
     except (OSError, ValueError, RuntimeError) as exc:
-        reason = exc.reason if isinstance(exc, Unreachable) else type(exc).__name__
+        reason = exc.reason if isinstance(exc, UnreachableError) else type(exc).__name__
         return Result("realm", False, f"discovery of realm {realm} not reachable ({reason})")
     scopes = document.get("scopes_supported") if isinstance(document, Mapping) else None
     if not isinstance(scopes, list) or not all(isinstance(s, str) for s in scopes):
@@ -208,7 +208,7 @@ def fetch_discovery(idp: str, realm: str) -> Discovery:  # pragma: no cover - ne
         except httpx.HTTPError as exc:
             # The class alone, never the text: it may carry the address.
             untrusted = "CERTIFICATE_VERIFY_FAILED" in str(exc)
-            raise Unreachable(UNTRUSTED if untrusted else type(exc).__name__) from None
+            raise UnreachableError(UNTRUSTED if untrusted else type(exc).__name__) from None
         if not isinstance(document, dict):
             raise ValueError("no object")
         return document

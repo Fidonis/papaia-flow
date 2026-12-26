@@ -141,7 +141,7 @@ def test_the_state_the_core_sets_is_shown(tmp_path: Path) -> None:
 
 def test_an_untrusted_certificate_of_the_realm_is_named_with_its_remedy(tmp_path: Path) -> None:
     catalog, halt = _setup(tmp_path, _console(), _runs())
-    untrusted = bundle_doctor.Unreachable(bundle_doctor.UNTRUSTED)
+    untrusted = bundle_doctor.UnreachableError(bundle_doctor.UNTRUSTED)
     failed = _failed(_run(catalog, halt, untrusted))
     assert "PAPAIA_FLOW_SSL_CERT_FILE" in failed["realm"]
     assert "OSError" not in failed["realm"]
