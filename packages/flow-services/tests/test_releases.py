@@ -312,7 +312,9 @@ def test_a_change_on_an_unreviewed_version_is_compared_with_the_last_reviewed_on
             # A cosmetic change on top: still adopted, and its diff holds the
             # change of behaviour the data owner has not seen.
             renamed = changed.replace("title: Hello", "title: Hallo")
-            adopted = await post(r, "/workflows", {"definition": renamed}, "flow-author", sub="anna")
+            adopted = await post(
+                r, "/workflows", {"definition": renamed}, "flow-author", sub="anna"
+            )
             assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
             third = await r.api.releases.get(adopted.json()["release"])
             assert third is not None
