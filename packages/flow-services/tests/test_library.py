@@ -349,6 +349,40 @@ def test_shared_workflow_runs_but_does_not_open_for_editing(dsn: str) -> None:  
     run(body())
 
 
+def test_a_share_with_a_group_nobody_is_known_in_says_so(dsn: str) -> None:  # noqa: F811
+    """A share with a group stands, and the answer says when the directory
+    knows no member of it; an empty directory says nothing."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await _setup(r)
+            await r.api.access.bind(
+                SubjectKind.PERSON, "P-anna", "/c", FolderRole.EDITOR, "dev", "rig"
+            )
+            async def shared(group: str) -> dict[str, object]:
+                share = {"folder": "/c", "kind": "group", "subject": group, "level": "run"}
+                fresh = _headers(ANNA, "flow-author", write=True)
+                status, out = await _call(r, "POST", "/shares", fresh, share)
+                assert status == 201, out  # noqa: PLR2004
+                return dict(out)
+
+            await r.env.sql("DELETE FROM flow_directory.memberships")
+            assert "nobody_known" not in await shared("/sales/empty")
+            await r.env.sql(
+                "INSERT INTO flow_directory.persons (person_id, external_id, user_name, active,"
+                " source) VALUES ('P-lea', 'P-lea', 'P-lea', true, 'idp')"
+                " ON CONFLICT DO NOTHING"
+            )
+            await r.env.sql(
+                "INSERT INTO flow_directory.memberships (person_id, group_name)"
+                " VALUES ('P-lea', '/sales/leads')"
+            )
+            assert "nobody_known" not in await shared("/sales/leads")
+            assert (await shared("/sales/typo"))["nobody_known"] is True
+
+    run(body())
+
+
 def test_nobody_grants_review_without_holding_it(dsn: str) -> None:  # noqa: F811
     """FLO-03-A3."""
 

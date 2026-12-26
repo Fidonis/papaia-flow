@@ -332,6 +332,7 @@
   "share.until": "Valid until",
   "share.sentence": "{name} can {level} this workflow. Rights in the target systems stay unchanged.",
   "share.done": "Shared.",
+  "share.nobody": "Flow knows nobody in this group yet. Members see the workflow after they next sign in. Otherwise check the name of the group.",
   "share.close": "Close",
   "share.existing": "Shared with",
   "share.row": "{name}: {level}",

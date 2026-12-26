@@ -1065,6 +1065,11 @@ function ShareDialog({ lang, item, close, send, list, revoke, directory: given }
             <Message>{text(lang, "share.done")}</Message>
           </Alert>
         )}
+        {outcome !== null && outcome.ok && outcome.nobody === true && (
+          <Alert tone="warning">
+            <Message>{text(lang, "share.nobody")}</Message>
+          </Alert>
+        )}
         <div className={classes.dialogActions}>
           <button type="submit" className={classes.btn} data-pk-variant="primary">
             {text(lang, "share.action")}

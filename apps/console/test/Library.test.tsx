@@ -142,6 +142,7 @@ describe("library client", () => {
     expect(headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.parse(init.body as string)).toEqual({ workflow: "x", kind: "person", subject: "P-cem", level: "review" });
     expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1 }))).toEqual({ ok: true });
+    expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1, nobody_known: true }))).toEqual({ ok: true, nobody: true });
   });
 
   it("leaves the check folder and its workflows out of every listing", async () => {
@@ -287,6 +288,16 @@ describe("Library", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
     });
     expect(screen.getByRole("status").textContent).toBe("Shared.");
+  });
+
+  it("says when nobody is known in the group it shared with", async () => {
+    render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const, nobody: true as const })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    fireEvent.change(screen.getByLabelText("Person or group"), { target: { value: "/sales" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText(/Flow knows nobody in this group yet/)).toBeTruthy();
   });
 });
 

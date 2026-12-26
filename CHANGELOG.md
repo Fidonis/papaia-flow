@@ -37,6 +37,11 @@ file mirrors the published releases.
 
 ### Added
 
+- Sharing with a group: when the directory knows no member of the group
+  yet, the dialog says so below "Geteilt." (members see the workflow after
+  they next sign in; else check the name of the group). The share stands.
+  `POST /shares` answers `nobody_known: true` then.
+
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.
