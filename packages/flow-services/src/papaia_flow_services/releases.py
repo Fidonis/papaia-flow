@@ -603,14 +603,7 @@ class Releases:
             if late:
                 # The data owner's review of an express release (SE-56 d): an
                 # approval ends the review period, a rejection blocks.
-                await con.execute(
-                    "UPDATE flow_api.releases SET review_due = NULL,"
-                    " blocked_at = CASE WHEN $2 THEN clock_timestamp() END WHERE id = $1",
-                    release_id,
-                    decision == "reject",
-                )
-                if decision == "reject":
-                    await _block_unreviewed(con, row)
+                await _reviewed_late(con, row, refused=decision == "reject")
             else:
                 state = outcome(
                     row["slots"], [*taken, Decision(slot, person, decision)], express=row["express"]
@@ -887,6 +880,19 @@ class Releases:
             detail={"release": release_id, "digest": release["deployment_digest"]},
         )
         return release_id
+
+
+async def _reviewed_late(con: asyncpg.Connection, release: Any, *, refused: bool) -> None:
+    """The data owner's late decision on an express release: the review
+    period ends; a refusal blocks it and the versions it came from."""
+    await con.execute(
+        "UPDATE flow_api.releases SET review_due = NULL,"
+        " blocked_at = CASE WHEN $2 THEN clock_timestamp() END WHERE id = $1",
+        release["id"],
+        refused,
+    )
+    if refused:
+        await _block_unreviewed(con, release)
 
 
 async def _block_unreviewed(con: asyncpg.Connection, release: Any) -> None:
