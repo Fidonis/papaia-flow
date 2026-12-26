@@ -207,6 +207,13 @@ file mirrors the published releases.
   folder is missing, and who gives it. A task of others still gets
   `FLOW-APPROVAL-NOT-ASSIGNED`, as an unknown one does.
 
+- The title of an approval step reaches the task: the approval page is
+  headed by it, with the values of the run inserted (`title: "Angebot für
+  ${trigger.data.kunde}"`), and the decision's hash covers it. Until now the
+  title of the step was dropped and the page was headed by the workflow, so
+  an approval of a workflow built by the assistant said nothing about the
+  request. The task list still names the workflow only.
+
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
   group and approvals by group took no effect before.
