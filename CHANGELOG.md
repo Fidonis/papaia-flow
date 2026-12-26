@@ -323,6 +323,19 @@ file mirrors the published releases.
 
 ### Changed
 
+- An upgrade of Flow no longer halts the live workflows whose building
+  blocks changed in a compatible way (issue 206, ADR 0066 addendum 1). Until
+  now every run halted before a step whose capability had another hash than
+  the one its version was approved with, also when only a text, a new
+  optional input or a new field of the result had changed; all 26 shipped
+  capabilities differ from release 0.2.0 in this way. Flow now records the
+  capabilities of every release (`deploy/released-capabilities/`) and ships
+  the earlier hashes that stay valid; `make lint` checks the list, and an
+  incompatible change still halts. Three changes were checked by hand and
+  are written down with their reason (`accepted.json`): `files/write_file`,
+  `docs/csv_read` and `docs/xml_read` now refuse a call that names no
+  content instead of writing or reading nothing.
+
 - papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
   console. The release changes no markup and no variable of the shell; it
   adds names to the register (`svc-rag-ingest`, `papaia-manager-api`).
