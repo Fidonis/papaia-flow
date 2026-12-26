@@ -240,6 +240,8 @@ describe("approval page", () => {
       ["Zeitraum", "2.–4.1.2027"],
       ["Tage", "3"],
     ]);
+    // The title is the heading of the page and is not repeated as a row.
+    expect(requestItems("de", { title: "Urlaub 2.1. bis 4.1.", Tage: 3 })).toEqual([["Tage", "3"]]);
     expect(requestItems("de", null)).toEqual([]);
     expect(requestItems("en", { reason: "validation", value: false })).toEqual([
       ["reason", "validation"],
