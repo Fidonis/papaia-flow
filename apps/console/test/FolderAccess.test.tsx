@@ -100,6 +100,18 @@ describe("who has which role in a folder", () => {
     expect(dialog.getByRole("row", { name: /Anna Muster/ })).toBeTruthy();
   });
 
+  it("words the rule of two owners instead of the general refusal", async () => {
+    const access = { ...ops([ANNA]), add: vi.fn(async () => ({ ok: false as const, code: "FLOW-API-ACCESS-CHANGE-REFUSED", text: "Die Änderung wurde abgelehnt.", detail: "shared_folder_needs_two_owners" })) };
+    render(<AccessDialog lang="de" folder={FOLDER} ops={access} close={() => undefined} directory={DIRECTORY} />);
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Person"), { target: { value: "P-ben" } });
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Rolle vergeben" }));
+    });
+    expect(dialog.getByText(/braucht zwei Personen mit der Rolle „Verwalten“. Bitte zuerst eine zweite Person/)).toBeTruthy();
+    expect(dialog.queryByText("Die Änderung wurde abgelehnt.")).toBeNull();
+  });
+
   it("says so when the roles cannot be read", async () => {
     render(<AccessDialog lang="de" folder={FOLDER} ops={ops(null)} close={() => undefined} directory={DIRECTORY} />);
     expect(await screen.findByText(/Die Rollen dieses Ordners konnten nicht geladen werden/)).toBeTruthy();
@@ -126,7 +138,7 @@ describe("the calls for roles in a folder", () => {
     const taken = answer(200, { id: 3, revoked: true });
     expect(await revokeBinding(3, "c-1", taken)).toEqual({ ok: true });
     expect(taken.mock.calls[0]?.[0]).toBe("/api/v1/access/bindings/3/revoke");
-    const refused = answer(409, { code: "FLOW-API-ACCESS-CHANGE-REFUSED", title: "Nicht möglich" });
-    expect(await addBinding("/a", "person", "P-1", "owner", "c", refused)).toEqual({ ok: false, code: "FLOW-API-ACCESS-CHANGE-REFUSED", text: "Nicht möglich" });
+    const refused = answer(409, { code: "FLOW-API-ACCESS-CHANGE-REFUSED", title: "Nicht möglich", detail: "binding_exists" });
+    expect(await addBinding("/a", "person", "P-1", "owner", "c", refused)).toEqual({ ok: false, code: "FLOW-API-ACCESS-CHANGE-REFUSED", text: "Nicht möglich", detail: "binding_exists" });
   });
 });

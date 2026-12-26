@@ -33,8 +33,17 @@ function roleName(lang: Language, role: FolderRole): string {
   return text(lang, `access.role.${role}` as TextKey);
 }
 
+/** The rules of flow-api a person meets here, in words; any other refusal reads as flow-api worded it. */
+const RULES: ReadonlySet<string> = new Set(["folder_without_owner", "shared_folder_needs_two_owners", "binding_exists", "binding_invalid"]);
+
 function refusal(lang: Language, outcome: Outcome): string {
-  return outcome.ok || outcome.text === "" ? text(lang, "unreachable.text") : outcome.text;
+  if (outcome.ok) {
+    return "";
+  }
+  if (outcome.detail !== undefined && RULES.has(outcome.detail)) {
+    return text(lang, `access.rule.${outcome.detail}` as TextKey);
+  }
+  return outcome.text === "" ? text(lang, "unreachable.text") : outcome.text;
 }
 
 export function AccessDialog({ lang, folder, ops, close, directory: given }: AccessDialogProps): ReactElement {
