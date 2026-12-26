@@ -6960,6 +6960,86 @@
     "kind": "text"
   },
   {
+    "key": "console.access.named.title",
+    "text": "Answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.help",
+    "text": "For workflows with personal or confidential data this person decides with others on the release of a version. The naming also holds for the folders below.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.none",
+    "text": "Nobody has been named for this folder yet. Workflows with such data can only be released once somebody is named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.unreachable",
+    "text": "The persons named could not be loaded.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.data_owner",
+    "text": "Answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.dpo",
+    "text": "Data protection",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.works_council",
+    "text": "Works council",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.from",
+    "text": "named in the folder {folder}",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.fromAll",
+    "text": "named for all folders",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.who",
+    "text": "Person who answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.add",
+    "text": "Name the person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.added",
+    "text": "The person has been named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removeOf",
+    "text": "{name}: end the naming",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removed",
+    "text": "{name} is no longer named here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.problem",
+    "text": "Please choose a person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.designation_exists",
+    "text": "This person has already been named here.",
+    "kind": "text"
+  },
+  {
     "key": "console.folder.newWorkflowHere",
     "text": "New workflow in this folder",
     "kind": "text"
