@@ -157,6 +157,10 @@ file mirrors the published releases.
 
 ### Changed
 
+- papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
+  console. The release changes no markup and no variable of the shell; it
+  adds names to the register (`svc-rag-ingest`, `papaia-manager-api`).
+
 - Editor: the palette and the block choice show first the blocks that fit
   the workflow as it stands. A block that reads a file (PDF, Excel, a Word
   template) is listed under "Weitere Bausteine" until a trigger or a step
