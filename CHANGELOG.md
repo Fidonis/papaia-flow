@@ -50,6 +50,11 @@ file mirrors the published releases.
   submitted or wrote the version is not told. The submission stands when
   nobody is reached. Not yet: a reminder when the release is escalated.
 
+- Sharing with a group: when the directory knows no member of the group
+  yet, the dialog says so below "Geteilt." (members see the workflow after
+  they next sign in; else check the name of the group). The share stands.
+  `POST /shares` answers `nobody_known: true` then.
+
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.
@@ -225,6 +230,10 @@ file mirrors the published releases.
   certificate of the identity provider was not trusted. It now names the
   cause and the remedy: `PAPAIA_FLOW_SSL_CERT_FILE` with the CA file of the
   platform. Other failures name the class of the error as before.
+
+- Sharing: after a share was ended, the dialog still said "Geteilt." of the
+  share made before. It now shows one message at a time (found in the
+  browser).
 
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a

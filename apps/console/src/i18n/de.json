@@ -332,6 +332,7 @@
   "share.until": "Gültig bis",
   "share.sentence": "{name} kann diesen Ablauf {level}. Rechte in den Zielsystemen bleiben unverändert.",
   "share.done": "Geteilt.",
+  "share.nobody": "In dieser Gruppe kennt Flow noch niemanden. Wer zur Gruppe gehört, sieht den Ablauf nach der nächsten Anmeldung. Prüfen Sie sonst den Namen der Gruppe.",
   "share.close": "Schließen",
   "share.existing": "Geteilt mit",
   "share.row": "{name}: {level}",
