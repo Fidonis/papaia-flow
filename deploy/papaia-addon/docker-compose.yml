@@ -377,6 +377,10 @@ services:
       FLOW_PROTECTED_HOSTS: /etc/papaia/security/protected-hosts.yaml
       FLOW_OIDC_ISSUER: ${OIDC_ISSUER:?set in .env}
       FLOW_OIDC_JWKS_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/certs
+      # The core's realm gives the group paths as "groups", not as Flow's
+      # own "kc_groups" (ADR 0109): without this, sharing with a group and
+      # approvals by group never match.
+      FLOW_OIDC_GROUPS_CLAIM: groups
       FLOW_DIRECTORY_SOURCE: idp
       # What the action doctor shows of the last reconciliation (ADR 0061).
       FLOW_DIRECTORY_REPORT: /var/lib/flow/status/directory.json
@@ -632,6 +636,10 @@ services:
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_OIDC_ISSUER: ${OIDC_ISSUER:?set in .env}
       FLOW_OIDC_JWKS_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/certs
+      # The core's realm gives the group paths as "groups", not as Flow's
+      # own "kc_groups" (ADR 0109): without this, sharing with a group and
+      # approvals by group never match.
+      FLOW_OIDC_GROUPS_CLAIM: groups
       # The clients that decide approvals: decision_clients of papaia-app.yaml
       # (FL-16, FLO-30-A6). flow-api refuses a decision of any other client
       # except the module clients the relay contract names for a decision

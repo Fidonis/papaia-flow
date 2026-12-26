@@ -37,6 +37,10 @@ file mirrors the published releases.
 
 ### Added
 
+- Add-on: flow-api joins the network papaia Studio offers
+  (`papaia-studio-modules`, optional, generation 22), so the task list and
+  the app choice of an approval step reach Studio 0.3 (#129).
+
 - The approval rules name who approves a team workflow or a workflow with
   personal or confidential data: one or two entries per level, each with
   named persons, groups of the directory or roles as alternatives. The
@@ -167,6 +171,13 @@ file mirrors the published releases.
   tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
 
 ### Fixed
+
+- Add-on: flow-api and flow-control read the group paths from the claim
+  `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
+  group and approvals by group took no effect before.
+- Add-on: flow-pki-init no longer removes the socket of the erasure journal;
+  on every second start it broke the running flow-lifecycle, which then
+  turned unhealthy.
 
 - Releases: while the version that runs still owes the data owner's review
   (an express release, or a change adopted on top of one), the diff of the

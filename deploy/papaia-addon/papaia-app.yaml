@@ -28,6 +28,8 @@ requires:
   #      sets `PAPAIA_MODE=suite` for add-ons and creates the clients of the
   #      names the papaia-kit register adds (`papaia-flow-use`,
   #      `papaia-flow-me`)
+  # 22  optional docking: a `networks.join_addons` entry with `optional: true`
+  #      joins the network of another add-on only when it is installed
   # 23  event signing secrets: `events.send` and `events.receive`; the core keeps one
   #      secret per provider entry and receiver (`security/events/<entry>/<consumer>/`)
   #      and renders it with the receiver's address into both bundles
@@ -98,6 +100,18 @@ networks:
   egress:
     network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-egress"
     allow: []
+  # papaia Studio (0.3 and later) offers the internal network of its gateway,
+  # its only member there. flow-api joins it to read the person's open tasks
+  # of Studio ("Meine Aufgaben") and the apps an approval step offers, both
+  # with the person's own token at the catalog entry studio.api (#129).
+  # Optional docking (generation 22): without Studio nothing is joined and
+  # nothing is warned. The two add-ons dock onto each other; start Flow again
+  # after Studio was installed (README.md, "Studio").
+  join_addons:
+    - addon: papaia-studio
+      services: [flow-api]
+      network: "${PAPAIA_PROJECT:-papaia}-papaia-studio-modules"
+      optional: true
 
 # Certificates of the suite PKI for internal TLS (contract papaia.platform-pki/1,
 # ADR 0128; generation 11). Used only while PAPAIA_PKI_DIR is set; Flow issues
