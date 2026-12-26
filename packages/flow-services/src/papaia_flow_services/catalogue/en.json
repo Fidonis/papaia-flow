@@ -674,6 +674,11 @@
   "cause": "You are neither one of the named persons nor in one of the named groups.",
   "next": "Ask an assigned person or your deputy."
  },
+ "FLOW-APPROVAL-FOLDER-ROLE": {
+  "text": "This task is assigned to you, but you cannot open it.",
+  "cause": "It is assigned to you through a role or a group, and you lack the right to see the folder of the workflow.",
+  "next": "Ask the person who manages the folder for the right \"View\" on the folder, or the administration."
+ },
  "FLOW-APPROVAL-SELF": {
   "text": "You do not approve your own run.",
   "cause": "You started this run, or it runs for you, and four eyes are on in this installation. This holds for administrators and for your deputy too.",

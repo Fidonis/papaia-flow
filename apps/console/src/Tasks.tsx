@@ -443,6 +443,10 @@ function words(lang: Language, key: TextKey): Refusal {
 /** Reading the approval: anything refused is "not found" (FLOW-APPROVAL-NOT-ASSIGNED
  * does not say whether the approval exists). */
 function readRefusal(lang: Language, answer: Answer): Refusal {
+  if (answer.body.code === "FLOW-APPROVAL-FOLDER-ROLE") {
+    // The person's own task they cannot open: the reason helps, it confirms nothing new.
+    return catalogueRefusal(lang, answer);
+  }
   if (answer.status === 403 || answer.status === 404) {
     return words(lang, "notFound");
   }

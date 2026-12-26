@@ -105,6 +105,9 @@ STATUS.update(
         # A decision from a client that is no decision client (FLO-30-A6).
         "FLOW-APPROVAL-CLIENT-REFUSED": 403,
         "FLOW-APPROVAL-NOT-ASSIGNED": 403,
+        # Assigned by a role or a short group name, without a role on the
+        # folder of the workflow (ADR 0077, addendum 3).
+        "FLOW-APPROVAL-FOLDER-ROLE": 403,
         # A built-in form with fields that do not fit (FL-09, FLO-10-A3).
         "FLOW-FORM-INVALID": 422,
         "FLOW-APPROVAL-SELF": 403,

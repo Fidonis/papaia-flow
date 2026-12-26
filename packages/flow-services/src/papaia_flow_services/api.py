@@ -4060,11 +4060,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
         # names the person, or a group of theirs by its full path, is theirs
         # to open without a role on the folder; a short group name or a role
         # matches several entries and needs one (ADR 0077, addendum 3).
-        if not assigned or not (
+        if not assigned:
+            raise ApiError("FLOW-APPROVAL-NOT-ASSIGNED")
+        if not (
             named_exactly(row, person=person or "", groups=groups)
             or call.guard.allows(Action.VIEW_WORKFLOW, self._wf(row["folder"]))
         ):
-            raise ApiError("FLOW-APPROVAL-NOT-ASSIGNED")
+            # The task is the person's and stands in their list: the reason
+            # they cannot open it is said, it confirms nothing new.
+            raise ApiError("FLOW-APPROVAL-FOLDER-ROLE")
         return dict(row)
 
     async def get_approval(self, call: Call) -> tuple[int, Any]:
