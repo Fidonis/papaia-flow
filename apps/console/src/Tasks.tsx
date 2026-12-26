@@ -359,7 +359,7 @@ const OWN_ADDRESS_MAX = 2000;
 
 /** The host of `value` when it is one https address under one of the installation's own origins
  * (the user interfaces its catalog names), else null: a file or page of the installation the
- * deciding person can open there, where the target system checks their rights (#167). An address
+ * deciding person can open there, where the target system checks their rights (issue 167). An address
  * with credentials, with white space or outside these origins stays text. */
 export function ownAddress(value: string, own: readonly string[]): string | null {
   if (value.length > OWN_ADDRESS_MAX || /\s/u.test(value) || !value.startsWith("https://")) {
