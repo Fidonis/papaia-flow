@@ -4270,7 +4270,13 @@ class FlowApi(NotificationApi, DeadLettersApi):
     async def _rules_shown(self) -> dict[str, Any]:
         shown = await approval_rules.shown(self.deployments.pool)
         rules = await approval_rules.in_force(self.deployments.pool)
-        return {**shown, "rows": approval_rule_rows(rules)}
+        rows = approval_rule_rows(rules)
+        # The settings page shows a person by name; the document keeps the id.
+        named = [a for row in rows for e in row["entries"] for a in e["alternatives"]]
+        names = await self._display_names({a["id"] for a in named if a["kind"] == "person"})
+        for a in named:
+            a["label"] = names.get(a["id"], a["id"]) if a["kind"] == "person" else a["id"]
+        return {**shown, "rows": rows}
 
     async def get_approval_rules(self, call: Call) -> tuple[int, Any]:
         auditor = capable(call.guard.principal, Action.VIEW_APPROVAL_EVIDENCE, call.guard.now)
