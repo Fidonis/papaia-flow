@@ -434,6 +434,34 @@ class Releases:
         assert out is not None  # noqa: S101 - written above
         return out | added
 
+    async def _holds(  # noqa: PLR0913 - the facts of one slot
+        self,
+        con: asyncpg.Connection,
+        row: dict[str, Any],
+        slot: str,
+        person: str,
+        *,
+        check_owner: bool,
+        reviewer: bool,
+        groups: Iterable[str],
+    ) -> bool:
+        """Whether ``person`` holds ``slot`` of the release by a designation,
+        by the right to assign its service account, or by an entry frozen
+        with the version (ADR 0218)."""
+        folder = access_folder(row["folder"])
+        if slot == service_accounts.SLOT:
+            # FLO-27-A4: the person who may assign the named account.
+            return await ServiceAccountRights.may_assign(
+                con, await self._account(con, int(row["id"])), person, row["environment"]
+            )
+        entry = entry_of(slot, row["approvers"])
+        if entry is not None:
+            return await self._named(con, entry, person, folder, reviewer=reviewer, groups=groups)
+        return slot in DESIGNATED and (
+            await self.access.designated(slot, person, folder, con)
+            or (check_owner and slot == "data_owner" and folder == CHECK_FOLDER)
+        )
+
     async def _named(
         self,
         con: asyncpg.Connection,
@@ -580,26 +608,18 @@ class Releases:
                     release_id,
                 )
             ]
-            folder = access_folder(row["folder"])
-            designated = slot in DESIGNATED and (
-                await self.access.designated(slot, person, folder, con)
+            designated = await self._holds(
+                con,
+                row,
+                slot,
+                person,
                 # Check identity C, as flow-api found it, holds the data owner
                 # slot of the check folder and nothing else (ADR 0176,
                 # addendum); every other rule of the slot stays.
-                or (check_owner and slot == "data_owner" and folder == CHECK_FOLDER and not deputy)
+                check_owner=check_owner and not deputy,
+                reviewer=reviewer,
+                groups=groups,
             )
-            if slot == service_accounts.SLOT:
-                # FLO-27-A4: the person who may assign the named account.
-                designated = await ServiceAccountRights.may_assign(
-                    con, await self._account(con, release_id), person, row["environment"]
-                )
-            entry = entry_of(slot, row["approvers"])
-            if entry is not None:
-                # ADR 0218: a person the entry names, as it was frozen with
-                # the version.
-                designated = await self._named(
-                    con, entry, person, folder, reviewer=reviewer, groups=groups
-                )
             authors = authors_of(row)
             four_eyes = self.four_eyes.on()
             own = bool(person) and person in authors

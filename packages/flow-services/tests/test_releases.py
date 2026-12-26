@@ -520,9 +520,9 @@ def test_a_named_person_decides_and_sees_the_task_without_a_role(dsn: str) -> No
             rid = (await submit(r, CALLER_SET))["id"]
 
             async def tasks(role: str, sub: str) -> set[str]:
-                got = await r.http.get(PREFIX + "/tasks", headers=auth(role, sub=sub))
+                got = await r.http.get(PREFIX + "/me/tasks", headers=auth(role, sub=sub))
                 assert got.status_code == 200, got.text  # noqa: PLR2004
-                return {t["id"] for t in got.json()["items"] if t["kind"] == "release_slot"}
+                return {t["id"] for t in got.json()["tasks"] if t["kind"] == "release_slot"}
 
             assert await tasks("flow-user", "nora") == {f"flow:release:{rid}:entry:1"}
             assert await tasks("flow-user", "otto") == set()

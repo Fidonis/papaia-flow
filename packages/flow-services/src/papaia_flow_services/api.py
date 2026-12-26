@@ -1408,11 +1408,23 @@ OPERATIONS += (
         "decide_release",
         "releases",
         "Approve or reject one slot of a release (not own work, SE-12)",
-        action=Action.APPROVE_RELEASE,
+        # Reviewers of the folder, or a person an entry of the release names
+        # (ADR 0218); checked by the handler.
+        action=None,
         writes=True,
         body=_obj(
             ["slot", "decision"],
-            slot={"enum": ["reviewer", "data_owner", "dpo", "works_council", "service_account"]},
+            slot={
+                "enum": [
+                    "reviewer",
+                    "data_owner",
+                    "dpo",
+                    "works_council",
+                    "service_account",
+                    "entry:1",
+                    "entry:2",
+                ]
+            },
             decision={"enum": ["approve", "reject"]},
             on_behalf_of={"type": "string", "description": "person you stand in for (SE-28)"},
             reason={
