@@ -2,7 +2,7 @@
 // level needs before a version goes live, and who approves it. flow-api lets
 // only flow-admin change the rules; the card shows them to whoever may read
 // them and stays away otherwise.
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
 import {
@@ -128,11 +128,25 @@ function RulesDialog({ lang, rows, directory, close, send, done }: RulesDialogPr
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const change = (level: Level, next: Partial<RuleRow>) => setDraft((now) => now.map((r) => (r.level === level ? { ...r, ...next } : r)));
+  // What is typed into an entry but not yet added: saving takes it along,
+  // so nothing a person entered is dropped without a word.
+  const typed = useRef(new Map<string, Entry[number]>());
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setFailed(null);
-    const answer = await send(draft);
+    const complete = draft.map((row) =>
+      row.mode !== "before_use"
+        ? row
+        : {
+            ...row,
+            entries: row.entries.map((entry, index) => {
+              const more = typed.current.get(`${row.level}:${String(index)}`);
+              return more === undefined ? entry : [...entry, more];
+            }),
+          },
+    );
+    const answer = await send(complete);
     setBusy(false);
     if (answer.ok) {
       done(answer.value);
@@ -148,7 +162,21 @@ function RulesDialog({ lang, rows, directory, close, send, done }: RulesDialogPr
         {draft
           .filter((row) => row.entriesAllowed)
           .map((row) => (
-            <LevelEditor key={row.level} lang={lang} row={row} directory={directory} change={(next) => change(row.level, next)} />
+            <LevelEditor
+              key={row.level}
+              lang={lang}
+              row={row}
+              directory={directory}
+              change={(next) => change(row.level, next)}
+              typed={(index, more) => {
+                const key = `${row.level}:${String(index)}`;
+                if (more === null) {
+                  typed.current.delete(key);
+                } else {
+                  typed.current.set(key, more);
+                }
+              }}
+            />
           ))}
         {failed !== null && (
           <Alert tone="error">
@@ -173,9 +201,11 @@ interface LevelEditorProps {
   readonly row: RuleRow;
   readonly directory?: Directory | undefined;
   readonly change: (next: Partial<RuleRow>) => void;
+  /** What entry `index` holds typed but not added; null when nothing. */
+  readonly typed?: ((index: number, more: Entry[number] | null) => void) | undefined;
 }
 
-function LevelEditor({ lang, row, directory, change }: LevelEditorProps) {
+function LevelEditor({ lang, row, directory, change, typed }: LevelEditorProps) {
   const id = `rules-${row.level}`;
   const who = row.entries.length === 0 ? "reviewers" : row.entries.length === 1 ? "one" : "two";
   const setWho = (value: string) => {
@@ -218,6 +248,7 @@ function LevelEditor({ lang, row, directory, change }: LevelEditorProps) {
               entry={entry}
               directory={directory}
               change={(next) => setEntry(index, next)}
+              typed={(more) => typed?.(index, more)}
             />
           ))}
         </>
@@ -233,15 +264,24 @@ interface EntryEditorProps {
   readonly entry: Entry;
   readonly directory?: Directory | undefined;
   readonly change: (entry: Entry) => void;
+  readonly typed?: ((more: Entry[number] | null) => void) | undefined;
 }
 
-function EntryEditor({ id, lang, title, entry, directory, change }: EntryEditorProps) {
+function EntryEditor({ id, lang, title, entry, directory, change, typed }: EntryEditorProps) {
   const [kind, setKind] = useState<AlternativeKind>("person");
   const [value, setValue] = useState("");
   const [round, setRound] = useState(0);
   const chosen = kind === "role" ? value || ROLES[0] : value.trim();
   const known = entry.some((a) => a.kind === kind && a.id === chosen);
   const full = entry.length >= MAX_ALTERNATIVES;
+  // A name typed and not added goes along when the dialog is saved; a role
+  // always shows one, so only a typed person or group counts.
+  const pending = kind !== "role" && chosen !== "" && !known && !full ? chosen : "";
+  useEffect(() => {
+    typed?.(pending === "" ? null : { kind, id: pending, label: pending });
+    return () => typed?.(null);
+    // The callback is new on every render and no reason to report again.
+  }, [kind, pending]);
   const add = () => {
     if (chosen === "" || known || full) {
       return;

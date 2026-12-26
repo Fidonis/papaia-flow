@@ -182,6 +182,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Settings, "Freigabe von Versionen": a person or group typed into the
+  dialog and not yet added with "Hinzufügen" was dropped when the dialog was
+  saved, and the level silently stayed with the reviewers of the folder.
+  Saving now takes the typed name along (found in the browser).
+
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
   group and approvals by group took no effect before.
