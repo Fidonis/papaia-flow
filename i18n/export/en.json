@@ -6675,6 +6675,176 @@
     "kind": "text"
   },
   {
+    "key": "console.folder.access",
+    "text": "Access …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.title",
+    "text": "Access to the folder “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.help",
+    "text": "A role applies to all workflows in this folder and in the folders below it. Roles from the folders above apply here as well; they are listed there. Rights in the target systems stay as they are.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.loading",
+    "text": "Loading the roles …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.unreachable",
+    "text": "The roles of this folder could not be loaded. Please try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.none",
+    "text": "Nobody has a role of their own in this folder yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.list",
+    "text": "Roles in this folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.who",
+    "text": "Who",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind",
+    "text": "Kind",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.group",
+    "text": "Group",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.service",
+    "text": "Service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role",
+    "text": "Role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.action",
+    "text": "Action",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.viewer",
+    "text": "View",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.runner",
+    "text": "Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.editor",
+    "text": "Edit",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.reviewer",
+    "text": "Review and release",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.support",
+    "text": "Support",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.owner",
+    "text": "Manage",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.viewer",
+    "text": "Sees the workflows of the folder, changes and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.runner",
+    "text": "Sees the workflows and starts them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.editor",
+    "text": "Edits workflows, submits them for review and starts them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.reviewer",
+    "text": "Reviews submitted versions and releases them. Edits and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.support",
+    "text": "Looks after runs that need help. Edits and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.owner",
+    "text": "Manages the folder and gives roles; edits and starts workflows. Reviewing and support are roles of their own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.addTitle",
+    "text": "Give a role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.add",
+    "text": "Give the role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.added",
+    "text": "The role “{role}” has been given. It applies from the next request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.remove",
+    "text": "Take away",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeOf",
+    "text": "{name}: take away the role “{role}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeSure",
+    "text": "Really take away",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removed",
+    "text": "{name} no longer has the role “{role}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.problem.who",
+    "text": "Please choose a person or a group.",
+    "kind": "text"
+  },
+  {
     "key": "console.folder.newWorkflowHere",
     "text": "New workflow in this folder",
     "kind": "text"

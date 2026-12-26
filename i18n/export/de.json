@@ -6675,6 +6675,176 @@
     "kind": "text"
   },
   {
+    "key": "console.folder.access",
+    "text": "Zugriff …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.title",
+    "text": "Zugriff auf den Ordner „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.help",
+    "text": "Eine Rolle gilt für alle Abläufe in diesem Ordner und in den Ordnern darunter. Rollen aus übergeordneten Ordnern gelten hier ebenfalls; sie stehen dort. Rechte in den Zielsystemen bleiben unverändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.loading",
+    "text": "Die Rollen werden geladen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.unreachable",
+    "text": "Die Rollen dieses Ordners konnten nicht geladen werden. Bitte später erneut versuchen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.none",
+    "text": "In diesem Ordner hat noch niemand eine eigene Rolle.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.list",
+    "text": "Rollen in diesem Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.who",
+    "text": "Wer",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind",
+    "text": "Art",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.group",
+    "text": "Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.service",
+    "text": "Dienstkonto",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role",
+    "text": "Rolle",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.action",
+    "text": "Aktion",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.viewer",
+    "text": "Ansehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.runner",
+    "text": "Starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.editor",
+    "text": "Bearbeiten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.reviewer",
+    "text": "Prüfen und freigeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.support",
+    "text": "Betreuen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.owner",
+    "text": "Verwalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.viewer",
+    "text": "Sieht die Abläufe des Ordners, ändert und startet nichts.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.runner",
+    "text": "Sieht die Abläufe und startet sie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.editor",
+    "text": "Bearbeitet Abläufe, reicht sie zur Prüfung ein und startet sie.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.reviewer",
+    "text": "Prüft eingereichte Versionen und gibt sie frei. Bearbeitet und startet nichts.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.support",
+    "text": "Betreut Läufe, die Hilfe brauchen. Bearbeitet und startet nichts.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.owner",
+    "text": "Verwaltet den Ordner und vergibt Rollen; bearbeitet und startet Abläufe. Prüfen und Betreuen sind eigene Rollen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.addTitle",
+    "text": "Rolle vergeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.add",
+    "text": "Rolle vergeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.added",
+    "text": "Die Rolle „{role}“ ist vergeben. Sie gilt ab der nächsten Anfrage.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.remove",
+    "text": "Entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeOf",
+    "text": "{name}: Rolle „{role}“ entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeSure",
+    "text": "Wirklich entziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removed",
+    "text": "{name} hat die Rolle „{role}“ nicht mehr.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.problem.who",
+    "text": "Bitte eine Person oder Gruppe wählen.",
+    "kind": "text"
+  },
+  {
     "key": "console.folder.newWorkflowHere",
     "text": "Neuer Ablauf in diesem Ordner",
     "kind": "text"
