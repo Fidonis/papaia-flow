@@ -239,20 +239,21 @@ env_prompts:
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
-  # Responsible persons of Flow's service accounts svc-flow-notify and
-  # svc-flow-events (security 1.9, ADR 0209): the realm sync records them at
-  # each account. The names stay those of the first account.
+  # Responsible persons of Flow's service accounts svc-flow-notify,
+  # svc-flow-events and svc-flow-knowledge (security 1.9, ADR 0209): the
+  # realm sync records them at each account. The names stay those of the first account.
   PAPAIA_FLOW_NOTIFY_OWNER:
     label: "Owner of Flow's service accounts (Keycloak user id)"
     hint: >-
       Person responsible for svc-flow-notify, which reads notification preferences,
-      and svc-flow-events, the identity of runs started by webhooks, schedules and events
+      svc-flow-events, the identity of runs started by webhooks, schedules and events,
+      and svc-flow-knowledge, which reads documents of the knowledge base
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
   PAPAIA_FLOW_NOTIFY_DEPUTY:
     label: "Deputy of Flow's service accounts (Keycloak user id)"
-    hint: "Deputy of the owner of svc-flow-notify and svc-flow-events; another person than the owner"
+    hint: "Deputy of the owner of svc-flow-notify, svc-flow-events and svc-flow-knowledge; another person than the owner"
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
@@ -550,6 +551,24 @@ exposes:
         roles: []
         audiences: []
         effects: [read, write, send, delete]
+        realm_management_roles: []
+        credential: private_key_jwt
+      # The identity of runs that read the knowledge base (ADR 0197, template
+      # S5): a document that was added or changed is read by the run itself.
+      # Apart from svc-flow-events, so that runs started by webhooks and
+      # schedules get no way to the documents. Its only audience is the
+      # search server, its only effect read; what it sees there is the read
+      # right the operator gives it on a collection. Its key comes from the
+      # core like the one of svc-flow-notify.
+      - id: svc-flow-knowledge
+        purpose:
+          de: "Dokumente der Wissensbasis in Abläufen lesen"
+          en: "Read documents of the knowledge base in workflows"
+        owner_sub: ${PAPAIA_FLOW_NOTIFY_OWNER}
+        deputy_sub: ${PAPAIA_FLOW_NOTIFY_DEPUTY}
+        roles: []
+        audiences: [mcp-qdrant]
+        effects: [read]
         realm_management_roles: []
         credential: private_key_jwt
   # The MCP surface "use" for the chat (ADR 0039, ADR 0070): the tools act with
@@ -1162,7 +1181,9 @@ install_notes:
     Set PAPAIA_FLOW_NOTIFY_OWNER and PAPAIA_FLOW_NOTIFY_DEPUTY to two persons responsible
     for Flow's service accounts: svc-flow-notify, which the realm sync creates with the read
     right on the notification preference only, and svc-flow-events, the identity of runs
-    started by webhooks, schedules and events, without realm role or audience (ADR 0209). Flow reads the preference from prefs of the
+    started by webhooks, schedules and events, without realm role or audience (ADR 0209),
+    and svc-flow-knowledge, which reads documents of the knowledge base with the audience
+    of the search server only (ADR 0197). Flow reads the preference from prefs of the
     profile me at http://prefs:8080 without further setting. For a core without the
     profile me set PAPAIA_FLOW_PREFS_URL to an empty value: the defaults apply and
     GET /api/v1/services says so. After

@@ -117,6 +117,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Add-on: template S5 (summary of a new document of the knowledge base) can
+  be released. It names the service account `svc-flow-knowledge`, which the
+  add-on now declares with the audience of the search server and the effect
+  read only; the key comes from the core (issue 169). The audience needs a
+  core whose name register knows the account.
 - Workflows start from a conversation in papaia-work. It asks the surface
   `/mcp/use` for the revision 2025-11-25, was answered with a newer one it
   does not speak, and listed no tool. The catalog role `flow-member` is offered

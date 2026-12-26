@@ -109,6 +109,25 @@ collection is kept from routes and channels below its class.
   outbox (`test_knowledge_document_events.py`). No change of schema, API,
   migration, contract or settings.
 
+## Addendum (2026-12-26): the add-on declares `svc-flow-knowledge`
+
+The add-on accepts only the service accounts its manifest declares
+(ADR 0169, ADR 0209), and it declared none for this template: a release of
+S5 was refused with `FLOW-SERVICE-ACCOUNT-UNDECLARED`. The manifest now
+declares `svc-flow-knowledge` with the audience `mcp-qdrant`, the effect
+read and no realm role. The core keeps its key like the one of
+`svc-flow-notify`; flow-pki-init copies it to the identities of workflows.
+
+`svc-flow-events` was not given the audience instead: every run a webhook
+or a schedule starts would then hold a way to the documents, and the search
+server could not tell the two purposes apart. One account per purpose keeps
+the read right on a collection a decision about the knowledge base alone.
+
+Still the operator's: the pairing, the read right on the collection, the
+links and the rights `use` and `assign` on the account. The audience
+reaches the account only where the name register of the platform knows
+`svc-flow-knowledge`.
+
 ## Alternatives considered
 
 - **Write the summary back into a collection** (`upsert_documents`, or the
