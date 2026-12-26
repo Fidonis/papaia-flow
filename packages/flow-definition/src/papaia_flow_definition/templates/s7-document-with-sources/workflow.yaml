@@ -204,7 +204,7 @@ spec:
           title: "Release proposal ${trigger.data.number} for ${trigger.data.customer}"
           assignees: {groups: [sales-lead]}
           details:
-            File: "${steps.draft.output.path}"
+            File: "${steps.draft.output.link}"
             Checksum: "${steps.fill.output.artifact.sha256}"
             Paragraphs with a source: "${string(steps.check.output.supported)} of ${string(steps.check.output.paragraphs)}"
             Written by: "a language model, from the passages listed as sources"

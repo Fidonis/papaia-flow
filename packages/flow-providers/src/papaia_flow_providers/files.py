@@ -315,7 +315,11 @@ def web_address(connection: Any) -> str | None:
     value = config.get("web_address") if isinstance(config, dict) else None
     if value is None or value == "":
         return None
-    if not isinstance(value, str) or len(value) > WEB_ADDRESS_MAX or any(c.isspace() for c in value):
+    if (
+        not isinstance(value, str)
+        or len(value) > WEB_ADDRESS_MAX
+        or any(c.isspace() for c in value)
+    ):
         raise ActionFailure("invalid_input", "web_address: an https address")
     try:
         parts = urlsplit(value)

@@ -517,6 +517,7 @@ def test_read_file_hands_the_file_to_flow_as_an_artifact(tmp_path: Path) -> None
             "media_type": "application/pdf",
         },
         "path": "in/offer.pdf",
+        "link": "in/offer.pdf",
         "size": 10,
         "media_type": "application/pdf",
     }
@@ -628,7 +629,9 @@ def _act(
     async def call() -> dict[str, Any]:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://f") as http:
-            r = await http.post(f"/v1/actions/{action}", json=body, headers={"Idempotency-Key": key})
+            r = await http.post(
+                f"/v1/actions/{action}", json=body, headers={"Idempotency-Key": key}
+            )
         answer: dict[str, Any] = r.json()
         return answer
 
