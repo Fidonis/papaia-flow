@@ -54,6 +54,12 @@ file mirrors the published releases.
   the folder in releases and shows who is named on a folder above. Until now
   only `POST /access/bindings` and `POST /access/designations` did this. The request no
   longer has to name the environment; it is the installation's own.
+- Approval page: a detail whose whole value is an https address under one
+  of the installation's own user interfaces (the catalog's `ui[].public_url`,
+  for example the file share) is a link "In <host> öffnen"; the target
+  system checks the person's rights. Every other address stays text (#167,
+  the display rule; a files provider that returns such an address is still
+  to come).
 - Approval page: the address of an entry of Studio that a hand-over names
   (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
   Studio öffnen", so the person opens the case itself. Studio's origin comes

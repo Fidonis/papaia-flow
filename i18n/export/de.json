@@ -3710,6 +3710,11 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.openOwnAddress",
+    "text": "In {host} öffnen",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.request",
     "text": "Antrag",
     "kind": "text"

@@ -741,6 +741,7 @@
   "library.editTitle": "Edit “{title}”",
   "approval.due": "Due",
   "approval.openStudioEntry": "Open the entry in Studio",
+  "approval.openOwnAddress": "Open in {host}",
   "approval.request": "Request",
   "value.yes": "Yes",
   "value.no": "No",

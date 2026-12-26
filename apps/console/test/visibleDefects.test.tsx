@@ -13,7 +13,7 @@ import type { Listing } from "../src/libraryApi";
 import { RunPage } from "../src/RunPage";
 import { parseRun, readProblemRuns, type Run } from "../src/runs";
 import { Overview } from "../src/Start";
-import { ApprovalPage, requestItems, studioEntry, TasksPage } from "../src/Tasks";
+import { ApprovalPage, ownAddress, requestItems, studioEntry, TasksPage } from "../src/Tasks";
 
 afterEach(() => {
   cleanup();
@@ -270,6 +270,43 @@ describe("approval page", () => {
     expect(within(request).getAllByRole("link")).toHaveLength(1);
     expect(within(request).getByText("https://boese.example/a/x/y/1")).toBeTruthy();
     expect(within(request).getByText("https://studio.firma.example/admin")).toBeTruthy();
+  });
+
+  it("opens a file or page under one of the installation's own origins and nothing else", async () => {
+    const { fetcher } = routes({
+      "/api/v1/approvals/1": {
+        ...APPROVAL,
+        parameters: {
+          ...APPROVAL.parameters,
+          details: {
+            Angebot: "https://cloud.firma.example/f/4711",
+            Fremd: "https://cloud.firma.example.evil/f/4711",
+            Pfad: "/angebote/2026/a.docx",
+          },
+        },
+      },
+      "/auth/studio-origin": { origin: null, own: ["https://cloud.firma.example", "https://studio.firma.example", "http://unsicher.example", 7] },
+    });
+    render(<ApprovalPage lang="de" taskId="1" csrf="c" fetcher={fetcher} />);
+    const request = await screen.findByRole("region", { name: "Antrag" });
+    const link = await within(request).findByRole("link", { name: "In cloud.firma.example öffnen" });
+    expect(link.getAttribute("href")).toBe("https://cloud.firma.example/f/4711");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(within(request).getAllByRole("link")).toHaveLength(1);
+    expect(within(request).getByText("https://cloud.firma.example.evil/f/4711")).toBeTruthy();
+    expect(within(request).getByText("/angebote/2026/a.docx")).toBeTruthy();
+  });
+
+  it("takes an address as the installation's own only as a whole https address without credentials", () => {
+    const own = ["https://cloud.firma.example"];
+    expect(ownAddress("https://cloud.firma.example/f/1", own)).toBe("cloud.firma.example");
+    expect(ownAddress("https://user:pw@cloud.firma.example/f/1", own)).toBeNull();
+    expect(ownAddress("https://cloud.firma.example:8443/f/1", own)).toBeNull();
+    expect(ownAddress("siehe https://cloud.firma.example/f/1", own)).toBeNull();
+    expect(ownAddress("https://cloud.firma.example/f/1 und mehr", own)).toBeNull();
+    expect(ownAddress("http://cloud.firma.example/f/1", own)).toBeNull();
+    expect(ownAddress("javascript:alert(1)", own)).toBeNull();
+    expect(ownAddress("https://cloud.firma.example/f/1", [])).toBeNull();
   });
 
   it("links nothing without Studio in the catalog or outside its entries", () => {

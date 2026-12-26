@@ -355,13 +355,43 @@ export function studioEntry(value: string, origin: string | null): boolean {
   return STUDIO_ENTRY.test(value.slice(origin.length));
 }
 
-function RequestValue({ lang, value, studio }: { readonly lang: Language; readonly value: string; readonly studio: string | null }) {
-  if (!studioEntry(value, studio)) {
+const OWN_ADDRESS_MAX = 2000;
+
+/** The host of `value` when it is one https address under one of the installation's own origins
+ * (the user interfaces its catalog names), else null: a file or page of the installation the
+ * deciding person can open there, where the target system checks their rights (issue 167). An address
+ * with credentials, with white space or outside these origins stays text. */
+export function ownAddress(value: string, own: readonly string[]): string | null {
+  if (value.length > OWN_ADDRESS_MAX || /\s/u.test(value) || !value.startsWith("https://")) {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.username !== "" || url.password !== "" || !own.includes(url.origin)) {
+    return null;
+  }
+  return url.host;
+}
+
+function RequestValue({ lang, value, studio, own }: { readonly lang: Language; readonly value: string; readonly studio: string | null; readonly own: readonly string[] }) {
+  if (studioEntry(value, studio)) {
+    return (
+      <a href={value} rel="noopener noreferrer">
+        {text(lang, "approval.openStudioEntry")}
+      </a>
+    );
+  }
+  const host = ownAddress(value, own);
+  if (host === null) {
     return <>{value}</>;
   }
   return (
-    <a href={value} rel="noopener noreferrer">
-      {text(lang, "approval.openStudioEntry")}
+    <a href={value} rel="noopener noreferrer" title={value}>
+      {text(lang, "approval.openOwnAddress", { host })}
     </a>
   );
 }
@@ -526,6 +556,8 @@ export function ApprovalPage({
   const [key] = useState(() => crypto.randomUUID());
   // Studio's origin from the catalog: only an entry under it is a link (null: no Studio, or not read).
   const [studio, setStudio] = useState<string | null>(null);
+  // The origins of the installation's own user interfaces: only under them a value becomes a link.
+  const [own, setOwn] = useState<readonly string[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -554,6 +586,9 @@ export function ApprovalPage({
         .then((o) => {
           if (active && o.status === 200 && typeof o.body.origin === "string" && /^https:\/\/[^/\s]+$/u.test(o.body.origin)) {
             setStudio(o.body.origin);
+          }
+          if (active && o.status === 200 && Array.isArray(o.body.own)) {
+            setOwn(o.body.own.filter((x): x is string => typeof x === "string" && /^https:\/\/[^/\s]+$/u.test(x)).slice(0, 50));
           }
         })
         .catch(() => undefined);
@@ -635,7 +670,7 @@ export function ApprovalPage({
       {approval.decided === null && approval.request.length > 0 && (
         <section aria-labelledby="approval-request">
           <h3 id="approval-request">{text(lang, "approval.request")}</h3>
-          <Dl items={approval.request.map(([term, value]) => [term, <RequestValue key={term} lang={lang} value={value} studio={studio} />] as const)} />
+          <Dl items={approval.request.map(([term, value]) => [term, <RequestValue key={term} lang={lang} value={value} studio={studio} own={own} />] as const)} />
         </section>
       )}
       {problem !== null && <RefusalNote refusal={problem} />}
