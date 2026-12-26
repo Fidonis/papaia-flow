@@ -410,9 +410,9 @@ def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> No
 def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
-            get = lambda *roles, sub: r.http.get(  # noqa: E731
-                PREFIX + "/approval-rules", headers=auth(*roles, sub=sub)
-            )
+            async def get(role: str, *, sub: str) -> Any:
+                return await r.http.get(PREFIX + "/approval-rules", headers=auth(role, sub=sub))
+
             assert (await get("flow-author", sub="anna")).status_code == 403  # noqa: PLR2004
             first = await get("flow-admin", sub="adm")
             assert first.status_code == 200, first.text  # noqa: PLR2004
