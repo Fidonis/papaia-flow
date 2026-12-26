@@ -318,11 +318,10 @@ def test_a_change_on_an_unreviewed_version_is_compared_with_the_last_reviewed_on
             assert third is not None
             assert (third["state"], third["change_class"]) == ("active", "cosmetic")
             assert third["review_due"] is not None
-            only_title = workflows.diff(changed, renamed, r.api.registry, r.api.environment)
-            assert third["diff"] != only_title
-            assert third["diff"] == workflows.diff(
-                titled, renamed, r.api.registry, r.api.environment
-            )
+            registry = await r.api._registry()  # noqa: SLF001 - the registry flow-api plans with
+            env = r.api.environment
+            assert third["diff"] != workflows.diff(changed, renamed, registry, env)
+            assert third["diff"] == workflows.diff(titled, renamed, registry, env)
 
     run(body())
 
