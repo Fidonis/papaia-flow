@@ -414,6 +414,39 @@ def test_a_shared_connection_is_offered_in_the_editor_and_its_secret_in_no_answe
     run(body())
 
 
+def test_the_settings_name_a_person_directory_that_was_never_filled(dsn: str) -> None:  # noqa: F811
+    """ADR 0061: without a person ever recorded nobody is notified and ids
+    stand in place of names; the administration reads it on the page, not in
+    the log of flow-control alone."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+
+            async def line() -> dict[str, Any]:
+                got = await _get(r, "/admin/settings", "flow-admin", sub="dana")
+                assert got.status_code == 200, got.text  # noqa: PLR2004
+                services = got.json()["connected_services"]["services"]
+                return next(s for s in services if s["id"] == "directory")
+
+            empty = await line()
+            assert empty["state"] == "not_configured"
+            assert empty["text"]["de"] == (
+                "Personenverzeichnis: Nicht eingerichtet. Benachrichtigungen erreichen"
+                " niemanden, und statt Namen stehen Kennungen da."
+            )
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-nora', 'P-nora', 'nora', true, 'idp', 'Nora Beispiel')"
+            )
+            assert (await line())["state"] == "connected"
+            # The page of every signed-in person and the diagnosis command stay as they are.
+            everyone = await _get(r, "/services", "flow-user", sub="uwe")
+            assert all(s["id"] != "directory" for s in everyone.json()["services"])
+
+    run(body())
+
+
 def test_the_emergency_stop_page_shows_the_switches_and_clearing_needs_a_reason(
     dsn: str,  # noqa: F811
 ) -> None:

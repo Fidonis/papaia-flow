@@ -37,6 +37,12 @@ file mirrors the published releases.
 
 ### Added
 
+- Administration, "Angebundene Dienste": the line "Personenverzeichnis" says
+  when no person was ever recorded: notifications reach nobody then, and ids
+  stand in place of names. Until now only the log of flow-control said so
+  (ADR 0061). `GET /admin/settings` carries the line; `GET /services` and
+  `flow-doctor --services` are unchanged.
+
 - Add-on: flow-api joins the network papaia Studio offers
   (`papaia-studio-modules`, optional, generation 22), so the task list and
   the app choice of an approval step reach Studio 0.3 (#129).
