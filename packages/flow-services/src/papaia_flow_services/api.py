@@ -84,9 +84,9 @@ from papaia_flow_release.rules import parse as approval_rule_parse
 from papaia_flow_release.rules import rows as approval_rule_rows
 from papaia_flow_release.versioning import VersionError
 from papaia_flow_services import (
-    approval_rules,
     admin_api,
     answer_sources,
+    approval_rules,
     assignee_check,
     audit_view,
     authoring,
