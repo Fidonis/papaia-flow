@@ -459,17 +459,15 @@ doc = {"format": "papaia.platform-services/1", "generated_at": "2026-11-22T00:00
 open("/out/services.json", "w").write(json.dumps(doc))
 ' || fail "catalog"
 echo "== directory through the link"
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 compose restart flow-control >/dev/null 2>&1
 for _ in $(seq 1 20); do
-    if compose logs --no-log-prefix --since 60s flow-control 2>/dev/null \
-        | grep -q 'admin/realms/papaia/users.*200 OK'; then
-        echo "OK    flow-control reads the directory via flow-idp-link (TLS verified)"
-        break
-    fi
+    grep -q 'admin/realms/papaia/users.*200 OK' <<<"$(flow_log "$since")" && break
     sleep 3
 done
-compose logs --no-log-prefix --since 60s flow-control 2>/dev/null \
-    | grep -q 'admin/realms/papaia/users.*200 OK' || fail "directory reconciliation"
+# Not as a pipe: grep -q ends early, and pipefail would report the writer.
+grep -q 'admin/realms/papaia/users.*200 OK' <<<"$(flow_log "$since")" || fail "directory reconciliation"
+echo "OK    flow-control reads the directory via flow-idp-link (TLS verified)"
 docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$PROJECT-flow-control-1" \
     | grep -q "$APP_NET" && fail "flow-control is on the shared network"
 echo "OK    flow-control is not on $APP_NET"
