@@ -457,17 +457,18 @@ right `assign`. Its owner and deputy are the persons of
 
 A workflow that reads the knowledge base without a person (template S5, a
 summary of a new document for a team) acts as the declared service account
-`svc-flow-knowledge` (ADR 0197). Its only audience is the search server
-(`mcp-qdrant`), its only effect read; the core keeps its key, and
+`svc-flow-knowledge` (ADR 0197). Its only audience is the one of the search
+server, as the manifest names it, its only effect read; the core keeps its key, and
 flow-pki-init copies it to the identities of workflows on every start. What
 the operator sets up once:
 
-1. the pairing `flow-engine` -> `mcp-qdrant` with the effect `r`
-   (`papaia-ctl pairing approve --client=flow-engine --audience=mcp-qdrant
+1. the pairing of `flow-engine` with that audience and the effect `r`
+   (`papaia-ctl pairing approve --client=flow-engine --audience=<audience>
    --effects=r`, then `papaia-ctl start`);
 2. the read right on the watched collection for
    `service-account-svc-flow-knowledge` at the search server;
-3. in Flow the links `qdrant-ingest` and `qdrant-collections` approved, the
+3. in Flow the links of the ingester and of the search server approved
+   (ADR 0197 names them), the
    right `use` on the account for the authors and `assign` for the persons
    who approve the slot `service_account`.
 

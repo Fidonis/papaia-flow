@@ -123,6 +123,12 @@ or a schedule starts would then hold a way to the documents, and the search
 server could not tell the two purposes apart. One account per purpose keeps
 the read right on a collection a decision about the knowledge base alone.
 
+The bundle names no entry of the catalog (FLO-26-A5). The audience of the
+account is the one exception besides the two service names of the core
+(ADR 0198): the core takes the audiences of a declared account as names
+only, so no setting can carry it. The check spares exactly that one line of
+the manifest.
+
 Still the operator's: the pairing, the read right on the collection, the
 links and the rights `use` and `assign` on the account. The audience
 reaches the account only where the name register of the platform knows
