@@ -13,6 +13,7 @@ from papaia_flow_engine.interface import RunView, StepView
 from papaia_flow_services import run_view
 from papaia_flow_services.run_view import (
     CONNECTION_WITHDRAWN,
+    STEP_UNAPPROVED,
     STEP_FAILED,
     TARGET_FORBIDDEN,
     TARGET_UNREACHABLE,
@@ -349,6 +350,23 @@ def test_a_run_halted_by_a_withdrawn_connection_says_so_in_plain_words() -> None
     assert CONNECTION_WITHDRAWN == "FLOW-CONNECTION-WITHDRAWN"
 
 
+def test_a_run_halted_before_a_changed_capability_says_what_to_do() -> None:
+    """SE-11, ADR 0066: the capability of the step is no longer the one the
+    version was approved with. The run page names the step and the way
+    out, a new version; resuming alone would halt again."""
+    waiting = _step("read", "pending", attempts=0, started_at=None, finished_at=None)
+    later = _step("store", "pending", attempts=0, started_at=None, finished_at=None)
+    view = _service_run(
+        waiting, later, state="paused", finished=False, position=0, hold_cause="unapproved"
+    )
+    out = _decorated(view, actions=("cancel",))
+    problem = {"code": STEP_UNAPPROVED, "attempts": 0, "next": "submit_version"}
+    assert out["steps"][0]["problem"] == problem
+    assert out["steps"][1]["problem"] is None
+    assert out["problem"] == problem | {"step": "read"}
+    assert STEP_UNAPPROVED == "FLOW-STEP-UNAPPROVED"
+
+
 def test_a_step_failed_on_a_connection_it_may_never_use_says_so() -> None:
     """A registry account of another person: sharing again cannot help, so
     the step failed; the plain text is the same."""
@@ -363,7 +381,7 @@ def test_a_step_failed_on_a_connection_it_may_never_use_says_so() -> None:
 
 @pytest.mark.parametrize(
     ("state", "cause"),
-    [("paused", "unapproved"), ("paused", None), ("running", "connection_withdrawn")],
+    [("paused", "kill_switch"), ("paused", None), ("running", "connection_withdrawn")],
 )
 def test_other_holds_carry_no_connection_problem(state: str, cause: str | None) -> None:
     waiting = _step("store", "pending", attempts=0, started_at=None, finished_at=None)
