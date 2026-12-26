@@ -37,6 +37,13 @@ file mirrors the published releases.
 
 ### Added
 
+- Administrators set whether team workflows need an approval. Without a
+  stored setting nothing changes. With the choice "no approval" the author
+  of a team workflow puts it live; workflows with personal or confidential
+  data, a service account, an imported draft or a works council approval
+  keep their approvals. The version records the rules it was prepared with
+  (ADR 0218). API: `GET` and `POST /approval-rules`.
+
 - Files: a connection may name the web address of its folder ("Web-Adresse
   des Ordners"). Every action of the files provider then answers `link`,
   the address of the file itself with each part of the path encoded; without
