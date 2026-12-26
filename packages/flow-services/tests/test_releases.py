@@ -480,7 +480,7 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
                 "SELECT count(*) FROM flow_gov.chain"
                 " WHERE body::text LIKE '%approval_rules.changed%'"
             )
-            assert chained == 1
+            assert chained == 2  # noqa: PLR2004 - both changes are recorded
 
     run(body())
 
