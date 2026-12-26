@@ -133,6 +133,7 @@ from papaia_flow_services.approvals import (
     assigned_as,
     comment_of,
     escalated_for,
+    named_exactly,
 )
 from papaia_flow_services.batches import Batches, is_chunk_run
 from papaia_flow_services.bundles import Origins
@@ -3972,8 +3973,14 @@ class FlowApi(NotificationApi, DeadLettersApi):
             and assigned_as(row, person=person, groups=groups, roles=roles) is not None
         )
         # Tasks of others are not even confirmed to exist (SE-10): an unknown
-        # task and one of others get the same 403 (FLO-09-A2).
-        if not assigned or not call.guard.allows(Action.VIEW_WORKFLOW, self._wf(row["folder"])):
+        # task and one of others get the same 403 (FLO-09-A2). A task that
+        # names the person, or a group of theirs by its full path, is theirs
+        # to open without a role on the folder; a short group name or a role
+        # matches several entries and needs one (ADR 0077, addendum 3).
+        if not assigned or not (
+            named_exactly(row, person=person or "", groups=groups)
+            or call.guard.allows(Action.VIEW_WORKFLOW, self._wf(row["folder"]))
+        ):
             raise ApiError("FLOW-APPROVAL-NOT-ASSIGNED")
         return dict(row)
 

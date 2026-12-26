@@ -137,6 +137,10 @@ file mirrors the published releases.
 - Templates with a language model can be taken in the add-on: its environment
   files set `default_model` to the alias `papaia-structured`. Before, such a
   draft was refused with `FLOW-REL-UNRESOLVED-VARIABLE`.
+- Approvals: a person a step names, or a member of a group it names by its
+  full path, opens and decides the task without a role on the folder. Before,
+  the task was in the list and its page answered 403 until the person was
+  bound to the folder (ADR 0077, addendum of 2026-12-26).
 - A mail address in a definition (a recipient, an address in a text) is no
   longer refused as a host name (`FLOW-DEF-HOST`); a URL, an IP address or a
   host name beside it still is.
