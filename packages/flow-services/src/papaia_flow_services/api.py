@@ -3208,6 +3208,9 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if decision == "reject" and not reason.strip():
             # FL-06: a rejection names its reason (FLO-07-A5).
             raise ApiError("FLOW-API-INVALID-REQUEST", "a rejection needs a reason")
+        if not slot.startswith(ENTRY_SLOT):
+            # Every other slot is decided by a reviewer of the folder.
+            call.guard.capable(Action.APPROVE_RELEASE)
         release = await self._visible_release(
             call, Action.APPROVE_RELEASE, review=True, slot=slot
         )

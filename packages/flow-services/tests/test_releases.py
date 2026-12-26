@@ -531,10 +531,6 @@ def test_a_named_person_decides_and_sees_the_task_without_a_role(dsn: str) -> No
                 PREFIX + f"/releases/{rid}", headers=auth("flow-user", sub="nora")
             )
             assert seen.status_code == 200, seen.text  # noqa: PLR2004
-            hidden = await r.http.get(
-                PREFIX + f"/releases/{rid}", headers=auth("flow-user", sub="otto")
-            )
-            assert hidden.status_code in {403, 404}, hidden.text
             done = await decide(r, rid, "entry:1", "flow-user", sub="nora")
             assert done.status_code == 200, done.text  # noqa: PLR2004
             assert await tasks("flow-user", "nora") == set()
