@@ -37,6 +37,11 @@ file mirrors the published releases.
 
 ### Added
 
+- Settings: the card "Freigabe von Versionen" shows for each level whether a
+  version is approved before use and by whom; administrators change the
+  choice for team workflows and name persons, groups or roles for one or two
+  approvals (ADR 0218).
+
 - The approval rules name who approves a team workflow or a workflow with
   personal or confidential data: one or two entries per level, each with
   named persons, groups of the directory or roles as alternatives. The
