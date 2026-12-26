@@ -182,6 +182,13 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A task assigned through a role or a short group name stands in the
+  person's list, but its page answered "not found" when the person had no
+  role on the folder of the workflow. The page now says so
+  (`FLOW-APPROVAL-FOLDER-ROLE`): the task is theirs, the right to see the
+  folder is missing, and who gives it. A task of others still gets
+  `FLOW-APPROVAL-NOT-ASSIGNED`, as an unknown one does.
+
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
   group and approvals by group took no effect before.
