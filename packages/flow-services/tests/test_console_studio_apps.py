@@ -415,7 +415,9 @@ def test_the_installations_own_origins_are_those_of_every_user_interface() -> No
     assert own == sorted(own)
     assert {"https://cloud.firma.example", "https://studio.public.test"} <= set(own)
     assert not any("geheim" in o or "kaputt" in o or o.startswith("http://") for o in own)
-    assert console_studio_apps.StudioApps(catalog=lambda: None, exchange=exchange).own_origins() == []
+    assert (
+        console_studio_apps.StudioApps(catalog=lambda: None, exchange=exchange).own_origins() == []
+    )
 
 
 def _config_for_origin() -> ConsoleConfig:

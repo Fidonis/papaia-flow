@@ -3560,6 +3560,11 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.openOwnAddress",
+    "text": "Open in {host}",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.request",
     "text": "Request",
     "kind": "text"
