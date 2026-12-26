@@ -295,6 +295,7 @@ def _realm(
     token = args.admin_token_file.read_text("utf-8").strip()
     get = realm_doctor.http_get(args.idp, token)
     problems = realm_doctor.check_realm(get, args.realm)
+    problems += realm_doctor.check_decision_scope(get, args.realm)
     if args.first_admin is not None:
         problems += realm_doctor.check_person_roles(get, args.realm, args.first_admin)
     for err in problems:

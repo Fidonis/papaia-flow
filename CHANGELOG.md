@@ -37,6 +37,19 @@ file mirrors the published releases.
 
 ### Added
 
+- Administration, "Angebundene Dienste": the line "Personenverzeichnis" says
+  when no person was ever recorded: notifications reach nobody then, and ids
+  stand in place of names. Until now only the log of flow-control said so
+  (ADR 0061). `GET /admin/settings` carries the line; `GET /services` and
+  `flow-doctor --services` are unchanged.
+
+- A submitted version tells the persons who can decide it: the persons and
+  groups the approval rules name, the designated persons of the folder and
+  the reviewers bound to it get a notice through their channels and on the
+  task list, once per release, with the way to the page of the release. Who
+  submitted or wrote the version is not told. The submission stands when
+  nobody is reached. Not yet: a reminder when the release is escalated.
+
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.
@@ -157,6 +170,10 @@ file mirrors the published releases.
 
 ### Changed
 
+- papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
+  console. The release changes no markup and no variable of the shell; it
+  adds names to the register (`svc-rag-ingest`, `papaia-manager-api`).
+
 - Editor: the palette and the block choice show first the blocks that fit
   the workflow as it stands. A block that reads a file (PDF, Excel, a Word
   template) is listed under "Weitere Bausteine" until a trigger or a step
@@ -181,6 +198,33 @@ file mirrors the published releases.
   tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
 
 ### Fixed
+
+- An approval that cannot be decided because the identity provider gives
+  the console no scope `flow:approval.decide` now says so
+  (`FLOW-APPROVAL-NOT-SET-UP`: the installation is not set up, contact the
+  administration) instead of telling the person to open the task in Flow,
+  where they already were. flow-api logs a warning, and `flow-doctor realm`
+  reports a console that may not ask for the scope, or a realm without it,
+  before a person runs into it.
+
+- A task assigned through a role or a short group name stands in the
+  person's list, but its page answered "not found" when the person had no
+  role on the folder of the workflow. The page now says so
+  (`FLOW-APPROVAL-FOLDER-ROLE`): the task is theirs, the right to see the
+  folder is missing, and who gives it. A task of others still gets
+  `FLOW-APPROVAL-NOT-ASSIGNED`, as an unknown one does.
+
+- The title of an approval step reaches the task: the approval page is
+  headed by it, with the values of the run inserted (`title: "Angebot für
+  ${trigger.data.kunde}"`), and the decision's hash covers it. Until now the
+  title of the step was dropped and the page was headed by the workflow, so
+  an approval of a workflow built by the assistant said nothing about the
+  request. The task list still names the workflow only.
+
+- `flow-doctor` said "discovery of realm … not reachable (OSError)" when the
+  certificate of the identity provider was not trusted. It now names the
+  cause and the remedy: `PAPAIA_FLOW_SSL_CERT_FILE` with the CA file of the
+  platform. Other failures name the class of the error as before.
 
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a

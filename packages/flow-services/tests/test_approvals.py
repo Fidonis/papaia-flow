@@ -85,14 +85,14 @@ async def _post(r: ApiRig, path: str, body: Any, *roles: str, **kw: Any) -> Any:
     )
 
 
-async def _waiting_offer(r: ApiRig, quorum: int = 1) -> int:
+async def _waiting_offer(r: ApiRig, quorum: int = 1, text: str = "") -> int:
     """Release and start ``offer``; its wait starts on Friday 2026-12-18 15:00
     (virtual clock: the journal row of the wait is moved there)."""
     set_cal = await _post(
         r, "/calendars", {"folder": "/sales", "calendar": CALENDAR}, "flow-admin", sub="adm"
     )
     assert set_cal.status_code == 200, set_cal.text
-    await r.apply(OFFER.replace("QUORUM", str(quorum)))
+    await r.apply((text or OFFER).replace("QUORUM", str(quorum)))
     run_id = await r.start("offer", {"kunde": "Muster GmbH"})  # started by P-u-1
     assert await r.env.layer.claim("w1", 5) == []
     await backdate_wait(r.env.pool, run_id, berlin(18, 15))
@@ -134,6 +134,30 @@ def test_a4_reminder_and_both_stages_fall_on_working_time(dsn: str) -> None:  # 
             assert (await r.env.layer.run(run_id)).state == "cancelled"
             chain = await r.env.pool.fetch("SELECT body FROM flow_gov.chain ORDER BY seq")
             assert sum('"approval.escalated"' in c["body"] for c in chain) == 3
+
+    run(body())
+
+
+def test_the_page_names_the_step_by_its_title_with_the_values_of_the_run(dsn: str) -> None:  # noqa: F811
+    """The title of an approval step says what is asked, also with a value of
+    the run in it; the person decides on what they read (SE-48)."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            titled = OFFER.replace(
+                "      type: approval@1\n",
+                '      type: approval@1\n      title: "Angebot für ${trigger.data.kunde}"\n',
+            )
+            assert titled != OFFER
+            await _waiting_offer(r, text=titled)
+            await approvals_of(r).sync(now=berlin(18, 15))
+            task = await r.env.pool.fetchrow(TASK)
+            anna: dict[str, Any] = {"sub": "anna", "person": "P-anna", "groups": ("/flow/all",)}
+            shown = await r.http.get(
+                PREFIX + f"/approvals/{task['id']}", headers=auth("flow-user", **anna)
+            )
+            assert shown.json()["title"] == "Angebot für Muster GmbH"
+            assert shown.json()["parameters"]["title"] == "Angebot für Muster GmbH"
 
     run(body())
 

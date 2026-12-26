@@ -533,6 +533,9 @@ Under "Arbeiten" the console shows "Meine Aufgaben" (`/tasks`),
 - An approval task of another person, and one that does not exist, is
   answered with 403 `FLOW-APPROVAL-NOT-ASSIGNED` (FLO-09-A2). The console
   page says "Diese Seite gibt es nicht, oder Sie dürfen sie nicht sehen." for
+  it. A task that is the person's own through a role or a short group name,
+  on a folder they hold no role on, is answered with 403
+  `FLOW-APPROVAL-FOLDER-ROLE`, and the page shows the catalogue's text for
   it. Every other refusal of a decision (for example
   `FLOW-APPROVAL-SCOPE-REQUIRED`, `FLOW-APPROVAL-SELF`,
   `FLOW-APPROVAL-STALE`) is shown on the page with the catalogue's text,
@@ -554,7 +557,9 @@ Under "Arbeiten" the console shows "Meine Aufgaben" (`/tasks`),
   manifest declares `decision_clients: [flow-console]` for the realm sync of
   the core, and both realm setups of Flow name it (`decision_clients`). If
   the identity provider refuses the scope (`invalid_scope`) or leaves it out,
-  the page says `FLOW-APPROVAL-SCOPE-REQUIRED` and nothing is sent.
+  the page says `FLOW-APPROVAL-NOT-SET-UP` (the installation is not set up; the
+  person is sent to the administration), flow-api logs a warning, and nothing
+  is sent. `flow-doctor realm` names the missing scope or assignment.
 - flow-api accepts a token with `flow:approval.decide` on the three
   decisions only (`/approvals/{task}/decision`, `/tasks/{task}/decision`,
   `/tasks/{task}/form`); every other route answers 403

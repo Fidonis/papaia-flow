@@ -39,6 +39,7 @@ from papaia_flow_definition.strict_yaml import load
 from papaia_flow_release import bundle
 from papaia_flow_services import (
     bundle_api,
+    connected_services,
     four_eyes,
     governance,
     guided_start,
@@ -426,6 +427,13 @@ async def admin_service_accounts(api: FlowApi, call: Call) -> tuple[int, Any]:
 async def admin_settings(api: FlowApi, call: Call) -> tuple[int, Any]:
     _no_query(call)
     report = await api.services_report()
+    # For the administration alone: whether the directory of persons was ever
+    # filled (ADR 0061). Without it nobody is notified and no name is shown.
+    filled = await api.access.pool.fetchval("SELECT EXISTS (SELECT 1 FROM flow_directory.persons)")
+    report = {
+        **report,
+        "services": [*report["services"], connected_services.directory_line(bool(filled))],
+    }
     return 200, {
         "environment": api.environment.name,
         "connected_services": report,

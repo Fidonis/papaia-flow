@@ -659,6 +659,11 @@
   "cause": "Dem Token fehlt die Berechtigung flow:approval.decide. Chat- und Assistant-Anwendungen erhalten sie nie.",
   "next": "Öffnen Sie die Aufgabe in Flow und melden Sie sich dort an."
  },
+ "FLOW-APPROVAL-NOT-SET-UP": {
+  "text": "Freigaben können in dieser Installation gerade nicht entschieden werden.",
+  "cause": "Die Anmeldung gibt Flow die Berechtigung flow:approval.decide nicht. Das ist eine Einstellung der Installation, nicht Ihres Kontos. Ihre Entscheidung wurde nicht gesendet.",
+  "next": "Wenden Sie sich an die Verwaltung. Sie findet den fehlenden Schritt mit der Diagnose der Anmeldung (flow-doctor realm)."
+ },
  "FLOW-APPROVAL-SCOPE-DECISION-ONLY": {
   "text": "Dieses Token gilt nur für eine Entscheidung.",
   "cause": "Es trägt die Berechtigung flow:approval.decide, die Flow nur bei der Entscheidung über eine Freigabe annimmt.",
@@ -673,6 +678,11 @@
   "text": "Diese Freigabe ist Ihnen nicht zugewiesen.",
   "cause": "Sie gehören weder zu den benannten Personen noch zu den benannten Gruppen.",
   "next": "Bitten Sie eine zugewiesene Person oder Ihre Vertretung."
+ },
+ "FLOW-APPROVAL-FOLDER-ROLE": {
+  "text": "Diese Aufgabe ist Ihnen zugewiesen, Sie können sie aber nicht öffnen.",
+  "cause": "Sie ist Ihnen über eine Rolle oder eine Gruppe zugewiesen, und Ihnen fehlt das Recht, den Ordner des Ablaufs zu sehen.",
+  "next": "Bitten Sie die Person, die den Ordner verwaltet, um das Recht „Ansehen“ für den Ordner, oder die Verwaltung."
  },
  "FLOW-APPROVAL-SELF": {
   "text": "Den eigenen Lauf geben Sie nicht frei.",
