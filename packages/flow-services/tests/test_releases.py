@@ -375,7 +375,9 @@ def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> No
 
     async def body() -> None:
         async with api_rig(dsn) as r:
-            before = await post(r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna")
+            before = await post(
+                r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna"
+            )
             assert before.status_code == 409, before.text  # noqa: PLR2004
             assert before.json()["code"] == "FLOW-RELEASE-APPROVAL-REQUIRED"
             assert before.json()["risk"]["level"] == "T"
@@ -384,7 +386,9 @@ def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> No
                     con, {"tiers": {"T": {"mode": "none"}}}, actor="P-adm"
                 )
             assert rules.version == 1
-            live = await post(r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna")
+            live = await post(
+                r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna"
+            )
             assert live.status_code == 201, live.text  # noqa: PLR2004
             release = await r.api.releases.get(live.json()["release"])
             assert release is not None

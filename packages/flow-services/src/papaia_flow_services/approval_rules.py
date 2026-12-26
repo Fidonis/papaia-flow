@@ -33,7 +33,9 @@ async def in_force(pool: asyncpg.Pool | asyncpg.Connection) -> ApprovalRules:
             version=int(row["version"]),
         )
     except RulesError as exc:
-        log.warning("approval rules version=%s do not parse, default holds: %s", row["version"], exc)
+        log.warning(
+            "approval rules version=%s do not parse, default holds: %s", row["version"], exc
+        )
         return DEFAULT
 
 
@@ -71,6 +73,6 @@ async def store(con: asyncpg.Connection, document: object, *, actor: str) -> App
         object_kind="installation",
         object_id="approval-rules",
         actor=actor,
-        detail={"version": version, "before": before.document(), "after": wanted.document()},
+        detail={"version": version, "team_before": before.team, "team_after": wanted.team},
     )
     return parse(wanted.document(), version=version)
