@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from papaia_flow_contract.context import ContextAssertions
 from papaia_flow_services.exchange import TOKEN_EXCHANGE
-from papaia_flow_services.realm_doctor import check_realm
+from papaia_flow_services.realm_doctor import check_decision_scope, check_realm
 
 BASE = "/admin/realms/r"
 
@@ -104,7 +104,10 @@ def good() -> dict[str, Any]:
 
 
 def run(api: dict[str, Any]) -> list[str]:
-    return check_realm(lambda path: api[path], "r")
+    def get(path: str) -> Any:
+        return api[path]
+
+    return check_realm(get, "r") + check_decision_scope(get, "r")
 
 
 def test_dev_realm_shape_passes_and_unrelated_clients_are_ignored() -> None:
