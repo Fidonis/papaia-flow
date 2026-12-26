@@ -139,6 +139,17 @@ def test_the_state_the_core_sets_is_shown(tmp_path: Path) -> None:
     assert "stopped" in failed["catalog"]
 
 
+def test_an_untrusted_certificate_of_the_realm_is_named_with_its_remedy(tmp_path: Path) -> None:
+    catalog, halt = _setup(tmp_path, _console(), _runs())
+    untrusted = bundle_doctor.UnreachableError(bundle_doctor.UNTRUSTED)
+    failed = _failed(_run(catalog, halt, untrusted))
+    assert "PAPAIA_FLOW_SSL_CERT_FILE" in failed["realm"]
+    assert "OSError" not in failed["realm"]
+    # Any other failure keeps the name of its class, never its text.
+    other = _failed(_run(catalog, halt, OSError("https://idp.example/secret")))
+    assert other["realm"].endswith("(OSError)")
+
+
 def test_missing_roles_are_named(tmp_path: Path) -> None:
     catalog, halt = _setup(tmp_path, _console(roles=("flow-member",)), _runs())
     failed = _failed(_run(catalog, halt, _realm([names.API_SCOPE])))

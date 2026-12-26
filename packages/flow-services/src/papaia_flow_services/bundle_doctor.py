@@ -99,11 +99,25 @@ def _roles(catalog: kit.Catalog | None) -> Result:
     return Result("roles", True, ", ".join(names.CATALOG_ROLES))
 
 
+class UnreachableError(OSError):
+    """The discovery was not read; ``reason`` says why in words fit to print."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+UNTRUSTED = (
+    "its certificate is not trusted: set PAPAIA_FLOW_SSL_CERT_FILE to the CA file"
+    " of the platform, /certs/local-ca.crt, and start Flow again"
+)
+
+
 def _realm(discovery: Discovery, realm: str) -> Result:
     try:
         document = discovery()
     except (OSError, ValueError, RuntimeError) as exc:
-        reason = type(exc).__name__
+        reason = exc.reason if isinstance(exc, UnreachableError) else type(exc).__name__
         return Result("realm", False, f"discovery of realm {realm} not reachable ({reason})")
     scopes = document.get("scopes_supported") if isinstance(document, Mapping) else None
     if not isinstance(scopes, list) or not all(isinstance(s, str) for s in scopes):
@@ -192,7 +206,9 @@ def fetch_discovery(idp: str, realm: str) -> Discovery:  # pragma: no cover - ne
             answer.raise_for_status()
             document = answer.json()
         except httpx.HTTPError as exc:
-            raise OSError(type(exc).__name__) from None
+            # The class alone, never the text: it may carry the address.
+            untrusted = "CERTIFICATE_VERIFY_FAILED" in str(exc)
+            raise UnreachableError(UNTRUSTED if untrusted else type(exc).__name__) from None
         if not isinstance(document, dict):
             raise ValueError("no object")
         return document

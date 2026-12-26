@@ -214,6 +214,11 @@ file mirrors the published releases.
   an approval of a workflow built by the assistant said nothing about the
   request. The task list still names the workflow only.
 
+- `flow-doctor` said "discovery of realm … not reachable (OSError)" when the
+  certificate of the identity provider was not trusted. It now names the
+  cause and the remedy: `PAPAIA_FLOW_SSL_CERT_FILE` with the CA file of the
+  platform. Other failures name the class of the error as before.
+
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
   group and approvals by group took no effect before.
