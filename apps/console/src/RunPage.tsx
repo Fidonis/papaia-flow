@@ -157,11 +157,13 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
         ? text(lang, "problem.forbidden")
         : found.code === "FLOW-CONNECTION-WITHDRAWN"
           ? text(lang, "problem.connectionWithdrawn")
-          : text(lang, "problem.failed", { step: named(found.step) });
+          : found.code === "FLOW-STEP-UNAPPROVED"
+            ? text(lang, "problem.unapproved")
+            : text(lang, "problem.failed", { step: named(found.step) });
   const consequence =
     found.code === "FLOW-TARGET-FORBIDDEN"
       ? text(lang, "consequence.noOtherIdentity")
-      : found.code === "FLOW-CONNECTION-WITHDRAWN"
+      : found.code === "FLOW-CONNECTION-WITHDRAWN" || found.code === "FLOW-STEP-UNAPPROVED"
         ? text(lang, "consequence.waitsBeforeStep", { step: named(found.step) })
         : text(lang, "consequence.pausedAfterAttempts", { n: String(found.attempts) });
   const todo =
@@ -171,9 +173,11 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
         ? text(lang, "next.askTargetOwner")
         : found.next === "ask_connection_owner"
           ? text(lang, "next.askConnectionOwner")
-          : found.next === "check_input"
-            ? text(lang, "next.checkInput", { step: named(found.step) })
-            : text(lang, "next.askOperator");
+          : found.next === "submit_version"
+            ? text(lang, "next.submitVersion")
+            : found.next === "check_input"
+              ? text(lang, "next.checkInput", { step: named(found.step) })
+              : text(lang, "next.askOperator");
   return { what, consequence, todo, reference: `${found.code} ${run.traceId ?? String(run.runId)}` };
 }
 
