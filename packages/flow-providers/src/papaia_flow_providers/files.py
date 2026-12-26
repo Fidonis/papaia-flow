@@ -66,6 +66,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
+from urllib.parse import quote, urlsplit
 
 import httpx
 import uvicorn
@@ -89,6 +90,7 @@ EXCLUDE_MAX = 20
 _LOCK_PATTERNS = ("~$*", ".~lock.*#")
 # Inline text of read_file stays well inside an answer envelope (GW-01).
 TEXT_MAX_BYTES = 32 * 1024
+WEB_ADDRESS_MAX = 500
 
 MANIFEST: dict[str, Any] = {
     "apiVersion": "provider.flow.papaia/v1alpha",
@@ -106,7 +108,34 @@ MANIFEST: dict[str, Any] = {
             "schema": {
                 "type": "object",
                 "required": ["root"],
-                "properties": {"root": {"type": "string"}},
+                "properties": {
+                    "root": {"type": "string"},
+                    # Where a person opens the files of ``root`` in a browser,
+                    # for example the folder in the file share. With it every
+                    # action answers a ``link`` to the file itself; Flow never
+                    # calls this address.
+                    "web_address": {
+                        "type": "string",
+                        "maxLength": WEB_ADDRESS_MAX,
+                        "pattern": "^https://[^\\s?#@]+$",
+                        "title": {
+                            "de": "Web-Adresse des Ordners",
+                            "en": "Web address of the folder",
+                        },
+                        "description": {
+                            "de": (
+                                "Adresse, unter der Personen diesen Ordner im Browser öffnen, "
+                                "zum Beispiel in der Dateiablage. Eine Freigabe verlinkt dann "
+                                "direkt auf die Datei."
+                            ),
+                            "en": (
+                                "Address at which persons open this folder in a browser, for "
+                                "example in the file share. An approval then links to the "
+                                "file itself."
+                            ),
+                        },
+                    },
+                },
             }
         },
         "triggers": [
@@ -185,6 +214,7 @@ MANIFEST: dict[str, Any] = {
                     "type": "object",
                     "properties": {
                         "path": {"type": "string"},
+                        "link": {"type": "string"},
                         "size": {"type": "integer"},
                         "sha256": {"type": "string"},
                     },
@@ -212,6 +242,7 @@ MANIFEST: dict[str, Any] = {
                     "properties": {
                         "from": {"type": "string"},
                         "path": {"type": "string"},
+                        "link": {"type": "string"},
                         "size": {"type": "integer"},
                         "sha256": {"type": "string"},
                     },
@@ -247,6 +278,7 @@ MANIFEST: dict[str, Any] = {
                             },
                         },
                         "path": {"type": "string"},
+                        "link": {"type": "string"},
                         "size": {"type": "integer"},
                         "media_type": {"type": "string"},
                         "text": {"type": "string"},
@@ -272,6 +304,45 @@ def _confine(root: Path, relative: str) -> Path:
     if not target.is_relative_to(root) or target == root:
         raise ActionFailure("forbidden", "path outside the root")
     return target
+
+
+def web_address(connection: Any) -> str | None:
+    """The checked ``web_address`` of a connection, without a slash at its
+    end; None when it has none. Refused (``invalid_input``): another scheme
+    than https, credentials, a query, a fragment or white space, so that a
+    link built from it leads where the setting says."""
+    config = connection.get("config") if isinstance(connection, dict) else None
+    value = config.get("web_address") if isinstance(config, dict) else None
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > WEB_ADDRESS_MAX or any(c.isspace() for c in value):
+        raise ActionFailure("invalid_input", "web_address: an https address")
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname
+    except ValueError as exc:
+        raise ActionFailure("invalid_input", "web_address: an https address") from exc
+    if (
+        parts.scheme != "https"
+        or not host
+        or parts.username is not None
+        or parts.password is not None
+        or parts.query
+        or parts.fragment
+    ):
+        raise ActionFailure("invalid_input", "web_address: an https address without credentials")
+    return value.rstrip("/")
+
+
+def linked(answer: dict[str, Any], call: dict[str, Any]) -> dict[str, Any]:
+    """``answer`` with ``link``: the address of the file under the
+    connection's ``web_address``, each part of the path encoded; without
+    that setting the path itself, so a workflow can always name ``link``."""
+    base = web_address(call.get("connection"))
+    path = str(answer["path"])
+    if base is None:
+        return {**answer, "link": path}
+    return {**answer, "link": base + "/" + "/".join(quote(p, safe="") for p in path.split("/"))}
 
 
 def _mib(size: int) -> str:
@@ -568,10 +639,10 @@ def create_app(root: Path, artifacts: _Channel | None = None) -> Starlette:
             content, _ = await fetch_input(artifacts, data["artifact"], WRITE_MAX_BYTES)
             rest = {k: v for k, v in data.items() if k != "artifact"}
             data = {**rest, "content_base64": base64.b64encode(content).decode("ascii")}
-        return provider.write_file(data, str(call["idempotency_key"]))
+        return linked(provider.write_file(data, str(call["idempotency_key"])), call)
 
     async def move(data: Any, call: dict[str, Any]) -> Any:
-        return provider.move_file(data, str(call["idempotency_key"]))
+        return linked(provider.move_file(data, str(call["idempotency_key"])), call)
 
     async def read(data: Any, call: dict[str, Any]) -> Any:
         if artifacts is None:
@@ -588,7 +659,10 @@ def create_app(root: Path, artifacts: _Channel | None = None) -> Starlette:
             raise ActionFailure(
                 "retryable", f"artifact upload failed: {type(exc).__name__}"
             ) from exc
-        return {"artifact": {k: ref[k] for k in ("ref", "sha256", "size", "media_type")}, **answer}
+        return linked(
+            {"artifact": {k: ref[k] for k in ("ref", "sha256", "size", "media_type")}, **answer},
+            call,
+        )
 
     async def poll(body: dict[str, Any]) -> dict[str, Any]:
         sub = str(body.get("subscription", ""))
@@ -603,6 +677,7 @@ def create_app(root: Path, artifacts: _Channel | None = None) -> Starlette:
         )
 
     async def check(connection: dict[str, Any]) -> None:
+        web_address(connection)
         if not provider.root.is_dir():
             raise ActionFailure("not_found", "root directory missing")
 

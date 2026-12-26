@@ -610,3 +610,83 @@ def test_write_file_stores_an_artifact_of_the_run(tmp_path: Path) -> None:
     assert changed["error"]["class"] == "permanent" and not (tmp_path / "y.docx").exists()
     no_channel = write({"path": "z", "artifact": artifact}, files.create_app(tmp_path))
     assert no_channel["error"]["class"] == "permanent"
+
+
+def _act(
+    app: Any, action: str, data: dict[str, Any], config: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    key = f"k-{uuid.uuid4().hex}"
+    body: dict[str, Any] = {
+        "idempotency_key": key,
+        "execution_id": "7:link:1",
+        "deadline": "2099-01-01T00:00:00+00:00",
+        "input": data,
+    }
+    if config is not None:
+        body["connection"] = {"name": "ablage", "config": config}
+
+    async def call() -> dict[str, Any]:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://f") as http:
+            r = await http.post(f"/v1/actions/{action}", json=body, headers={"Idempotency-Key": key})
+        answer: dict[str, Any] = r.json()
+        return answer
+
+    return asyncio.run(call())
+
+
+def test_every_action_answers_a_link_to_the_file_itself(tmp_path: Path) -> None:
+    """Issue 167: with the web address of the folder at the connection, a
+    workflow can hand a person the address of the file, each part encoded."""
+    app = files.create_app(tmp_path, artifacts=_Flow())
+    config = {"root": ".", "web_address": "https://cloud.firma.example/dav/Angebote/"}
+    wrote = _act(app, "write_file", {"path": "entwürfe/Angebot 7 #2.txt", "text": "x"}, config)
+    assert wrote["status"] == "succeeded", wrote
+    assert wrote["output"]["path"] == "entwürfe/Angebot 7 #2.txt"
+    assert wrote["output"]["link"] == (
+        "https://cloud.firma.example/dav/Angebote/entw%C3%BCrfe/Angebot%207%20%232.txt"
+    )
+    moved = _act(
+        app, "move_file", {"from": "entwürfe/Angebot 7 #2.txt", "to": "fertig/a.txt"}, config
+    )
+    assert moved["output"]["link"] == "https://cloud.firma.example/dav/Angebote/fertig/a.txt"
+    read = _act(app, "read_file", {"path": "fertig/a.txt"}, config)
+    assert read["output"]["link"] == "https://cloud.firma.example/dav/Angebote/fertig/a.txt"
+
+
+def test_without_a_web_address_the_link_is_the_path(tmp_path: Path) -> None:
+    app = files.create_app(tmp_path, artifacts=_Flow())
+    for config in (None, {"root": "."}, {"root": ".", "web_address": ""}):
+        wrote = _act(app, "write_file", {"path": f"a/{uuid.uuid4().hex}.txt", "text": "x"}, config)
+        assert wrote["status"] == "succeeded", wrote
+        assert wrote["output"]["link"] == wrote["output"]["path"]
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "http://cloud.firma.example/dav",
+        "https://user:pw@cloud.firma.example/dav",
+        "https://cloud.firma.example/dav?dir=/x",
+        "https://cloud.firma.example/dav#x",
+        "https://cloud.firma.example/dav x",
+        "javascript:alert(1)",
+        "https://",
+        7,
+    ],
+)
+def test_a_web_address_that_could_lead_elsewhere_is_refused(tmp_path: Path, address: Any) -> None:
+    app = files.create_app(tmp_path, artifacts=_Flow())
+    config = {"root": ".", "web_address": address}
+    wrote = _act(app, "write_file", {"path": "a.txt", "text": "x"}, config)
+    assert wrote["status"] == "failed", wrote
+    assert wrote["error"]["class"] == "invalid_input"
+    with pytest.raises(files.ActionFailure):
+        files.web_address({"config": config})
+
+
+def test_the_connection_setting_is_an_https_address_in_the_schema() -> None:
+    setting = files.MANIFEST["spec"]["connection"]["schema"]["properties"]["web_address"]
+    assert setting["pattern"] == "^https://[^\\s?#@]+$"
+    assert set(setting["title"]) == {"de", "en"}
+    assert files.MANIFEST["spec"]["connection"]["schema"]["required"] == ["root"]
