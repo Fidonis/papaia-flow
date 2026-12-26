@@ -30,6 +30,7 @@ import logging
 import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final
+from urllib.parse import urlsplit
 
 from papaia_kit import tasks as pk_tasks
 from papaia_kit.catalog import Catalog, Entry, State
@@ -169,6 +170,27 @@ class StudioApps:
         self._exchange = StudioAudience(exchange)
         self._http = http if http is not None else pk_tasks.UrllibGetTransport()
         self._timeout = timeout
+
+    def origin(self) -> str | None:
+        """The public https origin of Studio's user interface in the catalog,
+        else None. The approval page links an entry of Studio only under it
+        (Studio ADR-0104 hands ``<origin>/a/<app>/<page>/<entry>`` over)."""
+        entry = _studio(self._catalog())
+        if entry is None:
+            return None
+        for ui in entry.data.get("ui") or ():
+            url = ui.get("public_url") if isinstance(ui, Mapping) else None
+            if not isinstance(url, str):
+                continue
+            parts = urlsplit(url)
+            if (
+                parts.scheme == "https"
+                and parts.netloc
+                and not parts.username
+                and not parts.password
+            ):
+                return f"https://{parts.netloc}"
+        return None
 
     async def usable(self, token: str, *, lang: str, correlation_id: str) -> dict[str, Any]:
         """``{"state": "ready", "apps": [...]}``, else ``locked`` or

@@ -222,7 +222,7 @@ describe("the submission follows the findings", () => {
     expect(blocking).toHaveBeenLastCalledWith(true);
     expect(screen.getByRole("region", { name: /^Probleme/ })).toBeTruthy();
     // Settled through the source: the finding goes, and so does the block.
-    await user.click(screen.getByRole("button", { name: "Quelltext" }));
+    await user.click(screen.getByRole("button", { name: "Code-Ansicht" }));
     const source = screen.getByRole("textbox", { name: "Definition als Text" }) as HTMLTextAreaElement;
     fireEvent.change(source, { target: { value: JSON.stringify(pdf(), null, 2) } });
     await user.click(screen.getByRole("button", { name: "Übernehmen" }));

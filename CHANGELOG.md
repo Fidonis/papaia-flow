@@ -12,6 +12,12 @@ file mirrors the published releases.
 
 ### Added
 
+- Approval page: the address of an entry of Studio that a hand-over names
+  (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
+  Studio öffnen", so the person opens the case itself. Studio's origin comes
+  from the platform catalog (`GET /auth/studio-origin`); every other address
+  stays text.
+
 - The guided start names the fields of its form as the details of the
   approval, so the deciding person sees what was asked for.
 - The way to the activation of a reviewed version: the editor says "Diese
@@ -89,6 +95,21 @@ file mirrors the published releases.
 - A mail address in a definition (a recipient, an address in a text) is no
   longer refused as a host name (`FLOW-DEF-HOST`); a URL, an IP address or a
   host name beside it still is.
+- Editor: undo and redo are buttons with words instead of arrows, which read
+  as back and forward; "Quelltext" is now "Code-Ansicht".
+- Choices of the shipped blocks show words instead of raw values (the start of
+  the mail trigger, catch-up of the schedule, Word and cited-text options,
+  Modbus, MQTT, webhook profile); the start of the mail trigger is explained.
+- Editor: the id of the start (`${trigger.id}`) and who started it are values
+  with names, offered by "Wert einfügen" and shown in the preview with an
+  example; a value without test data no longer reads "Noch kein Beispielwert
+  …" but shows the text with example values.
+- Releases: the review an express release still owes no longer ends when a
+  cosmetic change is adopted on top of it or a further express release
+  follows. The debt passes to the release that runs, with its first due
+  time: the data owner decides on that release, and an overdue review
+  blocks it (SE-56 d).
+
 - Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
   its hint no longer says "only for a local-dev core": the bundled Keycloak
   of the core is reached at `keycloak:8443` with a certificate of the

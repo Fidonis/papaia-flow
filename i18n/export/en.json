@@ -426,7 +426,7 @@
   },
   {
     "key": "console.editor.source",
-    "text": "Source",
+    "text": "Code view",
     "kind": "text"
   },
   {
@@ -3555,6 +3555,11 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.openStudioEntry",
+    "text": "Open the entry in Studio",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.request",
     "text": "Request",
     "kind": "text"
@@ -4101,7 +4106,7 @@
   },
   {
     "key": "console.editor.preview",
-    "text": "Preview with example values: {value}",
+    "text": "With example values: {value}",
     "kind": "text"
   },
   {
@@ -6545,11 +6550,6 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.previewNoSample",
-    "text": "No example value for \"{name}\" yet: the preview shows it after a trial run or with test data of the step.",
-    "kind": "text"
-  },
-  {
     "key": "console.bundle.export",
     "text": "Download as bundle",
     "kind": "text"
@@ -6897,6 +6897,21 @@
   {
     "key": "console.origin.groupLoop",
     "text": "Loop “{loop}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startId",
+    "text": "Id of the start",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startedBy",
+    "text": "Started by",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startedBySample",
+    "text": "anna",
     "kind": "text"
   },
   {

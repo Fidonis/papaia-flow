@@ -222,6 +222,64 @@ def test_cosmetic_change_is_adopted_with_evidence(dsn: str, cosmetic: str) -> No
     run(body())
 
 
+async def _express_then_adopted(r: ApiRig) -> tuple[dict[str, Any], dict[str, Any]]:
+    """An express release of level H goes live; a cosmetic change is adopted
+    on top before the data owner reviewed. Returns both releases."""
+    sent = await post(
+        r, "/releases", {"definition": AS_CALLER, "express": True}, "flow-author", sub="anna"
+    )
+    assert sent.status_code == 201, sent.text  # noqa: PLR2004
+    first = sent.json()
+    await decide(r, first["id"], "reviewer", "flow-reviewer", sub="rev")
+    activated = await post(
+        r, f"/releases/{first['id']}/activate", None, "flow-operator", sub="otto"
+    )
+    assert activated.status_code == 201, activated.text  # noqa: PLR2004
+    titled = AS_CALLER.replace("  folder: demo\n", "  folder: demo\n  title: Hello\n")
+    adopted = await post(r, "/workflows", {"definition": titled}, "flow-author", sub="anna")
+    assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
+    old = await r.api.releases.get(first["id"])
+    new = await r.api.releases.get(adopted.json()["release"])
+    assert old is not None and new is not None
+    assert (old["state"], new["state"], new["change_class"]) == ("superseded", "active", "cosmetic")
+    return old, new
+
+
+def test_the_review_an_express_release_owes_passes_to_an_adopted_change(dsn: str) -> None:  # noqa: F811
+    """SE-56 d: adopting a cosmetic change must not end the data owner's
+    review; the version that runs owes it, with the first due time."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            old, new = await _express_then_adopted(r)
+            assert new["review_due"] is not None
+            assert new["review_due"] == old["review_due"]
+            await r.env.pool.execute(
+                "UPDATE flow_api.releases SET review_due = now() - interval '1 second'"
+                " WHERE id = $1",
+                new["id"],
+            )
+            assert await block_overdue(r.api.releases, r.env.layer) == 1
+            assert "workflow:hello" in await r.env.layer.kill_switches()
+
+    run(body())
+
+
+def test_the_data_owner_reviews_the_adopted_change_that_runs(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            _, new = await _express_then_adopted(r)
+            body = {"slot": "data_owner", "decision": "approve"}
+            done = await post(
+                r, f"/releases/{new['id']}/decision", body, "flow-reviewer", sub="dob"
+            )
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert done.json()["review_due"] is None
+            assert await block_overdue(r.api.releases, r.env.layer) == 0
+
+    run(body())
+
+
 def test_deployer_never_activates(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
