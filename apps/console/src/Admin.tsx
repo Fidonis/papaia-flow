@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
+import { ApprovalRulesCard } from "./ApprovalRules";
 import { text } from "./i18n";
 import {
   Alert,
@@ -166,7 +167,12 @@ export function ServiceAccountsPage({
   );
 }
 
-export function SettingsPage({ lang, fetcher }: AdminProps) {
+export interface SettingsProps extends AdminProps {
+  /** The session's CSRF token; without it the approval rules only show. */
+  readonly csrf?: string | undefined;
+}
+
+export function SettingsPage({ lang, fetcher, csrf }: SettingsProps) {
   const [load] = useState(() => () => settings(lang, fetcher));
   const state = useLoaded<Settings>(load);
   if (state === null || state.kind !== "ok") {
@@ -229,6 +235,7 @@ export function SettingsPage({ lang, fetcher }: AdminProps) {
           ]}
         />
       </Card>
+      <ApprovalRulesCard lang={lang} csrf={csrf} fetcher={fetcher} />
     </Grid>
   );
 }

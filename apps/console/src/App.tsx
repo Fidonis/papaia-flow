@@ -71,7 +71,7 @@ function Page({
     return <ServiceAccountsPage lang={lang} csrf={csrf} />;
   }
   if (path === "/admin/settings") {
-    return <SettingsPage lang={lang} />;
+    return <SettingsPage lang={lang} csrf={csrf} />;
   }
   if (path === "/admin/settings/services") {
     return <ServicesPage lang={lang} />;

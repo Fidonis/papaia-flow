@@ -19,6 +19,7 @@ from engine_support import dsn, reset_schema, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_definition.compliance import Codetermination
+from papaia_flow_definition.validator import validate_text
 from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import approval_rules, workflows
 from papaia_flow_services.api import PREFIX
@@ -368,6 +369,24 @@ def test_what_the_data_owner_refused_does_not_run_again_by_a_rollback(
     run(body())
 
 
+NAMED_APPROVERS = {
+    "tiers": {
+        "T": {
+            "mode": "before_use",
+            "entries": [
+                {
+                    "alternatives": [
+                        {"kind": "person", "id": "P-nora"},
+                        {"kind": "group", "id": "/company/leads"},
+                    ]
+                },
+                {"alternatives": [{"kind": "role", "id": "reviewer"}]},
+            ],
+        }
+    }
+}
+
+
 def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> None:  # noqa: F811
     """ADR 0218: without stored rules a team workflow waits for a reviewer;
     with the choice "none" its author puts it live, and the release names
@@ -442,31 +461,50 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
             assert done.status_code == 200, done.text  # noqa: PLR2004
             assert (done.json()["version"], done.json()["changed_by"]) == (1, "P-adm")
             assert {row["level"]: row["mode"] for row in done.json()["rows"]}["T"] == "none"
+            # A named person is shown by name where the directory has one.
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-nora', 'P-nora', 'nora', true, 'idp', 'Nora Beispiel')"
+            )
+            named = await post(
+                r, "/approval-rules", {"document": NAMED_APPROVERS}, "flow-admin", sub="adm"
+            )
+            assert named.status_code == 200, named.text  # noqa: PLR2004
+            shown = {row["level"]: row for row in named.json()["rows"]}["T"]["entries"]
+            assert [a["label"] for a in shown[0]["alternatives"]] == [
+                "Nora Beispiel",
+                "/company/leads",
+            ]
+            assert named.json()["document"] == NAMED_APPROVERS
+            # Nobody of the first entry is known yet besides Nora; without her
+            # and without a member of the group the page is told so.
+            assert [e["known"] for e in shown] == [True, True]
+            await r.env.pool.execute(
+                "UPDATE flow_directory.persons SET active = false WHERE person_id = 'P-nora'"
+            )
+            again = await r.http.get(PREFIX + "/approval-rules", headers=auth("flow-admin"))
+            entries = {row["level"]: row for row in again.json()["rows"]}["T"]["entries"]
+            assert [e["known"] for e in entries] == [False, True]
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-lea', 'P-lea', 'lea', true, 'idp', 'Lea')"
+            )
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.memberships (person_id, group_name)"
+                " VALUES ('P-lea', '/company/leads')"
+            )
+            again = await r.http.get(PREFIX + "/approval-rules", headers=auth("flow-admin"))
+            entries = {row["level"]: row for row in again.json()["rows"]}["T"]["entries"]
+            assert [e["known"] for e in entries] == [True, True]
             chained = await r.env.pool.fetchval(
                 "SELECT count(*) FROM flow_gov.chain"
                 " WHERE body::text LIKE '%approval_rules.changed%'"
             )
-            assert chained == 1
+            assert chained == 2  # noqa: PLR2004 - both changes are recorded
 
     run(body())
-
-
-NAMED_APPROVERS = {
-    "tiers": {
-        "T": {
-            "mode": "before_use",
-            "entries": [
-                {
-                    "alternatives": [
-                        {"kind": "person", "id": "P-nora"},
-                        {"kind": "group", "id": "/company/leads"},
-                    ]
-                },
-                {"alternatives": [{"kind": "role", "id": "reviewer"}]},
-            ],
-        }
-    }
-}
 
 
 def test_the_persons_the_rules_name_approve_a_team_workflow(dsn: str) -> None:  # noqa: F811
@@ -534,6 +572,37 @@ def test_a_named_person_decides_and_sees_the_task_without_a_role(dsn: str) -> No
             done = await decide(r, rid, "entry:1", "flow-user", sub="nora")
             assert done.status_code == 200, done.text  # noqa: PLR2004
             assert await tasks("flow-user", "nora") == set()
+
+    run(body())
+
+
+def test_a_promoted_version_is_approved_by_the_persons_the_rules_name(dsn: str) -> None:  # noqa: F811
+    """ADR 0218 with AR-37: a promotion is a submission here, so the rules of
+    this installation name who approves it."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            bundle = {
+                "kind": "FlowBundle",
+                "workflow": "hello",
+                "environment": "test",
+                "definition": CALLER_SET,
+                "definition_digest": validate_text(CALLER_SET).definition_digest,
+            }
+            promoted = await post(r, "/promotions", bundle, "flow-operator", sub="otto")
+            assert promoted.status_code == 201, promoted.text  # noqa: PLR2004
+            release = promoted.json()
+            assert release["slots"] == ["entry:1", "entry:2"], release
+            assert release["approvers"] == NAMED_APPROVERS["tiers"]["T"]["entries"]
+            rid = release["id"]
+            plain = await decide(r, rid, "reviewer", "flow-reviewer", sub="rev")
+            assert plain.status_code >= 400, plain.text  # noqa: PLR2004
+            first = await decide(r, rid, "entry:1", "flow-user", sub="nora")
+            assert first.status_code == 200, first.text  # noqa: PLR2004
+            second = await decide(r, rid, "entry:2", "flow-reviewer", sub="rev")
+            assert second.json()["state"] == "approved", second.text
 
     run(body())
 

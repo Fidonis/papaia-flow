@@ -43,6 +43,16 @@ file mirrors the published releases.
   (ADR 0061). `GET /admin/settings` carries the line; `GET /services` and
   `flow-doctor --services` are unchanged.
 
+- Settings, "Freigabe von Versionen": a warning names an approval that
+  nobody known in the directory can give (no active person, no group with an
+  active member, no designated role), so a version does not wait unnoticed.
+  `GET /approval-rules` says it per entry (`known`).
+
+- Settings: the card "Freigabe von Versionen" shows for each level whether a
+  version is approved before use and by whom; administrators change the
+  choice for team workflows and name persons, groups or roles for one or two
+  approvals (ADR 0218).
+
 - Add-on: flow-api joins the network papaia Studio offers
   (`papaia-studio-modules`, optional, generation 22), so the task list and
   the app choice of an approval step reach Studio 0.3 (#129).
