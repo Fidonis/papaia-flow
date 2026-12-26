@@ -13,8 +13,8 @@ from papaia_flow_engine.interface import RunView, StepView
 from papaia_flow_services import run_view
 from papaia_flow_services.run_view import (
     CONNECTION_WITHDRAWN,
-    STEP_UNAPPROVED,
     STEP_FAILED,
+    STEP_UNAPPROVED,
     TARGET_FORBIDDEN,
     TARGET_UNREACHABLE,
 )

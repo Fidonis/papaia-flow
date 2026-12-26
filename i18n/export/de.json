@@ -820,6 +820,11 @@
     "kind": "text"
   },
   {
+    "key": "console.problem.unapproved",
+    "text": "Dieser Baustein hat sich geändert, seit die Version freigegeben wurde.",
+    "kind": "text"
+  },
+  {
     "key": "console.consequence.pausedAfterAttempts",
     "text": "Der Lauf wurde nach {n} Versuchen angehalten.",
     "kind": "message"
@@ -877,6 +882,11 @@
   {
     "key": "console.next.askConnectionOwner",
     "text": "Bitten Sie die Eigentümerin der Verbindung, sie wieder zu teilen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.submitVersion",
+    "text": "Dieser Lauf kann nicht weiterlaufen. Reichen Sie eine neue Version des Ablaufs zur Freigabe ein und starten Sie den Lauf danach neu.",
     "kind": "text"
   },
   {

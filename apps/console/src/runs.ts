@@ -16,7 +16,8 @@ export type ProblemCode =
   | "FLOW-TARGET-UNREACHABLE"
   | "FLOW-TARGET-FORBIDDEN"
   | "FLOW-STEP-FAILED"
-  | "FLOW-CONNECTION-WITHDRAWN";
+  | "FLOW-CONNECTION-WITHDRAWN"
+  | "FLOW-STEP-UNAPPROVED";
 export type NextAction = "resume" | "ask_operator" | "ask_target_owner" | "ask_connection_owner" | "submit_version" | "check_input" | "ended";
 export interface Problem {
   readonly code: ProblemCode;
@@ -134,6 +135,7 @@ const CODES: readonly ProblemCode[] = [
   "FLOW-TARGET-FORBIDDEN",
   "FLOW-STEP-FAILED",
   "FLOW-CONNECTION-WITHDRAWN",
+  "FLOW-STEP-UNAPPROVED",
 ];
 const NEXT: readonly NextAction[] = ["resume", "ask_operator", "ask_target_owner", "ask_connection_owner", "submit_version", "check_input", "ended"];
 const ACTIONS: readonly Action[] = ["resume", "cancel"];
