@@ -12,6 +12,11 @@ file mirrors the published releases.
 
 ### Added
 
+- Administration, service accounts: "Nutzung …" opens who may use an
+  account and who answers for it in releases, by name; the use is given to a
+  person or a group chosen by name and taken away after a question. Until
+  now only `POST /service-accounts/{account}/rights` did this, and an author
+  without the right found no account to choose in the editor.
 - Library: the owner of a folder opens "Zugriff …" in the folder's menu and
   reads who has which role in the folder, by name and in words; gives a
   person or a group chosen by name a role (Ansehen, Starten, Bearbeiten,

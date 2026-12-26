@@ -68,7 +68,7 @@ function Page({
     return <TemplatesPage lang={lang} csrf={csrf} roles={roles} contact={contact} />;
   }
   if (path === "/admin/service-accounts") {
-    return <ServiceAccountsPage lang={lang} />;
+    return <ServiceAccountsPage lang={lang} csrf={csrf} />;
   }
   if (path === "/admin/settings") {
     return <SettingsPage lang={lang} />;
