@@ -76,6 +76,7 @@ from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import (
     blocklog,
     bundles,
+    capability_approval,
     connected_services,
     declared_accounts,
     erasure_journal,
@@ -774,6 +775,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
 
     registry = Registry(pool)
     await register_shipped(registry, env.get("FLOW_SHIPPED_PROVIDERS", ""))
+    await capability_approval.warn_of_halting(pool, registry)
     actions = PgActions(pool)
     revocations = Revocations(Path(env["FLOW_REVOCATIONS"]) if "FLOW_REVOCATIONS" in env else None)
     access_log = governance.AccessLog(pool, pseudonyms)
