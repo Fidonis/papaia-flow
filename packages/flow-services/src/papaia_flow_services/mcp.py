@@ -415,7 +415,7 @@ class McpSurface:
                     if asked in PROTOCOL_VERSIONS
                     else PROTOCOL_VERSIONS[0],
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": f"papaia-flow-{self.surface}", "version": "0.1.0"},
+                    "serverInfo": {"name": f"papaia-flow-{self.surface}", "version": "0.2.0"},
                 },
             }
         if method == "ping":

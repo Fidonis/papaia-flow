@@ -4,6 +4,8 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Known issues
 
 - The service account `svc-flow-events` for runs started by webhooks,
