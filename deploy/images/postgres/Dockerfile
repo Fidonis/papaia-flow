@@ -25,7 +25,10 @@ LABEL org.opencontainers.image.title="papaia-flow-postgres" \
 # gosu is a Go program built with an old Go release, whose standard library
 # carries the findings. The entrypoint calls it only when it starts as root;
 # start-as-root.sh takes its place with a clear refusal.
-RUN test -n "${VERSION}" && rm /usr/local/bin/gosu
+# ssl-cert-snakeoil is the example certificate of Debian: its key is the same in
+# every copy of the official image, so no server may use it.
+RUN test -n "${VERSION}" \
+    && rm /usr/local/bin/gosu /etc/ssl/private/ssl-cert-snakeoil.key /etc/ssl/certs/ssl-cert-snakeoil.pem
 COPY --chmod=0755 deploy/images/postgres/start-as-root.sh /usr/local/bin/gosu
 COPY --chmod=a=rX LICENSE NOTICE THIRD_PARTY_LICENSES.md /usr/share/doc/papaia-flow/
 USER 999:999

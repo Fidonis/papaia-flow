@@ -119,6 +119,12 @@ The scan treats it as an own image: a "critical" or "high" finding with a fix
 takes no exception. The base is re-pinned to the rebuilt tag, or the package is
 upgraded as in the Flow image.
 
+`make image-secrets` finds two private keys in the layers of the official image:
+the self-test keys inside GnuTLS and the example key of Debian's `ssl-cert`.
+Both are public. `PUBLIC_KEYS` in `scripts/image_contents.py` names these files by
+path and SHA-256. A new base brings new hashes: check that they are the same two
+upstream files before entering them. Any other key stays a finding.
+
 ## Release
 
 1. Set the version (manifest, packages, changelog): move the entries under
