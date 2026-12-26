@@ -172,7 +172,10 @@ def test_a_slot_finds_its_entry_in_what_was_frozen_with_the_version() -> None:
         {"mode": "before_use", "entries": [{"alternatives": [{"kind": "person", "id": " "}]}]},
         {"mode": "before_use", "entries": [{"alternatives": [{"kind": "person", "id": 7}]}]},
         {"mode": "before_use", "entries": [{"alternatives": [{"kind": "person"}]}]},
-        {"mode": "before_use", "entries": [{"alternatives": [{"kind": "person", "id": "x" * 256}]}]},
+        {
+            "mode": "before_use",
+            "entries": [{"alternatives": [{"kind": "person", "id": "x" * 256}]}],
+        },
         {"entries": [{"alternatives": [ANNA]}]},
     ],
 )

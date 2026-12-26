@@ -161,7 +161,9 @@ def _entries(value: object, where: str) -> tuple[Entry, ...]:
         given = entry["alternatives"]
         if not isinstance(given, list) or not 1 <= len(given) <= MAX_ALTERNATIVES:
             raise RulesError(f"{at}.alternatives: 1 to {MAX_ALTERNATIVES}")
-        alternatives = tuple(_alternative(a, f"{at}.alternatives[{m}]") for m, a in enumerate(given))
+        alternatives = tuple(
+            _alternative(a, f"{at}.alternatives[{m}]") for m, a in enumerate(given)
+        )
         if len(set(alternatives)) != len(alternatives):
             raise RulesError(f"{at}.alternatives: one of them twice")
         out.append(Entry(alternatives))
@@ -174,7 +176,12 @@ def _alternative(value: object, where: str) -> Alternative:
     kind, ident = value["kind"], value["id"]
     if kind not in KINDS:
         raise RulesError(f"{where}.kind: one of {', '.join(KINDS)}")
-    if not isinstance(ident, str) or not ident.strip() or len(ident) > ID_MAX or ident != ident.strip():
+    if (
+        not isinstance(ident, str)
+        or not ident.strip()
+        or len(ident) > ID_MAX
+        or ident != ident.strip()
+    ):
         raise RulesError(f"{where}.id: a text of at most {ID_MAX} characters")
     if kind == "role" and ident not in ROLES:
         raise RulesError(f"{where}.id: one of {', '.join(ROLES)}")
