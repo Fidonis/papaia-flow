@@ -12,6 +12,10 @@ file mirrors the published releases.
 
 ### Known issues
 
+- Images: the standalone edition pins the rebuilt
+  quay.io/keycloak/keycloak:26.8.4, as the default branch does; the scan of
+  26.8.3 reported fixable findings of glibc, nss, nspr and sqlite-libs.
+
 - **In the platform notifications reach nobody, until the operator sets up the
   client `flow-directory`.** Flow reads the persons of the realm with it, and
   the platform does not create it. Without it:

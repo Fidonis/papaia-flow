@@ -110,6 +110,19 @@
 # of linux/amd64 and linux/arm64 reports the same findings with a fix and no
 # other fixable finding; no rebuilt image or later release carries the fix.
 #
+# 2026-12-22: the standalone edition pins quay.io/keycloak/keycloak:26.8.4
+# (sha256:787cf57b...7504). The scan of that day on linux/amd64 and
+# linux/arm64 finds glibc (CVE-2026-146838) and sqlite-libs (CVE-2026-154739,
+# CVE-2026-154740) with a fix in 26.8.3; 26.8.4 fixes glibc and still carries
+# sqlite-libs 3.34.1-12.el9_9. Two entries of a new submission, added
+# 2026-12-22, ending 2027-01-05, countersigned by the security officer on
+# 2026-12-22 with their statement and term.
+#
+# 2026-12-24: the standalone edition pins the rebuilt
+# quay.io/keycloak/keycloak:26.8.4 (26.8.4-2, sha256:d6fa62cd...b165). The
+# entries of the earlier digest (sqlite-libs, and nss and nspr of
+# CVE-2026-149235 found by the scan of 2026-12-23) are deleted.
+#
 vulnerabilities:
   - id: CVE-2025-61726
     image: "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
