@@ -17,6 +17,7 @@ import pytest
 
 from papaia_flow_contract import limits
 from papaia_flow_providers import docs, files
+from papaia_flow_sdk import ActionFailure
 from papaia_flow_providers.files import KEYS_DIR, FilesProvider
 from papaia_flow_sdk import ActionFailure
 
@@ -684,7 +685,7 @@ def test_a_web_address_that_could_lead_elsewhere_is_refused(tmp_path: Path, addr
     wrote = _act(app, "write_file", {"path": "a.txt", "text": "x"}, config)
     assert wrote["status"] == "failed", wrote
     assert wrote["error"]["class"] == "invalid_input"
-    with pytest.raises(files.ActionFailure):
+    with pytest.raises(ActionFailure):
         files.web_address({"config": config})
 
 

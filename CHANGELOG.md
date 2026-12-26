@@ -37,6 +37,13 @@ file mirrors the published releases.
 
 ### Added
 
+- Files: a connection may name the web address of its folder ("Web-Adresse
+  des Ordners"). Every action of the files provider then answers `link`,
+  the address of the file itself with each part of the path encoded; without
+  the setting `link` is the path. The approvals of the document templates
+  show `link`, so the person who decides opens the file from the task where
+  the address belongs to the installation (issue 167). Flow never calls the
+  address; only https without credentials, query or fragment is taken.
 - Library, "Teilen": the dialog lists who the workflow is shared with, by
   name, with the level and the end, and ends a share after a question
   (until now `POST /shares/{id}/revoke` only). The person or group is chosen
