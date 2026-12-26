@@ -3211,9 +3211,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if not slot.startswith(ENTRY_SLOT):
             # Every other slot is decided by a reviewer of the folder.
             call.guard.capable(Action.APPROVE_RELEASE)
-        release = await self._visible_release(
-            call, Action.APPROVE_RELEASE, review=True, slot=slot
-        )
+        release = await self._visible_release(call, Action.APPROVE_RELEASE, review=True, slot=slot)
         acting = call.guard.principal
         args = {
             "release": release["id"],
