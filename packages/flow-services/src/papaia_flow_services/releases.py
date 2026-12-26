@@ -603,12 +603,7 @@ class Releases:
             if late:
                 # The data owner's review of an express release (SE-56 d): an
                 # approval ends the review period, a rejection blocks.
-                await con.execute(
-                    "UPDATE flow_api.releases SET review_due = NULL,"
-                    " blocked_at = CASE WHEN $2 THEN clock_timestamp() END WHERE id = $1",
-                    release_id,
-                    decision == "reject",
-                )
+                await _reviewed_late(con, row, refused=decision == "reject")
             else:
                 state = outcome(
                     row["slots"], [*taken, Decision(slot, person, decision)], express=row["express"]
@@ -722,6 +717,13 @@ class Releases:
             )
             if workflow is None:
                 return False
+            await _block_unreviewed(
+                con,
+                await con.fetchrow(
+                    "SELECT id, workflow, environment FROM flow_api.releases WHERE id = $1",
+                    release_id,
+                ),
+            )
             await governance.append(
                 con,
                 "release.blocked",
@@ -880,6 +882,60 @@ class Releases:
         return release_id
 
 
+async def _reviewed_late(con: asyncpg.Connection, release: Any, *, refused: bool) -> None:
+    """The data owner's late decision on an express release: the review
+    period ends; a refusal blocks it and the versions it came from."""
+    await con.execute(
+        "UPDATE flow_api.releases SET review_due = NULL,"
+        " blocked_at = CASE WHEN $2 THEN clock_timestamp() END WHERE id = $1",
+        release["id"],
+        refused,
+    )
+    if refused:
+        await _block_unreviewed(con, release)
+
+
+async def _block_unreviewed(con: asyncpg.Connection, release: Any) -> None:
+    """With a release whose review was refused or ran out, block every
+    earlier version of the workflow that went live and still owes that
+    review: the debt came from them, and a rollback must not make what was
+    refused run again (SE-56 d)."""
+    await con.execute(
+        "UPDATE flow_api.releases SET blocked_at = clock_timestamp()"
+        " WHERE workflow = $1 AND environment = $2 AND id < $3"
+        " AND review_due IS NOT NULL AND blocked_at IS NULL AND activated_at IS NOT NULL",
+        release["workflow"],
+        release["environment"],
+        release["id"],
+    )
+
+
+async def _reviewed_base(
+    pool: asyncpg.Pool, workflow: str, environment: str
+) -> tuple[bool, str | None]:
+    """Whether the active release of ``workflow`` still owes a review, and
+    then the definition of the last release that went live and owes none
+    (None when every version so far owes one)."""
+    owed = await pool.fetchval(
+        "SELECT review_due IS NOT NULL FROM flow_api.releases"
+        " WHERE workflow = $1 AND environment = $2 AND state = 'active'"
+        " ORDER BY id DESC LIMIT 1",
+        workflow,
+        environment,
+    )
+    if not owed:
+        return False, None
+    base: str | None = await pool.fetchval(
+        "SELECT definition FROM flow_api.releases"
+        " WHERE workflow = $1 AND environment = $2 AND state = 'superseded'"
+        " AND activated_at IS NOT NULL AND review_due IS NULL AND blocked_at IS NULL"
+        " ORDER BY id DESC LIMIT 1",
+        workflow,
+        environment,
+    )
+    return True, base
+
+
 async def blocked_capabilities(
     pool: asyncpg.Pool, capabilities: list[str], switches: list[str]
 ) -> list[str]:
@@ -986,7 +1042,16 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         old = Version(
             report.behaviour_digest, active.get("lock") or {}, tuple(active["capabilities"])
         )
-        diff = workflows.diff(active["definition"], text, registry, environment)
+        # The diff is what a reviewer reads. While the version that runs
+        # still owes a review (an express release, or a change adopted on top
+        # of one), a diff against it would leave out what nobody reviewed:
+        # compare with the last version that met its requirement instead, or
+        # show the whole workflow as new when there is none (SE-56 d).
+        owed, base = await _reviewed_base(deployments.pool, meta["name"], environment.name)
+        if not owed:
+            diff = workflows.diff(active["definition"], text, registry, environment)
+        elif base is not None:
+            diff = workflows.diff(base, text, registry, environment)
         if environment.evaluation_gate:
             known = await verdicts(deployments.pool, meta["name"])
             await _evaluated(planner, active, text, lock, known)
