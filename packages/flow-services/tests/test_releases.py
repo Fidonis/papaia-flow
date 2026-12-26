@@ -368,6 +368,24 @@ def test_what_the_data_owner_refused_does_not_run_again_by_a_rollback(
     run(body())
 
 
+NAMED_APPROVERS = {
+    "tiers": {
+        "T": {
+            "mode": "before_use",
+            "entries": [
+                {
+                    "alternatives": [
+                        {"kind": "person", "id": "P-nora"},
+                        {"kind": "group", "id": "/company/leads"},
+                    ]
+                },
+                {"alternatives": [{"kind": "role", "id": "reviewer"}]},
+            ],
+        }
+    }
+}
+
+
 def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> None:  # noqa: F811
     """ADR 0218: without stored rules a team workflow waits for a reviewer;
     with the choice "none" its author puts it live, and the release names
@@ -442,6 +460,22 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
             assert done.status_code == 200, done.text  # noqa: PLR2004
             assert (done.json()["version"], done.json()["changed_by"]) == (1, "P-adm")
             assert {row["level"]: row["mode"] for row in done.json()["rows"]}["T"] == "none"
+            # A named person is shown by name where the directory has one.
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-nora', 'P-nora', 'nora', true, 'idp', 'Nora Beispiel')"
+            )
+            named = await post(
+                r, "/approval-rules", {"document": NAMED_APPROVERS}, "flow-admin", sub="adm"
+            )
+            assert named.status_code == 200, named.text  # noqa: PLR2004
+            shown = {row["level"]: row for row in named.json()["rows"]}["T"]["entries"]
+            assert [a["label"] for a in shown[0]["alternatives"]] == [
+                "Nora Beispiel",
+                "/company/leads",
+            ]
+            assert named.json()["document"] == NAMED_APPROVERS
             chained = await r.env.pool.fetchval(
                 "SELECT count(*) FROM flow_gov.chain"
                 " WHERE body::text LIKE '%approval_rules.changed%'"
@@ -449,24 +483,6 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
             assert chained == 1
 
     run(body())
-
-
-NAMED_APPROVERS = {
-    "tiers": {
-        "T": {
-            "mode": "before_use",
-            "entries": [
-                {
-                    "alternatives": [
-                        {"kind": "person", "id": "P-nora"},
-                        {"kind": "group", "id": "/company/leads"},
-                    ]
-                },
-                {"alternatives": [{"kind": "role", "id": "reviewer"}]},
-            ],
-        }
-    }
-}
 
 
 def test_the_persons_the_rules_name_approve_a_team_workflow(dsn: str) -> None:  # noqa: F811
