@@ -2550,6 +2550,34 @@ upgrade_stopped() { # from to step german english
 # 1 while a repeated run works on a database that may be migrated already.
 UPGRADE_OPEN=0
 
+# Names, before anything restarts, the live workflows that halt on the new
+# version: their approved version pinned a building block the new version
+# changed in a way it does not cover (ADR 0066, addendum 1). The image of the
+# new version reads the database of the running one; no service is started
+# for it. The list is a help: without it the upgrade goes on, and
+# flow-control names the workflows in its log at the start.
+name_halting_workflows() {
+    local found line
+    if found="$(compose --profile actions run --rm -T --no-deps --entrypoint python \
+        flow-lifecycle -m papaia_flow_services.upgrade_check 2>>"$LOG")"; then
+        if [[ -z "$found" ]]; then
+            say "    Kein laufender Ablauf hält wegen eines geänderten Bausteins an." \
+                "    No live workflow halts over a changed building block."
+            return 0
+        fi
+        say "    Diese Abläufe halten nach dem Upgrade an ihrem geänderten Baustein an, bis eine neue Version des Ablaufs freigegeben ist:" \
+            "    These workflows halt after the upgrade at their changed building block until a new version of the workflow is approved:"
+        while IFS= read -r line; do
+            [[ -n "$line" ]] && printf '      %s\n' "${line//$'\t'/: }"
+        done <<<"$found"
+        printf '%s\n' "halting workflows:" "$found" >>"$LOG"
+    else
+        say "    Ob Abläufe wegen geänderter Bausteine anhalten, ließ sich vorab nicht prüfen; flow-control nennt sie nach dem Start in seinem Protokoll." \
+            "    Whether workflows halt over changed building blocks could not be checked beforehand; flow-control names them in its log after the start."
+    fi
+    return 0
+}
+
 cmd_upgrade() {
     local target="" yes=0 identity="" from delivered changes word before="" resumed=0 seen=unknown
     local recipients=()
@@ -2710,6 +2738,7 @@ cmd_upgrade() {
             "Die Images der Version $target ließen sich nicht laden." \
             "The images of version $target could not be loaded."
     fi
+    name_halting_workflows
     say "3/4 Neu starten (Migrationen laufen beim Start) ..." "3/4 Restarting (migrations run at the start) ..."
     REASON_DE="" REASON_EN=""
     if start_delivery; then

@@ -253,6 +253,10 @@ if args[:1] == ["compose"]:
         sys.exit(code)
     if verb == "run":
         cut_off("run")
+        if "papaia_flow_services.upgrade_check" in args:
+            # The workflows that halt on the new version, asked of its image.
+            sys.stdout.write(scenario["halting"])
+            sys.exit(scenario["halting_code"])
         for service in ("flow-backup-pack", "flow-backup-unpack"):
             if service in args:
                 mounts = mounts_of(args)
@@ -568,6 +572,8 @@ def make_delivery(tmp_path: Path) -> Delivery:
                 "run": 0,
                 "run_output": f"realm flow: created\nadmin-person={ADMIN_PERSON}\n",
                 "run_failing": [],
+                "halting": "",
+                "halting_code": 0,
                 "issuer": 0,
                 "issuer_output": "origin=https://id.example.org\ntoken_exchange=yes\n",
                 "containers": [],

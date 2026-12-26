@@ -125,7 +125,12 @@ again.
    with the capability. The list is a help; a failure to build it does not
    stop the start.
 
+7. **Before the upgrade.** `flowctl upgrade` asks the image of the new
+   version, after loading it and before anything restarts, which live
+   workflows halt (`papaia_flow_services.upgrade_check`), and prints them.
+   It does not stop for them: the operator has the backup and the way back,
+   and a workflow that halts runs again with a new approved version.
+
 Not decided here: telling the persons concerned when a run halts with
-`unapproved`, and showing that list in the console or before the upgrade is
-started. `make check-capability-compat` prints the released capabilities
+`unapproved`, and showing that list in the console. `make check-capability-compat` prints the released capabilities
 that halt, for the notes of the release.

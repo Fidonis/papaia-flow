@@ -22,7 +22,7 @@ from papaia_flow_contract.registry import Target
 from papaia_flow_definition.mcp import effective_type, mcp_refused
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_providers import files
-from papaia_flow_services import capability_approval
+from papaia_flow_services import capability_approval, upgrade_check
 from papaia_flow_services.capability_approval import hashes, unapproved
 
 WRITE_TYPE = "files/write_file@1"
@@ -411,3 +411,33 @@ def test_a_failed_check_does_not_stop_the_start() -> None:
             raise RuntimeError("no database")
 
     assert run(capability_approval.warn_of_halting(Broken(), _Registered())) == {}
+
+
+# -- before the upgrade (flowctl upgrade, issue 206) ----------------------------------
+
+
+def test_the_new_version_names_what_halts_before_it_is_started(monkeypatch: Any) -> None:
+    """The check of the new image against the releases of the running one: a
+    pin this release has or stands for goes on; another one of a shipped
+    provider, and a building block the release no longer ships, halt; a
+    provider Flow does not ship is left out."""
+    now = hashes(files.MANIFEST)
+    earlier = "sha256:" + "1" * 64
+    _table(monkeypatch, earlier)
+    found = upgrade_check.halting(
+        [
+            {"workflow": "current", "lock": _lock(**{WRITE_TYPE: now[WRITE_TYPE]})},
+            {"workflow": "kept", "lock": json.dumps(_lock(**{WRITE_TYPE: earlier}))},
+            {"workflow": "stale", "lock": _lock(**{MOVE_TYPE: earlier})},
+            {"workflow": "gone", "lock": _lock(**{"files/old_thing@1": earlier})},
+            {"workflow": "elsewhere", "lock": _lock(**{"other/thing@1": earlier})},
+        ],
+        {"files": now},
+    )
+    assert found == {"stale": [MOVE_TYPE], "gone": ["files/old_thing@1"]}
+
+
+def test_every_shipped_provider_is_known_to_the_check() -> None:
+    shipped = upgrade_check.shipped_hashes()
+    assert shipped["files"] == hashes(files.MANIFEST)
+    assert upgrade_check.halting([{"workflow": "w", "lock": _lock(**shipped["files"])}]) == {}
