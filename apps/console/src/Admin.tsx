@@ -121,10 +121,12 @@ export function SettingsPage({ lang, fetcher }: AdminProps) {
         foot={text(lang, "admin.settings.personal")}
         action={<ButtonLink href="/admin/settings/services">{text(lang, "admin.settings.details")}</ButtonLink>}
       >
-        {state.value.suite ? (
-          <p>{text(lang, "admin.settings.suite")}</p>
-        ) : state.value.services.length === 0 ? (
-          <Empty text={text(lang, "admin.settings.none")} symbol="data" />
+        {state.value.suite && <p>{text(lang, "admin.settings.suite")}</p>}
+        {state.value.services.length === 0 ? (
+          // In the suite the sentence above stands for the services of the platform.
+          state.value.suite ? null : (
+            <Empty text={text(lang, "admin.settings.none")} symbol="data" />
+          )
         ) : (
           <List label={text(lang, "admin.settings.services")}>
             {state.value.services.map((s) => (
