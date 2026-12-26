@@ -303,7 +303,9 @@ export function commentError(outcome: string, comment: string): "required" | "le
 
 // The settings of the approval step itself: who decides, how, until when, the
 // form and the app. Everything else the step carries is what is decided on.
-const STEP_SETTINGS = new Set(["assignees", "outcomes", "quorum", "due", "escalation", "form", "studio_app"]);
+// "title" is the heading of the page: it stands in the parameters so that the
+// decision covers it, and is not said a second time among the request.
+const STEP_SETTINGS = new Set(["title", "assignees", "outcomes", "quorum", "due", "escalation", "form", "studio_app"]);
 const MAX_REQUEST = 50;
 const MAX_VALUE = 500;
 

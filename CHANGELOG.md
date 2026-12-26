@@ -216,6 +216,9 @@ file mirrors the published releases.
   nothing else. It now names the step, says that nothing was sent and that a
   new version of the workflow is the way out (found in the browser).
 
+- Approval page: the title of the step stood a second time among the request,
+  as a row named "title" (found in the browser).
+
 - An approval that cannot be decided because the identity provider gives
   the console no scope `flow:approval.decide` now says so
   (`FLOW-APPROVAL-NOT-SET-UP`: the installation is not set up, contact the
