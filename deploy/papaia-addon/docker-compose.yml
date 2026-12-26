@@ -153,6 +153,16 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The key folder of the service account svc-flow-knowledge (ADR 0197),
+      # which the realm sync creates from the manifest like the one above.
+      # Its key is copied to the identities of workflows: a workflow that
+      # reads the knowledge base runs as this account.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/security/service-accounts/svc-flow-knowledge
+        target: /knowledge-account
+        read_only: true
+        bind:
+          create_host_path: false
       # The installation key erasure-hmac of the core, copied for the journal
       # service.
       - type: bind

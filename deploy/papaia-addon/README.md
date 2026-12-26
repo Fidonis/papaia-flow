@@ -455,6 +455,28 @@ and the persons who approve the slot `service_account` of a release the
 right `assign`. Its owner and deputy are the persons of
 `PAPAIA_FLOW_NOTIFY_OWNER` and `PAPAIA_FLOW_NOTIFY_DEPUTY`.
 
+A workflow that reads the knowledge base without a person (template S5, a
+summary of a new document for a team) acts as the declared service account
+`svc-flow-knowledge` (ADR 0197). Its only audience is the one of the search
+server, as the manifest names it, its only effect read; the core keeps its key, and
+flow-pki-init copies it to the identities of workflows on every start. What
+the operator sets up once:
+
+1. the pairing of `flow-engine` with that audience and the effect `r`
+   (`papaia-ctl pairing approve --client=flow-engine --audience=<audience>
+   --effects=r`, then `papaia-ctl start`);
+2. the read right on the watched collection for
+   `service-account-svc-flow-knowledge` at the search server;
+3. in Flow the links of the ingester and of the search server approved
+   (ADR 0197 names them), the
+   right `use` on the account for the authors and `assign` for the persons
+   who approve the slot `service_account`.
+
+The account gets the audience only from a core whose name register knows
+`svc-flow-knowledge`; an older core creates the account without it, and the
+read is refused before anything is sent (`FLOW-LINK-NO-RUN-TOKEN`). After
+`papaia-ctl service-account rotate svc-flow-knowledge`, restart Flow.
+
 ### Console
 
 The console opens at `FLOW_HOST` after `papaia-ctl addon start papaia-flow`

@@ -14,6 +14,13 @@ All notable changes to the papaia Flow add-on bundle.
   deputy are those of `svc-flow-notify`, whose questions now name both
   accounts. Without it the add-on refused every such workflow with
   `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
+- The service account `svc-flow-knowledge` for workflows that read the
+  knowledge base without a person (template S5, ADR 0197): the audience of
+  the search server only, effect read only, owner and deputy those of
+  `svc-flow-notify`. The core keeps its key; flow-pki-init copies it to the
+  identities of workflows. Before, the template named an account the add-on
+  did not declare and could not be released. The audience needs a core
+  whose name register knows the account.
 
 ### Known issues
 
