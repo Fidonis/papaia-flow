@@ -359,6 +359,7 @@ def test_a_share_with_a_group_nobody_is_known_in_says_so(dsn: str) -> None:  # n
             await r.api.access.bind(
                 SubjectKind.PERSON, "P-anna", "/c", FolderRole.EDITOR, "dev", "rig"
             )
+
             async def shared(group: str) -> dict[str, object]:
                 share = {"folder": "/c", "kind": "group", "subject": group, "level": "run"}
                 fresh = _headers(ANNA, "flow-author", write=True)

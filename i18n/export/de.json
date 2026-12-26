@@ -1665,6 +1665,11 @@
     "kind": "text"
   },
   {
+    "key": "console.share.nobody",
+    "text": "In dieser Gruppe kennt Flow noch niemanden. Wer zur Gruppe gehört, sieht den Ablauf nach der nächsten Anmeldung. Prüfen Sie sonst den Namen der Gruppe.",
+    "kind": "text"
+  },
+  {
     "key": "console.share.close",
     "text": "Schließen",
     "kind": "text"
