@@ -19,6 +19,7 @@ from engine_support import dsn, reset_schema, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_definition.compliance import Codetermination
+from papaia_flow_definition.validation import validate_text
 from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import approval_rules, workflows
 from papaia_flow_services.api import PREFIX
@@ -550,6 +551,37 @@ def test_a_named_person_decides_and_sees_the_task_without_a_role(dsn: str) -> No
             done = await decide(r, rid, "entry:1", "flow-user", sub="nora")
             assert done.status_code == 200, done.text  # noqa: PLR2004
             assert await tasks("flow-user", "nora") == set()
+
+    run(body())
+
+
+def test_a_promoted_version_is_approved_by_the_persons_the_rules_name(dsn: str) -> None:  # noqa: F811
+    """ADR 0218 with AR-37: a promotion is a submission here, so the rules of
+    this installation name who approves it."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            bundle = {
+                "kind": "FlowBundle",
+                "workflow": "hello",
+                "environment": "test",
+                "definition": CALLER_SET,
+                "definition_digest": validate_text(CALLER_SET).definition_digest,
+            }
+            promoted = await post(r, "/promotions", bundle, "flow-operator", sub="otto")
+            assert promoted.status_code == 201, promoted.text  # noqa: PLR2004
+            release = promoted.json()
+            assert release["slots"] == ["entry:1", "entry:2"], release
+            assert release["approvers"] == NAMED_APPROVERS["tiers"]["T"]["entries"]
+            rid = release["id"]
+            plain = await decide(r, rid, "reviewer", "flow-reviewer", sub="rev")
+            assert plain.status_code >= 400, plain.text  # noqa: PLR2004
+            first = await decide(r, rid, "entry:1", "flow-user", sub="nora")
+            assert first.status_code == 200, first.text  # noqa: PLR2004
+            second = await decide(r, rid, "entry:2", "flow-reviewer", sub="rev")
+            assert second.json()["state"] == "approved", second.text
 
     run(body())
 
