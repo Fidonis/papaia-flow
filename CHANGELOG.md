@@ -37,6 +37,13 @@ file mirrors the published releases.
 
 ### Added
 
+- A submitted version tells the persons who can decide it: the persons and
+  groups the approval rules name, the designated persons of the folder and
+  the reviewers bound to it get a notice through their channels and on the
+  task list, once per release, with the way to the page of the release. Who
+  submitted or wrote the version is not told. The submission stands when
+  nobody is reached. Not yet: a reminder when the release is escalated.
+
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.
