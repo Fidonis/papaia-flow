@@ -697,6 +697,7 @@ class Console:
                     Route("/auth/backchannel-logout", self.backchannel, methods=["POST"]),
                     Route("/auth/tasks", self.tasks, methods=["GET"]),
                     Route("/auth/studio-apps", self.studio_apps, methods=["GET"]),
+                    Route("/auth/studio-origin", self.studio_origin, methods=["GET"]),
                     Route("/auth/decision", self.decision, methods=["POST"]),
                     Route("/auth/decision/{result}", self.decision_result, methods=["GET"]),
                     Route("/auth/test-run", self.trial_start, methods=["POST"]),
@@ -1485,6 +1486,21 @@ class Console:
             # The person's sign-in is no longer valid: sign in again.
             return _problem(ApiError("FLOW-API-UNAUTHENTICATED", "session ended"), lang)
         return JSONResponse(body, headers={"cache-control": "no-store"})
+
+    async def studio_origin(self, request: Request) -> Response:
+        """Studio's public origin from the catalog (``{"origin": null}`` without
+        Studio): the approval page links an entry of Studio only under it."""
+        found = await self._session(request)
+        session = found[1] if found is not None else None
+        lang = console_shell.language(
+            session.locale if session else "browser", request.headers.get("accept-language")
+        )
+        if found is None or session is None:
+            return _problem(ApiError("FLOW-API-UNAUTHENTICATED", "no session"), lang)
+        if request.url.query:
+            return _problem(ApiError("FLOW-API-INVALID-REQUEST", "no parameters"), lang)
+        origin = self._studio_app_reader().origin()
+        return JSONResponse({"origin": origin}, headers={"cache-control": "no-store"})
 
     # -- decisions with the decision scope (FLO-09, FLO-10-A4; SE-48 b) -----------------
 

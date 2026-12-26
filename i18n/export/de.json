@@ -426,7 +426,7 @@
   },
   {
     "key": "console.editor.source",
-    "text": "Quelltext",
+    "text": "Code-Ansicht",
     "kind": "text"
   },
   {
@@ -3555,6 +3555,11 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.openStudioEntry",
+    "text": "Eintrag in Studio öffnen",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.request",
     "text": "Antrag",
     "kind": "text"
@@ -4101,7 +4106,7 @@
   },
   {
     "key": "console.editor.preview",
-    "text": "Vorschau mit Beispielwerten: {value}",
+    "text": "So sieht es mit Beispielwerten aus: {value}",
     "kind": "text"
   },
   {
@@ -6545,11 +6550,6 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.previewNoSample",
-    "text": "Noch kein Beispielwert für „{name}“: Die Vorschau zeigt ihn nach einem Probelauf oder mit Testdaten des Schritts.",
-    "kind": "text"
-  },
-  {
     "key": "console.bundle.export",
     "text": "Als Paket herunterladen",
     "kind": "text"
@@ -6897,6 +6897,21 @@
   {
     "key": "console.origin.groupLoop",
     "text": "Schleife „{loop}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startId",
+    "text": "Kennung des Starts",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startedBy",
+    "text": "Gestartet von",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startedBySample",
+    "text": "anna",
     "kind": "text"
   },
   {
@@ -7391,7 +7406,7 @@
   },
   {
     "key": "console.startFields.kept",
-    "text": "Das Feld „{key}“ lässt sich hier nicht bearbeiten und bleibt, wie es ist. Ändern Sie es in der Quelltextansicht.",
+    "text": "Das Feld „{key}“ lässt sich hier nicht bearbeiten und bleibt, wie es ist. Ändern Sie es in der Code-Ansicht.",
     "kind": "text"
   },
   {

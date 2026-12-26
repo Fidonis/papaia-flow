@@ -42,7 +42,7 @@ describe("the source view of the editor", () => {
   it("takes a text with an unknown block but says it has problems, never that it went well", () => {
     const initial = fiveSteps();
     open(initial);
-    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
     const spec = initial.spec as { steps: Record<string, unknown>[] };
     const broken = { ...initial, spec: { ...spec, steps: [...spec.steps, { id: "weird", type: "gibtsnicht@1" }] } };
     fireEvent.change(area(), { target: { value: JSON.stringify(broken) } });
@@ -54,8 +54,8 @@ describe("the source view of the editor", () => {
   it("shows the draft as text and puts a changed text into it, which undo takes back", () => {
     const initial = fiveSteps();
     const { onChange } = open(initial);
-    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
-    expect(screen.getByRole("button", { name: "Quelltext" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
+    expect(screen.getByRole("button", { name: "Code-Ansicht" }).getAttribute("aria-pressed")).toBe("true");
     expect(JSON.parse(area().value)).toEqual(initial);
     const apply = screen.getByRole("button", { name: "Übernehmen" });
     expect(apply).toHaveProperty("disabled", true);
@@ -76,7 +76,7 @@ describe("the source view of the editor", () => {
 
   it("keeps the draft and names the place of an error in the text", () => {
     const { onChange } = open(fiveSteps());
-    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
     fireEvent.change(area(), { target: { value: '{\n  "spec": \n}' } });
     fireEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
     expect(onChange).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe("the source view of the editor", () => {
   it("applies with Ctrl+Enter", () => {
     const initial = fiveSteps();
     const { onChange } = open(initial);
-    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
     const changed = { ...initial, metadata: { ...(initial.metadata as object), title: "Taste" } };
     fireEvent.change(area(), { target: { value: JSON.stringify(changed) } });
     fireEvent.keyDown(area(), { key: "Enter", ctrlKey: true });
@@ -105,7 +105,7 @@ describe("the source view of the editor", () => {
 
   it("only reads while another person edits the draft", () => {
     open(fiveSteps(), "Ben");
-    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
     expect(area().readOnly).toBe(true);
     expect(screen.queryByRole("button", { name: "Übernehmen" })).toBeNull();
     expect(screen.getByRole("button", { name: "Herunterladen" })).toBeTruthy();
@@ -114,7 +114,7 @@ describe("the source view of the editor", () => {
   it("leaves the outline when the source opens, and back", () => {
     open(fiveSteps());
     fireEvent.click(screen.getByRole("button", { name: "Gliederung" }));
-    fireEvent.click(screen.getByRole("button", { name: "Quelltext" }));
+    fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
     expect(screen.getByRole("button", { name: "Gliederung" }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "Gliederung" }));
     expect(screen.queryByRole("textbox", { name: "Definition als Text" })).toBeNull();

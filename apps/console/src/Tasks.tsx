@@ -343,6 +343,29 @@ export function requestItems(lang: Language, parameters: unknown): (readonly [st
     .map(([key, value]) => [key, shownValue(lang, value)] as const);
 }
 
+/** The address of an entry of Studio under Studio's origin from the catalog (Studio ADR-0104:
+ * `<origin>/a/<app>/<page>/<entry>`) is a link to open the case itself; every other value stays
+ * text, so no foreign address becomes clickable. */
+const STUDIO_ENTRY = /^\/a\/[A-Za-z0-9_-]{1,100}\/[A-Za-z0-9_-]{1,100}\/[A-Za-z0-9_-]{1,100}$/u;
+
+export function studioEntry(value: string, origin: string | null): boolean {
+  if (origin === null || !value.startsWith(origin + "/")) {
+    return false;
+  }
+  return STUDIO_ENTRY.test(value.slice(origin.length));
+}
+
+function RequestValue({ lang, value, studio }: { readonly lang: Language; readonly value: string; readonly studio: string | null }) {
+  if (!studioEntry(value, studio)) {
+    return <>{value}</>;
+  }
+  return (
+    <a href={value} rel="noopener noreferrer">
+      {text(lang, "approval.openStudioEntry")}
+    </a>
+  );
+}
+
 function readApproval(lang: Language, body: Record<string, unknown>): Approval | null {
   const params = typeof body.parameters === "object" && body.parameters !== null ? (body.parameters as Record<string, unknown>) : {};
   const form = typeof params.form === "object" && params.form !== null ? (params.form as Record<string, unknown>) : null;
@@ -501,6 +524,8 @@ export function ApprovalPage({
   const [sending, setSending] = useState(false);
   // One key per decision on this page: a repeated click is the same request.
   const [key] = useState(() => crypto.randomUUID());
+  // Studio's origin from the catalog: only an entry under it is a link (null: no Studio, or not read).
+  const [studio, setStudio] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -525,6 +550,13 @@ export function ApprovalPage({
       if (!active) {
         return;
       }
+      void getJson("/auth/studio-origin", fetcher, lang)
+        .then((o) => {
+          if (active && o.status === 200 && typeof o.body.origin === "string" && /^https:\/\/[^/\s]+$/u.test(o.body.origin)) {
+            setStudio(o.body.origin);
+          }
+        })
+        .catch(() => undefined);
       const read = a.status === 200 ? readApproval(lang, a.body) : null;
       if (read === null) {
         setProblem(a.status === 200 ? words(lang, "unreachable.text") : readRefusal(lang, a));
@@ -603,7 +635,7 @@ export function ApprovalPage({
       {approval.decided === null && approval.request.length > 0 && (
         <section aria-labelledby="approval-request">
           <h3 id="approval-request">{text(lang, "approval.request")}</h3>
-          <Dl items={approval.request} />
+          <Dl items={approval.request.map(([term, value]) => [term, <RequestValue key={term} lang={lang} value={value} studio={studio} />] as const)} />
         </section>
       )}
       {problem !== null && <RefusalNote refusal={problem} />}

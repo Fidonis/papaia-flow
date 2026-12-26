@@ -889,7 +889,7 @@ function fieldsBelow(schema: Schema | undefined, lang: Language, depth = 1): { p
 
 /** The values of one trigger's own data, for its condition "Nur starten, wenn …". */
 export function ownTriggerSources(definition: Definition, id: string, blocks: readonly BlockChoice[], lang: Language): Source[] {
-  return triggerSources(definition, blocks, lang, triggersOf(definition).filter((t) => t.id === id));
+  return triggerSources(definition, blocks, lang, triggersOf(definition).filter((t) => t.id === id), false);
 }
 
 /** The trigger values every trigger brings, nested fields included, with their origin. */
@@ -898,6 +898,7 @@ function triggerSources(
   blocks: readonly BlockChoice[],
   lang: Language,
   triggers: readonly Readonly<Record<string, unknown>>[] = triggersOf(definition),
+  withStart = true,
 ): Source[] {
   let common: Map<string, Source> | undefined;
   for (const trigger of triggers) {
@@ -917,7 +918,16 @@ function triggerSources(
     const before: Map<string, Source> = common ?? found;
     common = new Map([...before].filter((entry) => found.has(entry[0])));
   }
-  return [...(common?.values() ?? [])];
+  return [...(common?.values() ?? []), ...(withStart && triggers.length > 0 ? startValues(lang) : [])];
+}
+
+/** What every start brings besides the data of its trigger: its id and who started it. */
+function startValues(lang: Language): Source[] {
+  const group = text(lang, "origin.groupTrigger");
+  return [
+    { reference: "${trigger.id}", label: text(lang, "origin.startId"), sample: "4711", group, origin: text(lang, "origin.startId") },
+    { reference: "${trigger.started_by}", label: text(lang, "origin.startedBy"), sample: text(lang, "origin.startedBySample"), group, origin: text(lang, "origin.startedBy") },
+  ];
 }
 
 function blockOf(step: Step, blocks: readonly BlockChoice[]): BlockChoice | undefined {

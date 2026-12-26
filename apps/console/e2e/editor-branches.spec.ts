@@ -435,7 +435,7 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   // only when their condition holds, so every step is reached.
   const shipped = JSON.parse(readFileSync(new URL("../test/fixtures/templates.json", import.meta.url), "utf8")) as Record<string, { spec: Record<string, unknown> }>;
   const onboarding = shipped["a2-onboarding"]!;
-  await page.getByRole("button", { name: "Quelltext" }).click();
+  await page.getByRole("button", { name: "Code-Ansicht" }).click();
   const source = page.getByRole("textbox", { name: "Definition als Text" });
   // What the source shows is what is stored: no empty "Sonst".
   expect(await source.inputValue()).not.toContain('"default": []');
@@ -444,7 +444,7 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   saved = savedWith(page, (s) => s.some((step) => step.id === "withdrawn"));
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await saved;
-  await page.getByRole("button", { name: "Quelltext" }).click();
+  await page.getByRole("button", { name: "Code-Ansicht" }).click();
   await expect(page.locator(".flow-editor-step[data-unreachable]")).toHaveCount(0);
   await expect(page.getByText("Wird nie erreicht")).toHaveCount(0);
   await expect(page.locator(".flow-editor-step[data-end-when]").first()).toContainText(", wenn ");

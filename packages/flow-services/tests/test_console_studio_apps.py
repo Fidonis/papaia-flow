@@ -346,3 +346,58 @@ def test_the_exchange_asks_for_no_audience_but_studio() -> None:
         with pytest.raises(console_tasks.ExchangeError):
             guarded.exchange("t", audience)
     assert calls == ["papaia-studio"]
+
+
+# -- Studio's origin for the approval page (Studio ADR-0104) --------------------------
+
+
+def test_the_approval_page_learns_studios_public_origin_from_the_catalog(tmp_path: Path) -> None:
+    async def scenario(r: Rig) -> None:
+        assert (await r.browser.get("/auth/studio-origin")).status_code == 401  # noqa: PLR2004
+        await r.sign_in("anna")
+        answer = await r.browser.get("/auth/studio-origin")
+        assert answer.status_code == 200, answer.text  # noqa: PLR2004
+        assert answer.headers["cache-control"] == "no-store"
+        # The public address of Studio's user interface, never its internal one.
+        assert answer.json() == {"origin": "https://studio.public.test"}
+        # Nothing is asked of Studio or of the token endpoint for it.
+        assert r.studio.calls == [] and r.endpoint.forms == []
+
+    run(tmp_path, scenario, _catalog(studio_state=State.RUNNING))
+
+
+def test_without_studio_there_is_no_origin(tmp_path: Path) -> None:
+    async def scenario(r: Rig) -> None:
+        await r.sign_in("anna")
+        assert (await r.browser.get("/auth/studio-origin")).json() == {"origin": None}
+
+    run(tmp_path, scenario, None)
+
+
+def test_only_an_https_origin_without_credentials_is_named() -> None:
+    def origin(url: str) -> str | None:
+        catalog = _catalog(studio_state=State.RUNNING)
+        studio = catalog.entries["studio"]
+        data = {**studio.data, "ui": [{"id": "studio", "public_url": url}]}
+        entries = {**catalog.entries, "studio": dataclasses.replace(studio, data=data)}
+        changed = dataclasses.replace(catalog, entries=entries)
+        exchange = console_tasks.exchange_client(_config_for_origin(), transport=TokenEndpoint())
+        return console_studio_apps.StudioApps(catalog=lambda: changed, exchange=exchange).origin()
+
+    assert origin("https://studio.firma.example/start") == "https://studio.firma.example"
+    assert origin("https://studio.firma.example:8443") == "https://studio.firma.example:8443"
+    assert origin("http://studio.firma.example") is None
+    assert origin("https://user:pw@studio.firma.example") is None
+
+
+def _config_for_origin() -> ConsoleConfig:
+    return ConsoleConfig(
+        url=URL,
+        issuer=ISSUER,
+        authorize_url=IDP + "/authorize",
+        token_url=IDP + "/token",
+        jwks_url=IDP + "/jwks",
+        key=KEY,
+        kid=KID,
+        static_dir=Path("."),
+    )

@@ -147,6 +147,13 @@ describe("values of earlier steps (value picker)", () => {
     expect(preview("Datei: ${steps.put.output.size}", later)).toBe("Datei: 2048");
   });
 
+  it("names the id of the start and who started it in words, and previews them", () => {
+    const values = valuesBefore(READING, "text", BLOCKS, "de");
+    expect(values.find((s) => s.reference === "${trigger.id}")).toMatchObject({ label: "Kennung des Starts", group: "Auslöser" });
+    expect(values.find((s) => s.reference === "${trigger.started_by}")?.label).toBe("Gestartet von");
+    expect(preview("erledigt/mail-${trigger.id}.txt", values)).toBe("erledigt/mail-4711.txt");
+  });
+
   it("offers the item of a loop, not the steps of another case, and errors in the error path", () => {
     const flow = workflow([
       { id: "rows", type: "sql/query@1", title: "Zeilen lesen", input: { statement: "select 1" } },

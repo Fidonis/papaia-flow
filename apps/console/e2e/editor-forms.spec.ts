@@ -107,7 +107,7 @@ test("RA2: an event of K1, a read in K1 and a write to K2 with the value picker"
   await store.getByRole("textbox", { name: "Text" }).fill("Neu im Archiv:");
   await pick(store, "Wert in „Text“ einfügen …", "Titel (Beispiel: Angebot 2026-114)");
   await expect(store.getByRole("textbox", { name: "Text" })).toHaveValue("Neu im Archiv: ${trigger.data.title}");
-  await expect(store.getByText("Vorschau mit Beispielwerten: Neu im Archiv: Angebot 2026-114")).toBeVisible();
+  await expect(store.getByText("So sieht es mit Beispielwerten aus: Neu im Archiv: Angebot 2026-114")).toBeVisible();
   expect(await apply(page, store, "archiv-ra2")).toEqual([]);
 });
 

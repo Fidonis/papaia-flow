@@ -207,9 +207,6 @@
   display: none;
 }
 
-.flow-editor-flip .pk-icon {
-  transform: scaleX(-1);
-}
 
 .flow-editor-rail {
   display: flex;

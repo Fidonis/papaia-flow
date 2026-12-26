@@ -1424,8 +1424,8 @@ function LivePreview(props: {
   } else if (answer.ok) {
     line = text(lang, "editor.previewLive", { value: shownValue(answer.value) });
   } else if (MISSING_KEY.test(answer.message)) {
-    // A step without test data or a field the sample does not have: no evaluator jargon (round 2, no. 5).
-    line = text(lang, "editor.previewNoSample", { name: MISSING_KEY.exec(answer.message)?.[1] ?? "" });
+    // A step without test data or a field the sample does not have: the example values instead, no evaluator jargon.
+    line = text(lang, "editor.preview", { value: fallback });
   } else {
     line = text(lang, answer.line === null ? "editor.previewFails" : "editor.previewFailsAt", {
       message: answer.message,

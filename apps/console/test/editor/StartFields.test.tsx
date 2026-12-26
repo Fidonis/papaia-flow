@@ -74,7 +74,7 @@ describe("the start fields of a trigger", () => {
     render(<StartFields lang="de" id="t" schema={SCHEMA} onChange={onChange} />);
     const kept = screen.getByRole("group", { name: "Feld 3: address" });
     expect(within(kept).queryByRole("textbox")).toBeNull();
-    expect(within(kept).getByText(/Quelltextansicht/)).toBeTruthy();
+    expect(within(kept).getByText(/Code-Ansicht/)).toBeTruthy();
     await user.type(within(screen.getByRole("group", { name: "Feld 1: Bestellnummer" })).getByLabelText("Hilfetext"), "x");
     expect((last(onChange).schema as { properties: Record<string, unknown> }).properties.address).toStrictEqual(SCHEMA.properties.address);
   });
