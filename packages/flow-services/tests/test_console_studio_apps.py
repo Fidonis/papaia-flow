@@ -359,7 +359,10 @@ def test_the_approval_page_learns_studios_public_origin_from_the_catalog(tmp_pat
         assert answer.status_code == 200, answer.text  # noqa: PLR2004
         assert answer.headers["cache-control"] == "no-store"
         # The public address of Studio's user interface, never its internal one.
-        assert answer.json() == {"origin": "https://studio.public.test"}
+        assert answer.json()["origin"] == "https://studio.public.test"
+        # Every user interface of the installation, as an https origin.
+        assert "https://studio.public.test" in answer.json()["own"]
+        assert all(o.startswith("https://") and o.count("/") == 2 for o in answer.json()["own"])
         # Nothing is asked of Studio or of the token endpoint for it.
         assert r.studio.calls == [] and r.endpoint.forms == []
 
@@ -369,7 +372,7 @@ def test_the_approval_page_learns_studios_public_origin_from_the_catalog(tmp_pat
 def test_without_studio_there_is_no_origin(tmp_path: Path) -> None:
     async def scenario(r: Rig) -> None:
         await r.sign_in("anna")
-        assert (await r.browser.get("/auth/studio-origin")).json() == {"origin": None}
+        assert (await r.browser.get("/auth/studio-origin")).json() == {"origin": None, "own": []}
 
     run(tmp_path, scenario, None)
 
@@ -388,6 +391,28 @@ def test_only_an_https_origin_without_credentials_is_named() -> None:
     assert origin("https://studio.firma.example:8443") == "https://studio.firma.example:8443"
     assert origin("http://studio.firma.example") is None
     assert origin("https://user:pw@studio.firma.example") is None
+
+
+def test_the_installations_own_origins_are_those_of_every_user_interface() -> None:
+    catalog = _catalog(studio_state=State.RUNNING)
+    studio = catalog.entries["studio"]
+    cloud = dataclasses.replace(
+        studio,
+        data={
+            "ui": [
+                {"id": "files", "public_url": "https://cloud.firma.example/apps/files"},
+                {"id": "plain", "public_url": "http://cloud.firma.example"},
+                {"id": "secret", "public_url": "https://u:p@geheim.firma.example"},
+                {"id": "broken", "public_url": "https://[kaputt"},
+                "no mapping",
+            ]
+        },
+    )
+    changed = dataclasses.replace(catalog, entries={**catalog.entries, "cloud": cloud})
+    exchange = console_tasks.exchange_client(_config_for_origin(), transport=TokenEndpoint())
+    apps = console_studio_apps.StudioApps(catalog=lambda: changed, exchange=exchange)
+    assert apps.own_origins() == ["https://cloud.firma.example", "https://studio.public.test"]
+    assert console_studio_apps.StudioApps(catalog=lambda: None, exchange=exchange).own_origins() == []
 
 
 def _config_for_origin() -> ConsoleConfig:

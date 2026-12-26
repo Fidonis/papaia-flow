@@ -711,6 +711,7 @@
   "library.editTitle": "„{title}“ bearbeiten",
   "approval.due": "Fällig",
   "approval.openStudioEntry": "Eintrag in Studio öffnen",
+  "approval.openOwnAddress": "In {host} öffnen",
   "approval.request": "Antrag",
   "value.yes": "Ja",
   "value.no": "Nein",
