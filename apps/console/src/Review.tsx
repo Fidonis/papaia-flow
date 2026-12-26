@@ -39,7 +39,7 @@ export interface ReviewProps {
   readonly turnOn?: (id: number, csrf: string) => Promise<Result<string | null>>;
 }
 
-const SLOTS = new Set(["reviewer", "data_owner", "dpo", "works_council", "service_account"]);
+const SLOTS = new Set(["reviewer", "data_owner", "dpo", "works_council", "service_account", "entry:1", "entry:2"]);
 const CHANGE_KEYS: Readonly<Record<string, TextKey>> = {
   first_version: "change.firstVersion",
   step_added: "change.stepAdded",

@@ -5480,6 +5480,16 @@
     "kind": "text"
   },
   {
+    "key": "console.slot.entry:1",
+    "text": "Freigabe durch benannte Personen",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.entry:2",
+    "text": "Zweite Freigabe durch benannte Personen",
+    "kind": "text"
+  },
+  {
     "key": "console.who.self",
     "text": "Sie selbst",
     "kind": "text"
@@ -5507,6 +5517,16 @@
   {
     "key": "console.who.service_account",
     "text": "die Vergabe des Dienstkontos",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.entry:1",
+    "text": "eine der dafür benannten Personen",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.entry:2",
+    "text": "eine zweite dafür benannte Person",
     "kind": "text"
   },
   {
