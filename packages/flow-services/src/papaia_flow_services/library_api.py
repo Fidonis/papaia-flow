@@ -284,14 +284,16 @@ async def create_share(api: FlowApi, call: Call) -> tuple[int, Any]:
 
 
 async def _nobody_known(api: FlowApi, group: str) -> bool:
-    """Whether the directory holds groups at all, but no active member of
-    ``group`` (by its path, or by its last part where it is a short name)."""
+    """Whether the directory knows persons, but no active member of
+    ``group`` (by its path, or by its last part where it is a short name).
+    A directory that was never filled says nothing here: the administration
+    names that."""
     known: bool = await api.access.pool.fetchval(
         "SELECT NOT EXISTS (SELECT 1 FROM flow_directory.memberships m"
         "  JOIN flow_directory.persons p USING (person_id) WHERE p.active"
         "  AND (m.group_name = $1 OR (left($1, 1) <> '/'"
         "   AND regexp_replace(m.group_name, '^.*/', '') = $1)))"
-        " AND EXISTS (SELECT 1 FROM flow_directory.memberships)",
+        " AND EXISTS (SELECT 1 FROM flow_directory.persons WHERE active)",
         group,
     )
     return known

@@ -351,7 +351,7 @@ def test_shared_workflow_runs_but_does_not_open_for_editing(dsn: str) -> None:  
 
 def test_a_share_with_a_group_nobody_is_known_in_says_so(dsn: str) -> None:  # noqa: F811
     """A share with a group stands, and the answer says when the directory
-    knows no member of it; an empty directory says nothing."""
+    knows no member of it; a directory without persons says nothing."""
 
     async def body() -> None:
         async with api_rig(dsn) as r:
@@ -368,12 +368,15 @@ def test_a_share_with_a_group_nobody_is_known_in_says_so(dsn: str) -> None:  # n
                 return dict(out)
 
             await r.env.sql("DELETE FROM flow_directory.memberships")
+            await r.env.sql("DELETE FROM flow_directory.persons")
             assert "nobody_known" not in await shared("/sales/empty")
             await r.env.sql(
                 "INSERT INTO flow_directory.persons (person_id, external_id, user_name, active,"
                 " source) VALUES ('P-lea', 'P-lea', 'P-lea', true, 'idp')"
                 " ON CONFLICT DO NOTHING"
             )
+            # Persons, but no group at all: the hint is as true.
+            assert (await shared("/sales/leads"))["nobody_known"] is True
             await r.env.sql(
                 "INSERT INTO flow_directory.memberships (person_id, group_name)"
                 " VALUES ('P-lea', '/sales/leads')"
