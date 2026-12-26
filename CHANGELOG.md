@@ -37,6 +37,11 @@ file mirrors the published releases.
 
 ### Added
 
+- Settings, "Freigabe von Versionen": a warning names an approval that
+  nobody known in the directory can give (no active person, no group with an
+  active member, no designated role), so a version does not wait unnoticed.
+  `GET /approval-rules` says it per entry (`known`).
+
 - Settings: the card "Freigabe von Versionen" shows for each level whether a
   version is approved before use and by whom; administrators change the
   choice for team workflows and name persons, groups or roles for one or two

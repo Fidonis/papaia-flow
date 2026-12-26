@@ -8490,6 +8490,16 @@
     "kind": "text"
   },
   {
+    "key": "console.rules.nobody",
+    "text": "\"{level}\": the directory knows nobody who can give this approval. New versions wait until you name somebody.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.nobody.nth",
+    "text": "\"{level}\", approval {position}: the directory knows nobody who can give it. New versions wait until you name somebody.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

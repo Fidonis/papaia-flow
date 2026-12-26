@@ -8490,6 +8490,16 @@
     "kind": "text"
   },
   {
+    "key": "console.rules.nobody",
+    "text": "„{level}“: Im Verzeichnis ist niemand bekannt, der diese Freigabe geben kann. Neue Versionen warten, bis Sie jemanden benennen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.nobody.nth",
+    "text": "„{level}“, Freigabe {position}: Im Verzeichnis ist niemand bekannt, der sie geben kann. Neue Versionen warten, bis Sie jemanden benennen.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
