@@ -276,7 +276,12 @@ ORDER = {
 RELEASED = {
     "template": {"output": {"artifact": _file("art_1", "t")}},
     "fill": {"output": {"artifact": _file("art_2", "d"), "missing": []}},
-    "draft": {"output": {"path": "entwuerfe/angebot-A-2026-17.docx", "link": "entwuerfe/angebot-A-2026-17.docx"}},
+    "draft": {
+        "output": {
+            "path": "entwuerfe/angebot-A-2026-17.docx",
+            "link": "entwuerfe/angebot-A-2026-17.docx",
+        }
+    },
     "release": {"output": {"decision": "approve", "decided_by": ["anna"], "form": {}}},
     "presented": {"output": {"artifact": _file("art_3", "d")}},
     "file": {"output": {"path": "freigegeben/angebot-A-2026-17.docx"}},
@@ -362,10 +367,20 @@ WRITTEN = RELEASED | {
     "search": {"output": {"structured": {"count": 1, "results": PASSAGES}}},
     "text": {"output": {"text": "", "data": WRITING, "model": "local-small"}},
     "check": {"output": CHECKED},
-    "draft": {"output": {"path": "entwuerfe/angebot-A-2026-17-mit-quellen.docx", "link": "entwuerfe/angebot-A-2026-17-mit-quellen.docx"}},
+    "draft": {
+        "output": {
+            "path": "entwuerfe/angebot-A-2026-17-mit-quellen.docx",
+            "link": "entwuerfe/angebot-A-2026-17-mit-quellen.docx",
+        }
+    },
     "file": {"output": {"path": "freigegeben/angebot-A-2026-17-mit-quellen.docx"}},
     "fill_customer": {"output": {"artifact": _file("art_4", "c"), "missing": []}},
-    "draft_customer": {"output": {"path": "entwuerfe/angebot-A-2026-17.docx", "link": "entwuerfe/angebot-A-2026-17.docx"}},
+    "draft_customer": {
+        "output": {
+            "path": "entwuerfe/angebot-A-2026-17.docx",
+            "link": "entwuerfe/angebot-A-2026-17.docx",
+        }
+    },
     "presented_customer": {"output": {"artifact": _file("art_5", "c")}},
     "file_customer": {"output": {"path": "freigegeben/angebot-A-2026-17.docx"}},
 }
