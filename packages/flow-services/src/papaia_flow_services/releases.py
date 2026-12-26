@@ -42,7 +42,7 @@ from papaia_flow_release.explain import explain
 from papaia_flow_release.lock import pinned_env
 from papaia_flow_release.registry import Registry
 from papaia_flow_release.risk import Assessment, classify
-from papaia_flow_release.rules import SELF, no_approval
+from papaia_flow_release.rules import SELF, Entry, entry_of, entry_slots, no_approval
 from papaia_flow_services import (
     approval_rules,
     evaluation_gate,
@@ -61,7 +61,7 @@ _COLUMNS = (
     " deployment_digest, capabilities, diff, risk_level, risk_reasons, slots, change_class,"
     " author_ceiling, submitter, authors, state, created_at, decided_at, activated_at,"
     " express, review_due, blocked_at, promoted_from, change_note, untrusted_origin,"
-    " rules_version,"
+    " rules_version, approvers,"
     " ARRAY(SELECT x.slot FROM flow_api.release_escalations x"
     " WHERE x.release_id = flow_api.releases.id ORDER BY x.slot) AS escalations"
 )
@@ -137,6 +137,7 @@ def _release(row: asyncpg.Record) -> dict[str, Any]:
         "author_ceiling",
         "authors",
         "promoted_from",
+        "approvers",
     ):
         out[key] = _json(out[key])
     for key in ("created_at", "decided_at", "activated_at", "review_due", "blocked_at"):
@@ -433,14 +434,45 @@ class Releases:
         assert out is not None  # noqa: S101 - written above
         return out | added
 
+    async def _named(
+        self,
+        con: asyncpg.Connection,
+        entry: Entry,
+        person: str,
+        folder: str,
+        *,
+        reviewer: bool,
+        groups: Iterable[str],
+    ) -> bool:
+        """Whether ``entry`` names ``person`` today: by id, by one of
+        ``groups``, as a designated person of ``folder``, or as a reviewer of
+        the folder (groups and reviewer as flow-api found them). A person the
+        directory holds as inactive is named by nothing."""
+        if not person:
+            return False
+        active = await con.fetchval(
+            "SELECT active FROM flow_directory.persons WHERE person_id = $1", person
+        )
+        if active is False:
+            return False
+        roles = {"reviewer"} if reviewer else set()
+        for kind in ("data_owner", "dpo"):
+            if any(a.kind == "role" and a.id == kind for a in entry.alternatives) and (
+                await self.access.designated(kind, person, folder, con)
+            ):
+                roles.add(kind)
+        return entry.names(person=person, groups=groups, roles=roles)
+
     async def _insert(self, con: asyncpg.Connection, r: dict[str, Any], state: str) -> int:
         release_id: int = await con.fetchval(
             "INSERT INTO flow_api.releases (workflow, folder, environment, definition,"
             " definition_digest, behaviour_digest, deployment_digest, lock, capabilities, diff,"
             " risk_level, risk_reasons, slots, change_class, author_ceiling, submitter, authors,"
-            " state, express, promoted_from, change_note, untrusted_origin, rules_version)"
+            " state, express, promoted_from, change_note, untrusted_origin, rules_version,"
+            " approvers)"
             " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,"
-            " $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) RETURNING id",
+            " $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)"
+            " RETURNING id",
             r["workflow"],
             r["folder"],
             r["environment"],
@@ -464,6 +496,7 @@ class Releases:
             str(r.get("change_note") or ""),
             bool(r.get("untrusted_origin", False)),
             r.get("rules_version"),
+            r.get("approvers"),
         )
         return release_id
 
@@ -506,8 +539,13 @@ class Releases:
         deputy: str = "",
         reason: str = "",
         check_owner: bool = False,
+        reviewer: bool = False,
+        groups: Iterable[str] = (),
     ) -> dict[str, Any]:
-        """``person`` holds the slot; ``deputy`` decides for them (SE-28). While
+        """``person`` holds the slot; ``deputy`` decides for them (SE-28).
+        ``reviewer`` and ``groups``: flow-api found ``person`` a reviewer of
+        the folder and in these groups, for an entry that names them (ADR
+        0218), as it does for the approval tasks of runs. While
         four eyes are on the deputy must not be an author nor have decided in
         another slot, and the holder must not have decided as someone's
         deputy (ADR 0058); while they are off such a decision is flagged
@@ -554,6 +592,13 @@ class Releases:
                 # FLO-27-A4: the person who may assign the named account.
                 designated = await ServiceAccountRights.may_assign(
                     con, await self._account(con, release_id), person, row["environment"]
+                )
+            entry = entry_of(slot, row["approvers"])
+            if entry is not None:
+                # ADR 0218: a person the entry names, as it was frozen with
+                # the version.
+                designated = await self._named(
+                    con, entry, person, folder, reviewer=reviewer, groups=groups
                 )
             authors = authors_of(row)
             four_eyes = self.four_eyes.on()
@@ -1097,6 +1142,12 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
     )
     if free:
         slots = [SELF]
+    # ADR 0218: the entries of the level take the place of the reviewers and
+    # are frozen with the version.
+    named = () if free else rules.of(assessment.level)
+    with_entries = entry_slots(slots, named)
+    approvers = [e.plain() for e in named] if with_entries != slots else None
+    slots = with_entries
     release = {
         "workflow": meta["name"],
         "folder": meta["folder"],
@@ -1117,6 +1168,7 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         "authors": sorted(authors),
         "untrusted_origin": untrusted,
         "rules_version": rules.version or None,
+        "approvers": approvers,
     }
     return Prepared(planned, release, assessment, release["change_class"], no_approval=free)
 

@@ -451,6 +451,97 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
     run(body())
 
 
+NAMED_APPROVERS = {
+    "tiers": {
+        "T": {
+            "mode": "before_use",
+            "entries": [
+                {
+                    "alternatives": [
+                        {"kind": "person", "id": "P-nora"},
+                        {"kind": "group", "id": "/company/leads"},
+                    ]
+                },
+                {"alternatives": [{"kind": "role", "id": "reviewer"}]},
+            ],
+        }
+    }
+}
+
+
+def test_the_persons_the_rules_name_approve_a_team_workflow(dsn: str) -> None:  # noqa: F811
+    """ADR 0218: the entries take the place of the reviewer slot and are
+    frozen with the version. A named person decides without a role in the
+    folder; a reviewer is no named person; later rules change nothing."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            release = await submit(r, CALLER_SET)
+            rid = release["id"]
+            assert (release["risk_level"], release["slots"]) == ("T", ["entry:1", "entry:2"])
+            assert release["rules_version"] == 1
+            assert release["approvers"] == NAMED_APPROVERS["tiers"]["T"]["entries"]
+            # Back to the default: the version keeps what it was prepared with.
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, {}, actor="P-adm")
+            refused = {
+                "reviewer, not named": await decide(r, rid, "entry:1", "flow-reviewer", sub="rev"),
+                "nobody": await decide(r, rid, "entry:1", "flow-user", sub="otto"),
+                "another group": await decide(
+                    r, rid, "entry:1", "flow-user", sub="otto", groups=("/other/leads", "leads")
+                ),
+                "the old slot": await decide(r, rid, "reviewer", "flow-reviewer", sub="rev"),
+                "no reviewer": await decide(r, rid, "entry:2", "flow-user", sub="otto"),
+            }
+            assert {k: v.status_code < 300 for k, v in refused.items()} == dict.fromkeys(  # noqa: PLR2004
+                refused, False
+            ), {k: v.text for k, v in refused.items()}
+            by_group = await decide(
+                r, rid, "entry:1", "flow-user", sub="ben", groups=("/company/leads",)
+            )
+            assert by_group.status_code == 200, by_group.text  # noqa: PLR2004
+            assert by_group.json()["state"] == "submitted"
+            twice = await decide(r, rid, "entry:1", "flow-user", sub="nora")
+            assert twice.status_code >= 400, twice.text  # noqa: PLR2004
+            second = await decide(r, rid, "entry:2", "flow-reviewer", sub="rev")
+            assert second.status_code == 200, second.text  # noqa: PLR2004
+            assert second.json()["state"] == "approved"
+
+    run(body())
+
+
+def test_a_named_person_decides_and_sees_the_task_without_a_role(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            rid = (await submit(r, CALLER_SET))["id"]
+
+            async def tasks(role: str, sub: str) -> set[str]:
+                got = await r.http.get(PREFIX + "/tasks", headers=auth(role, sub=sub))
+                assert got.status_code == 200, got.text  # noqa: PLR2004
+                return {t["id"] for t in got.json()["items"] if t["kind"] == "release_slot"}
+
+            assert await tasks("flow-user", "nora") == {f"flow:release:{rid}:entry:1"}
+            assert await tasks("flow-user", "otto") == set()
+            assert await tasks("flow-reviewer", "rev") == {f"flow:release:{rid}:entry:2"}
+            seen = await r.http.get(
+                PREFIX + f"/releases/{rid}", headers=auth("flow-user", sub="nora")
+            )
+            assert seen.status_code == 200, seen.text  # noqa: PLR2004
+            hidden = await r.http.get(
+                PREFIX + f"/releases/{rid}", headers=auth("flow-user", sub="otto")
+            )
+            assert hidden.status_code in {403, 404}, hidden.text
+            done = await decide(r, rid, "entry:1", "flow-user", sub="nora")
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert await tasks("flow-user", "nora") == set()
+
+    run(body())
+
+
 def test_deployer_never_activates(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
