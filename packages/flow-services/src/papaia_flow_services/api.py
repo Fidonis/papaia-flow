@@ -4276,7 +4276,41 @@ class FlowApi(NotificationApi, DeadLettersApi):
         names = await self._display_names({a["id"] for a in named if a["kind"] == "person"})
         for a in named:
             a["label"] = names.get(a["id"], a["id"]) if a["kind"] == "person" else a["id"]
+        known = await self._known_approvers(named)
+        for row in rows:
+            for e in row["entries"]:
+                e["known"] = any((a["kind"], a["id"]) in known for a in e["alternatives"])
         return {**shown, "rows": rows}
+
+    async def _known_approvers(self, named: list[dict[str, Any]]) -> set[tuple[str, str]]:
+        """The alternatives somebody can decide as, as far as the directory
+        tells: an active person, a group with an active member, a designated
+        role. The reviewers of a folder depend on the folder and count as
+        known. A hint for the settings page (ADR 0218), never a decision."""
+        pool = self.access.pool
+        ids = {
+            kind: sorted({a["id"] for a in named if a["kind"] == kind})
+            for kind in ("person", "group")
+        }
+        known = {("role", "reviewer")}
+        for r in await pool.fetch(
+            "SELECT person_id FROM flow_directory.persons"
+            " WHERE person_id = ANY($1::text[]) AND active",
+            ids["person"],
+        ):
+            known.add(("person", r["person_id"]))
+        for r in await pool.fetch(
+            "SELECT DISTINCT m.group_name FROM flow_directory.memberships m"
+            " JOIN flow_directory.persons p USING (person_id)"
+            " WHERE m.group_name = ANY($1::text[]) AND p.active",
+            ids["group"],
+        ):
+            known.add(("group", r["group_name"]))
+        for r in await pool.fetch(
+            "SELECT DISTINCT kind FROM flow_access.designations WHERE revoked_at IS NULL"
+        ):
+            known.add(("role", r["kind"]))
+        return known
 
     async def get_approval_rules(self, call: Call) -> tuple[int, Any]:
         auditor = capable(call.guard.principal, Action.VIEW_APPROVAL_EVIDENCE, call.guard.now)

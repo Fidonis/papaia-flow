@@ -1696,5 +1696,7 @@
   "rules.removeOf": "Remove {name}",
   "rules.save": "Save",
   "rules.cancel": "Cancel",
-  "rules.failed": "The rules were not saved. Try again."
+  "rules.failed": "The rules were not saved. Try again.",
+  "rules.nobody": "\"{level}\": the directory knows nobody who can give this approval. New versions wait until you name somebody.",
+  "rules.nobody.nth": "\"{level}\", approval {position}: the directory knows nobody who can give it. New versions wait until you name somebody."
 }

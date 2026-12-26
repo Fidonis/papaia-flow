@@ -477,6 +477,27 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
                 "/company/leads",
             ]
             assert named.json()["document"] == NAMED_APPROVERS
+            # Nobody of the first entry is known yet besides Nora; without her
+            # and without a member of the group the page is told so.
+            assert [e["known"] for e in shown] == [True, True]
+            await r.env.pool.execute(
+                "UPDATE flow_directory.persons SET active = false WHERE person_id = 'P-nora'"
+            )
+            again = await r.http.get(PREFIX + "/approval-rules", headers=auth("flow-admin"))
+            entries = {row["level"]: row for row in again.json()["rows"]}["T"]["entries"]
+            assert [e["known"] for e in entries] == [False, True]
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-lea', 'P-lea', 'lea', true, 'idp', 'Lea')"
+            )
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.memberships (person_id, group_name)"
+                " VALUES ('P-lea', '/company/leads')"
+            )
+            again = await r.http.get(PREFIX + "/approval-rules", headers=auth("flow-admin"))
+            entries = {row["level"]: row for row in again.json()["rows"]}["T"]["entries"]
+            assert [e["known"] for e in entries] == [True, True]
             chained = await r.env.pool.fetchval(
                 "SELECT count(*) FROM flow_gov.chain"
                 " WHERE body::text LIKE '%approval_rules.changed%'"

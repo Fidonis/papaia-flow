@@ -26,6 +26,8 @@ export interface RuleRow {
   readonly entries: readonly Entry[];
   readonly entriesAllowed: boolean;
   readonly twoPersons: boolean;
+  /** Positions (from 1) of the entries nobody known in the directory can decide. */
+  readonly nobody: readonly number[];
 }
 
 export interface Rules {
@@ -60,6 +62,11 @@ function entries(raw: unknown): Entry[] {
   });
 }
 
+function nobody(raw: unknown): number[] {
+  const given = Array.isArray(raw) ? (raw as unknown[]) : [];
+  return given.flatMap((e, i) => ((e as { known?: unknown } | null)?.known === false ? [i + 1] : []));
+}
+
 export function readRules(body: Record<string, unknown>): Rules | null {
   if (!Array.isArray(body.rows)) {
     return null;
@@ -77,6 +84,7 @@ export function readRules(body: Record<string, unknown>): Rules | null {
       entries: entries(r.entries),
       entriesAllowed: r.entries_allowed === true,
       twoPersons: r.two_persons === true,
+      nobody: nobody(r.entries),
     });
   }
   return rows.length === LEVELS.length ? { version: typeof body.version === "number" ? body.version : 0, rows } : null;

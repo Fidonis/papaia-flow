@@ -83,6 +83,20 @@ export function ApprovalRulesCard({ lang, csrf, fetcher, read = approvalRules, s
       }
     >
       <Dl items={rules.rows.map((row) => [text(lang, `rules.level.${row.level}` as TextKey), summary(lang, row)] as const)} />
+      {rules.rows
+        .filter((row) => row.mode === "before_use")
+        .flatMap((row) =>
+          row.nobody.map((position) => (
+            <Alert key={`${row.level}:${position}`} tone="warning">
+              <Message>
+                {text(lang, row.entries.length > 1 ? "rules.nobody.nth" : "rules.nobody", {
+                  level: text(lang, `rules.level.${row.level}` as TextKey),
+                  position: String(position),
+                })}
+              </Message>
+            </Alert>
+          )),
+        )}
       {editing && csrf !== undefined && (
         <RulesDialog
           lang={lang}

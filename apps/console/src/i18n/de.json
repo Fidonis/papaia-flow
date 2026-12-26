@@ -1696,5 +1696,7 @@
   "rules.removeOf": "{name} entfernen",
   "rules.save": "Speichern",
   "rules.cancel": "Abbrechen",
-  "rules.failed": "Die Regeln wurden nicht gespeichert. Versuchen Sie es erneut."
+  "rules.failed": "Die Regeln wurden nicht gespeichert. Versuchen Sie es erneut.",
+  "rules.nobody": "„{level}“: Im Verzeichnis ist niemand bekannt, der diese Freigabe geben kann. Neue Versionen warten, bis Sie jemanden benennen.",
+  "rules.nobody.nth": "„{level}“, Freigabe {position}: Im Verzeichnis ist niemand bekannt, der sie geben kann. Neue Versionen warten, bis Sie jemanden benennen."
 }

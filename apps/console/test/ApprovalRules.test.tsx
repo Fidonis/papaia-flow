@@ -70,6 +70,17 @@ describe("the card on the settings page", () => {
     expect(screen.queryByRole("button", { name: "Ändern" })).toBeNull();
   });
 
+  it("warns about an approval nobody known can give", async () => {
+    const gone = { entries: [{ known: false, alternatives: [{ kind: "group", id: "/leads" }] }] };
+    render(<ApprovalRulesCard lang="de" read={reading(rules({}, gone))} />);
+    expect(await screen.findByText(/Im Verzeichnis ist niemand bekannt, der diese Freigabe geben kann/)).toBeTruthy();
+    cleanup();
+    // A level without an approval asks nobody: no warning.
+    render(<ApprovalRulesCard lang="de" read={reading(rules({ mode: "none", ...gone }))} />);
+    await screen.findByRole("heading", { name: "Freigabe von Versionen" });
+    expect(screen.queryByText(/Im Verzeichnis ist niemand bekannt/)).toBeNull();
+  });
+
   it("stays away when the rules cannot be read", async () => {
     const read = vi.fn(async (): Promise<RulesLoaded> => ({ kind: "forbidden" }));
     const { container } = render(<ApprovalRulesCard lang="de" read={read} />);
