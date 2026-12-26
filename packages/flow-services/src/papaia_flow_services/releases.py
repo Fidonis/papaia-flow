@@ -434,6 +434,58 @@ class Releases:
         assert out is not None  # noqa: S101 - written above
         return out | added
 
+    async def deciders(self, release_id: int) -> tuple[set[str], set[str], set[str]]:
+        """Who can decide an open decision of a submitted release, to tell
+        them (issue 189): persons, groups, and the persons never told (who
+        submitted or wrote the version). A named person or group comes from
+        the entries frozen with the version, a designated person from the
+        designations of the folder, a reviewer from the bindings of the
+        folder. The slot of a service account names nobody here."""
+        persons: set[str] = set()
+        groups: set[str] = set()
+        row = await self.pool.fetchrow(
+            "SELECT folder, environment, slots, approvers, submitter, authors,"
+            " ARRAY(SELECT d.slot FROM flow_api.release_decisions d WHERE d.release_id = r.id)"
+            " AS decided FROM flow_api.releases r WHERE r.id = $1 AND r.state = 'submitted'",
+            release_id,
+        )
+        if row is None:
+            return persons, groups, set()
+        folder = access_folder(row["folder"])
+        roles: set[str] = set()
+        for slot in [s for s in _json(row["slots"]) if s not in set(row["decided"])]:
+            entry = entry_of(slot, _json(row["approvers"]))
+            if entry is None:
+                roles |= {slot} & (DESIGNATED | {"reviewer"})
+                continue
+            for a in entry.alternatives:
+                if a.kind == "person":
+                    persons.add(a.id)
+                elif a.kind == "group":
+                    groups.add(a.id)
+                else:
+                    roles.add(a.id)
+        for kind in sorted(roles & DESIGNATED):
+            persons |= {
+                r["person"]
+                for r in await self.pool.fetch(
+                    "SELECT person, folder FROM flow_access.designations"
+                    " WHERE kind = $1 AND revoked_at IS NULL",
+                    kind,
+                )
+                if within(folder, r["folder"])
+            }
+        if "reviewer" in roles:
+            for r in await self.pool.fetch(
+                "SELECT kind, subject, folder FROM flow_access.bindings"
+                " WHERE role = 'reviewer' AND environment = $1 AND revoked_at IS NULL"
+                " AND kind IN ('person', 'group')",
+                row["environment"],
+            ):
+                if within(folder, r["folder"]):
+                    (persons if r["kind"] == "person" else groups).add(r["subject"])
+        return persons, groups, {row["submitter"], *(_json(row["authors"]) or [])} - {""}
+
     async def _holds(  # noqa: PLR0913 - the facts of one slot
         self,
         con: asyncpg.Connection,

@@ -133,6 +133,7 @@ MAIL_TITLES: dict[str, dict[str, str]] = {
         "en": "Workflow does not start {w}",
     },
     "owner_reauth": {"de": "Vollmacht erneuern {w}", "en": "Renew delegation {w}"},
+    "release": {"de": "Version freigeben {w}", "en": "Approve version {w}"},
     "unreachable": {
         "de": "Freigabe erreicht niemanden {w}",
         "en": "Approval reaches nobody {w}",
@@ -233,6 +234,19 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
             " the owner holds no valid delegation for workflows or is locked. Grant the"
             " delegation again under “My delegation”; if the owner is locked, the deputy"
             " submits a new release.",
+        ),
+    },
+    "release": {
+        "de": (
+            "Version von „{w}“ wartet auf Freigabe",
+            "Eine neue Version des Ablaufs „{w}“ wurde eingereicht und wartet auf eine"
+            " Freigabe, die Sie geben können. Öffnen Sie die Aufgabe, lesen Sie, was sich"
+            " ändert, und entscheiden Sie.",
+        ),
+        "en": (
+            "A version of “{w}” waits for approval",
+            "A new version of workflow “{w}” was submitted and waits for an approval you"
+            " can give. Open the task, read what changes, and decide.",
         ),
     },
     "owner_reauth": {
@@ -461,6 +475,8 @@ def render(
         if row["approval_task"] is not None and row["kind"] != "unreached"
         else f"/notifications/{row['id']}"
     )
+    if row["kind"] == "release" and row.get("release_id") is not None:
+        href = f"/tasks/releases/{row['release_id']}"
     lang = locale if locale in LOCALES else "en"
     texts = TEXTS[row["kind"]][lang]
     subject, text = (t.format(w=row["workflow"]) for t in texts)
@@ -503,6 +519,8 @@ class Message:
     # Only to webhook channels and not on the task list: the notice that a
     # task is done updates what a receiver shows (ADR 0150).
     webhook_only: bool = False
+    # The submitted version a notice of kind ``release`` leads to.
+    release: int | None = None
 
 
 @dataclass(frozen=True)
@@ -867,6 +885,38 @@ class Notifications:
         )
         return await self._record(con, message)
 
+    async def release_submitted(  # noqa: PLR0913 - the facts of one submission
+        self,
+        con: asyncpg.Connection,
+        *,
+        release: int,
+        workflow: str,
+        folder: str,
+        submitter: str,
+        persons: Iterable[str],
+        groups: Iterable[str],
+        exclude: Iterable[str] = (),
+    ) -> Recorded:
+        """A version was submitted (issue 189): the persons who can decide
+        an open decision of it are told, once per release, with the way to
+        its page. The text names the workflow and nothing of the version."""
+        message = Message(
+            dedup_key=f"release:{release}",
+            kind="release",
+            run_id=0,
+            step="",
+            workflow=workflow,
+            folder=folder,
+            started_by=submitter,
+            data_class=DATA_CLASSES[-1],
+            urgency="action",
+            persons=sorted(set(persons)),
+            groups=sorted(set(groups)),
+            exclude=frozenset(exclude),
+            release=release,
+        )
+        return await self._record(con, message)
+
     async def task_closed(self, con: asyncpg.Connection, task: Mapping[str, Any]) -> Recorded:
         """The notice that a decided task is done, to the persons it was
         assigned to, over webhook channels only (``task.closed``, ADR 0150).
@@ -1015,7 +1065,8 @@ class Notifications:
             # A held run keeps its own text: it is no approval nobody got.
             kind = (
                 kind
-                if kind in ("step", "held", "account_locked", "unreachable", *OWNER_NOTICES)
+                if kind
+                in ("step", "held", "account_locked", "unreachable", "release", *OWNER_NOTICES)
                 else "unreached"
             )
             log.warning("notification of run %s reached nobody", message.run_id)
@@ -1023,8 +1074,9 @@ class Notifications:
         notification: int = await con.fetchval(
             "INSERT INTO flow_api.notifications (dedup_key, kind, run_id, step, workflow, folder,"
             " started_by, data_class, urgency, subject, body, approval_task, recipients,"
-            " undeliverable, warnings, created_at, origin_run)"
-            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)"
+            " undeliverable, warnings, created_at, origin_run, release_id)"
+            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,"
+            " $18)"
             " RETURNING id",
             message.dedup_key,
             kind,
@@ -1043,6 +1095,7 @@ class Notifications:
             warnings,
             now,
             message.origin_run,
+            message.release,
         )
         told = [*((p, False) for p in persons), *((d, True) for d in deputies)]
         for person, deputy in told:
@@ -1260,7 +1313,8 @@ class Notifications:
                 "SELECT d.id AS delivery, d.person_id, d.channel, d.mode, d.attempts, d.round,"
                 " d.digest, d.fallback_reason, c.kind AS channel_kind, c.internal_target,"
                 " c.connection, c.enabled, a.mail, p.locale, dp.active, n.id, n.kind,"
-                " n.run_id, n.workflow, n.subject, n.body, n.approval_task, n.urgency,"
+                " n.run_id, n.workflow, n.subject, n.body, n.approval_task, n.release_id,"
+                " n.urgency,"
                 " (SELECT t.state FROM flow_api.notification_deliveries t"
                 "  WHERE t.notification_id = d.notification_id AND t.person_id = d.person_id"
                 "  AND t.channel = 'tasklist') AS seen"
@@ -1698,7 +1752,8 @@ class Notifications:
             return []
         rows = await self.pool.fetch(
             "SELECT n.id, n.kind, n.urgency, n.workflow, n.folder, n.run_id, n.subject, n.body,"
-            " n.approval_task, n.created_at, n.warnings, d.state, d.mode, p.locale,"
+            " n.approval_task, n.release_id, n.created_at, n.warnings, d.state, d.mode,"
+            " p.locale,"
             " ARRAY(SELECT o.channel FROM flow_api.notification_deliveries o"
             "  WHERE o.notification_id = n.id AND o.person_id = d.person_id"
             "  AND o.state = 'failed' ORDER BY o.channel) AS failed_channels"

@@ -576,6 +576,43 @@ def test_a_named_person_decides_and_sees_the_task_without_a_role(dsn: str) -> No
     run(body())
 
 
+def test_a_submission_tells_the_persons_who_can_decide_it(dsn: str) -> None:  # noqa: F811
+    """Issue 189: the persons and the members of the groups the rules name
+    are told once, with the way to the page of the release."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            for person in ("P-nora", "P-lea", "P-zoe"):
+                await r.env.sql(
+                    "INSERT INTO flow_directory.persons (person_id, external_id, user_name,"
+                    " active, source) VALUES ($1, $1, $1, true, 'idp')",
+                    person,
+                )
+            await r.env.sql(
+                "INSERT INTO flow_directory.memberships (person_id, group_name)"
+                " VALUES ('P-lea', '/company/leads')"
+            )
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            rid = (await submit(r, CALLER_SET))["id"]
+            notice = await r.env.pool.fetchrow(
+                "SELECT id, kind, release_id, run_id FROM flow_api.notifications"
+                " WHERE kind = 'release'"
+            )
+            assert (notice["release_id"], notice["run_id"]) == (rid, 0)
+            told = await r.env.pool.fetch(
+                "SELECT DISTINCT person_id FROM flow_api.notification_deliveries"
+                " WHERE notification_id = $1 ORDER BY person_id",
+                notice["id"],
+            )
+            assert [t["person_id"] for t in told] == ["P-lea", "P-nora"]
+            (mine,) = await r.api.control.notifications.mine("P-nora")
+            assert mine["href"].endswith(f"/tasks/releases/{rid}")
+            assert mine["title"] == "A version of “hello” waits for approval"
+
+    run(body())
+
+
 def test_a_promoted_version_is_approved_by_the_persons_the_rules_name(dsn: str) -> None:  # noqa: F811
     """ADR 0218 with AR-37: a promotion is a submission here, so the rules of
     this installation name who approves it."""
