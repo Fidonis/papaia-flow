@@ -606,7 +606,12 @@ def test_a_submission_tells_the_persons_who_can_decide_it(dsn: str) -> None:  # 
                 notice["id"],
             )
             assert [t["person_id"] for t in told] == ["P-lea", "P-nora"]
-            (mine,) = await r.api.control.notifications.mine("P-nora")
+            listed = await r.http.get(
+                PREFIX + "/me/notifications",
+                headers=auth("flow-user", sub="nora", person="P-nora"),
+            )
+            (mine,) = listed.json()["notifications"]
+            assert mine["kind"] == "release"
             assert mine["href"].endswith(f"/tasks/releases/{rid}")
             assert mine["title"] == "Version von „hello“ wartet auf Freigabe"
 
