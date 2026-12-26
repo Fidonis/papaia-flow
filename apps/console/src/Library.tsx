@@ -4,7 +4,7 @@ import { text, type TextKey } from "./i18n";
 import { Alert, Badge, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
 import { AccessDialog, type AccessOps } from "./FolderAccess";
 import { CopyDialog, FolderTree, MoveDialog, NewFolderDialog, RenameFolderDialog, treeNodes } from "./FolderManagement";
-import { addBinding, copyWorkflow, createFolder, moveWorkflow, readBindings, readFolders, renameFolder, revokeBinding, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
+import { addBinding, addDataOwner, copyWorkflow, createFolder, moveWorkflow, readBindings, readDesignations, readFolders, renameFolder, revokeBinding, revokeDesignation, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
 import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
@@ -83,6 +83,11 @@ const ACCESS_OPS = (csrf: string): AccessOps => ({
   list: (folder) => readBindings(folder),
   add: (folder, kind, subject, role) => addBinding(folder, kind, subject, role, csrf),
   revoke: (id) => revokeBinding(id, csrf),
+  named: {
+    list: (folder) => readDesignations(folder),
+    add: (folder, person) => addDataOwner(folder, person, csrf),
+    revoke: (id) => revokeDesignation(id, csrf),
+  },
 });
 
 const VIEWED = () => readFolders("view");

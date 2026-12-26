@@ -21,7 +21,9 @@ file mirrors the published releases.
   reads who has which role in the folder, by name and in words; gives a
   person or a group chosen by name a role (Ansehen, Starten, Bearbeiten,
   Prüfen und freigeben, Betreuen, Verwalten) and takes one away after a
-  question. Until now only `POST /access/bindings` did this. The request no
+  question. The same dialog names the person who answers for the data of
+  the folder in releases and shows who is named on a folder above. Until now
+  only `POST /access/bindings` and `POST /access/designations` did this. The request no
   longer has to name the environment; it is the installation's own.
 - Approval page: the address of an entry of Studio that a hand-over names
   (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in

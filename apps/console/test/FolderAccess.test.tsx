@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccessDialog, type AccessOps } from "../src/FolderAccess";
 import type { Directory } from "../src/directoryApi";
-import { addBinding, readBindings, revokeBinding, type Binding, type Folder } from "../src/folderApi";
+import { addBinding, addDataOwner, readBindings, readDesignations, reaches, revokeBinding, revokeDesignation, type Binding, type Designation, type Folder } from "../src/folderApi";
 
 afterEach(cleanup);
 
@@ -115,6 +115,69 @@ describe("who has which role in a folder", () => {
   it("says so when the roles cannot be read", async () => {
     render(<AccessDialog lang="de" folder={FOLDER} ops={ops(null)} close={() => undefined} directory={DIRECTORY} />);
     expect(await screen.findByText(/Die Rollen dieses Ordners konnten nicht geladen werden/)).toBeTruthy();
+  });
+});
+
+describe("who answers for the data of a folder", () => {
+  const OWN: Designation = { id: 21, kind: "data_owner", person: "P-anna", folder: "/fahrdienst" };
+  const ALL: Designation = { id: 22, kind: "dpo", person: "P-dora", folder: "/" };
+
+  function named(rows: readonly Designation[]) {
+    const kept = [...rows];
+    return {
+      list: vi.fn(async () => [...kept]),
+      add: vi.fn(async () => ({ ok: true as const })),
+      revoke: vi.fn(async (id: number) => {
+        kept.splice(kept.findIndex((d) => d.id === id), 1);
+        return { ok: true as const };
+      }),
+    };
+  }
+
+  it("names who is named here and above, and ends only a naming of this folder", async () => {
+    const own = named([OWN, ALL]);
+    render(<AccessDialog lang="de" folder={FOLDER} ops={{ ...ops([]), named: own }} close={() => undefined} directory={DIRECTORY} />);
+    const part = within(await screen.findByRole("region", { name: "Verantwortlich für die Daten" }));
+    expect(await part.findByText(/Verantwortlich für die Daten: Anna Muster \(anna\)/)).toBeTruthy();
+    expect(part.getByText(/Datenschutz: P-dora \(benannt für alle Ordner\)/)).toBeTruthy();
+    expect(part.queryByRole("button", { name: /P-dora/ })).toBeNull();
+    fireEvent.click(part.getByRole("button", { name: "Anna Muster (anna): Benennung aufheben" }));
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich entziehen" }));
+    });
+    expect(own.revoke).toHaveBeenCalledWith(21);
+    expect(part.getByText("Anna Muster (anna) ist hier nicht mehr benannt.")).toBeTruthy();
+    // Nobody answers for the data any more: the dialog says what follows.
+    expect(part.getByText(/Abläufe mit solchen Daten können erst freigegeben werden/)).toBeTruthy();
+  });
+
+  it("names a person and asks for one first", async () => {
+    const own = named([]);
+    render(<AccessDialog lang="de" folder={FOLDER} ops={{ ...ops([]), named: own }} close={() => undefined} directory={DIRECTORY} />);
+    const part = within(await screen.findByRole("region", { name: "Verantwortlich für die Daten" }));
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Person benennen" }));
+    });
+    expect(part.getByText("Bitte eine Person wählen.")).toBeTruthy();
+    fireEvent.change(part.getByLabelText("Person, die für die Daten verantwortlich ist"), { target: { value: "P-ben" } });
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Person benennen" }));
+    });
+    expect(own.add).toHaveBeenCalledWith("/fahrdienst", "P-ben");
+    expect(part.getByText("Die Person ist benannt.")).toBeTruthy();
+  });
+
+  it("reads what holds for the folder and sends the naming", async () => {
+    const answer = (status: number, body: unknown) => vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify(body), { status }));
+    const below: Designation = { id: 23, kind: "data_owner", person: "P-x", folder: "/fahrdienst/nord" };
+    expect(await readDesignations("/fahrdienst", answer(200, { designations: [OWN, ALL, below] }))).toEqual([OWN, ALL]);
+    expect(reaches("/fahr", "/fahrdienst")).toBe(false);
+    const given = answer(201, { id: 1 });
+    expect(await addDataOwner("/fahrdienst", "P-ben", "c", given)).toEqual({ ok: true });
+    expect(JSON.parse(String((given.mock.calls[0] as [string, RequestInit])[1].body))).toEqual({ kind: "data_owner", person: "P-ben", folder: "/fahrdienst" });
+    const taken = answer(200, { id: 21, revoked: true });
+    expect(await revokeDesignation(21, "c", taken)).toEqual({ ok: true });
+    expect(taken.mock.calls[0]?.[0]).toBe("/api/v1/access/designations/21/revoke");
   });
 });
 

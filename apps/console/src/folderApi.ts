@@ -276,3 +276,57 @@ export function addBinding(folder: string, kind: "person" | "group", subject: st
 export function revokeBinding(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
   return outcome(send("POST", `/access/bindings/${id}/revoke`, {}, csrf, fetcher), 200);
 }
+
+export type DesignationKind = "data_owner" | "dpo" | "works_council";
+
+/** A person named for a slot of the release of versions, on a folder and the folders below it. */
+export interface Designation {
+  readonly id: number;
+  readonly kind: DesignationKind;
+  readonly person: string;
+  readonly folder: string;
+}
+
+function isDesignation(raw: unknown): raw is Designation {
+  const d = raw as Partial<Designation> | null;
+  return (
+    typeof d === "object" &&
+    d !== null &&
+    typeof d.id === "number" &&
+    (d.kind === "data_owner" || d.kind === "dpo" || d.kind === "works_council") &&
+    typeof d.person === "string" &&
+    typeof d.folder === "string"
+  );
+}
+
+/** Whether a designation on `on` holds for `folder`: on the folder itself or on one above it. */
+export function reaches(on: string, folder: string): boolean {
+  return on === "/" || on === folder || folder.startsWith(on + "/");
+}
+
+/** The persons named for `folder`, on it or above it; null when flow-api does not answer or refuses. */
+export async function readDesignations(folder: string, fetcher: Fetch = fetch): Promise<readonly Designation[] | null> {
+  try {
+    const answer = await fetcher(`${API}/access/designations?folder=${encodeURIComponent(folder)}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (answer.status !== 200) {
+      return null;
+    }
+    const body = (await answer.json()) as { readonly designations?: unknown };
+    // flow-api also lists the folders below; they say nothing about this one.
+    return Array.isArray(body.designations) ? body.designations.filter(isDesignation).filter((d) => reaches(d.folder, folder)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Name the person who answers for the data of a folder. */
+export function addDataOwner(folder: string, person: string, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", "/access/designations", { kind: "data_owner", person, folder }, csrf, fetcher), 201);
+}
+
+export function revokeDesignation(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  return outcome(send("POST", `/access/designations/${id}/revoke`, {}, csrf, fetcher), 200);
+}
