@@ -8305,6 +8305,201 @@
     "kind": "text"
   },
   {
+    "key": "console.rules.title",
+    "text": "Freigabe von Versionen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.foot",
+    "text": "Gilt für neue Versionen von Abläufen. Laufende Versionen laufen weiter. Freigabeschritte in einem Ablauf sind davon nicht betroffen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.change",
+    "text": "Ändern",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.intro",
+    "text": "Legen Sie fest, ob eine neue Version vor der Nutzung freigegeben wird und wer das tut. Besonders geschützte Abläufe behalten ihre festen Freigaben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.G",
+    "text": "Nur für mich, ohne Wirkung nach außen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.T",
+    "text": "Für ein Team",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.H",
+    "text": "Persönliche oder vertrauliche Daten, Versand, Schreiben in andere Systeme",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.K",
+    "text": "Besonders geschützt",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode",
+    "text": "Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode.none",
+    "text": "Keine Freigabe nötig",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode.before_use",
+    "text": "Vor der Nutzung freigeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode.noneHelp",
+    "text": "Wer den Ablauf erstellt, schaltet ihn selbst live. Abläufe aus einem Import, mit einem Dienstkonto oder mit Mitbestimmung werden weiterhin freigegeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who",
+    "text": "Wer gibt frei?",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.reviewers",
+    "text": "Die Prüfer des Ordners",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.fixedTwo",
+    "text": "Datenverantwortung und Datenschutz, zwei Personen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.one",
+    "text": "Benannte Personen, Gruppen oder Rollen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.two",
+    "text": "Zwei Freigaben durch Benannte",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.named",
+    "text": "Freigabe durch {who}",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.or",
+    "text": " oder ",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.and",
+    "text": ", zusätzlich ",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.only",
+    "text": "Wer freigeben darf",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.first",
+    "text": "Erste Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.second",
+    "text": "Zweite Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.empty",
+    "text": "Noch niemand benannt. Ohne Benannte geben die Prüfer des Ordners frei.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind",
+    "text": "Art",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind.group",
+    "text": "Gruppe",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind.role",
+    "text": "Rolle",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.role.reviewer",
+    "text": "Prüfer des Ordners",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.role.data_owner",
+    "text": "Datenverantwortung",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.role.dpo",
+    "text": "Datenschutz",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.add",
+    "text": "Hinzufügen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.remove",
+    "text": "Entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.removeOf",
+    "text": "{name} entfernen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.save",
+    "text": "Speichern",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.cancel",
+    "text": "Abbrechen",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.failed",
+    "text": "Die Regeln wurden nicht gespeichert. Versuchen Sie es erneut.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.nobody",
+    "text": "„{level}“: Im Verzeichnis ist niemand bekannt, der diese Freigabe geben kann. Neue Versionen warten, bis Sie jemanden benennen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.nobody.nth",
+    "text": "„{level}“, Freigabe {position}: Im Verzeichnis ist niemand bekannt, der sie geben kann. Neue Versionen warten, bis Sie jemanden benennen.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
