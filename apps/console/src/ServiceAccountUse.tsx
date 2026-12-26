@@ -1,5 +1,5 @@
 // Who may use a service account (FL-14, ADR 0152): the administration page
-// lists the accounts; "Nutzung …" opens who may name the account as the
+// lists the accounts; "Nutzung verwalten" opens who may name the account as the
 // identity of a workflow and who answers for it in releases, gives the use
 // to a person or a group chosen by name and takes it away again. Until now
 // only `POST /service-accounts/{account}/rights` did this, and an author

@@ -12,7 +12,7 @@ file mirrors the published releases.
 
 ### Added
 
-- Administration, service accounts: "Nutzung …" opens who may use an
+- Administration, service accounts: "Nutzung verwalten" opens who may use an
   account and who answers for it in releases, by name; the use is given to a
   person or a group chosen by name and taken away after a question. Until
   now only `POST /service-accounts/{account}/rights` did this, and an author

@@ -91,7 +91,7 @@ describe("who may use a service account", () => {
     const accounts = vi.fn(async () => new Response(JSON.stringify({ service_accounts: [{ account: "svc-flow-hr", purpose: "hr", responsible: [], targets: [], workflows: [] }] }), { status: 200 }));
     const rightOps = vi.fn(() => ops([DISPO]));
     render(<ServiceAccountsPage lang="de" fetcher={accounts} csrf="c-7" rightOps={rightOps} />);
-    fireEvent.click(await screen.findByRole("button", { name: "svc-flow-hr: wer es verwenden darf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nutzung verwalten: svc-flow-hr" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Wer darf svc-flow-hr verwenden?" }));
     expect(await dialog.findByRole("row", { name: /\/dispo/ })).toBeTruthy();
     expect(rightOps).toHaveBeenCalledWith("c-7");
