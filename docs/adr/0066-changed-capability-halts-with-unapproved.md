@@ -120,7 +120,12 @@ again.
 5. The lock file of the release is not rewritten: the release record keeps
    what was approved.
 
+6. **At the start.** flow-control names in its log every live workflow whose
+   release pinned a capability the approved registration does not answer,
+   with the capability. The list is a help; a failure to build it does not
+   stop the start.
+
 Not decided here: telling the persons concerned when a run halts with
-`unapproved`, and listing before an upgrade the workflows a remaining
-incompatible change halts. `make check-capability-compat` prints the released
-capabilities that halt, for the notes of the release.
+`unapproved`, and showing that list in the console or before the upgrade is
+started. `make check-capability-compat` prints the released capabilities
+that halt, for the notes of the release.

@@ -8,6 +8,7 @@ The unit tests need no database; the protocol tests need ``FLOW_TEST_DSN``
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -349,3 +350,64 @@ def test_the_shipped_table_names_the_capabilities_of_this_release() -> None:
         assert current == now[name]
         assert earlier
         assert not unapproved(_shipped(), name, next(iter(earlier)))
+
+
+# -- the list at the start of flow-control (issue 206) --------------------------------
+
+
+class _Deployments:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+
+    async def fetch(self, _query: str) -> list[dict[str, Any]]:
+        return self.rows
+
+
+class _Registered:
+    def __init__(self, **targets: Target) -> None:
+        self.targets = targets
+
+    async def target(self, provider: str) -> Target:
+        if provider not in self.targets:
+            raise LookupError(provider)
+        return self.targets[provider]
+
+
+def _lock(**pins: str) -> dict[str, Any]:
+    return {"capabilities": {name: {"hash": value} for name, value in pins.items()}}
+
+
+def test_the_start_names_the_live_workflows_that_halt(
+    monkeypatch: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A workflow whose release pinned a hash the shipped building block no
+    longer answers is named with that building block; one with the current
+    hash, one with a compatible earlier hash and one of an unknown provider
+    are not."""
+    now = hashes(files.MANIFEST)
+    earlier = "sha256:" + "1" * 64
+    _table(monkeypatch, earlier)
+    pool = _Deployments(
+        [
+            {"workflow": "current", "lock": _lock(**{WRITE_TYPE: now[WRITE_TYPE]})},
+            {"workflow": "kept", "lock": json.dumps(_lock(**{WRITE_TYPE: earlier}))},
+            {
+                "workflow": "stale",
+                "lock": _lock(**{WRITE_TYPE: "sha256:" + "2" * 64, MOVE_TYPE: now[MOVE_TYPE]}),
+            },
+            {"workflow": "elsewhere", "lock": _lock(**{"other/thing@1": earlier})},
+        ]
+    )
+    with caplog.at_level("WARNING"):
+        found = run(capability_approval.warn_of_halting(pool, _Registered(files=_shipped())))
+    assert found == {"stale": [WRITE_TYPE]}
+    assert "workflow stale halts at files/write_file@1" in caplog.text
+    assert "1 live workflow(s) need a new release" in caplog.text
+
+
+def test_a_failed_check_does_not_stop_the_start() -> None:
+    class Broken:
+        async def fetch(self, _query: str) -> list[dict[str, Any]]:
+            raise RuntimeError("no database")
+
+    assert run(capability_approval.warn_of_halting(Broken(), _Registered())) == {}

@@ -27,12 +27,15 @@ while the approved capability is the one of this release.
 from __future__ import annotations
 
 import json
+import logging
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 from papaia_flow_contract.registry import Target
 from papaia_flow_release.registry import capability_hash, descriptors_from_manifest
+
+log = logging.getLogger(__name__)
 
 
 def hashes(manifest: dict[str, Any] | None) -> dict[str, str]:
@@ -84,3 +87,52 @@ def unapproved(target: Target, step_type: str, pinned: str | None) -> bool:
     ):
         return True
     return target.manifest is not None and hashes(target.manifest).get(step_type) != approved
+
+
+async def halting(pool: Any, registry: Any) -> dict[str, list[str]]:
+    """Per live workflow the building blocks its steps halt at: the release
+    pinned a capability the approved registration no longer answers
+    (:func:`unapproved`). Read at the start of flow-control, so that an
+    upgrade says which workflows need a new release instead of leaving that
+    to the first run of each."""
+    from papaia_flow_release.lock import pinned_capabilities  # noqa: PLC0415
+
+    rows = await pool.fetch(
+        "SELECT workflow, lock FROM flow_api.deployments"
+        " WHERE state = 'active' AND lock IS NOT NULL ORDER BY workflow"
+    )
+    targets: dict[str, Target | None] = {}
+    out: dict[str, list[str]] = {}
+    for row in rows:
+        lock = row["lock"]
+        pins = pinned_capabilities(json.loads(lock) if isinstance(lock, str) else lock)
+        for step_type, pinned in sorted(pins.items()):
+            provider = step_type.partition("/")[0]
+            if provider not in targets:
+                try:
+                    targets[provider] = await registry.target(provider)
+                except LookupError:
+                    targets[provider] = None
+            target = targets[provider]
+            if target is not None and unapproved(target, step_type, pinned):
+                out.setdefault(str(row["workflow"]), []).append(step_type)
+    return out
+
+
+async def warn_of_halting(pool: Any, registry: Any) -> dict[str, list[str]]:
+    """Log :func:`halting` once, one line per workflow. Never stops the start."""
+    try:
+        found = await halting(pool, registry)
+    except Exception:  # noqa: BLE001 - the list is a help, not a condition of the start
+        log.exception("the live workflows could not be checked against the building blocks")
+        return {}
+    for workflow, types in found.items():
+        log.warning(
+            "workflow %s halts at %s: the building block changed since the version was"
+            " approved; submit a new version of the workflow",
+            workflow,
+            ", ".join(types),
+        )
+    if found:
+        log.warning("%d live workflow(s) need a new release after this change", len(found))
+    return found

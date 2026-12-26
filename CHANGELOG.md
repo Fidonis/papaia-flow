@@ -337,6 +337,10 @@ file mirrors the published releases.
   are written down with their reason (`accepted.json`): `files/write_file`,
   `docs/csv_read` and `docs/xml_read` now refuse a call that names no
   content instead of writing or reading nothing.
+- After an upgrade flow-control names in its log, at the start, every live
+  workflow that halts because a building block changed in a way its
+  approved version does not cover, with the building block (issue 206).
+  Until now this showed only when a run of the workflow reached the step.
 
 - papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
   console. The release changes no markup and no variable of the shell; it
