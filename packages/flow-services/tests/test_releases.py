@@ -440,7 +440,8 @@ def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  
             assert (done.json()["version"], done.json()["changed_by"]) == (1, "P-adm")
             assert {row["level"]: row["mode"] for row in done.json()["rows"]}["T"] == "none"
             chained = await r.env.pool.fetchval(
-                "SELECT count(*) FROM flow_gov.chain WHERE action = 'approval_rules.changed'"
+                "SELECT count(*) FROM flow_gov.chain"
+                " WHERE body::text LIKE '%approval_rules.changed%'"
             )
             assert chained == 1
 

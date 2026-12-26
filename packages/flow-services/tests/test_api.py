@@ -160,6 +160,7 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "decide_lookup",
         "decide_approval",
         "set_calendar",
+        "set_approval_rules",
         "grant_use_right",
         "revoke_use_right",
         # Rights on service accounts of workflows (ADR 0152).
