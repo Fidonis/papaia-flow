@@ -1,6 +1,6 @@
 {
   "name": "@papaia-flow/console",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "papaia Flow console: sign-in through flow-api and the start page.",
   "license": "MIT",

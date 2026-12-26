@@ -28,7 +28,7 @@ watch_generation() {
         now=$(cat "$TLS/generation" 2>/dev/null || echo "$seen")
         if [ "$now" != "$seen" ]; then
             echo "flow-db: suite PKI generation $seen -> $now; reloading" >&2
-            gosu postgres pg_ctl reload -D "$PGDATA" >/dev/null 2>&1 || true
+            pg_ctl reload -D "$PGDATA" >/dev/null 2>&1 || true
             seen="$now"
         fi
     done

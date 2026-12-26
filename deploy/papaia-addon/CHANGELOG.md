@@ -4,13 +4,10 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Known issues
 
-- The service account `svc-flow-events` for runs started by webhooks,
-  schedules and events (ADR 0209): no realm role, no audience; owner and
-  deputy are those of `svc-flow-notify`, whose questions now name both
-  accounts. Without it the add-on refused every such workflow with
-  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
 - **In the platform notifications reach nobody, until the operator sets up the
   client `flow-directory`.** Flow reads the persons of the realm with it, and
   the platform does not create it. Without it:
@@ -34,6 +31,13 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Changed
 
+- **The database runs from an image of its own**,
+  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
+  official image without its helper `gosu`. The service `flow-db` runs as
+  999:999 from the start, without root and without a capability. An existing
+  database volume starts as it is. A mirror needs the new image, and an
+  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
+  31 exceptions for findings of `gosu` are gone.
 - **The network of the link bridge has a name and a new range** (ADR 0198,
   decision 6): `${PAPAIA_PROJECT}-papaia-flow-p-link` on `<base>.61.0/24`
   (before `<project>_flow-p-link` on `<base>.60.0/24`; flow-egress now at
@@ -41,10 +45,11 @@ All notable changes to the papaia Flow add-on bundle.
   provider-link calls that service directly (`NO_PROXY`) with the platform
   CA, everything else still through flow-egress. `addon upgrade` replaces the
   network by itself.
-- `PAPAIA_FLOW_POSTGRES_IMAGE` names `postgres:18.7-trixie` at its rebuild of
-  2026-12-16 with fixes for zstd, OpenSSL and glibc. The PostgreSQL version
-  and the sort order (glibc 2.41) are the same: an existing database volume
-  starts as it is, without a REINDEX or any other step.
+- The service account `svc-flow-events` for runs started by webhooks,
+  schedules and events (ADR 0209): no realm role, no audience; owner and
+  deputy are those of `svc-flow-notify`, whose questions now name both
+  accounts. Without it the add-on refused every such workflow with
+  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
 - **Signing secrets of add-on events come from the core** (ADR 0204, core
   1.13.0, contract generation 23). The manifest declares `events.receive`
   with the relay `flow-link-in`; papaia-ctl renders every secret into

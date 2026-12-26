@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-contract"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow provider contract v1alpha: documents, validators and the Flow side on PostgreSQL (part 1.7)."
 readme = "README.md"
 requires-python = ">=3.12"

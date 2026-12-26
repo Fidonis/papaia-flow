@@ -10,6 +10,8 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Known issues
 
 - **In the platform notifications reach nobody, until the operator sets up the
@@ -32,6 +34,9 @@ file mirrors the published releases.
   database, the next deletions get numbers the database counts as applied, and a
   restore leaves them out without a message. Release 0.1.0 is affected as well;
   Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+
+### Changed
+
 - Template gallery: taking a template asks who decides and who is told, takes
   the place of the tiles, and derives the short name from the title (ADR 0165,
   addendum 2).
@@ -307,6 +312,13 @@ file mirrors the published releases.
 
 ### Changed
 
+- **The database runs from an image of its own**,
+  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
+  official image without its helper `gosu`. The service `flow-db` runs as
+  999:999 from the start, without root and without a capability. An existing
+  database volume starts as it is. A mirror needs the new image, and an
+  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
+  31 exceptions for findings of `gosu` are gone.
 - Images: the standalone edition pins the rebuilt
   quay.io/keycloak/keycloak:26.8.4, as the default branch does; the scan of
   26.8.3 reported fixable findings of glibc, nss, nspr and sqlite-libs.
@@ -2192,5 +2204,6 @@ evaluation and is not covered by the release acceptance.
   branch under other numbers refuses to start with `applied migration ...
   was changed` and has to be set up anew.
 
-[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Fidonis/papaia-flow/releases/tag/v0.1.0
