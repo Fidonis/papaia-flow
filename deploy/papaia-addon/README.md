@@ -35,6 +35,7 @@ PostgreSQL.
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
 | `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`), Flow's only member; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio | other add-ons start runs as the person (ADR 0127, ADR 0173) |
 | `flow-relay` (internal) | flow-api, flow-module-relay | the relay reaches flow-api only |
+| `${PAPAIA_PROJECT}-papaia-studio-modules` (internal, offered by papaia Studio 0.3 and later) | joined by flow-api through `networks.join_addons` (optional); Studio's gateway is the other member | flow-api reads the person's Studio tasks and the apps of an approval step at `studio.api` (#129) |
 
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16
 (default `10.231`, i.e. `10.231.0.0/16`). Every fixed subnet, fixed address
@@ -152,6 +153,20 @@ offers nothing (`FLOW-STUDIO-APPS-UNAVAILABLE`) and keeps an app already
 chosen.
 `make check-manifest` validates the section with the manifest suite of
 papaia-kit.
+
+### Studio
+
+flow-api reaches papaia Studio for both readings above (the person's tasks
+and the apps of an approval step) at the catalog entry `studio.api`, which
+Studio 0.3 and later declare at its gateway. The gateway is the only member of
+the network Studio offers, `${PAPAIA_PROJECT}-papaia-studio-modules`; Flow's
+manifest joins flow-api to it under `networks.join_addons` with
+`optional: true` (generation 22), so a platform without Studio joins nothing
+and warns of nothing. Studio's gateway joins `papaia-flow-modules` in turn, so
+the two add-ons dock onto each other: the one started first may not find the
+other's network yet. Start Flow again after Studio was installed
+(`papaia-ctl addon stop papaia-flow` and `start`); without that, the task list
+says "Studio ist gerade nicht erreichbar".
 
 Flow's own authentication and permissions apply per person: the person needs
 `start_workflow` on the folder of the workflow, for a signal as well.

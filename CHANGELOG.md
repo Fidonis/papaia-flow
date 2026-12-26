@@ -207,6 +207,9 @@ file mirrors the published releases.
 
 - The add-on declares the service account `svc-flow-events`, so workflows
   started by webhooks, schedules and events can run there (ADR 0209).
+- Add-on: flow-api joins the network papaia Studio offers
+  (`papaia-studio-modules`, optional, generation 22), so the task list and
+  the app choice of an approval step reach Studio 0.3 (#129).
 - Template S5 "new document in the knowledge base, summary to a team" (#68,
   ADR 0197): a change event of the ingester starts a service run that reads
   the document from the search server with a run token of its service
