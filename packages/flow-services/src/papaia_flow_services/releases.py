@@ -772,6 +772,20 @@ class Releases:
             if locked is None or locked["state"] != "approved" or locked["blocked_at"]:
                 raise ReleaseError("FLOW-API-CONFLICT", "release is not approved")
             await self._llm_gate(con, release_id)
+        # SE-56 d: the review an express release still owes does not end with
+        # it. A cosmetic change adopted on top runs the same behaviour, and a
+        # further express release has no review of its own yet, so the debt
+        # passes to the successor with its first due time: the data owner
+        # decides on the version that runs, and an overdue review blocks it.
+        owed = await con.fetchrow(
+            "SELECT id, review_due FROM flow_api.releases"
+            " WHERE workflow = $1 AND environment = $2 AND state = 'active'"
+            " AND review_due IS NOT NULL AND blocked_at IS NULL AND id <> $3"
+            " ORDER BY id DESC LIMIT 1",
+            release["workflow"],
+            release["environment"],
+            release_id,
+        )
         await con.execute(
             "UPDATE flow_api.releases SET state = 'superseded'"
             " WHERE workflow = $1 AND environment = $2 AND state = 'active'",
@@ -783,13 +797,27 @@ class Releases:
             " decided_at = coalesce(decided_at, clock_timestamp()) WHERE id = $1",
             release_id,
         )
+        passed_on = None
+        if owed is not None:
+            passed_on = await con.fetchval(
+                "UPDATE flow_api.releases SET express = true,"
+                " review_due = LEAST(coalesce(review_due, $2), $2)"
+                " WHERE id = $1 AND ($3 OR review_due IS NOT NULL) RETURNING id",
+                release_id,
+                owed["review_due"],
+                slot == "adopt",
+            )
         await governance.append(
             con,
             "release.activated",
             object_kind="workflow",
             object_id=release["workflow"],
             actor=actor,
-            detail={"release": release_id, "slot": slot or "approved"},
+            detail={
+                "release": release_id,
+                "slot": slot or "approved",
+                **({"review_owed_from": owed["id"]} if owed and passed_on else {}),
+            },
             # The activation is one action with one row: the one of the
             # deployment stored with it (workflow.activated, FLO-52-A1).
             forward=False,

@@ -357,7 +357,7 @@ describe("value picker (FLO-05-A5)", () => {
     await user.click(within(form).getByRole("button", { name: "Betreff (Beispiel: Urlaub im Mai)" }));
     expect((message as HTMLInputElement).value).toBe("Neuer Antrag: ${trigger.data.subject}");
     expect(message).toBe(document.activeElement);
-    expect(within(form).getByText("Vorschau mit Beispielwerten: Neuer Antrag: Urlaub im Mai")).toBeTruthy();
+    expect(within(form).getByText("So sieht es mit Beispielwerten aus: Neuer Antrag: Urlaub im Mai")).toBeTruthy();
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
     const saved = onChange.mock.calls.at(-1)?.[0] as Definition;
     expect((saved.spec as { steps: Record<string, unknown>[] }).steps[0]?.text).toBe("Neuer Antrag: ${trigger.data.subject}");

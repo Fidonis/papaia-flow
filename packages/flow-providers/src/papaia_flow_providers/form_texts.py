@@ -435,10 +435,12 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "The folder of the mailbox that is watched; empty = the incoming folder.",
         ),
         ("received", "start"): (
-            "Beginnen mit",
-            "Start with",
-            "Welche Mails beim ersten Start zählen: neue ab jetzt, ungelesene oder alle.",
-            "Which mails count at the first start: new ones from now, unread or all.",
+            "Beim ersten Start",
+            "At the first start",
+            "Gilt nur einmal, wenn der Ablauf aktiviert wird: Welche Mails, die schon im"
+            " Ordner liegen, ihn starten. Danach startet jede neu eingehende Mail einen Lauf.",
+            "Applies once, when the workflow is activated: which mails already in the folder"
+            " start it. After that every incoming mail starts a run.",
         ),
         ("received", "from"): (
             "Nur von",
@@ -1129,6 +1131,97 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
 
 # Optional settings rarely set: behind "n weitere Angaben" in the editor
 # (``x-level: more``) although the block has no default for them.
+# (block name, setting) -> the words of each value of a choice, in the order
+# of its enum, German and English. Technical values (an encoding, a method)
+# are shown as they are and have no entry.
+ChoiceTexts = tuple[tuple[str, ...], tuple[str, ...]]
+
+CHOICE_TEXTS: dict[str, dict[tuple[str, str], ChoiceTexts]] = {
+    "mail": {
+        ("received", "start"): (
+            (
+                "Nur Mails, die ab jetzt eingehen",
+                "Alle ungelesenen Mails im Ordner",
+                "Alle Mails im Ordner",
+            ),
+            (
+                "Only mails that arrive from now on",
+                "All unread mails in the folder",
+                "All mails in the folder",
+            ),
+        ),
+    },
+    "schedule": {
+        ("cron", "catch_up"): (
+            (
+                "Verpasste Termine auslassen",
+                "Nur den letzten verpassten nachholen",
+                "Alle verpassten nachholen",
+            ),
+            (
+                "Skip missed times",
+                "Catch up only the latest missed one",
+                "Catch up all missed ones",
+            ),
+        ),
+    },
+    "docs": {
+        ("docx_fill", "language"): (("Deutsch", "Englisch"), ("German", "English")),
+        ("docx_fill", "missing"): (
+            ("Abbrechen mit Fehler", "Leer lassen", "Sichtbar markieren"),
+            ("Stop with an error", "Leave empty", "Mark visibly"),
+        ),
+        ("cited_text", "language"): (("Deutsch", "Englisch"), ("German", "English")),
+        ("cited_text", "unsupported"): (
+            ("Abbrechen mit Fehler", "Sichtbar markieren", "Weglassen"),
+            ("Stop with an error", "Mark visibly", "Leave out"),
+        ),
+    },
+    "modbus": {
+        **{
+            (block, "table"): (
+                ("Halteregister", "Eingangsregister", "Spule (Ausgang)", "Digitaler Eingang"),
+                ("Holding register", "Input register", "Coil (output)", "Discrete input"),
+            )
+            for block in ("registers", "read")
+        },
+        ("write", "table"): (
+            ("Halteregister", "Spule (Ausgang)"),
+            ("Holding register", "Coil (output)"),
+        ),
+        **{
+            (block, "word_order"): (
+                ("Höherwertiges Wort zuerst", "Niederwertiges Wort zuerst"),
+                ("High word first", "Low word first"),
+            )
+            for block in ("registers", "read", "write")
+        },
+    },
+    "mqtt": {
+        ("message", "event_id"): (
+            ("Beim Empfang vergeben", "Aus dem Inhalt berechnet", "Aus einem Feld der Nachricht"),
+            ("Assigned at receipt", "Computed from the content", "From a field of the message"),
+        ),
+    },
+    "webhook": {
+        ("receive", "profile"): (
+            (
+                "Standard Webhooks (signiert)",
+                "Eigene Signatur (HMAC)",
+                "Anmeldung (OIDC)",
+                "Zertifikat (mTLS)",
+            ),
+            (
+                "Standard Webhooks (signed)",
+                "Own signature (HMAC)",
+                "Sign-in (OIDC)",
+                "Certificate (mTLS)",
+            ),
+        ),
+    },
+}
+
+
 RARE: dict[str, frozenset[tuple[str, str]]] = {
     "mail": frozenset(
         ("send", name) for name in ("cc", "bcc", "reply_to", "in_reply_to", "html", "body")
@@ -1183,6 +1276,16 @@ def with_texts(manifest: dict[str, Any]) -> dict[str, Any]:
         prop["x-description"] = {"de": help_de, "en": help_en}
         if (block, setting) in RARE.get(provider, frozenset()):
             prop["x-level"] = "more"
+    for (block, setting), (words_de, words_en) in CHOICE_TEXTS.get(provider, {}).items():
+        if block not in blocks or setting not in blocks[block]["properties"]:
+            continue
+        props = blocks[block]["properties"]
+        prop = props[setting] = dict(props[setting])
+        if len(words_de) != len(prop["enum"]) or len(words_en) != len(prop["enum"]):
+            raise ValueError(
+                f"choice words of {provider}/{block}/{setting} do not match its values"
+            )
+        prop["x-enum-titles"] = {"de": list(words_de), "en": list(words_en)}
     _with_output_texts(spec, OUTPUT_TEXTS.get(provider, {}))
     # The order of the settings as written here: the catalogue is stored as
     # jsonb, which keeps no key order, and the form shows "x-order" first.

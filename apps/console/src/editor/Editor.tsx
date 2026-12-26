@@ -1278,25 +1278,21 @@ export function Editor({
           <>
             <button
               type="button"
-              className={`${classes.btn} flow-editor-icon-btn flow-editor-flip`}
+              className={classes.btn}
               data-pk-variant="ghost"
-              aria-label={text(lang, "editor.undo")}
-              title={text(lang, "editor.undo")}
               disabled={history.past.length === 0}
               onClick={() => travelAsking(true)}
             >
-              <Icon name="arrow-right" />
+              {text(lang, "editor.undo")}
             </button>
             <button
               type="button"
-              className={`${classes.btn} flow-editor-icon-btn`}
+              className={classes.btn}
               data-pk-variant="ghost"
-              aria-label={text(lang, "editor.redo")}
-              title={text(lang, "editor.redo")}
               disabled={history.future.length === 0}
               onClick={() => travelAsking(false)}
             >
-              <Icon name="arrow-right" />
+              {text(lang, "editor.redo")}
             </button>
           </>
         )}
