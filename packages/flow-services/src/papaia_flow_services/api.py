@@ -2781,7 +2781,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             # Alone, the editor proposes the account (FLO-27-A5).
             self._account_selectable(call, text)
             path = "adopt"
-        elif prepared.assessment.level == "G" and person and not prepared.second_person:
+        elif prepared.alone and person and not prepared.second_person:
             self._account_selectable(call, text)
             path = "self"
             for target in targets:

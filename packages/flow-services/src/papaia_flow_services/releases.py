@@ -42,7 +42,14 @@ from papaia_flow_release.explain import explain
 from papaia_flow_release.lock import pinned_env
 from papaia_flow_release.registry import Registry
 from papaia_flow_release.risk import Assessment, classify
-from papaia_flow_services import evaluation_gate, governance, service_accounts, workflows
+from papaia_flow_release.rules import SELF, no_approval
+from papaia_flow_services import (
+    approval_rules,
+    evaluation_gate,
+    governance,
+    service_accounts,
+    workflows,
+)
 from papaia_flow_services.access_store import AccessStore
 from papaia_flow_services.api_store import Deployments
 from papaia_flow_services.four_eyes import Setting
@@ -54,6 +61,7 @@ _COLUMNS = (
     " deployment_digest, capabilities, diff, risk_level, risk_reasons, slots, change_class,"
     " author_ceiling, submitter, authors, state, created_at, decided_at, activated_at,"
     " express, review_due, blocked_at, promoted_from, change_note, untrusted_origin,"
+    " rules_version,"
     " ARRAY(SELECT x.slot FROM flow_api.release_escalations x"
     " WHERE x.release_id = flow_api.releases.id ORDER BY x.slot) AS escalations"
 )
@@ -430,9 +438,9 @@ class Releases:
             "INSERT INTO flow_api.releases (workflow, folder, environment, definition,"
             " definition_digest, behaviour_digest, deployment_digest, lock, capabilities, diff,"
             " risk_level, risk_reasons, slots, change_class, author_ceiling, submitter, authors,"
-            " state, express, promoted_from, change_note, untrusted_origin)"
+            " state, express, promoted_from, change_note, untrusted_origin, rules_version)"
             " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,"
-            " $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id",
+            " $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) RETURNING id",
             r["workflow"],
             r["folder"],
             r["environment"],
@@ -455,6 +463,7 @@ class Releases:
             r.get("promoted_from"),
             str(r.get("change_note") or ""),
             bool(r.get("untrusted_origin", False)),
+            r.get("rules_version"),
         )
         return release_id
 
@@ -983,6 +992,15 @@ class Prepared:
     release: dict[str, Any]
     assessment: Assessment
     change: str
+    # ADR 0218: the rules of the installation ask for no approval of this
+    # version although its level is above G.
+    no_approval: bool = False
+
+    @property
+    def alone(self) -> bool:
+        """The level needs no approval: G, or a level the rules of the
+        installation leave without one. ``second_person`` still overrides."""
+        return self.assessment.level == "G" or self.no_approval
 
     @property
     def second_person(self) -> bool:
@@ -1066,6 +1084,19 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         slots = [s for s in slots if s != "self"]
         if "reviewer" not in slots:
             slots.insert(0, "reviewer")
+    # ADR 0218: the rules of the installation may leave a team workflow
+    # without an approval. The version then carries the slot of level G, the
+    # author's own, and the rules it was prepared with.
+    rules = await approval_rules.in_force(deployments.pool)
+    free = no_approval(
+        rules,
+        level=assessment.level,
+        slots=slots,
+        untrusted_origin=bool(untrusted),
+        service_account=account is not None,
+    )
+    if free:
+        slots = [SELF]
     release = {
         "workflow": meta["name"],
         "folder": meta["folder"],
@@ -1085,8 +1116,9 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         "submitter": submitter,
         "authors": sorted(authors),
         "untrusted_origin": untrusted,
+        "rules_version": rules.version or None,
     }
-    return Prepared(planned, release, assessment, release["change_class"])
+    return Prepared(planned, release, assessment, release["change_class"], no_approval=free)
 
 
 async def _evaluated(

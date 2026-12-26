@@ -956,7 +956,7 @@ class LocalControl:
         if held:
             raise _error(declared_secrets.NOT_DECLARED, "; ".join(held))
         release = prepared.release
-        alone = prepared.change == "cosmetic" or prepared.assessment.level == "G"
+        alone = prepared.change == "cosmetic" or prepared.alone
         if alone and not prepared.second_person:
             raise _error(
                 "FLOW-RELEASE-NOT-NEEDED",
@@ -1271,7 +1271,7 @@ class LocalControl:
         elif prepared.second_person:
             # A draft of unknown origin: no path of one person alone.
             release = None
-        elif path == "self" and person and prepared.assessment.level == "G":
+        elif path == "self" and person and prepared.alone:
             self._selectable(args)
             release, slot = prepared.release, "self"
         elif path == "adopt" and person and prepared.change == "cosmetic":

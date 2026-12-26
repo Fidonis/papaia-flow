@@ -20,7 +20,7 @@ from engine_support import dsn, reset_schema, run  # noqa: F401 - fixture
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_definition.compliance import Codetermination
 from papaia_flow_release.environment import ConnectionBinding, Environment
-from papaia_flow_services import workflows
+from papaia_flow_services import approval_rules, workflows
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.problems import ApiError
 from papaia_flow_services.releases import block_overdue, escalation_days, prepare
@@ -364,6 +364,41 @@ def test_what_the_data_owner_refused_does_not_run_again_by_a_rollback(
             first = await r.api.releases.get(old["id"])
             assert first is not None
             assert (first["state"], first["blocked_at"] is not None) == ("superseded", True)
+
+    run(body())
+
+
+def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> None:  # noqa: F811
+    """ADR 0218: without stored rules a team workflow waits for a reviewer;
+    with the choice "none" its author puts it live, and the release names
+    the rules it was prepared with."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            before = await post(r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna")
+            assert before.status_code == 409, before.text  # noqa: PLR2004
+            assert before.json()["code"] == "FLOW-RELEASE-APPROVAL-REQUIRED"
+            assert before.json()["risk"]["level"] == "T"
+            async with r.env.pool.acquire() as con, con.transaction():
+                rules = await approval_rules.store(
+                    con, {"tiers": {"T": {"mode": "none"}}}, actor="P-adm"
+                )
+            assert rules.version == 1
+            live = await post(r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna")
+            assert live.status_code == 201, live.text  # noqa: PLR2004
+            release = await r.api.releases.get(live.json()["release"])
+            assert release is not None
+            assert (release["state"], release["risk_level"]) == ("active", "T")
+            assert (release["slots"], release["rules_version"]) == (["self"], 1)
+            # A version with personal data stays with its approvals.
+            high = await post(r, "/workflows", {"definition": AS_CALLER}, "flow-author", sub="anna")
+            assert high.status_code == 409, high.text  # noqa: PLR2004
+            # Back to the default: the next change of behaviour waits again.
+            async with r.env.pool.acquire() as con, con.transaction():
+                assert (await approval_rules.store(con, {}, actor="P-adm")).version == 2  # noqa: PLR2004
+            changed = CALLER_SET.replace("{n: 1}", "{n: 2}")
+            again = await post(r, "/workflows", {"definition": changed}, "flow-author", sub="anna")
+            assert again.status_code == 409, again.text  # noqa: PLR2004
 
     run(body())
 
