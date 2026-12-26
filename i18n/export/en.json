@@ -1726,17 +1726,17 @@
   },
   {
     "key": "console.editor.later.title",
-    "text": "More blocks ({n})",
+    "text": "More building blocks ({n})",
     "kind": "text"
   },
   {
     "key": "console.editor.later.file",
-    "text": "These blocks read a file. So far no trigger and no step of the workflow brings a file. Insert a block that gives a file first.",
+    "text": "These building blocks read a file. So far no trigger and no step of the workflow brings a file. Insert a building block that gives a file first.",
     "kind": "text"
   },
   {
     "key": "console.editor.later.data",
-    "text": "These blocks work on data of an earlier step. So far the workflow gives none.",
+    "text": "These building blocks work on data of an earlier step. So far the workflow gives none.",
     "kind": "text"
   },
   {
