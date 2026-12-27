@@ -7,7 +7,7 @@ The wheel under ``vendor/papaia-kit/<version>/`` and the npm package under
 name the same version and the same files, and no older release may stay next
 to them. The check tool under ``tools/kit`` runs the same release (same
 version, commit and wheel bytes), so the bill of materials of the suite names
-one kit version for Flow. Kit 0.5.0 is licensed
+one kit version for Flow. Kit 0.6.0 is licensed
 under MIT; the license list names it so, without a NOTICE duty.
 """
 
@@ -30,18 +30,18 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 VENDOR = ROOT / "vendor" / "papaia-kit"
 TOOLS = ROOT / "tools" / "kit"
-VERSION = "0.5.0"
-# The release build record of kit 0.5.0 (tag v0.5.0): the commit, the build
+VERSION = "0.6.0"
+# The release build record of kit 0.6.0 (tag v0.6.0): the commit, the build
 # time and the checksums of the kit's SHA256SUMS tell a release build apart
 # from a local build of the same version.
-COMMIT = "6ca6c8a91867895c4e6a6b13b1eb94abf8d2682a"
-SOURCE_DATE_EPOCH = 1797984482
+COMMIT = "a4323c74623e9545e0b014f4bb838183bb75cb4e"
+SOURCE_DATE_EPOCH = 1798395509
 WHEEL = f"papaia_kit-{VERSION}-py3-none-any.whl"
 TARBALL = f"papaia-kit-{VERSION}.tgz"
 # SHA256SUMS of the release build of COMMIT, for the files this repository vendors.
 RELEASE_SHA256 = {
-    WHEEL: "8b812f9b704752923124ad444800136f05f9de0a88ea20ed743c5a3552ce09ef",
-    TARBALL: "840279da68c44f9ac57ec952e12f97fa65bf302f25a9e5018b6d0ff6fb874e4a",
+    WHEEL: "183be0ffb13ba4c50b887849581d8ade1d00d1068fd4df0b9d6cce7688bf282b",
+    TARBALL: "1bfccdf85206eee56368dba2475e4a649e94142bec5ab40403c92641a1f54d1e",
 }
 
 

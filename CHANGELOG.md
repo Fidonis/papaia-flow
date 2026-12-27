@@ -429,6 +429,11 @@ file mirrors the published releases.
   `http://model-gateway:4000/v1`. **Upgrade the core to 1.16.0 first:** the
   add-on requires it. An `.env` that sets `PAPAIA_FLOW_LLM_GATEWAY_URL` to
   `http://litellm:4000/v1` has to drop that line.
+- Flow runs papaia-kit 0.6.0 in place of 0.5.0.
+  Where the sidebar scrolls in a low window, a band at its edge shows that more
+  entries lie beyond it.
+  Kit 0.6.0 is a visual release: the modules of a suite that render kit UI move to it
+  together.
 
 ### Fixed
 
