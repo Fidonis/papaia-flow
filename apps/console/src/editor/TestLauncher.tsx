@@ -11,8 +11,9 @@ import { text } from "../i18n";
 import { Alert, Message } from "../kit";
 import { testRun, testRunSample, type Result, type TrialRequest, type TrialSample } from "../releaseApi";
 import { Icon } from "./Icon";
-import type { Definition } from "./structure";
-import { samplesOf, stopsOf } from "./testData";
+import type { BlockChoice, Definition } from "./structure";
+import { asksApproval, samplesOf, stopsOf } from "./testData";
+import { readStartFields } from "./startFields";
 import { markReal, takeOver } from "../trialHandoff";
 import { awaitNextCall, startedByWebhook, type NextCall } from "./nextCall";
 
@@ -33,6 +34,8 @@ export interface TestLauncherProps {
   readonly definition?: () => Definition;
   /** Waits for the next real call of a webhook (ADR 0188). */
   readonly listen?: (workflow: string, signal: AbortSignal) => Promise<NextCall>;
+  /** The blocks of the catalogue: what a provider's trigger hands on, and its example. */
+  readonly blocks?: readonly BlockChoice[];
 }
 
 type Value = string | boolean;
@@ -77,7 +80,7 @@ export function fieldLabel(name: string): string {
   return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition, listen = awaitNextCall }: TestLauncherProps): ReactElement {
+export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition, listen = awaitNextCall, blocks = [] }: TestLauncherProps): ReactElement {
   const id = useId();
   // The input of a past run handed over from its run page opens the trial form with it.
   const [handed] = useState(() => takeOver(workflow));
@@ -87,7 +90,8 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   const [asText, setAsText] = useState(false);
   const [raw, setRaw] = useState("{}");
   const [approval, setApproval] = useState<"approved" | "rejected">(last?.approval ?? "approved");
-  const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | null>(null);
+  const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | "missing" | null>(null);
+  const [missing, setMissing] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const [until, setUntil] = useState("");
   // The input comes from a real run: handed over from its run page or recorded.
@@ -97,6 +101,14 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   useEffect(() => () => waiting?.abort(), [waiting]);
   const draft = open && definition !== undefined ? definition() : null;
   const stops = draft === null ? [] : stopsOf(draft);
+  // Label and required mark of each start field of the draft, by its key.
+  const event = eventDataOf(draft, blocks, lang);
+  const meta = new Map([
+    ...event.fields.map((f) => [f.key, { label: f.label, required: f.required }] as const),
+    ...startFieldsOf(draft).map((f) => [f.key, { label: f.label === "" ? fieldLabel(f.key) : f.label, required: f.required }] as const),
+  ]);
+  const labelOf = (name: string): string => meta.get(name)?.label ?? fieldLabel(name);
+  const marked = (name: string): string => (meta.get(name)?.required === true ? `${labelOf(name)} (${text(lang, "form.requiredMark")})` : labelOf(name));
   const kept = draft === null ? 0 : Object.keys(samplesOf(draft)).length;
   const box = useRef<HTMLFormElement>(null);
 
@@ -110,7 +122,13 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
         return;
       }
       const base = answer.kind === "ok" ? answer.value.input : {};
-      const start = handed ?? { ...base, ...(last?.input ?? {}) };
+      // The start fields of the draft as the editor holds it: a field added
+      // a moment ago is asked for even before the stored draft has it.
+      const now = definition === undefined ? null : definition();
+      const local = draftFields(now);
+      // A provider's trigger has no start fields: its data, prefilled with the catalogue's example.
+      const data = eventDataOf(now, blocks, lang).sample;
+      const start = handed ?? { ...data, ...local, ...base, ...(last?.input ?? {}) };
       setExample(start);
       setValues(Object.fromEntries(Object.entries(start).map(([k, v]) => [k, editable(v)])));
       setRaw(JSON.stringify(start, null, 2));
@@ -143,6 +161,13 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
     const data = input();
     if (data === null) {
       setProblem("invalid");
+      return;
+    }
+    // A required start field left empty: the trial would pass where a real start is refused.
+    const empty = [...meta].filter(([key, m]) => m.required && (data[key] === undefined || data[key] === null || data[key] === "")).map(([key]) => labelOf(key));
+    if (empty.length > 0) {
+      setMissing(empty);
+      setProblem("missing");
       return;
     }
     setProblem(null);
@@ -197,7 +222,13 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
         data-pk-variant="secondary"
         aria-expanded={open}
         aria-controls={`${id}-form`}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (open && handed === null && !real) {
+            // Opened again, the fields follow the draft as it is then.
+            setExample(null);
+          }
+          setOpen(!open);
+        }}
       >
         <Icon name="refresh-cw" size="sm" />
         {text(lang, "trial.test")}
@@ -217,16 +248,17 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
             <p>{text(lang, "trial.noFields")}</p>
           ) : (
             <div className="flow-test-fields">
+              {event.title !== "" && <p className="flow-test-lead">{text(lang, "trial.eventData", { name: event.title })}</p>}
               {fields.map((name) => {
                 const value = values[name];
                 const field = `${id}-f-${name}`;
                 return typeof value === "boolean" ? (
                   <label key={name} htmlFor={field} className="flow-test-check">
-                    <input id={field} type="checkbox" checked={value} onChange={(e) => setValues({ ...values, [name]: e.target.checked })} /> {fieldLabel(name)}
+                    <input id={field} type="checkbox" checked={value} onChange={(e) => setValues({ ...values, [name]: e.target.checked })} /> {marked(name)}
                   </label>
                 ) : (
                   <div key={name} className={classes.field}>
-                    <label htmlFor={field}>{fieldLabel(name)}</label>
+                    <label htmlFor={field}>{marked(name)}</label>
                     <input
                       id={field}
                       type={typeof example?.[name] === "string" && DATE.test(String(example[name])) ? "date" : "text"}
@@ -287,22 +319,24 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
               {heard === "none" && <p role="alert">{text(lang, "trial.recordNone")}</p>}
             </div>
           )}
-          <fieldset className={classes.field}>
-            <legend>{text(lang, "trial.approvals")}</legend>
-            {(["approved", "rejected"] as const).map((choice) => (
-              <label key={choice} htmlFor={`${id}-approval-${choice}`} className="flow-test-check">
-                <input
-                  type="radio"
-                  id={`${id}-approval-${choice}`}
-                  name={`${id}-approval`}
-                  value={choice}
-                  checked={approval === choice}
-                  onChange={() => setApproval(choice)}
-                />{" "}
-                {text(lang, choice === "approved" ? "trial.approved" : "trial.rejected")}
-              </label>
-            ))}
-          </fieldset>
+          {(draft === null || asksApproval(draft)) && (
+            <fieldset className={classes.field}>
+              <legend>{text(lang, "trial.approvals")}</legend>
+              {(["approved", "rejected"] as const).map((choice) => (
+                <label key={choice} htmlFor={`${id}-approval-${choice}`} className="flow-test-check">
+                  <input
+                    type="radio"
+                    id={`${id}-approval-${choice}`}
+                    name={`${id}-approval`}
+                    value={choice}
+                    checked={approval === choice}
+                    onChange={() => setApproval(choice)}
+                  />{" "}
+                  {text(lang, choice === "approved" ? "trial.approved" : "trial.rejected")}
+                </label>
+              ))}
+            </fieldset>
+          )}
           {stops.length > 0 && (
             <div className={classes.field}>
               <label htmlFor={`${id}-until`}>{text(lang, "trial.until")}</label>
@@ -320,6 +354,11 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
           {problem === "invalid" && (
             <p className={classes.fieldError} role="alert">
               {text(lang, "trial.inputInvalid")}
+            </p>
+          )}
+          {problem === "missing" && (
+            <p className={classes.fieldError} role="alert">
+              {text(lang, "trial.missing", { fields: missing.join(", ") })}
             </p>
           )}
           {problem === "refused" && (
@@ -347,4 +386,60 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
       )}
     </div>
   );
+}
+
+/** The start fields of the draft's first trigger. */
+function startFieldsOf(draft: Definition | null) {
+  const spec = draft !== null && typeof draft.spec === "object" && draft.spec !== null ? (draft.spec as Record<string, unknown>) : {};
+  const first = Array.isArray(spec.triggers) ? (spec.triggers[0] as Record<string, unknown> | undefined) : undefined;
+  return readStartFields(first?.input_schema).fields;
+}
+
+interface EventField {
+  readonly key: string;
+  readonly label: string;
+  readonly required: boolean;
+}
+
+/** What the draft's first trigger hands on when it is a provider's trigger without
+ * start fields: its fields from the catalogue, with the catalogue's example or empty. */
+function eventDataOf(draft: Definition | null, blocks: readonly BlockChoice[], lang: Language): { readonly title: string; readonly fields: readonly EventField[]; readonly sample: Readonly<Record<string, unknown>> } {
+  const none = { title: "", fields: [], sample: {} };
+  const spec = draft !== null && typeof draft.spec === "object" && draft.spec !== null ? (draft.spec as Record<string, unknown>) : {};
+  const first = Array.isArray(spec.triggers) ? (spec.triggers[0] as Record<string, unknown> | undefined) : undefined;
+  if (first === undefined || first.input_schema !== undefined || typeof first.type !== "string") {
+    return none;
+  }
+  const block = blocks.find((b) => b.kind === "trigger" && b.type === first.type);
+  const props = block?.output !== undefined && isPlain(block.output.properties) ? block.output.properties : null;
+  if (block === undefined || props === null) {
+    return none;
+  }
+  const required = new Set(Array.isArray(block.output?.required) ? block.output.required : []);
+  const example = block.example?.output ?? {};
+  const fields = Object.entries(props).map(([key, prop]) => ({ key, label: titleOf(prop, lang) ?? fieldLabel(key), required: required.has(key) }));
+  const sample = Object.fromEntries(fields.map((f) => [f.key, example[f.key] ?? ""]));
+  return { title: block.name, fields, sample };
+}
+
+function isPlain(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The title of a property of a provider's schema, in the language of the console. */
+function titleOf(prop: unknown, lang: Language): string | undefined {
+  if (!isPlain(prop)) {
+    return undefined;
+  }
+  const own = prop["x-title"];
+  if (isPlain(own)) {
+    const found = own[lang] ?? own.en;
+    return typeof found === "string" ? found : undefined;
+  }
+  return typeof prop.title === "string" ? prop.title : undefined;
+}
+
+/** The start fields of the draft's first trigger, each with its example or empty. */
+function draftFields(draft: Definition | null): Record<string, unknown> {
+  return Object.fromEntries(startFieldsOf(draft).map((f) => [f.key, f.example]));
 }

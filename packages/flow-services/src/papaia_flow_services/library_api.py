@@ -27,6 +27,7 @@ from papaia_flow_access.matrix import Action
 from papaia_flow_access.model import (
     FolderError,
     RealmRole,
+    SubjectKind,
     Target,
     definition_folder,
     folder_path,
@@ -166,11 +167,30 @@ async def list_library(api: FlowApi, call: Call) -> tuple[int, Any]:
         item["last_run"] = await _last_run(api, call, dep["workflow"])
         # Whether the caller may submit its draft for review (FLOW-092).
         item |= await submission_preview.row_state(api, call, str(dep["workflow"]))
+        # Whether the caller may move or copy it out of its folder: the own
+        # right on the folder, never a share of the workflow (ADR 0156, 0210).
+        own = api._wf(str(dep["folder"]))  # noqa: SLF001
+        item["may_edit"] = not check and call.guard.allows(Action.EDIT_DRAFT, own)
+        # Whether a version runs today, also while a newer one waits for its
+        # review (the status then reads in_review or approved): the library
+        # lists the active deployment of a workflow first.
+        item["has_active"] = dep["state"] == "active"
+        # The release that waits to be activated (status approved): the
+        # library and the editor link it, so "Jetzt aktivieren" is one step
+        # away (round 2, no. 10).
+        if item["status"] == "approved" and dep.get("release_id") is not None:
+            item["approved_release"] = int(dep["release_id"])
         if query.include_check:
             item["check"] = check
         items.append(item)
         if len(items) >= query.limit:
             break
+    # The owner by the display name of the directory, as a release names its
+    # submitter; never the user name or a mail address. Without one the field
+    # is empty and the console says "Unbekannte Person".
+    names = await api._display_names({str(i["owner"]) for i in items} - {""})  # noqa: SLF001
+    for item in items:
+        item["owner_name"] = names.get(str(item["owner"]), "")
     return 200, {"workflows": items, "folders": sorted({i["folder"] for i in items})}
 
 
@@ -255,7 +275,28 @@ async def create_share(api: FlowApi, call: Call) -> tuple[int, Any]:
         share_id = await api.access.share(share, actor=api._actor(call))  # noqa: SLF001
     except AccessStoreError as exc:
         raise ApiError("FLOW-API-ACCESS-CHANGE-REFUSED", exc.code) from exc
-    return 201, {"id": share_id}
+    out: dict[str, Any] = {"id": share_id}
+    if share.kind is SubjectKind.GROUP and await _nobody_known(api, share.subject):
+        # A hint, never a refusal: the share stands and takes effect with
+        # the first member the directory learns of.
+        out["nobody_known"] = True
+    return 201, out
+
+
+async def _nobody_known(api: FlowApi, group: str) -> bool:
+    """Whether the directory knows persons, but no active member of
+    ``group`` (by its path, or by its last part where it is a short name).
+    A directory that was never filled says nothing here: the administration
+    names that."""
+    known: bool = await api.access.pool.fetchval(
+        "SELECT NOT EXISTS (SELECT 1 FROM flow_directory.memberships m"
+        "  JOIN flow_directory.persons p USING (person_id) WHERE p.active"
+        "  AND (m.group_name = $1 OR (left($1, 1) <> '/'"
+        "   AND regexp_replace(m.group_name, '^.*/', '') = $1)))"
+        " AND EXISTS (SELECT 1 FROM flow_directory.persons WHERE active)",
+        group,
+    )
+    return known
 
 
 async def revoke_share(api: FlowApi, call: Call) -> tuple[int, Any]:

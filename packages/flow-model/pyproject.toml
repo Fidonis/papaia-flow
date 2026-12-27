@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-model"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow run state machine as an executable model (AR-26)."
 readme = "README.md"
 requires-python = ">=3.12"

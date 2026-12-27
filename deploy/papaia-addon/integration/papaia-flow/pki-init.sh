@@ -151,6 +151,12 @@ if [ ! -f "$PKI/ingress/secrets/mail.secret" ]; then
     od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/mail.secret"
 fi
 cp "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
+# The files provider: a signing secret of its own towards flow-ingress, where
+# it hands read files over as artifacts (ADR 0096).
+if [ ! -f "$PKI/ingress/secrets/files.secret" ]; then
+    od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/files.secret"
+fi
+cp "$PKI/ingress/secrets/files.secret" "$PKI/provider-files/signing.secret"
 # The docs provider: its certificate and a signing secret of its own towards
 # flow-ingress, where it fetches input artifacts (ADR 0096).
 if [ ! -f "$PKI/provider-docs/provider-docs.pem" ]; then
@@ -174,8 +180,9 @@ if [ ! -f "$PKI/ingress/secrets/http.secret" ]; then
     od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$PKI/ingress/secrets/http.secret"
 fi
 cp "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret"
-# Providers soap and sql (ADR 0199): the same, each with a secret of its own.
-for name in soap sql; do
+# Providers soap and sql (ADR 0199) and the webhook receiver (ADR 0207): the
+# same, each with a secret of its own.
+for name in soap sql webhook; do
     if [ ! -f "$PKI/provider-$name/provider-$name.pem" ]; then
         issue "provider-$name" provider "$name"
     fi
@@ -210,7 +217,7 @@ cp "$CA/revoked.txt" "$PKI/provider-link/revoked.txt"
 chown -R 10001:10001 "$PKI/provider-link"
 
 # Each service sees only its own directory; CA certificates are public.
-for dir in control api ingress worker poller provider-files provider-schedule provider-http provider-soap provider-sql provider-mail provider-docs; do
+for dir in control api ingress worker poller provider-files provider-schedule provider-http provider-soap provider-sql provider-mail provider-docs provider-webhook; do
     for role in provider worker service; do
         cp "$CA/$role-ca.pem" "$PKI/$dir/$role-ca.pem"
     done
@@ -241,6 +248,8 @@ done
 rm -f "$PKI/control/token.pem"
 # Public keys (ADR 0056): the IdP client key for the realm setup on the host,
 # the context assertion key for the providers that verify it.
+cp "$PKI/keys/context-jwks.json" "$PKI/provider-link/context-jwks.json"
+chown 10001:10001 "$PKI/provider-link/context-jwks.json"
 cp "$PKI/keys/idp-client-jwks.json" "$PKI/control/idp-client-jwks.json"
 # The public half of the console's key, for the realm setup outside the stack
 # (flow-idp setup reads flow-control's directory); the private key stays with
@@ -318,7 +327,7 @@ chown 999:999 "$PKI/db"
 chmod 0500 "$PKI/db"
 chown -R 10001:10001 "$PKI/control" "$PKI/api" "$PKI/ingress" "$PKI/worker" "$PKI/poller" \
     "$PKI/provider-files" "$PKI/provider-schedule" "$PKI/provider-http" "$PKI/provider-mail" "$PKI/provider-docs" \
-    "$PKI/provider-soap" "$PKI/provider-sql"
+    "$PKI/provider-soap" "$PKI/provider-sql" "$PKI/provider-webhook"
 find "$PKI/control/idp-identities" -name '*.pem' -exec chmod 0600 {} \;
 chmod 0600 "$PKI/api/flow-console.pem"
 find "$PKI/control/idp-notify" -name '*.pem' -exec chmod 0600 {} \;
@@ -329,7 +338,8 @@ chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context
     "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret" \
     "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret" \
     "$PKI/ingress/secrets/soap.secret" "$PKI/provider-soap/signing.secret" \
-    "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret"
+    "$PKI/ingress/secrets/sql.secret" "$PKI/provider-sql/signing.secret" \
+    "$PKI/ingress/secrets/webhook.secret" "$PKI/provider-webhook/signing.secret"
 # Scrape tokens of /metrics (ADR 0081, ADR 0098): one per process and
 # shipped provider host, created once; each holds its own, flow-prometheus
 # all of them.
@@ -423,7 +433,9 @@ if [ -d /erasure ]; then
     chmod 0700 /erasure
 fi
 if [ -d /journal ]; then
-    rm -f /journal/journal.sock
+    # The socket is left alone: flow-lifecycle replaces a stale one when it
+    # starts, and removing it here broke a running flow-lifecycle whenever
+    # this init ran again on a later start.
     chown "$JOURNAL_OWNER" /journal
     chmod 0750 /journal
 fi

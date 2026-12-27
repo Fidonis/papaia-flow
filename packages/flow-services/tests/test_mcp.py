@@ -9,7 +9,7 @@ import httpx
 from api_support import HELLO, api_rig, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
 
-from papaia_flow_services.mcp import BUILD_TOOLS, USE_TOOLS
+from papaia_flow_services.mcp import BUILD_TOOLS, USE_TOOLS, with_grant_url
 
 # Words of tools that release, activate or decide (FA-20, T-19).
 DECIDING = re.compile(r"approv|activat|decid|deploy|releas|apply|promot|review|reject|accept")
@@ -44,6 +44,9 @@ def test_build_surface_creates_drafts_only(dsn: str) -> None:  # noqa: F811
         async with api_rig(dsn) as r:
             init = await _rpc(r.http, "build", "initialize", {"protocolVersion": "2026-07-28"})
             assert init["result"]["protocolVersion"] == "2026-07-28"
+            # papaia-work asks for this one and accepts no newer answer.
+            work = await _rpc(r.http, "use", "initialize", {"protocolVersion": "2025-11-25"})
+            assert work["result"]["protocolVersion"] == "2025-11-25"
             listed = await _rpc(r.http, "build", "tools/list")
             names = {t["name"] for t in listed["result"]["tools"]}
             assert names == {
@@ -102,6 +105,9 @@ def test_use_surface_is_trimmed_per_caller_and_runs_workflows(dsn: str) -> None:
                 "describe_access",
                 "check_access",
             }
+            # The role the platform gives a person to use Flow lists the same.
+            member = await _rpc(r.http, "use", "tools/list", roles=("flow-member",))
+            assert member["result"] == listed["result"]
             found = await _tool(r.http, "use", "find_workflows", user, purpose="say hello")
             content = found["structuredContent"]
             assert content["format"] == "papaia.find/1"
@@ -333,3 +339,15 @@ def test_each_surface_audience_opens_its_own_surface_only(dsn: str) -> None:  # 
                 assert own.status_code == 200, own.text  # noqa: PLR2004
 
     run(body())
+
+
+def test_a_missing_delegation_names_the_page_that_grants_it() -> None:
+    """The chat gets the address of the grant page with the refusal
+    (finding of the platform test of 2026-12-25), nothing else changes."""
+    refused = {"code": "FLOW-DELEGATION-REQUIRED", "status": 403}
+    assert with_grant_url(refused, ("https://flow.example/",))["grant_url"] == (
+        "https://flow.example/delegation"
+    )
+    assert "grant_url" not in with_grant_url(refused, ())
+    other = {"code": "FLOW-API-NOT-FOUND", "status": 404}
+    assert with_grant_url(other, ("https://flow.example",)) == other

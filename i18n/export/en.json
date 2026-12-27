@@ -10,6 +10,26 @@
     "kind": "text"
   },
   {
+    "key": "console.notFound.title",
+    "text": "Page not found",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.text",
+    "text": "Flow has no page at this address. The workflow may have been renamed, or the link is incomplete.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.home",
+    "text": "Go to the overview",
+    "kind": "text"
+  },
+  {
+    "key": "console.notFound.library",
+    "text": "Go to the workflows",
+    "kind": "text"
+  },
+  {
     "key": "console.noAccess.text",
     "text": "You have no access to Flow.",
     "kind": "text"
@@ -155,6 +175,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.contextShow",
+    "text": "Show the workflow beside it",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.contextHide",
+    "text": "Hide the workflow",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.inserted",
     "text": "“{step}” inserted.",
     "kind": "text"
@@ -167,6 +197,156 @@
   {
     "key": "console.editor.removed",
     "text": "“{step}” deleted.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTrigger",
+    "text": "Replace trigger …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTrigger",
+    "text": "Remove trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerRemoved",
+    "text": "“{step}” removed. Choose a new trigger.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReplaced",
+    "text": "“{old}” replaced by “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerTitle",
+    "text": "Replace trigger “{step}”: choose a new trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerAsk",
+    "text": "Remove trigger “{step}”?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerAsk",
+    "text": "Replace trigger “{step}” by “{name}”?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.removeTriggerConfirm",
+    "text": "Remove",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceTriggerConfirm",
+    "text": "Replace",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsOne",
+    "text": "1 step uses a value of this trigger (for example “{field}”). It shows a problem afterwards until you adjust it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerReadsMany",
+    "text": "{n} steps use values of this trigger (for example “{field}”). They show a problem afterwards until you adjust them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerFieldsLost",
+    "text": "The start fields of the trigger are lost.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.undoPossible",
+    "text": "You can undo this.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.notSavedYet",
+    "text": "Not saved yet – if you leave the page now, the change is lost.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindStep",
+    "text": "step",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.kindTrigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.newWorkflow",
+    "text": "New workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.page.editWorkflow",
+    "text": "Edit workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceReadsOne",
+    "text": "1 step uses a value that “{name}” does not bring (for example “{field}”). It shows a problem afterwards until you adjust it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.replaceReadsMany",
+    "text": "{n} steps use values that “{name}” does not bring (for example “{field}”). They show a problem afterwards until you adjust them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerSettingsLost",
+    "text": "The settings of the trigger (for example condition, connection, address) are lost.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerNeedsAccount",
+    "text": "“{name}” starts without a person; set a service account under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerNeedsPerson",
+    "text": "“{name}” runs as the calling person; set the person who starts the run under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerSame",
+    "text": "“{step}” is already the trigger.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerWhich",
+    "text": "The workflow has several triggers. Drag “{step}” onto the trigger it should replace, or choose “Replace trigger …” there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.notATrigger",
+    "text": "“{step}” is not a trigger and cannot be dropped here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.chooseTrigger",
+    "text": "Choose a trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startWhen",
+    "text": "Only start if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startMode",
+    "text": "When does the workflow start?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.startAlways",
+    "text": "Always start",
     "kind": "text"
   },
   {
@@ -205,6 +385,11 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.identityOwner",
+    "text": "Me, also when it starts by itself (my delegation)",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.identityAccount",
     "text": "Service account {account}",
     "kind": "text"
@@ -216,7 +401,17 @@
   },
   {
     "key": "console.editor.identityHint",
-    "text": "A person who may assign a service account approves it. Schedules and events need a service account.",
+    "text": "A workflow that starts by itself (schedule, mail, file) runs under your account with your delegation for workflows, or under a service account. A person who may assign a service account approves it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityOwnerGrant",
+    "text": "This workflow needs your delegation for workflows. Without it, it does not start.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.identityOwnerLink",
+    "text": "Grant or renew the delegation",
     "kind": "text"
   },
   {
@@ -231,7 +426,7 @@
   },
   {
     "key": "console.editor.source",
-    "text": "Source",
+    "text": "Code view",
     "kind": "text"
   },
   {
@@ -270,6 +465,11 @@
     "kind": "text"
   },
   {
+    "key": "console.source.appliedProblems",
+    "text": "Text applied. The draft still has problems; they are listed below the text under “Problems”.",
+    "kind": "text"
+  },
+  {
     "key": "console.source.invalid",
     "text": "The text is not valid JSON.",
     "kind": "text"
@@ -277,6 +477,11 @@
   {
     "key": "console.source.invalidAt",
     "text": "The text is not valid JSON: line {line}, column {column}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.source.toError",
+    "text": "Go to the faulty place",
     "kind": "text"
   },
   {
@@ -595,14 +800,44 @@
     "kind": "message"
   },
   {
+    "key": "console.problem.beforeSteps",
+    "text": "The run failed before any step ran.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.ended",
+    "text": "The workflow ended at step \"{step}\" with \"Failed\", as it is built to.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.endedNowhere",
+    "text": "The workflow ended with \"Failed\", as it is built to.",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.connectionWithdrawn",
     "text": "Connection no longer shared.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.unapproved",
+    "text": "This building block has changed since the version was approved.",
     "kind": "text"
   },
   {
     "key": "console.consequence.pausedAfterAttempts",
     "text": "The run was paused after {n} attempts.",
     "kind": "message"
+  },
+  {
+    "key": "console.consequence.noStepRan",
+    "text": "No step was carried out.",
+    "kind": "text"
+  },
+  {
+    "key": "console.consequence.ended",
+    "text": "This is how the workflow is built; no step is broken, and a retry would end there again.",
+    "kind": "text"
   },
   {
     "key": "console.consequence.noOtherIdentity",
@@ -630,6 +865,16 @@
     "kind": "message"
   },
   {
+    "key": "console.next.ended",
+    "text": "Read the message below. If the end is unexpected, check the condition before it and the values given at the start.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.checkInput",
+    "text": "Step \"{step}\" got values it cannot work with, so a retry does not help. Check its settings in the workflow and the values it gets from before, then start again.",
+    "kind": "text"
+  },
+  {
     "key": "console.next.askTargetOwner",
     "text": "Ask the owners of the target system for the right.",
     "kind": "message"
@@ -637,6 +882,11 @@
   {
     "key": "console.next.askConnectionOwner",
     "text": "Ask the owner of the connection to share it again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.submitVersion",
+    "text": "This run cannot continue. Submit a new version of the workflow for approval and start the run again afterwards.",
     "kind": "text"
   },
   {
@@ -1115,6 +1365,16 @@
     "kind": "text"
   },
   {
+    "key": "console.approval.startedBy",
+    "text": "Started by",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.since",
+    "text": "Waiting since",
+    "kind": "text"
+  },
+  {
     "key": "console.approval.approve",
     "text": "Approve",
     "kind": "text"
@@ -1132,6 +1392,21 @@
   {
     "key": "console.approval.refused",
     "text": "The decision was not accepted.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decidedBy",
+    "text": "Already decided: {outcome} by {names} on {when}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.decidedAt",
+    "text": "Already decided: {outcome} on {when}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.closed",
+    "text": "This approval is no longer open. The run went on or was ended.",
     "kind": "text"
   },
   {
@@ -1232,6 +1507,16 @@
   {
     "key": "console.library.search",
     "text": "Search",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.activate",
+    "text": "Activate",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.activateTitle",
+    "text": "Activate “{title}”",
     "kind": "text"
   },
   {
@@ -1400,8 +1685,53 @@
     "kind": "text"
   },
   {
+    "key": "console.share.nobody",
+    "text": "Flow knows nobody in this group yet. Members see the workflow after they next sign in. Otherwise check the name of the group.",
+    "kind": "text"
+  },
+  {
     "key": "console.share.close",
     "text": "Close",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.existing",
+    "text": "Shared with",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.row",
+    "text": "{name}: {level}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowUntil",
+    "text": "{name}: {level}, until {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.rowEnded",
+    "text": "{name}: {level}, ended on {until}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.end",
+    "text": "End",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endOf",
+    "text": "End sharing with {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.endSure",
+    "text": "Really end",
+    "kind": "text"
+  },
+  {
+    "key": "console.share.ended",
+    "text": "The workflow is no longer shared with {name}.",
     "kind": "text"
   },
   {
@@ -1460,6 +1790,21 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.later.title",
+    "text": "More building blocks ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.file",
+    "text": "These building blocks read a file. So far no trigger and no step of the workflow brings a file. Insert a building block that gives a file first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.later.data",
+    "text": "These building blocks work on data of an earlier step. So far the workflow gives none.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.group.triggers",
     "text": "Triggers",
     "kind": "text"
@@ -1495,16 +1840,6 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.settingsLarge",
-    "text": "Enlarge",
-    "kind": "text"
-  },
-  {
-    "key": "console.editor.settingsSmall",
-    "text": "Make smaller",
-    "kind": "text"
-  },
-  {
     "key": "console.editor.settingsTitle",
     "text": "Settings for {step}",
     "kind": "text"
@@ -1512,6 +1847,11 @@
   {
     "key": "console.editor.stepTitle",
     "text": "Name",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.approvalTitleHint",
+    "text": "The deciding person reads this name as the task. Include what they decide on, for example the name and dates from the request.",
     "kind": "text"
   },
   {
@@ -1575,6 +1915,16 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.listItemIdentifier",
+    "text": "\"{value}\" does not fit here: use small letters without accents, digits, \"-\" and \"_\", starting with a letter, for example \"approve\".",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listItemInvalid",
+    "text": "\"{value}\" does not have the form this field expects.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.numberRange",
     "text": "Enter a number from {min} to {max}.",
     "kind": "text"
@@ -1592,6 +1942,36 @@
   {
     "key": "console.editor.problemMany",
     "text": "{n} problems",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hintOne",
+    "text": "1 note",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hintMany",
+    "text": "{n} notes",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.hints",
+    "text": "Notes ({n})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemsAndHints",
+    "text": "Problems ({n}), notes ({m})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemsHide",
+    "text": "Hide",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemsShow",
+    "text": "Show",
     "kind": "text"
   },
   {
@@ -1715,6 +2095,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.missing",
+    "text": "Fill in the required fields: {fields}.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.signInAgain",
     "text": "Please sign in again. The test run was not started.",
     "kind": "text"
@@ -1835,6 +2220,11 @@
     "kind": "text"
   },
   {
+    "key": "console.review.unfillable",
+    "text": "No one can fill the slot \"Service account\" any more: the right \"assign\" for {account} is held only by people who wrote this version or already decided here, and a person decides only once. Ask the administration to give this right to another person (Administration › Service accounts); that person can then approve here.",
+    "kind": "text"
+  },
+  {
     "key": "console.review.other",
     "text": "No longer in review",
     "kind": "text"
@@ -1940,6 +2330,31 @@
     "kind": "text"
   },
   {
+    "key": "console.review.outline",
+    "text": "What the workflow does",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineTrigger",
+    "text": "Start: {name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.outlineStep",
+    "text": "{name} ({kind})",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.openWorkflow",
+    "text": "View “{name}” in the editor",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.compareShow",
+    "text": "Show the text compare of the definition",
+    "kind": "text"
+  },
+  {
     "key": "console.review.activate",
     "text": "Activate now",
     "kind": "text"
@@ -1967,6 +2382,51 @@
   {
     "key": "console.review.activateAffects",
     "text": "Affects 1 workflow: “{name}”. New runs start with this version; running runs end on their start version.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.submitted",
+    "text": "Submitted by {person} on {date}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.note",
+    "text": "Note on the change:",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.yourDecision",
+    "text": "Your decision is saved.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.stillWaiting",
+    "text": "The version still waits for further reviews.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.backToTasks",
+    "text": "To my tasks",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFiles",
+    "text": "Note: on activation a run starts for every file already in the folder {folder}, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesBelow",
+    "text": "Note: on activation a run starts for every file already in the folder {folder} or its subfolders, not only for new ones. To avoid that, move the files there beforehand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.existingFilesRoot",
+    "text": "of the connection",
+    "kind": "text"
+  },
+  {
+    "key": "console.review.activateBy",
+    "text": "Only a person who runs Flow in the folder (role Flow operations) may activate this version.",
     "kind": "text"
   },
   {
@@ -2421,7 +2881,7 @@
   },
   {
     "key": "console.guided.who.personField",
-    "text": "Id of the person",
+    "text": "Name of the person",
     "kind": "text"
   },
   {
@@ -2505,6 +2965,11 @@
     "kind": "text"
   },
   {
+    "key": "console.start.openDraft",
+    "text": "Open the draft",
+    "kind": "text"
+  },
+  {
     "key": "console.start.toLibrary",
     "text": "To the workflows",
     "kind": "text"
@@ -2515,18 +2980,43 @@
     "kind": "text"
   },
   {
+    "key": "console.start.problem.titleEmpty",
+    "text": "Enter a title.",
+    "kind": "text"
+  },
+  {
     "key": "console.start.problem.name",
     "text": "The short name starts with a lower-case letter and holds only lower-case letters, digits and hyphens.",
     "kind": "text"
   },
   {
     "key": "console.start.problem.folder",
-    "text": "Give a folder such as “hr” or “hr/leave”.",
+    "text": "Choose a folder.",
     "kind": "text"
   },
   {
     "key": "console.start.problem.account",
     "text": "Choose a service account.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.connection",
+    "text": "Choose the connection the workflow uses.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.problem.who",
+    "text": "Name a group or a person for every question.",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.whoKind",
+    "text": "Group or person: {question}",
+    "kind": "text"
+  },
+  {
+    "key": "console.start.connection",
+    "text": "Connection for: {name}",
     "kind": "text"
   },
   {
@@ -2660,6 +3150,11 @@
     "kind": "text"
   },
   {
+    "key": "console.templates.back",
+    "text": "Back to the templates",
+    "kind": "text"
+  },
+  {
     "key": "console.templates.from",
     "text": "Draft from “{name}”",
     "kind": "text"
@@ -2712,6 +3207,101 @@
   {
     "key": "console.admin.accounts.workflows",
     "text": "Workflows using it",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.use",
+    "text": "Use",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOpen",
+    "text": "Manage use",
+    "kind": "text"
+  },
+  {
+    "key": "console.admin.accounts.useOf",
+    "text": "Manage use: {account}",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.title",
+    "text": "Who may use {account}?",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.help",
+    "text": "Whoever may use a service account can choose it in the editor as the account of a workflow. Without this right the editor does not offer the account. What the account may do in the target systems does not change.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.loading",
+    "text": "Loading the rights …",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.unreachable",
+    "text": "The rights of this service account could not be loaded. Please try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.none",
+    "text": "Nobody may use this service account yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.list",
+    "text": "Rights on this service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right",
+    "text": "Right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.use",
+    "text": "Use",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.right.assign",
+    "text": "Answer for releases",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.use",
+    "text": "May choose the account as the account of a workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.rightHelp.assign",
+    "text": "Decides with others on the release of versions that name this account. Only a person can.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grantTitle",
+    "text": "Give a right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.grant",
+    "text": "Give the right",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.granted",
+    "text": "The right “{right}” has been given. It applies from the next request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revokeOf",
+    "text": "{name}: take away the right “{right}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.accountUse.revoked",
+    "text": "{name} no longer has the right “{right}”.",
     "kind": "text"
   },
   {
@@ -2771,7 +3361,282 @@
   },
   {
     "key": "console.draft.newLead",
-    "text": "Give the workflow a title and a folder. Then build it from building blocks; it is saved as soon as it is valid.",
+    "text": "Give the workflow a title and choose where it lives and who runs it. You build what it does in the editor next; it is saved once it is valid.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newBelowOf",
+    "text": "New subfolder in “{name}” …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneYetHere",
+    "text": "There is no folder for workflows yet. Create the first one here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAs",
+    "text": "Who runs the workflow?",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsMe",
+    "text": "Me, under my account",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsMeHelp",
+    "text": "It may do exactly what you may do. When it starts by itself, on a schedule or a mail, it runs with your delegation for workflows; then only you start it by hand too.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsAccount",
+    "text": "A service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.runAsAccountHelp",
+    "text": "For workflows that should not depend on one person, for a whole team for example, or that others start by hand.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.theAccount",
+    "text": "It runs under the service account {account}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.accountWho",
+    "text": "An administrator decides which service accounts you may use. At the release a second person agrees to its use. You can change it later in the editor under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.noAccount",
+    "text": "Workflows that start by themselves need a service account. You may not use one yet; an administrator can give you the right.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.advanced",
+    "text": "Advanced",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.nameHelp",
+    "text": "The short name appears in addresses and logs. It is made from the title; change it only when you need a particular name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.nextTitle",
+    "text": "What comes next",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next1",
+    "text": "Decide how it starts: by hand, on a schedule, on a mail or a new file.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next2",
+    "text": "Add and set up building blocks.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next3",
+    "text": "Test with sample data.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.next4",
+    "text": "Submit it for release. Then it runs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.fromTemplate",
+    "text": "Rather start from a ready template?",
+    "kind": "text"
+  },
+  {
+    "key": "console.new.toTemplates",
+    "text": "Go to the templates",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.legend",
+    "text": "Symbol",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.change",
+    "text": "change",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.flow",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.mail",
+    "text": "Letter",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.mail-open",
+    "text": "Open letter",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.inbox",
+    "text": "Letter tray",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.send",
+    "text": "Paper plane",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.reply-all",
+    "text": "Reply arrow",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.file-text",
+    "text": "Document",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.file-spreadsheet",
+    "text": "Spreadsheet",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.folder",
+    "text": "File folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.archive",
+    "text": "Archive box",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.paperclip",
+    "text": "Paperclip",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.calendar",
+    "text": "Calendar",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.clock",
+    "text": "Clock",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.bell",
+    "text": "Bell",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.chart-column",
+    "text": "Column chart",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.chart-line",
+    "text": "Line chart",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.database",
+    "text": "Database",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.table",
+    "text": "Table",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.server",
+    "text": "Server",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.cloud",
+    "text": "Cloud",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.shield-check",
+    "text": "Shield",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.key",
+    "text": "Key",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.lock",
+    "text": "Lock",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.user",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.house",
+    "text": "House",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.work",
+    "text": "Briefcase",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.flag",
+    "text": "Flag",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.pin",
+    "text": "Pin",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.sparkles",
+    "text": "Sparkles",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.messages-square",
+    "text": "Speech bubbles",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.presentation",
+    "text": "Presentation",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.search",
+    "text": "Magnifier",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.settings",
+    "text": "Gear",
+    "kind": "text"
+  },
+  {
+    "key": "console.icon.plug",
+    "text": "Plug",
     "kind": "text"
   },
   {
@@ -2782,6 +3647,31 @@
   {
     "key": "console.draft.missing",
     "text": "This workflow does not exist, or you may not see it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchKept",
+    "text": "The interim state is kept for you.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchOffer",
+    "text": "There is an unsaved version from {at} that was not valid yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchStale",
+    "text": "A newer version was stored since.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchOpen",
+    "text": "Open the unsaved version",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.scratchDrop",
+    "text": "Discard",
     "kind": "text"
   },
   {
@@ -2826,7 +3716,7 @@
   },
   {
     "key": "console.draft.incomplete",
-    "text": "Not saved yet: the workflow is not complete. What is missing is listed below the canvas.",
+    "text": "Not saved yet: the workflow is not complete. What is missing is listed under “Problems”.",
     "kind": "text"
   },
   {
@@ -2837,6 +3727,16 @@
   {
     "key": "console.approval.due",
     "text": "Due",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.openStudioEntry",
+    "text": "Open the entry in Studio",
+    "kind": "text"
+  },
+  {
+    "key": "console.approval.openOwnAddress",
+    "text": "Open in {host}",
     "kind": "text"
   },
   {
@@ -2862,6 +3762,16 @@
   {
     "key": "console.overview.problems",
     "text": "Runs with a problem",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.scratch",
+    "text": "Unsaved drafts",
+    "kind": "text"
+  },
+  {
+    "key": "console.overview.scratchSaved",
+    "text": "Interim state of {at}",
     "kind": "text"
   },
   {
@@ -3130,8 +4040,13 @@
     "kind": "text"
   },
   {
+    "key": "console.overview.figures.savedNone",
+    "text": "Not yet set",
+    "kind": "text"
+  },
+  {
     "key": "console.overview.figures.savedHow",
-    "text": "enter it per workflow under More settings",
+    "text": "Enter in the workflow under “More settings” how many minutes one run saves.",
     "kind": "text"
   },
   {
@@ -3190,6 +4105,26 @@
     "kind": "text"
   },
   {
+    "key": "console.principal.chosenPerson",
+    "text": "Chosen: {name}. The person is stored, not the name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.chosenGroup",
+    "text": "Chosen: group {name}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typePerson",
+    "text": "Type a name and choose a suggestion from the list.",
+    "kind": "text"
+  },
+  {
+    "key": "console.principal.typeGroup",
+    "text": "Type a group name; the list suggests known groups.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.principal.group",
     "text": "Group",
     "kind": "text"
@@ -3225,6 +4160,81 @@
     "kind": "text"
   },
   {
+    "key": "console.escalation.none",
+    "text": "No escalation: the task stays until someone decides.",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.stage",
+    "text": "Stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.after",
+    "text": "After",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.unit",
+    "text": "Unit of the waiting time in stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.action",
+    "text": "Then",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.remind",
+    "text": "remind of the task",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.add",
+    "text": "add someone",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.reject",
+    "text": "end as rejected",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.cancel",
+    "text": "cancel",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.kind",
+    "text": "Kind of who is added in stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.who",
+    "text": "Whom",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.remove",
+    "text": "Remove stage {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.addStage",
+    "text": "Add stage",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.amountInvalid",
+    "text": "Enter a whole number from 1 as the waiting time.",
+    "kind": "text"
+  },
+  {
+    "key": "console.escalation.whoMissing",
+    "text": "Enter whom the stage adds.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.unit.m",
     "text": "minutes",
     "kind": "text"
@@ -3251,7 +4261,7 @@
   },
   {
     "key": "console.editor.picker.none",
-    "text": "The trigger brings no values.",
+    "text": "There are no values before this step yet.",
     "kind": "text"
   },
   {
@@ -3276,7 +4286,7 @@
   },
   {
     "key": "console.editor.preview",
-    "text": "Preview with example values: {value}",
+    "text": "With example values: {value}",
     "kind": "text"
   },
   {
@@ -3337,6 +4347,31 @@
   {
     "key": "console.editor.schedule.timezoneHelp",
     "text": "The time holds in this time zone, also after a clock change, for example Europe/Berlin.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.utcHint",
+    "text": "With UTC, 8 o'clock runs at 9 in winter and at 10 in summer German time.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.daily",
+    "text": "Daily at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekdays",
+    "text": "On weekdays at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.weekly",
+    "text": "Every {weekday} at {time}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.schedule.rule.monthly",
+    "text": "Monthly on day {day} at {time}",
     "kind": "text"
   },
   {
@@ -4080,6 +5115,46 @@
     "kind": "text"
   },
   {
+    "key": "console.me.delegation",
+    "text": "Delegation for your workflows",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationUntil",
+    "text": "Granted, valid at most until {date}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationNone",
+    "text": "You have not granted the delegation. Workflows under your account start only once you grant it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationGrant",
+    "text": "Grant delegation",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationRenew",
+    "text": "Renew delegation",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.ownerWorkflows",
+    "text": "Workflows that start by themselves under your account",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.ownerNone",
+    "text": "No workflow starts by itself under your account.",
+    "kind": "text"
+  },
+  {
+    "key": "console.me.delegationFailed",
+    "text": "The state of your delegation cannot be read right now.",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.connection",
     "text": "Connection",
     "kind": "text"
@@ -4340,6 +5415,16 @@
     "kind": "text"
   },
   {
+    "key": "console.submit.approvedNotActive",
+    "text": "This version is reviewed but not active yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.toActivate",
+    "text": "Go to activation",
+    "kind": "text"
+  },
+  {
     "key": "console.submit.done",
     "text": "Submitted. {status}",
     "kind": "text"
@@ -4371,7 +5456,12 @@
   },
   {
     "key": "console.submit.why.definition_invalid",
-    "text": "The draft still has problems. Fix them first; they are listed below the canvas.",
+    "text": "The draft still has problems. Fix them first; they are listed under “Problems”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.why.releaseCheck",
+    "text": "The check before submitting refuses the draft:",
     "kind": "text"
   },
   {
@@ -4415,6 +5505,16 @@
     "kind": "text"
   },
   {
+    "key": "console.slot.entry:1",
+    "text": "Approval by named persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.slot.entry:2",
+    "text": "Second approval by named persons",
+    "kind": "text"
+  },
+  {
     "key": "console.who.self",
     "text": "yourself",
     "kind": "text"
@@ -4445,6 +5545,16 @@
     "kind": "text"
   },
   {
+    "key": "console.who.entry:1",
+    "text": "one of the persons named for it",
+    "kind": "text"
+  },
+  {
+    "key": "console.who.entry:2",
+    "text": "a second person named for it",
+    "kind": "text"
+  },
+  {
     "key": "console.who.and",
     "text": " and ",
     "kind": "text"
@@ -4457,6 +5567,31 @@
   {
     "key": "console.risk.run_as",
     "text": "Runs as: {value}",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.service",
+    "text": "service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.owner",
+    "text": "account of the submitter, with a delegation",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.approver",
+    "text": "account of the person who decides",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.runAs.missing",
+    "text": "not set",
+    "kind": "text"
+  },
+  {
+    "key": "console.risk.dataClass.missing",
+    "text": "not set",
     "kind": "text"
   },
   {
@@ -4645,6 +5780,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.eventData",
+    "text": "Sample values as the trigger \"{name}\" brings them. Adjust them to your case.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.wouldSendShort",
     "text": "Would send",
     "kind": "text"
@@ -4715,6 +5855,11 @@
     "kind": "text"
   },
   {
+    "key": "console.draft.isActive",
+    "text": "This version is active. A change becomes a new draft; this version stays active until it is reviewed.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.endedAfter",
     "text": "It ended after “{step}”.",
     "kind": "text"
@@ -4781,7 +5926,7 @@
   },
   {
     "key": "console.branch.help",
-    "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”.",
+    "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”. Afterwards the branches come together again; to end the run in a branch, add “End” there.",
     "kind": "text"
   },
   {
@@ -4910,13 +6055,13 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.noStandard",
-    "text": "This building block needs nothing more. Fine settings are under “Expert settings”.",
+    "key": "console.branch.valueQuoted",
+    "text": "‘{value}’",
     "kind": "text"
   },
   {
-    "key": "console.expert.title",
-    "text": "Expert settings",
+    "key": "console.editor.noStandard",
+    "text": "This building block needs nothing more.",
     "kind": "text"
   },
   {
@@ -5095,13 +6240,58 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.group.source",
-    "text": "From {name}",
+    "key": "console.editor.sourceName.docs",
+    "text": "Documents",
     "kind": "text"
   },
   {
-    "key": "console.editor.kindTrigger",
-    "text": "Trigger",
+    "key": "console.editor.sourceName.files",
+    "text": "Files",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.http",
+    "text": "Web interfaces",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.mail",
+    "text": "Mail",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.modbus",
+    "text": "Modbus devices",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.mqtt",
+    "text": "MQTT",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.schedule",
+    "text": "Schedule",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.soap",
+    "text": "SOAP services",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.sql",
+    "text": "Database",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.sourceName.webhook",
+    "text": "Webhooks",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.group.source",
+    "text": "From {name}",
     "kind": "text"
   },
   {
@@ -5622,6 +6812,1716 @@
   {
     "key": "console.bundle.done",
     "text": "Done",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.help",
+    "text": "The folder decides who may see, start and edit the workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.loading",
+    "text": "Loading folders …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.unreachable",
+    "text": "The folders could not be loaded.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneYet",
+    "text": "There is no folder for workflows yet. Create one first in the library with “New folder …”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.noneAllowed",
+    "text": "You may not create workflows in any folder. Ask your administration to give you a folder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.private",
+    "text": "only you",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.shared",
+    "text": "shared",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.default",
+    "text": "default",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.more",
+    "text": "Folder “{name}”: more actions",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newBelow",
+    "text": "New subfolder …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newTop",
+    "text": "New folder …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.rename",
+    "text": "Rename …",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.access",
+    "text": "Access …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.title",
+    "text": "Access to the folder “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.help",
+    "text": "A role applies to all workflows in this folder and in the folders below it. Roles from the folders above apply here as well; they are listed there. Rights in the target systems stay as they are.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.loading",
+    "text": "Loading the roles …",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.unreachable",
+    "text": "The roles of this folder could not be loaded. Please try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.none",
+    "text": "Nobody has a role of their own in this folder yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.list",
+    "text": "Roles in this folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.who",
+    "text": "Who",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind",
+    "text": "Kind",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.group",
+    "text": "Group",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.kind.service",
+    "text": "Service account",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role",
+    "text": "Role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.action",
+    "text": "Action",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.viewer",
+    "text": "View",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.runner",
+    "text": "Start",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.editor",
+    "text": "Edit",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.reviewer",
+    "text": "Review and release",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.support",
+    "text": "Support",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.role.owner",
+    "text": "Manage",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.viewer",
+    "text": "Sees the workflows of the folder, changes and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.runner",
+    "text": "Sees the workflows and starts them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.editor",
+    "text": "Edits workflows, submits them for review and starts them.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.reviewer",
+    "text": "Reviews submitted versions and releases them. Edits and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.support",
+    "text": "Looks after runs that need help. Edits and starts nothing.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.roleHelp.owner",
+    "text": "Manages the folder and gives roles; edits and starts workflows. Reviewing and support are roles of their own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.addTitle",
+    "text": "Give a role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.add",
+    "text": "Give the role",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.added",
+    "text": "The role “{role}” has been given. It applies from the next request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.remove",
+    "text": "Take away",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeOf",
+    "text": "{name}: take away the role “{role}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removeSure",
+    "text": "Really take away",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.removed",
+    "text": "{name} no longer has the role “{role}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.problem.who",
+    "text": "Please choose a person or a group.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.folder_without_owner",
+    "text": "A folder needs at least one person with the role “Manage”. Please add another person with “Manage” first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.shared_folder_needs_two_owners",
+    "text": "A folder several people use needs two persons with the role “Manage”. Please add a second person with “Manage” first.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_exists",
+    "text": "This role has already been given here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.binding_invalid",
+    "text": "This role cannot be given like this. Please choose the person or group from the suggestions.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.title",
+    "text": "Answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.help",
+    "text": "For workflows with personal or confidential data this person decides with others on the release of a version. The naming also holds for the folders below.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.none",
+    "text": "Nobody has been named for this folder yet. Workflows with such data can only be released once somebody is named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.unreachable",
+    "text": "The persons named could not be loaded.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.data_owner",
+    "text": "Answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.dpo",
+    "text": "Data protection",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.kind.works_council",
+    "text": "Works council",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.from",
+    "text": "named in the folder {folder}",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.fromAll",
+    "text": "named for all folders",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.who",
+    "text": "Person who answers for the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.add",
+    "text": "Name the person",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.added",
+    "text": "The person has been named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removeOf",
+    "text": "{name}: end the naming",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.removed",
+    "text": "{name} is no longer named here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.named.problem",
+    "text": "Please choose a person.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.rule.designation_exists",
+    "text": "This person has already been named here.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.newWorkflowHere",
+    "text": "New workflow in this folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.below",
+    "text": "The new folder lies in {path} and takes over its rights.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.title",
+    "text": "Name",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.segment",
+    "text": "Short name in the path",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.segmentHelp",
+    "text": "Path: {path}. Lower-case letters, digits and hyphens; the path stays the same later on.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.create",
+    "text": "Create folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.created",
+    "text": "The folder {path} has been created.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.problem.segment",
+    "text": "Give a short name of lower-case letters, digits and hyphens that starts with a letter, and a name of at most 80 characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.problem.title",
+    "text": "The name has at most 80 characters.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameTitle",
+    "text": "Rename folder “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameHelp",
+    "text": "The name changes everywhere in the interface. The path {path}, the rights, the releases and the history stay unchanged. An empty name shows the short name again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renameSave",
+    "text": "Save name",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.renamed",
+    "text": "The name of the folder has been changed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.action.menu",
+    "text": "Move to folder …",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.title",
+    "text": "Move “{title}” to another folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.from",
+    "text": "Current folder: {path}",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.draft",
+    "text": "The workflow is saved as a draft in the new folder. The rights of the new folder apply there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.activeStays",
+    "text": "The active version keeps running in the current folder until the moved version is released. Other rights apply in the new folder, so the moved version is reviewed like every change.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.action",
+    "text": "Move",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.done",
+    "text": "Moved to “{folder}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.doneActive",
+    "text": "Saved as a draft in “{folder}”. Submit it for review; until it is released the active version runs in the current folder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.noRight",
+    "text": "This needs your own right to edit in the folder of the workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.action.menu",
+    "text": "Copy …",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.title",
+    "text": "Copy “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.help",
+    "text": "The copy is a new workflow with a short name of its own. It starts as a draft, without history and without active triggers.",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.action",
+    "text": "Create copy",
+    "kind": "text"
+  },
+  {
+    "key": "console.copy.taken",
+    "text": "A workflow already has this short name. Choose another one.",
+    "kind": "text"
+  },
+  {
+    "key": "console.move.submitted",
+    "text": "A version of this workflow is waiting for its review. It stays submitted in the current folder; the moved version is a new draft and needs a submission of its own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.folder.createdNoTitle",
+    "text": "The folder {path} has been created, but its name could not be set. Set it with “Rename …”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.oneOf",
+    "text": "One of these is enough: {fields}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.origin",
+    "text": "Comes from: {origin}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.outputs",
+    "text": "What this step delivers",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.outputsHelp",
+    "text": "This step passes these on to later steps.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.usedIn",
+    "text": "used in {steps}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unused",
+    "text": "not used in any step yet",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.file",
+    "text": "Choose a file from an earlier step …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.typed",
+    "text": "Enter a fixed value for “{field}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.picker.mayBeMissing",
+    "text": "may be empty",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.valueHelp",
+    "text": "Type a text or choose a value. Structured data goes in curly or square brackets.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.listHelp",
+    "text": "Separate several values with commas.",
+    "kind": "text"
+  },
+  {
+    "key": "console.field.file",
+    "text": "File",
+    "kind": "text"
+  },
+  {
+    "key": "console.field.base64",
+    "text": "Give the content directly (Base64)",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupTrigger",
+    "text": "Trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupStep",
+    "text": "Step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.groupLoop",
+    "text": "Loop “{loop}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startId",
+    "text": "Id of the start",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startedBy",
+    "text": "Started by",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.startedBySample",
+    "text": "anna",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.fromTrigger",
+    "text": "{field} from the trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.fromStep",
+    "text": "{field} from step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.result",
+    "text": "Result",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.error",
+    "text": "What went wrong in step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.item",
+    "text": "Current item of the loop “{loop}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.origin.itemField",
+    "text": "{field} of the current item (“{loop}”)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guard",
+    "text": "Guard against failure …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguard",
+    "text": "Remove the failure path",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.succeeded",
+    "text": "Run ends · succeeded",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.skipped",
+    "text": "Run ends · skipped",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.failed",
+    "text": "Run ends as failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.end.main",
+    "text": "End · succeeded",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endWhen",
+    "text": "{end} if {condition}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unreachable",
+    "text": "Never reached",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEnd",
+    "text": "Where does {lane} go on?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEndHint",
+    "text": "Drag the handle to the place where the branch goes on, or choose in the menu.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEndShort",
+    "text": "Goes on …",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneGoesOn",
+    "text": "Now: goes on right after the branch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneNamed",
+    "text": "branch “{lane}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinAfter",
+    "text": "Join only after “{step}” (skips {steps})",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinRefused",
+    "text": "The branch cannot join there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinedOne",
+    "text": "{steps} now runs only in the branch “{lane}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinedMany",
+    "text": "{steps} now run only in the branch “{lane}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinOtherEnds",
+    "text": "Joining later is not possible: the other branch ends the run, so the skipped steps would never run.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinNothingAfter",
+    "text": "No step follows the branch that this branch could skip.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReads",
+    "text": "Joining later is not possible: “{reader}” uses “{read}”, which does not run in the branch “{lane}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.rejoinReadsFurther",
+    "text": "Not at every place: “{reader}” uses “{read}”, which does not run in the branch “{lane}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endHereSucceeded",
+    "text": "End the run here (succeeded)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endHereFailed",
+    "text": "End the run here as failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endedSucceeded",
+    "text": "The {lane} now ends the run as succeeded.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.endedFailed",
+    "text": "The {lane} now ends the run as failed. Enter a message.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.join",
+    "text": "The branches come together here",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.bypass",
+    "text": "No case applies",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.caseOpen",
+    "text": "Case {n}: condition missing",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.catchOn",
+    "text": "If it fails: then go on",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.defaultOn",
+    "text": "Otherwise: go on",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.lane.tryGoesOn",
+    "text": "If it fails: go on",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneStep",
+    "text": "step in the branch {lane}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.laneEmpty",
+    "text": "The branch “{lane}” of “{step}” has no step yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.what",
+    "text": "{who} uses “{read}”, which runs only later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.step",
+    "text": "The step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.trigger",
+    "text": "The trigger “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.concurrency",
+    "text": "The key for concurrent runs",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.onFailure",
+    "text": "The workflow’s handling of failures",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.forward.spec",
+    "text": "A setting of the workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.conditionOf",
+    "text": "condition of case {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardAsk",
+    "text": "Guard “{step}” against failure?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardConfirm",
+    "text": "Guard",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardWhat",
+    "text": "What should happen when it fails?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardEnds",
+    "text": "End the run as failed",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardOn",
+    "text": "Add the steps for that case yourself",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardHint",
+    "text": "After the branch “If it fails” the run goes on, unless it ends there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedEnds",
+    "text": "“{step}” is guarded: when it fails, the run ends as failed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedOn",
+    "text": "“{step}” is guarded. Add the steps for the case that it fails.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardAsk",
+    "text": "Remove the failure path of “{step}”?",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardConfirm",
+    "text": "Remove the failure path",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardLoses",
+    "text": "The {n} steps in “If it fails” and “At the end” are removed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguarded",
+    "text": "Failure path “{step}” removed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardContinue",
+    "text": "Go on as if nothing happened",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.goOn",
+    "text": "Go on",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.goesOn",
+    "text": "Guarded: goes on if it fails",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.ends",
+    "text": "If it fails: the run ends",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.path",
+    "text": "With a path for failures",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardNote.tryGoesOn",
+    "text": "If it fails: go on",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardOwnHint",
+    "text": "Then add at least one step to “If it fails”; until then the run is incomplete and is not saved.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedContinue",
+    "text": "“{step}” is guarded: when it fails, the run goes on.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.guardedName",
+    "text": "Guarded: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unguardLosesOne",
+    "text": "The step in “If it fails” or “At the end” is removed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.title",
+    "text": "Start fields",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.intro",
+    "text": "The start asks for these details. Later steps pick them among the values of the trigger.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.none",
+    "text": "No start fields yet: the workflow starts without details.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.add",
+    "text": "Add a field",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.fieldNamed",
+    "text": "Field {n}: {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.unnamed",
+    "text": "without a label",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.label",
+    "text": "Label",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.key",
+    "text": "Name in the data",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyHelp",
+    "text": "Lower-case letters, digits and _. Later steps find the value under this name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyRenamed",
+    "text": "Steps that read the value as “{old}” no longer find it afterwards.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind",
+    "text": "Kind",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.text",
+    "text": "Text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.long",
+    "text": "Text with several lines",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.number",
+    "text": "Number",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.integer",
+    "text": "Whole number",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.date",
+    "text": "Date",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.boolean",
+    "text": "Yes/no",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kind.choice",
+    "text": "Choice",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.required",
+    "text": "Required",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.options",
+    "text": "Choices",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsHelp",
+    "text": "One choice per line.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.help",
+    "text": "Help text",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.example",
+    "text": "Example value",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleHelp",
+    "text": "The test run suggests it, the value picker shows it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleNone",
+    "text": "No example",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.yes",
+    "text": "Yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.no",
+    "text": "No",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.up",
+    "text": "Move up",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.down",
+    "text": "Move down",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.remove",
+    "text": "Remove",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.kept",
+    "text": "The field “{key}” cannot be edited here and stays as it is. Change it in the source view.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.labelMissing",
+    "text": "Enter a label.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyInvalid",
+    "text": "The name starts with a lower-case letter and holds only lower-case letters, digits and _.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.keyTaken",
+    "text": "Another field already has this name.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.optionsMissing",
+    "text": "Give at least one choice.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.exampleInvalid",
+    "text": "The example does not fit the kind of the field.",
+    "kind": "text"
+  },
+  {
+    "key": "console.startFields.invalid",
+    "text": "Please check the marked start fields.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.condition",
+    "text": "Condition",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueGone",
+    "text": "The step “{step}” reads in the field “{field}” a value of the trigger that the workflow no longer has.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.triggerValueUnknown",
+    "text": "The step “{step}” reads in the field “{field}” a value the trigger does not bring.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindStep",
+    "text": "Step · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.kindTrigger",
+    "text": "Trigger · {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.before",
+    "text": "Before:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.after",
+    "text": "After:",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.note",
+    "text": "Note",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inputs",
+    "text": "What this step needs",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.descriptionHelp",
+    "text": "Stored like this in the definition. Your own explanations belong in the step's note.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOne",
+    "text": "1 more setting, as preset",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presets",
+    "text": "{n} more settings, as preset",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetOneChanged",
+    "text": "1 more setting, changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.presetsChanged",
+    "text": "{n} more settings, {m} of them changed",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenLegend",
+    "text": "Only run if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpen",
+    "text": "Only run if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOpenTrigger",
+    "text": "Only start if …",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.runsOnlyIf",
+    "text": "This step only runs if {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.startsOnlyIf",
+    "text": "The workflow only starts if {condition}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.inCase",
+    "text": "The step lies in the path “{lane}” and already runs only there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.whenOrBranch",
+    "text": "Do you need another path as well? Then use a branch.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.failure",
+    "text": "If something goes wrong",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttempt",
+    "text": "one attempt",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.attempts",
+    "text": "{n} attempts",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noTimeout",
+    "text": "no time limit of its own",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.timeout",
+    "text": "time limit {amount} {unit}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.guardedTakesOver",
+    "text": "The step is guarded: if it fails, its failure path takes over.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.example",
+    "text": "Example",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noExample",
+    "text": "There is no example for this building block yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleIn",
+    "text": "What goes in",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.exampleOut",
+    "text": "What comes out",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.steers",
+    "text": "This step steers the workflow and passes on no values of its own.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.previous",
+    "text": "‹ Previous",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.next",
+    "text": "Next ›",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveTitle",
+    "text": "Apply changes?",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveText",
+    "text": "The step “{step}” has changes that are not applied yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveApply",
+    "text": "Apply",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveDiscard",
+    "text": "Discard",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.leaveBack",
+    "text": "Back",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteIdentity",
+    "text": "Not saved yet: the workflow still needs the right identity, such as a service account. Set it under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOne",
+    "text": "Not saved yet: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.noEffect",
+    "text": "This setting has no effect for this building block; it stays stored.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.retryNeedsKey",
+    "text": "Further attempts work only with a key: without it the workflow tries this step once.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.oneAttemptOnly",
+    "text": "This step always runs with one attempt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttempts",
+    "text": "Key that lets attempts work",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.keyForAttemptsHelp",
+    "text": "With a key the workflow may try the step again, for example with the number of the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteTooLong",
+    "text": "Not saved yet: the workflow takes too long for a person. Give steps shorter time limits, or let it run with a service account under “More settings › Identity”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.expert.unit.ms",
+    "text": "Milliseconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.frame.unsaved",
+    "text": "The setting was not saved: the platform's settings cannot be reached right now. Try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteMissing",
+    "text": "Not saved yet: “{field}” is missing in “{step}”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteOneAt",
+    "text": "Not saved yet: in “{step}”: {what}",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtField",
+    "text": "Not saved yet: “{field}” in “{step}” does not fit yet. What is missing is listed under “Problems”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.draft.incompleteAtStep",
+    "text": "Not saved yet: “{step}” is not complete yet. What is missing is listed under “Problems”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.moreOne",
+    "text": "1 more setting",
+    "kind": "text"
+  },
+  {
+    "key": "console.inspector.more",
+    "text": "{n} more settings",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.valueOf",
+    "text": "value from {origin}",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.trigger",
+    "text": "trigger",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.step",
+    "text": "step “{step}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.computed",
+    "text": "computed value",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.yes",
+    "text": "yes",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.no",
+    "text": "no",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.none",
+    "text": "none",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entriesOne",
+    "text": "1 entry",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.entries",
+    "text": "{n} entries",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.file",
+    "text": "a file",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.groups",
+    "text": "groups",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.persons",
+    "text": "persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.roles",
+    "text": "roles",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDaysOne",
+    "text": "1 working day",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.businessDays",
+    "text": "{n} working days",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeksOne",
+    "text": "1 week",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.weeks",
+    "text": "{n} weeks",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.daysOne",
+    "text": "1 day",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.days",
+    "text": "{n} days",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hoursOne",
+    "text": "1 hour",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.hours",
+    "text": "{n} hours",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutesOne",
+    "text": "1 minute",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.minutes",
+    "text": "{n} minutes",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.secondsOne",
+    "text": "1 second",
+    "kind": "text"
+  },
+  {
+    "key": "console.example.seconds",
+    "text": "{n} seconds",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.ownerUnknown",
+    "text": "Unknown person",
+    "kind": "text"
+  },
+  {
+    "key": "console.library.ownerId",
+    "text": "Id starts with {id}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noMatchingConnection",
+    "text": "No matching connection in this folder. Ask the administration to share a connection for this building block with you.",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.noMatchingConnectionAdmin",
+    "text": "No matching connection in this folder. Create one for this building block and share it with the folder.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.title",
+    "text": "Approval of versions",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.foot",
+    "text": "Applies to new versions of workflows. Running versions keep running. Approval steps inside a workflow are not affected.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.change",
+    "text": "Change",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.intro",
+    "text": "Set whether a new version is approved before use and who does it. Specially protected workflows keep their fixed approvals.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.G",
+    "text": "Only for me, no effect outside",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.T",
+    "text": "For a team",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.H",
+    "text": "Personal or confidential data, sending, writing into other systems",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.level.K",
+    "text": "Specially protected",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode",
+    "text": "Approval",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode.none",
+    "text": "No approval needed",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode.before_use",
+    "text": "Approve before use",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.mode.noneHelp",
+    "text": "Whoever builds the workflow puts it live. Workflows from an import, with a service account or with codetermination are still approved.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who",
+    "text": "Who approves?",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.reviewers",
+    "text": "The reviewers of the folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.fixedTwo",
+    "text": "Data owner and data protection, two persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.one",
+    "text": "Named persons, groups or roles",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.two",
+    "text": "Two approvals by named persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.who.named",
+    "text": "Approval by {who}",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.or",
+    "text": " or ",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.and",
+    "text": ", in addition ",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.only",
+    "text": "Who may approve",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.first",
+    "text": "First approval",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.second",
+    "text": "Second approval",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.entry.empty",
+    "text": "Nobody named yet. Without named persons the reviewers of the folder approve.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind",
+    "text": "Kind",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind.person",
+    "text": "Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind.group",
+    "text": "Group",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.kind.role",
+    "text": "Role",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.role.reviewer",
+    "text": "Reviewers of the folder",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.role.data_owner",
+    "text": "Data owner",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.role.dpo",
+    "text": "Data protection",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.add",
+    "text": "Add",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.remove",
+    "text": "Remove",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.removeOf",
+    "text": "Remove {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.save",
+    "text": "Save",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.cancel",
+    "text": "Cancel",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.failed",
+    "text": "The rules were not saved. Try again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.nobody",
+    "text": "\"{level}\": the directory knows nobody who can give this approval. New versions wait until you name somebody.",
+    "kind": "text"
+  },
+  {
+    "key": "console.rules.nobody.nth",
+    "text": "\"{level}\", approval {position}: the directory knows nobody who can give it. New versions wait until you name somebody.",
     "kind": "text"
   },
   {

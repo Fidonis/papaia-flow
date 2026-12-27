@@ -63,6 +63,10 @@ _FIELDS = frozenset({"trigger", "identity_kind", "subject", "initiator_azp", "in
 MISSING = "FLOW-RUN-IDENTITY-MISSING"
 SCHEDULE_NO_SA = "FLOW-SCHEDULE-NO-SA"
 EVENT_NO_SA = "FLOW-EVENT-NO-SA"
+# A run as the owner (ADR 0214): started by hand only by the owner; started
+# by itself only while the owner holds an active delegation.
+OWNER_ONLY = "FLOW-OWNER-ONLY"
+OWNER_DELEGATION_MISSING = "FLOW-OWNER-DELEGATION-MISSING"
 
 # Plain text of the refusals (FLO-28-A2); the error catalogue holds cause and
 # next step in German and English.
@@ -78,6 +82,16 @@ TEXT = {
     EVENT_NO_SA: (
         "Abläufe, die von selbst starten, laufen unter einem Dienstkonto.",
         "Workflows that start by themselves run under a service account.",
+    ),
+    OWNER_ONLY: (
+        "Dieser Ablauf läuft unter dem Konto seiner Eigentümerin oder seines Eigentümers;"
+        " nur diese Person startet ihn von Hand.",
+        "This workflow runs under its owner's account; only the owner starts it by hand.",
+    ),
+    OWNER_DELEGATION_MISSING: (
+        "Der Ablauf startet nicht: seine Eigentümerin oder sein Eigentümer hat keine gültige"
+        " Vollmacht für Abläufe.",
+        "The workflow does not start: its owner holds no valid delegation for workflows.",
     ),
 }
 
@@ -133,11 +147,10 @@ class RunIdentity:
         if self.identity_kind == "service":
             if not is_service_account(self.subject):
                 raise RunIdentityError(code, "a service account is named svc-flow-<purpose>")
-        else:
-            if self.trigger in SERVICE_ONLY_TRIGGERS:
-                raise RunIdentityError(code, f"a {self.trigger} run never acts as a person")
-            if self.subject.startswith(SERVICE_ACCOUNT_PREFIX):
-                raise RunIdentityError(code, "a person is not a service account")
+        # A schedule or an event acts as a person only as the owner of the
+        # workflow (ADR 0214); for_run and the table check the mode.
+        elif self.subject.startswith(SERVICE_ACCOUNT_PREFIX):
+            raise RunIdentityError(code, "a person is not a service account")
         for name in ("initiator_azp", "initiator_sub"):
             value = getattr(self, name)
             if not isinstance(value, str) or len(value) > AZP_MAX:
@@ -195,13 +208,15 @@ def for_run(
     *,
     service_account: object = None,
     person: str = "",
+    owner: str = "",
     initiator_azp: str = "",
     initiator_sub: str = "",
 ) -> RunIdentity:
     """The identity of a run of mode ``run_mode`` (``run_as.mode``) started
     by ``trigger``: the declared service account of a ``service`` run, the
-    starting person of a ``caller`` run. Anything else is refused; there is
-    no fallback to another identity."""
+    starting person of a ``caller`` run, the owner of the active release of
+    an ``owner`` run (ADR 0214), who alone may also start it by hand.
+    Anything else is refused; there is no fallback to another identity."""
     code = missing_code(trigger)
     if run_mode == "service":
         if not is_service_account(service_account):
@@ -213,6 +228,12 @@ def for_run(
         if not person:
             raise RunIdentityError(code, "no person started the run")
         kind, subject = "person", person
+    elif run_mode == "owner":
+        if not owner or owner.startswith(SERVICE_ACCOUNT_PREFIX):
+            raise RunIdentityError(code, "the workflow names no owner")
+        if trigger not in SERVICE_ONLY_TRIGGERS and person != owner:
+            raise RunIdentityError(OWNER_ONLY, "only the owner starts a run as the owner")
+        kind, subject = "person", owner
     else:
         raise RunIdentityError(code, f"run mode {run_mode!r} names no identity")
     return RunIdentity(

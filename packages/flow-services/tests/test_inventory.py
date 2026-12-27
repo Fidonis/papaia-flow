@@ -236,7 +236,7 @@ def test_group_names(subject: str, name: str | None) -> None:
 
 
 def test_a_broken_document_is_not_served() -> None:
-    bad = inventory.item(_facts(), today=TODAY) | {"rows": []}
+    bad: dict[str, Any] = inventory.item(_facts(), today=TODAY) | {"rows": []}
     with pytest.raises(InventoryError):
         inventory.document([bad], today=TODAY)
 

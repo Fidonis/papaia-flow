@@ -7,7 +7,7 @@ import { TrialPanel, trialMarks, type TrialShown } from "../../src/editor/TrialP
 import type { Result, Trial, TrialRequest, TrialSample } from "../../src/releaseApi";
 import { samplesOf, stopsOf, withTestData } from "../../src/editor/testData";
 import { isReal } from "../../src/trialHandoff";
-import type { Definition } from "../../src/editor/structure";
+import type { BlockChoice, Definition } from "../../src/editor/structure";
 import { BLOCKS, fiveSteps, withoutUi } from "./fixtures";
 
 afterEach(cleanup);
@@ -120,6 +120,84 @@ describe("replay of a test run", () => {
     expect([...marks.keys()]).toEqual(["request", "check", "lead", "mail", "book", "done"]);
     expect(marks.get("mail")?.current).toBe(true);
     expect(marks.get("book")?.state).toBe("not_reached");
+  });
+});
+
+describe("the start fields in the trial form", () => {
+  it("names them by their label, marks the required one and starts nothing while it is empty", async () => {
+    const user = userEvent.setup();
+    const draft: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "probe" },
+      spec: {
+        triggers: [
+          {
+            id: "manual",
+            type: "manual@1",
+            input_schema: { type: "object", required: ["kundenname"], properties: { kundenname: { type: "string", title: "Name des Kunden" }, menge: { type: "string", title: "Menge" } } },
+          },
+        ],
+        steps: [],
+      },
+    };
+    const empty = vi.fn(() => Promise.resolve({ kind: "ok", value: { trigger: "manual", input: {}, placeholders: [] } } as Result<TrialSample>));
+    const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "/x" }));
+    const prepare = vi.fn(() => Promise.resolve(true));
+    render(<TestLauncher lang="de" csrf="c1" workflow="probe" prepare={prepare} run={run} sample={empty} go={vi.fn()} definition={() => draft} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    const name = within(form).getByRole("textbox", { name: "Name des Kunden (Pflichtfeld)" });
+    expect(within(form).getByRole("textbox", { name: "Menge" })).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(within(form).getByRole("alert").textContent).toBe("Füllen Sie die Pflichtfelder aus: Name des Kunden.");
+    expect(prepare).not.toHaveBeenCalled();
+    await user.type(name, "Muster GmbH");
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    expect(run).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the data of a provider's trigger in the trial form", () => {
+  it("offers what the trigger hands on, prefilled with the catalogue's example, and sends it as typed", async () => {
+    const user = userEvent.setup();
+    const draft: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "eingang" },
+      spec: { triggers: [{ id: "neu", type: "files/new_file@1", config: { folder: "eingang" } }], steps: [] },
+    };
+    const blocks: BlockChoice[] = [
+      {
+        type: "files/new_file@1",
+        kind: "trigger",
+        name: "Neue oder geänderte Datei",
+        output: {
+          type: "object",
+          required: ["path", "size"],
+          properties: {
+            path: { type: "string", "x-title": { de: "Pfad", en: "Path" } },
+            size: { type: "integer", "x-title": { de: "Größe in Byte", en: "Size in bytes" } },
+          },
+        },
+        example: { title: "Ein Scan", output: { path: "eingang/scan-0815.pdf", size: 48213 } },
+      },
+    ];
+    const empty = vi.fn(() => Promise.resolve({ kind: "ok", value: { trigger: "neu", input: {}, placeholders: [] } } as Result<TrialSample>));
+    const run = vi.fn<(request: TrialRequest, csrf: string) => Promise<Result<string>>>(() => Promise.resolve({ kind: "ok", value: "/x" }));
+    render(<TestLauncher lang="de" csrf="c1" workflow="eingang" prepare={() => Promise.resolve(true)} run={run} sample={empty} go={vi.fn()} definition={() => draft} blocks={blocks} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    expect(within(form).queryByText(/bringt keine Felder mit/)).toBeNull();
+    expect(within(form).getByText("Beispielwerte, wie sie der Auslöser „Neue oder geänderte Datei“ mitbringt. Passen Sie sie an Ihren Fall an.")).toBeTruthy();
+    const path = within(form).getByRole("textbox", { name: "Pfad (Pflichtfeld)" }) as HTMLInputElement;
+    expect(path.value).toBe("eingang/scan-0815.pdf");
+    expect((within(form).getByRole("textbox", { name: "Größe in Byte (Pflichtfeld)" }) as HTMLInputElement).value).toBe("48213");
+    await user.clear(path);
+    await user.type(path, "eingang/rechnung.pdf");
+    await user.click(within(form).getByRole("button", { name: "Probelauf starten" }));
+    await waitFor(() => expect(run).toHaveBeenCalledOnce());
+    expect(run.mock.calls[0]?.[0].input).toEqual({ path: "eingang/rechnung.pdf", size: 48213 });
   });
 });
 
@@ -323,20 +401,20 @@ describe("test data and partial trial runs (#63)", () => {
     expect(screen.getByText("Festgehaltene Testdaten")).toBeTruthy();
   });
 
-  it("edits the test data in the expert settings of a step", async () => {
+  it("edits the test data in the example of a step", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={onChange} lockedBy={null} />);
     await user.click(screen.getByRole("button", { name: "Aktionen für Prüfen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const inline = screen.getByRole("form", { name: "Einstellungen für Prüfen" });
-    await user.click(within(inline).getByText("Experteneinstellungen"));
     expect(within(inline).queryByLabelText("Testdaten")).toBeNull();
     await user.click(within(inline).getByRole("button", { name: "Abbrechen" }));
     await user.click(screen.getByRole("button", { name: "Aktionen für Bestätigen" }));
     await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
     const form = screen.getByRole("form", { name: "Einstellungen für Bestätigen" });
-    await user.click(within(form).getByText("Experteneinstellungen"));
+    // The test data stand in the example, open, beside what the step passes on.
+    expect(within(form).getByRole("heading", { name: "Beispiel" })).toBeTruthy();
     const field = within(form).getByLabelText("Testdaten");
     await user.click(field);
     await user.paste('{"ok": false');
@@ -371,5 +449,28 @@ describe("live preview of a text that takes values (#63)", () => {
     expect(evaluate.mock.calls.at(-1)?.[1]).toMatchObject({ steps: { mail: { output: { ok: true } } } });
     await user.paste(" broken");
     expect(await within(form).findByText(/Zeile 1, Spalte 3/, undefined, { timeout: 2000 })).toBeTruthy();
+  });
+});
+
+describe("the trial form follows the draft in the editor", () => {
+  it("asks for a start field the stored draft does not have yet", async () => {
+    const user = userEvent.setup();
+    const draft: Definition = {
+      apiVersion: "flow.papaia/v1beta1",
+      kind: "Workflow",
+      metadata: { name: "probe" },
+      spec: {
+        triggers: [{ id: "manual", type: "manual@1", input_schema: { type: "object", properties: { kunde: { type: "string", title: "Kunde", examples: ["Muster GmbH"] } } } }],
+        steps: [],
+      },
+    };
+    const empty = vi.fn(() => Promise.resolve({ kind: "ok", value: { trigger: "manual", input: {}, placeholders: [] } } as Result<TrialSample>));
+    render(<TestLauncher lang="de" csrf="c1" workflow="probe" prepare={vi.fn(() => Promise.resolve(true))} sample={empty} go={vi.fn()} definition={() => draft} />);
+    await user.click(screen.getByRole("button", { name: "Testen" }));
+    const form = await screen.findByRole("form", { name: "Probelauf mit Beispieldaten" });
+    expect(within(form).queryByText("Der Auslöser bringt keine Felder mit. Der Probelauf startet ohne Eingabe.")).toBeNull();
+    expect((within(form).getByLabelText(/kunde/i) as HTMLInputElement).value).toBe("Muster GmbH");
+    // Without an approval in the draft, nothing asks how approvals end.
+    expect(within(form).queryByRole("group", { name: "Freigaben im Probelauf" })).toBeNull();
   });
 });

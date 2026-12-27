@@ -41,7 +41,7 @@ bootstrap: ## Install the Python tool chain and the pre-commit hooks
 # Lint
 # ---------------------------------------------------------------------------
 .PHONY: lint
-lint: check-words check-static check-code-step check-root-markdown check-traceability check-release check-foreign-marks check-edition-boundary check-licenses check-connect-client check-error-catalogue check-validation-texts check-catalogue-fixture check-names check-manifest check-catalog-consumer check-images check-bundle check-ci-surfaces check-console-ui lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
+lint: check-words check-static check-code-step check-root-markdown check-traceability check-release check-capability-compat check-foreign-marks check-edition-boundary check-licenses check-connect-client check-error-catalogue check-validation-texts check-catalogue-fixture check-template-fixture check-names check-manifest check-catalog-consumer check-images check-bundle check-ci-surfaces check-console-ui lint-py lint-yaml lint-shell lint-docker ## Run every check, linter and type checker
 
 .PHONY: check-words
 # words-baseline.toml lists the few places where a denied term is the file name
@@ -89,6 +89,21 @@ check-release: ## One version in every manifest, dated changelogs, README instal
 .PHONY: check-release-final
 check-release-final: check-exceptions-signed ## The version tag: check-release, no changelog entries left under [Unreleased], no pending exception
 	$(UV_RUN) python scripts/check_release.py --final
+	$(UV_RUN) python scripts/capability_compat.py released
+
+.PHONY: capability-compat
+capability-compat: ## Write the earlier capability hashes a live workflow may keep (issue 206, ADR 0066 addendum 1)
+	$(UV_RUN) python scripts/capability_compat.py write
+
+.PHONY: check-capability-compat
+check-capability-compat: ## That file is current; the released capabilities that halt are listed
+	$(UV_RUN) python scripts/capability_compat.py check
+	@$(UV_RUN) python scripts/capability_compat.py report
+
+.PHONY: capability-release
+capability-release: ## Record the shipped capabilities as those of release VERSION (before its tag)
+	$(UV_RUN) python scripts/capability_compat.py dump deploy/released-capabilities/$(VERSION).json
+	$(UV_RUN) python scripts/capability_compat.py write
 
 .PHONY: check-exceptions-signed
 # Not part of `make lint`: a milestone branch may carry pending entries; the
@@ -124,6 +139,10 @@ check-validation-texts: ## Every check and plan code with a plain text in German
 .PHONY: check-catalogue-fixture
 check-catalogue-fixture: ## The console's catalogue fixture is the catalogue flow-api serves (FLO-05-A1)
 	$(UV_RUN) python scripts/catalogue_fixture.py --check
+
+.PHONY: check-template-fixture
+check-template-fixture: ## The console's template fixture holds the shipped templates (FL-04)
+	$(UV_RUN) python scripts/template_fixture.py --check
 
 .PHONY: check-names
 check-names: ## Flow's clients, scopes and roles follow the naming register of the platform (PLT-12, FLO-35)
@@ -348,6 +367,10 @@ test-model-nightly: ## Property test of the run model with 1,000,000 sequences (
 # ---------------------------------------------------------------------------
 IMAGE_OUT ?= dist/images
 IMAGES := $(UV_RUN) python scripts/release_images.py
+# The short names of the images built here (deploy/images/images.toml); a
+# failing or an empty list stops the target that loops over them.
+OWN_NAMES := names="$$($(IMAGES) names)" && test -n "$$names" \
+	|| { echo "no image declared in deploy/images/images.toml" >&2; exit 1; }
 # The scanner runs as a container without capabilities and as the calling
 # user: root without capabilities cannot write a cache or an output directory
 # that belongs to the caller (a Linux host passes the ownership through). It
@@ -378,22 +401,31 @@ SCAN_OUT := $(IMAGE_OUT)/scan
 GATE := $(UV_RUN) python scripts/scan_gate.py
 
 .PHONY: image-build
-image-build: ## Build the Flow image for amd64 and arm64 into $(IMAGE_OUT) (OCI archive and one layout per platform, no push)
-	$(IMAGES) build --out $(IMAGE_OUT) $(IMAGE_BUILD_FLAGS)
+# Every image is built also after a stale pin, so one run names every digest.
+image-build: ## Build the images for amd64 and arm64 into $(IMAGE_OUT) (OCI archive and one layout per platform, no push)
+	@$(OWN_NAMES); status=0; \
+	for name in $$names; do \
+		$(IMAGES) build --image "$$name" --out $(IMAGE_OUT) $(IMAGE_BUILD_FLAGS) || status=$$?; \
+	done; exit $$status
 
 .PHONY: image-pin
-image-pin: ## Write the digest of the last image-build into the deliveries
-	$(IMAGES) pin --digest "$$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["containerimage.digest"])' $(IMAGE_OUT)/papaia-flow.build.json)"
+image-pin: ## Write the digests of the last image-build into the deliveries
+	@$(OWN_NAMES); \
+	for name in $$names; do \
+		digest="$$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["containerimage.digest"])' "$(IMAGE_OUT)/$$name.build.json")" || exit 1; \
+		$(IMAGES) pin --image "$$name" --digest "$$digest" || exit 1; \
+	done
 	$(IMAGES) check
 
 .PHONY: image-sbom
 image-sbom: ## CycloneDX list of the built image per platform into $(IMAGE_OUT)
 	@mkdir -p "$(TRIVY_CACHE)" $(IMAGE_OUT)
-	@for arch in amd64 arm64; do \
-		$(TRIVY) image --input "/out/papaia-flow.$$arch" --format cyclonedx \
-			--no-progress --output "/out/papaia-flow.$$arch.cdx.json" || exit 1; \
-		echo "image-sbom: $(IMAGE_OUT)/papaia-flow.$$arch.cdx.json"; \
-	done
+	@$(OWN_NAMES); \
+	for name in $$names; do for arch in amd64 arm64; do \
+		$(TRIVY) image --input "/out/$$name.$$arch" --format cyclonedx \
+			--no-progress --output "/out/$$name.$$arch.cdx.json" || exit 1; \
+		echo "image-sbom: $(IMAGE_OUT)/$$name.$$arch.cdx.json"; \
+	done; done
 
 .PHONY: image-scan
 # The list of pinned images comes from the deliveries (release_images.py refs
@@ -401,16 +433,19 @@ image-sbom: ## CycloneDX list of the built image per platform into $(IMAGE_OUT)
 # Each report is written anew; the gate reads only the reports of this run.
 image-scan: ## Scan the built image and every pinned image (amd64, arm64); "critical" and "high" with a fix fail
 	@mkdir -p "$(TRIVY_CACHE)" "$(SCAN_OUT)/images"
-	@own="$$($(IMAGES) built --out $(IMAGE_OUT))" || exit 1; \
+	@$(OWN_NAMES); \
 	refs="$$($(IMAGES) refs --foreign)" || exit 1; \
 	test -n "$$refs" || { echo "image-scan: no pinned image to scan" >&2; exit 1; }; \
 	scans=(); \
-	for arch in amd64 arm64; do \
-		echo "image-scan: $$own linux/$$arch"; \
-		report="papaia-flow.linux-$$arch.json"; \
-		$(TRIVY) image --input "/out/papaia-flow.$$arch" $(TRIVY_REPORT) \
-			--output "/out/scan/images/$$report" || exit 1; \
-		scans+=(--scan own "$$own" "linux/$$arch" "$(SCAN_OUT)/images/$$report"); \
+	for short in $$names; do \
+		own="$$($(IMAGES) built --image "$$short" --out $(IMAGE_OUT))" || exit 1; \
+		for arch in amd64 arm64; do \
+			echo "image-scan: $$own linux/$$arch"; \
+			report="$$short.linux-$$arch.json"; \
+			$(TRIVY) image --input "/out/$$short.$$arch" $(TRIVY_REPORT) \
+				--output "/out/scan/images/$$report" || exit 1; \
+			scans+=(--scan own "$$own" "linux/$$arch" "$(SCAN_OUT)/images/$$report"); \
+		done; \
 	done; \
 	for ref in $$refs; do \
 		name="$${ref%%@*}"; name="$${name//\//_}"; name="$${name//:/-}"; \
@@ -465,9 +500,10 @@ image-packages: ## Debian packages of the built image at least at the declared f
 .PHONY: image-secrets
 # Also a file a later layer deletes: it stays in the image (FLO-53-A5).
 image-secrets: ## Secret scan over history, settings and every layer of the built image, both platforms (PLT-65-A4)
-	@for arch in amd64 arm64; do \
-		$(UV_RUN) python scripts/image_contents.py secrets "$(IMAGE_OUT)/papaia-flow.$$arch" || exit 1; \
-	done
+	@$(OWN_NAMES); \
+	for name in $$names; do for arch in amd64 arm64; do \
+		$(UV_RUN) python scripts/image_contents.py secrets "$(IMAGE_OUT)/$$name.$$arch" || exit 1; \
+	done; done
 
 .PHONY: image-static
 # The Flow code as the image ships it, under the paths of the repository, so
@@ -496,7 +532,11 @@ deps-scan: ## Scan every lock file (Python and npm); "critical" and "high" with 
 # and checked by the script; no recipe line carries its text.
 image-push: ## Push the image to IMAGE_PUSH_PREFIX, only after the build gave the pinned digest
 	@test -n "$${IMAGE_PUSH_PREFIX:-}" || { echo "usage: make image-push IMAGE_PUSH_PREFIX=registry.example/path"; exit 2; }
-	$(IMAGES) build --out $(IMAGE_OUT) --push "$${IMAGE_PUSH_PREFIX:-}" $(IMAGE_BUILD_FLAGS)
+	@$(OWN_NAMES); \
+	for name in $$names; do $(IMAGES) build --out $(IMAGE_OUT) --image "$$name" --verify-pin || exit 1; done; \
+	for name in $$names; do \
+		$(IMAGES) build --out $(IMAGE_OUT) --push "$${IMAGE_PUSH_PREFIX:-}" --image "$$name" $(IMAGE_BUILD_FLAGS) || exit 1; \
+	done
 
 .PHONY: image-sign
 # The signature and the attestations are stored in the registry next to the
@@ -511,13 +551,16 @@ COSIGN_FLAGS ?= --tlog-upload=false
 image-sign: ## Sign the pushed image and attach its CycloneDX lists (cosign, key from the environment)
 	@test -n "$${IMAGE_PUSH_PREFIX:-}" || { echo "usage: make image-sign IMAGE_PUSH_PREFIX=registry.example/path"; exit 2; }
 	@test -n "$${COSIGN_PRIVATE_KEY:-}" || { echo "COSIGN_PRIVATE_KEY is not set"; exit 2; }
-	@ref="$$($(IMAGES) sign-ref)" || exit 2; \
-	$(COSIGN) sign --yes --recursive --key env://COSIGN_PRIVATE_KEY $(COSIGN_FLAGS) "$$ref" || exit 1; \
-	for arch in amd64 arm64; do \
-		$(COSIGN) attest --yes --type cyclonedx --predicate "/out/papaia-flow.$$arch.cdx.json" \
-			--key env://COSIGN_PRIVATE_KEY $(COSIGN_FLAGS) "$$ref" || exit 1; \
-	done; \
-	echo "image-sign: signed $$ref"
+	@$(OWN_NAMES); \
+	for name in $$names; do \
+		ref="$$($(IMAGES) sign-ref --image "$$name")" || exit 2; \
+		$(COSIGN) sign --yes --recursive --key env://COSIGN_PRIVATE_KEY $(COSIGN_FLAGS) "$$ref" || exit 1; \
+		for arch in amd64 arm64; do \
+			$(COSIGN) attest --yes --type cyclonedx --predicate "/out/$$name.$$arch.cdx.json" \
+				--key env://COSIGN_PRIVATE_KEY $(COSIGN_FLAGS) "$$ref" || exit 1; \
+		done; \
+		echo "image-sign: signed $$ref"; \
+	done
 
 # ---------------------------------------------------------------------------
 # Standalone edition (ADR 0109): its own uv project under editions/standalone,
@@ -622,6 +665,8 @@ dev-smoke: ## Smoke test the running dev environment
 .PHONY: addon-smoke
 addon-smoke: ## Start the papaia add-on bundle hardened next to a throw-away Keycloak (ADR 0074)
 	docker build -q -f deploy/images/flow/Dockerfile --target services -t papaia-flow:addon-smoke .
+	docker build -q -f deploy/images/postgres/Dockerfile --target postgres --build-arg VERSION=addon-smoke \
+		-t papaia-flow-postgres:addon-smoke .
 	deploy/papaia-addon/tests/smoke.sh
 
 .PHONY: dev-demo

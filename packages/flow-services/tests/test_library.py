@@ -98,6 +98,7 @@ def test_entry_names_the_columns_of_the_library() -> None:
         "workflow": "invoice-check",
         "title": "Rechnung prüfen",
         "description": "Eingang von Lieferanten",
+        "icon": "flow",
         "status": "active",
         "triggers": ["manual@1", "form@1"],
         "last_run": None,
@@ -105,6 +106,13 @@ def test_entry_names_the_columns_of_the_library() -> None:
         "folder": "/finance/in",
         "tags": [],
     }
+
+
+def test_entry_carries_the_symbol_of_the_workflow() -> None:
+    dep = {"workflow": "invoice-check", "folder": "finance"}
+    data = {"metadata": {"title": "Rechnung prüfen", "icon": "file-text"}, "spec": {}}
+    item = library.entry(dep, data, status="draft", owner="P-anna", last_run=None)
+    assert item["icon"] == "file-text"
 
 
 @pytest.mark.parametrize(
@@ -272,6 +280,25 @@ def test_library_shows_only_the_folders_of_the_person(dsn: str) -> None:  # noqa
                 "triggers": ["manual@1"],
             }
             assert "last_run" in item
+            # The owner by the display name of the directory only: never the user
+            # name, never a display name holding a mail address.
+            assert item["owner_name"] == ""
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons (person_id, external_id, user_name, active,"
+                " source, display_name) VALUES ('P-adm', 'P-adm', 'admin@example.test', true,"
+                " 'idp', 'admin@example.test')"
+            )
+            status, out = await _call(r, "GET", "/library", _headers(ANNA, "flow-author"))
+            item = next(w for w in out["workflows"] if w["workflow"] == "x")
+            assert item["owner_name"] == ""
+            assert "admin@example.test" not in json.dumps(out)
+            await r.env.pool.execute(
+                "UPDATE flow_directory.persons SET display_name = 'Ada Admin'"
+                " WHERE person_id = 'P-adm'"
+            )
+            status, out = await _call(r, "GET", "/library", _headers(ANNA, "flow-author"))
+            item = next(w for w in out["workflows"] if w["workflow"] == "x")
+            assert (item["owner"], item["owner_name"]) == ("P-adm", "Ada Admin")
             assert out["folders"] == ["/a", "/b"]
             hits = await _library(r, ANNA, "?q=rechnung&status=draft&folder=/a", "flow-author")
             assert hits == ["a-1", "a-3", "a-5", "a-7", "a-9"]
@@ -318,6 +345,44 @@ def test_shared_workflow_runs_but_does_not_open_for_editing(dsn: str) -> None:  
                 "P-anna",
                 "run",
             )
+
+    run(body())
+
+
+def test_a_share_with_a_group_nobody_is_known_in_says_so(dsn: str) -> None:  # noqa: F811
+    """A share with a group stands, and the answer says when the directory
+    knows no member of it; a directory without persons says nothing."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await _setup(r)
+            await r.api.access.bind(
+                SubjectKind.PERSON, "P-anna", "/c", FolderRole.EDITOR, "dev", "rig"
+            )
+
+            async def shared(group: str) -> dict[str, object]:
+                share = {"folder": "/c", "kind": "group", "subject": group, "level": "run"}
+                fresh = _headers(ANNA, "flow-author", write=True)
+                status, out = await _call(r, "POST", "/shares", fresh, share)
+                assert status == 201, out  # noqa: PLR2004
+                return dict(out)
+
+            await r.env.sql("DELETE FROM flow_directory.memberships")
+            await r.env.sql("DELETE FROM flow_directory.persons")
+            assert "nobody_known" not in await shared("/sales/empty")
+            await r.env.sql(
+                "INSERT INTO flow_directory.persons (person_id, external_id, user_name, active,"
+                " source) VALUES ('P-lea', 'P-lea', 'P-lea', true, 'idp')"
+                " ON CONFLICT DO NOTHING"
+            )
+            # Persons, but no group at all: the hint is as true.
+            assert (await shared("/sales/first"))["nobody_known"] is True
+            await r.env.sql(
+                "INSERT INTO flow_directory.memberships (person_id, group_name)"
+                " VALUES ('P-lea', '/sales/leads')"
+            )
+            assert "nobody_known" not in await shared("/sales/leads")
+            assert (await shared("/sales/typo"))["nobody_known"] is True
 
     run(body())
 

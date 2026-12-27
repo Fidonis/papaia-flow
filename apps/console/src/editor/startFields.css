@@ -1,0 +1,74 @@
+/* The start fields of a trigger (StartFields.tsx): one framed group per field. */
+.flow-start-fields-list {
+  display: grid;
+  gap: var(--pk-space-3);
+  margin: 0 0 var(--pk-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+/* Compact: the settings of one field stand side by side where the panel is
+   wide enough (label, name in the data, kind, required on one row), so a
+   form of several fields is read without long scrolling. The order of
+   reading and of the tab key stays the order of the markup. */
+.flow-start-field {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--pk-space-2) var(--pk-space-3);
+  align-items: start;
+  margin: 0;
+  padding: var(--pk-space-2) var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+}
+
+/* The rows come from the grid: no margin of a field's own, or the first
+   field of a row stands higher than its neighbour. The doubled class
+   outweighs the spacing of fields that follow one another. */
+.flow-start-field > .pk-field.pk-field {
+  margin-block: 0;
+}
+
+.flow-start-field > .pk-field p {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-start-field > :is(.flow-start-field-kept, .flow-start-field-actions) {
+  grid-column: 1 / -1;
+}
+
+/* The box sits on the row of the inputs, level with them. */
+.flow-start-field > .flow-start-field-check {
+  align-self: end;
+  min-height: var(--pk-space-10);
+}
+
+.flow-start-field[data-kept] {
+  background: color-mix(in srgb, var(--pk-color-surface-raised) 80%, var(--pk-color-border));
+}
+
+.flow-start-field > legend {
+  padding: 0 var(--pk-space-1);
+  font-weight: 600;
+}
+
+/* The box stands before its label on one line, not in the kit's column. */
+.flow-start-field-check {
+  display: flex;
+  flex-direction: row;
+  gap: var(--pk-space-2);
+  align-items: center;
+}
+
+.flow-start-field-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
+}
+
+.flow-start-fields-none,
+.flow-start-field-kept {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+}

@@ -62,6 +62,10 @@ GENERATIONS = {
         "for add-ons and creates the clients of the names the papaia-kit register adds "
         "(`papaia-flow-use`, `papaia-flow-me`)"
     ),
+    22: (
+        "optional docking: a `networks.join_addons` entry with `optional: true` joins the "
+        "network of another add-on only when it is installed"
+    ),
     23: (
         "event signing secrets: `events.send` and `events.receive`; the core keeps one secret "
         "per provider entry and receiver (`security/events/<entry>/<consumer>/`) and renders "
@@ -129,7 +133,7 @@ def test_the_mcp_entry_is_the_surface_use_as_the_chat_reaches_it() -> None:
     entry = _use()
     # The way in of flow-api that the core's proxy uses and that passes the
     # MCP surfaces (integration.nginx); TLS there under kritis.
-    (ingress,) = MANIFEST["integration"]["nginx"]
+    ingress = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert entry["address"] == {
         "service": ingress["service"],
         "port": ingress["port"],

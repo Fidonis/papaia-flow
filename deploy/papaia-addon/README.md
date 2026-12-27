@@ -11,8 +11,8 @@ PostgreSQL.
 <!-- components:start -->
 | Component | Version | Role | Image variable |
 |---|---|---|---|
-| [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.1.0` | primary | `PAPAIA_FLOW_IMAGE` |
-| [PostgreSQL](https://www.postgresql.org) | `18.7-trixie` (floating) | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
+| [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.2.0` | primary | `PAPAIA_FLOW_IMAGE` |
+| [PostgreSQL 18.7 without gosu](https://github.com/Fidonis/papaia-flow) | `0.2.0` | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
 | [socat (identity provider link)](https://github.com/alpine-docker/socat) | `1.8.1.3` | sidecar | `PAPAIA_FLOW_LINK_IMAGE` |
 | [Prometheus (metrics and SLO rules of Flow)](https://github.com/prometheus/prometheus) | `v3.17.0` | sidecar | `PAPAIA_FLOW_PROMETHEUS_IMAGE` |
 <!-- components:end -->
@@ -21,7 +21,7 @@ PostgreSQL.
 
 | Network | Members | Why |
 |---|---|---|
-| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-module-relay (alias `papaia-flow-api`), flow-link-in (events of add-ons, relayed to flow-ingress only), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, model-gateway, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0203) |
+| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-hook-relay (webhooks on 8080), flow-module-relay (alias `papaia-flow-api`), flow-link-in (events of add-ons, relayed to flow-ingress only), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, model-gateway, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0203) |
 | `flow-link-ingress` (internal, `<base>.62.0/24`) | flow-ingress (`<base>.62.10`), flow-link-in | the relay of add-on events connects to that address of flow-ingress (ADR 0204) |
 | `flow-model` (internal) | flow-worker, flow-model-link (alias `model-gateway`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
@@ -29,6 +29,8 @@ PostgreSQL.
 | `flow-audit` (internal) | flow-control, flow-audit-link (alias `papaia-audit`) | flow-control delivers the audit rows to the core's `papaia-audit` only through the link; TLS runs end to end (ADR 0132) |
 | `flow-data`, `flow-commands`, `flow-workers`, `flow-redeem` (internal) | Flow roles | database, commands, worker protocol, secret redemption |
 | `flow-p-files`, `flow-p-schedule`, `flow-p-http`, `flow-p-soap`, `flow-p-docs`, `flow-p-sql`, `flow-p-mail` (internal, isolated gateway, `<base>.21.0/24`, `<base>.22.0/24`, `<base>.24.0/24`, `<base>.25.0/24`, `<base>.26.0/24`, `<base>.27.0/24`, `<base>.30.0/24`) | one provider each, flow-egress (`<base>.21.10`, `<base>.24.10`, `<base>.25.10`, `<base>.27.10`, `<base>.30.10`), flow-prometheus | providers reach the outside only through flow-egress (T-06), which asks the exit of the platform for every tunnel: a target in the LAN (a database, an ERP) must be allowed there as well (ADR 0199); flow-prometheus scrapes them there (ADR 0098) |
+| `flow-p-webhook` (internal, isolated gateway, `<base>.32.0/24`) | provider-webhook, flow-ingress, flow-egress (`<base>.32.10`) | the receiver delivers events to flow-ingress and fetches the key sets of `oidc` hooks through flow-egress only (ADR 0207) |
+| `flow-webhook-in` (internal, isolated gateway) | flow-hook-relay, provider-webhook | the only way to the receiver; flow-doctor allows the receiver this one second network (ADR 0200, ADR 0207) |
 | `flow-notice-out` (internal) | provider-http, flow-notice-out (profile `flow-notice`) | signed events to one approved receiver inside the installation, directly and never through the proxy (ADR 0120) |
 | `${PAPAIA_PROJECT}-papaia-flow-p-link` (`flow-p-link`, internal, isolated gateway, `<base>.61.0/24`; profile `flow-link`) | provider-link (`<base>.61.21`), flow-egress (`<base>.61.10`), flow-worker, flow-ingress; attached by the core: `qdrant-mcp-tls` and `qdrant-ingest-tls`, each while its pairing counts | the link bridge leaves through flow-egress only, except for that core service, which it calls directly with the platform CA (`NO_PROXY`, ADR 0198) |
 | `flow-m-control`, `flow-m-api`, `flow-m-ingress`, `flow-m-worker`, `flow-m-poller` (internal) | one Flow process each, flow-prometheus | `/metrics` with a token per process (ADR 0081) |
@@ -36,6 +38,7 @@ PostgreSQL.
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
 | `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`) and the receiver of add-on events flow-link-in, Flow's only members; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio or a sender of events | other add-ons start runs as the person (ADR 0127, ADR 0173); add-ons post signed events (ADR 0204) |
 | `flow-relay` (internal) | flow-api, flow-module-relay | the relay reaches flow-api only |
+| `${PAPAIA_PROJECT}-papaia-studio-modules` (internal, offered by papaia Studio 0.3 and later) | joined by flow-api through `networks.join_addons` (optional); Studio's gateway is the other member | flow-api reads the person's Studio tasks and the apps of an approval step at `studio.api` (#129) |
 
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16
 (default `10.231`, i.e. `10.231.0.0/16`). Every fixed subnet, fixed address
@@ -154,6 +157,20 @@ offers nothing (`FLOW-STUDIO-APPS-UNAVAILABLE`) and keeps an app already
 chosen.
 `make check-manifest` validates the section with the manifest suite of
 papaia-kit.
+
+### Studio
+
+flow-api reaches papaia Studio for both readings above (the person's tasks
+and the apps of an approval step) at the catalog entry `studio.api`, which
+Studio 0.3 and later declare at its gateway. The gateway is the only member of
+the network Studio offers, `${PAPAIA_PROJECT}-papaia-studio-modules`; Flow's
+manifest joins flow-api to it under `networks.join_addons` with
+`optional: true` (generation 22), so a platform without Studio joins nothing
+and warns of nothing. Studio's gateway joins `papaia-flow-modules` in turn, so
+the two add-ons dock onto each other: the one started first may not find the
+other's network yet. Start Flow again after Studio was installed
+(`papaia-ctl addon stop papaia-flow` and `start`); without that, the task list
+says "Studio ist gerade nicht erreichbar".
 
 Flow's own authentication and permissions apply per person: the person needs
 `start_workflow` on the folder of the workflow, for a signal as well.
@@ -428,6 +445,31 @@ The same listener is the address of the catalog entries `flow.use` and
 `{"status": "ok"}`, no detail) for the probe of `papaia-ctl doctor`;
 `/readyz` and `/metrics` stay closed.
 
+### Webhooks
+
+Senders' webhooks have a host of their own: the host key `hooks`
+(`hooks.<domain>`, renamed with `INGRESS_HOST_HOOKS`; `papaia-ctl proxy
+list` names it). The core's proxy forwards it to `flow-hook-relay` (ADR
+0207), which passes `POST /hooks/<path>` to the receiver `provider-webhook`
+and answers `404` to everything else. A body above 1 MiB gets `413`, a
+sender above 20 requests per second (burst 40) `429` with `Retry-After`;
+the sender is the last entry of `X-Forwarded-For`. A caller waits at most
+for the answer of its run (ADR 0121, 30 s at most), below the proxy's read
+timeout. The relay follows the transport of the way in above: plain HTTP in
+`standard`, its suite certificate under `kritis`. Hooks with the profiles
+`standard`, `hmac` and `oidc` work; `mtls` hooks are not served, since the
+proxy ends TLS. A sender that checks certificates needs the name in the
+certificate of the core's proxy and a DNS record for it.
+
+A run started by a webhook, a schedule or an event acts as the declared
+service account `svc-flow-events` (ADR 0209), the only one a workflow may
+name in the add-on (`run_as: {mode: service, identity: svc-flow-events}`).
+It has no realm role and no audience: its runs reach systems through
+approved connections. An administrator grants authors the right `use` on it
+and the persons who approve the slot `service_account` of a release the
+right `assign`. Its owner and deputy are the persons of
+`PAPAIA_FLOW_NOTIFY_OWNER` and `PAPAIA_FLOW_NOTIFY_DEPUTY`.
+
 ### Console
 
 The console opens at `FLOW_HOST` after `papaia-ctl addon start papaia-flow`
@@ -482,6 +524,68 @@ the realm sync sets both from `client_addresses`, like the addresses of
 `flow-console`. `PAPAIA_FLOW_PUBLIC_URL` names the same origin as
 `FLOW_HOST`.
 
+### Start from papaia-work
+
+A person starts a workflow from a conversation in papaia-work once
+
+1. the operator confirmed the pairing and applied it:
+
+   ```sh
+   papaia-ctl pairing approve --client=papaia-work --audience=papaia-flow-use --effects=rw
+   papaia-ctl start
+   ```
+
+2. an administrator of papaia-work approved the server "Abläufe im Chat
+   (Flow)" and its tools under *Anbindungen freischalten*; `run_workflow`
+   writes, so papaia-work asks the person before each start;
+3. the person may start the workflow in Flow. For a workflow that runs as the
+   person who starts it they grant the delegation once at
+   `<PAPAIA_FLOW_PUBLIC_URL>/delegation`; without it the start is refused with
+   `FLOW-DELEGATION-REQUIRED`.
+
+### Search of the platform
+
+A workflow searches the collections of the platform (the template "Angebot aus
+der Wissensbasis mit Quellen") through the bridge `provider-link`, which is off
+by default:
+
+1. The core pairs `flow-engine` with the audience of its search server
+   (`papaia-ctl pairing list`). `flow link list` then shows the link of that
+   server. The commands below use its name as `$LINK`.
+2. A person with the role `flow-reviewer` releases the function
+   `search_my_collections` of that link:
+
+   ```sh
+   flow link show "$LINK"
+   flow link approve "$LINK" --digest sha256:... \
+     --function search_my_collections --reason "search for offers"
+   ```
+
+3. Write the approved declaration for the bridge, readable for uid 10001:
+
+   ```sh
+   mkdir -p "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link"
+   flow link show "$LINK" --declaration \
+     > "$PAPAIA_CONFIG_DIR/addons/papaia-flow/link/declaration.json"
+   ```
+
+4. Set in `$PAPAIA_CONFIG_DIR/addons/papaia-flow/.env`, with the full path of
+   the folder of step 3, and start the add-on again. `<link>` is the name of
+   the link, `<link_>` the same name with `_` for every `-`:
+
+   ```sh
+   COMPOSE_PROFILES=flow-link
+   PAPAIA_FLOW_LINK_ADDON=<link>
+   PAPAIA_FLOW_LINK_PROVIDER=<link_>
+   PAPAIA_FLOW_LINK_DIR=/path/to/addons/papaia-flow/link
+   PAPAIA_FLOW_LINK_SERVERS=<link>=https://qdrant-mcp-tls:8443/mcp
+   PAPAIA_FLOW_LINK_BRIDGES=<link_>=https://provider-link:8443
+   ```
+
+After a changed declaration was approved, repeat steps 3 and 4. The search
+runs with the rights of the person who starts the workflow
+(docs/operations/links.md).
+
 ### Person directory
 
 flow-control reads the persons of the realm (name, groups, roles, whether the
@@ -496,6 +600,10 @@ Without the directory:
 - **Notifications reach nobody.** Flow looks up recipients and their mail
   addresses in the directory. Tasks still appear in the console and in the
   personal area.
+- **No workflow that writes, sends or deletes can be submitted.** It needs a
+  deputy who is an active person (`FLOW-DEPUTY-REQUIRED`), and Flow knows no
+  person as active. Workflows that only read are not affected. Set the client
+  up before authors start.
 - **No deputy can be chosen in the personal area.** The search finds nobody.
 - **A person who leaves causes no follow-up.** No task to hand over their
   folders or to change the secrets they set, and delegations *to* them and an
@@ -822,8 +930,8 @@ by alias (ADR 0155):
   ("Ausgabe ungültig"), without repeat.
 - A gateway that does not answer is repeated by the step's settings; then
   the step ends with `FLOW-MODEL-UNREACHABLE` ("Sprachmodell nicht
-  erreichbar"). One call waits at most `FLOW_LLM_TIMEOUT_S` seconds (30 by
-  default, 5 to 600).
+  erreichbar"). One call waits at most `FLOW_LLM_TIMEOUT_S` seconds (180 in
+  this bundle, 5 to 600).
 - Without a cost header the cost of a call is unknown, not zero.
 
 `PAPAIA_FLOW_LLM_GATEWAY_URL` left unset keeps the address above; empty

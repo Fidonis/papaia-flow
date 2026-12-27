@@ -121,6 +121,17 @@ def test_a_role_task_reaches_every_person_of_the_role_and_nobody_else(dsn: str) 
                 403,
                 "FLOW-APPROVAL-NOT-ASSIGNED",
             )
+            # Eva holds the role but no role on the folder: the task is hers
+            # and listed, and the page says why it does not open.
+            (hers,) = await _tasks(r, "eva", REVIEWER, groups=())
+            assert hers["ref"]["task"] == task["id"]
+            closed = await r.http.get(
+                f"{PREFIX}/approvals/{task['id']}", headers=_who("eva", REVIEWER, groups=())
+            )
+            assert (closed.status_code, closed.json()["code"]) == (
+                403,
+                "FLOW-APPROVAL-FOLDER-ROLE",
+            )
             seen = await r.http.get(
                 f"{PREFIX}/approvals/{task['id']}", headers=_who("ben", REVIEWER)
             )

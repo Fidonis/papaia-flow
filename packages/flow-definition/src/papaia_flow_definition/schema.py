@@ -170,6 +170,7 @@ WAITING_TYPES = ("approval", "wait", "wait_signal", "batch", "subflow")
 NON_BEHAVIOURAL = (
     "/metadata/title",
     "/metadata/description",
+    "/metadata/icon",
     "/metadata/labels",
     "/spec/ui",
     "trigger:/title",
@@ -179,6 +180,45 @@ NON_BEHAVIOURAL = (
     "step:/description",
     "step:/ui",
     "step:/form/ui",
+)
+
+# The symbols a workflow may show in the library and the console: names of
+# the kit's sprite, a closed list so no other drawing is ever referenced.
+WORKFLOW_ICONS = (
+    "flow",
+    "mail",
+    "mail-open",
+    "inbox",
+    "send",
+    "reply-all",
+    "file-text",
+    "file-spreadsheet",
+    "folder",
+    "archive",
+    "paperclip",
+    "calendar",
+    "clock",
+    "bell",
+    "chart-column",
+    "chart-line",
+    "database",
+    "table",
+    "server",
+    "cloud",
+    "shield-check",
+    "key",
+    "lock",
+    "user",
+    "house",
+    "work",
+    "flag",
+    "pin",
+    "sparkles",
+    "messages-square",
+    "presentation",
+    "search",
+    "settings",
+    "plug",
 )
 
 # The provider part takes ``_`` for the types of a link (ADR 0115).
@@ -344,14 +384,19 @@ _LLM_BUDGET = _obj(
 # ADR 0077): persons by id, groups of the directory (full path or last
 # segment), roles of the installation (exact name). Three kinds: a role is
 # never a group of the same name and the reverse.
-_PRINCIPALS = _obj(
-    {
-        "persons": {"type": "array", "items": _str(), "minItems": 1},
-        "groups": {"type": "array", "items": _str(), "minItems": 1},
-        "roles": {"type": "array", "items": _str(), "minItems": 1},
-        "expression": _str(),
-    }
-)
+# At least one of them: an empty set would leave a task nobody may decide or
+# a message nobody receives.
+_PRINCIPALS = {
+    **_obj(
+        {
+            "persons": {"type": "array", "items": _str(), "minItems": 1},
+            "groups": {"type": "array", "items": _str(), "minItems": 1},
+            "roles": {"type": "array", "items": _str(), "minItems": 1},
+            "expression": _str(),
+        }
+    ),
+    "minProperties": 1,
+}
 # Escalation stages of an approval or a review (ADR 0077).
 _ESCALATION = {
     "type": "array",
@@ -580,6 +625,14 @@ def _step_specific() -> dict[str, dict[str, Any]]:
         "approval": _obj(
             {
                 "assignees": _PRINCIPALS,
+                # What the person decides on: a label and its value per row,
+                # values from the run inserted; the task shows them as given.
+                "details": {
+                    "type": "object",
+                    "maxProperties": 20,
+                    "propertyNames": {"maxLength": 80},
+                    "additionalProperties": _str(maxLength=2000),
+                },
                 "form": _obj(
                     {"schema": _ANY_OBJECT, "initial": _ANY_OBJECT, "ui": _UI}, ("schema",)
                 ),
@@ -801,6 +854,7 @@ def build_schema() -> dict[str, Any]:
                     "folder": _str(pattern=FOLDER_PATTERN),
                     "title": _str(),
                     "description": _str(),
+                    "icon": {"enum": list(WORKFLOW_ICONS)},
                     "labels": {"type": "object", "additionalProperties": _str()},
                 },
                 ("name", "folder"),
@@ -921,7 +975,10 @@ def build_schema() -> dict[str, Any]:
                         "minItems": 1,
                         "items": {"$ref": "#/$defs/trigger"},
                     },
-                    "steps": _STEPS,
+                    # A draft starts with its trigger alone and is saved and
+                    # tested that way; the run then ends at once. The step
+                    # lists inside blocks and branches stay non-empty.
+                    "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
                 },
                 ("data_class", "run_as", "triggers", "steps"),
             ),

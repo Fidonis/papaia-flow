@@ -64,6 +64,30 @@ async function buildByKeyboard(): Promise<Definition> {
   return last();
 }
 
+describe("the block chooser", () => {
+  const many: BlockChoice[] = [
+    ...BLOCKS,
+    ...["CSV lesen", "CSV schreiben", "XML lesen", "PDF-Text lesen", "Datei schreiben", "Datei verschieben", "HTTP abrufen", "SQL abfragen", "SOAP aufrufen"].map(
+      (name, i) => ({ type: `x/a${i}@1`, kind: "step" as const, name, group: "connections", source: "files" }),
+    ),
+  ];
+
+  it("searches and groups many blocks, and Enter in the search takes the first hit", async () => {
+    const user = userEvent.setup();
+    const { last } = open(fiveSteps(), null, many);
+    await user.click(screen.getAllByRole("button", { name: /^Schritt nach .* einfügen$/ })[0] as HTMLElement);
+    const dialog = screen.getByRole("dialog", { name: "Baustein wählen" });
+    const search = within(dialog).getByRole("searchbox", { name: "Bausteine suchen" });
+    expect(search).toBe(document.activeElement);
+    expect(within(dialog).getAllByRole("heading", { level: 3 }).length).toBeGreaterThan(1);
+    await user.type(search, "verschieben");
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Datei verschieben", "Schließen"]);
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog", { name: "Baustein wählen" })).toBeNull();
+    expect(JSON.stringify(last().spec)).toContain("x/a5@1");
+  });
+});
+
 describe("editor canvas", () => {
   it("builds a trigger and three steps by keyboard only, edges from the structure", async () => {
     const built = await buildByKeyboard();

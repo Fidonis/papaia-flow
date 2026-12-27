@@ -5,7 +5,11 @@ Two ways lead a newcomer to a first draft without the editor:
 * the **gallery** (``/templates``): at least five templates of everyday
   work. A template that needs a block this installation does not have (a
   standalone installation has no archive link, a language-model step needs
-  a model gateway) is listed locked with the reason in plain words;
+  a model gateway) is listed locked with the reason in plain words. A
+  template that needs a connection names it by a placeholder; the author
+  chooses one of the connections of the folder when taking it. The groups
+  of a template are placeholders as well: the author says who decides and
+  who is told, so that a draft can be submitted as it is;
 * the **guided start** (``/start``): four questions (when it starts, what
   the form asks, who decides, who hears of the result) answered with fixed
   choices. "When something new arrives in <integration>" offers the event
@@ -39,6 +43,7 @@ SCHEDULE_NO_SA = "FLOW-SCHEDULE-NO-SA"
 EVENT_NO_SA = "FLOW-EVENT-NO-SA"
 NAME = re.compile(r"[a-z][a-z0-9-]{0,62}")
 FOLDER = re.compile(r"[a-z][a-z0-9-]{0,62}(/[a-z][a-z0-9-]{0,62}){0,3}")
+CONNECTION = re.compile(r"[a-z][a-z0-9-]{0,62}")
 FIELD_KEY = re.compile(r"[a-z][a-z0-9_]{0,31}")
 # A person id or a group/role name as the IdP writes it.
 SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@-]{0,127}")
@@ -57,6 +62,7 @@ SCHEDULES: dict[str, str] = {
 APPROVERS = ("none", "person", "group")
 RECIPIENTS = ("person", "group")
 _START_FIELDS = frozenset({"name", "folder", "title", "service_account"})
+_TEMPLATE_FIELDS = _START_FIELDS | {"connections", "who"}
 _GUIDED_FIELDS = frozenset({"trigger", "fields", "schedule", "event", "approver", "result"})
 
 
@@ -78,6 +84,13 @@ class GalleryTemplate:
     # lock while this installation does not have them.
     blocks: Mapping[str, tuple[str, str]]
     definition: Mapping[str, Any]
+    # Placeholder of a connection -> its provider and titles (German, English).
+    connections: Mapping[str, tuple[str, tuple[str, str]]]
+    # Placeholder group -> the question who takes its place (German, English).
+    who: Mapping[str, tuple[str, str]]
+    # Identity mode: ``caller`` starts as the person, service blocks and
+    # everything that waits run under the service account.
+    mode: str
 
 
 TEMPLATES = Path(__file__).parent / "templates"
@@ -92,6 +105,12 @@ def _template(path: Path) -> GalleryTemplate:
         description=(about["description"]["de"], about["description"]["en"]),
         blocks={k: (v["de"], v["en"]) for k, v in about.get("blocks", {}).items()},
         definition=data,
+        connections={
+            k: (v["provider"], (v["title"]["de"], v["title"]["en"]))
+            for k, v in about.get("connections", {}).items()
+        },
+        who={k: (v["de"], v["en"]) for k, v in about.get("who", {}).items()},
+        mode=about.get("run_as", "service"),
     )
 
 
@@ -144,6 +163,15 @@ def gallery(entries: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
             "description": {"de": t.description[0], "en": t.description[1]},
             "blocks": blocks_of({"spec": t.definition["spec"]}),
         }
+        if t.connections:
+            item["connections"] = [
+                {"name": name, "provider": provider, "title": {"de": de, "en": en}}
+                for name, (provider, (de, en)) in t.connections.items()
+            ]
+        if t.who:
+            item["who"] = [
+                {"name": k, "title": {"de": de, "en": en}} for k, (de, en) in t.who.items()
+            ]
         locked = _lock(t, catalogue)
         if locked is not None:
             item["locked"] = locked
@@ -212,10 +240,46 @@ def _document(metadata: Mapping[str, Any], spec: Mapping[str, Any]) -> str:
     return yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=1000)
 
 
+def _connect(template: GalleryTemplate, spec: Mapping[str, Any], raw: Any) -> None:
+    """Put the chosen connections in place of the placeholders of the
+    template. Whether the person may use one is checked with the draft."""
+    wanted = frozenset(template.connections)
+    given = _closed(raw, wanted, "connections")
+    missing = sorted(wanted - set(given))
+    if missing:
+        raise StartError(INVALID, f"connections needs {missing}")
+    chosen = {k: _pattern(v, f"connections.{k}", CONNECTION) for k, v in given.items()}
+    for ref in iter_steps({"spec": spec}):
+        if ref.step.get("connection") in chosen:
+            ref.step["connection"] = chosen[ref.step["connection"]]
+
+
+def _name_who(template: GalleryTemplate, spec: Mapping[str, Any], raw: Any) -> None:
+    """Put the chosen persons and groups in place of the placeholder groups
+    in every approval and notification of the template."""
+    given = _closed(raw, frozenset(template.who), "who")
+    missing = sorted(set(template.who) - set(given))
+    if missing:
+        raise StartError(INVALID, f"who needs {missing}")
+    chosen = {k: _to(*_who(v, f"who.{k}", RECIPIENTS)) for k, v in given.items()}
+    for ref in iter_steps({"spec": spec}):
+        for field in ("assignees", "to"):
+            names = ref.step.get(field)
+            if not isinstance(names, dict) or not set(names.get("groups", ())) & set(chosen):
+                continue
+            merged: dict[str, list[str]] = {k: list(v) for k, v in names.items() if k != "groups"}
+            for group in names["groups"]:
+                for kind, subjects in chosen.get(group, {"groups": [group]}).items():
+                    into = merged.setdefault(kind, [])
+                    into += [s for s in subjects if s not in into]
+            ref.step[field] = merged
+
+
 def from_template(ident: Any, body: Mapping[str, Any]) -> str:
     """The definition of the gallery template ``ident`` for the answers in
-    ``body`` (name, folder, title and the service account it runs under)."""
-    _closed(body, _START_FIELDS, "the request")
+    ``body`` (name, folder, title, the service account it runs under, the
+    connections it asks for and who decides and is told)."""
+    _closed(body, _TEMPLATE_FIELDS, "the request")
     found = next((t for t in GALLERY if t.ident == ident), None)
     if found is None:
         raise StartError("FLOW-API-NOT-FOUND", "no such template")
@@ -226,9 +290,11 @@ def from_template(ident: Any, body: Mapping[str, Any]) -> str:
         code = SCHEDULE_NO_SA if found.ident == "weekly-overview" else INVALID
         raise StartError(code, "the template runs under a service account")
     spec = copy.deepcopy(dict(found.definition["spec"]))
+    _connect(found, spec, body.get("connections", {}))
+    _name_who(found, spec, body.get("who", {}))
     spec = {
         "data_class": spec.pop("data_class"),
-        "run_as": {"mode": "service", "identity": account},
+        "run_as": {"mode": found.mode, "identity": account},
         **spec,
     }
     return _document(metadata, spec)
@@ -381,6 +447,21 @@ def _trigger(
     return {"id": "start", "type": "manual@1"}
 
 
+def _details(trigger: Mapping[str, Any]) -> dict[str, str]:
+    """What the deciding person sees in the task (round 2 of the probe
+    installation, no. 7): every field of the form under its label, so the
+    decision is not made blind. Other triggers carry no fields to name."""
+    if trigger.get("type") != "form@1":
+        return {}
+    rows: dict[str, str] = {}
+    for key, prop in trigger["input_schema"]["properties"].items():
+        label = str(prop.get("title") or key)
+        if label in rows:  # two fields of one label: the key tells them apart
+            label = f"{label[: LABEL_MAX - len(key) - 3]} ({key})"
+        rows[label if label not in rows else key] = "${trigger.data." + key + "}"
+    return rows
+
+
 def _run_as(account: str | None, *, starts_alone: str | None, waits: bool) -> dict[str, Any]:
     """``starts_alone``: the code to refuse a workflow that starts by itself
     without a service account, None when a person starts it."""
@@ -416,6 +497,8 @@ def guided(answers: Any, body: Mapping[str, Any], entries: Iterable[Mapping[str,
                 "outcomes": ["approve", "reject"],
             }
         )
+        if details := _details(first):
+            steps[-1]["details"] = details
         message = "${steps.decide.output.decision}"
     steps.append(
         {

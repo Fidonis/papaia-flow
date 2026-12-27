@@ -37,6 +37,9 @@ def local(s: Schedule, t: dt.datetime) -> str:
         "5-1 * * * *",
         "a * * * *",
         "1,,2 * * * *",
+        "0 9 L,15 * *",
+        "0 9 LW/2 * *",
+        "0 9 1-L * *",
     ],
 )
 def test_invalid_cron_is_rejected(expr: str) -> None:
@@ -112,6 +115,19 @@ def test_business_days_and_holidays() -> None:
         Schedule.from_config({"cron": "0 8 * * *", "business_days_only": True})
 
 
+def test_a_calendar_is_read_without_business_days_only_and_fires_every_day() -> None:
+    """Flow writes the calendar into every schedule (ADR 0077); without
+    business_days_only it is read and checked but changes no due time."""
+    s = Schedule.from_config(
+        {"cron": "0 8 * * *", "timezone": "Europe/Berlin", "calendar": {"workdays": [1]}}
+    )
+    assert s.workdays == frozenset({1})
+    got = s.between(utc(2026, 12, 21), utc(2026, 12, 24))
+    assert [t.astimezone(BERLIN).day for t in got] == [21, 22, 23]
+    with pytest.raises(CronError, match="calendar"):
+        Schedule.from_config({"cron": "0 8 * * *", "calendar": "every day"})
+
+
 def _outage(rule: str, **extra: object) -> tuple[list[str], str]:
     s = Schedule.from_config({"cron": "0 * * * *", "timezone": "UTC", "catch_up": rule, **extra})
     # Last handled 06:00; the provider was down until 10:20.
@@ -182,3 +198,135 @@ def test_config_errors() -> None:
 def test_impossible_schedule_has_no_next_due() -> None:
     s = Schedule.from_config({"cron": "0 0 31 2 *", "timezone": "UTC"})
     assert s.plan(None, utc(2026, 1, 1)).next_due is None
+
+
+def test_last_day_of_the_month() -> None:
+    s = Schedule.from_config({"cron": "0 18 L * *", "timezone": "Europe/Berlin"})
+    got = s.between(utc(2027, 1, 1), utc(2028, 3, 1))
+    assert [t.astimezone(BERLIN).strftime("%m-%d") for t in got][:3] == ["01-31", "02-28", "03-31"]
+    assert local(s, got[-1]) == "2028-02-29 18:00 CET"  # leap year
+
+
+def test_last_work_day_of_the_month_reads_the_calendar() -> None:
+    plain = Schedule.from_config({"cron": "0 9 lw * *", "timezone": "Europe/Berlin"})
+    # Without a calendar: Monday to Friday. 31 Jan 2027 is a Sunday.
+    assert [local(plain, t) for t in plain.between(utc(2027, 1, 1), utc(2027, 3, 1))] == [
+        "2027-01-29 09:00 CET",
+        "2027-02-26 09:00 CET",
+    ]
+    with_holidays = Schedule.from_config(
+        {
+            "cron": "0 9 LW * *",
+            "timezone": "Europe/Berlin",
+            "business_days_only": True,
+            "calendar": {"workdays": [1, 2, 3, 4, 5], "holidays": ["2026-12-31"]},
+        }
+    )
+    got = with_holidays.between(utc(2026, 12, 1), utc(2027, 1, 1))
+    assert [local(with_holidays, t) for t in got] == ["2026-12-30 09:00 CET"]
+    # Flow writes the calendar for every schedule: LW reads it also without
+    # business_days_only.
+    flow_calendar = Schedule.from_config(
+        {
+            "cron": "0 9 LW * *",
+            "timezone": "Europe/Berlin",
+            "calendar": {"workdays": [1, 2, 3, 4, 5], "holidays": ["2026-12-31"]},
+        }
+    )
+    got = flow_calendar.between(utc(2026, 12, 1), utc(2027, 1, 1))
+    assert [local(flow_calendar, t) for t in got] == ["2026-12-30 09:00 CET"]
+
+
+def test_last_work_day_and_weekday_either_matches() -> None:
+    # As with numbers: a restricted day field and weekday field match either.
+    s = Schedule.from_config({"cron": "0 9 LW * mon", "timezone": "UTC"})
+    got = s.between(utc(2027, 1, 1), utc(2027, 2, 1))
+    assert [t.day for t in got] == [4, 11, 18, 25, 29]
+
+
+def test_a_month_without_a_work_day_has_no_last_work_day() -> None:
+    s = Schedule(
+        cron=Cron.parse("0 9 LW * *"),
+        tz=ZoneInfo("UTC"),
+        workdays=frozenset({1, 2, 3, 4, 5}),
+        holidays=frozenset(dt.date(2027, 2, d) for d in range(1, 29)),
+    )
+    got = s.between(utc(2027, 1, 15), utc(2027, 4, 1))
+    assert [t.strftime("%m-%d") for t in got] == ["01-29", "03-31"]
+
+
+def _hhmm(s: Schedule, got: list[dt.datetime]) -> list[str]:
+    return [t.astimezone(s.tz).strftime("%a %H:%M") for t in got]
+
+
+def test_every_90_minutes_within_working_hours() -> None:
+    s = Schedule.from_config(
+        {"cron": "0 7-17 * * mon-fri", "timezone": "Europe/Berlin", "every_min": 90}
+    )
+    # Friday 1 January 2027 and the weekend after it.
+    got = s.between(utc(2026, 12, 31, 23), utc(2027, 1, 4, 0))
+    assert _hhmm(s, got) == [
+        "Fri 07:00",
+        "Fri 08:30",
+        "Fri 10:00",
+        "Fri 11:30",
+        "Fri 13:00",
+        "Fri 14:30",
+        "Fri 16:00",
+        "Fri 17:30",
+    ]
+
+
+def test_every_day_starts_afresh_at_the_start_minute() -> None:
+    s = Schedule.from_config({"cron": "15 * * * *", "timezone": "UTC", "every_min": 600})
+    got = s.between(utc(2027, 1, 1), utc(2027, 1, 3))
+    assert [t.strftime("%d %H:%M") for t in got] == [
+        "01 00:15",
+        "01 10:15",
+        "01 20:15",
+        "02 00:15",
+        "02 10:15",
+        "02 20:15",
+    ]
+
+
+def test_every_keeps_wall_clock_time_across_the_clock_change() -> None:
+    s = Schedule.from_config({"cron": "0 0-5 * * *", "timezone": "Europe/Berlin", "every_min": 60})
+    got = s.between(utc(2027, 3, 27, 22), utc(2027, 3, 28, 12))
+    # 02:00 does not exist on 28 March 2027 and fires at the end of the gap.
+    assert [local(s, t) for t in got] == [
+        "2027-03-28 00:00 CET",
+        "2027-03-28 01:00 CET",
+        "2027-03-28 03:00 CEST",
+        "2027-03-28 04:00 CEST",
+        "2027-03-28 05:00 CEST",
+    ]
+
+
+def test_every_honours_business_days_and_last_work_day() -> None:
+    s = Schedule.from_config(
+        {
+            "cron": "0 15-16 LW * *",
+            "timezone": "UTC",
+            "every_min": 30,
+            "calendar": {"workdays": [1, 2, 3, 4, 5], "holidays": []},
+        }
+    )
+    got = s.between(utc(2027, 1, 1), utc(2027, 2, 1))
+    assert [t.strftime("%d %H:%M") for t in got] == ["29 15:00", "29 15:30", "29 16:00", "29 16:30"]
+
+
+@pytest.mark.parametrize(
+    ("cron", "every"),
+    [
+        ("0,30 * * * *", 90),
+        ("*/5 * * * *", 90),
+        ("0 * * * *", 0),
+        ("0 * * * *", 1441),
+        ("0 * * * *", "90"),
+        ("0 * * * *", True),
+    ],
+)
+def test_wrong_intervals_are_refused(cron: str, every: object) -> None:
+    with pytest.raises(CronError):
+        Schedule.from_config({"cron": cron, "every_min": every})

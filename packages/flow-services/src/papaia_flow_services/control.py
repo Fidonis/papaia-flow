@@ -76,6 +76,7 @@ from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import (
     blocklog,
     bundles,
+    capability_approval,
     connected_services,
     declared_accounts,
     erasure_journal,
@@ -135,6 +136,7 @@ from papaia_flow_services.directory import (
 )
 from papaia_flow_services.directory_report import DirectoryReport
 from papaia_flow_services.discovery import resolve_endpoints
+from papaia_flow_services.drafts import purge_draft_scratch
 from papaia_flow_services.exchange import UnknownClientError
 from papaia_flow_services.failure_handler import FailureHandlers, default_handler
 from papaia_flow_services.failure_handler import bound as failure_bound
@@ -150,8 +152,13 @@ from papaia_flow_services.llm_control import LlmControl
 from papaia_flow_services.notifications import Notifications
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.ops_metrics import ControlMetrics
-from papaia_flow_services.releases import Releases, block_overdue, escalation_days
-from papaia_flow_services.run_delegation import Revocation, migrate_delegations
+from papaia_flow_services.releases import (
+    Releases,
+    block_overdue,
+    escalate_and_remind,
+    escalation_days,
+)
+from papaia_flow_services.run_delegation import Revocation, RunDelegations, migrate_delegations
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.secret_store import ListedSecrets, migrate_secrets
 from papaia_flow_services.siem import SiemExporter, sinks_from_env
@@ -297,7 +304,7 @@ class ControlLoops:
                 "overdue releases", block_overdue(self.releases, self.layer), 0
             )
             moved["escalated_slots"] = await part(
-                "release escalation", self.releases.escalate_stalled(), 0
+                "release escalation", escalate_and_remind(self.releases, self.notifications), 0
             )
         if self.evidence is not None:
             done, gone = await part(
@@ -317,6 +324,8 @@ class ControlLoops:
             )
             # Buckets of the rate limit nobody charged for a day (ADR 0117).
             moved["purged"] += await part("rate buckets", purge_buckets(self.actions.pool), 0)
+        # Scratch copies of drafts left for 30 days or of inactive persons (ADR 0215).
+        moved["purged"] += await part("draft scratch", purge_draft_scratch(self.actions.pool), 0)
         return moved
 
     async def tick(self) -> dict[str, int]:
@@ -477,6 +486,35 @@ async def migrate_schemas(con: asyncpg.Connection) -> None:
     await migrate_secrets(con)
     await migrate_broker(con)
     await migrate_delegations(con)
+
+
+async def owner_ready(
+    pool: asyncpg.Pool,
+    delegations: RunDelegations | None,
+    outbox: Notifications,
+    owner: str,
+    workflow: str,
+) -> bool:
+    """Whether a workflow in mode 'owner' may start a run as ``owner`` now
+    (ADR 0214): the owner holds an active delegation (a lock of the person
+    ends it, ADR 0137 decision 6). If not, the owner and the deputy get one
+    notice per workflow and day, and no run starts."""
+    if delegations is not None and await delegations.active(owner) is not None:
+        return True
+    async with pool.acquire() as con, con.transaction():
+        folder = await con.fetchval(
+            "SELECT folder FROM flow_api.deployments WHERE workflow = $1 AND state = 'active'",
+            workflow,
+        )
+        await outbox.owner_notice(
+            con,
+            kind="owner_delegation_missing",
+            owner=owner,
+            workflow=workflow,
+            folder=str(folder or ""),
+            day=dt.datetime.now(dt.UTC).date().isoformat(),
+        )
+    return False
 
 
 def files_part(  # noqa: PLR0913, PLR0917 - the parts a draft is planned with
@@ -737,6 +775,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
 
     registry = Registry(pool)
     await register_shipped(registry, env.get("FLOW_SHIPPED_PROVIDERS", ""))
+    await capability_approval.warn_of_halting(pool, registry)
     actions = PgActions(pool)
     revocations = Revocations(Path(env["FLOW_REVOCATIONS"]) if "FLOW_REVOCATIONS" in env else None)
     access_log = governance.AccessLog(pool, pseudonyms)
@@ -817,6 +856,21 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
             )
 
     protocol.account_locked = account_locked
+
+    async def owner_reauth(run_id: int) -> None:
+        # A run as the owner waits for a new delegation (ADR 0214).
+        view = await layer.run(run_id)
+        async with pool.acquire() as con, con.transaction():
+            await outbox.owner_notice(
+                con,
+                kind="owner_reauth",
+                owner=view.started_by,
+                workflow=view.workflow,
+                folder=view.folder,
+                run_id=run_id,
+            )
+
+    protocol.owner_reauth = owner_reauth
     # Reading steps of test runs (ADR 0180): queued by commands, claimed by workers.
     trial_reads = TrialReads(
         auth,
@@ -875,6 +929,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         install=link_install.policy_from(env),
         provisioned=event_secrets.SecretsFile(Path(secrets_file)) if secrets_file else dict,
     )
+    await link_registry.adopt_endpoints()
     protocol.link_refusal = link_registry.refusal
     # A read of a test run is refused like a run step of the link (ADR 0115).
     trial_reads.link_refusal = link_registry.refusal
@@ -955,6 +1010,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
             admit=trigger_filter(interpreter),
             signal=trigger_signal(interpreter),
             identify=interpreter.subscription_identity,
+            owner_ready=functools.partial(owner_ready, pool, delegations, outbox),
         ),
         idempotency,
         exporter=governance.Exporter(pool, Path(env["FLOW_SIEM_EXPORT"]), pseudonyms),

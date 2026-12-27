@@ -170,3 +170,11 @@ def test_runs_that_wait_for_a_person(dsn: str) -> None:  # noqa: F811
             assert f"flow:run:{reauth}:run_reauth" not in [t["id"] for t in other]
 
     run(body())
+
+
+def test_a_release_task_names_the_workflow_by_its_title() -> None:
+    titled = release_item(_release(id=2), "reviewer", "Urlaubsantrag")
+    assert titled.title["de"] == "Version von „Urlaubsantrag“ freigeben (Prüfung)"
+    assert titled.subject == _release(id=2)["workflow"]
+    plain = release_item(_release(id=2), "reviewer")
+    assert plain.title["de"].startswith(f"Version von „{_release(id=2)['workflow']}“")

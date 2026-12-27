@@ -90,7 +90,8 @@ class Recorder:
         who: dict[str, Any] = {"sub": "anna", "groups": ()}
         if fresh:
             who["auth_time"] = time.time()
-        headers = ({} if anonymous else auth("flow-user", **who)) | sent
+        # An author: the default folder offers folders to create workflows in (ADR 0210).
+        headers = ({} if anonymous else auth("flow-user", "flow-author", **who)) | sent
         answer = await self.rig.http.request(method, path, json=body, headers=headers)
         request: dict[str, Any] = {"method": method, "path": path}
         if sent:

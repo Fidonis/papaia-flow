@@ -10,6 +10,7 @@ with ``identity_revoked``.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import time
 import uuid
@@ -89,6 +90,7 @@ def test_the_routes_of_the_delegations_are_described() -> None:
         ("GET", "/me/delegations/{delegation_id}"),
         ("DELETE", "/me/delegations/{delegation_id}"),
         ("DELETE", "/me/delegations/{delegation_id}/{purpose}"),
+        ("GET", "/me/owner-workflows"),
     ):
         assert (method, path) in described, (method, path)
         assert described[(method, path)].no_store
@@ -261,5 +263,49 @@ def test_the_view_shows_both_ends_from_the_limits_in_force(dsn: str) -> None:  #
             most = dt.datetime.fromisoformat(row["max_expires_at"])
             assert (idle - granted, most - granted) == (dt.timedelta(30), dt.timedelta(60))
             assert row["expires_at"] == row["idle_expires_at"]
+
+    run(body())
+
+
+def _definition(name: str, title: str) -> str:
+    head = "apiVersion: flow.papaia/v1\nkind: Workflow\n"
+    return head + f"metadata:\n  name: {name}\n  title: {title}\n"
+
+
+async def _active(r: ApiRig, name: str, title: str, owner: str) -> None:
+    await r.api.deployments.add(
+        workflow=name,
+        folder="office",
+        state="active",
+        definition=_definition(name, title),
+        definition_digest="sha256:" + hashlib.sha256(name.encode()).hexdigest(),
+        deployment_digest=None,
+        lock=None,
+        capabilities=[],
+        actor=owner or "P-svc",
+        run_owner=owner,
+    )
+
+
+def test_a_person_sees_the_workflows_that_run_as_them_and_no_other(
+    dsn: str,  # noqa: F811
+) -> None:
+    async def body() -> None:
+        async with rig(dsn) as (r, _, __):
+            await _active(r, "weekly", "Wochenbericht", ANNA)
+            await _active(r, "intake", "Eingang", ANNA)
+            await _active(r, "bens", "Bens Ablauf", BEN)
+            await _active(r, "service", "Mit Dienstkonto", "")
+            mine = await r.http.get(PREFIX + "/me/owner-workflows", headers=_as("anna"))
+            assert mine.status_code == 200, mine.text  # noqa: PLR2004
+            assert mine.headers["cache-control"] == "no-store"
+            rows = mine.json()["workflows"]
+            assert [(w["workflow"], w["title"]) for w in rows] == [
+                ("intake", "Eingang"),
+                ("weekly", "Wochenbericht"),
+            ]
+            assert all(w["folder"] == "office" and w["since"] for w in rows)
+            bens = await r.http.get(PREFIX + "/me/owner-workflows", headers=_as("ben"))
+            assert [w["workflow"] for w in bens.json()["workflows"]] == ["bens"]
 
     run(body())

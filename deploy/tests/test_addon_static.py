@@ -52,9 +52,9 @@ def test_every_service_is_hardened() -> None:
         assert "no-new-privileges:true" in svc.get("security_opt", []), name
 
 
-def test_only_setup_and_database_keep_capabilities() -> None:
+def test_only_the_setup_keeps_capabilities() -> None:
     added = {name for name, svc in SERVICES.items() if svc.get("cap_add")}
-    assert added == {"flow-db", "flow-pki-init"}
+    assert added == {"flow-pki-init"}
 
 
 def test_every_image_is_a_variable_with_an_exact_default() -> None:
@@ -81,12 +81,14 @@ def test_only_api_and_link_share_the_app_network() -> None:
     # flow-notice-out relays signed notifications to one receiver (ADR 0120).
     # flow-model-link is the worker's only way to the model gateway (FL-32),
     # flow-prefs-link flow-control's only way to prefs (FL-25) and
-    # flow-audit-link its only way to papaia-audit (ADR 0132).
+    # flow-audit-link its only way to papaia-audit (ADR 0132); flow-hook-relay
+    # is the only way to the webhook receiver (ADR 0207).
     # flow-module-relay is the address of flow.runs for the core's own
     # services, the personal area and doctor's probe (ADR 0203).
     assert shared == {
         "flow-api",
         "flow-audit-link",
+        "flow-hook-relay",
         "flow-idp-link",
         "flow-link-in",
         "flow-model-link",
@@ -202,7 +204,7 @@ def test_public_url_is_the_address_the_core_gives_the_host_key_flow() -> None:
     # "Delegations"); the core gives the host key of integration.nginx its
     # address, also to a non-interactive install.
     hosts = [e["host_key"] for e in MANIFEST["integration"]["nginx"]]
-    assert hosts == ["flow"]
+    assert hosts == ["flow", "hooks"]
     prompt = MANIFEST["env_prompts"]["PAPAIA_FLOW_PUBLIC_URL"]
     assert prompt["default_from_core"] == "FLOW_HOST"
     assert re.match(prompt["pattern"], "https://flow.itest.papaia.localhost:57143")
@@ -283,9 +285,12 @@ def test_reverse_proxy_exposes_api_and_mcp_only() -> None:
     # /healthz is the liveness of the kit form for the core's doctor (ADR 0203).
     assert edge.PREFIXES == ("/api/", "/mcp/")
     assert frozenset({"/.well-known/security.txt", "/healthz"}) == edge.EXACT
-    (route,) = MANIFEST["integration"]["nginx"]
+    route = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
     assert route["service"] == "flow-api"
     assert str(route["port"]) == SERVICES["flow-api"]["environment"][edge.PORT_ENV]
+    # The second host is for webhooks, through their relay only (ADR 0207).
+    hooks = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "hooks")
+    assert hooks["service"] == "flow-hook-relay"
 
 
 def test_librechat_offers_the_use_surface_only() -> None:
@@ -388,6 +393,7 @@ def test_internal_tls_comes_from_the_suite_pki_only() -> None:
         "flow-api",
         "flow-ingress",
         "flow-module-relay",
+        "flow-hook-relay",
         "flow-link-in",
     }
     assert requested["flow-db"]["uid"] == 999  # noqa: PLR2004 - postgres of the image
@@ -548,3 +554,22 @@ def test_only_the_acting_services_mount_the_halt_folder_read_only() -> None:
         mounted.add(name)
     assert mounted == {"flow-control", "flow-worker", "flow-doctor"}
     assert "halt.json:" not in COMPOSE_TEXT
+
+
+def test_every_gallery_template_finds_its_values_on_the_platform() -> None:
+    """A template that names `env.<value>` can be taken in the add-on only when
+    the environment files of the bundle set it; the default model is an alias
+    every model gateway of the core has."""
+    package = ADDON.parents[1] / "packages"
+    shipped = [
+        *(package / "flow-services/src/papaia_flow_services/templates").glob("*.yaml"),
+        *(package / "flow-definition/src/papaia_flow_definition/templates").glob("*/workflow.yaml"),
+    ]
+    used = {v for p in shipped for v in re.findall(r"\benv\.([a-z_]+)", p.read_text("utf-8"))}
+    assert "default_model" in used
+    needs = {n["alias"] for e in MANIFEST["exposes"] if "models" in e for n in e["models"]["needs"]}
+    for name in ("dev", "test", "prod"):
+        path = ADDON / "integration/papaia-flow" / f"environment-{name}.json"
+        values = json.loads(path.read_text("utf-8"))["values"]
+        assert used <= set(values), name
+        assert values["default_model"] in needs

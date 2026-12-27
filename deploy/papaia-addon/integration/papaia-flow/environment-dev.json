@@ -1,6 +1,6 @@
 {
   "name": "dev",
-  "values": {},
+  "values": {"default_model": "papaia-structured"},
   "connections": {
     "files": {"contract": "files@1", "endpoint": "provider-files"}
   }

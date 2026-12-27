@@ -263,3 +263,29 @@ def test_the_rules_of_the_store_hold_for_reads(
             assert big.output["code"] == "FLOW-ARTIFACT-TOO-LARGE"
 
     run(body())
+
+
+def test_a_csv_for_excel_is_kept_with_the_bytes_of_its_byte_order_mark(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """Template A3 puts the text of csv_write with utf-8-sig: the store holds
+    EF BB BF, not an escaped character, and the declared media type."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            store = await _armed(r)
+            run_id = await r.start(PEEK, {"id": "e-1", "data": {"ref": "x"}})
+            text = "﻿row;step;error\r\n1;Müller;x\r\n"
+            call = _call("artifact.put", {"content": text, "media_type": "text/csv"}, run_id)
+            put = await store.execute(call, origin_run=None, trigger={})
+            assert put.outcome is Outcome.OK
+            row = await r.env.pool.fetchrow(
+                "SELECT data, media_type FROM flow_providers.artifacts WHERE ref = $1",
+                put.output["ref"],
+            )
+            assert bytes(row["data"]).startswith(b"\xef\xbb\xbfrow;step;error\r\n1;M\xc3\xbcller")
+            assert row["media_type"] == "text/csv"
+
+    run(body())

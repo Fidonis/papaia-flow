@@ -16,12 +16,29 @@ export interface Template {
   readonly own: number | null;
   /** Whether the person may remove the own template. */
   readonly removable: boolean;
+  /** The connections the author chooses when taking it: placeholder, provider and label. */
+  readonly connections: readonly NeededConnection[];
+  /** The people the author names when taking it: placeholder group and question. */
+  readonly who: readonly NeededPeople[];
+}
+
+export interface NeededPeople {
+  readonly name: string;
+  readonly title: string;
+}
+
+export interface NeededConnection {
+  readonly name: string;
+  readonly provider: string;
+  readonly title: string;
 }
 
 export interface Created {
   readonly ok: boolean;
   readonly workflow: string;
   readonly problem: string;
+  /** The code of a refusal, "" without one. */
+  readonly code?: string;
 }
 
 export interface ServiceAccount {
@@ -77,6 +94,25 @@ function loaded<T>(answer: Answer, read: (body: Record<string, unknown>) => T): 
   return answer.status === 403 ? { kind: "forbidden" } : { kind: "failed" };
 }
 
+function readNeeded(value: unknown, lang: Language): NeededConnection[] {
+  return (Array.isArray(value) ? value : []).flatMap((raw): NeededConnection[] => {
+    const c = record(raw);
+    const name = str(c?.name);
+    const provider = str(c?.provider);
+    const title = c === null ? null : inLang(c.title, lang);
+    return name === null || !ID.test(name) || provider === null || title === null ? [] : [{ name, provider, title }];
+  });
+}
+
+function readPeople(value: unknown, lang: Language): NeededPeople[] {
+  return (Array.isArray(value) ? value : []).flatMap((raw): NeededPeople[] => {
+    const w = record(raw);
+    const name = str(w?.name);
+    const title = w === null ? null : inLang(w.title, lang);
+    return name === null || !ID.test(name) || title === null ? [] : [{ name, title }];
+  });
+}
+
 /** The answer of `GET /api/v1/start/templates`; malformed entries are left out. */
 export function readTemplates(body: Record<string, unknown>, lang: Language): Template[] {
   const list = Array.isArray(body.templates) ? body.templates : [];
@@ -96,6 +132,8 @@ export function readTemplates(body: Record<string, unknown>, lang: Language): Te
         locked: locked === null ? null : inLang(locked.reason, lang) ?? "",
         own: null,
         removable: false,
+        connections: readNeeded(t.connections, lang),
+        who: readPeople(t.who, lang),
       },
     ];
   });
@@ -121,6 +159,8 @@ function readOwn(body: Record<string, unknown>, lang: Language): Template[] {
         locked: locked === null ? null : inLang(locked.reason, lang) ?? "",
         own,
         removable: t.removable === true,
+        connections: [],
+        who: [],
       },
     ];
   });
@@ -201,7 +241,7 @@ export async function createDraft(
   const issues = Array.isArray(answer.body.issues) ? answer.body.issues : [];
   const first = record(issues[0]);
   const problem = (first === null ? null : str(first.message)) ?? str(answer.body.title) ?? "";
-  return { ok: false, workflow: "", problem };
+  return { ok: false, workflow: "", problem, code: str(answer.body.code) ?? "" };
 }
 
 export function readServiceAccounts(body: Record<string, unknown>): ServiceAccount[] {
@@ -217,7 +257,8 @@ export function readServiceAccounts(body: Record<string, unknown>): ServiceAccou
       {
         account,
         purpose: str(a.purpose) ?? "",
-        responsible: strings(a.responsible),
+        // The display names flow-api reads from the directory, the ids without them.
+        responsible: Array.isArray(a.responsible_names) && a.responsible_names.length === strings(a.responsible).length ? strings(a.responsible_names) : strings(a.responsible),
         targets: strings(a.targets),
         workflows: workflows.flatMap((w) => {
           const name = str(record(w)?.workflow);

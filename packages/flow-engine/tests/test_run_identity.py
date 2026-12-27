@@ -67,8 +67,21 @@ def test_a_service_run_without_a_declared_account_is_refused(
 def test_a_run_no_person_started_never_acts_as_a_person(trigger: str) -> None:
     with pytest.raises(RunIdentityError):
         for_run(trigger, "caller", person=ANNA)
-    with pytest.raises(RunIdentityError):
-        RunIdentity(trigger, "person", ANNA)
+    # Only as the owner stored with the release (ADR 0214), never as a
+    # person the event names.
+    with pytest.raises(RunIdentityError, match="names no owner"):
+        for_run(trigger, "owner", person=ANNA)
+    identity = for_run(trigger, "owner", owner=ANNA)
+    assert (identity.identity_kind, identity.subject) == ("person", ANNA)
+
+
+def test_only_the_owner_starts_a_run_as_the_owner_by_hand() -> None:
+    assert for_run("manual", "owner", person=ANNA, owner=ANNA).subject == ANNA
+    with pytest.raises(RunIdentityError) as caught:
+        for_run("manual", "owner", person="P-ben", owner=ANNA)
+    assert caught.value.code == "FLOW-OWNER-ONLY"
+    with pytest.raises(RunIdentityError, match="names no owner"):
+        for_run("schedule", "owner", owner="svc-flow-reports")
 
 
 def test_a_caller_run_acts_as_the_person_who_started_it() -> None:
@@ -122,7 +135,7 @@ def test_a_service_account_is_named_svc_flow_purpose(account: str) -> None:
 def test_a_person_is_not_a_service_account_and_modes_without_identity_are_refused() -> None:
     with pytest.raises(RunIdentityError, match="not a service account"):
         RunIdentity("manual", "person", "svc-flow-reports")
-    for mode in ("owner", "approver", ""):
+    for mode in ("approver", ""):
         with pytest.raises(RunIdentityError, match="names no identity"):
             for_run("manual", mode, person=ANNA, service_account="svc-flow-reports")
     with pytest.raises(RunIdentityError, match="unknown trigger"):

@@ -187,6 +187,16 @@ def _relay_tls(name: str) -> Rule:
     return rule
 
 
+def _hook_relay_tls(env: Mapping[str, str]) -> str | None:
+    """The way in for senders' webhooks in the add-on listens with TLS of the
+    suite PKI under kritis (ADR 0207), like the way in of flow-api."""
+    if not env.get("FLOW_HOOK_RELAY_UPSTREAM", "").strip():
+        return None  # not the hook relay
+    if env.get("FLOW_HOOK_RELAY_CERT", "").strip() and env.get("FLOW_HOOK_RELAY_KEY", "").strip():
+        return None
+    return "the way in for webhooks needs TLS of the suite PKI"
+
+
 def _edge_tls(env: Mapping[str, str]) -> str | None:
     """The way in from the reverse proxy of the core listens with TLS of the
     suite PKI (betrieb K-03, FLO-44-A4)."""
@@ -231,6 +241,7 @@ RULES: tuple[tuple[str, Rule], ...] = (
     ("FLOW_RELAY_CERT", _relay_tls("FLOW_RELAY_CERT")),
     ("FLOW_RELAY_KEY", _relay_tls("FLOW_RELAY_KEY")),
     ("FLOW_API_EDGE_CERT", _edge_tls),
+    ("FLOW_HOOK_RELAY_CERT", _hook_relay_tls),
     # Computed answers to webhook callers: under kritis only the fixed
     # acknowledgement (SE-40, ADR 0121 amended); empty means off there.
     ("FLOW_ANSWER_COMPUTED", _switch_on("FLOW_ANSWER_COMPUTED")),

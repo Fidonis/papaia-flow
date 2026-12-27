@@ -114,6 +114,8 @@ MAIL_TEMPLATE = "mail_template"
 # FLO-38-A5): Flow neither offers nor stores its own choice of them then.
 CORE_DECIDED = ("channels", "mute_info", "quiet_hours", "digest")
 MODULE = "Flow"
+# The notices of a workflow that runs as its owner (ADR 0214).
+OWNER_NOTICES = ("owner_delegation_missing", "owner_reauth")
 # Titles of the mail of the kit (subject ``<Art>: <Titel>``): the kind of
 # Flow stands in the title, never a value of a run (modul-flow 5.4).
 MAIL_TITLES: dict[str, dict[str, str]] = {
@@ -126,6 +128,16 @@ MAIL_TITLES: dict[str, dict[str, str]] = {
     "unreached": {"de": "Niemand erreicht im Ablauf {w}", "en": "Nobody reached in workflow {w}"},
     "held": {"de": "Lauf angehalten {w}", "en": "Run held {w}"},
     "account_locked": {"de": "Dienstkonto gesperrt {w}", "en": "Service account locked {w}"},
+    "owner_delegation_missing": {
+        "de": "Ablauf startet nicht {w}",
+        "en": "Workflow does not start {w}",
+    },
+    "owner_reauth": {"de": "Vollmacht erneuern {w}", "en": "Renew delegation {w}"},
+    "release": {"de": "Version freigeben {w}", "en": "Approve version {w}"},
+    "release_waiting": {
+        "de": "Version wartet weiter {w}",
+        "en": "Version still waits {w}",
+    },
     "unreachable": {
         "de": "Freigabe erreicht niemanden {w}",
         "en": "Approval reaches nobody {w}",
@@ -209,6 +221,63 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
             "Run held in workflow “{w}”",
             "A run of workflow “{w}” is held: a target system was not reachable after every"
             " attempt. Choose “Continue” once it runs again.",
+        ),
+    },
+    "owner_delegation_missing": {
+        "de": (
+            "Ablauf „{w}“ startet nicht",
+            "Der Ablauf „{w}“ läuft unter dem Konto seiner Eigentümerin oder seines"
+            " Eigentümers. Er ist gerade nicht gestartet, weil diese Person keine gültige"
+            " Vollmacht für Abläufe hat oder gesperrt ist. Erteilen Sie die Vollmacht unter"
+            " „Meine Vollmacht“ neu; ist die Person gesperrt, reicht die Vertretung eine neue"
+            " Freigabe ein.",
+        ),
+        "en": (
+            "Workflow “{w}” does not start",
+            "Workflow “{w}” runs under its owner's account. It did not start just now because"
+            " the owner holds no valid delegation for workflows or is locked. Grant the"
+            " delegation again under “My delegation”; if the owner is locked, the deputy"
+            " submits a new release.",
+        ),
+    },
+    "release_waiting": {
+        "de": (
+            "Version von „{w}“ wartet weiter auf Freigabe",
+            "Eine eingereichte Version des Ablaufs „{w}“ wartet länger als vorgesehen auf"
+            " eine Freigabe. Die Verwaltung von Flow kann sie jetzt ebenfalls geben. Öffnen"
+            " Sie die Aufgabe, lesen Sie, was sich ändert, und entscheiden Sie.",
+        ),
+        "en": (
+            "A version of “{w}” still waits for approval",
+            "A submitted version of workflow “{w}” has waited longer than intended for an"
+            " approval. The administrators of Flow can now give it as well. Open the task,"
+            " read what changes, and decide.",
+        ),
+    },
+    "release": {
+        "de": (
+            "Version von „{w}“ wartet auf Freigabe",
+            "Eine neue Version des Ablaufs „{w}“ wurde eingereicht und wartet auf eine"
+            " Freigabe, die Sie geben können. Öffnen Sie die Aufgabe, lesen Sie, was sich"
+            " ändert, und entscheiden Sie.",
+        ),
+        "en": (
+            "A version of “{w}” waits for approval",
+            "A new version of workflow “{w}” was submitted and waits for an approval you"
+            " can give. Open the task, read what changes, and decide.",
+        ),
+    },
+    "owner_reauth": {
+        "de": (
+            "Vollmacht erneuern für „{w}“",
+            "Ein Lauf des Ablaufs „{w}“ wartet: Die Vollmacht, unter der er läuft, ist"
+            " abgelaufen. Melden Sie sich an und erteilen Sie die Vollmacht neu; der Lauf"
+            " setzt dann am wartenden Schritt fort.",
+        ),
+        "en": (
+            "Renew the delegation for “{w}”",
+            "A run of workflow “{w}” waits: the delegation it runs under has expired. Sign in"
+            " and grant the delegation again; the run then continues at the waiting step.",
         ),
     },
     "account_locked": {
@@ -424,6 +493,8 @@ def render(
         if row["approval_task"] is not None and row["kind"] != "unreached"
         else f"/notifications/{row['id']}"
     )
+    if row["kind"] in ("release", "release_waiting") and row.get("release_id") is not None:
+        href = f"/tasks/releases/{row['release_id']}"
     lang = locale if locale in LOCALES else "en"
     texts = TEXTS[row["kind"]][lang]
     subject, text = (t.format(w=row["workflow"]) for t in texts)
@@ -466,6 +537,8 @@ class Message:
     # Only to webhook channels and not on the task list: the notice that a
     # task is done updates what a receiver shows (ADR 0150).
     webhook_only: bool = False
+    # The submitted version a notice of kind ``release`` leads to.
+    release: int | None = None
 
 
 @dataclass(frozen=True)
@@ -792,6 +865,111 @@ class Notifications:
         )
         return await self._record(con, message)
 
+    async def owner_notice(  # noqa: PLR0913 - the facts of one notice
+        self,
+        con: asyncpg.Connection,
+        *,
+        kind: str,
+        owner: str,
+        workflow: str,
+        folder: str,
+        run_id: int = 0,
+        day: str = "",
+    ) -> Recorded:
+        """A workflow that runs as its owner cannot go on (ADR 0214): the
+        owner and the deputy of the workflow are told. ``owner_delegation_missing``
+        has no run (``run_id`` 0) and is kept to one notice per workflow and
+        ``day``; ``owner_reauth`` to one per run. The text names no value of
+        the run."""
+        if kind not in OWNER_NOTICES:
+            raise ValueError(f"unknown owner notice {kind!r}")
+        deputy = await con.fetchval(
+            "SELECT deputy FROM flow_api.workflow_deputies WHERE workflow = $1", workflow
+        )
+        missing = kind == "owner_delegation_missing"
+        key = f"{kind}:{workflow}:{day}" if missing else f"{kind}:{run_id}"
+        message = Message(
+            dedup_key=key,
+            kind=kind,
+            run_id=run_id,
+            step="",
+            workflow=workflow,
+            folder=folder,
+            started_by=owner,
+            data_class=DATA_CLASSES[-1],
+            urgency="action",
+            persons=sorted({owner, deputy or ""} - {""}),
+            groups=[],
+        )
+        return await self._record(con, message)
+
+    async def release_submitted(  # noqa: PLR0913 - the facts of one submission
+        self,
+        con: asyncpg.Connection,
+        *,
+        release: int,
+        workflow: str,
+        folder: str,
+        submitter: str,
+        persons: Iterable[str],
+        groups: Iterable[str],
+        exclude: Iterable[str] = (),
+    ) -> Recorded:
+        """A version was submitted (issue 189): the persons who can decide
+        an open decision of it are told, once per release, with the way to
+        its page. The text names the workflow and nothing of the version."""
+        message = Message(
+            dedup_key=f"release:{release}",
+            kind="release",
+            run_id=0,
+            step="",
+            workflow=workflow,
+            folder=folder,
+            started_by=submitter,
+            data_class=DATA_CLASSES[-1],
+            urgency="action",
+            persons=sorted(set(persons)),
+            groups=sorted(set(groups)),
+            exclude=frozenset(exclude),
+            release=release,
+        )
+        return await self._record(con, message)
+
+    async def release_waiting(  # noqa: PLR0913 - the facts of one escalation
+        self,
+        con: asyncpg.Connection,
+        *,
+        release: int,
+        slot: str,
+        workflow: str,
+        folder: str,
+        submitter: str,
+        persons: Iterable[str],
+        groups: Iterable[str],
+        roles: Iterable[str],
+        exclude: Iterable[str] = (),
+    ) -> Recorded:
+        """A decision of a submitted version was escalated (ADR 0059, issue
+        189): who can decide it and the roles it went to are reminded, once
+        per release and slot, with the way to the page of the release."""
+        message = Message(
+            dedup_key=f"release:{release}:waiting:{slot}",
+            kind="release_waiting",
+            run_id=0,
+            step="",
+            workflow=workflow,
+            folder=folder,
+            started_by=submitter,
+            data_class=DATA_CLASSES[-1],
+            urgency="action",
+            persons=sorted(set(persons)),
+            groups=sorted(set(groups)),
+            roles=sorted(set(roles)),
+            exclude=frozenset(exclude),
+            release=release,
+        )
+        return await self._record(con, message)
+
     async def task_closed(self, con: asyncpg.Connection, task: Mapping[str, Any]) -> Recorded:
         """The notice that a decided task is done, to the persons it was
         assigned to, over webhook channels only (``task.closed``, ADR 0150).
@@ -939,15 +1117,27 @@ class Notifications:
             outbound = []
             # A held run keeps its own text: it is no approval nobody got.
             kind = (
-                kind if kind in ("step", "held", "account_locked", "unreachable") else "unreached"
+                kind
+                if kind
+                in (
+                    "step",
+                    "held",
+                    "account_locked",
+                    "unreachable",
+                    "release",
+                    "release_waiting",
+                    *OWNER_NOTICES,
+                )
+                else "unreached"
             )
             log.warning("notification of run %s reached nobody", message.run_id)
         now = self.clock()
         notification: int = await con.fetchval(
             "INSERT INTO flow_api.notifications (dedup_key, kind, run_id, step, workflow, folder,"
             " started_by, data_class, urgency, subject, body, approval_task, recipients,"
-            " undeliverable, warnings, created_at, origin_run)"
-            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)"
+            " undeliverable, warnings, created_at, origin_run, release_id)"
+            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,"
+            " $18)"
             " RETURNING id",
             message.dedup_key,
             kind,
@@ -966,6 +1156,7 @@ class Notifications:
             warnings,
             now,
             message.origin_run,
+            message.release,
         )
         told = [*((p, False) for p in persons), *((d, True) for d in deputies)]
         for person, deputy in told:
@@ -1183,7 +1374,8 @@ class Notifications:
                 "SELECT d.id AS delivery, d.person_id, d.channel, d.mode, d.attempts, d.round,"
                 " d.digest, d.fallback_reason, c.kind AS channel_kind, c.internal_target,"
                 " c.connection, c.enabled, a.mail, p.locale, dp.active, n.id, n.kind,"
-                " n.run_id, n.workflow, n.subject, n.body, n.approval_task, n.urgency,"
+                " n.run_id, n.workflow, n.subject, n.body, n.approval_task, n.release_id,"
+                " n.urgency,"
                 " (SELECT t.state FROM flow_api.notification_deliveries t"
                 "  WHERE t.notification_id = d.notification_id AND t.person_id = d.person_id"
                 "  AND t.channel = 'tasklist') AS seen"
@@ -1621,7 +1813,8 @@ class Notifications:
             return []
         rows = await self.pool.fetch(
             "SELECT n.id, n.kind, n.urgency, n.workflow, n.folder, n.run_id, n.subject, n.body,"
-            " n.approval_task, n.created_at, n.warnings, d.state, d.mode, p.locale,"
+            " n.approval_task, n.release_id, n.created_at, n.warnings, d.state, d.mode,"
+            " p.locale,"
             " ARRAY(SELECT o.channel FROM flow_api.notification_deliveries o"
             "  WHERE o.notification_id = n.id AND o.person_id = d.person_id"
             "  AND o.state = 'failed' ORDER BY o.channel) AS failed_channels"

@@ -130,6 +130,37 @@ describe("an approval with a form step", () => {
     });
   });
 
+  it("says who decided and when once the task is decided, and offers no decision", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": {
+        status: 200,
+        body: { ...APPROVAL, state: "decided", parameters: null, decision: "approved", decided_at: "2026-12-24T20:15:00Z", decided_by: ["Ben Becker"] },
+      },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} go={vi.fn()} />);
+    expect(await screen.findByText(/^Bereits entschieden: genehmigt von Ben Becker am /)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Genehmigen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ablehnen" })).toBeNull();
+  });
+
+  it("names the editor's spelling of a decision in words too", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": {
+        status: 200,
+        body: { ...APPROVAL, state: "decided", parameters: null, decision: "reject", decided_at: "2026-12-24T20:15:00Z", decided_by: [] },
+      },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} go={vi.fn()} />);
+    expect(await screen.findByText(/^Bereits entschieden: abgelehnt am /)).toBeTruthy();
+  });
+
+  it("says a task is no longer open when its run moved on", async () => {
+    const { fetcher } = api({ "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, state: "cancelled", parameters: null } } });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} go={vi.fn()} />);
+    expect(await screen.findByText(/^Diese Freigabe ist nicht mehr offen\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Genehmigen" })).toBeNull();
+  });
+
   it("says done once back from the sign-in and reads the result only once", async () => {
     const { fetcher, calls } = returned({ status: 200, body: { task: 7, status: 200, body: { decided: true } } });
     const forget = vi.fn();
@@ -138,6 +169,32 @@ describe("an approval with a form step", () => {
     expect(calls.filter((c) => c.path === "/auth/decision/r-1")).toHaveLength(1);
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
     expect(forget).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads as the workflow's title when the step has no name of its own", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, title: "purchase", workflow_title: "Bestellung", parameters: {} } },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} />);
+    expect(await screen.findByRole("heading", { name: "Bestellung" })).toBeTruthy();
+  });
+
+  it("says who started the run and since when the approval waits", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, parameters: {}, started_by_name: "Anna Albrecht", since: "2026-12-01T09:00:00+00:00" } },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} />);
+    expect(await screen.findByText("Anna Albrecht")).toBeTruthy();
+    expect(screen.getByText("Gestartet von")).toBeTruthy();
+    expect(screen.getByText("Wartet seit")).toBeTruthy();
+  });
+
+  it("leaves both out where flow-api names neither", async () => {
+    const { fetcher } = api({ "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, parameters: {}, started_by_name: "" } } });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} />);
+    expect(await screen.findByRole("button", { name: "Genehmigen" })).toBeTruthy();
+    expect(screen.queryByText("Gestartet von")).toBeNull();
+    expect(screen.queryByText("Wartet seit")).toBeNull();
   });
 
   it("ignores a result id that is not one", async () => {
@@ -446,6 +503,22 @@ describe("built-in forms", () => {
     fireEvent.change(screen.getByLabelText(/Betrag/), { target: { value: "120" } });
     fireEvent.click(screen.getByRole("button", { name: "Senden" }));
     expect((await screen.findByRole("status")).textContent).toContain("Gesendet.");
+  });
+
+  it("starts a workflow started by hand over POST /runs", async () => {
+    const manual = { forms: FORMS.forms.map((f) => ({ ...f, start: "manual" })) };
+    const { fetcher, calls } = api({
+      "GET /api/v1/forms": { status: 200, body: manual },
+      "POST /api/v1/runs": { status: 201, body: { run_id: 9 } },
+    });
+    render(<FormPage lang="de" name="travel-request" csrf="tok" fetcher={fetcher} />);
+    fireEvent.change(await screen.findByLabelText(/Betreff/), { target: { value: "Messe" } });
+    fireEvent.change(screen.getByLabelText(/Betrag/), { target: { value: "120" } });
+    fireEvent.click(screen.getByRole("button", { name: "Senden" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Gesendet.");
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/v1/runs");
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ workflow: "travel-request", input: { subject: "Messe", amount: 120 } });
   });
 
   it("points a missing delegation to the grant page (FLOW-108)", async () => {

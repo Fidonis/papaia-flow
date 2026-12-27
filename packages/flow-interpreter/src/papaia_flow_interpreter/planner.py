@@ -245,6 +245,9 @@ class Workflow:
     # runs of their chunks.
     batches: Mapping[int, BatchInfo] = field(default_factory=dict)
     batch_steps: Mapping[str, dict[str, Any]] = field(default_factory=dict)
+    # The person a workflow in mode 'owner' runs as: the submitter of its
+    # active release, stored at activation (ADR 0214); empty otherwise.
+    owner: str = ""
 
     @property
     def name(self) -> str:
@@ -311,9 +314,11 @@ class Interpreter:
         env: Mapping[str, Any] | None = None,
         subflows: Mapping[str, str] | None = None,
         capabilities: Mapping[str, str] | None = None,
+        owner: str = "",
     ) -> Workflow:
         """Load ``text`` under ``digest`` (the deployment digest; the
-        definition digest when none is given, as for a dry run)."""
+        definition digest when none is given, as for a dry run); ``owner``
+        is the person a workflow in mode 'owner' runs as (ADR 0214)."""
         report = validate_text(text, self.validation)
         if not report.ok:
             codes = ", ".join(f"{i.code} {i.path}" for i in report.issues)
@@ -335,6 +340,7 @@ class Interpreter:
             dict(capabilities or {}),
             {id(ref.step): info for ref, info in batches},
             {info.pointer: ref.step for ref, info in batches},
+            owner,
         )
         self.workflows[workflow.digest] = workflow
         return workflow
@@ -368,6 +374,7 @@ class Interpreter:
             run_as["mode"],
             service_account=run_as.get("identity"),
             person=started_by,
+            owner=workflow.owner,
             initiator_azp=initiator_azp,
             initiator_sub=started_by,
         )
@@ -404,15 +411,19 @@ class Interpreter:
 
     def trigger_identity(self, workflow: Workflow, trigger_id: str) -> RunIdentity:
         """The identity of a run a trigger starts without a person (FL-14,
-        D-06): the declared service account of the workflow. A document owner
-        or any other value of the event never becomes the identity
-        (FLO-28-A6); without an account :class:`RunIdentityError` is raised."""
+        D-06): the declared service account of the workflow, or in mode
+        'owner' the owner stored with its active release (ADR 0214). A
+        document owner or any other value of the event never becomes the
+        identity (FLO-28-A6); without either :class:`RunIdentityError` is
+        raised."""
         trigger = next(
             (t for t in workflow.spec.get("triggers") or [] if t.get("id") == trigger_id), None
         )
         kind = trigger_kind(str(trigger.get("type", "")) if trigger else "")
         run_as = workflow.spec["run_as"]
-        return for_run(kind, run_as["mode"], service_account=run_as.get("identity"))
+        return for_run(
+            kind, run_as["mode"], service_account=run_as.get("identity"), owner=workflow.owner
+        )
 
     def admits(self, workflow: Workflow, trigger_id: str, event: Any, now: dt.datetime) -> bool:
         """The trigger's filter ``when`` for one event: a run starts only when
@@ -1218,7 +1229,11 @@ class Interpreter:
 
     def plan_step(self, step: dict[str, Any], scope: _Scope, path: str) -> StepPlan:
         kind = base_type(step["type"])
-        config = {k: self._render(v, scope) for k, v in step.items() if k not in COMMON}
+        # ``title`` is a field of every step and no part of the configuration,
+        # but for an approval: it is what the person is asked, with the values
+        # of the run; the task shows it and the decision's hash covers it (SE-48).
+        shown = COMMON - {"title"} if kind == "approval" else COMMON
+        config = {k: self._render(v, scope) for k, v in step.items() if k not in shown}
         timeout = seconds(step["timeout"]) if "timeout" in step else None
         if kind == "wait":
             if "duration" in step and is_business(step["duration"]):
@@ -1235,8 +1250,7 @@ class Interpreter:
             if "duration" in step:
                 delay = seconds(step["duration"])
             else:
-                until = dt.datetime.fromisoformat(str(self._value(step["until"], scope)))
-                delay = (until - scope.now).total_seconds()
+                delay = self._until(step["until"], scope)
             return StepPlan(
                 id=path,
                 type=step["type"],
@@ -1323,6 +1337,18 @@ class Interpreter:
 
     def _value(self, text: Any, scope: _Scope) -> Any:
         return self._render(text, scope)
+
+    def _until(self, text: Any, scope: _Scope) -> float:
+        """Seconds to a ``wait@1`` until. Not a time, or one without its zone,
+        fails the step (FLOW-WAIT-UNTIL-TIME catches a fixed value; the value
+        of an expression is only known now)."""
+        try:
+            until = dt.datetime.fromisoformat(str(self._value(text, scope)))
+            return (until - scope.now).total_seconds()
+        except (ValueError, TypeError) as exc:
+            raise PlanFailure(
+                "", {"class": "expression", "detail": "until is no time with its zone"}
+            ) from exc
 
     def _truth(self, text: str, scope: _Scope) -> bool:
         return self._value(text, scope) is True

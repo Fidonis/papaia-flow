@@ -100,11 +100,17 @@ STATUS.update(
         "FLOW-LOOKUP-NOT-PROPOSED": 409,
         "FLOW-LOOKUP-PENDING": 409,
         "FLOW-APPROVAL-SCOPE-REQUIRED": 403,
+        # The identity provider gives the console no decision scope (SE-48 b):
+        # the installation is not set up, the person can do nothing about it.
+        "FLOW-APPROVAL-NOT-SET-UP": 503,
         # A token with the decision scope outside the decision (ADR 0147).
         "FLOW-APPROVAL-SCOPE-DECISION-ONLY": 403,
         # A decision from a client that is no decision client (FLO-30-A6).
         "FLOW-APPROVAL-CLIENT-REFUSED": 403,
         "FLOW-APPROVAL-NOT-ASSIGNED": 403,
+        # Assigned by a role or a short group name, without a role on the
+        # folder of the workflow (ADR 0077, addendum 3).
+        "FLOW-APPROVAL-FOLDER-ROLE": 403,
         # A built-in form with fields that do not fit (FL-09, FLO-10-A3).
         "FLOW-FORM-INVALID": 422,
         "FLOW-APPROVAL-SELF": 403,
@@ -150,6 +156,9 @@ STATUS.update(
         "FLOW-PERSON-INACTIVE": 409,
         "FLOW-SCHEDULE-NO-SA": 422,
         "FLOW-EVENT-NO-SA": 422,
+        # Runs as the owner of a workflow (ADR 0214).
+        "FLOW-OWNER-ONLY": 403,
+        "FLOW-OWNER-DELEGATION-MISSING": 409,
         # Service accounts of workflows (FLO-27-A5; ADR 0152).
         "FLOW-SERVICE-ACCOUNT-NOT-ALLOWED": 403,
         # Declared accounts and webhooks with a person's token (ADR 0169).
@@ -175,6 +184,8 @@ STATUS.update(
         "FLOW-BUNDLE-PERSONS": 409,
         "FLOW-IMPORT-REQUIREMENTS-UNMET": 409,
         "FLOW-CLONE-NAME-TAKEN": 409,
+        # metadata.folder names no folder (ADR 0210).
+        "FLOW-API-FOLDER-UNKNOWN": 422,
         "FLOW-PUBLISHER-NOT-PROPOSED": 409,
         "FLOW-PUBLISHER-SAME-PERSON": 403,
     }

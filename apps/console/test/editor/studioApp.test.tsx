@@ -43,7 +43,6 @@ describe("the block Studio-App (FLO-37-A6)", () => {
     const onApply = vi.fn();
     const apps = vi.fn(() => Promise.resolve(READY));
     const box = form(BASE, apps, onApply);
-    await user.click(within(box).getByText("Erweitert"));
     const choice = within(box).getByRole("combobox", { name: "Studio-App" });
     await waitFor(() => expect(within(choice).getAllByRole("option").map((o) => o.textContent)).toEqual(["Keine Studio-App", "Einkauf", "Urlaubsantrag"]));
     await user.selectOptions(choice, "Einkauf");
@@ -68,7 +67,6 @@ describe("the block Studio-App (FLO-37-A6)", () => {
     const onApply = vi.fn();
     const locked: StudioApps = { state: "locked", reason: "Studio ist in dieser Installation nicht eingerichtet." };
     const box = form(BASE, () => Promise.resolve(locked), onApply);
-    await user.click(within(box).getByText("Erweitert"));
     const choice = within(box).getByRole("combobox", { name: "Studio-App" });
     await waitFor(() => expect((choice as HTMLSelectElement).disabled).toBe(true));
     expect(within(box).getByText("Gesperrt: Studio ist in dieser Installation nicht eingerichtet.")).toBeTruthy();

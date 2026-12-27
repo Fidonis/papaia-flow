@@ -155,6 +155,11 @@
       "consequence": "submit_blocked",
       "todo": "Grundlage der Übermittlung wählen."
     },
+    "FLOW-CONNECTION-MISSING": {
+      "what": "{kind} „{step}“ hat keine Verbindung und kann so nicht arbeiten; aktiviert startet oder läuft der Ablauf an dieser Stelle nicht.",
+      "consequence": "change_kept",
+      "todo": "Wählen Sie im Schritt unter „Verbindung“ eine Verbindung; fehlt eine passende, bitten Sie {contact}."
+    },
     "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
       "what": "Eine Antwort ins Gespräch braucht den Start aus dem Gespräch.",
       "consequence": "submit_blocked",
@@ -186,9 +191,9 @@
       "todo": "Entfernen und in einer Verbindung hinterlegen."
     },
     "FLOW-EVENT-NO-SA": {
-      "what": "Abläufe, die bei einem Ereignis starten, brauchen ein Dienstkonto.",
+      "what": "Abläufe, die bei einem Ereignis starten, laufen unter Ihrem Konto mit Vollmacht oder unter einem Dienstkonto.",
       "consequence": "not_submitted",
-      "todo": "Wählen Sie unter ‚Weitere Einstellungen‘ ein Dienstkonto oder bitten Sie {contact} um eines."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ „Ich, auch wenn er von selbst startet“ oder ein Dienstkonto; um ein Dienstkonto bitten Sie {contact}."
     },
     "FLOW-EXPR-EMPTY": {
       "what": "Ein leerer Ausdruck.",
@@ -214,6 +219,11 @@
       "what": "'item' außerhalb einer Schleife.",
       "consequence": "submit_blocked",
       "todo": "Ausdruck in die Schleife verschieben."
+    },
+    "FLOW-EXPR-NOT-EXPRESSION": {
+      "what": "when, until oder items ist kein einzelner Ausdruck ${…}: Die Bedingung wäre nie wahr, die Schleife hätte nichts zu durchlaufen.",
+      "consequence": "submit_blocked",
+      "todo": "Den ganzen Wert als ${…} schreiben, etwa ${trigger.amount > 1000}."
     },
     "FLOW-EXPR-OUTSIDE-SUBSET": {
       "what": "Ein Ausdruck nutzt eine Funktion außerhalb der erlaubten Teilmenge.",
@@ -296,9 +306,9 @@
       "todo": "Für Schritte, die nach einer Freigabe Rechte brauchen, Modus 'service' mit einem Dienstkonto svc-flow-<zweck> verwenden."
     },
     "FLOW-IDENTITY-SECTION-LONG": {
-      "what": "Der 'caller'-Abschnitt ist lang.",
+      "what": "Der Ablauf läuft mit den Rechten der Person, die ihn startet, und seine Schritte dauern zusammen über 5 Minuten. Wurde die Person nicht kurz vorher angemeldet, kann der Lauf eine neue Anmeldung brauchen.",
       "consequence": "submit_blocked",
-      "todo": "Zeitlimits kürzen oder den Lauf direkt nach der Anmeldung starten."
+      "todo": "Geben Sie Schritten unter „Wenn etwas schiefgeht“ ein kürzeres Zeitlimit, oder starten Sie den Lauf direkt nach der Anmeldung."
     },
     "FLOW-IDENTITY-SECTION-ORDER": {
       "what": "Die Abschnitte des Laufs stehen nicht in der erlaubten Reihenfolge.",
@@ -306,9 +316,9 @@
       "todo": "Stellen Sie die Schritte der Person an den Anfang und den Rest in Blöcke 'as: service' auf oberster Ebene."
     },
     "FLOW-IDENTITY-SECTION-TOO-LONG": {
-      "what": "Der 'caller'-Abschnitt ist zu lang.",
+      "what": "Der Ablauf läuft mit den Rechten der Person, die ihn startet; dafür dürfen seine Schritte zusammen höchstens 10 Minuten dauern. Ein Schritt ohne eigenes Zeitlimit zählt mit 5 Minuten.",
       "consequence": "submit_blocked",
-      "todo": "Zeitlimits kürzen oder run_as mit Modus 'service' verwenden."
+      "todo": "Geben Sie Schritten unter „Wenn etwas schiefgeht“ ein kürzeres Zeitlimit, oder lassen Sie den Ablauf unter „Weitere Einstellungen › Identität“ mit einem Dienstkonto laufen."
     },
     "FLOW-IDENTITY-SERVICE-IDENTITY": {
       "what": "Modus 'service' braucht eine Identität.",
@@ -321,9 +331,9 @@
       "todo": "Ein deklariertes Dienstkonto svc-flow-<zweck> eintragen."
     },
     "FLOW-IDENTITY-SERVICE-REQUIRED": {
-      "what": "Dieser Auslöser braucht Modus 'service'.",
+      "what": "Dieser Auslöser startet ohne Person und braucht ein Dienstkonto.",
       "consequence": "submit_blocked",
-      "todo": "run_as mit Modus 'service' verwenden."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ ein Dienstkonto."
     },
     "FLOW-IDENTITY-WEBHOOK-PERSON": {
       "what": "Ein Webhook mit Personentoken läuft als diese Person.",
@@ -333,7 +343,7 @@
     "FLOW-KNOWLEDGE-NEEDS-PERSON": {
       "what": "„Wissensquelle finden“ geht nur mit der Identität einer Person.",
       "consequence": "not_submitted",
-      "todo": "Stellen Sie unter ‚Weitere Einstellungen‘ die Identität auf „Person, die den Lauf startet“."
+      "todo": "Stellen Sie unter „Weitere Einstellungen › Identität“ die Identität auf „Person, die den Lauf startet“."
     },
     "FLOW-KNOWLEDGE-NO-FEEDBACK": {
       "what": "Ein Lauf meldet keine Ergebnisse an die Wissenslandkarte.",
@@ -356,9 +366,14 @@
       "todo": "Das Ziel fest in die Definition schreiben."
     },
     "FLOW-REF-MISSING": {
-      "what": "Der Schritt „{step}“ verwendet „{value}“, den es im Ablauf nicht mehr gibt.",
+      "what": "Der Schritt „{step}“ verwendet einen Wert („{value}“), den es im Ablauf nicht mehr gibt.",
       "consequence": "submit_blocked",
       "todo": "Wählen Sie den Wert im Schritt neu aus."
+    },
+    "FLOW-TRIGGER-MISSING": {
+      "what": "Kein Auslöser: Der Ablauf hat nichts, womit er startet.",
+      "consequence": "submit_blocked",
+      "todo": "Wählen Sie einen Auslöser."
     },
     "FLOW-REL-ANSWER-SOURCE-CLASS": {
       "what": "Die Antwort an den Absender nutzt eine Quelle mit höherer Datenklasse als die Antwort.",
@@ -456,14 +471,14 @@
       "todo": "Bitten Sie den Betrieb, die Einstellung zu setzen, oder entfernen Sie den Bezug."
     },
     "FLOW-REQUIRED-MISSING": {
-      "what": "Im Schritt „{step}“ fehlt „{field}“.",
+      "what": "Im {kind} „{step}“ fehlt „{field}“.",
       "consequence": "submit_blocked",
-      "todo": "Öffnen Sie den Schritt und füllen Sie das Feld aus."
+      "todo": "Öffnen Sie den {kind} und füllen Sie das Feld aus."
     },
     "FLOW-SCHEDULE-NO-SA": {
-      "what": "Zeitgesteuerte Abläufe brauchen ein Dienstkonto.",
+      "what": "Zeitgesteuerte Abläufe laufen unter Ihrem Konto mit Vollmacht oder unter einem Dienstkonto.",
       "consequence": "not_submitted",
-      "todo": "Wählen Sie unter ‚Weitere Einstellungen‘ ein Dienstkonto oder bitten Sie {contact} um eines."
+      "todo": "Wählen Sie unter „Weitere Einstellungen › Identität“ „Ich, auch wenn er von selbst startet“ oder ein Dienstkonto; um ein Dienstkonto bitten Sie {contact}."
     },
     "FLOW-SCHEMA-INVALID": {
       "what": "Die Definition verletzt das Format.",
@@ -541,7 +556,7 @@
       "todo": "Typ korrigieren oder Anbieter registrieren."
     },
     "FLOW-TRIGGER-FIELD-UNKNOWN": {
-      "what": "Der Ablauf liest ein Feld, das sein Auslöser nicht liefert.",
+      "what": "Der Schritt „{step}“ verwendet einen Wert („{value}“), den der Auslöser nicht liefert.",
       "consequence": "submit_blocked",
       "todo": "Verwenden Sie ein Feld aus dem Ereignis des Auslösers oder entfernen Sie den Bezug."
     },
@@ -549,6 +564,11 @@
       "what": "Ein geprüfter Durchlass gibt abgewiesene Werte an einen Menschen, nennt aber niemanden.",
       "consequence": "submit_blocked",
       "todo": "Tragen Sie review.assignees ein (Rollen oder Personen) oder verwenden Sie on_reject: fail."
+    },
+    "FLOW-WAIT-UNTIL-TIME": {
+      "what": "Der feste Wartezeitpunkt (until) ist keine Zeit nach ISO 8601 mit Zeitzone.",
+      "consequence": "submit_blocked",
+      "todo": "Zeitpunkt mit Zone angeben, etwa 2027-01-04T08:00:00+01:00, oder einen Ausdruck ${…}."
     },
     "FLOW-YAML-ANCHOR": {
       "what": "Anker und Aliase sind nicht erlaubt.",

@@ -14,8 +14,25 @@ Flow drops as a duplicate (GW-26). The marker is the last (ctime_ns, path)
 delivered. The provider keeps no state: after a hard kill the next poll
 continues at Flow's marker.
 
+With ``subfolders`` the trigger also sees files in folders below the
+directory (at most :data:`DEPTH_MAX` levels, symbolic links not followed).
+A walk through subfolders visits at most :data:`SCAN_MAX` entries; a larger tree fails the
+poll (``invalid_input``) instead of skipping files for good. A subfolder the
+provider may not read is passed over with a warning; an unreadable
+directory itself fails the poll. ``pattern`` and ``exclude`` match the file
+name without regard to case, so ``*.pdf`` also finds ``SCAN.PDF`` as scanners
+and Windows name it; an ``exclude`` entry ending in ``/`` matches a subfolder instead (its
+name, or its path below the directory when the entry holds a ``/`` before
+the end), and the walk does not enter it. Hidden files and folders
+(``.name``) and the lock files of office programs (``~$name``,
+``.~lock.name#``) are never delivered: they appear while a document is open
+and are no document of their own.
+
 Action ``write_file`` (``idempotent``): writes a text or base64 file below the
-configured root. The file is written to a temporary name and renamed; the
+configured root, or an artifact of the run (``artifact``, ADR 0096), at most
+:data:`WRITE_MAX_BYTES`. A call without any of the three is refused (``invalid_input``, reason
+``content_missing``) instead of writing an empty file; an empty file takes
+``text: ""``. The file is written to a temporary name and renamed; the
 answer is recorded under the idempotency key before the call returns, so a
 repeated call, also after a restart, has the same answer and no second
 effect. Paths are confined to the root (no absolute paths, no ``..``, no
@@ -27,6 +44,12 @@ recorded under the idempotency key. A repeat without a key record (crash
 after the rename) finds the source gone and the target present and answers
 with the target. A target with different content is a ``conflict`` unless
 ``overwrite`` is set; a target with the same content completes the move.
+
+Action ``read_file`` (``safe``): hands a regular file below the root to Flow
+as an artifact of the call's execution (ADR 0096), so a reader such as
+``docs/pdf_text@1`` takes it by ``artifact``. The media type follows the
+file ending. With ``as_text`` a small UTF-8 file comes inline as ``text``
+too. Paths are confined to the root as above.
 """
 
 from __future__ import annotations
@@ -36,21 +59,38 @@ import binascii
 import fnmatch
 import hashlib
 import json
+import logging
+import mimetypes
 import os
 import time
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Protocol
+from urllib.parse import quote, urlsplit
 
+import httpx
 import uvicorn
 from starlette.applications import Starlette
 
+from papaia_flow_contract import limits
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
+from papaia_flow_sdk.artifacts import Fetcher, Uploader, fetch_input
+
+log = logging.getLogger(__name__)
 
 EVENT_TYPE = "papaia.flow.files.created.v1"
 KEYS_DIR = ".flow-keys"
 DEFAULT_SETTLE_S = 2.0
 WRITE_MAX_BYTES = 10 * 1024 * 1024
+DEPTH_MAX = 10
+SCAN_MAX = 50_000
+EXCLUDE_MAX = 20
+# Lock files of office programs: Microsoft Office and LibreOffice.
+_LOCK_PATTERNS = ("~$*", ".~lock.*#")
+# Inline text of read_file stays well inside an answer envelope (GW-01).
+TEXT_MAX_BYTES = 32 * 1024
+WEB_ADDRESS_MAX = 500
 
 MANIFEST: dict[str, Any] = {
     "apiVersion": "provider.flow.papaia/v1alpha",
@@ -68,7 +108,34 @@ MANIFEST: dict[str, Any] = {
             "schema": {
                 "type": "object",
                 "required": ["root"],
-                "properties": {"root": {"type": "string"}},
+                "properties": {
+                    "root": {"type": "string"},
+                    # Where a person opens the files of ``root`` in a browser,
+                    # for example the folder in the file share. With it every
+                    # action answers a ``link`` to the file itself; Flow never
+                    # calls this address.
+                    "web_address": {
+                        "type": "string",
+                        "maxLength": WEB_ADDRESS_MAX,
+                        "pattern": "^https://[^\\s?#@]+$",
+                        "title": {
+                            "de": "Web-Adresse des Ordners",
+                            "en": "Web address of the folder",
+                        },
+                        "description": {
+                            "de": (
+                                "Adresse, unter der Personen diesen Ordner im Browser öffnen, "
+                                "zum Beispiel in der Dateiablage. Eine Freigabe verlinkt dann "
+                                "direkt auf die Datei."
+                            ),
+                            "en": (
+                                "Address at which persons open this folder in a browser, for "
+                                "example in the file share. An approval then links to the "
+                                "file itself."
+                            ),
+                        },
+                    },
+                },
             }
         },
         "triggers": [
@@ -87,6 +154,12 @@ MANIFEST: dict[str, Any] = {
                         "directory": {"type": "string"},
                         "pattern": {"type": "string"},
                         "settle_s": {"type": "number", "minimum": 0},
+                        "subfolders": {"type": "boolean"},
+                        "exclude": {
+                            "type": "array",
+                            "maxItems": EXCLUDE_MAX,
+                            "items": {"type": "string", "minLength": 1, "maxLength": 200},
+                        },
                     },
                 },
                 "events": [
@@ -118,9 +191,21 @@ MANIFEST: dict[str, Any] = {
                 "input_schema": {
                     "type": "object",
                     "required": ["path"],
+                    # One of them; ``text: ""`` writes an empty file.
+                    "anyOf": [
+                        {"required": ["text"]},
+                        {"required": ["artifact"]},
+                        {"required": ["content_base64"]},
+                    ],
                     "properties": {
                         "path": {"type": "string"},
                         "text": {"type": "string"},
+                        # An artifact of the run, such as a filled document (ADR 0096).
+                        "artifact": {
+                            "type": "object",
+                            "required": ["ref"],
+                            "properties": {"ref": {"type": "string"}},
+                        },
                         "content_base64": {"type": "string"},
                         "overwrite": {"type": "boolean"},
                     },
@@ -129,6 +214,7 @@ MANIFEST: dict[str, Any] = {
                     "type": "object",
                     "properties": {
                         "path": {"type": "string"},
+                        "link": {"type": "string"},
                         "size": {"type": "integer"},
                         "sha256": {"type": "string"},
                     },
@@ -156,11 +242,49 @@ MANIFEST: dict[str, Any] = {
                     "properties": {
                         "from": {"type": "string"},
                         "path": {"type": "string"},
+                        "link": {"type": "string"},
                         "size": {"type": "integer"},
                         "sha256": {"type": "string"},
                     },
                 },
                 "errors": ["invalid_input", "not_found", "conflict", "forbidden", "retryable"],
+            },
+            {
+                "name": "read_file",
+                "version": 1,
+                "title": {"en": "Read a file from a folder", "de": "Datei aus Ordner lesen"},
+                "effect": "read",
+                "retry": "safe",
+                "timeout": "60s",
+                "input_schema": {
+                    "type": "object",
+                    "required": ["path"],
+                    "properties": {
+                        "path": {"type": "string"},
+                        "as_text": {"type": "boolean"},
+                    },
+                },
+                "output_schema": {
+                    "type": "object",
+                    "properties": {
+                        "artifact": {
+                            "type": "object",
+                            "required": ["ref", "sha256", "size", "media_type"],
+                            "properties": {
+                                "ref": {"type": "string"},
+                                "sha256": {"type": "string"},
+                                "size": {"type": "integer"},
+                                "media_type": {"type": "string"},
+                            },
+                        },
+                        "path": {"type": "string"},
+                        "link": {"type": "string"},
+                        "size": {"type": "integer"},
+                        "media_type": {"type": "string"},
+                        "text": {"type": "string"},
+                    },
+                },
+                "errors": ["invalid_input", "not_found", "forbidden", "permanent", "retryable"],
             },
         ],
     },
@@ -180,6 +304,131 @@ def _confine(root: Path, relative: str) -> Path:
     if not target.is_relative_to(root) or target == root:
         raise ActionFailure("forbidden", "path outside the root")
     return target
+
+
+def web_address(connection: Any) -> str | None:
+    """The checked ``web_address`` of a connection, without a slash at its
+    end; None when it has none. Refused (``invalid_input``): another scheme
+    than https, credentials, a query, a fragment or white space, so that a
+    link built from it leads where the setting says."""
+    config = connection.get("config") if isinstance(connection, dict) else None
+    value = config.get("web_address") if isinstance(config, dict) else None
+    if value is None or value == "":
+        return None
+    if (
+        not isinstance(value, str)
+        or len(value) > WEB_ADDRESS_MAX
+        or any(c.isspace() for c in value)
+    ):
+        raise ActionFailure("invalid_input", "web_address: an https address")
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname
+    except ValueError as exc:
+        raise ActionFailure("invalid_input", "web_address: an https address") from exc
+    if (
+        parts.scheme != "https"
+        or not host
+        or parts.username is not None
+        or parts.password is not None
+        or parts.query
+        or parts.fragment
+    ):
+        raise ActionFailure("invalid_input", "web_address: an https address without credentials")
+    return value.rstrip("/")
+
+
+def linked(answer: dict[str, Any], call: dict[str, Any]) -> dict[str, Any]:
+    """``answer`` with ``link``: the address of the file under the
+    connection's ``web_address``, each part of the path encoded; without
+    that setting the path itself, so a workflow can always name ``link``."""
+    base = web_address(call.get("connection"))
+    path = str(answer["path"])
+    if base is None:
+        return {**answer, "link": path}
+    return {**answer, "link": base + "/" + "/".join(quote(p, safe="") for p in path.split("/"))}
+
+
+def _mib(size: int) -> str:
+    return f"{size / (1024 * 1024):.1f} MiB"
+
+
+def _too_large(size: int) -> str:
+    return (
+        f"the file of {_mib(size)} is larger than the {_mib(limits.ARTIFACT_MAX_BYTES)}"
+        " a step hands over (GW-04)"
+    )
+
+
+def _matches(name: str, pattern: str) -> bool:
+    """A name pattern without regard to case: ``*.pdf`` takes ``A.PDF``."""
+    return fnmatch.fnmatchcase(name.casefold(), pattern.casefold())
+
+
+def _exclude(config: dict[str, Any]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """File name patterns and folder patterns (entries ending in ``/``)."""
+    value = config.get("exclude", [])
+    if (
+        not isinstance(value, list)
+        or len(value) > EXCLUDE_MAX
+        or not all(isinstance(x, str) and 0 < len(x) <= 200 for x in value)  # noqa: PLR2004
+    ):
+        raise ActionFailure("invalid_input", f"exclude is a list of at most {EXCLUDE_MAX} patterns")
+    folders = tuple(x.rstrip("/") for x in value if x.endswith("/"))
+    names = tuple(x for x in value if not x.endswith("/"))
+    if any("/" in x for x in names) or not all(folders) or any(x.startswith("/") for x in folders):
+        raise ActionFailure(
+            "invalid_input",
+            "exclude: no '/' in a file name pattern; a folder ends in '/', not starts",
+        )
+    return (*_LOCK_PATTERNS, *names), folders
+
+
+class _Walk:
+    """Regular files below a directory to ``depth`` folders down; hidden
+    entries and symbolic links are passed over, at most ``SCAN_MAX`` entries
+    are visited."""
+
+    def __init__(self, root: Path, depth: int, skip: tuple[str, ...] = ()) -> None:
+        self.root = root
+        self.depth = depth
+        self.skip = skip
+        self.visited = 0
+
+    def _skipped(self, folder: os.DirEntry[str]) -> bool:
+        rel = Path(folder.path).relative_to(self.root).as_posix()
+        return any(_matches(rel if "/" in x else folder.name, x) for x in self.skip)
+
+    def files(self) -> Iterator[os.DirEntry[str]]:
+        yield from self._below(self.root, self.depth)
+
+    def _below(self, folder: Path, depth: int) -> Iterator[os.DirEntry[str]]:
+        try:
+            entries = os.scandir(folder)
+        except PermissionError:
+            if folder == self.root:
+                raise ActionFailure("forbidden", "the directory is not readable") from None
+            # One locked subfolder does not stop the deliveries of the others.
+            log.warning(
+                "files: subfolder not readable, passed over: %s",
+                folder.relative_to(self.root).as_posix(),
+            )
+            return
+        with entries as it:
+            for entry in it:
+                self.visited += 1
+                if self.depth and self.visited > SCAN_MAX:
+                    raise ActionFailure(
+                        "invalid_input",
+                        f"folder too large for subfolders (more than {SCAN_MAX} entries);"
+                        " narrow the directory or the pattern",
+                    )
+                if entry.name.startswith("."):
+                    continue
+                if entry.is_file(follow_symlinks=False):
+                    yield entry
+                elif depth > 0 and entry.is_dir(follow_symlinks=False) and not self._skipped(entry):
+                    yield from self._below(Path(entry.path), depth - 1)
 
 
 def _position(text: str | None) -> tuple[int, str] | None:
@@ -214,12 +463,16 @@ class FilesProvider:
         if not base.is_relative_to(self.root) or not base.is_dir():
             raise ActionFailure("invalid_input", "directory missing or outside the root")
         pattern = str(config.get("pattern", "*"))
+        exclude, folders = _exclude(config)
+        subfolders = config.get("subfolders", False)
+        if not isinstance(subfolders, bool):
+            raise ActionFailure("invalid_input", "subfolders is true or false")
         settle_ns = int(float(config.get("settle_s", DEFAULT_SETTLE_S)) * 1e9)
         horizon = int(self.clock() * 1e9) - settle_ns
         after = _position(position)
         found: list[tuple[int, str, os.stat_result]] = []
-        for entry in os.scandir(base):
-            if not entry.is_file(follow_symlinks=False) or not fnmatch.fnmatch(entry.name, pattern):
+        for entry in _Walk(base, DEPTH_MAX if subfolders else 0, folders).files():
+            if not _matches(entry.name, pattern) or any(_matches(entry.name, x) for x in exclude):
                 continue
             st = entry.stat(follow_symlinks=False)
             rel = Path(entry.path).relative_to(self.root).as_posix()
@@ -257,15 +510,26 @@ class FilesProvider:
         target = _confine(self.root, data["path"])
         if "text" in data and "content_base64" in data:
             raise ActionFailure("invalid_input", "give text or content_base64, not both")
+        if "text" not in data and "content_base64" not in data:
+            # A missing value is a mistake in the flow, not an empty file.
+            raise ActionFailure(
+                "invalid_input",
+                "content_missing: give text, artifact or content_base64;"
+                ' text "" writes an empty file',
+            )
         try:
             if "content_base64" in data:
                 content = base64.b64decode(str(data["content_base64"]), validate=True)
             else:
-                content = str(data.get("text", "")).encode("utf-8")
+                content = str(data["text"]).encode("utf-8")
         except binascii.Error as exc:
             raise ActionFailure("invalid_input", "content_base64 is not base64") from exc
         if len(content) > WRITE_MAX_BYTES:
-            raise ActionFailure("invalid_input", "content too large")
+            raise ActionFailure(
+                "invalid_input",
+                f"content of {_mib(len(content))} is larger than the {_mib(WRITE_MAX_BYTES)}"
+                " a file step writes",
+            )
         digest = hashlib.sha256(content).digest()
         same = target.is_file() and hashlib.sha256(target.read_bytes()).digest() == digest
         if target.exists() and not same and not data.get("overwrite", False):
@@ -326,19 +590,83 @@ class FilesProvider:
         os.replace(tmp_record, record)
         return answer
 
+    def read_file(self, data: Any) -> tuple[bytes, dict[str, Any]]:
+        """The content and the answer without the artifact."""
+        if not isinstance(data, dict) or not isinstance(data.get("path"), str):
+            raise ActionFailure("invalid_input", "path is required")
+        as_text = data.get("as_text", False)
+        if not isinstance(as_text, bool):
+            raise ActionFailure("invalid_input", "as_text is true or false")
+        target = _confine(self.root, data["path"])
+        if not target.is_file():
+            raise ActionFailure("not_found", "no such file")
+        if target.stat().st_size > limits.ARTIFACT_MAX_BYTES:
+            raise ActionFailure("permanent", _too_large(target.stat().st_size))
+        content = target.read_bytes()
+        if len(content) > limits.ARTIFACT_MAX_BYTES:
+            raise ActionFailure("permanent", _too_large(len(content)))
+        media = mimetypes.guess_type(target.name, strict=True)[0] or "application/octet-stream"
+        answer: dict[str, Any] = {
+            "path": target.relative_to(self.root).as_posix(),
+            "size": len(content),
+            "media_type": media,
+        }
+        if as_text:
+            if len(content) > TEXT_MAX_BYTES:
+                raise ActionFailure(
+                    "invalid_input", f"as_text takes a file of at most {TEXT_MAX_BYTES} bytes"
+                )
+            try:
+                answer["text"] = content.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ActionFailure("invalid_input", "the file is not UTF-8 text") from exc
+        return content, answer
+
 
 def _sha(path: Path) -> bytes:
     return hashlib.sha256(path.read_bytes()).digest()
 
 
-def create_app(root: Path) -> Starlette:
+class _Channel(Uploader, Fetcher, Protocol):
+    """The Flow client: takes read files, hands over artifacts to write."""
+
+
+def create_app(root: Path, artifacts: _Channel | None = None) -> Starlette:
+    """``artifacts``: the Flow client that takes read files and hands over the
+    artifacts of the run (ADR 0096)."""
     provider = FilesProvider(root)
 
     async def write(data: Any, call: dict[str, Any]) -> Any:
-        return provider.write_file(data, str(call["idempotency_key"]))
+        if isinstance(data, dict) and "artifact" in data:
+            if "text" in data or "content_base64" in data:
+                raise ActionFailure("invalid_input", "give artifact, text or content_base64")
+            content, _ = await fetch_input(artifacts, data["artifact"], WRITE_MAX_BYTES)
+            rest = {k: v for k, v in data.items() if k != "artifact"}
+            data = {**rest, "content_base64": base64.b64encode(content).decode("ascii")}
+        return linked(provider.write_file(data, str(call["idempotency_key"])), call)
 
     async def move(data: Any, call: dict[str, Any]) -> Any:
-        return provider.move_file(data, str(call["idempotency_key"]))
+        return linked(provider.move_file(data, str(call["idempotency_key"])), call)
+
+    async def read(data: Any, call: dict[str, Any]) -> Any:
+        if artifacts is None:
+            raise ActionFailure("permanent", "no artifact channel to Flow is configured")
+        execution = str(call.get("execution_id") or "")
+        if not execution:
+            raise ActionFailure("invalid_input", "reading a file needs the call's execution id")
+        content, answer = provider.read_file(data)
+        try:
+            ref = await artifacts.upload_artifact(
+                content, answer["media_type"], execution=execution
+            )
+        except httpx.HTTPError as exc:
+            raise ActionFailure(
+                "retryable", f"artifact upload failed: {type(exc).__name__}"
+            ) from exc
+        return linked(
+            {"artifact": {k: ref[k] for k in ("ref", "sha256", "size", "media_type")}, **answer},
+            call,
+        )
 
     async def poll(body: dict[str, Any]) -> dict[str, Any]:
         sub = str(body.get("subscription", ""))
@@ -353,12 +681,13 @@ def create_app(root: Path) -> Starlette:
         )
 
     async def check(connection: dict[str, Any]) -> None:
+        web_address(connection)
         if not provider.root.is_dir():
             raise ActionFailure("not_found", "root directory missing")
 
     return provider_app(
         MANIFEST,
-        actions={"write_file": write, "move_file": move},
+        actions={"write_file": write, "move_file": move, "read_file": read},
         polls={"new_file": poll},
         check=check,
     )

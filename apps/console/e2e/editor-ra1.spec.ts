@@ -5,6 +5,14 @@
 // e2e/server.py; flow-api's own checks of the save are its database tests.
 import { expect, test, type Page } from "@playwright/test";
 
+/** A picked block opens its settings; the test goes on in the canvas. */
+async function closeSettings(page: Page): Promise<void> {
+  const side = page.locator(".flow-editor-side");
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+}
+
 async function signIn(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -14,6 +22,7 @@ async function signIn(page: Page, path: string): Promise<void> {
 async function insert(page: Page, point: string, block: string): Promise<void> {
   await page.getByRole("button", { name: point }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: block }).click();
+  await closeSettings(page);
 }
 
 test("RA1: Anna creates, configures, saves and reopens a workflow in the editor", async ({ page }) => {
@@ -25,7 +34,7 @@ test("RA1: Anna creates, configures, saves and reopens a workflow in the editor"
 
   await page.getByLabel("Titel").fill("Urlaubsantrag RA1");
   await expect(page.getByLabel("Kurzname")).toHaveValue("urlaubsantrag-ra1");
-  await page.getByLabel("Ordner").fill("personal");
+  await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 
   await insert(page, "Auslöser einfügen", "Formular");

@@ -87,6 +87,9 @@ approvals in the task list.
   are not listed to the deputy.
 - **Neutral**: the console shows no greeting setting of its own yet; it
   reads the value over the route.
+- **Changed**: `default_folder` now offers the folders the person may
+  create workflows in, group bindings included, never the root; see
+  ADR 0210.
 
 ## Alternatives considered
 

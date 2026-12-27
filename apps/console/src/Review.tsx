@@ -12,6 +12,7 @@ import {
   type Decision,
   type Line,
   type ModelDependent,
+  type OutlineItem,
   type Release,
   type Result,
 } from "./releaseApi";
@@ -38,7 +39,7 @@ export interface ReviewProps {
   readonly turnOn?: (id: number, csrf: string) => Promise<Result<string | null>>;
 }
 
-const SLOTS = new Set(["reviewer", "data_owner", "dpo", "works_council", "service_account"]);
+const SLOTS = new Set(["reviewer", "data_owner", "dpo", "works_council", "service_account", "entry:1", "entry:2"]);
 const CHANGE_KEYS: Readonly<Record<string, TextKey>> = {
   first_version: "change.firstVersion",
   step_added: "change.stepAdded",
@@ -89,6 +90,19 @@ export function ChangeList({ lang, changes }: { readonly lang: Language; readonl
         );
       })}
     </List>
+  );
+}
+
+/** What the workflow does, in order: triggers first, nested steps indented. */
+function Outline({ lang, items }: { readonly lang: Language; readonly items: readonly OutlineItem[] }) {
+  return (
+    <ol className="flow-review-outline">
+      {items.map((o, i) => (
+        <li key={i} style={{ marginInlineStart: `${o.depth * 1.5}rem` }}>
+          {text(lang, o.kind === "trigger" ? "review.outlineTrigger" : "review.outlineStep", { name: o.name, kind: o.block[lang] ?? o.block.en ?? "" })}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -188,13 +202,16 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
   const reviewSlot = SLOTS.has(slot) ? slot : "reviewer";
   const own = r.selfReview || refusal?.code === "FLOW-REVIEW-SELF";
   const rejection = r.decisions.find((d) => d.decision === "reject" && d.reason !== null);
+  // The slot of this page is decided: the decision stands, the buttons go.
+  const decided = r.decisions.some((d) => d.slot === reviewSlot);
 
   const finish = (answer: Result<Release>) => {
     setBusy(false);
     setAsking(null);
     if (answer.kind === "ok") {
       setRefusal(null);
-      setRelease(answer);
+      // Read the release again: the answer of a decision carries no compare.
+      load();
     } else {
       setRefusal({ status: answer.status, code: answer.code });
     }
@@ -222,15 +239,45 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
       <Alert tone={r.state === "active" || r.state === "approved" ? "success" : r.state === "rejected" ? "warning" : "info"}>
         <Message>{statusLine(lang, r, version)}</Message>
       </Alert>
+      {r.state === "submitted" && r.unfillableAccount !== null && (
+        <Alert tone="warning">
+          <Message>{text(lang, "review.unfillable", { account: r.unfillableAccount })}</Message>
+        </Alert>
+      )}
       {rejection !== undefined && (
         <p>
           {text(lang, "review.reason")} {rejection.reason}
         </p>
       )}
+      {decided && r.state === "submitted" && (
+        <Alert tone="success">
+          <Message>
+            {text(lang, "review.yourDecision")} {text(lang, "review.stillWaiting")} <a href="/tasks">{text(lang, "review.backToTasks")}</a>
+          </Message>
+        </Alert>
+      )}
+      <p>{text(lang, "review.submitted", { person: r.submitterName, date: when(lang, r.createdAt) })}</p>
+      {r.changeNote !== "" && (
+        <p>
+          {text(lang, "review.note")} {r.changeNote}
+        </p>
+      )}
+      {r.outline.length > 0 && (
+        <Card title={text(lang, "review.outline")} id="review-outline">
+          <Outline lang={lang} items={r.outline} />
+          <p>
+            <a href={`/workflows/${encodeURIComponent(r.workflow)}`}>{text(lang, "review.openWorkflow", { name: r.title })}</a>
+          </p>
+        </Card>
+      )}
       <Card title={text(lang, "review.changes")} id="review-changes">
         {r.versionBefore !== null && <p>{text(lang, "review.against", { version: r.versionBefore })}</p>}
         <ChangeList lang={lang} changes={r.changes} />
-        <Compare lang={lang} lines={r.lines} cut={r.cut} />
+        {/* The text compare is for those who want the details (round 2, no. 9). */}
+        <details>
+          <summary>{text(lang, "review.compareShow")}</summary>
+          <Compare lang={lang} lines={r.lines} cut={r.cut} />
+        </details>
       </Card>
       {r.modelDependent.length > 0 && <ModelNotice lang={lang} steps={r.modelDependent} />}
       {r.decisions.length > 0 && (
@@ -250,7 +297,7 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           }}
         />
       )}
-      {!own && r.state === "submitted" && (
+      {!own && !decided && r.state === "submitted" && (
         <div>
           <div className={classes.field}>
             <label htmlFor="review-reason">
@@ -274,7 +321,8 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           </div>
         </div>
       )}
-      {r.state === "approved" && (
+      {r.state === "approved" && !r.mayActivate && <p>{text(lang, "review.activateBy")}</p>}
+      {r.state === "approved" && r.mayActivate && (
         <div className={classes.formActions}>
           <button type="button" className={classes.btn} data-pk-variant="primary" disabled={busy} onClick={() => setAsking({ kind: "activate" })}>
             {text(lang, "review.activate")}
@@ -285,39 +333,46 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
         <Confirm
           lang={lang}
           action="release.approve"
-          title={text(lang, "review.approveTitle", { name: r.workflow })}
+          title={text(lang, "review.approveTitle", { name: r.title })}
           confirm={text(lang, "review.approve")}
           busy={busy}
           onConfirm={() => onDecide("approve")}
           onCancel={() => setAsking(null)}
         >
-          <p>{text(lang, "review.affects", { name: r.workflow, person: r.submitterName })}</p>
+          <p>{text(lang, "review.affects", { name: r.title, person: r.submitterName })}</p>
         </Confirm>
       )}
       {asking?.kind === "reject" && (
         <Confirm
           lang={lang}
           action="release.reject"
-          title={text(lang, "review.rejectTitle", { name: r.workflow })}
+          title={text(lang, "review.rejectTitle", { name: r.title })}
           confirm={text(lang, "review.reject")}
           busy={busy}
           onConfirm={() => onDecide("reject")}
           onCancel={() => setAsking(null)}
         >
-          <p>{text(lang, "review.affects", { name: r.workflow, person: r.submitterName })}</p>
+          <p>{text(lang, "review.affects", { name: r.title, person: r.submitterName })}</p>
         </Confirm>
       )}
       {asking?.kind === "activate" && (
         <Confirm
           lang={lang}
           action="release.activate"
-          title={text(lang, "review.activateTitle", { name: r.workflow })}
+          title={text(lang, "review.activateTitle", { name: r.title })}
           confirm={text(lang, "review.activate")}
           busy={busy}
           onConfirm={onActivate}
           onCancel={() => setAsking(null)}
         >
-          <p>{text(lang, "review.activateAffects", { name: r.workflow })}</p>
+          <p>{text(lang, "review.activateAffects", { name: r.title })}</p>
+          {r.existingFiles.map((e, i) => (
+            <p key={i} role="note">
+              {text(lang, e.subfolders ? "review.existingFilesBelow" : "review.existingFiles", {
+                folder: e.directory === "" ? text(lang, "review.existingFilesRoot") : `„${e.directory}“`,
+              })}
+            </p>
+          ))}
         </Confirm>
       )}
     </div>

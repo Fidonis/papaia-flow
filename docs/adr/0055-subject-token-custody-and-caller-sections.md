@@ -66,6 +66,18 @@ own ADR.
   `FLOW-IDENTITY-SECTION-TOO-LONG` (T-74). Waiting steps were already
   rejected (ADR 0011).
 
+  *Amendment (#106):* only steps with a step plan of their own count, with
+  their time limit or 300 s without one. A container (`try`, `block`,
+  `switch`, `for`, `parallel`, `repeat`) counts by its steps. The kinds the
+  planner works out itself (`UNPLANNED_KINDS`: the containers, `set`,
+  `transform`, `data`, `end`) count 0 s, so a guard made of a try and a
+  value step or an end no longer makes a run too long. The count is an
+  estimate before the save; the runtime check of the section (a step is
+  claimed only when its deadline lies within the section, otherwise the run
+  goes to `needs_reauth`) stays the real bound. Known gaps (#107): a loop
+  counts its steps once, `llm.tools` counts once despite `max_rounds`, and
+  `validate` counts 300 s although its review runs inline.
+
 ## Consequences
 
 - **Positive**: the subject token never leaves `flow-control`, is useless

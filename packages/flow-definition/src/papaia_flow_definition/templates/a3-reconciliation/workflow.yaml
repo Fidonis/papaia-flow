@@ -77,6 +77,8 @@ spec:
           input:
             rows: "${steps.match.output.errors}"
             columns: [row, step, error]
+            delimiter: ";"
+            encoding: utf-8-sig
         - id: keep
           type: artifact.put@1
           name: "reconciliation-errors-${trigger.data.local}.csv"

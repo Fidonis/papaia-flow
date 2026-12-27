@@ -169,6 +169,11 @@
   "cause": "'item' gibt es nur in for und batch.",
   "next": "Ausdruck in die Schleife verschieben."
  },
+ "FLOW-EXPR-NOT-EXPRESSION": {
+  "text": "Bedingung oder Liste ist kein Ausdruck.",
+  "cause": "when, until und items gelten nur als ein einziger Ausdruck ${…}; Text davor, danach oder stattdessen ergibt eine Zeichenkette: die Bedingung ist nie wahr, die Schleife hat nichts zu durchlaufen.",
+  "next": "Den ganzen Wert als ${…} schreiben, etwa ${trigger.amount > 1000}."
+ },
  "FLOW-EXPR-OUTSIDE-SUBSET": {
   "text": "Ein Ausdruck nutzt eine Funktion außerhalb der erlaubten Teilmenge.",
   "cause": "Flow erlaubt eine feste CEL-Teilmenge (AR-08).",
@@ -654,6 +659,11 @@
   "cause": "Dem Token fehlt die Berechtigung flow:approval.decide. Chat- und Assistant-Anwendungen erhalten sie nie.",
   "next": "Öffnen Sie die Aufgabe in Flow und melden Sie sich dort an."
  },
+ "FLOW-APPROVAL-NOT-SET-UP": {
+  "text": "Freigaben können in dieser Installation gerade nicht entschieden werden.",
+  "cause": "Die Anmeldung gibt Flow die Berechtigung flow:approval.decide nicht. Das ist eine Einstellung der Installation, nicht Ihres Kontos. Ihre Entscheidung wurde nicht gesendet.",
+  "next": "Wenden Sie sich an die Verwaltung. Sie findet den fehlenden Schritt mit der Diagnose der Anmeldung (flow-doctor realm)."
+ },
  "FLOW-APPROVAL-SCOPE-DECISION-ONLY": {
   "text": "Dieses Token gilt nur für eine Entscheidung.",
   "cause": "Es trägt die Berechtigung flow:approval.decide, die Flow nur bei der Entscheidung über eine Freigabe annimmt.",
@@ -668,6 +678,11 @@
   "text": "Diese Freigabe ist Ihnen nicht zugewiesen.",
   "cause": "Sie gehören weder zu den benannten Personen noch zu den benannten Gruppen.",
   "next": "Bitten Sie eine zugewiesene Person oder Ihre Vertretung."
+ },
+ "FLOW-APPROVAL-FOLDER-ROLE": {
+  "text": "Diese Aufgabe ist Ihnen zugewiesen, Sie können sie aber nicht öffnen.",
+  "cause": "Sie ist Ihnen über eine Rolle oder eine Gruppe zugewiesen, und Ihnen fehlt das Recht, den Ordner des Ablaufs zu sehen.",
+  "next": "Bitten Sie die Person, die den Ordner verwaltet, um das Recht „Ansehen“ für den Ordner, oder die Verwaltung."
  },
  "FLOW-APPROVAL-SELF": {
   "text": "Den eigenen Lauf geben Sie nicht frei.",
@@ -838,6 +853,11 @@
   "text": "Ein geprüfter Durchlass gibt abgewiesene Werte an einen Menschen, nennt aber niemanden.",
   "cause": "on_reject: approval legt eine Prüfaufgabe an; ohne review.assignees könnte niemand sie entscheiden.",
   "next": "Tragen Sie review.assignees ein (Rollen oder Personen) oder verwenden Sie on_reject: fail."
+ },
+ "FLOW-WAIT-UNTIL-TIME": {
+  "text": "Der Wartezeitpunkt ist keine Zeit mit Zone.",
+  "cause": "Ein fester Wert von until ist ein Zeitpunkt nach ISO 8601 mit Zeitzone; ohne Zone oder in anderem Format kann der Ablauf nicht warten.",
+  "next": "Zeitpunkt mit Zone angeben, etwa 2027-01-04T08:00:00+01:00, oder einen Ausdruck ${…}."
  },
  "FLOW-APPROVAL-REJECT-OUTCOME": {
   "text": "Eine Eskalation lehnt ab, die Freigabe hat aber kein Ablehnungs-Ergebnis.",
@@ -1103,6 +1123,11 @@
   "text": "Ein Ablauf mit diesem Namen existiert bereits.",
   "cause": "Eine Kopie beginnt einen neuen Ablauf; der Name wird schon von einem Ablauf oder Entwurf verwendet.",
   "next": "Anderen Namen wählen."
+ },
+ "FLOW-API-FOLDER-UNKNOWN": {
+  "text": "Diesen Ordner gibt es nicht.",
+  "cause": "Ein Ablauf liegt immer in einem angelegten Ordner; an ihm hängen Rechte, Freigaben und Verlauf. Der genannte Ordner ist nicht angelegt, zum Beispiel wegen eines Tippfehlers.",
+  "next": "Einen vorhandenen Ordner wählen oder die Verwaltung bitten, den Ordner anzulegen."
  },
  "FLOW-PUBLISHER-NOT-PROPOSED": {
   "text": "Der Herausgeberschlüssel wartet nicht auf eine Entscheidung.",
@@ -1404,6 +1429,16 @@
   "cause": "Ein Ereignis startet den Lauf ohne Person und bestimmt nie seine Identität; ohne Dienstkonto startet kein Lauf, das Ereignis wird abgewiesen und protokolliert.",
   "next": "Unter „Weitere Einstellungen › Identität“ ein Dienstkonto svc-flow-<zweck> wählen."
  },
+ "FLOW-OWNER-ONLY": {
+  "text": "Dieser Ablauf läuft unter dem Konto seiner Eigentümerin oder seines Eigentümers; nur diese Person startet ihn von Hand.",
+  "cause": "Ein Ablauf im Modus „Eigentümer“ handelt mit der Vollmacht der Person, die seine Freigabe eingereicht hat. Würde ihn jemand anderes starten, handelte er mit deren Rechten.",
+  "next": "Die Eigentümerin oder den Eigentümer bitten, den Lauf zu starten, oder einen eigenen Ablauf anlegen."
+ },
+ "FLOW-OWNER-DELEGATION-MISSING": {
+  "text": "Der Ablauf startet nicht: seine Eigentümerin oder sein Eigentümer hat keine gültige Vollmacht für Abläufe.",
+  "cause": "Ein Ablauf im Modus „Eigentümer“ läuft nur, solange die Person aktiv ist und ihre Vollmacht gilt. Sie ist abgelaufen, beendet oder die Person ist gesperrt.",
+  "next": "Die Eigentümerin oder der Eigentümer erteilt die Vollmacht unter „Meine Vollmacht“ neu; bei einer gesperrten Person reicht die Vertretung eine neue Freigabe unter einem anderen Konto ein."
+ },
  "FLOW-IDENTITY-SERVICE-NAME": {
   "text": "Dienstkonten von Flow heißen svc-flow-<zweck>.",
   "cause": "Je Zweck gibt es ein eigenes Dienstkonto mit dem Namen aus dem Namensregister.",
@@ -1594,6 +1629,11 @@
   "cause": "Der Prüfordner des Rauchtests kann nicht umbenannt, verschoben, geteilt oder gelöscht werden, hat keine Unterordner, und kein Ablauf wird in ihn hinein oder aus ihm heraus verschoben.",
   "next": "Den Ablauf in einem anderen Ordner neu anlegen; Freigaben und Bindungen in einem anderen Ordner vergeben."
  },
+ "FLOW-CONNECTION-MISSING": {
+  "text": "Ein Schritt braucht eine Verbindung und nennt keine.",
+  "cause": "Der Baustein arbeitet über eine Verbindung seines Anbieters (z. B. einen Ordner oder ein Postfach); ohne sie startet oder läuft der Ablauf an dieser Stelle nicht.",
+  "next": "Im Schritt unter „Verbindung“ eine Verbindung wählen."
+ },
  "FLOW-REQUIRED-MISSING": {
   "text": "Ein Pflichtwert eines Schritts fehlt.",
   "cause": "Das Schema des Bausteins im Katalog verlangt diesen Wert.",
@@ -1601,8 +1641,13 @@
  },
  "FLOW-REF-MISSING": {
   "text": "Ein Schritt verwendet einen Wert, den es im Ablauf nicht mehr gibt.",
-  "cause": "Der Schritt, aus dem der Wert stammt, wurde gelöscht oder umbenannt.",
+  "cause": "Der Schritt oder Auslöser, aus dem der Wert stammt, wurde gelöscht, ersetzt oder umbenannt.",
   "next": "Den Wert im Schritt neu auswählen."
+ },
+ "FLOW-TRIGGER-MISSING": {
+  "text": "Der Ablauf hat keinen Auslöser.",
+  "cause": "Der Auslöser wurde entfernt oder noch nicht gewählt.",
+  "next": "Einen Auslöser wählen."
  },
  "FLOW-RELAY-UNAUTHENTICATED": {
   "text": "Die Anmeldung fehlt.",

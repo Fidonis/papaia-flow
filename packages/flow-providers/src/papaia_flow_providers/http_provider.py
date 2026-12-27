@@ -23,6 +23,11 @@ Three actions with honest effect classes (SE-95):
   notification channel and that the settings of this process list
   (:mod:`papaia_flow_providers.internal_target`, ADR 0120).
 
+With ``as_artifact``, ``get`` and ``request`` hand the answer's body to Flow
+as an artifact of the call's execution (ADR 0096) instead of decoding it:
+a PDF, an image or a large export, up to the size of an artifact (GW-04)
+rather than :data:`outbound.ANSWER_MAX_BYTES`.
+
 :func:`openapi_operations` turns an OpenAPI 3 document into step templates
 (method, path, parameters, body schema). It ignores the document's
 ``servers``: the target is always the connection's.
@@ -42,11 +47,12 @@ import httpx
 import uvicorn
 from starlette.applications import Starlette
 
-from papaia_flow_contract import signing
+from papaia_flow_contract import limits, signing
 from papaia_flow_providers import outbound
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_providers.internal_target import InternalTargets, is_clear_text
 from papaia_flow_sdk import ActionFailure, provider_app
+from papaia_flow_sdk.artifacts import Uploader
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 EVENT_REQUIRED = ("id", "type", "source", "data")
@@ -58,6 +64,17 @@ _INPUT_PROPERTIES: dict[str, Any] = {
     "path": {"type": "string"},
     "query": {"type": "object", "additionalProperties": {"type": "string"}},
     "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+    "as_artifact": {"type": "boolean"},
+}
+_ARTIFACT: dict[str, Any] = {
+    "type": "object",
+    "required": ["ref", "sha256", "size", "media_type"],
+    "properties": {
+        "ref": {"type": "string"},
+        "sha256": {"type": "string"},
+        "size": {"type": "integer"},
+        "media_type": {"type": "string"},
+    },
 }
 _OUTPUT: dict[str, Any] = {
     "type": "object",
@@ -67,6 +84,7 @@ _OUTPUT: dict[str, Any] = {
         "content_type": {"type": "string"},
         "json": {},
         "text": {"type": "string"},
+        "artifact": _ARTIFACT,
     },
 }
 _ERRORS = [
@@ -198,8 +216,11 @@ class HttpProvider:
         *,
         internal: InternalTargets | None = None,
         internal_transport: httpx.AsyncBaseTransport | None = None,
+        artifacts: Uploader | None = None,
     ) -> None:
         self.transport = transport
+        # Flow's artifact channel for answers taken as artifacts (ADR 0096).
+        self.artifacts = artifacts
         # Addresses inside the installation a signed event may reach (ADR 0120).
         self.internal = internal
         self.internal_transport = internal_transport
@@ -235,6 +256,13 @@ class HttpProvider:
     async def call(self, method: str, data: Any, call: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(data, dict):
             raise ActionFailure("invalid_input", "input must be an object")
+        as_artifact = data.get("as_artifact", False)
+        if not isinstance(as_artifact, bool):
+            raise ActionFailure("invalid_input", "as_artifact is true or false")
+        execution = str(call.get("execution_id") or "")
+        if as_artifact and (self.artifacts is None or not execution):
+            # Checked before the request: nothing is sent that could not be kept.
+            raise ActionFailure("permanent", "no artifact channel to Flow for this call")
         connection = call.get("connection") or {}
         base = outbound.check_base_url((connection.get("config") or {}).get("base_url"))
         url = outbound.join_path(base, data.get("path"))
@@ -254,7 +282,34 @@ class HttpProvider:
                     raise ActionFailure("invalid_input", "text must be text")
                 content = data["text"].encode("utf-8")
                 headers.setdefault("Content-Type", "text/plain; charset=utf-8")
-        return await self._exchange(method, url, headers, content, _query(data.get("query")), auth)
+        query = _query(data.get("query"))
+        if not as_artifact:
+            decoded: dict[str, Any] = await self._exchange(
+                method, url, headers, content, query, auth
+            )
+            return decoded
+        answer, body = await self._exchange(
+            method, url, headers, content, query, auth, raw=limits.ARTIFACT_MAX_BYTES
+        )
+        return await self._keep(method, answer, body, execution)
+
+    async def _keep(
+        self, method: str, answer: dict[str, Any], body: bytes, execution: str
+    ) -> dict[str, Any]:
+        """The body as an artifact of the execution. A failed upload after a
+        request that changed something is ``unknown_outcome``: repeating the
+        step would send it again."""
+        assert self.artifacts is not None  # noqa: S101 - checked before the request
+        media = answer.get("content_type", "").split(";")[0].strip().lower()
+        try:
+            ref = await self.artifacts.upload_artifact(
+                body, media or "application/octet-stream", execution=execution
+            )
+        except httpx.HTTPError as exc:
+            kind = "retryable" if method == "GET" else "unknown_outcome"
+            raise ActionFailure(kind, f"artifact upload failed: {type(exc).__name__}") from exc
+        art = {k: ref[k] for k in ("ref", "sha256", "size", "media_type")}
+        return {**answer, "artifact": art}
 
     async def event(self, data: Any, call: dict[str, Any]) -> dict[str, Any]:
         """One event as a signed CloudEvents envelope to the connection's target."""
@@ -280,7 +335,10 @@ class HttpProvider:
         headers.update(
             signing.sign(content, msg_id=data["id"], timestamp=time.time(), secret=secret)
         )
-        return await self._exchange("POST", url, headers, content, {}, auth, inside=inside)
+        sent: dict[str, Any] = await self._exchange(
+            "POST", url, headers, content, {}, auth, inside=inside
+        )
+        return sent
 
     async def _exchange(  # noqa: PLR0913, PLR0917 - one request
         self,
@@ -292,7 +350,10 @@ class HttpProvider:
         auth: httpx.Auth | None,
         *,
         inside: bool = False,
-    ) -> dict[str, Any]:
+        raw: int | None = None,
+    ) -> Any:
+        """The decoded answer; with ``raw`` (a byte limit) the status and
+        content type and the undecoded body."""
         client = self._internal_client() if inside else outbound.client(transport=self.transport)
         async with client as http:
             try:
@@ -310,7 +371,7 @@ class HttpProvider:
                     raise ActionFailure("retryable", type(exc).__name__) from exc
                 raise ActionFailure("unknown_outcome", type(exc).__name__) from exc
             try:
-                body = await outbound.read_limited(response)
+                body = await outbound.read_limited(response, raw or outbound.ANSWER_MAX_BYTES)
             finally:
                 await response.aclose()
         if 300 <= response.status_code < 400:  # noqa: PLR2004
@@ -318,6 +379,9 @@ class HttpProvider:
         failure = outbound.status_class(response.status_code)
         if failure is not None:
             raise ActionFailure(failure, f"the API answered {response.status_code}")
+        if raw is not None:
+            content_type = response.headers.get("content-type", "")
+            return {"status": response.status_code, "content_type": content_type}, body
         return _answer(response, body)
 
 
@@ -379,8 +443,12 @@ def create_app(
     *,
     internal: InternalTargets | None = None,
     internal_transport: httpx.AsyncBaseTransport | None = None,
+    artifacts: Uploader | None = None,
 ) -> Starlette:
-    provider = HttpProvider(transport, internal=internal, internal_transport=internal_transport)
+    """``artifacts``: the Flow client that takes answers as artifacts (ADR 0096)."""
+    provider = HttpProvider(
+        transport, internal=internal, internal_transport=internal_transport, artifacts=artifacts
+    )
 
     async def get(data: Any, call: dict[str, Any]) -> Any:
         if isinstance(data, dict) and ("json" in data or "text" in data or "method" in data):

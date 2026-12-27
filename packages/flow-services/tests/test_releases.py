@@ -19,16 +19,24 @@ from engine_support import dsn, reset_schema, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_definition.compliance import Codetermination
+from papaia_flow_definition.validator import validate_text
 from papaia_flow_release.environment import ConnectionBinding, Environment
-from papaia_flow_services import workflows
+from papaia_flow_services import approval_rules, workflows
 from papaia_flow_services.api import PREFIX
+from papaia_flow_services.notifications import Notifications
 from papaia_flow_services.problems import ApiError
-from papaia_flow_services.releases import block_overdue, escalation_days, prepare
+from papaia_flow_services.releases import (
+    block_overdue,
+    escalate_and_remind,
+    escalation_days,
+    prepare,
+)
 from papaia_flow_services.responsibility import ceilings_from
 from papaia_flow_services.service_accounts import ServiceAccountRights
 
 CHANGED = HELLO.replace("duration: 1h", "duration: 2h")  # an expression, same capabilities
 TITLED = HELLO.replace("  folder: demo\n", "  folder: demo\n  title: Hello\n")
+ICONED = HELLO.replace("  folder: demo\n", "  folder: demo\n  icon: calendar\n")
 MOVED = HELLO.replace("folder: demo", "folder: other")
 # Level H without a service account, for the express path: a release naming
 # an account takes none (ADR 0152).
@@ -162,6 +170,12 @@ def test_operator_activates_an_approved_release(dsn: str) -> None:  # noqa: F811
             release = await r.approve()
             assert release is not None
             path = f"/releases/{release['id']}/activate"
+            # The page offers "Aktivieren" only to whom the guard lets through.
+            shown = PREFIX + f"/releases/{release['id']}"
+            seen = await r.http.get(shown, headers=auth("flow-author", sub="anna"))
+            assert (seen.json()["may_activate"], seen.json()["title"]) == (False, "hello")
+            seen = await r.http.get(shown, headers=auth("flow-operator", sub="otto"))
+            assert seen.json()["may_activate"] is True
             author = await post(r, path, None, "flow-author", sub="anna")
             assert author.json()["code"] == "FLOW-ACCESS-STAGE-G-ONLY"
             done = await post(r, path, None, "flow-operator", sub="otto")
@@ -194,13 +208,15 @@ def test_behaviour_change_needs_approval_and_old_release_stays(dsn: str) -> None
     run(body())
 
 
-def test_cosmetic_change_is_adopted_with_evidence(dsn: str) -> None:  # noqa: F811
+@pytest.mark.parametrize("cosmetic", [TITLED, ICONED], ids=["title", "symbol"])
+def test_cosmetic_change_is_adopted_with_evidence(dsn: str, cosmetic: str) -> None:  # noqa: F811
     async def body() -> None:  # T-36 first case, SE-56 a
         async with api_rig(dsn) as r:
             await r.apply()
-            refused = await post(r, "/releases", {"definition": TITLED}, "flow-author", sub="anna")
+            body = {"definition": cosmetic}
+            refused = await post(r, "/releases", body, "flow-author", sub="anna")
             assert refused.json()["code"] == "FLOW-RELEASE-NOT-NEEDED"
-            adopted = await post(r, "/workflows", {"definition": TITLED}, "flow-author", sub="anna")
+            adopted = await post(r, "/workflows", body, "flow-author", sub="anna")
             assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
             release = await r.api.releases.get(adopted.json()["release"])
             assert release is not None
@@ -209,6 +225,499 @@ def test_cosmetic_change_is_adopted_with_evidence(dsn: str) -> None:  # noqa: F8
             assert [(e["slot"], e["decision"], e["person"]) for e in evidence] == [
                 ("adopt", "adopt", "P-anna")
             ]
+
+    run(body())
+
+
+async def _express_then_adopted(r: ApiRig) -> tuple[dict[str, Any], dict[str, Any]]:
+    """An express release of level H goes live; a cosmetic change is adopted
+    on top before the data owner reviewed. Returns both releases."""
+    sent = await post(
+        r, "/releases", {"definition": AS_CALLER, "express": True}, "flow-author", sub="anna"
+    )
+    assert sent.status_code == 201, sent.text  # noqa: PLR2004
+    first = sent.json()
+    await decide(r, first["id"], "reviewer", "flow-reviewer", sub="rev")
+    activated = await post(
+        r, f"/releases/{first['id']}/activate", None, "flow-operator", sub="otto"
+    )
+    assert activated.status_code == 201, activated.text  # noqa: PLR2004
+    titled = AS_CALLER.replace("  folder: demo\n", "  folder: demo\n  title: Hello\n")
+    adopted = await post(r, "/workflows", {"definition": titled}, "flow-author", sub="anna")
+    assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
+    old = await r.api.releases.get(first["id"])
+    new = await r.api.releases.get(adopted.json()["release"])
+    assert old is not None and new is not None
+    assert (old["state"], new["state"], new["change_class"]) == ("superseded", "active", "cosmetic")
+    return old, new
+
+
+def test_the_review_an_express_release_owes_passes_to_an_adopted_change(dsn: str) -> None:  # noqa: F811
+    """SE-56 d: adopting a cosmetic change must not end the data owner's
+    review; the version that runs owes it, with the first due time."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            old, new = await _express_then_adopted(r)
+            assert new["review_due"] is not None
+            assert new["review_due"] == old["review_due"]
+            await r.env.pool.execute(
+                "UPDATE flow_api.releases SET review_due = now() - interval '1 second'"
+                " WHERE id = $1",
+                new["id"],
+            )
+            assert await block_overdue(r.api.releases, r.env.layer) == 1
+            assert "workflow:hello" in await r.env.layer.kill_switches()
+
+    run(body())
+
+
+def test_the_data_owner_reviews_the_adopted_change_that_runs(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            _, new = await _express_then_adopted(r)
+            body = {"slot": "data_owner", "decision": "approve"}
+            done = await post(
+                r, f"/releases/{new['id']}/decision", body, "flow-reviewer", sub="dob"
+            )
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert done.json()["review_due"] is None
+            assert await block_overdue(r.api.releases, r.env.layer) == 0
+
+    run(body())
+
+
+def test_a_change_on_an_unreviewed_version_is_compared_with_the_last_reviewed_one(
+    dsn: str,  # noqa: F811
+) -> None:
+    """SE-56 d: while the version that runs owes a review, the diff of the
+    next version must not leave out what nobody reviewed."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            # No version met its requirement yet: the adopted change shows as
+            # a new workflow, not as a new title alone.
+            old, new = await _express_then_adopted(r)
+            assert old["diff"] is None
+            assert new["diff"] is None
+            # The data owner reviews: the version that runs is the base again.
+            done = await decide(r, new["id"], "data_owner", "flow-reviewer", sub="dob")
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            titled = AS_CALLER.replace("  folder: demo\n", "  folder: demo\n  title: Hello\n")
+            changed = titled.replace("{n: 1}", "{n: 2}")
+            second = await post(
+                r, "/releases", {"definition": changed, "express": True}, "flow-author", sub="anna"
+            )
+            assert second.status_code == 201, second.text  # noqa: PLR2004
+            behaviour = second.json()["diff"]
+            assert behaviour is not None
+            await decide(r, second.json()["id"], "reviewer", "flow-reviewer", sub="rev")
+            live = await post(
+                r, f"/releases/{second.json()['id']}/activate", None, "flow-operator", sub="otto"
+            )
+            assert live.status_code == 201, live.text  # noqa: PLR2004
+            # A cosmetic change on top: still adopted, and its diff holds the
+            # change of behaviour the data owner has not seen.
+            renamed = changed.replace("title: Hello", "title: Hallo")
+            adopted = await post(
+                r, "/workflows", {"definition": renamed}, "flow-author", sub="anna"
+            )
+            assert adopted.status_code == 201, adopted.text  # noqa: PLR2004
+            third = await r.api.releases.get(adopted.json()["release"])
+            assert third is not None
+            assert (third["state"], third["change_class"]) == ("active", "cosmetic")
+            assert third["review_due"] is not None
+            registry = await r.api._registry()  # noqa: SLF001 - the registry flow-api plans with
+            env = r.api.environment
+            assert third["diff"] != workflows.diff(changed, renamed, registry, env)
+            assert third["diff"] == workflows.diff(titled, renamed, registry, env)
+
+    run(body())
+
+
+@pytest.mark.parametrize("ending", ["rejected", "overdue"])
+def test_what_the_data_owner_refused_does_not_run_again_by_a_rollback(
+    dsn: str,  # noqa: F811
+    ending: str,
+) -> None:
+    """SE-56 d: the express version below an adopted change owes the same
+    review. When that review is refused or runs out, a rollback to it is
+    refused as well."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            old, new = await _express_then_adopted(r)
+            if ending == "rejected":
+                no = {"slot": "data_owner", "decision": "reject", "reason": "not like this"}
+                done = await post(
+                    r, f"/releases/{new['id']}/decision", no, "flow-reviewer", sub="dob"
+                )
+                assert done.status_code == 200, done.text  # noqa: PLR2004
+            else:
+                await r.env.pool.execute(
+                    "UPDATE flow_api.releases SET review_due = now() - interval '1 second'"
+                    " WHERE id = $1",
+                    new["id"],
+                )
+                assert await block_overdue(r.api.releases, r.env.layer) == 1
+            back = await post(
+                r,
+                "/workflows/hello/rollback",
+                {"deployment_digest": old["deployment_digest"]},
+                "flow-admin",
+                sub="adm",
+            )
+            assert back.status_code == 404, back.text  # noqa: PLR2004
+            first = await r.api.releases.get(old["id"])
+            assert first is not None
+            assert (first["state"], first["blocked_at"] is not None) == ("superseded", True)
+
+    run(body())
+
+
+NAMED_APPROVERS = {
+    "tiers": {
+        "T": {
+            "mode": "before_use",
+            "entries": [
+                {
+                    "alternatives": [
+                        {"kind": "person", "id": "P-nora"},
+                        {"kind": "group", "id": "/company/leads"},
+                    ]
+                },
+                {"alternatives": [{"kind": "role", "id": "reviewer"}]},
+            ],
+        }
+    }
+}
+
+
+def test_a_team_workflow_needs_no_approval_once_the_rules_say_so(dsn: str) -> None:  # noqa: F811
+    """ADR 0218: without stored rules a team workflow waits for a reviewer;
+    with the choice "none" its author puts it live, and the release names
+    the rules it was prepared with."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            before = await post(
+                r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna"
+            )
+            assert before.status_code == 409, before.text  # noqa: PLR2004
+            assert before.json()["code"] == "FLOW-RELEASE-APPROVAL-REQUIRED"
+            assert before.json()["risk"]["level"] == "T"
+            async with r.env.pool.acquire() as con, con.transaction():
+                rules = await approval_rules.store(
+                    con, {"tiers": {"T": {"mode": "none"}}}, actor="P-adm"
+                )
+            assert rules.version == 1
+            live = await post(
+                r, "/workflows", {"definition": CALLER_SET}, "flow-author", sub="anna"
+            )
+            assert live.status_code == 201, live.text  # noqa: PLR2004
+            release = await r.api.releases.get(live.json()["release"])
+            assert release is not None
+            assert (release["state"], release["risk_level"]) == ("active", "T")
+            assert (release["slots"], release["rules_version"]) == (["self"], 1)
+            # A version with personal data stays with its approvals.
+            high = await post(r, "/workflows", {"definition": AS_CALLER}, "flow-author", sub="anna")
+            assert high.status_code == 409, high.text  # noqa: PLR2004
+            # Back to the default: the next change of behaviour waits again.
+            async with r.env.pool.acquire() as con, con.transaction():
+                assert (await approval_rules.store(con, {}, actor="P-adm")).version == 2  # noqa: PLR2004
+            changed = CALLER_SET.replace("{n: 1}", "{n: 2}")
+            again = await post(r, "/workflows", {"definition": changed}, "flow-author", sub="anna")
+            assert again.status_code == 409, again.text  # noqa: PLR2004
+
+    run(body())
+
+
+def test_an_administrator_reads_and_sets_the_approval_rules(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+
+            async def get(role: str, *, sub: str) -> Any:
+                return await r.http.get(PREFIX + "/approval-rules", headers=auth(role, sub=sub))
+
+            assert (await get("flow-author", sub="anna")).status_code == 403  # noqa: PLR2004
+            first = await get("flow-admin", sub="adm")
+            assert first.status_code == 200, first.text  # noqa: PLR2004
+            assert (first.json()["version"], first.json()["document"]) == (0, {})
+            rows = {row["level"]: row for row in first.json()["rows"]}
+            assert rows["T"] == {
+                "level": "T",
+                "choices": ["before_use", "none"],
+                "mode": "before_use",
+                "entries": [],
+                "entries_allowed": True,
+                "two_persons": False,
+            }
+            assert [rows[level]["choices"] for level in "GHK"] == [
+                ["none"],
+                ["before_use"],
+                ["before_use"],
+            ]
+            free = {"document": {"tiers": {"T": {"mode": "none"}}}}
+            refused = await post(r, "/approval-rules", free, "flow-author", sub="anna")
+            assert refused.status_code == 403, refused.text  # noqa: PLR2004
+            for wrong in ({"tiers": {"H": {"mode": "none"}}}, {"tiers": {"T": {"mode": "x"}}}):
+                bad = await post(r, "/approval-rules", {"document": wrong}, "flow-admin", sub="adm")
+                assert bad.status_code == 400, bad.text  # noqa: PLR2004
+            done = await post(r, "/approval-rules", free, "flow-admin", sub="adm")
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert (done.json()["version"], done.json()["changed_by"]) == (1, "P-adm")
+            assert {row["level"]: row["mode"] for row in done.json()["rows"]}["T"] == "none"
+            # A named person is shown by name where the directory has one.
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-nora', 'P-nora', 'nora', true, 'idp', 'Nora Beispiel')"
+            )
+            named = await post(
+                r, "/approval-rules", {"document": NAMED_APPROVERS}, "flow-admin", sub="adm"
+            )
+            assert named.status_code == 200, named.text  # noqa: PLR2004
+            shown = {row["level"]: row for row in named.json()["rows"]}["T"]["entries"]
+            assert [a["label"] for a in shown[0]["alternatives"]] == [
+                "Nora Beispiel",
+                "/company/leads",
+            ]
+            assert named.json()["document"] == NAMED_APPROVERS
+            # Nobody of the first entry is known yet besides Nora; without her
+            # and without a member of the group the page is told so.
+            assert [e["known"] for e in shown] == [True, True]
+            await r.env.pool.execute(
+                "UPDATE flow_directory.persons SET active = false WHERE person_id = 'P-nora'"
+            )
+            again = await r.http.get(PREFIX + "/approval-rules", headers=auth("flow-admin"))
+            entries = {row["level"]: row for row in again.json()["rows"]}["T"]["entries"]
+            assert [e["known"] for e in entries] == [False, True]
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-lea', 'P-lea', 'lea', true, 'idp', 'Lea')"
+            )
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.memberships (person_id, group_name)"
+                " VALUES ('P-lea', '/company/leads')"
+            )
+            again = await r.http.get(PREFIX + "/approval-rules", headers=auth("flow-admin"))
+            entries = {row["level"]: row for row in again.json()["rows"]}["T"]["entries"]
+            assert [e["known"] for e in entries] == [True, True]
+            chained = await r.env.pool.fetchval(
+                "SELECT count(*) FROM flow_gov.chain"
+                " WHERE body::text LIKE '%approval_rules.changed%'"
+            )
+            assert chained == 2  # noqa: PLR2004 - both changes are recorded
+
+    run(body())
+
+
+def test_the_persons_the_rules_name_approve_a_team_workflow(dsn: str) -> None:  # noqa: F811
+    """ADR 0218: the entries take the place of the reviewer slot and are
+    frozen with the version. A named person decides without a role in the
+    folder; a reviewer is no named person; later rules change nothing."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            release = await submit(r, CALLER_SET)
+            rid = release["id"]
+            assert (release["risk_level"], release["slots"]) == ("T", ["entry:1", "entry:2"])
+            assert release["rules_version"] == 1
+            assert release["approvers"] == NAMED_APPROVERS["tiers"]["T"]["entries"]
+            # Back to the default: the version keeps what it was prepared with.
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, {}, actor="P-adm")
+            refused = {
+                "reviewer, not named": await decide(r, rid, "entry:1", "flow-reviewer", sub="rev"),
+                "nobody": await decide(r, rid, "entry:1", "flow-user", sub="otto"),
+                "another group": await decide(
+                    r, rid, "entry:1", "flow-user", sub="otto", groups=("/other/leads", "leads")
+                ),
+                "the old slot": await decide(r, rid, "reviewer", "flow-reviewer", sub="rev"),
+                "no reviewer": await decide(r, rid, "entry:2", "flow-user", sub="otto"),
+            }
+            assert {k: v.status_code < 300 for k, v in refused.items()} == dict.fromkeys(  # noqa: PLR2004
+                refused, False
+            ), {k: v.text for k, v in refused.items()}
+            by_group = await decide(
+                r, rid, "entry:1", "flow-user", sub="ben", groups=("/company/leads",)
+            )
+            assert by_group.status_code == 200, by_group.text  # noqa: PLR2004
+            assert by_group.json()["state"] == "submitted"
+            twice = await decide(r, rid, "entry:1", "flow-user", sub="nora")
+            assert twice.status_code >= 400, twice.text  # noqa: PLR2004
+            second = await decide(r, rid, "entry:2", "flow-reviewer", sub="rev")
+            assert second.status_code == 200, second.text  # noqa: PLR2004
+            assert second.json()["state"] == "approved"
+
+    run(body())
+
+
+def test_a_named_person_decides_and_sees_the_task_without_a_role(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            rid = (await submit(r, CALLER_SET))["id"]
+
+            async def tasks(role: str, sub: str) -> set[str]:
+                got = await r.http.get(PREFIX + "/me/tasks", headers=auth(role, sub=sub))
+                assert got.status_code == 200, got.text  # noqa: PLR2004
+                return {t["id"] for t in got.json()["tasks"] if t["kind"] == "release_slot"}
+
+            assert await tasks("flow-user", "nora") == {f"flow:release:{rid}:entry:1"}
+            assert await tasks("flow-user", "otto") == set()
+            assert await tasks("flow-reviewer", "rev") == {f"flow:release:{rid}:entry:2"}
+            seen = await r.http.get(
+                PREFIX + f"/releases/{rid}", headers=auth("flow-user", sub="nora")
+            )
+            assert seen.status_code == 200, seen.text  # noqa: PLR2004
+            done = await decide(r, rid, "entry:1", "flow-user", sub="nora")
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert await tasks("flow-user", "nora") == set()
+
+    run(body())
+
+
+def test_a_submission_tells_the_persons_who_can_decide_it(dsn: str) -> None:  # noqa: F811
+    """Issue 189: the persons and the members of the groups the rules name
+    are told once, with the way to the page of the release."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            for person in ("P-nora", "P-lea", "P-zoe"):
+                await r.env.sql(
+                    "INSERT INTO flow_directory.persons (person_id, external_id, user_name,"
+                    " active, source) VALUES ($1, $1, $1, true, 'idp')",
+                    person,
+                )
+            await r.env.sql(
+                "INSERT INTO flow_directory.memberships (person_id, group_name)"
+                " VALUES ('P-lea', '/company/leads')"
+            )
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            rid = (await submit(r, CALLER_SET))["id"]
+            notice = await r.env.pool.fetchrow(
+                "SELECT id, kind, release_id, run_id FROM flow_api.notifications"
+                " WHERE kind = 'release'"
+            )
+            assert (notice["release_id"], notice["run_id"]) == (rid, 0)
+            told = await r.env.pool.fetch(
+                "SELECT DISTINCT person_id FROM flow_api.notification_deliveries"
+                " WHERE notification_id = $1 ORDER BY person_id",
+                notice["id"],
+            )
+            assert [t["person_id"] for t in told] == ["P-lea", "P-nora"]
+            listed = await r.http.get(
+                PREFIX + "/me/notifications",
+                headers=auth("flow-user", sub="nora", person="P-nora"),
+            )
+            (mine,) = listed.json()["notifications"]
+            assert mine["kind"] == "release"
+            assert mine["href"].endswith(f"/tasks/releases/{rid}")
+            assert mine["title"] == "Version von „hello“ wartet auf Freigabe"
+
+    run(body())
+
+
+def test_a_submission_tells_the_designated_person_and_who_assigns_the_account(dsn: str) -> None:  # noqa: F811
+    """Without rules: the data owner of the folder and the person who may
+    assign the service account are told, each for a decision of their own."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            for person in ("P-dob", "P-sao", "P-zoe"):
+                await r.env.sql(
+                    "INSERT INTO flow_directory.persons (person_id, external_id, user_name,"
+                    " active, source) VALUES ($1, $1, $1, true, 'idp') ON CONFLICT DO NOTHING",
+                    person,
+                )
+            release = await submit(r)
+            assert release["slots"] == ["reviewer", "data_owner", "service_account"]
+            told = await r.env.pool.fetch(
+                "SELECT DISTINCT d.person_id FROM flow_api.notification_deliveries d"
+                " JOIN flow_api.notifications n ON n.id = d.notification_id"
+                " WHERE n.kind = 'release' AND n.release_id = $1 ORDER BY 1",
+                release["id"],
+            )
+            assert [t["person_id"] for t in told] == ["P-dob", "P-sao"]
+
+    run(body())
+
+
+def test_an_escalated_decision_reminds_who_can_decide_it(dsn: str) -> None:  # noqa: F811
+    """Issue 189: a version that waited too long is escalated; who can
+    decide it is reminded once per decision, with the way to the release."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            for person in ("P-dob", "P-sao"):
+                await r.env.sql(
+                    "INSERT INTO flow_directory.persons (person_id, external_id, user_name,"
+                    " active, source) VALUES ($1, $1, $1, true, 'idp') ON CONFLICT DO NOTHING",
+                    person,
+                )
+            release = await submit(r)
+            await r.env.pool.execute(
+                "UPDATE flow_api.releases SET created_at = now() - interval '10 days'"
+                " WHERE id = $1",
+                release["id"],
+            )
+            outbox = Notifications(r.env.pool)
+            assert await escalate_and_remind(r.api.releases, outbox) == len(release["slots"])
+            assert await escalate_and_remind(r.api.releases, outbox) == 0
+            told = await r.env.pool.fetch(
+                "SELECT n.dedup_key, d.person_id FROM flow_api.notifications n"
+                " JOIN flow_api.notification_deliveries d ON d.notification_id = n.id"
+                " WHERE n.kind = 'release_waiting' AND n.release_id = $1 ORDER BY 1, 2",
+                release["id"],
+            )
+            assert {t["dedup_key"] for t in told} == {
+                f"release:{release['id']}:waiting:{slot}" for slot in release["slots"]
+            }
+            assert {t["person_id"] for t in told} == {"P-dob", "P-sao"}
+            page = await r.http.get(
+                PREFIX + "/me/notifications", headers=auth("flow-reviewer", sub="dob")
+            )
+            first = page.json()["notifications"][0]
+            assert first["kind"] == "release_waiting"
+            assert first["href"] == f"/tasks/releases/{release['id']}"
+            assert "wartet weiter" in first["title"]
+
+    run(body())
+
+
+def test_a_promoted_version_is_approved_by_the_persons_the_rules_name(dsn: str) -> None:  # noqa: F811
+    """ADR 0218 with AR-37: a promotion is a submission here, so the rules of
+    this installation name who approves it."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(con, NAMED_APPROVERS, actor="P-adm")
+            bundle = {
+                "kind": "FlowBundle",
+                "workflow": "hello",
+                "environment": "test",
+                "definition": CALLER_SET,
+                "definition_digest": validate_text(CALLER_SET).definition_digest,
+            }
+            promoted = await post(r, "/promotions", bundle, "flow-operator", sub="otto")
+            assert promoted.status_code == 201, promoted.text  # noqa: PLR2004
+            release = promoted.json()
+            assert release["slots"] == ["entry:1", "entry:2"], release
+            assert release["approvers"] == NAMED_APPROVERS["tiers"]["T"]["entries"]
+            rid = release["id"]
+            plain = await decide(r, rid, "reviewer", "flow-reviewer", sub="rev")
+            assert plain.status_code >= 400, plain.text  # noqa: PLR2004
+            first = await decide(r, rid, "entry:1", "flow-user", sub="nora")
+            assert first.status_code == 200, first.text  # noqa: PLR2004
+            second = await decide(r, rid, "entry:2", "flow-reviewer", sub="rev")
+            assert second.json()["state"] == "approved", second.text
 
     run(body())
 

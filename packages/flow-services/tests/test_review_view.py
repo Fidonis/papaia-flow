@@ -118,3 +118,47 @@ def test_the_model_dependent_list_is_bounded() -> None:
     found = review_view.model_dependent(text)
     assert len(found) == review_view.MAX_CHANGES
     assert all(item["models"] == ["Rechnung lesen"] for item in found)
+
+
+def _folder(trigger_id: str, kind: str = "files/new_file@1", **config: object) -> dict[str, object]:
+    return {"spec": {"triggers": [{"id": trigger_id, "type": kind, "config": config}]}}
+
+
+def test_a_folder_trigger_new_to_the_workflow_picks_up_the_files_already_there() -> None:
+    # Round 2, no. 8: activation started runs for files already in the folder
+    # without a word; the review names it before.
+    after = _folder("new-file", directory="/eingang/", subfolders=True)
+    assert review_view.existing_files(None, after) == [{"directory": "eingang", "subfolders": True}]
+    # The same trigger in the version before keeps its position: nothing again.
+    assert review_view.existing_files(_folder("new-file", directory="alt"), after) == []
+    # Another id or another type begins anew.
+    assert review_view.existing_files(_folder("other"), after) != []
+    assert review_view.existing_files(_folder("new-file", "mail/received@1"), after) != []
+    # Other triggers pick up nothing.
+    assert review_view.existing_files(None, _folder("m", "mail/received@1")) == []
+    assert review_view.existing_files(None, {"spec": {}}) == []
+
+
+def test_the_outline_names_triggers_and_steps_in_order_with_their_block() -> None:
+    # Round 2, no. 9: the review showed a text compare only.
+    data = load(
+        "apiVersion: flow.papaia/v1beta1\nkind: Workflow\nmetadata: {name: o, folder: f}\n"
+        "spec:\n  triggers:\n    - {id: hand, type: manual@1}\n"
+        "  steps:\n    - {id: ask, type: approval@1, title: Chef fragen}\n"
+        "    - id: guard\n      type: try@1\n      steps:\n        - {id: tell, type: notify@1}\n"
+        "      catch:\n        - {id: stop, type: end@1}\n"
+    ).data
+    rows = review_view.outline(data)
+    assert [(r["kind"], r["depth"], r["name"], r["block"]["de"]) for r in rows] == [
+        ("trigger", 0, "hand", "Von Hand starten"),
+        ("step", 0, "Chef fragen", "Freigabe"),
+        ("step", 0, "guard", "Versuch mit Fehlerpfad"),
+        ("step", 1, "tell", "Benachrichtigen"),
+        ("step", 1, "stop", "Ende"),
+    ]
+    assert review_view.outline({"spec": {"steps": [{"id": "x", "type": "files/write_file@1"}]}})[0][
+        "block"
+    ] == {
+        "de": "files/write_file",
+        "en": "files/write_file",
+    }

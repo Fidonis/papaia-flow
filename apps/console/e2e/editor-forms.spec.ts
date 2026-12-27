@@ -8,6 +8,14 @@
 // system test landscape (joint tickets), not here.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+/** A picked block opens its settings; the test goes on in the canvas. */
+async function closeSettings(page: Page): Promise<void> {
+  const side = page.locator(".flow-editor-side");
+  await expect(side).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+}
+
 async function signIn(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -19,15 +27,21 @@ async function create(page: Page, title: string): Promise<void> {
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
   await page.getByLabel("Titel").fill(title);
-  await page.getByLabel("Ordner").fill("personal");
+  await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   // Started by itself or waiting for a decision: under a service account.
-  await page.getByLabel("Dienstkonto").selectOption("svc-flow-office");
+  await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
+  // The list appears only when more than one account is usable.
+  const accounts = page.getByLabel("Dienstkonto", { exact: true });
+  if ((await accounts.count()) > 0) {
+    await accounts.selectOption("svc-flow-office");
+  }
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 }
 
 async function insert(page: Page, point: string, block: string): Promise<void> {
   await page.getByRole("button", { name: point }).click();
   await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: block, exact: true }).click();
+  await closeSettings(page);
 }
 
 async function settings(page: Page, step: string): Promise<Locator> {
@@ -55,10 +69,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
-  // Neither "Erweitert" nor the text view was opened.
-  for (const details of await page.locator("details.flow-editor-advanced").all()) {
-    expect(await details.getAttribute("open")).toBeNull();
-  }
+  // Built with the forms alone: the text view was never opened and no finding is left.
+  await expect(page.locator(".flow-source")).toHaveCount(0);
   await expect(page.getByRole("region", { name: /Probleme/ })).toHaveCount(0);
 });
 
@@ -70,7 +82,7 @@ test("RA1: form, approval and filing in K1, built with forms only", async ({ pag
 
   const approval = await settings(page, "Freigabe");
   await approval.getByLabel("Art von „Wer entscheidet“").selectOption({ label: "Gruppe" });
-  await approval.getByRole("textbox", { name: "Wer entscheidet" }).fill("flow-reviewer");
+  await approval.getByRole("combobox", { name: "Wer entscheidet", exact: true }).fill("flow-reviewer");
   await apply(page, approval, "antrag-ra1");
 
   const filing = await settings(page, "Dokument ablegen");
@@ -95,7 +107,7 @@ test("RA2: an event of K1, a read in K1 and a write to K2 with the value picker"
   await store.getByRole("textbox", { name: "Text" }).fill("Neu im Archiv:");
   await pick(store, "Wert in „Text“ einfügen …", "Titel (Beispiel: Angebot 2026-114)");
   await expect(store.getByRole("textbox", { name: "Text" })).toHaveValue("Neu im Archiv: ${trigger.data.title}");
-  await expect(store.getByText("Vorschau mit Beispielwerten: Neu im Archiv: Angebot 2026-114")).toBeVisible();
+  await expect(store.getByText("So sieht es mit Beispielwerten aus: Neu im Archiv: Angebot 2026-114")).toBeVisible();
   expect(await apply(page, store, "archiv-ra2")).toEqual([]);
 });
 
@@ -108,7 +120,7 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
   const schedule = await settings(page, "Zeitplan");
   await schedule.getByLabel("Wiederholung").selectOption({ label: "werktags (Montag bis Freitag)" });
   await schedule.getByLabel("Uhrzeit").fill("08:00");
-  await schedule.getByRole("textbox", { name: "Zeitzone" }).fill("Europe/Berlin");
+  await schedule.getByRole("combobox", { name: "Zeitzone" }).fill("Europe/Berlin");
   await apply(page, schedule, "bericht-ra3");
 
   const read = await settings(page, "Dokument lesen");
@@ -117,7 +129,7 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
 
   const notify = await settings(page, "Benachrichtigen");
   await notify.getByLabel("Art von „Empfänger“").selectOption({ label: "Gruppe" });
-  await notify.getByRole("textbox", { name: "Empfänger" }).fill("office");
+  await notify.getByRole("combobox", { name: "Empfänger", exact: true }).fill("office");
   await notify.getByRole("textbox", { name: "Nachricht" }).fill("Der Wochenbericht liegt bereit.");
   expect(await apply(page, notify, "bericht-ra3")).toEqual([]);
 

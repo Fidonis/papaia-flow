@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
-import { Alert, Badge, Cluster, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { Alert, Badge, Dialog, Empty, Grid, Icon, List, ListRow, Loading, Menu, Message, type MenuItem, type Tone } from "./kit";
+import { AccessDialog, type AccessOps } from "./FolderAccess";
+import { PrincipalInput } from "./PrincipalInput";
+import { directoryWith, type Directory } from "./directoryApi";
+import { CopyDialog, FolderTree, MoveDialog, NewFolderDialog, RenameFolderDialog, treeNodes } from "./FolderManagement";
+import { addBinding, addDataOwner, copyWorkflow, createFolder, moveWorkflow, readBindings, readDesignations, readFolders, renameFolder, revokeBinding, revokeDesignation, folderName, type Folder, type FolderList, type Outcome as FolderOutcome } from "./folderApi";
 import { folderText, formatWhen, kindLabel, TRIGGER_KINDS, triggerLabels } from "./labels";
 import { BUNDLE_MAX_BYTES, exportBundle, importBundle, save, type Imported } from "./bundleApi";
 import { readFavourites, toggleFavourite } from "./favourites";
 import { saveTemplate } from "./startApi";
+import { iconOf } from "./workflowIcons";
 import { useMedia } from "./media";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, waitingLine } from "./submitText";
@@ -15,6 +21,8 @@ import {
   LEVELS,
   readLibrary,
   readLibraryFigures,
+  readShares,
+  revokeShare,
   share,
   STATUSES,
   withoutCheckFolder,
@@ -24,6 +32,7 @@ import {
   type Listing,
   type Outcome,
   type RunFigures,
+  type Share,
   type ShareRequest,
   type Status,
 } from "./libraryApi";
@@ -47,6 +56,10 @@ export interface LibraryProps {
   readonly csrf: string;
   readonly read?: (filter: Filter) => Promise<Listing | null>;
   readonly send?: (request: ShareRequest, csrf: string) => Promise<Outcome>;
+  /** The shares of a workflow and the way to end one. */
+  readonly shares?: ShareOps;
+  /** Names persons and groups in the dialogs; the default asks flow-api. */
+  readonly directory?: Directory | undefined;
   /** Submission for review (FL-06); flow-api decides. */
   readonly review?: SubmitApi;
   readonly bundles?: { readonly take: typeof exportBundle; readonly bring: typeof importBundle; readonly keep: typeof save };
@@ -54,6 +67,51 @@ export interface LibraryProps {
   readonly keepTemplate?: typeof saveTemplate;
   /** Runs and failed share per workflow for the columns (#66 study). */
   readonly figuresOf?: () => Promise<ReadonlyMap<string, RunFigures>>;
+  /** The folders the person sees, empty ones included (ADR 0210). */
+  readonly folders?: () => Promise<FolderList | null>;
+  /** The folders to move or copy a workflow into. */
+  readonly targets?: () => Promise<FolderList | null>;
+  readonly folderOps?: FolderOps;
+  /** Reads and changes who has which role in a folder, with the session's CSRF token. */
+  readonly accessOps?: (csrf: string) => AccessOps;
+  /** Opens an address, e.g. the editor of a copy. */
+  readonly go?: (href: string) => void;
+}
+
+/** What the library changes about folders over flow-api (folderApi). */
+export interface FolderOps {
+  readonly create: (path: string, csrf: string) => Promise<FolderOutcome>;
+  readonly rename: (path: string, title: string, csrf: string) => Promise<FolderOutcome>;
+  readonly move: (workflow: string, folder: string, csrf: string) => Promise<FolderOutcome>;
+  readonly copy: (workflow: string, name: string, folder: string, csrf: string) => Promise<FolderOutcome>;
+}
+
+const FOLDER_OPS: FolderOps = { create: createFolder, rename: renameFolder, move: moveWorkflow, copy: copyWorkflow };
+
+const ACCESS_OPS = (csrf: string): AccessOps => ({
+  list: (folder) => readBindings(folder),
+  add: (folder, kind, subject, role) => addBinding(folder, kind, subject, role, csrf),
+  revoke: (id) => revokeBinding(id, csrf),
+  named: {
+    list: (folder) => readDesignations(folder),
+    add: (folder, person) => addDataOwner(folder, person, csrf),
+    revoke: (id) => revokeDesignation(id, csrf),
+  },
+});
+
+/** What the share dialog reads and ends over flow-api (libraryApi). */
+export interface ShareOps {
+  readonly list: (workflow: string) => Promise<readonly Share[] | null>;
+  readonly revoke: (id: number, csrf: string) => Promise<Outcome>;
+}
+
+const SHARE_OPS: ShareOps = { list: (workflow) => readShares(workflow), revoke: (id, csrf) => revokeShare(id, csrf) };
+
+const VIEWED = () => readFolders("view");
+const TARGETS = () => readFolders("create");
+
+function goTo(href: string): void {
+  window.location.assign(href);
 }
 
 const REVIEW = submitApi();
@@ -67,8 +125,9 @@ const EMPTY: Filter = { q: "", status: "", trigger: "", folder: "" };
 export const LIBRARY_TABLE_QUERY = "(min-width: 1100px)";
 
 // The library of workflows (FL-03): search and filters above, the folders as
-// a row of buttons, the table of the kit with the state as a badge and the
-// further actions of each row in its menu; the title opens the editor and
+// a tree with a menu for their owner (ADR 0210), the table of the kit with
+// the state as a badge and the further actions of each row in its menu
+// (moving and copying among them); the title opens the editor and
 // "Neuer Ablauf" (the frame's primary action) the editor on a new draft.
 // Every right is checked by flow-api; the page only shows what the API answers.
 export function Library({
@@ -76,11 +135,30 @@ export function Library({
   csrf,
   read = readLibrary,
   send = share,
+  shares = SHARE_OPS,
+  directory,
   review = REVIEW,
   bundles = BUNDLES,
   keepTemplate = saveTemplate,
   figuresOf = readLibraryFigures,
+  folders = VIEWED,
+  targets = TARGETS,
+  folderOps = FOLDER_OPS,
+  accessOps = ACCESS_OPS,
+  go = goTo,
 }: LibraryProps) {
+  const access = useMemo(() => accessOps(csrf), [accessOps, csrf]);
+  const [accessing, setAccessing] = useState<Folder | null>(null);
+  const [folderList, setFolderList] = useState<FolderList | null>(null);
+  const loadFolders = useCallback(() => {
+    void folders().then(setFolderList);
+  }, [folders]);
+  useEffect(loadFolders, [loadFolders]);
+  const [creatingBelow, setCreatingBelow] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<Folder | null>(null);
+  const [moving, setMoving] = useState<Item | null>(null);
+  const [copying, setCopying] = useState<Item | null>(null);
+  const unnamed = useRef(false);
   const [runFigures, setRunFigures] = useState<ReadonlyMap<string, RunFigures>>(() => new Map());
   useEffect(() => {
     let live = true;
@@ -187,7 +265,7 @@ export function Library({
           </p>
         )}
       </form>
-      <p>
+      <p className="flow-library-tools">
         <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setImporting(true)}>
           {text(lang, "bundle.import")}
         </button>
@@ -235,6 +313,12 @@ export function Library({
             setDraft({ ...draft, folder });
             setFilter({ ...filter, folder });
           }}
+          tree={folderList}
+          createBelow={setCreatingBelow}
+          rename={setRenaming}
+          access={setAccessing}
+          move={setMoving}
+          copy={setCopying}
           share={setSharing}
           template={setTemplating}
           submit={(item) => void startSubmit(item)}
@@ -275,10 +359,98 @@ export function Library({
         />
       )}
       {sharing !== null && (
-        <ShareDialog lang={lang} item={sharing} close={() => setSharing(null)} send={(request) => send(request, csrf)} />
+        <ShareDialog
+          lang={lang}
+          item={sharing}
+          close={() => setSharing(null)}
+          send={(request) => send(request, csrf)}
+          list={shares.list}
+          revoke={(id) => shares.revoke(id, csrf)}
+          directory={directory}
+        />
+      )}
+      {creatingBelow !== null && (
+        <NewFolderDialog
+          lang={lang}
+          parent={creatingBelow}
+          create={async (path, title) => {
+            const made = await folderOps.create(path, csrf);
+            if (!made.ok || title.trim() === "") {
+              return made;
+            }
+            // Two calls: the folder stands even when its name could not be set.
+            unnamed.current = !(await folderOps.rename(path, title, csrf)).ok;
+            return { ok: true };
+          }}
+          close={(created) => {
+            setCreatingBelow(null);
+            if (created !== null) {
+              const partly = unnamed.current;
+              unnamed.current = false;
+              setNotice(
+                partly
+                  ? { tone: "warning", text: text(lang, "folder.createdNoTitle", { path: created }) }
+                  : { tone: "success", text: text(lang, "folder.created", { path: created }) },
+              );
+              loadFolders();
+            }
+          }}
+        />
+      )}
+      {accessing !== null && <AccessDialog lang={lang} folder={accessing} ops={access} close={() => setAccessing(null)} />}
+      {renaming !== null && (
+        <RenameFolderDialog
+          lang={lang}
+          folder={renaming}
+          rename={(title) => folderOps.rename(renaming.path, title, csrf)}
+          close={(renamed) => {
+            setRenaming(null);
+            if (renamed) {
+              setNotice({ tone: "success", text: text(lang, "folder.renamed") });
+              loadFolders();
+            }
+          }}
+        />
+      )}
+      {moving !== null && (
+        <MoveDialog
+          lang={lang}
+          item={moving}
+          load={targets}
+          move={(folder) => folderOps.move(moving.workflow, folder, csrf)}
+          close={(moved) => {
+            const active = moving.has_active === true;
+            setMoving(null);
+            if (moved !== null) {
+              const name = shownName(folderList, moved);
+              setNotice({ tone: "success", text: text(lang, active ? "move.doneActive" : "move.done", { folder: name }) });
+              load();
+            }
+          }}
+        />
+      )}
+      {copying !== null && (
+        <CopyDialog
+          lang={lang}
+          item={copying}
+          load={targets}
+          copy={(name, folder) => folderOps.copy(copying.workflow, name, folder, csrf)}
+          close={(copied) => {
+            setCopying(null);
+            if (copied !== null) {
+              go(`/workflows/${encodeURIComponent(copied)}/edit`);
+            }
+          }}
+        />
       )}
     </div>
   );
+}
+
+/** The display name of a folder the tree knows, else its path. */
+function shownName(list: FolderList | null, path: string): string {
+  const found = list?.folders.find((f) => f.path === path);
+  return found === undefined ? path : folderName(found);
 }
 
 /** Favourites first, in the order flow-api gave; only them when asked. */
@@ -298,12 +470,37 @@ interface ResultsProps {
   readonly download: (item: Item) => void;
   readonly folder: string;
   readonly pick: (folder: string) => void;
+  /** The folders the person sees; null while flow-api gave none. */
+  readonly tree?: FolderList | null;
+  readonly createBelow?: (parent: string) => void;
+  readonly rename?: (folder: Folder) => void;
+  readonly access?: ((folder: Folder) => void) | undefined;
+  readonly move?: (item: Item) => void;
+  readonly copy?: (item: Item) => void;
   readonly share: (item: Item) => void;
   readonly template?: (item: Item) => void;
   readonly submit: (item: Item) => void;
 }
 
 // The columns of the table; each sorts the rows by its header (#66 study, 10 of 100).
+/**
+ * The owner as a person reads it: the display name flow-api gives; without
+ * one "Unbekannte Person", never the id or a mail address.
+ */
+function ownerOf(lang: Language, item: Item): string {
+  if (item.owner === "") {
+    return "";
+  }
+  return item.owner_name !== undefined && item.owner_name !== "" ? item.owner_name : text(lang, "library.ownerUnknown");
+}
+
+/** The owner with the start of the id as its title when the directory names nobody. */
+function Owner({ lang, item }: { readonly lang: Language; readonly item: Item }) {
+  const shown = ownerOf(lang, item);
+  const unknown = item.owner !== "" && (item.owner_name === undefined || item.owner_name === "");
+  return unknown ? <span title={text(lang, "library.ownerId", { id: item.owner.slice(0, 8) })}>{shown}</span> : <>{shown}</>;
+}
+
 const COLUMNS = ["title", "status", "trigger", "lastRun", "owner", "folder", "runs", "failureRate"] as const;
 type Column = (typeof COLUMNS)[number];
 const NUMERIC: ReadonlySet<Column> = new Set(["runs", "failureRate"]);
@@ -329,7 +526,7 @@ export function sorted(lang: Language, items: readonly Item[], sort: Sort | null
       case "lastRun":
         return item.last_run === null ? null : Date.parse(item.last_run.started_at);
       case "owner":
-        return item.owner || null;
+        return ownerOf(lang, item) || null;
       case "folder":
         return item.folder || null;
       case "runs":
@@ -350,7 +547,26 @@ export function sorted(lang: Language, items: readonly Item[], sort: Sort | null
   });
 }
 
-function Results({ lang, listing, figures, folder, pick, share: open, template, submit, favourites, star, tag, download }: ResultsProps) {
+function Results({
+  lang,
+  listing,
+  figures,
+  folder,
+  pick,
+  tree = null,
+  createBelow = () => undefined,
+  rename = () => undefined,
+  access,
+  move,
+  copy,
+  share: open,
+  template,
+  submit,
+  favourites,
+  star,
+  tag,
+  download,
+}: ResultsProps) {
   const [sort, setSort] = useState<Sort | null>(null);
   const rows = sorted(lang, listing.workflows, sort, figures);
   const by = (column: Column) =>
@@ -403,23 +619,29 @@ function Results({ lang, listing, figures, folder, pick, share: open, template, 
       // flow-api decides: only an admin of the folder keeps a template (ADR 0189).
       items.push({ label: text(lang, "templates.save"), onSelect: () => template(item) });
     }
+    // Moving and copying need the own right in the folder, never a share (ADR 0156, 0210).
+    const noRight = item.may_edit === false ? { disabledReason: text(lang, "move.noRight") } : {};
+    if (move !== undefined) {
+      items.push({ label: text(lang, "move.action.menu"), onSelect: () => move(item), ...noRight });
+    }
+    if (copy !== undefined) {
+      items.push({ label: text(lang, "copy.action.menu"), onSelect: () => copy(item), ...noRight });
+    }
     items.push({ label: text(lang, "bundle.export"), onSelect: () => download(item) });
     return <Menu label={text(lang, "library.more", { title: item.title })} items={items} />;
   };
   return (
     <div>
-      <nav className="flow-folders" aria-label={text(lang, "library.folders")}>
-        <Cluster>
-          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === ""} onClick={() => pick("")}>
-            {text(lang, "library.all")}
-          </button>
-          {listing.folders.map((f) => (
-            <button key={f} type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={folder === f} onClick={() => pick(f)}>
-              {f}
-            </button>
-          ))}
-        </Cluster>
-      </nav>
+      <FolderTree
+        lang={lang}
+        nodes={treeNodes(tree, listing.folders)}
+        chosen={folder}
+        pick={pick}
+        createBelow={createBelow}
+        rename={rename}
+        access={access}
+        mayCreateTop={tree?.may_create_top === true}
+      />
       {listing.workflows.length === 0 ? (
         <Empty text={text(lang, "library.empty")} symbol="flow" />
       ) : !wide ? (
@@ -429,7 +651,7 @@ function Results({ lang, listing, figures, folder, pick, share: open, template, 
               key={item.workflow}
               primary={item.title}
               href={`/workflows/${encodeURIComponent(item.workflow)}/edit`}
-              symbol="flow"
+              symbol={iconOf(item.icon)}
               meta={
                 <>
                   {tags(item)}
@@ -439,7 +661,7 @@ function Results({ lang, listing, figures, folder, pick, share: open, template, 
                   {" · "}
                   {text(lang, "library.lastRun", { when: lastRun(item) })}
                   {" · "}
-                  {item.owner}
+                  <Owner lang={lang} item={item} />
                   {" · "}
                   {text(lang, "library.folder", { folder: folderText(item.folder) })}
                   {figures.has(item.workflow) && (
@@ -486,17 +708,29 @@ function Results({ lang, listing, figures, folder, pick, share: open, template, 
                 <tr key={item.workflow}>
                   <td>
                     {starButton(item)}
-                    <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })}>
+                    <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })} className="flow-library-title">
+                      <Icon name={iconOf(item.icon)} />
                       {item.title}
                     </a>
                     {tags(item)}
                   </td>
                   <td>
                     <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />
+                    {item.status === "approved" && Number.isInteger(item.approved_release) && (
+                      // Reviewed, not yet active: the way to the activation (round 2, no. 10).
+                      <>
+                        {" "}
+                        <a href={`/tasks/releases/${String(item.approved_release)}`} aria-label={text(lang, "library.activateTitle", { title: item.title })}>
+                          {text(lang, "library.activate")}
+                        </a>
+                      </>
+                    )}
                   </td>
                   <td>{triggerLabels(lang, item.triggers) || "–"}</td>
                   <td>{lastRun(item)}</td>
-                  <td>{item.owner}</td>
+                  <td>
+                    <Owner lang={lang} item={item} />
+                  </td>
                   <td>{folderText(item.folder)}</td>
                   <td className={classes.num}>{runs(item)}</td>
                   <td className={classes.num}>{rate(item)}</td>
@@ -656,30 +890,137 @@ interface ShareDialogProps {
   readonly item: Item;
   readonly close: () => void;
   readonly send: (request: ShareRequest) => Promise<Outcome>;
+  readonly list: (workflow: string) => Promise<readonly Share[] | null>;
+  readonly revoke: (id: number) => Promise<Outcome>;
+  readonly directory?: Directory | undefined;
 }
 
-function ShareDialog({ lang, item, close, send }: ShareDialogProps) {
+function ShareDialog({ lang, item, close, send, list, revoke, directory: given }: ShareDialogProps) {
+  const directory = useRef(given ?? directoryWith()).current;
   const [kind, setKind] = useState<"person" | "group">("person");
   const [subject, setSubject] = useState("");
   const [level, setLevel] = useState<Level>("run");
   const [until, setUntil] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // null: still reading or not readable; the dialog then shows no list.
+  const [existing, setExisting] = useState<readonly Share[] | null>(null);
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [asking, setAsking] = useState<number | null>(null);
+  const [ended, setEnded] = useState<{ readonly tone: "success" | "error"; readonly text: string } | null>(null);
+  // A new field after each share: the name shown starts empty again.
+  const [round, setRound] = useState(0);
+
+  const load = useCallback(async () => {
+    const rows = await list(item.workflow);
+    setExisting(rows);
+    const persons = (rows ?? []).filter((r) => r.kind === "person").map((r) => r.subject);
+    if (persons.length > 0) {
+      const found = await directory.names(persons);
+      setNames((known) => new Map([...known, ...found.map((f) => [f.id, f.display] as const)]));
+    }
+  }, [list, item.workflow, directory]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The sentence names the person chosen, not their id.
+  useEffect(() => {
+    let live = true;
+    const who = subject.trim();
+    if (kind === "person" && who !== "") {
+      void directory.names([who]).then((found) => {
+        if (live && found.length > 0) {
+          setNames((known) => new Map([...known, ...found.map((f) => [f.id, f.display] as const)]));
+        }
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [subject, kind, directory]);
+
+  const shown = (who: string, as: "person" | "group"): string => (as === "person" ? (names.get(who) ?? who) : who);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const result = await send({ workflow: item.workflow, kind, subject, level, until: until === "" ? null : endOfDay(until) });
     setOutcome(result);
+    // One message at a time: what was said about an ended share is over.
+    setEnded(null);
+    if (result.ok) {
+      setSubject("");
+      setRound((n) => n + 1);
+      await load();
+    }
   };
-  const name = subject.trim() === "" ? "…" : subject.trim();
+  const end = async (row: Share) => {
+    const done = await revoke(row.id);
+    setAsking(null);
+    // "Geteilt." of a share made before no longer holds once one is ended.
+    setOutcome(null);
+    setEnded(
+      done.ok
+        ? { tone: "success", text: text(lang, "share.ended", { name: shown(row.subject, row.kind) }) }
+        : { tone: "error", text: done.text === "" ? text(lang, "unreachable.text") : done.text },
+    );
+    if (done.ok) {
+      await load();
+    }
+  };
+  const name = subject.trim() === "" ? "…" : shown(subject.trim(), kind);
   return (
     <Dialog labelledBy="share-title" onCancel={close}>
       <h2 id="share-title">{text(lang, "share.title", { title: item.title })}</h2>
+      {existing !== null && existing.length > 0 && (
+        <section aria-labelledby="share-existing-title">
+          <h3 id="share-existing-title">{text(lang, "share.existing")}</h3>
+          <ul>
+            {existing.map((row) => (
+              <li key={row.id}>
+                {text(lang, row.until === null ? "share.row" : Date.parse(row.until) < Date.now() ? "share.rowEnded" : "share.rowUntil", {
+                  name: shown(row.subject, row.kind),
+                  level: text(lang, `level.${row.level}` as TextKey),
+                  until: row.until === null ? "" : new Date(row.until).toLocaleDateString(lang),
+                })}{" "}
+                {asking === row.id ? (
+                  <>
+                    <button type="button" className={classes.btn} data-pk-variant="danger" onClick={() => void end(row)}>
+                      {text(lang, "share.endSure")}
+                    </button>{" "}
+                    <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={() => setAsking(null)}>
+                      {text(lang, "editor.cancel")}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className={classes.btn} data-pk-variant="ghost" aria-label={text(lang, "share.endOf", { name: shown(row.subject, row.kind) })} onClick={() => setAsking(row.id)}>
+                    {text(lang, "share.end")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ended !== null && (
+        <Alert tone={ended.tone}>
+          <Message>{ended.text}</Message>
+        </Alert>
+      )}
       <form onSubmit={(e) => void submit(e)}>
         <div className={classes.field}>
           <label htmlFor="share-kind">
             {text(lang, "share.kind")}
           </label>
-          <select id="share-kind" value={kind} onChange={(e) => setKind(e.target.value as "person" | "group")}>
+          <select
+            id="share-kind"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as "person" | "group");
+              setSubject("");
+              setRound((n) => n + 1);
+            }}
+          >
             <option value="person">{text(lang, "share.person")}</option>
             <option value="group">{text(lang, "share.group")}</option>
           </select>
@@ -688,7 +1029,16 @@ function ShareDialog({ lang, item, close, send }: ShareDialogProps) {
           <label htmlFor="share-subject">
             {text(lang, "share.subject")}
           </label>
-          <input id="share-subject" required maxLength={255} value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <PrincipalInput
+            key={round}
+            id="share-subject"
+            lang={lang}
+            kind={kind === "person" ? "persons" : "groups"}
+            value={subject}
+            onChange={setSubject}
+            inputProps={{ required: true }}
+            directory={directory}
+          />
         </div>
         <div className={classes.field}>
           <label htmlFor="share-level">
@@ -717,6 +1067,11 @@ function ShareDialog({ lang, item, close, send }: ShareDialogProps) {
         {outcome !== null && outcome.ok && (
           <Alert tone="success">
             <Message>{text(lang, "share.done")}</Message>
+          </Alert>
+        )}
+        {outcome !== null && outcome.ok && outcome.nobody === true && (
+          <Alert tone="warning">
+            <Message>{text(lang, "share.nobody")}</Message>
           </Alert>
         )}
         <div className={classes.dialogActions}>

@@ -132,7 +132,8 @@ LISTENERS: dict[str, Callable[..., Any]] = {
     "mqtt": mqtt.create_app,
 }
 # Providers with an artifact channel to Flow: exports of rows (ADR 0080),
-# input artifacts and mail attachments (ADR 0096).
+# input artifacts and mail attachments (ADR 0096). ``files`` has one too, for
+# read files, but its app also takes the root (see app_for).
 EXPORTS: dict[str, Callable[..., Any]] = {
     "sql": sql.create_app,
     "docs": docs.create_app,
@@ -167,8 +168,19 @@ def context_verifier(env: dict[str, str]) -> tuple[ContextVerifier | None, str]:
 
 
 def artifact_client(name: str, env: dict[str, str]) -> FlowClient | None:
-    """The provider's client of flow-ingress for artifacts (AR-62, ADR 0080, ADR 0096)."""
-    if not env.get("FLOW_INGRESS_URL"):
+    """The provider's client of flow-ingress for artifacts (AR-62, ADR 0080, ADR 0096).
+    None when the delivery gives the provider no way there: the provider still
+    starts, and a call that needs the channel is refused (``permanent``)."""
+    missing = [
+        k for k in ("FLOW_INGRESS_URL", "FLOW_SIGNING_SECRET", "FLOW_SERVICE_CA") if not env.get(k)
+    ]
+    if missing:
+        if env.get("FLOW_INGRESS_URL"):
+            log.warning(
+                "provider %s has FLOW_INGRESS_URL but no %s: no artifact channel",
+                name,
+                ", ".join(missing),
+            )
         return None
     return FlowClient(
         stream_client(env),
@@ -207,7 +219,7 @@ def redeemer(name: str, env: dict[str, str]) -> SecretRedeemer | None:
 
 def app_for(name: str, env: dict[str, str]) -> Any:
     if name == "files":
-        return files.create_app(Path(env["FLOW_FILES_ROOT"]))
+        return files.create_app(Path(env["FLOW_FILES_ROOT"]), artifacts=artifact_client(name, env))
     # The secrets of a call come by its reference (ADR 0053, ADR 0119); only
     # a provider whose contract declares secrets takes a redeemer.
     redeem = redeemer(name, env)
@@ -216,8 +228,10 @@ def app_for(name: str, env: dict[str, str]) -> Any:
         return EXPORTS[name](artifacts=artifact_client(name, env), **extra)
     if name in LISTENERS:
         if name == "http":
-            # Internal targets of approved notification channels (ADR 0120).
+            # Internal targets of approved notification channels (ADR 0120),
+            # and answers kept as artifacts (ADR 0096).
             extra["internal"] = InternalTargets.from_env(env)
+            extra["artifacts"] = artifact_client(name, env)
         return LISTENERS[name](**extra)
     if name == "sql-standin":
         rows = env.get("FLOW_STANDIN_ROWS")
@@ -272,6 +286,21 @@ def platform_context(env: dict[str, str]) -> ssl.SSLContext | None:
     return context
 
 
+def link_context(env: dict[str, str], declaration: dict[str, Any]) -> dict[str, str]:
+    """The settings of the context assertion for the link bridge. Its audience
+    is the one the approved declaration names, so nobody sets it a second time.
+    A declaration without an audience gets no run token, and there is nothing
+    to verify."""
+    if env.get("FLOW_CONTEXT_MODE") == "off" or env.get("FLOW_CONTEXT_AUDIENCE"):
+        return env
+    audiences = {a["audience"] for a in declaration.get("actions", []) if a.get("audience")}
+    if not audiences:
+        return {**env, "FLOW_CONTEXT_MODE": "off"}
+    if len(audiences) > 1:
+        raise SystemExit(f"the declaration names several audiences: {', '.join(sorted(audiences))}")
+    return {**env, "FLOW_CONTEXT_AUDIENCE": audiences.pop()}
+
+
 def link_app(env: dict[str, str]) -> Any:
     """The link bridge of one add-on from its approved declaration."""
     addon = env["FLOW_LINK_ADDON"]
@@ -281,7 +310,7 @@ def link_app(env: dict[str, str]) -> Any:
         for item in env.get("FLOW_LINK_SERVERS", "").split(",")
         if "=" in item
     )
-    verifier, mode = context_verifier(env)
+    verifier, mode = context_verifier(link_context(env, approved["declaration"]))
     redeem = None
     if "FLOW_INGRESS_URL" in env:
         redeem = SecretRedeemer(stream_client(env), link.provider_id(addon), _certificate_key(env))

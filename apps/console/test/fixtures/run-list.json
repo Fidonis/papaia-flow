@@ -24,7 +24,8 @@
         "name": "svc-flow-accounting"
       },
       "version": "1.2.0",
-      "workflow_title": "Rechnungsprüfung"
+      "workflow_title": "Rechnungsprüfung",
+      "at_step_title": "Im Archiv ablegen"
     },
     {
       "run_id": 7,
@@ -50,7 +51,8 @@
         "name": "Anna Albrecht"
       },
       "version": "0.3.0",
-      "workflow_title": "Urlaubsantrag"
+      "workflow_title": "Urlaubsantrag",
+      "at_step_title": null
     },
     {
       "run_id": 6,
@@ -76,7 +78,8 @@
         "name": "Person 7d1e2f3a"
       },
       "version": "0.3.0",
-      "workflow_title": "Urlaubsantrag"
+      "workflow_title": "Urlaubsantrag",
+      "at_step_title": null
     },
     {
       "run_id": 5,
@@ -98,7 +101,8 @@
       "stuck_reason": null,
       "identity": null,
       "version": null,
-      "workflow_title": null
+      "workflow_title": null,
+      "at_step_title": null
     }
   ],
   "next_before": 4

@@ -75,6 +75,22 @@ describe("taking a workflow out of operation", () => {
     expect(takeOut).toHaveBeenCalledWith("leave", "Ersetzt durch den neuen Antrag", "c");
     expect(await screen.findByText("Der Ablauf ist außer Betrieb.")).toBeTruthy();
   });
+
+  it("names why it was refused, in flow-api's words", async () => {
+    const user = userEvent.setup();
+    const takeOut = vi.fn(async () => ({
+      kind: "refused" as const,
+      status: 403,
+      code: "FLOW-ACCESS-STAGE-G-ONLY",
+      title: "Das dürfen Sie nur bei Workflows der Risikostufe G.",
+      next: "Den Betrieb fragen.",
+    }));
+    render(<VersionsPage lang="de" csrf="c" workflow="leave" read={vi.fn(async () => ({ kind: "ok" as const, value: [] }))} takeOut={takeOut} />);
+    await user.type(await screen.findByLabelText("Grund"), "Nicht mehr gebraucht");
+    await user.click(screen.getByRole("button", { name: "Außer Betrieb nehmen" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Außer Betrieb nehmen" }));
+    expect(await screen.findByText("Das dürfen Sie nur bei Workflows der Risikostufe G. Den Betrieb fragen.")).toBeTruthy();
+  });
 });
 
 describe("tags of a workflow (#63)", () => {
@@ -84,6 +100,17 @@ describe("tags of a workflow (#63)", () => {
     expect((next.metadata as Record<string, unknown>).labels).toEqual({ Finanzen: "", team: "Einkauf" });
     expect(settingsDraft(next).tags).toBe("Finanzen, team: Einkauf");
     expect((withSettings(next, { ...draft, tags: "" }).metadata as Record<string, unknown>).labels).toBeUndefined();
+  });
+});
+
+describe("the symbol of a workflow", () => {
+  it("is stored in the metadata unless it is the default, and an unknown one reads as the default", () => {
+    const next = withSettings(BASE, { ...settingsDraft(BASE), icon: "calendar" });
+    expect((next.metadata as Record<string, unknown>).icon).toBe("calendar");
+    expect(settingsDraft(next).icon).toBe("calendar");
+    expect((withSettings(next, { ...settingsDraft(next), icon: "flow" }).metadata as Record<string, unknown>).icon).toBeUndefined();
+    const odd = { ...BASE, metadata: { ...(BASE.metadata as Record<string, unknown>), icon: "rocket" } };
+    expect(settingsDraft(odd).icon).toBe("flow");
   });
 });
 

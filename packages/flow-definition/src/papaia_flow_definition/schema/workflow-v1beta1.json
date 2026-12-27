@@ -5,6 +5,7 @@
   "x-flow-non-behavioural": [
     "/metadata/title",
     "/metadata/description",
+    "/metadata/icon",
     "/metadata/labels",
     "/spec/ui",
     "trigger:/title",
@@ -46,6 +47,44 @@
         },
         "description": {
           "type": "string"
+        },
+        "icon": {
+          "enum": [
+            "flow",
+            "mail",
+            "mail-open",
+            "inbox",
+            "send",
+            "reply-all",
+            "file-text",
+            "file-spreadsheet",
+            "folder",
+            "archive",
+            "paperclip",
+            "calendar",
+            "clock",
+            "bell",
+            "chart-column",
+            "chart-line",
+            "database",
+            "table",
+            "server",
+            "cloud",
+            "shield-check",
+            "key",
+            "lock",
+            "user",
+            "house",
+            "work",
+            "flag",
+            "pin",
+            "sparkles",
+            "messages-square",
+            "presentation",
+            "search",
+            "settings",
+            "plug"
+          ]
         },
         "labels": {
           "type": "object",
@@ -486,7 +525,10 @@
           }
         },
         "steps": {
-          "$ref": "#/$defs/steps"
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
         }
       },
       "required": [
@@ -1491,7 +1533,8 @@
                   "type": "string"
                 }
               },
-              "additionalProperties": false
+              "additionalProperties": false,
+              "minProperties": 1
             },
             "due": {
               "type": "string",
@@ -1539,7 +1582,8 @@
                         "type": "string"
                       }
                     },
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "minProperties": 1
                   },
                   "then": {
                     "enum": [
@@ -1887,7 +1931,8 @@
               "type": "string"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1
         },
         "tools": {
           "type": "array",
@@ -2103,7 +2148,19 @@
               "type": "string"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1
+        },
+        "details": {
+          "type": "object",
+          "maxProperties": 20,
+          "propertyNames": {
+            "maxLength": 80
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 2000
+          }
         },
         "form": {
           "type": "object",
@@ -2181,7 +2238,8 @@
                     "type": "string"
                   }
                 },
-                "additionalProperties": false
+                "additionalProperties": false,
+                "minProperties": 1
               },
               "then": {
                 "enum": [
@@ -2246,7 +2304,8 @@
               "type": "string"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 1
         },
         "text": {
           "type": "string"

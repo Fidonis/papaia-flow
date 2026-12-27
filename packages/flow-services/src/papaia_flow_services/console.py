@@ -216,6 +216,8 @@ RENEW_MARGIN_S = 30
 # group onto the newest row when another replica saved first (ADR 0178).
 TOKEN_FIELDS = ("access_token", "refresh_token", "expires", "ends", "roles")
 FRAME_FIELDS = ("locale", "appearance", "prefs", "prefs_retry")
+# Added to the page a frame form returns to when prefs did not store the choice.
+FRAME_UNSAVED = "pk_notice=frame-unsaved"
 SAVE_ATTEMPTS = 5
 LOGOUT_MAX_AGE_S = 300
 RETURN_MAX = 512
@@ -695,6 +697,7 @@ class Console:
                     Route("/auth/backchannel-logout", self.backchannel, methods=["POST"]),
                     Route("/auth/tasks", self.tasks, methods=["GET"]),
                     Route("/auth/studio-apps", self.studio_apps, methods=["GET"]),
+                    Route("/auth/studio-origin", self.studio_origin, methods=["GET"]),
                     Route("/auth/decision", self.decision, methods=["POST"]),
                     Route("/auth/decision/{result}", self.decision_result, methods=["GET"]),
                     Route("/auth/test-run", self.trial_start, methods=["POST"]),
@@ -1139,7 +1142,11 @@ class Console:
             # The kit's reference content, unchanged: the design check compares it.
             title, content = words["specimen_title"], console_shell.specimen_content(lang)
         else:
-            title = words[console_shell.title_key(path)]
+            key = console_shell.title_key(path)
+            title = words[key]
+            if key == "run_title":
+                # The run view names its run (FL-07): "Lauf 12".
+                title = f"{title} {path.rsplit('/', 1)[-1]}"
             content = console_shell.console_content(entry, lang) if entry else Markup("")
         sidebar = request.cookies.get(console_shell.SIDEBAR_COOKIE, "")
         shell = console_shell.shell_input(
@@ -1277,13 +1284,16 @@ class Console:
             raise RefusalError("FLOW-API-INVALID-REQUEST", f"{name} not allowed")
         return cookie, session, form[name]
 
-    def _back(self, request: Request) -> RedirectResponse:
-        """``303`` to the page of the console the form was sent from, else ``/``."""
+    def _back(self, request: Request, notice: str | None = None) -> RedirectResponse:
+        """``303`` to the page of the console the form was sent from, else ``/``;
+        with ``notice`` that marker is added to its query."""
         referer = request.headers.get("referer", "")
         parts = urlsplit(referer) if len(referer) <= RETURN_MAX and referer.isprintable() else None
         target = "/"
         if parts is not None and f"{parts.scheme}://{parts.netloc}" == self.config.url:
             target = _local(parts.path + (f"?{parts.query}" if parts.query else ""))
+        if notice is not None:
+            target += ("&" if "?" in target else "?") + notice
         return RedirectResponse(target, status_code=303, headers={"cache-control": "no-store"})
 
     async def _write_prefs(self, request: Request, session: Session, name: str, value: str) -> str:
@@ -1307,21 +1317,25 @@ class Console:
 
     async def _form_answer(self, request: Request, name: str, allowed: tuple[str, ...]) -> Response:
         lang = language(request.headers.get("accept-language"))
+        # The browser sent the frame's form: a refusal sends it back to its page
+        # with a marker the page shows as a sentence, never an error document.
+        browser = "text/html" in request.headers.get("accept", "")
         try:
             cookie, session, value = await self._choice(request, name, allowed)
         except RefusalError as exc:
-            return _problem(exc.error, lang)
+            return self._unsaved(request, exc.error, lang, browser=browser)
         set_cookie = ""
         if name != "sidebar" and self.prefs is not None:
             try:
                 await self._renew(cookie, session)
                 set_cookie = await self._write_prefs(request, session, name, value)
             except RefusalError as exc:
-                return _problem(exc.error, lang)
+                return self._unsaved(request, exc.error, lang, browser=browser)
             except PreferencesError as exc:
                 log.info("console frame setting not stored in prefs: %s", exc.reason)
                 code = "FLOW-API-CONTROL-UNAVAILABLE" if exc.status >= 500 else "FLOW-API-CONFLICT"  # noqa: PLR2004
-                return _problem(ApiError(code, f"prefs: {exc.reason}"), lang)
+                error = ApiError(code, f"prefs: {exc.reason}")
+                return self._unsaved(request, error, lang, browser=browser)
         elif name == "appearance":
             session.appearance = value
         elif name == "language":
@@ -1343,6 +1357,13 @@ class Console:
         # The line names no value; prefs records the field name (ADR 0148, ADR 0178).
         log.info("console frame setting changed: %s", name)
         return answer
+
+    def _unsaved(self, request: Request, error: ApiError, lang: str, *, browser: bool) -> Response:
+        """A frame choice that was not stored: a browser goes back to its page
+        with a marker, any other client gets the problem."""
+        if browser:
+            return self._back(request, notice=FRAME_UNSAVED)
+        return _problem(error, lang)
 
     async def sidebar_form(self, request: Request) -> Response:
         return await self._form_answer(request, "sidebar", console_shell.SIDEBARS)
@@ -1466,6 +1487,26 @@ class Console:
             return _problem(ApiError("FLOW-API-UNAUTHENTICATED", "session ended"), lang)
         return JSONResponse(body, headers={"cache-control": "no-store"})
 
+    async def studio_origin(self, request: Request) -> Response:
+        """Studio's public origin from the catalog (``{"origin": null}`` without
+        Studio) and the origins of all user interfaces of the installation
+        (``own``): the approval page links an entry of Studio only under the
+        first and any other address only under one of the second."""
+        found = await self._session(request)
+        session = found[1] if found is not None else None
+        lang = console_shell.language(
+            session.locale if session else "browser", request.headers.get("accept-language")
+        )
+        if found is None or session is None:
+            return _problem(ApiError("FLOW-API-UNAUTHENTICATED", "no session"), lang)
+        if request.url.query:
+            return _problem(ApiError("FLOW-API-INVALID-REQUEST", "no parameters"), lang)
+        reader = self._studio_app_reader()
+        return JSONResponse(
+            {"origin": reader.origin(), "own": reader.own_origins()},
+            headers={"cache-control": "no-store"},
+        )
+
     # -- decisions with the decision scope (FLO-09, FLO-10-A4; SE-48 b) -----------------
 
     async def _asked_decision(self, request: Request) -> tuple[str, Session, str, int, Any]:
@@ -1550,9 +1591,13 @@ class Console:
         code = query.get("code", "")
         if query.get("error") == "invalid_scope":
             # flow-console is not among the decision clients of the realm.
-            status, body = _refused(
-                "FLOW-APPROVAL-SCOPE-REQUIRED", "not a decision client", pending
+            log.warning(
+                "console decision refused: the identity provider knows no scope %s for %s;"
+                " approvals cannot be decided until the realm is set up (flow-doctor realm)",
+                DECIDE,
+                self.config.client_id,
             )
+            status, body = _refused("FLOW-APPROVAL-NOT-SET-UP", "not a decision client", pending)
         elif "error" in query or not _PARAM.fullmatch(code):
             status, body = _refused("FLOW-API-UNAUTHENTICATED", "no code", pending)
         else:
@@ -1596,7 +1641,13 @@ class Console:
         if principal.subject != pending.subject or claims["sub"] != pending.subject:
             raise RefusalError("FLOW-API-UNAUTHENTICATED", "another person")
         if DECIDE not in principal.scopes:
-            raise RefusalError("FLOW-APPROVAL-SCOPE-REQUIRED", "scope not granted")
+            log.warning(
+                "console decision refused: the token of %s lacks the scope %s;"
+                " approvals cannot be decided until the realm is set up (flow-doctor realm)",
+                self.config.client_id,
+                DECIDE,
+            )
+            raise RefusalError("FLOW-APPROVAL-NOT-SET-UP", "scope not granted")
         return str(tokens["access_token"])
 
     async def _decide(self, pending: _Decision, code: str) -> tuple[int, Any]:
@@ -1924,11 +1975,36 @@ class Console:
         return {**scope, "headers": headers}
 
 
+# A Keycloak user id: never a name to show.
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+# Shown in the frame when the tokens carry no name at all.
+NO_NAME = "–"
+
+
 def _name(claims: Mapping[str, Any], principal: Principal) -> str:
-    for value in (claims.get("name"), claims.get("preferred_username"), principal.name):
-        if isinstance(value, str) and value and value.isprintable():
-            return value[:NAME_MAX]
-    return principal.subject[:NAME_MAX]
+    """The display name of the person for the frame's account menu: the
+    ``name`` of the ID token, else given and family name, the account name,
+    the e-mail address. A token without the claims of the ``profile`` scope
+    has none of them; then never the subject (a user id), but ``NO_NAME``."""
+    parts = (claims.get("given_name"), claims.get("family_name"))
+    full = " ".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
+    found = (
+        claims.get("name"),
+        full,
+        claims.get("preferred_username"),
+        principal.name,
+        claims.get("email"),
+        principal.subject,
+    )
+    for value in found:
+        if (
+            isinstance(value, str)
+            and value.strip()
+            and value.isprintable()
+            and not _UUID.match(value.strip())
+        ):
+            return value.strip()[:NAME_MAX]
+    return NO_NAME
 
 
 def _account(claims: Mapping[str, Any], principal: Principal) -> str:

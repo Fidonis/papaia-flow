@@ -25,17 +25,18 @@ apps the relay names, never from a model or a chat (KE-28).
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from papaia_flow_access.model import acting_roles
 from papaia_flow_contract.admin import NotFoundError
 from papaia_flow_definition import closed_schema
 from papaia_flow_engine.interface import InvalidTransitionError, RunNotFoundError
-from papaia_flow_services import mcp_tools, names
+from papaia_flow_services import delegation_page, mcp_tools, names
 from papaia_flow_services.api import (
     APPROVAL_SCOPE,
     AUTHORS,
@@ -50,10 +51,25 @@ from papaia_flow_services.problems import ApiError, problem
 if TYPE_CHECKING:
     from papaia_flow_services.api import FlowApi
 
-PROTOCOL_VERSIONS = ("2026-07-28", "2025-06-18")
+# Revisions a client may ask for. For the plain requests and answers of tools
+# they read alike. An unknown one is answered with the first, and a client that
+# does not know that one hangs up: papaia-work asks for 2025-11-25.
+PROTOCOL_VERSIONS = ("2026-07-28", "2025-11-25", "2025-06-18")
 BODY_MAX_BYTES = 1024 * 1024 + 64 * 1024
 
 _S = {"type": "string"}
+
+
+DELEGATION_REQUIRED = "FLOW-DELEGATION-REQUIRED"
+
+
+def with_grant_url(result: dict[str, Any], own_urls: Sequence[str]) -> dict[str, Any]:
+    """A missing delegation names the page that grants it, so the chat can
+    hand the person a link (``grant_url``); the address of the console,
+    nothing of the run. Without a known address the answer stays as it is."""
+    if result.get("code") != DELEGATION_REQUIRED or not own_urls:
+        return result
+    return {**result, "grant_url": own_urls[0].rstrip("/") + delegation_page.PATH}
 
 
 @dataclass(frozen=True)
@@ -392,8 +408,9 @@ class McpSurface:
     surface: str
 
     async def tools(self, who: Principal) -> list[Tool]:
-        fixed = [t for t in SURFACES[self.surface] if not t.roles or who.has_any(t.roles)]
-        if self.surface != "use" or not who.has_any(RUNNERS):
+        roles = acting_roles(who.roles)
+        fixed = [t for t in SURFACES[self.surface] if not t.roles or roles & t.roles]
+        if self.surface != "use" or not roles & RUNNERS:
             return fixed
         return fixed + await _exposed(self.api, who, {t.name for t in fixed})
 
@@ -415,7 +432,7 @@ class McpSurface:
                     if asked in PROTOCOL_VERSIONS
                     else PROTOCOL_VERSIONS[0],
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": f"papaia-flow-{self.surface}", "version": "0.1.0"},
+                    "serverInfo": {"name": f"papaia-flow-{self.surface}", "version": "0.2.0"},
                 },
             }
         if method == "ping":
@@ -457,7 +474,7 @@ class McpSurface:
             result = plain(await tool.run(self.api, who, args))
             failed = False
         except ApiError as exc:
-            result, failed = problem(exc), True
+            result, failed = with_grant_url(problem(exc), self.api.own_urls), True
         except (NotFoundError, RunNotFoundError) as exc:
             result, failed = problem(ApiError("FLOW-API-NOT-FOUND", str(exc))), True
         except InvalidTransitionError as exc:

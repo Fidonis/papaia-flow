@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { CopyButton } from "../Copy";
 import { text } from "../i18n";
@@ -11,6 +11,19 @@ export function sourceOf(definition: Definition): string {
 }
 
 export type Parsed = { readonly kind: "ok"; readonly definition: Definition } | { readonly kind: "invalid"; readonly line: number; readonly column: number; readonly message: string } | { readonly kind: "not-object" };
+
+/** The character offset of a line and column (from 1) in `source`. */
+export function offsetOf(source: string, line: number, column: number): number {
+  let offset = 0;
+  for (let n = 1; n < line; n += 1) {
+    const next = source.indexOf("\n", offset);
+    if (next < 0) {
+      return source.length;
+    }
+    offset = next + 1;
+  }
+  return Math.min(source.length, offset + Math.max(0, column - 1));
+}
 
 /** Line and column (from 1) of a character offset in `source`. */
 function place(source: string, offset: number): { line: number; column: number } {
@@ -182,6 +195,8 @@ export interface SourceViewProps {
 export function SourceView({ lang, definition, name, onApply }: SourceViewProps): ReactElement {
   const shown = useMemo(() => sourceOf(definition), [definition]);
   const [draft, setDraft] = useState(shown);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLPreElement>(null);
   const [problem, setProblem] = useState<Parsed | null>(null);
   const id = useId();
   // A change made elsewhere (undo, the canvas) replaces an unchanged text.
@@ -245,9 +260,39 @@ export function SourceView({ lang, definition, name, onApply }: SourceViewProps)
                 ? text(lang, "source.invalidAt", { line: String(problem.line), column: String(problem.column) })
                 : text(lang, "source.invalid")}
           </Message>
+          {problem.kind === "invalid" && problem.line > 0 && (
+            <button
+              type="button"
+              className={classes.btn}
+              data-pk-variant="secondary"
+              onClick={() => {
+                // The caret goes to the place of the error, the field scrolls there.
+                const field = textRef.current;
+                if (field !== null) {
+                  const at = offsetOf(field.value, problem.line, problem.column);
+                  field.focus();
+                  field.setSelectionRange(at, at);
+                }
+              }}
+            >
+              {text(lang, "source.toError")}
+            </button>
+          )}
         </Alert>
       )}
+      <div className="flow-source-frame">
+      {/* Line numbers beside the text, for the eye only: the error names its line in words. */}
+      <pre ref={gutterRef} className="flow-source-lines" aria-hidden="true">
+        {Array.from({ length: draft.split("\n").length }, (_, n) => n + 1).join("\n")}
+      </pre>
       <textarea
+        ref={textRef}
+        wrap="off"
+        onScroll={(event) => {
+          if (gutterRef.current !== null) {
+            gutterRef.current.scrollTop = event.currentTarget.scrollTop;
+          }
+        }}
         className="flow-source-text"
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-help`}
@@ -266,6 +311,7 @@ export function SourceView({ lang, definition, name, onApply }: SourceViewProps)
           }
         }}
       />
+      </div>
     </section>
   );
 }

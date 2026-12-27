@@ -43,6 +43,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = "deploy/papaia-addon/papaia-app.yaml"
 EDITION_DIR = "editions/standalone"
 FLOW_IMAGE = "ghcr.io/fidonis/papaia-flow"
+# The images built here; each carries the version of the release.
+OWN_IMAGES = (FLOW_IMAGE, f"{FLOW_IMAGE}-postgres")
 CHANGELOGS = ("CHANGELOG.md", "deploy/papaia-addon/CHANGELOG.md")
 DELIVERIES = (
     "deploy/papaia-addon/docker-compose.yml",
@@ -52,6 +54,7 @@ DELIVERIES = (
 )
 HANDBOOKS = ("deploy/papaia-addon/README.md", f"{EDITION_DIR}/docs/handbuch.md")
 DOCKERFILE = "deploy/images/flow/Dockerfile"
+POSTGRES_DOCKERFILE = "deploy/images/postgres/Dockerfile"
 NOTICES = ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")
 NOTICE_DIR = "/usr/share/doc/papaia-flow/"
 _SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
@@ -112,8 +115,9 @@ def check_versions(root: Path, version: str) -> list[str]:
         tags = {tag for image, tag in _IMAGE_REF.findall(text) if image == FLOW_IMAGE}
         if not tags:
             findings.append(f"{name}: names no {FLOW_IMAGE} image")
-        for tag in sorted(tags - {version}):
-            findings.append(f"{name}: {FLOW_IMAGE}:{tag} is not {version}")
+        for image, tag in sorted(set(_IMAGE_REF.findall(text))):
+            if image in OWN_IMAGES and tag != version:
+                findings.append(f"{name}: {image}:{tag} is not {version}")
     return findings
 
 
@@ -250,13 +254,14 @@ def check_notices(root: Path, pinned: list[str]) -> list[str]:
 
 
 def pinned_images(root: Path) -> list[str]:
-    """Every image other than Flow's that a delivery pins, ``name:tag@digest``."""
-    refs: set[str] = set()
+    """Every upstream image a delivery pins or its PostgreSQL image is built from."""
+    base = _IMAGE_REF.finditer(_read(root, POSTGRES_DOCKERFILE) or "")
+    refs = {match.group(0) for match in base}
     for name in DELIVERIES:
         if name.startswith(EDITION_DIR) and not _has_edition(root):
             continue
         for match in _IMAGE_REF.finditer(_read(root, name) or ""):
-            if match.group(1) != FLOW_IMAGE:
+            if match.group(1) not in OWN_IMAGES:
                 refs.add(match.group(0))
     return sorted(refs)
 

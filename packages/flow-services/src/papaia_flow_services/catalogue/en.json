@@ -169,6 +169,11 @@
   "cause": "'item' exists only inside for and batch.",
   "next": "Move the expression into the loop."
  },
+ "FLOW-EXPR-NOT-EXPRESSION": {
+  "text": "A condition or list is not an expression.",
+  "cause": "when, until and items count only as one expression ${…}; text before, after or instead of it makes a string: the condition is never true, the loop has nothing to run over.",
+  "next": "Write the whole value as ${…}, such as ${trigger.amount > 1000}."
+ },
  "FLOW-EXPR-OUTSIDE-SUBSET": {
   "text": "An expression uses a function outside the allowed subset.",
   "cause": "Flow allows a fixed CEL subset (AR-08).",
@@ -654,6 +659,11 @@
   "cause": "The token lacks the scope flow:approval.decide. Chat and assistant clients never get it.",
   "next": "Open the task in Flow and sign in there."
  },
+ "FLOW-APPROVAL-NOT-SET-UP": {
+  "text": "Approvals cannot be decided in this installation right now.",
+  "cause": "The sign-in does not give Flow the scope flow:approval.decide. This is a setting of the installation, not of your account. Your decision was not sent.",
+  "next": "Contact the administration. The diagnosis of the sign-in (flow-doctor realm) names the missing step."
+ },
  "FLOW-APPROVAL-SCOPE-DECISION-ONLY": {
   "text": "This token is valid for one decision only.",
   "cause": "It carries the scope flow:approval.decide, which Flow accepts on the decision of an approval and nowhere else.",
@@ -668,6 +678,11 @@
   "text": "This approval is not assigned to you.",
   "cause": "You are neither one of the named persons nor in one of the named groups.",
   "next": "Ask an assigned person or your deputy."
+ },
+ "FLOW-APPROVAL-FOLDER-ROLE": {
+  "text": "This task is assigned to you, but you cannot open it.",
+  "cause": "It is assigned to you through a role or a group, and you lack the right to see the folder of the workflow.",
+  "next": "Ask the person who manages the folder for the right \"View\" on the folder, or the administration."
  },
  "FLOW-APPROVAL-SELF": {
   "text": "You do not approve your own run.",
@@ -838,6 +853,11 @@
   "text": "A checked pass hands rejected values to a person, but names nobody.",
   "cause": "on_reject: approval opens a review task; without review.assignees nobody could decide it.",
   "next": "Add review.assignees (roles or persons), or use on_reject: fail."
+ },
+ "FLOW-WAIT-UNTIL-TIME": {
+  "text": "The time to wait until has no zone.",
+  "cause": "A fixed value of until is a point in time in ISO 8601 with its zone; without a zone or in another form the run cannot wait.",
+  "next": "Give a time with its zone, such as 2027-01-04T08:00:00+01:00, or an expression ${…}."
  },
  "FLOW-APPROVAL-REJECT-OUTCOME": {
   "text": "An escalation rejects, but the approval has no reject outcome.",
@@ -1103,6 +1123,11 @@
   "text": "A workflow of this name already exists.",
   "cause": "A clone starts a new workflow; the name is already used by a workflow or a draft.",
   "next": "Choose another name."
+ },
+ "FLOW-API-FOLDER-UNKNOWN": {
+  "text": "This folder does not exist.",
+  "cause": "A workflow always lies in a folder that was created; rights, releases and history refer to it. The folder named was not created, for example because of a typo.",
+  "next": "Choose an existing folder or ask the administration to create the folder."
  },
  "FLOW-PUBLISHER-NOT-PROPOSED": {
   "text": "The publisher key is not waiting for a decision.",
@@ -1404,6 +1429,16 @@
   "cause": "An event starts the run without a person and never decides its identity; without a service account no run starts, and the event is refused and logged.",
   "next": "Choose a service account svc-flow-<purpose> under \"More settings › Identity\"."
  },
+ "FLOW-OWNER-ONLY": {
+  "text": "This workflow runs under its owner's account; only the owner starts it by hand.",
+  "cause": "A workflow in mode owner acts with the delegation of the person who submitted its release. Started by someone else, it would act with that person's rights.",
+  "next": "Ask the owner to start the run, or create a workflow of your own."
+ },
+ "FLOW-OWNER-DELEGATION-MISSING": {
+  "text": "The workflow does not start: its owner holds no valid delegation for workflows.",
+  "cause": "A workflow in mode owner runs only while the person is active and the delegation is valid. It has expired or ended, or the person is locked.",
+  "next": "The owner grants the delegation again under “My delegation”; for a locked person the deputy submits a new release under another account."
+ },
  "FLOW-IDENTITY-SERVICE-NAME": {
   "text": "Service accounts of Flow are named svc-flow-<purpose>.",
   "cause": "Each purpose has its own service account, named after the naming register.",
@@ -1594,6 +1629,11 @@
   "cause": "The check folder of the smoke cannot be renamed, moved, shared or deleted, has no subfolders, and no workflow is moved into or out of it.",
   "next": "Create the workflow anew in another folder; give shares and bindings in another folder."
  },
+ "FLOW-CONNECTION-MISSING": {
+  "text": "A step needs a connection and names none.",
+  "cause": "The block works through a connection of its provider (e.g. a folder or a mailbox); without one the workflow does not start or go on at this point.",
+  "next": "Choose a connection under \"Connection\" in the step."
+ },
  "FLOW-REQUIRED-MISSING": {
   "text": "A required value of a step is missing.",
   "cause": "The schema of the block in the catalogue requires this value.",
@@ -1601,8 +1641,13 @@
  },
  "FLOW-REF-MISSING": {
   "text": "A step uses a value that no longer exists in the workflow.",
-  "cause": "The step the value came from was deleted or renamed.",
+  "cause": "The step or trigger the value came from was deleted, replaced or renamed.",
   "next": "Choose the value in the step again."
+ },
+ "FLOW-TRIGGER-MISSING": {
+  "text": "The workflow has no trigger.",
+  "cause": "The trigger was removed or not chosen yet.",
+  "next": "Choose a trigger."
  },
  "FLOW-RELAY-UNAUTHENTICATED": {
   "text": "Sign-in is missing.",

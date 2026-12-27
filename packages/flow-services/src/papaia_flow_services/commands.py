@@ -27,6 +27,7 @@ import datetime as dt
 import functools
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -59,15 +60,24 @@ from papaia_flow_engine.interface import (
     RunStart,
 )
 from papaia_flow_engine.pg import PgExecutionLayer
-from papaia_flow_engine.run_identity import MISSING, RunIdentity, RunIdentityError
+from papaia_flow_engine.run_identity import (
+    MISSING,
+    OWNER_DELEGATION_MISSING,
+    OWNER_ONLY,
+    SERVICE_ACCOUNT_PREFIX,
+    RunIdentity,
+    RunIdentityError,
+)
 from papaia_flow_interpreter.calendar import Calendar
 from papaia_flow_interpreter.planner import DefinitionNotRunnableError, Interpreter
 from papaia_flow_release.approval import EXPRESS_LEVELS, promotion_slots
 from papaia_flow_release.bundle import BundleError
 from papaia_flow_release.environment import Environment
 from papaia_flow_release.lock import pinned_env
+from papaia_flow_release.rules import RulesError
 from papaia_flow_release.versioning import VersionError, clean_label, clean_note
 from papaia_flow_services import (
+    approval_rules,
     blocklog,
     channels,
     declared_secrets,
@@ -80,6 +90,7 @@ from papaia_flow_services import (
     platform_halt,
     recovery,
     responsibility,
+    schedule_calendar,
     service_accounts,
     subject_rights,
     webhook_answers,
@@ -130,6 +141,8 @@ from papaia_flow_services.trial_reads import TrialReads
 from papaia_flow_services.trial_sign_in import FAILED as TRIAL_FAILED
 from papaia_flow_services.trial_sign_in import TrialCommands, TrialCustody
 from papaia_flow_services.versions import Versions
+
+log = logging.getLogger(__name__)
 
 PREFIX = "/control/v1/commands"
 API_SERVICE = "api"
@@ -412,6 +425,7 @@ class LocalControl:
             "decide_connection": self.decide_connection,
             "decide_approval": self.decide_approval,
             "set_calendar": self.set_calendar,
+            "set_approval_rules": self.set_approval_rules,
             "propose_lookup": self.propose_lookup,
             "decide_lookup": self.decide_lookup,
             "list_secrets": self.list_secrets,
@@ -667,6 +681,14 @@ class LocalControl:
                     )
             except SubjectRefusedError as exc:
                 raise _error("FLOW-IDENTITY-SUBJECT-REFUSED", exc.reason) from exc
+        elif start.run_mode == "owner":
+            # A run as the owner (ADR 0214), started by the owner: it takes
+            # no session, only the owner's active delegation.
+            if start.identity.subject != start.started_by:
+                raise _error(OWNER_ONLY, "only the owner starts a run as the owner")
+            if self.delegations is None or await self.delegations.active(start.started_by) is None:
+                raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
+            run_id = await self._within_quota(start)
         else:
             run_id = await self._within_quota(start)
         return {"run_id": run_id, "state": (await self.layer.run(run_id)).state}
@@ -850,6 +872,11 @@ class LocalControl:
             start = await self.catalog.replay_start(seq, actor=args["actor"], identify=identify)
         except RunIdentityError as exc:
             raise _error(exc.code, exc.reason) from exc
+        if start.run_mode == "owner" and (
+            self.delegations is None or await self.delegations.active(start.started_by) is None
+        ):
+            # As every start of a run as the owner (ADR 0214).
+            raise _error(OWNER_DELEGATION_MISSING, "the owner holds no delegation")
         run_id = await self._start(start)
         await self.catalog.record_replay(seq, run_id)
         return {"run_id": run_id, "replay_of": seq}
@@ -935,7 +962,7 @@ class LocalControl:
         if held:
             raise _error(declared_secrets.NOT_DECLARED, "; ".join(held))
         release = prepared.release
-        alone = prepared.change == "cosmetic" or prepared.assessment.level == "G"
+        alone = prepared.change == "cosmetic" or prepared.alone
         if alone and not prepared.second_person:
             raise _error(
                 "FLOW-RELEASE-NOT-NEEDED",
@@ -953,11 +980,21 @@ class LocalControl:
             # SE-12 a: no signed commits to name the authors; unsigned CI
             # submissions are inadmissible from level T on.
             raise _error("FLOW-RELEASE-UNSIGNED-SUBMISSION")
+        if workflows.run_mode(str(release["definition"])) == "owner":
+            # Submitting is the consent to run under the own account (ADR
+            # 0214): a person with an active delegation, never a service.
+            owner = str(release.get("submitter") or "")
+            if args.get("service") or owner.startswith(SERVICE_ACCOUNT_PREFIX) or not owner:
+                raise _error("FLOW-RELEASE-UNSIGNED-SUBMISSION", "a person submits an owner run")
+            if self.delegations is None or await self.delegations.active(owner) is None:
+                raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
         release["change_note"] = self._note(args)
         await self._named_deputy(release, args, via="submission")
         restored_from = str(args.get("restored_from") or "")
         if not restored_from:
-            return await self.releases.submit(release, actor=str(args["actor"]))
+            return await self._tell_deciders(
+                await self.releases.submit(release, actor=str(args["actor"]))
+            )
         release["restored_from"] = restored_from
 
         async def reserve(con: asyncpg.Connection, release_id: int) -> dict[str, str]:
@@ -975,7 +1012,31 @@ class LocalControl:
             )
             return {"version": version, "restored_from": restored_from}
 
-        return await self.releases.submit(release, actor=str(args["actor"]), also=reserve)
+        return await self._tell_deciders(
+            await self.releases.submit(release, actor=str(args["actor"]), also=reserve)
+        )
+
+    async def _tell_deciders(self, release: dict[str, Any]) -> dict[str, Any]:
+        """Tell who can decide the submitted version (issue 189). The
+        submission stands whether or not anybody is reached: a failure is
+        logged, and the task list shows the release in any case."""
+        try:
+            persons, groups, never = await self.releases.deciders(int(release["id"]))
+            if persons or groups:
+                async with self.pool.acquire() as con, con.transaction():
+                    await self.notifications.release_submitted(
+                        con,
+                        release=int(release["id"]),
+                        workflow=str(release["workflow"]),
+                        folder=str(release["folder"]),
+                        submitter=str(release.get("submitter") or ""),
+                        persons=persons,
+                        groups=groups,
+                        exclude=never,
+                    )
+        except (NotifyError, asyncpg.PostgresError) as exc:
+            log.warning("release %s: deciders not told (%s)", release["id"], type(exc).__name__)
+        return release
 
     async def _named_deputy(self, release: dict[str, Any], args: dict[str, Any], via: str) -> None:
         """The deputy named with a submission or a promotion (GV-18): a
@@ -1023,6 +1084,8 @@ class LocalControl:
             deputy=str(args.get("deputy") or ""),
             reason=str(args.get("reason") or ""),
             check_owner=args.get("check_owner") is True,
+            reviewer=args.get("reviewer") is True,
+            groups=[str(g) for g in args.get("groups") or []],
         )
         if out["blocked_at"] and out["state"] == "active":
             # The data owner rejected an express release after activation.
@@ -1118,7 +1181,9 @@ class LocalControl:
             "deployment_digest": str(source.get("deployment_digest") or ""),
         }
         await self._named_deputy(release, args, via="promotion")
-        return await self.releases.submit(release, actor=str(args["actor"]))
+        return await self._tell_deciders(
+            await self.releases.submit(release, actor=str(args["actor"]))
+        )
 
     async def rollback(self, args: dict[str, Any]) -> dict[str, Any]:
         """Rollback (AR-38): activate the release that was active with an
@@ -1143,12 +1208,15 @@ class LocalControl:
         planned = workflows.plan(text, await self._registry(), self.environment)
         if not planned["ok"] or planned["deployment_digest"] != digest:
             raise _error("FLOW-ROLLBACK-POLICY-CHANGED", issues=planned["issues"])
+        # The release rolled back to keeps the owner who submitted it (ADR 0214).
+        run_owner = await self._run_owner(text, str(release["workflow"]), release, "")
         try:
             self.interpreter.load(
                 text,
                 digest=planned["deployment_digest"],
                 env=pinned_env(planned["lock"]),
                 subflows=(planned["lock"] or {}).get("subflows") or {},
+                owner=run_owner,
             )
         except DefinitionNotRunnableError as exc:
             raise _error("FLOW-API-NOT-RUNNABLE", str(exc)) from exc
@@ -1169,6 +1237,7 @@ class LocalControl:
             capabilities=planned["capabilities"],
             actor=actor,
             also=move_release,
+            run_owner=run_owner,
         )
         dep["subscriptions"] = await self._bind_triggers(meta, text, planned)
         dep["release"] = release["id"]
@@ -1238,7 +1307,7 @@ class LocalControl:
         elif prepared.second_person:
             # A draft of unknown origin: no path of one person alone.
             release = None
-        elif path == "self" and person and prepared.assessment.level == "G":
+        elif path == "self" and person and prepared.alone:
             self._selectable(args)
             release, slot = prepared.release, "self"
         elif path == "adopt" and person and prepared.change == "cosmetic":
@@ -1251,12 +1320,14 @@ class LocalControl:
                 "FLOW-RELEASE-APPROVAL-REQUIRED",
                 f"level {prepared.assessment.level}, slots {prepared.release['slots']}",
             )
+        run_owner = await self._run_owner(text, meta["name"], release, slot)
         try:
             self.interpreter.load(
                 text,
                 digest=planned["deployment_digest"],
                 env=pinned_env(planned["lock"]),
                 subflows=(planned["lock"] or {}).get("subflows") or {},
+                owner=run_owner,
             )
         except DefinitionNotRunnableError as exc:
             raise _error("FLOW-API-NOT-RUNNABLE", str(exc)) from exc
@@ -1288,6 +1359,7 @@ class LocalControl:
             also=move_release,
             change_note=note,
             label=str(args.get("label") or ""),
+            run_owner=run_owner,
         )
         dep["subscriptions"] = await self._bind_triggers(meta, text, planned)
         dep["release"] = chosen["id"]
@@ -1295,25 +1367,53 @@ class LocalControl:
         dep.pop("definition", None)
         return dep
 
+    async def _run_owner(self, text: str, workflow: str, release: dict[str, Any], slot: str) -> str:
+        """The person a workflow in mode 'owner' runs as (ADR 0214): the
+        submitter of the release, who consented with the submission; a
+        cosmetic change keeps the owner of the active deployment. The owner
+        needs an active delegation; any other mode has no owner."""
+        if workflows.run_mode(text) != "owner":
+            return ""
+        owner = ""
+        if slot == "adopt":
+            active = await self.deployments.active(workflow)
+            owner = str((active or {}).get("run_owner") or "")
+        owner = owner or str(release.get("submitter") or "")
+        if not owner or owner.startswith(SERVICE_ACCOUNT_PREFIX):
+            raise _error("FLOW-RELEASE-APPROVAL-REQUIRED", "no person submitted the release")
+        if self.delegations is None or await self.delegations.active(owner) is None:
+            raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
+        return owner
+
     async def _bind_triggers(
         self, meta: dict[str, str], text: str, planned: dict[str, Any]
     ) -> dict[str, list[str]]:
-        """One subscription per trigger id, moved along on every activation."""
-        bindings = [
-            Binding(
-                id=f"{meta['name']}.{trig['id']}",
-                provider=trig["provider"],
-                trigger=trig["trigger"],
-                trigger_version=trig["version"],
-                workflow=meta["name"],
-                folder=meta["folder"],
-                deployment_digest=planned["deployment_digest"],
-                config=webhook_answers.binding_config(trig),
-                source=workflow_events.trigger_source(meta["name"], trig),
-                connection=trig.get("connection"),
+        """One subscription per trigger id, moved along on every activation.
+        A schedule gets the operating calendar of the folder (ADR 0077); a
+        configuration its provider would refuse stops the activation."""
+        calendar = (await self.approvals.load_calendars()).for_folder(meta["folder"])
+        bindings = []
+        for trig in workflows.provider_triggers(text):
+            config = schedule_calendar.with_calendar(
+                trig["provider"], webhook_answers.binding_config(trig), calendar
             )
-            for trig in workflows.provider_triggers(text)
-        ]
+            refused = schedule_calendar.refusal(trig["provider"], config)
+            if refused is not None:
+                raise _error("FLOW-API-NOT-RUNNABLE", f"trigger {trig['id']}: {refused}")
+            bindings.append(
+                Binding(
+                    id=f"{meta['name']}.{trig['id']}",
+                    provider=trig["provider"],
+                    trigger=trig["trigger"],
+                    trigger_version=trig["version"],
+                    workflow=meta["name"],
+                    folder=meta["folder"],
+                    deployment_digest=planned["deployment_digest"],
+                    config=config,
+                    source=workflow_events.trigger_source(meta["name"], trig),
+                    connection=trig.get("connection"),
+                )
+            )
         try:
             retired = await self.providers.sync_workflow(meta["name"], bindings)
         except ValueError as exc:
@@ -1479,11 +1579,26 @@ class LocalControl:
 
     async def set_calendar(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
-            return await self.approvals.set_calendar(
+            result = await self.approvals.set_calendar(
                 str(args["folder"]), args["calendar"], actor=str(args["actor"])
             )
         except ApprovalError as exc:
             raise _error(exc.code, exc.detail) from exc
+        # Running schedules follow the new working days and holidays (ADR 0077).
+        await schedule_calendar.refresh(self.providers.pool, self.approvals.calendars)
+        return result
+
+    async def set_approval_rules(self, args: dict[str, Any]) -> dict[str, Any]:
+        """ADR 0218: put the approval rules of the installation in force. The
+        chain entry is written with the row (``approval_rules.store``)."""
+        try:
+            async with self.pool.acquire() as con, con.transaction():
+                rules = await approval_rules.store(
+                    con, args.get("document"), actor=str(args["actor"])
+                )
+        except RulesError as exc:
+            raise _error("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+        return {"version": rules.version}
 
     async def propose_lookup(self, args: dict[str, Any]) -> dict[str, Any]:
         try:

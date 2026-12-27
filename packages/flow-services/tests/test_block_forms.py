@@ -122,10 +122,20 @@ def test_every_required_setting_of_a_shipped_block_has_texts() -> None:
     assert missing == {}
 
 
+def test_a_shipped_form_carries_the_order_of_its_settings() -> None:
+    # The catalogue is stored as jsonb, which keeps no key order.
+    (trigger,) = files.MANIFEST["spec"]["triggers"]
+    schema = trigger["config_schema"]
+    assert schema["x-order"] == list(schema["properties"])
+    assert schema["x-order"][0] == "directory"
+
+
 def test_a_shared_schema_is_labelled_only_where_it_is_named() -> None:
     props = mail.MANIFEST["spec"]["actions"][0]["input_schema"]["properties"]
     assert props["to"]["x-title"]["de"] == "Empfänger"
-    assert "x-title" not in props["cc"]
+    # The copy and the recipients share one schema; each keeps its own label.
+    assert props["cc"]["x-title"]["de"] == "Kopie an"
+    assert props["to"]["items"] == props["cc"]["items"]
 
 
 def test_the_server_refuses_a_plan_with_a_missing_required_setting() -> None:

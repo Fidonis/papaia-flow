@@ -16,10 +16,13 @@ export type ProblemCode =
   | "FLOW-TARGET-UNREACHABLE"
   | "FLOW-TARGET-FORBIDDEN"
   | "FLOW-STEP-FAILED"
-  | "FLOW-CONNECTION-WITHDRAWN";
-export type NextAction = "resume" | "ask_operator" | "ask_target_owner" | "ask_connection_owner";
+  | "FLOW-CONNECTION-WITHDRAWN"
+  | "FLOW-STEP-UNAPPROVED";
+export type NextAction = "resume" | "ask_operator" | "ask_target_owner" | "ask_connection_owner" | "submit_version" | "check_input" | "ended";
 export interface Problem {
   readonly code: ProblemCode;
+  /** The code of the run when it failed before any step; null otherwise. */
+  readonly reason?: string | null;
   readonly attempts: number;
   readonly next: NextAction;
 }
@@ -132,8 +135,9 @@ const CODES: readonly ProblemCode[] = [
   "FLOW-TARGET-FORBIDDEN",
   "FLOW-STEP-FAILED",
   "FLOW-CONNECTION-WITHDRAWN",
+  "FLOW-STEP-UNAPPROVED",
 ];
-const NEXT: readonly NextAction[] = ["resume", "ask_operator", "ask_target_owner", "ask_connection_owner"];
+const NEXT: readonly NextAction[] = ["resume", "ask_operator", "ask_target_owner", "ask_connection_owner", "submit_version", "check_input", "ended"];
 const ACTIONS: readonly Action[] = ["resume", "cancel"];
 const VIEWS: readonly PayloadView[] = ["full", "redacted", "withheld"];
 
@@ -170,7 +174,9 @@ function problem(value: unknown): Problem | null {
   const code = oneOf(value.code, CODES);
   const attempts = count(value.attempts);
   const next = oneOf(value.next, NEXT);
-  return code && attempts !== null && next ? { code, attempts, next } : null;
+  // The code of a run that failed before any step (display as reference only).
+  const reason = typeof value.reason === "string" && /^FLOW-[A-Z0-9-]{1,80}$/.test(value.reason) ? value.reason : null;
+  return code && attempts !== null && next ? { code, attempts, next, ...(reason === null ? {} : { reason }) } : null;
 }
 
 function step(value: unknown): RunStep | null {
@@ -335,7 +341,8 @@ export function parseRun(body: unknown): Run | null {
     notes: notesOf(body.notes),
     traceId: trace?.[1] ?? null,
     steps: steps as RunStep[],
-    problem: failedProblem && failedStep ? { ...failedProblem, step: failedStep } : null,
+    // A run that failed before any step names no step (`step: ""`).
+    problem: failedProblem && failed !== null && typeof failed.step === "string" ? { ...failedProblem, step: failedStep ?? "" } : null,
     actions: Array.isArray(body.actions) ? ACTIONS.filter((a) => (body.actions as unknown[]).includes(a)) : [],
     held: body.held === true,
     tree: body.tree === undefined || body.tree === null ? null : parseTree(body.tree),
@@ -492,6 +499,8 @@ export interface RunEntry {
   readonly title: string;
   readonly state: string;
   readonly startedAt: string | null;
+  /** The title of the step the run stands at, when the list names it. */
+  readonly atStepTitle?: string | null;
 }
 
 // The states of a run that need a person: it failed, it holds after its
@@ -509,7 +518,7 @@ function entry(value: unknown): RunEntry | null {
   if (runId === null || workflow === null || state === null) {
     return null;
   }
-  return { runId, workflow, title: text(value.workflow_title) ?? workflow, state, startedAt: text(value.started_at) };
+  return { runId, workflow, title: text(value.workflow_title) ?? workflow, state, startedAt: text(value.started_at), atStepTitle: text(value.at_step_title) };
 }
 
 /**
@@ -593,6 +602,8 @@ export interface ListedRun extends RunEntry {
   readonly finishedAt: string | null;
   /** The id of the step a waiting or held run stands at. */
   readonly atStep: string | null;
+  /** The name of that step, when it has one. */
+  readonly atStepTitle?: string | null;
 }
 
 /** Seconds from the start to the end of a listed run; null while it goes on. */
@@ -706,7 +717,7 @@ function listed(value: unknown): ListedRun | null {
   if (run === null || !isFields(value)) {
     return null;
   }
-  return { ...run, identity: identity(value.identity), finishedAt: text(value.finished_at), atStep: text(value.at_step) };
+  return { ...run, identity: identity(value.identity), finishedAt: text(value.finished_at), atStep: text(value.at_step), atStepTitle: text(value.at_step_title) };
 }
 
 /**

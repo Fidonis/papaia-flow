@@ -68,7 +68,8 @@ async def _setup(r: ApiRig) -> None:
     grant of the group ``/flow-check``; a workflow ``visible`` in /a and the
     draft ``smoke-example`` in the check folder, saved by A."""
     env = r.api.environment.name
-    await r.api.access.create_folder("/a", actor="rig")
+    if not await r.api.access.exists("/a"):  # a workflow saved there gives it (ADR 0210)
+        await r.api.access.create_folder("/a", actor="rig")
     await r.api.access.grant_check(SubjectKind.PERSON, "P-ca", env, actor="rig")
     await r.env.pool.execute(
         "INSERT INTO flow_directory.check_persons (person_id, user_name)"

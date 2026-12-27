@@ -1,5 +1,5 @@
 name: papaia-flow
-version: 0.1.0
+version: 0.2.0
 addon_repo: papaia-flow
 requires:
   # Contract generations of the core this manifest builds on. Generations are
@@ -28,6 +28,8 @@ requires:
   #      sets `PAPAIA_MODE=suite` for add-ons and creates the clients of the
   #      names the papaia-kit register adds (`papaia-flow-use`,
   #      `papaia-flow-me`)
+  # 22  optional docking: a `networks.join_addons` entry with `optional: true`
+  #      joins the network of another add-on only when it is installed
   # 23  event signing secrets: `events.send` and `events.receive`; the core keeps one
   #      secret per provider entry and receiver (`security/events/<entry>/<consumer>/`)
   #      and renders it with the receiver's address into both bundles
@@ -46,18 +48,15 @@ components:
     role: primary
     kind: fidonis
     image_var: PAPAIA_FLOW_IMAGE
-    version: "0.1.0"
+    version: "0.2.0"
     source: https://github.com/Fidonis/papaia-flow
   - id: postgres
-    name: PostgreSQL
+    name: PostgreSQL 18.7 without gosu
     role: sidecar
-    kind: upstream
+    kind: fidonis
     image_var: PAPAIA_FLOW_POSTGRES_IMAGE
-    version: "18.7"
-    # PostgreSQL names no patch level beyond the minor; the catalog rule reads
-    # two parts as floating.
-    pinned: false
-    source: https://www.postgresql.org
+    version: "0.2.0"
+    source: https://github.com/Fidonis/papaia-flow
   - id: socat
     name: socat (identity provider link)
     role: sidecar
@@ -102,6 +101,18 @@ networks:
   egress:
     network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-egress"
     allow: []
+  # papaia Studio (0.3 and later) offers the internal network of its gateway,
+  # its only member there. flow-api joins it to read the person's open tasks
+  # of Studio ("Meine Aufgaben") and the apps an approval step offers, both
+  # with the person's own token at the catalog entry studio.api (#129).
+  # Optional docking (generation 22): without Studio nothing is joined and
+  # nothing is warned. The two add-ons dock onto each other; start Flow again
+  # after Studio was installed (README.md, "Studio").
+  join_addons:
+    - addon: papaia-studio
+      services: [flow-api]
+      network: "${PAPAIA_PROJECT:-papaia}-papaia-studio-modules"
+      optional: true
 
 # Certificates of the suite PKI for internal TLS (contract papaia.platform-pki/1,
 # ADR 0128; generation 11). Used only while PAPAIA_PKI_DIR is set; Flow issues
@@ -138,6 +149,11 @@ pki:
     - name: flow-module-relay
       uid: 10001
       server: {dns: [papaia-flow-api]}
+    # flow-hook-relay presents its server certificate to the core's proxy,
+    # which checks it under the service name (ADR 0207).
+    - name: flow-hook-relay
+      uid: 10001
+      server: {dns: [flow-hook-relay]}
     # The address of events.receive (ADR 0204): under kritis the core names
     # flow-link-in with https under this name. The relay forwards bytes and
     # holds no key; flow-ingress serves the listener behind it with this
@@ -238,17 +254,20 @@ env_prompts:
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
-  # Responsible persons of the service account svc-flow-notify (security
-  # 1.9): the realm sync records them at the account.
+  # Responsible persons of Flow's service accounts svc-flow-notify and
+  # svc-flow-events (security 1.9, ADR 0209): the realm sync records them at
+  # each account. The names stay those of the first account.
   PAPAIA_FLOW_NOTIFY_OWNER:
-    label: "Owner of the notification account (Keycloak user id)"
-    hint: "Person responsible for the service account svc-flow-notify, which reads notification preferences"
+    label: "Owner of Flow's service accounts (Keycloak user id)"
+    hint: >-
+      Person responsible for svc-flow-notify, which reads notification preferences,
+      and svc-flow-events, the identity of runs started by webhooks, schedules and events
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
   PAPAIA_FLOW_NOTIFY_DEPUTY:
-    label: "Deputy of the notification account (Keycloak user id)"
-    hint: "Deputy of the owner of svc-flow-notify; another person than the owner"
+    label: "Deputy of Flow's service accounts (Keycloak user id)"
+    hint: "Deputy of the owner of svc-flow-notify and svc-flow-events; another person than the owner"
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
@@ -306,8 +325,11 @@ env_prompts:
 
   PAPAIA_FLOW_SSL_CERT_FILE:
     label: "Extra CA file for outbound TLS"
-    hint: "Empty for a publicly trusted Keycloak; /certs/local-ca.crt only for a local-dev core"
+    # Flow reaches the bundled Keycloak at keycloak:8443, whose certificate the
+    # platform CA of the core signs on every installation.
+    hint: "/certs/local-ca.crt, the platform CA of the core; empty only with an external, publicly trusted IdP"
     type: text
+    default: "/certs/local-ca.crt"
 
   PAPAIA_FLOW_INSTALLATION_ID:
     label: "Installation id"
@@ -321,6 +343,7 @@ env_prompts:
     label: "Client secret of flow-control at the connection registry"
     hint: "Issued by the connection registry for PAPAIA_FLOW_CONNECT_CLIENT_ID; empty while PAPAIA_FLOW_CONNECT_URL is empty"
     type: text
+    optional: true
 
   PAPAIA_FLOW_SIEM_TARGET:
     label: "SIEM target (optional)"
@@ -344,6 +367,7 @@ env_prompts:
     label: "Check accounts of the smoke test"
     hint: "Three user names of the platform realm, comma separated (A,B,C), each a person with a password only; empty for none"
     type: text
+    optional: true
     default: ""
     pattern: "^([A-Za-z0-9][A-Za-z0-9._@-]{0,63},[A-Za-z0-9][A-Za-z0-9._@-]{0,63},[A-Za-z0-9][A-Za-z0-9._@-]{0,63})?$"
 
@@ -524,6 +548,23 @@ exposes:
         roles: [prefs-read]
         audiences: [papaia-prefs]
         effects: [read]
+        realm_management_roles: []
+        credential: private_key_jwt
+      # The identity of runs that no person starts (ADR 0133, ADR 0209): a
+      # webhook of a sender, a schedule, an event. Its rights come from Flow:
+      # the rights of use and assignment per account (ADR 0152) and the
+      # connections its workflows name, which carry their own credentials.
+      # It has no realm role and no audience: a step against a module of the
+      # platform as this account is refused until it declares one.
+      - id: svc-flow-events
+        purpose:
+          de: "Abläufe aus Webhooks, Zeitplänen und Ereignissen"
+          en: "Runs started by webhooks, schedules and events"
+        owner_sub: ${PAPAIA_FLOW_NOTIFY_OWNER}
+        deputy_sub: ${PAPAIA_FLOW_NOTIFY_DEPUTY}
+        roles: []
+        audiences: []
+        effects: [read, write, send, delete]
         realm_management_roles: []
         credential: private_key_jwt
   # The MCP surface "use" for the chat (ADR 0039, ADR 0070): the tools act with
@@ -953,6 +994,13 @@ integration:
       port: 8080
       websocket: false
       max_body: "2m"
+    # Senders' webhooks under a host name of their own (ADR 0207): the core's
+    # proxy forwards it to flow-hook-relay, which passes POST /hooks/ only.
+    - host_key: hooks
+      service: flow-hook-relay
+      port: 8080
+      websocket: false
+      max_body: "1m"
 
 # Every place where Flow keeps secrets (PLT-65, FLO-53): kind, where the
 # values lie, where the key lies and how the store is backed up. A value is
@@ -1127,8 +1175,9 @@ install_notes:
     the binding is created only while none exists.
   - >-
     Set PAPAIA_FLOW_NOTIFY_OWNER and PAPAIA_FLOW_NOTIFY_DEPUTY to two persons responsible
-    for the service account svc-flow-notify; the realm sync creates it with the read right
-    on the notification preference only. Flow reads the preference from prefs of the
+    for Flow's service accounts: svc-flow-notify, which the realm sync creates with the read
+    right on the notification preference only, and svc-flow-events, the identity of runs
+    started by webhooks, schedules and events, without realm role or audience (ADR 0209). Flow reads the preference from prefs of the
     profile me at http://prefs:8080 without further setting. For a core without the
     profile me set PAPAIA_FLOW_PREFS_URL to an empty value: the defaults apply and
     GET /api/v1/services says so. After

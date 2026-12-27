@@ -45,6 +45,7 @@ def api_grants(role: str) -> list[str]:
         f"GRANT SELECT, INSERT ON flow_api.deployments TO {role}",
         # The edit lock of a draft is flow-api's own (ADR 0166).
         f"GRANT SELECT, INSERT, UPDATE, DELETE ON flow_api.edit_locks TO {role}",
+        f"GRANT SELECT, INSERT, UPDATE, DELETE ON flow_api.draft_scratch TO {role}",
         # Sessions of the console, shared by every replica (ADR 0178).
         *state_grants(role),
         # Releases, decisions and evidence are written by flow-control only.
@@ -53,6 +54,9 @@ def api_grants(role: str) -> list[str]:
         f"GRANT SELECT ON flow_api.installation TO {role}",
         # The four-eyes setting is recorded by flow-control (ADR 0151).
         f"GRANT SELECT ON flow_api.four_eyes TO {role}",
+        # The approval rules of the installation are written by flow-control
+        # (ADR 0218).
+        f"GRANT SELECT ON flow_api.approval_rules TO {role}",
         # Versions, publisher keys and the installation's own public keys are
         # written by flow-control; imports and the origin of a draft are
         # written with the draft and never changed (ADR 0114).
@@ -91,6 +95,16 @@ def api_grants(role: str) -> list[str]:
         # Test-set runs are written by flow-control and the worker protocol
         # (ADR 0083); they hold no answer of a model.
         f"GRANT SELECT ON flow_api.llm_evaluations TO {role}",
+        # Tokens and cost per run for the figures of a workflow; the calls
+        # are recorded by flow-control and the worker protocol.
+        f"GRANT SELECT ON flow_api.llm_usage TO {role}",
+        # The error list of a batch step (SE-55 shapes the detail); batches
+        # are written by flow-control, and their frame stays unread.
+        f"GRANT SELECT (id, run_id, step) ON flow_api.batches TO {role}",
+        f"GRANT SELECT ON flow_api.batch_errors TO {role}",
+        # Own templates are saved, listed and deleted by flow-api alone
+        # (ADR 0189); a template is never changed.
+        f"GRANT SELECT, INSERT, DELETE ON flow_api.templates TO {role}",
         # Links of add-ons and their quarantine are written by flow-control
         # and the receiver (ADR 0115).
         f"GRANT SELECT ON flow_api.links, flow_api.link_events TO {role}",
@@ -169,6 +183,8 @@ def _deployment(row: asyncpg.Record, with_definition: bool = False) -> dict[str,
         "capabilities": _json(row["capabilities"]),
         "created_by": row["created_by"],
         "created_at": row["created_at"].isoformat(),
+        # The person a workflow in mode 'owner' runs as (ADR 0214).
+        "run_owner": row["run_owner"],
     }
     if with_definition:
         out["definition"] = row["definition"]
@@ -195,6 +211,7 @@ class Deployments:
         also: Callable[[asyncpg.Connection], Awaitable[Any]] | None = None,
         change_note: str = "",
         label: str = "",
+        run_owner: str = "",
     ) -> dict[str, Any]:
         """Store a deployment; an active one supersedes the previous active one
         and gets its version (ADR 0114; ``change_note`` and ``label`` belong
@@ -215,6 +232,7 @@ class Deployments:
                 also=also,
                 change_note=change_note,
                 label=label,
+                run_owner=run_owner,
             )
 
     @staticmethod
@@ -233,6 +251,7 @@ class Deployments:
         also: Callable[[asyncpg.Connection], Awaitable[Any]] | None = None,
         change_note: str = "",
         label: str = "",
+        run_owner: str = "",
     ) -> dict[str, Any]:
         """:meth:`add` in the caller's transaction, so several deployments
         and what belongs to them are stored together or not at all."""
@@ -255,8 +274,8 @@ class Deployments:
         row = await con.fetchrow(
             "INSERT INTO flow_api.deployments (workflow, folder, state, definition,"
             " definition_digest, deployment_digest, lock, capabilities, created_by,"
-            " version_major, version_minor)"
-            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *",
+            " version_major, version_minor, run_owner)"
+            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *",
             workflow,
             folder,
             state,
@@ -268,6 +287,7 @@ class Deployments:
             actor,
             # The number shown at activation stays with the deployment (ADR 0170).
             *(versioning.parse(version) if version else (None, None)),
+            run_owner,
         )
         # SE-60: every change of a definition, in the same transaction.
         await append(
@@ -355,19 +375,24 @@ class Deployments:
     async def library(self) -> list[dict[str, Any]]:
         """The newest deployment of every workflow with its definition, its
         owner (who saved its first deployment) and the state of its newest
-        release (FL-03)."""
+        release with its id (FL-03; the way to the activation, round 2, no. 10)."""
         rows = await self.pool.fetch(
             "SELECT DISTINCT ON (d.workflow) d.*,"
             " (SELECT o.created_by FROM flow_api.deployments o WHERE o.workflow = d.workflow"
             "  ORDER BY o.id LIMIT 1) AS owner,"
-            " (SELECT r.state FROM flow_api.releases r WHERE r.workflow = d.workflow"
-            "  ORDER BY r.id DESC LIMIT 1) AS release_state"
+            " n.state AS release_state, n.id AS release_id"
             " FROM flow_api.deployments d"
+            " LEFT JOIN LATERAL (SELECT r.state, r.id FROM flow_api.releases r"
+            "  WHERE r.workflow = d.workflow ORDER BY r.id DESC LIMIT 1) n ON true"
             " ORDER BY d.workflow, (d.state = 'active') DESC, d.id DESC"
         )
         return [
             _deployment(r, with_definition=True)
-            | {"owner": r["owner"], "release_state": r["release_state"]}
+            | {
+                "owner": r["owner"],
+                "release_state": r["release_state"],
+                "release_id": r["release_id"],
+            }
             for r in rows
         ]
 
@@ -471,6 +496,7 @@ def load_deployment(interpreter: Interpreter, dep: dict[str, Any], digest: str) 
         env=env,
         subflows=subflows,
         capabilities=pinned_capabilities(dep.get("lock")),
+        owner=str(dep.get("run_owner") or ""),
     )
 
 

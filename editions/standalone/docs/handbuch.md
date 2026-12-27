@@ -867,6 +867,15 @@ Ablauf:
 3. **Images** der neuen Version laden, jedes mit Version und Prüfsumme
    (Digest). Die Einstellungen übernehmen die neuen Image-Angaben und neue
    Einstellungen der Lieferung mit ihrer Vorgabe; eigene Werte bleiben.
+   Danach nennt der Befehl die laufenden Abläufe, die auf der neuen Version
+   anhalten, weil sich ein Baustein so geändert hat, dass ihre freigegebene
+   Version ihn nicht mehr deckt, jeweils mit dem Baustein. Ein solcher
+   Ablauf läuft wieder, sobald eine neue Version von ihm eingereicht und
+   freigegeben ist. Das Upgrade läuft weiter; lässt sich die Liste nicht
+   ermitteln, sagt der Befehl das, und flow-control nennt die Abläufe nach
+   dem Start in seinem Protokoll. Verträgliche Änderungen (ein neues
+   optionales Feld, ein neues Ergebnisfeld, ein geänderter Text) halten
+   keinen Ablauf an.
 4. **Neustart.** Migrationen der Datenbank laufen beim Start. Vorher legt
    der Befehl den festgehaltenen Migrationsstand, den Namen des Archivs und
    die bisherigen Einstellungen in `config/` ab
@@ -965,6 +974,52 @@ Lehnt ein Anbieter einen Aufruf ab, zeigt die Seite des Laufs unter
 `secret_unredeemable`), und der Anbieter schreibt eine Warnzeile
 `call refused: action=… class=… reason=…` in sein Protokoll.
 
+### Ordner überwachen
+
+Der Auslöser „Neue oder geänderte Datei“ (`files/new_file@1`) sieht die
+Dateien eines Ordners im freigegebenen Verzeichnis des Dienstes
+`provider-files`. `directory` nennt den Ordner, `pattern` ein Muster für den
+Dateinamen (etwa `*.pdf`; Groß- und Kleinschreibung zählt nicht, `*.pdf`
+findet auch `RECHNUNG.PDF`), `settle_s` die Sekunden, die eine Datei
+unverändert bleiben muss, bevor sie gemeldet wird. Mit `subfolders: true`
+zählen auch Dateien in Unterordnern (bis zehn Ebenen tief), `exclude` nennt
+Muster für Dateinamen, die nicht zählen (etwa `*.tmp`); ein Eintrag mit `/`
+am Ende lässt einen Unterordner samt Inhalt aus (`archiv/` in jeder Tiefe,
+`2025/archiv/` als Pfad unter dem Ordner). Mit Unterordnern
+liest der Auslöser höchstens 50 000 Einträge; ein größerer Baum gilt als
+Fehler, dann einen engeren Ordner wählen. Unterordner, die der Dienst nicht
+lesen darf, überspringt er mit einer Warnung im Protokoll. Versteckte Dateien
+und Ordner (`.name`) und die Sperrdateien von Office-Programmen (`~$name`,
+`.~lock.name#`) meldet der Auslöser nie. Den Inhalt einer gemeldeten Datei
+holt der Baustein „Datei aus Ordner lesen“ (`files/read_file@1`) mit
+`path: ${trigger.data.path}`.
+
+„Datei schreiben“ (`files/write_file@1`) braucht einen Inhalt: `text` oder
+`content_base64`. Fehlen beide, schlägt der Schritt fehl (`invalid_input`,
+Grund `content_missing`), statt eine leere Datei anzulegen; eine leere Datei
+schreibt `text: ""`.
+
+### Dokumente lesen
+
+Die Bausteine des Dienstes `provider-docs` lesen Dokumente bis 25 MiB, so
+groß wie eine Datei, die ein anderer Schritt übergeben kann (Datei aus einem
+Ordner, Mail-Anhang, Antwort einer HTTP-Schnittstelle). Ein größeres
+Dokument lehnt der Schritt mit seiner Größe und der Grenze ab.
+
+„PDF-Text lesen“ (`docs/pdf_text@1`) schlägt fehl (`invalid_input`, Grund
+`no_text_layer`), wenn keine gelesene Seite Text enthält. Das ist meist ein
+eingescanntes PDF ohne Textebene; es braucht eine Texterkennung (OCR), etwa
+über das Dokumentenarchiv. Wer leere Seiten bewusst weiterreichen will,
+setzt `allow_empty: true`.
+
+„CSV lesen“ (`docs/csv_read@1`) erkennt das Trennzeichen selbst, wenn keines
+angegeben ist: `;` (Excel-Exporte mit deutschen Einstellungen), `,`,
+Tabulator oder `|`. Ein angegebenes `delimiter` gilt immer. Die Erkennung
+probiert `;` zuerst: Eine mit Komma getrennte Datei, deren Zellen in jeder
+Zeile gleich viele `;` enthalten, wird deshalb falsch an `;` geteilt. Für
+eine bekannte Quelle (Bankexport, ERP-Ausgabe) das Trennzeichen daher immer
+angeben.
+
 ### E-Mail-Postfach anbinden
 
 Der Auslöser „Mail eingegangen“ und die Bausteine „Mail senden“,
@@ -992,6 +1047,17 @@ zählen nur Mails, die nach der ersten erfolgreichen Abfrage eingehen; mit
 der Genehmigung kann die erste Abfrage noch abgelehnt werden, bis
 `flow-egress` die neue Verbindung kennt; sie wird wiederholt.
 
+Filter des Auslösers sortieren Mails schon im Dienst aus: Eine Mail, die
+nicht passt, wird kein Ereignis und kein Lauf, und nichts von ihr erreicht
+Flow. `from` nennt Absender (eine Adresse oder `@domain`),
+`subject_contains` Texte, von denen der Betreff einen enthält
+(Groß- und Kleinschreibung zählt nicht), `with_attachment: true` nimmt nur
+Mails mit Anhang, `skip_automatic: true` lässt Abwesenheitsnotizen und
+Zustellberichte weg. `from` prüft die Absenderzeile, die der Absender selbst
+schreibt; sie sortiert, beweist aber nicht, wer die Mail geschickt hat. Für
+Entscheidungen mit Wirkung (Zahlung, Freigabe) gehört eine Prüfung oder
+Freigabe in den Ablauf.
+
 ### HTTP-Schnittstelle anbinden
 
 Die Bausteine `http/get` (Abruf), `http/request` (`POST`, `PUT`, `PATCH`
@@ -1009,8 +1075,13 @@ Ziele, die in einer genehmigten Verbindung stehen. Eine Verbindung:
 
 Das Zertifikat der Schnittstelle muss von einer öffentlich anerkannten
 Stelle stammen. Weiterleitungen folgt der Dienst nicht; eine Antwort über
-der Größengrenze gilt als Fehler. Ein sendender Schritt schickt seinen
+der Größengrenze (1 MiB) gilt als Fehler. Ein sendender Schritt schickt seinen
 Idempotenzschlüssel als Kopf `Idempotency-Key` mit.
+
+Eine Datei als Antwort, etwa ein PDF oder ein Bild, holt ein Schritt mit
+`as_artifact: true`: Die Antwort wird nicht als Text gelesen, sondern als
+Artefakt des Laufs abgelegt (bis 25 MiB), und `docs/pdf_text@1` und die
+anderen Leser nehmen sie mit `artifact: ${steps.<id>.output.artifact}`.
 
 ### SOAP-Dienst anbinden
 
@@ -1114,6 +1185,15 @@ Schlüsselsatzes ein, weil der Empfänger ihn über flow-egress abholt.
 
 `mtls` nimmt die Standalone-Lieferung nicht an, weil TLS an der Edge endet
 (ADR 0200).
+
+Was im Lauf ankommt: `trigger.data.body` (JSON als Objekt, Text als Text),
+`trigger.data.content_type` und die unter `headers` genannten Kopfzeilen.
+Ein Formular (`application/x-www-form-urlencoded`) bringt seine Felder
+zusätzlich in `trigger.data.form`. Parameter der Adresse (`?bestellung=4711`)
+kommen nur an, wenn der Auslöser sie unter `query` beim Namen nennt, dann in
+`trigger.data.query`. Die Signatur deckt nur den Body, nicht die Adresse;
+manche Absender legen dort auch ein Token ab, das sonst im Lauf stünde. Ein
+Name, der mehrmals vorkommt, ergibt eine Liste.
 
 ### Modell-Gateway eintragen
 

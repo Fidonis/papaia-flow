@@ -28,7 +28,8 @@ export const REASONS = [
 export type Reason = (typeof REASONS)[number];
 
 /** The approval slots in the order of a release (SE-13, ADR 0073, ADR 0152). */
-export const SLOT_ORDER = ["self", "reviewer", "data_owner", "dpo", "works_council", "service_account"] as const;
+// "entry:1" and "entry:2": the persons the approval rules of the installation name (ADR 0218).
+export const SLOT_ORDER = ["self", "reviewer", "entry:1", "entry:2", "data_owner", "dpo", "works_council", "service_account"] as const;
 export type Slot = (typeof SLOT_ORDER)[number];
 const LEVELS = new Set(["G", "T", "H", "K"]);
 
@@ -46,6 +47,8 @@ export interface Preview {
   readonly changes: readonly Change[] | null;
   readonly lines: readonly Line[] | null;
   readonly cut: boolean;
+  /** Why the release check refused a draft that plans: flow-api's codes (and where they point). */
+  readonly refused: readonly { readonly code: string; readonly path: string }[];
 }
 
 export interface SubmitRequest {
@@ -65,6 +68,8 @@ export interface Latest {
   readonly state: string;
   readonly createdAt: string;
   readonly slots: readonly Slot[];
+  /** The roles that approved already; the release waits for the others. */
+  readonly approved?: readonly Slot[];
   readonly rejectedBy: string | null;
   readonly rejectedAt: string | null;
   readonly rejectReason: string | null;
@@ -153,6 +158,11 @@ export function readPreview(body: Record<string, unknown>): Preview | null {
     changes: changesOf(block.changes),
     lines: linesOf(block.compare),
     cut: record(block.compare)?.cut === true,
+    refused: list(block.refused)
+      .map((r) => record(r))
+      .filter((r): r is Record<string, unknown> => r !== null && typeof r.code === "string" && /^FLOW-[A-Z0-9-]{1,80}$/.test(r.code))
+      .slice(0, 20)
+      .map((r) => ({ code: r.code as string, path: str(r.path, 500) ?? "" })),
   };
 }
 
@@ -179,7 +189,14 @@ function latestOf(body: Record<string, unknown>): Latest | null {
     state,
     createdAt: str(body.created_at, 64) ?? "",
     slots: slotsOf(body.slots),
-    rejectedBy: str(rejection?.person, 255),
+    approved: slotsOf(
+      list(body.decisions)
+        .map(record)
+        .filter((d) => d !== null && d.decision === "approve")
+        .map((d) => d?.slot),
+    ),
+    // The display name flow-api reads from the directory, the id only without one.
+    rejectedBy: str(rejection?.name, 255) ?? str(rejection?.person, 255),
     rejectedAt: str(rejection?.decided_at, 64),
     rejectReason: str(rejection?.reason, 1000),
   };

@@ -1,17 +1,20 @@
 // The settings every step has besides those of its block (definition schema,
 // `step`): a description, a condition under which the step runs at all, a
 // time limit, what happens on an error, repeated attempts and a key against
-// running twice. They are behind "Experteneinstellungen"; a step without
-// them behaves as the engine's defaults say.
+// running twice. The focus view shows them by meaning (ADR 0213): the
+// condition at the end of the inputs, the rest under "Wenn etwas
+// schiefgeht"; a step without them behaves as the engine's defaults say.
 
-import { type ReactElement, type ReactNode } from "react";
+import { type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
 import { COMPARISONS, readCondition, subjectOf, UNARY, writeCondition, type Comparison, type Condition } from "./branch";
 import type { Source } from "./form";
 
 const UNITS = ["s", "m", "h", "d", "bh", "bd"] as const;
-type Unit = (typeof UNITS)[number];
+/** Milliseconds are kept as stored and offered only for such a value. */
+const STORED_UNITS = ["ms", ...UNITS] as const;
+type Unit = (typeof STORED_UNITS)[number];
 const DURATION = /^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$/;
 
 export interface ExpertDraft {
@@ -44,7 +47,7 @@ const EMPTY: Condition = { subject: "", comparison: "eq", value: "" };
 function duration(value: unknown, fallback: Unit): { amount: string; unit: Unit } {
   const found = typeof value === "string" ? DURATION.exec(value) : null;
   const unit = (found?.[2] ?? fallback) as Unit;
-  return { amount: found?.[1] ?? "", unit: (UNITS as readonly string[]).includes(unit) ? unit : fallback };
+  return { amount: found?.[1] ?? "", unit: (STORED_UNITS as readonly string[]).includes(unit) ? unit : fallback };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -53,12 +56,10 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 /** The draft of the expert settings from the step. */
 export function expertDraft(step: Readonly<Record<string, unknown>>): ExpertDraft {
-  const when = typeof step.when === "string" ? step.when : "";
-  const condition = readCondition(when);
   const retry = isRecord(step.retry) ? step.retry : {};
   return {
     description: typeof step.description === "string" ? step.description : "",
-    when: { mode: when === "" ? "off" : condition === null ? "text" : "form", condition: condition ?? EMPTY, raw: when },
+    when: whenDraft(step.when),
     timeout: duration(step.timeout, "m"),
     onError: step.on_error === "fail" || step.on_error === "continue" ? step.on_error : "",
     attempts: typeof retry.max_attempts === "number" ? String(retry.max_attempts) : "",
@@ -80,11 +81,9 @@ function whole(amount: string, unit: Unit): string | null | undefined {
 /** The problems of the draft by field, empty when it can be applied. */
 export function expertProblems(draft: ExpertDraft): Record<string, string> {
   const out: Record<string, string> = {};
-  if (draft.when.mode === "form" && writeCondition(draft.when.condition) === null) {
-    out.when = "branch.incomplete";
-  }
-  if (draft.when.mode === "text" && !/^\$\{.+\}$/s.test(draft.when.raw.trim())) {
-    out.when = "branch.expressionInvalid";
+  const when = whenProblem(draft.when);
+  if (when !== null) {
+    out.when = when;
   }
   for (const [name, value] of [
     ["timeout", draft.timeout],
@@ -107,14 +106,14 @@ export function expertProblems(draft: ExpertDraft): Record<string, string> {
 
 /** The settings to write, assuming the draft has no problems. */
 export function expertValue(draft: ExpertDraft): ExpertValue {
-  const when = draft.when.mode === "off" ? undefined : draft.when.mode === "form" ? writeCondition(draft.when.condition) : draft.when.raw.trim();
+  const when = whenValue(draft.when);
   const attempts = draft.attempts.trim();
   const initial = whole(draft.initial.amount, draft.initial.unit);
   const maxInterval = whole(draft.maxInterval.amount, draft.maxInterval.unit);
   const timeout = whole(draft.timeout.amount, draft.timeout.unit);
   return {
     ...(draft.description.trim() === "" ? {} : { description: draft.description.trim() }),
-    ...(when === undefined || when === null ? {} : { when }),
+    ...(when === undefined ? {} : { when }),
     ...(typeof timeout === "string" ? { timeout } : {}),
     ...(draft.onError === "" ? {} : { on_error: draft.onError }),
     ...(attempts === ""
@@ -136,7 +135,7 @@ export function hasExpert(draft: ExpertDraft): boolean {
   return Object.keys(expertValue(draft)).length > 0;
 }
 
-function Duration(props: {
+export function Duration(props: {
   readonly lang: Language;
   readonly id: string;
   readonly label: string;
@@ -162,7 +161,7 @@ function Duration(props: {
           onChange={(e) => props.onChange({ ...props.value, amount: e.target.value })}
         />
         <select aria-label={text(lang, "expert.unit", { field: props.label })} value={props.value.unit} onChange={(e) => props.onChange({ ...props.value, unit: e.target.value as Unit })}>
-          {UNITS.map((u) => (
+          {(props.value.unit === "ms" ? STORED_UNITS : UNITS).map((u) => (
             <option key={u} value={u}>
               {text(lang, `expert.unit.${u}`)}
             </option>
@@ -179,164 +178,109 @@ function Duration(props: {
   );
 }
 
-export function ExpertFields(props: {
+/** The condition of a step or trigger: always, a comparison the form builds, or an expression. */
+export type When = ExpertDraft["when"];
+
+/** The draft of a condition from its stored text. */
+export function whenDraft(stored: unknown): When {
+  const when = typeof stored === "string" ? stored : "";
+  const condition = readCondition(when);
+  return { mode: when === "" ? "off" : condition === null ? "text" : "form", condition: condition ?? EMPTY, raw: when };
+}
+
+/** The problem of a condition draft, as a text key, or null. */
+export function whenProblem(when: When): "branch.incomplete" | "branch.expressionInvalid" | null {
+  if (when.mode === "form" && writeCondition(when.condition) === null) {
+    return "branch.incomplete";
+  }
+  if (when.mode === "text" && !/^\$\{.+\}$/s.test(when.raw.trim())) {
+    return "branch.expressionInvalid";
+  }
+  return null;
+}
+
+/** The text to store for a condition draft without problems; undefined for "always". */
+export function whenValue(when: When): string | undefined {
+  if (when.mode === "off") {
+    return undefined;
+  }
+  return (when.mode === "form" ? writeCondition(when.condition) : when.raw.trim()) ?? undefined;
+}
+
+/** The fields of a condition: mode, then subject, comparison and value, or the expression. */
+export function ConditionFields(props: {
   readonly lang: Language;
   readonly id: string;
-  readonly draft: ExpertDraft;
+  readonly legend: string;
+  readonly when: When;
   readonly sources: readonly Source[];
-  readonly checked: boolean;
-  /** Opened from outside, e.g. for a finding on one of the block's own fields. */
-  readonly open?: boolean;
-  /** The block's own optional fields, shown first. */
-  readonly children?: ReactNode;
-  readonly onChange: (draft: ExpertDraft) => void;
+  readonly error: string | null;
+  /** The question of the mode and its choices, e.g. "Immer starten" for a trigger. */
+  readonly modes?: { readonly question: string; readonly off: string; readonly form: string; readonly text: string };
+  readonly onChange: (when: When) => void;
 }): ReactElement {
-  const { lang, draft, sources } = props;
-  const id = `${props.id}-x`;
-  const problems = props.checked ? expertProblems(draft) : {};
-  const error = (name: string): string | null => (problems[name] === undefined ? null : text(lang, problems[name] as "expert.wholeNumber"));
-  const set = (change: Partial<ExpertDraft>) => props.onChange({ ...draft, ...change });
-  const setWhen = (change: Partial<ExpertDraft["when"]>) => set({ when: { ...draft.when, ...change } });
-  const setCondition = (change: Partial<Condition>) => setWhen({ condition: { ...draft.when.condition, ...change } });
+  const { lang, id, when, sources } = props;
+  const setWhen = (change: Partial<When>) => props.onChange({ ...when, ...change });
+  const setCondition = (change: Partial<Condition>) => setWhen({ condition: { ...when.condition, ...change } });
   const known = new Set(sources.map((s) => subjectOf(s.reference)));
-  const retrying = draft.attempts.trim() !== "";
-
+  const modes = props.modes ?? {
+    question: text(lang, "expert.whenMode"),
+    off: text(lang, "expert.whenAlways"),
+    form: text(lang, "expert.whenCondition"),
+    text: text(lang, "expert.whenText"),
+  };
   return (
-    <details className="flow-editor-advanced flow-editor-expert" open={(props.checked && Object.keys(problems).length > 0) || props.open === true || hasExpert(draft) || undefined}>
-      <summary>{text(lang, "expert.title")}</summary>
-      {props.children}
-      <div className="flow-expert">
-        <div className={classes.field}>
-          <label htmlFor={`${id}-description`}>{text(lang, "expert.description")}</label>
-          <textarea id={`${id}-description`} rows={2} maxLength={2000} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
-        </div>
-
-        <fieldset className="flow-expert-group">
-          <legend>{text(lang, "expert.when")}</legend>
+    <fieldset className="flow-expert-group">
+      <legend>{props.legend}</legend>
+      <div className={classes.field}>
+        <label htmlFor={`${id}-mode`}>{modes.question}</label>
+        <select id={`${id}-mode`} value={when.mode} onChange={(e) => setWhen({ mode: e.target.value as When["mode"] })}>
+          <option value="off">{modes.off}</option>
+          <option value="form">{modes.form}</option>
+          <option value="text">{modes.text}</option>
+        </select>
+      </div>
+      {when.mode === "form" && (
+        <div className="flow-branch-condition">
           <div className={classes.field}>
-            <label htmlFor={`${id}-when-mode`}>{text(lang, "expert.whenMode")}</label>
-            <select id={`${id}-when-mode`} value={draft.when.mode} onChange={(e) => setWhen({ mode: e.target.value as ExpertDraft["when"]["mode"] })}>
-              <option value="off">{text(lang, "expert.whenAlways")}</option>
-              <option value="form">{text(lang, "expert.whenCondition")}</option>
-              <option value="text">{text(lang, "expert.whenText")}</option>
+            <label htmlFor={`${id}-subject`}>{text(lang, "branch.subject")}</label>
+            <select id={`${id}-subject`} value={when.condition.subject} onChange={(e) => setCondition({ subject: e.target.value })}>
+              <option value="">{text(lang, "editor.choose")}</option>
+              {sources.map((s) => (
+                <option key={s.reference} value={subjectOf(s.reference)}>
+                  {s.label}
+                </option>
+              ))}
+              {when.condition.subject !== "" && !known.has(when.condition.subject) && (
+                <option value={when.condition.subject}>{when.condition.subject}</option>
+              )}
             </select>
           </div>
-          {draft.when.mode === "form" && (
-            <div className="flow-branch-condition">
-              <div className={classes.field}>
-                <label htmlFor={`${id}-when-subject`}>{text(lang, "branch.subject")}</label>
-                <select id={`${id}-when-subject`} value={draft.when.condition.subject} onChange={(e) => setCondition({ subject: e.target.value })}>
-                  <option value="">{text(lang, "editor.choose")}</option>
-                  {sources.map((s) => (
-                    <option key={s.reference} value={subjectOf(s.reference)}>
-                      {s.label}
-                    </option>
-                  ))}
-                  {draft.when.condition.subject !== "" && !known.has(draft.when.condition.subject) && (
-                    <option value={draft.when.condition.subject}>{draft.when.condition.subject}</option>
-                  )}
-                </select>
-              </div>
-              <div className={classes.field}>
-                <label htmlFor={`${id}-when-comparison`}>{text(lang, "branch.comparison")}</label>
-                <select id={`${id}-when-comparison`} value={draft.when.condition.comparison} onChange={(e) => setCondition({ comparison: e.target.value as Comparison })}>
-                  {COMPARISONS.map((k) => (
-                    <option key={k} value={k}>
-                      {text(lang, `branch.op.${k}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {!UNARY.has(draft.when.condition.comparison) && (
-                <div className={classes.field}>
-                  <label htmlFor={`${id}-when-value`}>{text(lang, "branch.value")}</label>
-                  <input id={`${id}-when-value`} type="text" maxLength={500} value={draft.when.condition.value} onChange={(e) => setCondition({ value: e.target.value })} />
-                </div>
-              )}
-            </div>
-          )}
-          {draft.when.mode === "text" && (
-            <div className={classes.field}>
-              <label htmlFor={`${id}-when-raw`}>{text(lang, "branch.expression")}</label>
-              <textarea id={`${id}-when-raw`} rows={2} maxLength={2000} value={draft.when.raw} onChange={(e) => setWhen({ raw: e.target.value })} />
-            </div>
-          )}
-          {error("when") !== null && <p className={classes.fieldError}>{error("when")}</p>}
-        </fieldset>
-
-        <Duration
-          lang={lang}
-          id={`${id}-timeout`}
-          label={text(lang, "expert.timeout")}
-          help={text(lang, "expert.timeoutHelp")}
-          value={draft.timeout}
-          error={error("timeout")}
-          onChange={(timeout) => set({ timeout })}
-        />
-
-        <div className={classes.field}>
-          <label htmlFor={`${id}-on-error`}>{text(lang, "expert.onError")}</label>
-          <select id={`${id}-on-error`} value={draft.onError} onChange={(e) => set({ onError: e.target.value as ExpertDraft["onError"] })}>
-            <option value="">{text(lang, "expert.onErrorDefault")}</option>
-            <option value="fail">{text(lang, "expert.onErrorFail")}</option>
-            <option value="continue">{text(lang, "expert.onErrorContinue")}</option>
-          </select>
-        </div>
-
-        <fieldset className="flow-expert-group">
-          <legend>{text(lang, "expert.retry")}</legend>
           <div className={classes.field}>
-            <label htmlFor={`${id}-attempts`}>{text(lang, "expert.attempts")}</label>
-            <input
-              id={`${id}-attempts`}
-              type="text"
-              inputMode="numeric"
-              maxLength={3}
-              value={draft.attempts}
-              aria-describedby={`${id}-attempts-help`}
-              onChange={(e) => set({ attempts: e.target.value })}
-            />
-            <p id={`${id}-attempts-help`}>{text(lang, "expert.attemptsHelp")}</p>
-            {error("attempts") !== null && <p className={classes.fieldError}>{error("attempts")}</p>}
+            <label htmlFor={`${id}-comparison`}>{text(lang, "branch.comparison")}</label>
+            <select id={`${id}-comparison`} value={when.condition.comparison} onChange={(e) => setCondition({ comparison: e.target.value as Comparison })}>
+              {COMPARISONS.map((k) => (
+                <option key={k} value={k}>
+                  {text(lang, `branch.op.${k}`)}
+                </option>
+              ))}
+            </select>
           </div>
-          {retrying && (
-            <>
-              <div className={classes.field}>
-                <label htmlFor={`${id}-backoff`}>{text(lang, "expert.backoff")}</label>
-                <select id={`${id}-backoff`} value={draft.backoff} onChange={(e) => set({ backoff: e.target.value as ExpertDraft["backoff"] })}>
-                  <option value="">{text(lang, "expert.backoffDefault")}</option>
-                  <option value="fixed">{text(lang, "expert.backoffFixed")}</option>
-                  <option value="exponential">{text(lang, "expert.backoffGrowing")}</option>
-                </select>
-              </div>
-              <Duration
-                lang={lang}
-                id={`${id}-initial`}
-                label={text(lang, "expert.initial")}
-                help={text(lang, "expert.initialHelp")}
-                value={draft.initial}
-                error={error("initial")}
-                onChange={(initial) => set({ initial })}
-              />
-              <Duration
-                lang={lang}
-                id={`${id}-max`}
-                label={text(lang, "expert.maxInterval")}
-                help={text(lang, "expert.maxIntervalHelp")}
-                value={draft.maxInterval}
-                error={error("maxInterval")}
-                onChange={(maxInterval) => set({ maxInterval })}
-              />
-            </>
+          {!UNARY.has(when.condition.comparison) && (
+            <div className={classes.field}>
+              <label htmlFor={`${id}-value`}>{text(lang, "branch.value")}</label>
+              <input id={`${id}-value`} type="text" maxLength={500} value={when.condition.value} onChange={(e) => setCondition({ value: e.target.value })} />
+            </div>
           )}
-        </fieldset>
-
-        <div className={classes.field}>
-          <label htmlFor={`${id}-key`}>{text(lang, "expert.key")}</label>
-          <input id={`${id}-key`} type="text" maxLength={500} value={draft.key} aria-describedby={`${id}-key-help`} onChange={(e) => set({ key: e.target.value })} />
-          <p id={`${id}-key-help`}>{text(lang, "expert.keyHelp")}</p>
         </div>
-      </div>
-    </details>
+      )}
+      {when.mode === "text" && (
+        <div className={classes.field}>
+          <label htmlFor={`${id}-raw`}>{text(lang, "branch.expression")}</label>
+          <textarea id={`${id}-raw`} rows={2} maxLength={2000} value={when.raw} onChange={(e) => setWhen({ raw: e.target.value })} />
+        </div>
+      )}
+      {props.error !== null && <p className={classes.fieldError}>{props.error}</p>}
+    </fieldset>
   );
 }

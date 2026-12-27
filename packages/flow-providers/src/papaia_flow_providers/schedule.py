@@ -20,12 +20,21 @@ Semantics (ADR 0032):
 * ``business_days_only``: only on the work days of the operating calendar and
   not on its holidays (local date). The calendar is part of the subscription
   configuration; Flow fills it from the operating calendar.
+* Day of month ``L``: the last day of the month; ``LW``: the last work day
+  of the month by the operating calendar (its work days, not a holiday),
+  Monday to Friday without a calendar (ADR 0208). Either stands alone in
+  the field.
+* ``every_min``: an interval (ADR 0206). The cron then gives the window: on
+  each matching day the schedule starts at the first matching hour, at the
+  one minute of the minute field, and repeats every ``every_min`` minutes
+  while the hour still matches. Each day starts afresh.
 """
 
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import logging
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -35,6 +44,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import StaleLeaseError
 
+log = logging.getLogger(__name__)
+
 UTC = dt.UTC
 CATCH_UP_RULES = ("skip", "latest", "all")
 DEFAULT_GRACE_S = 60.0
@@ -42,6 +53,7 @@ DEFAULT_CATCH_UP_LIMIT = 100
 # Longest gap between two due times of a valid expression: 29 February of a
 # leap year can be eight years apart (2096 -> 2104).
 HORIZON_DAYS = 8 * 366 + 1
+EVERY_MIN_MAX = 24 * 60
 EVENT_TYPE = "papaia.flow.schedule.due.v1"
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -98,6 +110,7 @@ class Cron:
     weekdays: frozenset[int]  # 0 = Sunday
     days_restricted: bool
     weekdays_restricted: bool
+    last: str | None = None  # "L" or "LW" in the day field (ADR 0208)
 
     @classmethod
     def parse(cls, expr: str) -> Cron:
@@ -105,20 +118,23 @@ class Cron:
         if len(parts) != 5:  # noqa: PLR2004 - five cron fields
             raise CronError("cron needs five fields: minute hour day month weekday")
         weekdays = _field(parts[4], 0, 7, _NAMES["dow"])
+        last = parts[2].upper() if parts[2].upper() in ("L", "LW") else None
         return cls(
             minutes=_field(parts[0], 0, 59),
             hours=_field(parts[1], 0, 23),
-            days=_field(parts[2], 1, 31),
+            days=frozenset() if last else _field(parts[2], 1, 31),
             months=_field(parts[3], 1, 12, _NAMES["month"]),
             weekdays=frozenset(d % 7 for d in weekdays),
             days_restricted=parts[2] != "*",
             weekdays_restricted=parts[4] != "*",
+            last=last,
         )
 
-    def matches_day(self, day: dt.date) -> bool:
+    def matches_day(self, day: dt.date, last_day: dt.date | None = None) -> bool:
+        """``last_day``: the day ``L`` or ``LW`` stands for in this month."""
         if day.month not in self.months:
             return False
-        dom = day.day in self.days
+        dom = day == last_day if self.last else day.day in self.days
         dow = (day.isoweekday() % 7) in self.weekdays
         if self.days_restricted and self.weekdays_restricted:
             return dom or dow
@@ -132,6 +148,15 @@ class Plan:
     fire: tuple[dt.datetime, ...]
     position: str
     next_due: dt.datetime | None
+
+
+def _every(config: dict[str, Any]) -> int | None:
+    value = config.get("every_min")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= EVERY_MIN_MAX:
+        raise CronError(f"every_min is a whole number of minutes from 1 to {EVERY_MIN_MAX}")
+    return value
 
 
 def iso(t: dt.datetime) -> str:
@@ -158,6 +183,7 @@ class Schedule:
     business_days_only: bool = False
     workdays: frozenset[int] = frozenset({1, 2, 3, 4, 5})  # ISO weekday
     holidays: frozenset[dt.date] = frozenset()
+    every_min: int | None = None  # ADR 0206
 
     @classmethod
     def from_config(cls, config: dict[str, Any]) -> Schedule:
@@ -176,10 +202,12 @@ class Schedule:
         business = bool(config.get("business_days_only", False))
         workdays: frozenset[int] = frozenset({1, 2, 3, 4, 5})
         holidays: frozenset[dt.date] = frozenset()
-        if business:
-            calendar = config.get("calendar")
+        calendar = config.get("calendar")
+        if business and not isinstance(calendar, dict):
+            raise CronError("business_days_only needs the operating calendar")
+        if calendar is not None:
             if not isinstance(calendar, dict):
-                raise CronError("business_days_only needs the operating calendar")
+                raise CronError("calendar is an object of workdays and holidays")
             workdays = frozenset(int(d) for d in calendar.get("workdays", [1, 2, 3, 4, 5]))
             if not workdays <= set(range(1, 8)):
                 raise CronError("calendar workdays are ISO weekdays 1-7")
@@ -187,8 +215,12 @@ class Schedule:
                 holidays = frozenset(dt.date.fromisoformat(d) for d in calendar.get("holidays", []))
             except (TypeError, ValueError) as exc:
                 raise CronError("calendar holidays are ISO dates") from exc
+        every = _every(config)
+        cron = Cron.parse(config["cron"])
+        if every is not None and len(cron.minutes) != 1:
+            raise CronError("with every_min the minute field is one start minute")
         return cls(
-            cron=Cron.parse(config["cron"]),
+            cron=cron,
             tz=tz,
             catch_up=catch_up,
             catch_up_limit=limit,
@@ -196,15 +228,32 @@ class Schedule:
             business_days_only=business,
             workdays=workdays,
             holidays=holidays,
+            every_min=every,
         )
 
     # -- due times --------------------------------------------------------------
 
+    def _workday(self, day: dt.date) -> bool:
+        return day.isoweekday() in self.workdays and day not in self.holidays
+
+    def _last_day(self, day: dt.date) -> dt.date | None:
+        """The day ``L`` or ``LW`` stands for in the month of ``day``."""
+        if self.cron.last is None:
+            return None
+        nxt = (day.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+        last = nxt - dt.timedelta(days=1)
+        if self.cron.last == "LW":
+            while last.month == day.month and not self._workday(last):
+                last -= dt.timedelta(days=1)
+            if last.month != day.month:
+                return None  # a month without a work day
+        return last
+
     def _day_ok(self, day: dt.date) -> bool:
-        if not self.cron.matches_day(day):
+        if not self.cron.matches_day(day, self._last_day(day)):
             return False
         if self.business_days_only:
-            return day.isoweekday() in self.workdays and day not in self.holidays
+            return self._workday(day)
         return True
 
     def _resolve(self, naive: dt.datetime) -> dt.datetime:
@@ -225,19 +274,34 @@ class Schedule:
                 lo = mid
         return hi.replace(microsecond=0)
 
+    def _times(self, day: dt.date) -> list[dt.datetime]:
+        """Local wall-clock times of ``day``: the cron's hours and minutes, or
+        with ``every_min`` the steps from the first hour while the hour
+        matches (ADR 0206)."""
+        if self.every_min is None:
+            return [
+                dt.datetime.combine(day, dt.time(h, m))
+                for h in self.cron.hours
+                for m in self.cron.minutes
+            ]
+        if not self.cron.hours:
+            return []
+        out: list[dt.datetime] = []
+        t = dt.datetime.combine(day, dt.time(min(self.cron.hours), min(self.cron.minutes)))
+        step = dt.timedelta(minutes=self.every_min)
+        while t.date() == day:
+            if t.hour in self.cron.hours:
+                out.append(t)
+            t += step
+        return out
+
     def _days(self, start: dt.date) -> Iterator[list[dt.datetime]]:
         for n in range(HORIZON_DAYS):
             day = start + dt.timedelta(days=n)
             if not self._day_ok(day):
                 yield []
                 continue
-            yield sorted(
-                {
-                    self._resolve(dt.datetime.combine(day, dt.time(h, m)))
-                    for h in self.cron.hours
-                    for m in self.cron.minutes
-                }
-            )
+            yield sorted({self._resolve(t) for t in self._times(day)})
 
     def _after(self, after: dt.datetime) -> Iterator[dt.datetime]:
         """Due times strictly after ``after``, in order."""
@@ -322,6 +386,7 @@ MANIFEST: dict[str, Any] = {
                         "timezone": {"type": "string"},
                         "catch_up": {"enum": list(CATCH_UP_RULES)},
                         "catch_up_limit": {"type": "integer", "minimum": 1},
+                        "every_min": {"type": "integer", "minimum": 1, "maximum": EVERY_MIN_MAX},
                         "grace_s": {"type": "number", "minimum": 0},
                         "business_days_only": {"type": "boolean"},
                         "calendar": {
@@ -390,6 +455,8 @@ class ScheduleRunner:
                 schedule = Schedule.from_config(sub["config"])
                 position = parse_position(sub["position"]) if sub.get("position") else None
             except CronError as exc:
+                if self.errors.get(sub["id"]) != str(exc):
+                    log.warning("schedule %s is not served: %s", sub["id"], exc)
                 self.errors[sub["id"]] = str(exc)
                 continue
             plan = schedule.plan(position, now)

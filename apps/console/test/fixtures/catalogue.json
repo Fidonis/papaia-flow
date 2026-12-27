@@ -5,6 +5,20 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Eine Person startet den Ablauf in der Konsole und gibt die Startfelder ein.",
+    "en": "A person starts the workflow in the console and fills in the start fields."
+   },
+   "example": {
+    "output": {
+     "amount": 1250,
+     "customer": "Muster GmbH"
+    },
+    "title": {
+     "de": "Eine Person startet die Prüfung für einen Kunden.",
+     "en": "A person starts the check for a customer."
+    }
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
@@ -19,6 +33,20 @@
    "config_schema": {
     "properties": {},
     "type": "object"
+   },
+   "description": {
+    "de": "Ein anderes Programm startet den Ablauf über die Schnittstelle, mit den Startfeldern.",
+    "en": "Another program starts the workflow over the interface, with the start fields."
+   },
+   "example": {
+    "output": {
+     "amount": 89.9,
+     "order_id": "B-2026-0815"
+    },
+    "title": {
+     "de": "Der Webshop startet den Ablauf für eine neue Bestellung.",
+     "en": "The web shop starts the workflow for a new order."
+    }
    },
    "group": "trigger",
    "kind": "trigger",
@@ -35,13 +63,26 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Der Ablauf steht im Chat als Funktion bereit und wird dort mit den Startfeldern aufgerufen.",
+    "en": "The workflow is offered in the chat as a function and is called there with the start fields."
+   },
+   "example": {
+    "output": {
+     "order_id": "B-2026-0815"
+    },
+    "title": {
+     "de": "Im Chat fragt jemand nach dem Stand einer Bestellung.",
+     "en": "Someone in the chat asks for the state of an order."
+    }
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Aufruf als Funktion",
-    "en": "Call as a function"
+    "de": "Start als Funktion (MCP)",
+    "en": "Start as a function (MCP)"
    },
    "type": "mcp@1"
   },
@@ -49,6 +90,21 @@
    "config_schema": {
     "properties": {},
     "type": "object"
+   },
+   "description": {
+    "de": "Eine Person füllt ein Formular aus; das Absenden startet den Ablauf.",
+    "en": "A person fills in a form; sending it starts the workflow."
+   },
+   "example": {
+    "output": {
+     "first_name": "Erika",
+     "last_name": "Muster",
+     "start_date": "2027-01-04"
+    },
+    "title": {
+     "de": "Die Personalabteilung meldet eine neue Mitarbeiterin an.",
+     "en": "The personnel department registers a new employee."
+    }
    },
    "group": "trigger",
    "kind": "trigger",
@@ -65,6 +121,22 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Der Ablauf startet, wenn ein anderer Ablauf fehlgeschlagen ist, und bekommt die Angaben zum Fehler.",
+    "en": "The workflow starts when another workflow failed and gets the details of the failure."
+   },
+   "example": {
+    "output": {
+     "error_class": "unavailable",
+     "failed_step": "book",
+     "state": "failed",
+     "workflow": "rechnung-pruefen"
+    },
+    "title": {
+     "de": "Die Rechnungsprüfung ist fehlgeschlagen; die Buchhaltung wird benachrichtigt.",
+     "en": "The invoice check failed; accounting is notified."
+    }
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
@@ -80,17 +152,31 @@
     "properties": {},
     "type": "object"
    },
+   "description": {
+    "de": "Eine Person ruft eine Adresse mit ihrer Anmeldung auf und startet so den Ablauf.",
+    "en": "A person calls an address with their sign-in and so starts the workflow."
+   },
    "group": "trigger",
    "kind": "trigger",
    "origin": "builtin",
    "settings": "step",
    "title": {
-    "de": "Webhook",
-    "en": "Webhook"
+    "de": "Aufruf durch eine Person (Webhook)",
+    "en": "Call by a person (webhook)"
    },
    "type": "webhook@1"
   },
   {
+   "description": {
+    "de": "Wählt je nach Bedingung einen Weg; passt keine, gilt „Sonst“.",
+    "en": "Takes one way depending on a condition; if none fits, “Otherwise” applies."
+   },
+   "example": {
+    "title": {
+     "de": "Rechnungen ab 5.000 EUR gehen zur Freigabe, alle anderen direkt zur Buchung.",
+     "en": "Invoices from 5,000 EUR go to approval, all others straight to booking."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {},
@@ -106,6 +192,19 @@
    "type": "switch@1"
   },
   {
+   "description": {
+    "de": "Führt die Schritte darin für jedes Element einer Liste aus.",
+    "en": "Runs the steps inside it for every item of a list."
+   },
+   "example": {
+    "input": {
+     "items": "${trigger.data.attachments}"
+    },
+    "title": {
+     "de": "Für jeden Anhang einer Mail wird der Text gelesen.",
+     "en": "The text is read for every attachment of a mail."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -148,6 +247,20 @@
    "type": "for@1"
   },
   {
+   "description": {
+    "de": "Wiederholt die Schritte darin, bis eine Bedingung zutrifft, höchstens so oft wie angegeben.",
+    "en": "Repeats the steps inside it until a condition holds, at most as often as given."
+   },
+   "example": {
+    "input": {
+     "max": 10,
+     "until": "${steps.status.output.shipped}"
+    },
+    "title": {
+     "de": "Der Stand einer Bestellung wird abgefragt, bis sie versandt ist.",
+     "en": "The state of an order is asked until it has shipped."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -192,6 +305,19 @@
    "type": "repeat@1"
   },
   {
+   "description": {
+    "de": "Führt mehrere Wege gleichzeitig aus und wartet auf alle oder auf den ersten.",
+    "en": "Runs several ways at the same time and waits for all of them or for the first."
+   },
+   "example": {
+    "input": {
+     "join": "all"
+    },
+    "title": {
+     "de": "Kundenkonto und Zugang werden gleichzeitig angelegt.",
+     "en": "The customer account and the access are created at the same time."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -232,6 +358,16 @@
    "type": "parallel@1"
   },
   {
+   "description": {
+    "de": "Führt Schritte aus; scheitert einer, übernimmt der Weg „Bei Fehler“.",
+    "en": "Runs steps; if one fails, the “On error” way takes over."
+   },
+   "example": {
+    "title": {
+     "de": "Scheitert die Buchung, bekommt die Buchhaltung eine Aufgabe.",
+     "en": "If the booking fails, accounting gets a task."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {},
@@ -247,6 +383,19 @@
    "type": "try@1"
   },
   {
+   "description": {
+    "de": "Fasst Schritte zu einem Abschnitt zusammen, etwa um sie mit einem Dienstkonto auszuführen.",
+    "en": "Groups steps into a section, for example to run them with a service account."
+   },
+   "example": {
+    "input": {
+     "as": "service"
+    },
+    "title": {
+     "de": "Die Buchung läuft mit dem Dienstkonto der Buchhaltung.",
+     "en": "The booking runs with the service account of accounting."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -305,6 +454,29 @@
    "type": "block@1"
   },
   {
+   "description": {
+    "de": "Bearbeitet eine lange Liste in Stapeln, jede Zeile mit den Schritten darin.",
+    "en": "Works through a long list in batches, every row with the steps inside it."
+   },
+   "example": {
+    "input": {
+     "items": "${steps.rows.output.rows}",
+     "size": 100
+    },
+    "output": {
+     "batch_id": 1,
+     "errors": [],
+     "errors_more": false,
+     "failed": 2,
+     "processed": 248,
+     "skipped": 0,
+     "total": 250
+    },
+    "title": {
+     "de": "250 Preisänderungen werden in Stapeln zu 100 Zeilen eingetragen.",
+     "en": "250 price changes are entered in batches of 100 rows."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -365,6 +537,97 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "batch_id": {
+      "type": "integer",
+      "x-description": {
+       "de": "Unter dieser Nummer steht der Stapel beim Lauf.",
+       "en": "The batch is listed with the run under this number."
+      },
+      "x-title": {
+       "de": "Nummer des Stapels",
+       "en": "Number of the batch"
+      }
+     },
+     "errors": {
+      "type": "array",
+      "x-description": {
+       "de": "Die ersten Zeilen mit Fehler, je mit Zeile, Schritt und Fehler.",
+       "en": "The first rows with an error, each with row, step and error."
+      },
+      "x-title": {
+       "de": "Fehler",
+       "en": "Errors"
+      }
+     },
+     "errors_more": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn es mehr Fehler gab, als die Liste zeigt.",
+       "en": "Yes when there were more errors than the list shows."
+      },
+      "x-title": {
+       "de": "Weitere Fehler",
+       "en": "More errors"
+      }
+     },
+     "failed": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen einen Fehler hatten.",
+       "en": "How many rows had an error."
+      },
+      "x-title": {
+       "de": "Mit Fehler",
+       "en": "With an error"
+      }
+     },
+     "processed": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen ohne Fehler bearbeitet wurden.",
+       "en": "How many rows were handled without an error."
+      },
+      "x-title": {
+       "de": "Bearbeitet",
+       "en": "Processed"
+      }
+     },
+     "skipped": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen nicht mehr bearbeitet wurden.",
+       "en": "How many rows were no longer handled."
+      },
+      "x-title": {
+       "de": "Ausgelassen",
+       "en": "Skipped"
+      }
+     },
+     "total": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen der Stapel hatte.",
+       "en": "How many rows the batch had."
+      },
+      "x-title": {
+       "de": "Zeilen",
+       "en": "Rows"
+      }
+     }
+    },
+    "required": [
+     "batch_id",
+     "total",
+     "processed",
+     "failed",
+     "skipped",
+     "errors",
+     "errors_more"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Stapel",
@@ -373,6 +636,19 @@
    "type": "batch@1"
   },
   {
+   "description": {
+    "de": "Wartet eine Zeit lang oder bis zu einem Zeitpunkt, dann geht es weiter.",
+    "en": "Waits for a while or until a point in time, then goes on."
+   },
+   "example": {
+    "input": {
+     "duration": "2h"
+    },
+    "title": {
+     "de": "Zwei Stunden nach der Bestellung wird nachgefragt.",
+     "en": "Two hours after the order a follow-up is sent."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -413,6 +689,23 @@
    "type": "wait@1"
   },
   {
+   "description": {
+    "de": "Wartet, bis ein anderes System ein Signal zu diesem Lauf schickt.",
+    "en": "Waits until another system sends a signal for this run."
+   },
+   "example": {
+    "input": {
+     "correlation": "${trigger.data.order_id}",
+     "signal": "payment-received"
+    },
+    "output": {
+     "amount": 89.9
+    },
+    "title": {
+     "de": "Der Ablauf wartet, bis die Zahlung zur Bestellung eingegangen ist.",
+     "en": "The workflow waits until the payment for the order has come in."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -463,6 +756,16 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Was mit dem Signal mitgeschickt wurde; bei mehreren Signalen auch dessen Name.",
+     "en": "What was sent with the signal; with several signals also its name."
+    },
+    "x-title": {
+     "de": "Daten des Signals",
+     "en": "Data of the signal"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Auf ein Signal warten",
@@ -471,6 +774,10 @@
    "type": "wait_signal@1"
   },
   {
+   "description": {
+    "de": "Startet einen anderen freigegebenen Ablauf und arbeitet mit seinem Ergebnis weiter.",
+    "en": "Starts another approved workflow and goes on with its result."
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -531,6 +838,16 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Was der Unterablauf am Ende weitergibt.",
+     "en": "What the subflow passes on at its end."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Unterablauf",
@@ -539,6 +856,33 @@
    "type": "subflow@1"
   },
   {
+   "description": {
+    "de": "Prüft einen Wert gegen Regeln; bei Abweichung scheitert der Lauf oder eine Person entscheidet.",
+    "en": "Checks a value against rules; if it does not match, the run fails or a person decides."
+   },
+   "example": {
+    "input": {
+     "input": "${steps.extract.output.data}",
+     "on_reject": "fail",
+     "schema": {
+      "required": [
+       "number"
+      ],
+      "type": "object"
+     }
+    },
+    "output": {
+     "valid": true,
+     "value": {
+      "amount": 1250,
+      "number": "4711"
+     }
+    },
+    "title": {
+     "de": "Die gelesenen Rechnungsdaten müssen eine Rechnungsnummer haben.",
+     "en": "The invoice data read must have an invoice number."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -624,6 +968,47 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "approved": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn eine Person den abweichenden Wert zugelassen hat.",
+       "en": "Yes when a person allowed the value that did not match."
+      },
+      "x-title": {
+       "de": "Von einer Person zugelassen",
+       "en": "Allowed by a person"
+      }
+     },
+     "valid": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn der Wert die Regeln erfüllt hat.",
+       "en": "Yes when the value met the rules."
+      },
+      "x-title": {
+       "de": "Erfüllt die Regeln",
+       "en": "Meets the rules"
+      }
+     },
+     "value": {
+      "x-description": {
+       "de": "Der Wert, der geprüft wurde.",
+       "en": "The value that was checked."
+      },
+      "x-title": {
+       "de": "Geprüfter Wert",
+       "en": "Checked value"
+      }
+     }
+    },
+    "required": [
+     "valid",
+     "value"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Prüfen",
@@ -632,6 +1017,20 @@
    "type": "validate@1"
   },
   {
+   "description": {
+    "de": "Beendet den Lauf hier, als erfolgreich, übersprungen oder fehlgeschlagen.",
+    "en": "Ends the run here, as succeeded, skipped or failed."
+   },
+   "example": {
+    "input": {
+     "message": "Rechnung 4711 wurde abgelehnt.",
+     "outcome": "failed"
+    },
+    "title": {
+     "de": "Eine abgelehnte Rechnung beendet den Lauf mit einer Meldung.",
+     "en": "A rejected invoice ends the run with a message."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -690,6 +1089,27 @@
    "type": "end@1"
   },
   {
+   "description": {
+    "de": "Legt Werte unter Namen fest, die spätere Schritte lesen.",
+    "en": "Sets values under names that later steps read."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "values": {
+      "amount": "${trigger.data.amount}",
+      "status": "geprüft"
+     }
+    },
+    "output": {
+     "amount": 1250,
+     "status": "geprüft"
+    },
+    "title": {
+     "de": "Status und Betrag werden für die folgenden Schritte festgehalten.",
+     "en": "State and amount are kept for the following steps."
+    }
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -713,6 +1133,19 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "type": "object",
+    "x-description": {
+     "de": "Die Werte dieses Schritts unter ihren Namen.",
+     "en": "The values of this step under their names."
+    },
+    "x-properties-from": "values",
+    "x-title": {
+     "de": "Gesetzte Werte",
+     "en": "Values set"
+    }
+   },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Werte setzen",
@@ -721,6 +1154,11 @@
    "type": "set@1"
   },
   {
+   "description": {
+    "de": "Formt einen Wert in eine andere Gestalt um, etwa für ein anderes System.",
+    "en": "Reshapes a value, for example for another system."
+   },
+   "effect": "read",
    "group": "control",
    "input_schema": {
     "properties": {
@@ -754,6 +1192,17 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Der umgeformte Wert dieses Schritts.",
+     "en": "The reshaped value of this step."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Umformen",
@@ -762,6 +1211,11 @@
    "type": "transform@1"
   },
   {
+   "description": {
+    "de": "Filtert, sortiert oder fasst Listen zusammen.",
+    "en": "Filters, sorts or sums up lists."
+   },
+   "effect": "read",
    "group": "control",
    "input_schema": {
     "properties": {
@@ -797,6 +1251,17 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Die bearbeitete Liste dieses Schritts.",
+     "en": "The list this step worked on."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Listen bearbeiten",
@@ -805,6 +1270,10 @@
    "type": "data@1"
   },
   {
+   "description": {
+    "de": "Ein Modell bearbeitet einen Auftrag und darf dabei freigegebene Funktionen aufrufen.",
+    "en": "A model works on a task and may call approved functions for it."
+   },
    "group": "control",
    "input_schema": {
     "properties": {
@@ -878,6 +1347,7 @@
        "de": "Was das Modell mit den Funktionen erledigen soll.",
        "en": "What the model is to do with the functions."
       },
+      "x-level": "main",
       "x-title": {
        "de": "Auftrag",
        "en": "Instruction"
@@ -917,6 +1387,71 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "data": {
+      "x-description": {
+       "de": "Die Antwort in der vorgegebenen Form; leer ohne Vorgabe der Form.",
+       "en": "The answer in the shape asked for; empty without such a shape."
+      },
+      "x-title": {
+       "de": "Antwort als Daten",
+       "en": "Answer as data"
+      }
+     },
+     "rounds": {
+      "examples": [
+       2
+      ],
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Runden das Modell gebraucht hat.",
+       "en": "How many rounds the model needed."
+      },
+      "x-title": {
+       "de": "Runden",
+       "en": "Rounds"
+      }
+     },
+     "text": {
+      "examples": [
+       "Die Rechnung stammt von der Muster GmbH."
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Der Text, mit dem das Modell geantwortet hat.",
+       "en": "The text the model answered with."
+      },
+      "x-title": {
+       "de": "Antwort",
+       "en": "Answer"
+      }
+     },
+     "tokens": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Wortteile alle Runden zusammen gebraucht haben.",
+       "en": "How many tokens all rounds used together."
+      },
+      "x-title": {
+       "de": "Verbrauch",
+       "en": "Usage"
+      }
+     },
+     "transcript": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Aufrufe der Funktionen in jeder Runde.",
+       "en": "The calls of the functions in each round."
+      },
+      "x-title": {
+       "de": "Funktionsaufrufe",
+       "en": "Function calls"
+      }
+     }
+    },
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Modell mit Funktionen",
@@ -925,6 +1460,27 @@
    "type": "llm.tools@1"
   },
   {
+   "description": {
+    "de": "Ruft eine Funktion eines angemeldeten MCP-Servers auf.",
+    "en": "Calls a function of a registered MCP server."
+   },
+   "example": {
+    "input": {
+     "input": {
+      "name": "Muster GmbH"
+     },
+     "server": "crm",
+     "tool": "find_customer"
+    },
+    "output": {
+     "customer_id": "K-1001",
+     "name": "Muster GmbH"
+    },
+    "title": {
+     "de": "Im Kundensystem wird der Kunde zur Mail gesucht.",
+     "en": "The customer of the mail is looked up in the customer system."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -994,6 +1550,16 @@
     }
    },
    "origin": "builtin",
+   "output_schema": {
+    "x-description": {
+     "de": "Was die Funktion zurückgegeben hat.",
+     "en": "What the function returned."
+    },
+    "x-title": {
+     "de": "Ergebnis",
+     "en": "Result"
+    }
+   },
    "settings": "step",
    "title": {
     "de": "Funktion aufrufen",
@@ -1002,6 +1568,25 @@
    "type": "mcp@1"
   },
   {
+   "description": {
+    "de": "Ein Modell bearbeitet einen Auftrag, etwa zusammenfassen, einordnen oder Angaben herauslesen.",
+    "en": "A model works on a task, for example summing up, sorting or picking out details."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "model": "standard",
+     "prompt": "Fasse die Mail in zwei Sätzen zusammen: ${trigger.data.text}"
+    },
+    "output": {
+     "model": "standard",
+     "text": "Die Muster GmbH fragt nach dem Liefertermin. Sie bittet um Antwort bis Freitag."
+    },
+    "title": {
+     "de": "Das Modell fasst eine Kundenmail in zwei Sätzen zusammen.",
+     "en": "The model sums up a customer mail in two sentences."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1061,6 +1646,7 @@
        "de": "Was das Modell tun soll; Werte fügen Sie mit der Werteauswahl ein.",
        "en": "What the model is to do; insert values with the value picker."
       },
+      "x-level": "main",
       "x-title": {
        "de": "Auftrag",
        "en": "Instruction"
@@ -1098,6 +1684,58 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "data": {
+      "x-description": {
+       "de": "Die Antwort in der vorgegebenen Form; leer ohne Vorgabe der Form.",
+       "en": "The answer in the shape asked for; empty without such a shape."
+      },
+      "x-title": {
+       "de": "Antwort als Daten",
+       "en": "Answer as data"
+      }
+     },
+     "model": {
+      "type": "string",
+      "x-description": {
+       "de": "Das Modell, das geantwortet hat.",
+       "en": "The model that answered."
+      },
+      "x-title": {
+       "de": "Modell",
+       "en": "Model"
+      }
+     },
+     "text": {
+      "examples": [
+       "Die Rechnung stammt von der Muster GmbH."
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Der Text, mit dem das Modell geantwortet hat.",
+       "en": "The text the model answered with."
+      },
+      "x-title": {
+       "de": "Antwort",
+       "en": "Answer"
+      }
+     },
+     "usage": {
+      "type": "object",
+      "x-description": {
+       "de": "Wie viele Wortteile Auftrag und Antwort gebraucht haben.",
+       "en": "How many tokens the prompt and the answer used."
+      },
+      "x-title": {
+       "de": "Verbrauch",
+       "en": "Usage"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Modell befragen",
@@ -1106,6 +1744,34 @@
    "type": "llm@1"
   },
   {
+   "description": {
+    "de": "Personen entscheiden in ihrer Aufgabenliste; der Ablauf wartet auf die Entscheidung.",
+    "en": "Persons decide in their task list; the workflow waits for the decision."
+   },
+   "example": {
+    "input": {
+     "assignees": {
+      "groups": [
+       "kostenstelle-1200"
+      ]
+     },
+     "due": "3bd",
+     "outcomes": [
+      "approve",
+      "reject"
+     ]
+    },
+    "output": {
+     "decided_by": [
+      "e.muster"
+     ],
+     "decision": "approve"
+    },
+    "title": {
+     "de": "Die Kostenstelle gibt eine Rechnung innerhalb von drei Arbeitstagen frei.",
+     "en": "The cost centre approves an invoice within three working days."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1120,6 +1786,18 @@
        "en": "Who decides"
       },
       "x-widget": "principals"
+     },
+     "details": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Zeile eine Bezeichnung und ihr Wert, etwa Name und Zeitraum aus dem Antrag. Die entscheidende Person sieht sie in ihrer Aufgabe.",
+       "en": "One label and its value per row, for example the name and dates from the request. The deciding person sees them in the task."
+      },
+      "x-title": {
+       "de": "Angaben für die Entscheidung",
+       "en": "Details for the decision"
+      },
+      "x-widget": "pairs"
      },
      "due": {
       "type": "string",
@@ -1169,8 +1847,8 @@
       "minItems": 1,
       "type": "array",
       "x-description": {
-       "de": "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt.",
-       "en": "The answers the person chooses from, separated by commas."
+       "de": "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt, etwa „Genehmigen, Ablehnen, Rückfrage“. Eigene Wörter speichert Flow klein und ohne Umlaute (rueckfrage).",
+       "en": "The answers the person chooses from, separated by commas, such as \"Approve, Reject, Query\". Flow stores words of its own in small letters (query)."
       },
       "x-title": {
        "de": "Mögliche Entscheidungen",
@@ -1210,6 +1888,53 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "decided_by": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Die Personen, die so entschieden haben.",
+       "en": "The persons who decided so."
+      },
+      "x-title": {
+       "de": "Entschieden von",
+       "en": "Decided by"
+      }
+     },
+     "decision": {
+      "examples": [
+       "approve"
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Die Antwort, die die Personen gewählt haben.",
+       "en": "The answer the persons chose."
+      },
+      "x-title": {
+       "de": "Entscheidung",
+       "en": "Decision"
+      }
+     },
+     "form": {
+      "type": "object",
+      "x-description": {
+       "de": "Was die Person beim Entscheiden ins Formular eingetragen hat.",
+       "en": "What the person entered into the form when deciding."
+      },
+      "x-title": {
+       "de": "Angaben im Formular",
+       "en": "Entries of the form"
+      }
+     }
+    },
+    "required": [
+     "decision"
+    ],
+    "type": "object"
+   },
    "settings": "step",
    "title": {
     "de": "Freigabe",
@@ -1218,6 +1943,26 @@
    "type": "approval@1"
   },
   {
+   "description": {
+    "de": "Schickt Personen, Gruppen oder Rollen eine Nachricht; der Ablauf wartet nicht.",
+    "en": "Sends persons, groups or roles a message; the workflow does not wait."
+   },
+   "effect": "send",
+   "example": {
+    "input": {
+     "subject": "Neue Rechnung",
+     "text": "Rechnung ${trigger.data.number} ist eingegangen.",
+     "to": {
+      "groups": [
+       "buchhaltung"
+      ]
+     }
+    },
+    "title": {
+     "de": "Die Buchhaltung erfährt, dass eine Rechnung eingegangen ist.",
+     "en": "Accounting learns that an invoice has come in."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1329,6 +2074,7 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Benachrichtigen",
@@ -1337,6 +2083,30 @@
    "type": "notify@1"
   },
   {
+   "description": {
+    "de": "Legt einen Text oder Daten als Datei des Laufs ab, für spätere Schritte.",
+    "en": "Stores a text or data as a file of the run, for later steps."
+   },
+   "effect": "write",
+   "example": {
+    "input": {
+     "content": "Nummer;Betrag\n4711;1250,00",
+     "media_type": "text/plain",
+     "name": "rechnungen.csv"
+    },
+    "output": {
+     "expires_at": "2026-12-29T08:00:00Z",
+     "media_type": "text/plain",
+     "name": "rechnungen.csv",
+     "ref": "art-7f3c",
+     "sha256": "9f86d081884c7d65",
+     "size": 28
+    },
+    "title": {
+     "de": "Eine Liste der Rechnungen wird als Datei abgelegt.",
+     "en": "A list of the invoices is stored as a file."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1396,14 +2166,114 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "expires_at": {
+      "format": "date-time",
+      "type": "string",
+      "x-description": {
+       "de": "Bis dann bleibt die Datei erhalten, wenn kein Schritt sie weitergibt.",
+       "en": "The file is kept until then unless a step passes it on."
+      },
+      "x-title": {
+       "de": "Aufbewahrt bis",
+       "en": "Kept until"
+      }
+     },
+     "media_type": {
+      "examples": [
+       "text/plain"
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Ob die Datei Text oder strukturierte Daten enthält.",
+       "en": "Whether the file holds text or structured data."
+      },
+      "x-title": {
+       "de": "Art des Inhalts",
+       "en": "Kind of content"
+      }
+     },
+     "name": {
+      "type": "string",
+      "x-description": {
+       "de": "Der Name, unter dem die Datei abgelegt wurde.",
+       "en": "The name the file was stored under."
+      },
+      "x-title": {
+       "de": "Dateiname",
+       "en": "File name"
+      }
+     },
+     "ref": {
+      "type": "string",
+      "x-description": {
+       "de": "Unter dieser Kennung lesen spätere Schritte die Datei.",
+       "en": "Later steps read the file by this identifier."
+      },
+      "x-title": {
+       "de": "Kennung der Datei",
+       "en": "Identifier of the file"
+      }
+     },
+     "sha256": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Prüfsumme des Inhalts.",
+       "en": "The checksum of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
+     },
+     "size": {
+      "examples": [
+       2048
+      ],
+      "type": "integer",
+      "x-description": {
+       "de": "Die Größe der Datei in Byte.",
+       "en": "The size of the file in bytes."
+      },
+      "x-title": {
+       "de": "Größe",
+       "en": "Size"
+      }
+     }
+    },
+    "required": [
+     "ref",
+     "sha256",
+     "size",
+     "media_type",
+     "expires_at"
+    ],
+    "type": "object",
+    "x-description": {
+     "de": "Die Datei dieses Schritts; spätere Schritte nehmen sie als Ganzes.",
+     "en": "The file of this step; later steps take it as a whole."
+    },
+    "x-kind": "file",
+    "x-title": {
+     "de": "Datei",
+     "en": "File"
+    }
+   },
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
-    "de": "Datei ablegen",
-    "en": "Store a file"
+    "de": "Zwischenergebnis ablegen",
+    "en": "Store an intermediate result"
    },
    "type": "artifact.put@1"
   },
   {
+   "description": {
+    "de": "Liest eine Datei, die ein früherer Schritt abgelegt hat.",
+    "en": "Reads a file an earlier step stored."
+   },
+   "effect": "read",
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1427,14 +2297,114 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "content": {
+      "x-description": {
+       "de": "Was in der Datei steht, als Text oder als Daten.",
+       "en": "What the file holds, as text or as data."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Content"
+      }
+     },
+     "media_type": {
+      "examples": [
+       "text/plain"
+      ],
+      "type": "string",
+      "x-description": {
+       "de": "Ob die Datei Text oder strukturierte Daten enthält.",
+       "en": "Whether the file holds text or structured data."
+      },
+      "x-title": {
+       "de": "Art des Inhalts",
+       "en": "Kind of content"
+      }
+     },
+     "ref": {
+      "type": "string",
+      "x-description": {
+       "de": "Unter dieser Kennung lesen spätere Schritte die Datei.",
+       "en": "Later steps read the file by this identifier."
+      },
+      "x-title": {
+       "de": "Kennung der Datei",
+       "en": "Identifier of the file"
+      }
+     },
+     "sha256": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Prüfsumme des Inhalts.",
+       "en": "The checksum of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
+     },
+     "size": {
+      "examples": [
+       2048
+      ],
+      "type": "integer",
+      "x-description": {
+       "de": "Die Größe der Datei in Byte.",
+       "en": "The size of the file in bytes."
+      },
+      "x-title": {
+       "de": "Größe",
+       "en": "Size"
+      }
+     }
+    },
+    "required": [
+     "ref",
+     "sha256",
+     "size",
+     "media_type",
+     "content"
+    ],
+    "type": "object",
+    "x-description": {
+     "de": "Die Datei dieses Schritts; spätere Schritte nehmen sie als Ganzes.",
+     "en": "The file of this step; later steps take it as a whole."
+    },
+    "x-kind": "file",
+    "x-title": {
+     "de": "Datei",
+     "en": "File"
+    }
+   },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
-    "de": "Datei lesen",
-    "en": "Read a file"
+    "de": "Zwischenergebnis lesen",
+    "en": "Read an intermediate result"
    },
    "type": "artifact.get@1"
   },
   {
+   "description": {
+    "de": "Liest einen Wert, den dieser Ablauf oder der Ordner gespeichert hat.",
+    "en": "Reads a value this workflow or the folder has kept."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "key": "last_invoice",
+     "scope": "workflow"
+    },
+    "output": {
+     "value": "4711"
+    },
+    "title": {
+     "de": "Die zuletzt bearbeitete Rechnungsnummer wird gelesen.",
+     "en": "The invoice number handled last is read."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1483,6 +2453,47 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "folder": {
+      "type": "string",
+      "x-description": {
+       "de": "Bei einer Nachschlagetabelle: der Ordner, aus dem sie gelesen wurde.",
+       "en": "For a lookup table: the folder it was read from."
+      },
+      "x-title": {
+       "de": "Ordner der Tabelle",
+       "en": "Folder of the table"
+      }
+     },
+     "value": {
+      "x-description": {
+       "de": "Der Wert, der unter dem Namen gespeichert ist.",
+       "en": "The value kept under the name."
+      },
+      "x-title": {
+       "de": "Gespeicherter Wert",
+       "en": "Kept value"
+      }
+     },
+     "version": {
+      "type": "integer",
+      "x-description": {
+       "de": "Bei einer Nachschlagetabelle: die freigegebene Version, die gelesen wurde.",
+       "en": "For a lookup table: the approved version that was read."
+      },
+      "x-title": {
+       "de": "Version der Tabelle",
+       "en": "Version of the table"
+      }
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "type": "object"
+   },
+   "repeatability": "safe",
    "settings": "step",
    "title": {
     "de": "Zustand lesen",
@@ -1491,6 +2502,25 @@
    "type": "state.get@1"
   },
   {
+   "description": {
+    "de": "Speichert einen Wert unter einem Namen, damit spätere Läufe ihn lesen.",
+    "en": "Keeps a value under a name so later runs read it."
+   },
+   "effect": "write",
+   "example": {
+    "input": {
+     "key": "last_invoice",
+     "scope": "workflow",
+     "value": "${trigger.data.number}"
+    },
+    "output": {
+     "value": "4712"
+    },
+    "title": {
+     "de": "Die bearbeitete Rechnungsnummer wird für den nächsten Lauf gespeichert.",
+     "en": "The invoice number handled is kept for the next run."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1563,6 +2593,25 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "output_schema": {
+    "properties": {
+     "value": {
+      "x-description": {
+       "de": "Der Wert, der unter dem Namen gespeichert ist.",
+       "en": "The value kept under the name."
+      },
+      "x-title": {
+       "de": "Gespeicherter Wert",
+       "en": "Kept value"
+      }
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "type": "object"
+   },
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Zustand schreiben",
@@ -1571,6 +2620,11 @@
    "type": "state.set@1"
   },
   {
+   "description": {
+    "de": "Meldet ein Ereignis, auf das andere Abläufe warten können.",
+    "en": "Reports an event that other workflows can wait for."
+   },
+   "effect": "send",
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1619,6 +2673,7 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Ereignis melden",
@@ -1627,6 +2682,24 @@
    "type": "emit@1"
   },
   {
+   "description": {
+    "de": "Antwortet dem System, das den Ablauf gestartet hat, noch während er läuft.",
+    "en": "Answers the system that started the workflow while it is still running."
+   },
+   "effect": "send",
+   "example": {
+    "input": {
+     "body": {
+      "received": true
+     },
+     "media_type": "application/json",
+     "status": 200
+    },
+    "title": {
+     "de": "Der Webshop bekommt sofort eine Bestätigung der Bestellung.",
+     "en": "The web shop gets a confirmation of the order at once."
+    }
+   },
    "group": "action",
    "input_schema": {
     "properties": {
@@ -1695,6 +2768,7 @@
    },
    "kind": "action",
    "origin": "builtin",
+   "repeatability": "at_most_once",
    "settings": "step",
    "title": {
     "de": "Dem Absender antworten",
@@ -1703,10 +2777,28 @@
    "type": "answer@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
+       "text"
+      ]
+     }
+    ],
     "properties": {
      "artifact": {
       "properties": {
@@ -1725,7 +2817,15 @@
      },
      "delimiter": {
       "maxLength": 1,
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Leer = erkennen (; vor , vor Tab vor |). Eine Komma-Datei mit gleich vielen ; in jeder Zeile wird dabei falsch geteilt; für bekannte Quellen angeben.",
+       "en": "Empty = detect (; before , before tab before |). A comma file with the same number of ; in every row is split wrongly then; set it for known sources."
+      },
+      "x-title": {
+       "de": "Trennzeichen",
+       "en": "Delimiter"
+      }
      },
      "encoding": {
       "enum": [
@@ -1745,7 +2845,16 @@
       "type": "string"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "text",
+     "delimiter",
+     "header",
+     "encoding",
+     "export"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -1799,8 +2908,32 @@
    "type": "docs/csv_read@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
+   "description": {
+    "de": "Macht aus Zeilen eine CSV-Datei, etwa für eine Tabellenkalkulation.",
+    "en": "Turns rows into a CSV file, for example for a spreadsheet."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "delimiter": ";",
+     "rows": [
+      {
+       "betrag": 1250,
+       "nummer": "4711"
+      }
+     ]
+    },
+    "output": {
+     "row_count": 1,
+     "text": "nummer;betrag\r\n4711;1250\r\n"
+    },
+    "title": {
+     "de": "Die gebuchten Rechnungen werden als CSV ausgegeben.",
+     "en": "The booked invoices are put out as CSV."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -1808,11 +2941,43 @@
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Welche Spalten in welcher Reihenfolge; leer = alle der ersten Zeile. Je Zeile ein Eintrag.",
+       "en": "Which columns in which order; empty = all of the first row. One entry per line."
+      },
+      "x-title": {
+       "de": "Spalten",
+       "en": "Columns"
+      }
      },
      "delimiter": {
       "maxLength": 1,
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Das Zeichen zwischen den Spalten; leer = Semikolon.",
+       "en": "The character between the columns; empty = semicolon."
+      },
+      "x-title": {
+       "de": "Trennzeichen",
+       "en": "Delimiter"
+      }
+     },
+     "encoding": {
+      "enum": [
+       "utf-8",
+       "utf-8-sig",
+       "cp1252",
+       "latin-1"
+      ],
+      "x-description": {
+       "de": "Wie eine Tabellenkalkulation die Datei liest; UTF-8 passt meistens.",
+       "en": "How a spreadsheet reads the file; UTF-8 fits in most cases."
+      },
+      "x-title": {
+       "de": "Zeichensatz",
+       "en": "Character set"
+      }
      },
      "rows": {
       "type": "array",
@@ -1829,17 +2994,50 @@
     "required": [
      "rows"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "rows",
+     "columns",
+     "delimiter",
+     "encoding"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "content_base64": {
+      "type": "string",
+      "x-description": {
+       "de": "Die Tabelle als Base64-Text, wenn der Zeichensatz kein Text ist.",
+       "en": "The table as Base64 text when the character set is no text."
+      },
+      "x-title": {
+       "de": "Inhalt (Base64)",
+       "en": "Content (Base64)"
+      }
+     },
      "row_count": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen die Tabelle hat.",
+       "en": "How many rows the table has."
+      },
+      "x-title": {
+       "de": "Anzahl Zeilen",
+       "en": "Number of rows"
+      }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Tabelle als Text.",
+       "en": "The table as text."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Content"
+      }
      }
     },
     "type": "object"
@@ -1854,10 +3052,28 @@
    "type": "docs/csv_write@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
+       "text"
+      ]
+     }
+    ],
     "properties": {
      "artifact": {
       "properties": {
@@ -1878,7 +3094,12 @@
       "type": "string"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "text"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -1901,6 +3122,7 @@
    "type": "docs/xml_read@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -1940,7 +3162,13 @@
       "type": "string"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "sheet",
+     "header"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -1968,8 +3196,201 @@
    "type": "docs/xlsx_read@1"
   },
   {
+   "connects": false,
    "data_class_max": null,
+   "description": {
+    "de": "Liest den Text einer PDF-Datei, Seite für Seite.",
+    "en": "Reads the text of a PDF file, page by page."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "artifact": {
+      "ref": "art-4711"
+     },
+     "max_pages": 10
+    },
+    "output": {
+     "page_count": 3,
+     "pages": [
+      "Rechnung Nr. 4711 …",
+      "Positionen …",
+      "Summe 1.250,00 EUR"
+     ],
+     "truncated": false
+    },
+    "title": {
+     "de": "Aus einer PDF-Rechnung mit drei Seiten wird der Text je Seite.",
+     "en": "A PDF invoice with three pages becomes the text of each page."
+    }
+   },
+   "identity": null,
+   "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     }
+    ],
+    "properties": {
+     "allow_empty": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Eine PDF ohne Text (etwa ein Scan) ergibt leeren Text statt eines Fehlers.",
+       "en": "A PDF without text (such as a scan) gives empty text instead of an error."
+      },
+      "x-title": {
+       "de": "Leere Seiten zulassen",
+       "en": "Allow empty pages"
+      }
+     },
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Die PDF-Datei, etwa der Anhang aus einem früheren Schritt.",
+       "en": "The PDF file, such as the attachment from an earlier step."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string",
+      "x-description": {
+       "de": "Die PDF-Datei als Base64-Text, wenn sie nicht als Datei vorliegt.",
+       "en": "The PDF file as Base64 text when it is not at hand as a file."
+      },
+      "x-title": {
+       "de": "Inhalt direkt angeben (Base64)",
+       "en": "Content given directly (Base64)"
+      }
+     },
+     "max_pages": {
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "So viele Seiten werden gelesen; der Rest bleibt aus.",
+       "en": "This many pages are read; the rest is left out."
+      },
+      "x-title": {
+       "de": "Höchstens Seiten",
+       "en": "Pages at most"
+      }
+     }
+    },
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "max_pages",
+     "allow_empty"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "page_count": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Seiten die PDF-Datei hat.",
+       "en": "How many pages the PDF file has."
+      },
+      "x-title": {
+       "de": "Anzahl Seiten",
+       "en": "Number of pages"
+      }
+     },
+     "pages": {
+      "type": "array",
+      "x-description": {
+       "de": "Der Text jeder gelesenen Seite.",
+       "en": "The text of every page read."
+      },
+      "x-title": {
+       "de": "Text je Seite",
+       "en": "Text per page"
+      }
+     },
+     "truncated": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn nicht alle Seiten gelesen wurden.",
+       "en": "Yes when not all pages were read."
+      },
+      "x-title": {
+       "de": "Gekürzt",
+       "en": "Cut short"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "PDF-Text lesen",
+    "en": "Read PDF text"
+   },
+   "type": "docs/pdf_text@1"
+  },
+  {
+   "connects": false,
+   "data_class_max": null,
+   "description": {
+    "de": "Zeigt, welche Werte eine Word-Vorlage braucht.",
+    "en": "Shows which values a Word template needs."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "artifact": {
+      "ref": "art-4711"
+     }
+    },
+    "output": {
+     "names": [
+      "kunde",
+      "summe"
+     ],
+     "schema": {
+      "properties": {
+       "kunde": {
+        "type": "string"
+       },
+       "summe": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "kunde",
+       "summe"
+      ],
+      "type": "object"
+     }
+    },
+    "title": {
+     "de": "Die Angebotsvorlage braucht einen Kunden und eine Summe.",
+     "en": "The offer template needs a customer and a total."
+    }
+   },
    "identity": null,
    "input_schema": {
     "anyOf": [
@@ -1994,31 +3415,63 @@
       "required": [
        "ref"
       ],
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Eine Word-Datei (.docx, .dotx) mit Platzhaltern wie {{name}}, aus einem früheren Schritt.",
+       "en": "A Word file (.docx, .dotx) with placeholders such as {{name}}, from an earlier step."
+      },
+      "x-title": {
+       "de": "Vorlage",
+       "en": "Template"
+      }
      },
      "content": {
       "contentEncoding": "base64",
-      "type": "string"
-     },
-     "max_pages": {
-      "minimum": 1,
-      "type": "integer"
+      "type": "string",
+      "x-description": {
+       "de": "Die Vorlage als Base64-Text, wenn sie nicht als Datei vorliegt.",
+       "en": "The template as Base64 text when it is not at hand as a file."
+      },
+      "x-title": {
+       "de": "Vorlage direkt angeben (Base64)",
+       "en": "Template given directly (Base64)"
+      }
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
-     "page_count": {
-      "type": "integer"
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Die Namen der obersten Ebene.",
+       "en": "The names on the top level."
+      },
+      "x-title": {
+       "de": "Namen",
+       "en": "Names"
+      }
      },
-     "pages": {
-      "type": "array"
-     },
-     "truncated": {
-      "type": "boolean"
+     "schema": {
+      "type": "object",
+      "x-description": {
+       "de": "Welche Werte die Vorlage braucht, als Beschreibung für ein Formular.",
+       "en": "Which values the template needs, as a description for a form."
+      },
+      "x-title": {
+       "de": "Felder",
+       "en": "Fields"
+      }
      }
     },
     "type": "object"
@@ -2027,42 +3480,605 @@
    "repeatability": "safe",
    "tags": [],
    "title": {
-    "de": "PDF-Text lesen",
-    "en": "Read PDF text"
+    "de": "Felder einer Word-Vorlage",
+    "en": "Fields of a Word template"
    },
-   "type": "docs/pdf_text@1"
+   "type": "docs/docx_fields@1"
+  },
+  {
+   "connects": false,
+   "data_class_max": null,
+   "description": {
+    "de": "Füllt eine Word-Vorlage mit Werten und gibt das Dokument als Datei weiter.",
+    "en": "Fills a Word template with values and hands the document on as a file."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "artifact": {
+      "ref": "art-4711"
+     },
+     "data": {
+      "kunde": "Muster GmbH",
+      "positionen": [
+       {
+        "preis": 1250,
+        "text": "Beratung"
+       }
+      ],
+      "summe": 1250
+     }
+    },
+    "output": {
+     "artifact": {
+      "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "ref": "art-4712",
+      "sha256": "sha256:9f2c…",
+      "size": 18432
+     },
+     "missing": []
+    },
+    "title": {
+     "de": "Aus der Angebotsvorlage wird ein Angebot für die Muster GmbH.",
+     "en": "The offer template becomes an offer for Muster GmbH."
+    }
+   },
+   "identity": null,
+   "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "content"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     }
+    ],
+    "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Eine Word-Datei (.docx, .dotx) mit Platzhaltern wie {{name}}, aus einem früheren Schritt.",
+       "en": "A Word file (.docx, .dotx) with placeholders such as {{name}}, from an earlier step."
+      },
+      "x-title": {
+       "de": "Vorlage",
+       "en": "Template"
+      }
+     },
+     "content": {
+      "contentEncoding": "base64",
+      "type": "string",
+      "x-description": {
+       "de": "Die Vorlage als Base64-Text, wenn sie nicht als Datei vorliegt.",
+       "en": "The template as Base64 text when it is not at hand as a file."
+      },
+      "x-title": {
+       "de": "Vorlage direkt angeben (Base64)",
+       "en": "Template given directly (Base64)"
+      }
+     },
+     "data": {
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte für die Platzhalter der Vorlage, unter deren Namen.",
+       "en": "The values for the placeholders of the template, under their names."
+      },
+      "x-title": {
+       "de": "Inhalte",
+       "en": "Contents"
+      }
+     },
+     "language": {
+      "enum": [
+       "de",
+       "en"
+      ],
+      "x-description": {
+       "de": "Wie |money, |number und |date in der Vorlage geschrieben werden; leer = deutsch.",
+       "en": "How |money, |number and |date in the template are written; empty = German."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Deutsch",
+        "Englisch"
+       ],
+       "en": [
+        "German",
+        "English"
+       ]
+      },
+      "x-title": {
+       "de": "Schreibweise",
+       "en": "Way of writing"
+      }
+     },
+     "missing": {
+      "enum": [
+       "error",
+       "empty",
+       "mark"
+      ],
+      "x-description": {
+       "de": "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
+       "en": "Stop (error), leave it empty (empty) or mark the place (mark)."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Abbrechen mit Fehler",
+        "Leer lassen",
+        "Sichtbar markieren"
+       ],
+       "en": [
+        "Stop with an error",
+        "Leave empty",
+        "Mark visibly"
+       ]
+      },
+      "x-title": {
+       "de": "Wenn ein Wert fehlt",
+       "en": "When a value is missing"
+      }
+     }
+    },
+    "required": [
+     "data"
+    ],
+    "type": "object",
+    "x-order": [
+     "content",
+     "artifact",
+     "data",
+     "language",
+     "missing"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Das ausgefüllte Word-Dokument als Datei für die nächsten Schritte.",
+       "en": "The filled Word document as a file for the next steps."
+      },
+      "x-title": {
+       "de": "Dokument",
+       "en": "Document"
+      }
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Platzhalter, für die kein Wert da war.",
+       "en": "Placeholders without a value."
+      },
+      "x-title": {
+       "de": "Fehlende Werte",
+       "en": "Missing values"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Word-Vorlage füllen",
+    "en": "Fill a Word template"
+   },
+   "type": "docs/docx_fill@1"
+  },
+  {
+   "connects": false,
+   "data_class_max": null,
+   "description": {
+    "de": "Prüft, ob die Zitate und Zahlen eines vom Modell geschriebenen Textes in den Fundstellen stehen, und nummeriert die Belege.",
+    "en": "Checks that the quotations and figures of a text a model wrote stand in the passages, and numbers the references."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "passages": [
+      {
+       "page_end": 3,
+       "page_start": 3,
+       "payload": {
+        "source": "vertraege/rahmenvertrag.pdf",
+        "text": "Es gilt eine Mindestlaufzeit von 24 Monaten.",
+        "title": "Rahmenvertrag"
+       }
+      }
+     ],
+     "sections": {
+      "leistung": [
+       {
+        "quotes": [
+         "Mindestlaufzeit von 24 Monaten"
+        ],
+        "text": "Der Vertrag läuft zwei Jahre."
+       }
+      ]
+     }
+    },
+    "output": {
+     "paragraphs": 1,
+     "sources": [
+      {
+       "label": "Rahmenvertrag, S. 3",
+       "number": 1,
+       "pages": "S. 3",
+       "source": "vertraege/rahmenvertrag.pdf",
+       "title": "Rahmenvertrag"
+      }
+     ],
+     "supported": 1,
+     "texts": {
+      "leistung": "Der Vertrag läuft zwei Jahre. [1]"
+     },
+     "unsupported": []
+    },
+    "title": {
+     "de": "Die Leistungsbeschreibung nennt die Laufzeit mit Verweis auf den Rahmenvertrag.",
+     "en": "The scope of work states the term with a reference to the framework contract."
+    }
+   },
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "language": {
+      "enum": [
+       "de",
+       "en"
+      ],
+      "x-description": {
+       "de": "Wie Seiten und fehlende Belege geschrieben werden; leer = deutsch.",
+       "en": "How pages and missing sources are written; empty = German."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Deutsch",
+        "Englisch"
+       ],
+       "en": [
+        "German",
+        "English"
+       ]
+      },
+      "x-title": {
+       "de": "Sprache",
+       "en": "Language"
+      }
+     },
+     "order": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Die Abschnitte, wie sie im Dokument stehen; danach wird nummeriert. Je Zeile ein Eintrag.",
+       "en": "The sections as they stand in the document; numbers follow it. One entry per line."
+      },
+      "x-title": {
+       "de": "Reihenfolge",
+       "en": "Order"
+      }
+     },
+     "passages": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Treffer der Suche, die das Modell gelesen hat.",
+       "en": "The search hits the model has read."
+      },
+      "x-title": {
+       "de": "Fundstellen",
+       "en": "Passages"
+      }
+     },
+     "sections": {
+      "type": "object",
+      "x-description": {
+       "de": "Antwort des Modells: je Abschnitt eine Liste von Absätzen mit text und quotes.",
+       "en": "Answer of the model: per section a list of paragraphs with text and quotes."
+      },
+      "x-title": {
+       "de": "Abschnitte",
+       "en": "Sections"
+      }
+     },
+     "unsupported": {
+      "enum": [
+       "error",
+       "mark",
+       "drop"
+      ],
+      "x-description": {
+       "de": "Abbrechen (error), im Text markieren (mark) oder weglassen (drop).",
+       "en": "Stop (error), mark it in the text (mark) or leave it out (drop)."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Abbrechen mit Fehler",
+        "Sichtbar markieren",
+        "Weglassen"
+       ],
+       "en": [
+        "Stop with an error",
+        "Mark visibly",
+        "Leave out"
+       ]
+      },
+      "x-title": {
+       "de": "Absatz ohne Beleg",
+       "en": "Paragraph without proof"
+      }
+     }
+    },
+    "required": [
+     "sections",
+     "passages"
+    ],
+    "type": "object",
+    "x-order": [
+     "sections",
+     "passages",
+     "order",
+     "language",
+     "unsupported"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "paragraphs": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Absätze geprüft wurden.",
+       "en": "How many paragraphs were checked."
+      },
+      "x-title": {
+       "de": "Absätze",
+       "en": "Paragraphs"
+      }
+     },
+     "plain": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Abschnitt nur die belegten Absätze, ohne Nummern und Vermerke.",
+       "en": "Per section the paragraphs with proof alone, without numbers and marks."
+      },
+      "x-title": {
+       "de": "Texte ohne Nummern",
+       "en": "Texts without numbers"
+      }
+     },
+     "sources": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Fundorte mit Nummer, Titel und Seiten.",
+       "en": "The references with number, title and pages."
+      },
+      "x-title": {
+       "de": "Fundorte",
+       "en": "References"
+      }
+     },
+     "supported": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Absätze einen gefundenen Beleg haben.",
+       "en": "How many paragraphs have a quotation that was found."
+      },
+      "x-title": {
+       "de": "Belegte Absätze",
+       "en": "Paragraphs with proof"
+      }
+     },
+     "texts": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Abschnitt der Text mit Nummern wie [1].",
+       "en": "Per section the text with numbers such as [1]."
+      },
+      "x-title": {
+       "de": "Texte",
+       "en": "Texts"
+      }
+     },
+     "unsupported": {
+      "type": "array",
+      "x-description": {
+       "de": "Absätze, deren Zitat oder Zahl nicht in den Fundstellen steht.",
+       "en": "Paragraphs whose quotation or figure does not stand in the passages."
+      },
+      "x-title": {
+       "de": "Ohne Beleg",
+       "en": "Without proof"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Belege eines Textes prüfen",
+    "en": "Check the proof of a text"
+   },
+   "type": "docs/cited_text@1"
   },
   {
    "config_schema": {
     "properties": {
      "directory": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Ordner im freigegebenen Verzeichnis, der beobachtet wird; leer = dessen Wurzel.",
+       "en": "The folder in the shared directory that is watched; empty = its root."
+      },
+      "x-title": {
+       "de": "Verzeichnis",
+       "en": "Directory"
+      }
+     },
+     "exclude": {
+      "items": {
+       "maxLength": 200,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "type": "array",
+      "x-description": {
+       "de": "Muster für Dateinamen (*.tmp); mit / am Ende ein Unterordner samt Inhalt (archiv/).",
+       "en": "Patterns of file names (*.tmp); ending in / a subfolder with its content (archiv/)."
+      },
+      "x-title": {
+       "de": "Auslassen",
+       "en": "Leave out"
+      }
      },
      "pattern": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Nur Dateien, deren Name zum Muster passt, etwa *.pdf; leer = alle.",
+       "en": "Only files whose name fits the pattern, such as *.pdf; empty = all."
+      },
+      "x-title": {
+       "de": "Dateinamen",
+       "en": "File names"
+      }
      },
      "settle_s": {
       "minimum": 0,
-      "type": "number"
+      "type": "number",
+      "x-description": {
+       "de": "So lange darf sich eine Datei nicht mehr ändern, bevor sie gemeldet wird.",
+       "en": "How long a file must stay unchanged before it is reported."
+      },
+      "x-title": {
+       "de": "Wartezeit in Sekunden",
+       "en": "Waiting time in seconds"
+      }
+     },
+     "subfolders": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Auch Dateien in Unterordnern melden, bis zehn Ebenen tief.",
+       "en": "Also report files in subfolders, up to ten levels down."
+      },
+      "x-title": {
+       "de": "Mit Unterordnern",
+       "en": "With subfolders"
+      }
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "directory",
+     "pattern",
+     "settle_s",
+     "subfolders",
+     "exclude"
+    ]
    },
+   "connects": true,
    "data_class_hint": "internal",
    "delivery": "pull",
+   "description": {
+    "de": "Startet den Ablauf, wenn in einem freigegebenen Verzeichnis eine neue Datei liegt.",
+    "en": "Starts the workflow when a new file lies in a shared directory."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "directory": "eingang",
+     "pattern": "*.pdf"
+    },
+    "output": {
+     "mtime_ns": 1798012800000000000,
+     "path": "eingang/scan-0815.pdf",
+     "size": 48213
+    },
+    "title": {
+     "de": "Eine gescannte Rechnung landet im Eingangsordner.",
+     "en": "A scanned invoice lands in the incoming folder."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "mtime_ns": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wann die Datei zuletzt geändert wurde.",
+       "en": "When the file was last changed."
+      },
+      "x-title": {
+       "de": "Geändert",
+       "en": "Changed"
+      }
      },
      "path": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der neuen Datei im freigegebenen Verzeichnis.",
+       "en": "Path of the new file in the shared directory."
+      },
+      "x-title": {
+       "de": "Pfad",
+       "en": "Path"
+      }
      },
      "size": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
      }
     },
     "required": [
@@ -2081,16 +4097,87 @@
    "type": "files/new_file@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Schreibt einen Text oder Inhalt als Datei ins freigegebene Verzeichnis.",
+    "en": "Writes a text or content as a file into the shared directory."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "path": "berichte/2027-01-04.txt",
+     "text": "3 Rechnungen gebucht."
+    },
+    "output": {
+     "path": "berichte/2027-01-04.txt",
+     "size": 21
+    },
+    "title": {
+     "de": "Der Tagesbericht wird als Textdatei abgelegt.",
+     "en": "The daily report is stored as a text file."
+    }
+   },
    "identity": null,
    "input_schema": {
+    "anyOf": [
+     {
+      "required": [
+       "text"
+      ]
+     },
+     {
+      "required": [
+       "artifact"
+      ]
+     },
+     {
+      "required": [
+       "content_base64"
+      ]
+     }
+    ],
     "properties": {
+     "artifact": {
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "ref"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Eine Datei aus einem früheren Schritt, etwa ein ausgefülltes Dokument.",
+       "en": "A file of an earlier step, such as a filled document."
+      },
+      "x-title": {
+       "de": "Datei aus einem Schritt",
+       "en": "File of a step"
+      }
+     },
      "content_base64": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt einer Datei, die kein Text ist, als Base64-Text.",
+       "en": "The content of a file that is no text, as Base64 text."
+      },
+      "x-title": {
+       "de": "Inhalt (Base64)",
+       "en": "Content (Base64)"
+      }
      },
      "overwrite": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Eine vorhandene Datei am Ziel ersetzen; sonst schlägt der Schritt fehl.",
+       "en": "Replace a file that is already at the target; otherwise the step fails."
+      },
+      "x-title": {
+       "de": "Überschreiben",
+       "en": "Overwrite"
+      }
      },
      "path": {
       "type": "string",
@@ -2104,26 +4191,76 @@
       }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt der Datei als Text.",
+       "en": "The content of the file as text."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
      }
     },
     "required": [
      "path"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "text",
+     "artifact",
+     "content_base64",
+     "overwrite"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
+      }
+     },
      "path": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der geschriebenen Datei.",
+       "en": "Path of the file written."
+      },
+      "x-title": {
+       "de": "Pfad",
+       "en": "Path"
+      }
      },
      "sha256": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "SHA-256 des Inhalts.",
+       "en": "SHA-256 of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
      },
      "size": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
      }
     },
     "type": "object"
@@ -2138,8 +4275,28 @@
    "type": "files/write_file@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Verschiebt eine Datei im freigegebenen Verzeichnis.",
+    "en": "Moves a file in the shared directory."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "from": "${trigger.data.path}",
+     "to": "archiv/scan-0815.pdf"
+    },
+    "output": {
+     "from": "eingang/scan-0815.pdf",
+     "path": "archiv/scan-0815.pdf",
+     "size": 48213
+    },
+    "title": {
+     "de": "Die bearbeitete Rechnung kommt ins Archiv.",
+     "en": "The handled invoice goes into the archive."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -2155,7 +4312,15 @@
       }
      },
      "overwrite": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Eine vorhandene Datei am Ziel ersetzen; sonst schlägt der Schritt fehl.",
+       "en": "Replace a file that is already at the target; otherwise the step fails."
+      },
+      "x-title": {
+       "de": "Überschreiben",
+       "en": "Overwrite"
+      }
      },
      "to": {
       "type": "string",
@@ -2173,23 +4338,71 @@
      "from",
      "to"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "from",
+     "to",
+     "overwrite"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "from": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wo die Datei vorher lag.",
+       "en": "Where the file was before."
+      },
+      "x-title": {
+       "de": "Bisheriger Pfad",
+       "en": "Former path"
+      }
+     },
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
+      }
      },
      "path": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wo die Datei jetzt liegt.",
+       "en": "Where the file is now."
+      },
+      "x-title": {
+       "de": "Neuer Pfad",
+       "en": "New path"
+      }
      },
      "sha256": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "SHA-256 des Inhalts.",
+       "en": "SHA-256 of the content."
+      },
+      "x-title": {
+       "de": "Prüfsumme",
+       "en": "Checksum"
+      }
      },
      "size": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
      }
     },
     "type": "object"
@@ -2204,11 +4417,156 @@
    "type": "files/move_file@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
    "input_schema": {
     "properties": {
+     "as_text": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Gibt den Inhalt einer kleinen Textdatei zusätzlich als Text weiter.",
+       "en": "Hands on the content of a small text file as text as well."
+      },
+      "x-title": {
+       "de": "Auch als Text",
+       "en": "Also as text"
+      }
+     },
+     "path": {
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der Datei im freigegebenen Verzeichnis, etwa der Pfad aus dem Auslöser.",
+       "en": "Path of the file in the shared directory, such as the path from the trigger."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object",
+    "x-order": [
+     "path",
+     "as_text"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object",
+      "x-description": {
+       "de": "Die gelesene Datei für die nächsten Schritte.",
+       "en": "The file that was read, for the next steps."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
+     },
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
+      }
+     },
+     "media_type": {
+      "type": "string",
+      "x-description": {
+       "de": "Der Typ der Datei, etwa application/pdf.",
+       "en": "The type of the file, such as application/pdf."
+      },
+      "x-title": {
+       "de": "Dateityp",
+       "en": "File type"
+      }
+     },
+     "path": {
+      "type": "string",
+      "x-description": {
+       "de": "Pfad der gelesenen Datei.",
+       "en": "Path of the file read."
+      },
+      "x-title": {
+       "de": "Pfad",
+       "en": "Path"
+      }
+     },
+     "size": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie groß die Datei ist.",
+       "en": "How large the file is."
+      },
+      "x-title": {
+       "de": "Größe in Byte",
+       "en": "Size in bytes"
+      }
+     },
+     "text": {
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt als Text, wenn das eingeschaltet ist.",
+       "en": "The content as text when that is switched on."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "files",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Datei aus Ordner lesen",
+    "en": "Read a file from a folder"
+   },
+   "type": "files/read_file@1"
+  },
+  {
+   "connects": true,
+   "data_class_max": null,
+   "effect": "read",
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "as_artifact": {
+      "type": "boolean"
+     },
      "headers": {
       "additionalProperties": {
        "type": "string"
@@ -2225,12 +4583,41 @@
       "type": "object"
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "query",
+     "headers",
+     "as_artifact"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
      "content_type": {
       "type": "string"
      },
@@ -2257,11 +4644,15 @@
    "type": "http/get@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "send",
    "identity": null,
    "input_schema": {
     "properties": {
+     "as_artifact": {
+      "type": "boolean"
+     },
      "headers": {
       "additionalProperties": {
        "type": "string"
@@ -2301,12 +4692,44 @@
     "required": [
      "method"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "query",
+     "headers",
+     "as_artifact",
+     "method",
+     "json",
+     "text"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
      "content_type": {
       "type": "string"
      },
@@ -2333,6 +4756,7 @@
    "type": "http/request@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "send",
    "identity": null,
@@ -2405,12 +4829,44 @@
      "source",
      "data"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "id",
+     "type",
+     "source",
+     "time",
+     "subject",
+     "data",
+     "path"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "artifact": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
      "content_type": {
       "type": "string"
      },
@@ -2440,66 +4896,300 @@
    "config_schema": {
     "properties": {
      "folder": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Ordner des Postfachs, der beobachtet wird; leer = der Eingangsordner.",
+       "en": "The folder of the mailbox that is watched; empty = the incoming folder."
+      },
+      "x-title": {
+       "de": "Ordner",
+       "en": "Folder"
+      }
+     },
+     "from": {
+      "items": {
+       "maxLength": 200,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array",
+      "x-description": {
+       "de": "Absender, eine Adresse oder @domain; leer = alle. Je Zeile ein Eintrag.",
+       "en": "Senders, an address or @domain; empty = all. One entry per line."
+      },
+      "x-title": {
+       "de": "Nur von",
+       "en": "Only from"
+      }
+     },
+     "skip_automatic": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Abwesenheitsnotizen und Zustellberichte starten keinen Lauf.",
+       "en": "Out-of-office replies and delivery reports start no run."
+      },
+      "x-title": {
+       "de": "Automatische Mails auslassen",
+       "en": "Leave out automatic mails"
+      }
      },
      "start": {
       "enum": [
        "new",
        "unseen",
        "all"
-      ]
+      ],
+      "x-description": {
+       "de": "Gilt nur einmal, wenn der Ablauf aktiviert wird: Welche Mails, die schon im Ordner liegen, ihn starten. Danach startet jede neu eingehende Mail einen Lauf.",
+       "en": "Applies once, when the workflow is activated: which mails already in the folder start it. After that every incoming mail starts a run."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Nur Mails, die ab jetzt eingehen",
+        "Alle ungelesenen Mails im Ordner",
+        "Alle Mails im Ordner"
+       ],
+       "en": [
+        "Only mails that arrive from now on",
+        "All unread mails in the folder",
+        "All mails in the folder"
+       ]
+      },
+      "x-title": {
+       "de": "Beim ersten Start",
+       "en": "At the first start"
+      }
+     },
+     "subject_contains": {
+      "items": {
+       "maxLength": 200,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 50,
+      "type": "array",
+      "x-description": {
+       "de": "Nur Mails, deren Betreff einen dieser Texte enthält. Je Zeile ein Eintrag.",
+       "en": "Only mails whose subject holds one of these texts. One entry per line."
+      },
+      "x-title": {
+       "de": "Betreff enthält",
+       "en": "Subject contains"
+      }
+     },
+     "with_attachment": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Nur Mails, die einen Anhang haben.",
+       "en": "Only mails that have an attachment."
+      },
+      "x-title": {
+       "de": "Nur mit Anhang",
+       "en": "Only with attachment"
+      }
      }
     },
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "folder",
+     "start",
+     "from",
+     "subject_contains",
+     "with_attachment",
+     "skip_automatic"
+    ]
    },
+   "connects": true,
    "data_class_hint": "personal",
    "delivery": "pull",
+   "description": {
+    "de": "Startet den Ablauf, wenn im Postfach eine Mail eingeht, auf Wunsch nur mit Anhang oder von bestimmten Absendern.",
+    "en": "Starts the workflow when a mail comes into the mailbox, if wanted only with an attachment or from given senders."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "folder": "INBOX",
+     "with_attachment": true
+    },
+    "output": {
+     "attachments": [
+      {
+       "content_type": "application/pdf",
+       "index": 0,
+       "name": "rechnung-4711.pdf"
+      }
+     ],
+     "from": "rechnung@lieferant.example",
+     "from_name": "Lieferant GmbH",
+     "message_id": "<4711@lieferant.example>",
+     "ref": "INBOX/4711",
+     "subject": "Rechnung 4711",
+     "text": "Anbei unsere Rechnung 4711."
+    },
+    "title": {
+     "de": "Eine Rechnung kommt als Mail mit PDF-Anhang.",
+     "en": "An invoice comes as a mail with a PDF attachment."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "attachments": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Name, Art und Größe jedes Anhangs.",
+       "en": "Name, kind and size of every attachment."
+      },
+      "x-title": {
+       "de": "Anhänge",
+       "en": "Attachments"
+      }
      },
      "auto_submitted": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja bei Abwesenheitsnotiz oder Zustellbericht.",
+       "en": "Yes for an out-of-office reply or a delivery report."
+      },
+      "x-title": {
+       "de": "Automatische Mail",
+       "en": "Automatic mail"
+      }
      },
      "cc": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Adressen in Kopie.",
+       "en": "The addresses in copy."
+      },
+      "x-title": {
+       "de": "Kopie an",
+       "en": "Copy to"
+      }
      },
      "date": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wann die Mail gesendet wurde.",
+       "en": "When the mail was sent."
+      },
+      "x-title": {
+       "de": "Datum",
+       "en": "Date"
+      }
      },
      "from": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Adresse des Absenders.",
+       "en": "The address of the sender."
+      },
+      "x-title": {
+       "de": "Absender",
+       "en": "Sender"
+      }
      },
      "from_name": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Name, den der Absender angibt.",
+       "en": "The name the sender gives."
+      },
+      "x-title": {
+       "de": "Name des Absenders",
+       "en": "Name of the sender"
+      }
      },
      "in_reply_to": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Kennung der Mail, auf die diese antwortet.",
+       "en": "The id of the mail this one answers."
+      },
+      "x-title": {
+       "de": "Antwort auf",
+       "en": "In reply to"
+      }
      },
      "message_id": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Message-ID, wie der Absender sie vergeben hat.",
+       "en": "The message id as the sender gave it."
+      },
+      "x-title": {
+       "de": "Kennung der Mail",
+       "en": "Id of the mail"
+      }
      },
      "ref": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Damit ein späterer Schritt die Mail verschiebt oder einen Anhang holt.",
+       "en": "So a later step moves the mail or fetches an attachment."
+      },
+      "x-title": {
+       "de": "Verweis auf die Mail",
+       "en": "Reference to the mail"
+      }
      },
      "subject": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Betreff der Mail.",
+       "en": "The subject of the mail."
+      },
+      "x-title": {
+       "de": "Betreff",
+       "en": "Subject"
+      }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Text der Mail.",
+       "en": "The text of the mail."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
      },
      "text_truncated": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn der Text zu lang war und gekürzt wurde.",
+       "en": "Yes when the text was too long and cut short."
+      },
+      "x-title": {
+       "de": "Text gekürzt",
+       "en": "Text cut short"
+      }
      },
      "thread_id": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Gleich für alle Mails einer Unterhaltung.",
+       "en": "The same for all mails of a conversation."
+      },
+      "x-title": {
+       "de": "Kennung der Unterhaltung",
+       "en": "Id of the thread"
+      }
      },
      "to": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Adressen, an die die Mail ging.",
+       "en": "The addresses the mail went to."
+      },
+      "x-title": {
+       "de": "Empfänger",
+       "en": "Recipients"
+      }
      }
     },
     "required": [
@@ -2519,8 +5209,32 @@
    "type": "mail/received@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Schickt eine Mail, auf Wunsch mit Anhängen.",
+    "en": "Sends a mail, with attachments if wanted."
+   },
    "effect": "send",
+   "example": {
+    "input": {
+     "subject": "Ihre Rechnung 4711 ist eingegangen",
+     "text": "Vielen Dank, wir bearbeiten die Rechnung.",
+     "to": [
+      "rechnung@lieferant.example"
+     ]
+    },
+    "output": {
+     "accepted": [
+      "rechnung@lieferant.example"
+     ],
+     "message_id": "<a1b2@muster.example>"
+    },
+    "title": {
+     "de": "Der Lieferant bekommt eine Eingangsbestätigung.",
+     "en": "The supplier gets a receipt."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -2545,33 +5259,95 @@
        "type": "object"
       },
       "maxItems": 20,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Dateien, die mitgeschickt werden, höchstens 20.",
+       "en": "Files sent along, at most 20."
+      },
+      "x-title": {
+       "de": "Anhänge",
+       "en": "Attachments"
+      }
      },
      "bcc": {
       "items": {
        "type": "string"
       },
       "maxItems": 50,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Empfänger, die die anderen nicht sehen. Je Zeile ein Eintrag.",
+       "en": "Recipients the others do not see. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Blindkopie an",
+       "en": "Blind copy to"
+      }
      },
      "body": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wie Text; gilt, wenn Text leer bleibt.",
+       "en": "Like text; used when text stays empty."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Body"
+      }
      },
      "cc": {
       "items": {
        "type": "string"
       },
       "maxItems": 50,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Weitere Empfänger, die die Mail sichtbar in Kopie bekommen. Je Zeile ein Eintrag.",
+       "en": "Further recipients who get a visible copy. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopie an",
+       "en": "Copy to"
+      }
      },
      "html": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Eine gestaltete Fassung der Mail neben dem Text.",
+       "en": "A formatted version of the mail beside the text."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Inhalt als HTML",
+       "en": "Content as HTML"
+      }
      },
      "in_reply_to": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Kennung der Mail, auf die diese antwortet, damit sie bei der Unterhaltung steht.",
+       "en": "The id of the mail this one answers, so it stays in the thread."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Antwort auf",
+       "en": "In reply to"
+      }
      },
      "reply_to": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Adresse, an die eine Antwort geht, wenn es nicht der Absender sein soll.",
+       "en": "The address a reply goes to when it is not to be the sender."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Antwort an",
+       "en": "Reply to"
+      }
      },
      "subject": {
       "maxLength": 998,
@@ -2586,7 +5362,15 @@
       }
      },
      "text": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Inhalt der Mail als einfacher Text.",
+       "en": "The content of the mail as plain text."
+      },
+      "x-title": {
+       "de": "Text",
+       "en": "Text"
+      }
      },
      "to": {
       "items": {
@@ -2608,17 +5392,45 @@
      "to",
      "subject"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "to",
+     "cc",
+     "bcc",
+     "reply_to",
+     "in_reply_to",
+     "subject",
+     "text",
+     "body",
+     "html",
+     "attachments"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "accepted": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Empfänger, die der Mailserver angenommen hat.",
+       "en": "The recipients the mail server accepted."
+      },
+      "x-title": {
+       "de": "Angenommen für",
+       "en": "Accepted for"
+      }
      },
      "message_id": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die Message-ID der gesendeten Mail.",
+       "en": "The message id of the mail sent."
+      },
+      "x-title": {
+       "de": "Kennung der Mail",
+       "en": "Id of the mail"
+      }
      }
     },
     "type": "object"
@@ -2633,8 +5445,27 @@
    "type": "mail/send@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Verschiebt eine Mail in einen anderen Ordner des Postfachs.",
+    "en": "Moves a mail into another folder of the mailbox."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "folder": "Erledigt",
+     "message": "${trigger.data.ref}"
+    },
+    "output": {
+     "folder": "Erledigt",
+     "moved": true
+    },
+    "title": {
+     "de": "Die bearbeitete Rechnungsmail kommt in den Ordner „Erledigt“.",
+     "en": "The handled invoice mail goes into the folder “Done”."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -2665,17 +5496,37 @@
      "message",
      "folder"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "message",
+     "folder"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "folder": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Ordner, in dem die Mail jetzt liegt.",
+       "en": "The folder the mail is in now."
+      },
+      "x-title": {
+       "de": "Ordner",
+       "en": "Folder"
+      }
      },
      "moved": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn die Mail verschoben wurde.",
+       "en": "Yes when the mail was moved."
+      },
+      "x-title": {
+       "de": "Verschoben",
+       "en": "Moved"
+      }
      }
     },
     "type": "object"
@@ -2690,8 +5541,33 @@
    "type": "mail/move@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Ruft einen Anhang einer Mail als Datei ab, für spätere Schritte.",
+    "en": "Fetches an attachment of a mail as a file, for later steps."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "index": 0,
+     "message": "${trigger.data.ref}"
+    },
+    "output": {
+     "artifact": {
+      "media_type": "application/pdf",
+      "ref": "art-4711",
+      "sha256": "5e884898da280471",
+      "size": 48213
+     },
+     "content_type": "application/pdf",
+     "name": "rechnung-4711.pdf"
+    },
+    "title": {
+     "de": "Der erste Anhang der Rechnungsmail wird abgerufen.",
+     "en": "The first attachment of the invoice mail is fetched."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -2724,7 +5600,11 @@
      "message",
      "index"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "message",
+     "index"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -2751,13 +5631,37 @@
        "size",
        "media_type"
       ],
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Der Anhang als Datei für spätere Schritte.",
+       "en": "The attachment as a file for later steps."
+      },
+      "x-title": {
+       "de": "Datei",
+       "en": "File"
+      }
      },
      "content_type": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Etwa application/pdf.",
+       "en": "Such as application/pdf."
+      },
+      "x-title": {
+       "de": "Art der Datei",
+       "en": "Kind of file"
+      }
      },
      "name": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Name des Anhangs.",
+       "en": "The name of the attachment."
+      },
+      "x-title": {
+       "de": "Dateiname",
+       "en": "File name"
+      }
      }
     },
     "type": "object"
@@ -2842,6 +5746,20 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Eingangsregister",
+        "Spule (Ausgang)",
+        "Digitaler Eingang"
+       ],
+       "en": [
+        "Holding register",
+        "Input register",
+        "Coil (output)",
+        "Discrete input"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -2860,15 +5778,34 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
      "table",
      "address"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "table",
+     "address",
+     "count",
+     "type",
+     "word_order",
+     "filter"
+    ]
    },
+   "connects": true,
    "data_class_hint": "internal",
    "delivery": "pull",
    "effect": "read",
@@ -2908,6 +5845,7 @@
    "type": "modbus/registers@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -2942,6 +5880,20 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Eingangsregister",
+        "Spule (Ausgang)",
+        "Digitaler Eingang"
+       ],
+       "en": [
+        "Holding register",
+        "Input register",
+        "Coil (output)",
+        "Discrete input"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -2960,14 +5912,31 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
      "table",
      "address"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "table",
+     "address",
+     "count",
+     "type",
+     "word_order"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -2989,6 +5958,7 @@
    "type": "modbus/read@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "write",
    "identity": null,
@@ -3015,6 +5985,16 @@
       "x-description": {
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Spule (Ausgang)"
+       ],
+       "en": [
+        "Holding register",
+        "Coil (output)"
+       ]
       },
       "x-title": {
        "de": "Bereich",
@@ -3046,7 +6026,17 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
@@ -3054,7 +6044,14 @@
      "address",
      "values"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "table",
+     "address",
+     "values",
+     "type",
+     "word_order"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3083,7 +6080,19 @@
        "assigned",
        "content_hash",
        "payload_field"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Beim Empfang vergeben",
+        "Aus dem Inhalt berechnet",
+        "Aus einem Feld der Nachricht"
+       ],
+       "en": [
+        "Assigned at receipt",
+        "Computed from the content",
+        "From a field of the message"
+       ]
+      }
      },
      "event_id_field": {
       "type": "string"
@@ -3144,8 +6153,17 @@
     "required": [
      "topic"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "topic",
+     "qos",
+     "value_path",
+     "filter",
+     "event_id",
+     "event_id_field"
+    ]
    },
+   "connects": true,
    "data_class_hint": "internal",
    "delivery": "stream",
    "effect": "read",
@@ -3177,6 +6195,7 @@
    "type": "mqtt/message@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "send",
    "identity": null,
@@ -3218,7 +6237,13 @@
      "topic",
      "payload"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "topic",
+     "payload",
+     "qos",
+     "retain"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3248,6 +6273,7 @@
     "additionalProperties": false,
     "type": "object"
    },
+   "connects": false,
    "data_class_hint": "personal",
    "delivery": "push",
    "effect": "read",
@@ -3313,6 +6339,7 @@
   },
   {
    "addon": "paperless",
+   "connects": false,
    "data_class_max": "personal",
    "effect": "write",
    "identity": "person",
@@ -3365,6 +6392,7 @@
   },
   {
    "addon": "paperless",
+   "connects": false,
    "data_class_max": "personal",
    "effect": "read",
    "identity": "person",
@@ -3404,6 +6432,7 @@
   },
   {
    "addon": "paperless",
+   "connects": false,
    "data_class_max": "personal",
    "effect": "write",
    "identity": "person",
@@ -3457,6 +6486,7 @@
   },
   {
    "addon": "qdrant",
+   "connects": true,
    "data_class_max": "internal",
    "effect": "read",
    "identity": "service",
@@ -3523,6 +6553,7 @@
   },
   {
    "addon": "qdrant",
+   "connects": true,
    "data_class_max": "personal",
    "effect": "write",
    "identity": "service",
@@ -3578,7 +6609,15 @@
    "config_schema": {
     "properties": {
      "business_days_only": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Nur an Arbeitstagen des Betriebskalenders, nicht an Feiertagen.",
+       "en": "Only on work days of the operating calendar, not on holidays."
+      },
+      "x-title": {
+       "de": "Nur an Werktagen",
+       "en": "Only on work days"
+      }
      },
      "calendar": {
       "properties": {
@@ -3595,18 +6634,54 @@
         "type": "array"
        }
       },
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Arbeitstage und Feiertage; Flow füllt ihn aus dem Betriebskalender.",
+       "en": "Work days and holidays; Flow fills it from the operating calendar."
+      },
+      "x-title": {
+       "de": "Kalender",
+       "en": "Calendar"
+      }
      },
      "catch_up": {
       "enum": [
        "skip",
        "latest",
        "all"
-      ]
+      ],
+      "x-description": {
+       "de": "Verpasste Termine auslassen, nur den letzten oder alle nachholen.",
+       "en": "Leave out missed times, catch up only the last one or all."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Verpasste Termine auslassen",
+        "Nur den letzten verpassten nachholen",
+        "Alle verpassten nachholen"
+       ],
+       "en": [
+        "Skip missed times",
+        "Catch up only the latest missed one",
+        "Catch up all missed ones"
+       ]
+      },
+      "x-title": {
+       "de": "Nach einem Ausfall",
+       "en": "After an outage"
+      }
      },
      "catch_up_limit": {
       "minimum": 1,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "So viele verpasste Termine werden höchstens nachgeholt.",
+       "en": "At most this many missed times are caught up."
+      },
+      "x-title": {
+       "de": "Höchstens nachholen",
+       "en": "Catch up at most"
+      }
      },
      "cron": {
       "type": "string",
@@ -3619,9 +6694,30 @@
        "en": "Repetition"
       }
      },
+     "every_min": {
+      "maximum": 1440,
+      "minimum": 1,
+      "type": "integer",
+      "x-description": {
+       "de": "Wiederholt ab der ersten Stunde, solange die Stunde passt; jeden Tag neu.",
+       "en": "Repeats from the first hour while the hour fits; afresh each day."
+      },
+      "x-title": {
+       "de": "Alle … Minuten",
+       "en": "Every … minutes"
+      }
+     },
      "grace_s": {
       "minimum": 0,
-      "type": "number"
+      "type": "number",
+      "x-description": {
+       "de": "So spät darf ein Termin noch starten; danach gilt er als verpasst.",
+       "en": "How late a time may still start; after that it counts as missed."
+      },
+      "x-title": {
+       "de": "Spielraum in Sekunden",
+       "en": "Grace in seconds"
+      }
      },
      "timezone": {
       "type": "string",
@@ -3638,20 +6734,65 @@
     "required": [
      "cron"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "cron",
+     "timezone",
+     "catch_up",
+     "catch_up_limit",
+     "every_min",
+     "grace_s",
+     "business_days_only",
+     "calendar"
+    ]
    },
+   "connects": false,
    "data_class_hint": "public",
    "delivery": "stream",
+   "description": {
+    "de": "Startet den Ablauf zu festen Zeiten, etwa jeden Werktag um 8 Uhr.",
+    "en": "Starts the workflow at fixed times, for example every working day at 8."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "cron": "0 8 * * 1-5",
+     "timezone": "Europe/Berlin"
+    },
+    "output": {
+     "local": "2027-01-04T08:00:00+01:00",
+     "scheduled": "2027-01-04T07:00:00Z"
+    },
+    "title": {
+     "de": "Jeden Werktag um 8 Uhr wird der Tagesbericht erstellt.",
+     "en": "Every working day at 8 the daily report is made."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "local": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Termin in der Zeitzone des Zeitplans.",
+       "en": "The time in the time zone of the schedule."
+      },
+      "x-title": {
+       "de": "Ortszeit",
+       "en": "Local time"
+      }
      },
      "scheduled": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Termin, zu dem der Lauf startet.",
+       "en": "The time the run starts for."
+      },
+      "x-title": {
+       "de": "Geplanter Zeitpunkt",
+       "en": "Scheduled time"
+      }
      }
     },
     "required": [
@@ -3669,8 +6810,32 @@
    "type": "schedule/cron@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Ruft eine Operation eines SOAP-Dienstes auf, etwa eines älteren Fachsystems.",
+    "en": "Calls an operation of a SOAP service, for example of an older business system."
+   },
    "effect": "send",
+   "example": {
+    "input": {
+     "namespace": "urn:muster:orders",
+     "operation": "GetOrderStatus",
+     "params": {
+      "orderId": "B-2026-0815"
+     }
+    },
+    "output": {
+     "operation": "GetOrderStatus",
+     "result": {
+      "status": "shipped"
+     }
+    },
+    "title": {
+     "de": "Im Altsystem wird der Stand eines Auftrags abgefragt.",
+     "en": "The state of an order is asked in the legacy system."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
@@ -3697,26 +6862,65 @@
       }
      },
      "params": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte der Operation, je Name ein Wert.",
+       "en": "The values of the operation, one per name."
+      },
+      "x-title": {
+       "de": "Parameter",
+       "en": "Parameters"
+      }
      },
      "soap_action": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf SOAPAction, wenn der Dienst ihn verlangt.",
+       "en": "The SOAPAction header when the service asks for it."
+      },
+      "x-title": {
+       "de": "SOAP-Action",
+       "en": "SOAP action"
+      }
      }
     },
     "required": [
      "operation",
      "namespace"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "operation",
+     "namespace",
+     "soap_action",
+     "params"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "operation": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Die aufgerufene Operation.",
+       "en": "The operation called."
+      },
+      "x-title": {
+       "de": "Operation",
+       "en": "Operation"
+      }
      },
-     "result": {}
+     "result": {
+      "x-description": {
+       "de": "Die Antwort des Dienstes.",
+       "en": "The answer of the service."
+      },
+      "x-title": {
+       "de": "Ergebnis",
+       "en": "Result"
+      }
+     }
     },
     "type": "object"
    },
@@ -3730,6 +6934,7 @@
    "type": "soap/call@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
    "effect": "read",
    "identity": null,
@@ -3768,7 +6973,13 @@
      "operation",
      "namespace"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "operation",
+     "namespace",
+     "soap_action",
+     "params"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3791,20 +7002,71 @@
    "type": "soap/lookup@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Liest Zeilen aus einer Datenbank mit einer SQL-Abfrage.",
+    "en": "Reads rows from a database with an SQL query."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "params": {
+      "lieferant": "${trigger.data.from}"
+     },
+     "statement": "SELECT nummer, betrag FROM bestellungen WHERE lieferant = :lieferant"
+    },
+    "output": {
+     "row_count": 1,
+     "rows": [
+      {
+       "betrag": 1250,
+       "nummer": "B-17"
+      }
+     ],
+     "truncated": false
+    },
+    "title": {
+     "de": "Die offenen Bestellungen eines Lieferanten werden gelesen.",
+     "en": "The open orders of a supplier are read."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
      "export": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Große Ergebnisse als Datei statt als Werte weitergeben.",
+       "en": "Pass large results on as a file instead of as values."
+      },
+      "x-title": {
+       "de": "Als Datei weitergeben",
+       "en": "Pass on as a file"
+      }
      },
      "max_rows": {
       "minimum": 1,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "So viele Zeilen liefert die Abfrage höchstens.",
+       "en": "The query returns at most this many rows."
+      },
+      "x-title": {
+       "de": "Höchstens Zeilen",
+       "en": "Rows at most"
+      }
      },
      "params": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte für die Platzhalter der Anweisung, je Name ein Wert.",
+       "en": "The values for the placeholders of the statement, one per name."
+      },
+      "x-title": {
+       "de": "Parameter",
+       "en": "Parameters"
+      }
      },
      "statement": {
       "type": "string",
@@ -3821,7 +7083,13 @@
     "required": [
      "statement"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "statement",
+     "params",
+     "max_rows",
+     "export"
+    ]
    },
    "kind": "action",
    "origin": "provider",
@@ -3851,16 +7119,48 @@
        ],
        "type": "object"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Zeilen als Dateien, wenn sie als Datei weitergegeben werden.",
+       "en": "The rows as files when they are passed on as files."
+      },
+      "x-title": {
+       "de": "Dateien",
+       "en": "Files"
+      }
      },
      "row_count": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen gelesen wurden.",
+       "en": "How many rows were read."
+      },
+      "x-title": {
+       "de": "Anzahl Zeilen",
+       "en": "Number of rows"
+      }
      },
      "rows": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die gelesenen Zeilen.",
+       "en": "The rows read."
+      },
+      "x-title": {
+       "de": "Zeilen",
+       "en": "Rows"
+      }
      },
      "truncated": {
-      "type": "boolean"
+      "type": "boolean",
+      "x-description": {
+       "de": "Ja, wenn es mehr Zeilen gab als geliefert.",
+       "en": "Yes when there were more rows than returned."
+      },
+      "x-title": {
+       "de": "Gekürzt",
+       "en": "Cut short"
+      }
      }
     },
     "type": "object"
@@ -3875,13 +7175,42 @@
    "type": "sql/query@1"
   },
   {
+   "connects": true,
    "data_class_max": null,
+   "description": {
+    "de": "Ändert Daten in einer Datenbank mit einer SQL-Anweisung.",
+    "en": "Changes data in a database with an SQL statement."
+   },
    "effect": "write",
+   "example": {
+    "input": {
+     "params": {
+      "betrag": 1250,
+      "nummer": "4711"
+     },
+     "statement": "INSERT INTO rechnungen (nummer, betrag) VALUES (:nummer, :betrag)"
+    },
+    "output": {
+     "row_count": 1
+    },
+    "title": {
+     "de": "Die Rechnung wird in der Buchhaltungstabelle eingetragen.",
+     "en": "The invoice is entered into the accounting table."
+    }
+   },
    "identity": null,
    "input_schema": {
     "properties": {
      "params": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Werte für die Platzhalter der Anweisung, je Name ein Wert.",
+       "en": "The values for the placeholders of the statement, one per name."
+      },
+      "x-title": {
+       "de": "Parameter",
+       "en": "Parameters"
+      }
      },
      "statement": {
       "type": "string",
@@ -3898,17 +7227,37 @@
     "required": [
      "statement"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "statement",
+     "params"
+    ]
    },
    "kind": "action",
    "origin": "provider",
    "output_schema": {
     "properties": {
      "row_count": {
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Zeilen die Anweisung geändert hat.",
+       "en": "How many rows the statement changed."
+      },
+      "x-title": {
+       "de": "Anzahl Zeilen",
+       "en": "Number of rows"
+      }
      },
      "rows": {
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Zeilen, die die Anweisung zurückgibt.",
+       "en": "Rows the statement returns."
+      },
+      "x-title": {
+       "de": "Zeilen",
+       "en": "Rows"
+      }
      }
     },
     "type": "object"
@@ -3929,66 +7278,192 @@
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Dienste, die im Namen eines Absenders senden dürfen. Je Zeile ein Eintrag.",
+       "en": "Services that may send on behalf of a sender. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Erlaubte Vermittler",
+       "en": "Allowed actors"
+      }
      },
      "algorithm": {
       "enum": [
        "sha256",
        "sha512"
-      ]
+      ],
+      "x-description": {
+       "de": "Das Hash-Verfahren der Signatur (Prüfung HMAC).",
+       "en": "The hash algorithm of the signature (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Verfahren",
+       "en": "Algorithm"
+      }
      },
      "audience": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Für wen das Token ausgestellt sein muss (Prüfung mit Anmeldetoken).",
+       "en": "Whom the token must be issued for (check with a sign-in token)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Empfänger des Tokens",
+       "en": "Audience"
+      }
      },
      "client_fingerprints": {
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "SHA-256 der erlaubten Zertifikate (Prüfung mTLS). Je Zeile ein Eintrag.",
+       "en": "SHA-256 of the allowed certificates (mTLS check). One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Fingerabdrücke",
+       "en": "Fingerprints"
+      }
      },
      "client_names": {
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Einer davon muss im Zertifikat des Absenders stehen (Prüfung mTLS). Je Zeile ein Eintrag.",
+       "en": "One of them must be in the sender's certificate (mTLS check). One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Namen im Zertifikat",
+       "en": "Names in the certificate"
+      }
      },
      "encoding": {
       "enum": [
        "hex",
        "base64"
-      ]
+      ],
+      "x-description": {
+       "de": "Wie die Signatur geschrieben ist: hexadezimal oder Base64 (Prüfung HMAC).",
+       "en": "How the signature is written: hexadecimal or Base64 (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Schreibweise",
+       "en": "Encoding"
+      }
      },
      "header": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf, in dem der Absender die Signatur schickt (Prüfung HMAC).",
+       "en": "The header the sender puts the signature in (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopf der Signatur",
+       "en": "Signature header"
+      }
      },
      "headers": {
       "items": {
        "type": "string"
       },
       "maxItems": 20,
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Nur diese Köpfe der Nachricht kommen in den Lauf. Je Zeile ein Eintrag.",
+       "en": "Only these headers of the message reach the run. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Mitgenommene Köpfe",
+       "en": "Headers kept"
+      }
      },
      "id_header": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf mit der Kennung der Nachricht; leer = aus dem Inhalt gebildet.",
+       "en": "The header with the id of the message; empty = made from the content."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopf der Kennung",
+       "en": "Id header"
+      }
      },
      "issuer": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wer das Token ausstellt (Prüfung mit Anmeldetoken).",
+       "en": "Who issues the token (check with a sign-in token)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Aussteller",
+       "en": "Issuer"
+      }
      },
      "jwks": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die Schlüssel des Ausstellers selbst, wenn sie nicht abrufbar sind.",
+       "en": "The issuer's keys themselves when they cannot be fetched."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Schlüssel des Ausstellers",
+       "en": "Issuer keys"
+      }
      },
      "jwks_url": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Wo die Schlüssel des Ausstellers liegen; leer = aus dem Aussteller.",
+       "en": "Where the issuer's keys are; empty = from the issuer."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Adresse der Schlüssel",
+       "en": "Key address"
+      }
      },
      "leeway_s": {
       "maximum": 60,
       "minimum": 0,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "So weit dürfen die Uhren von Absender und Flow auseinandergehen.",
+       "en": "How far the clocks of sender and Flow may differ."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Spielraum in Sekunden",
+       "en": "Leeway in seconds"
+      }
      },
      "max_body_bytes": {
       "maximum": 1048576,
       "minimum": 1,
-      "type": "integer"
+      "type": "integer",
+      "x-description": {
+       "de": "Größere Nachrichten werden abgelehnt; höchstens 1 MiB.",
+       "en": "Larger messages are refused; 1 MiB at most."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Höchstgröße in Byte",
+       "en": "Largest size in bytes"
+      }
      },
      "path": {
       "pattern": "^[a-z0-9][a-z0-9-]{7,62}$",
@@ -4003,7 +7478,16 @@
       }
      },
      "prefix": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Text vor der Signatur, etwa sha256= (Prüfung HMAC).",
+       "en": "Text before the signature, such as sha256= (HMAC check)."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Vorsatz",
+       "en": "Prefix"
+      }
      },
      "profile": {
       "enum": [
@@ -4011,37 +7495,155 @@
        "hmac",
        "oidc",
        "mtls"
-      ]
+      ],
+      "x-description": {
+       "de": "Wie Flow prüft, dass die Nachricht vom richtigen Absender kommt.",
+       "en": "How Flow checks that the message comes from the right sender."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Standard Webhooks (signiert)",
+        "Eigene Signatur (HMAC)",
+        "Anmeldung (OIDC)",
+        "Zertifikat (mTLS)"
+       ],
+       "en": [
+        "Standard Webhooks (signed)",
+        "Own signature (HMAC)",
+        "Sign-in (OIDC)",
+        "Certificate (mTLS)"
+       ]
+      },
+      "x-title": {
+       "de": "Art der Prüfung",
+       "en": "Kind of check"
+      }
      },
      "public_keys": {
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Schlüssel des Absenders bei der Standard-Prüfung mit Signatur. Je Zeile ein Eintrag.",
+       "en": "Keys of the sender for the standard check with a signature. One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Öffentliche Schlüssel",
+       "en": "Public keys"
+      }
+     },
+     "query": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 20,
+      "type": "array",
+      "x-description": {
+       "de": "Nur diese Parameter hinter dem ? kommen in den Lauf; die Signatur deckt sie nicht ab.",
+       "en": "Only these parameters after the ? reach the run; the signature does not cover them."
+      },
+      "x-title": {
+       "de": "Parameter der Adresse",
+       "en": "Address parameters"
+      }
      },
      "subjects": {
       "items": {
        "type": "string"
       },
-      "type": "array"
+      "type": "array",
+      "x-description": {
+       "de": "Die Konten, deren Token gelten (Prüfung mit Anmeldetoken). Je Zeile ein Eintrag.",
+       "en": "The accounts whose tokens count (check with a sign-in token). One entry per line."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Erlaubte Absender",
+       "en": "Allowed senders"
+      }
      },
      "timestamp_header": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Der Kopf mit der Sendezeit; Nachrichten außerhalb von fünf Minuten zählen nicht.",
+       "en": "The header with the sending time; messages outside five minutes do not count."
+      },
+      "x-level": "more",
+      "x-title": {
+       "de": "Kopf der Uhrzeit",
+       "en": "Timestamp header"
+      }
      }
     },
     "required": [
      "path"
     ],
-    "type": "object"
+    "type": "object",
+    "x-order": [
+     "path",
+     "profile",
+     "public_keys",
+     "header",
+     "algorithm",
+     "encoding",
+     "prefix",
+     "id_header",
+     "timestamp_header",
+     "headers",
+     "query",
+     "issuer",
+     "audience",
+     "jwks_url",
+     "jwks",
+     "subjects",
+     "actors",
+     "leeway_s",
+     "client_names",
+     "client_fingerprints",
+     "max_body_bytes"
+    ]
    },
+   "connects": false,
    "data_class_hint": "internal",
    "delivery": "stream",
+   "description": {
+    "de": "Startet den Ablauf, wenn ein anderes System Daten an eine eigene Adresse schickt.",
+    "en": "Starts the workflow when another system sends data to an address of its own."
+   },
    "effect": "read",
+   "example": {
+    "input": {
+     "path": "shop-orders",
+     "profile": "hmac"
+    },
+    "output": {
+     "body": {
+      "order_id": "B-2026-0815",
+      "type": "order.created"
+     },
+     "content_type": "application/json"
+    },
+    "title": {
+     "de": "Der Webshop meldet eine neue Bestellung.",
+     "en": "The web shop reports a new order."
+    }
+   },
    "kind": "trigger",
    "origin": "provider",
    "output_schema": {
     "properties": {
-     "body": {},
+     "body": {
+      "x-description": {
+       "de": "Der Inhalt der Nachricht.",
+       "en": "The body of the message."
+      },
+      "x-title": {
+       "de": "Inhalt",
+       "en": "Body"
+      }
+     },
      "body_artifact": {
       "required": [
        "ref",
@@ -4049,17 +7651,71 @@
        "sha256",
        "media_type"
       ],
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Ein großer Inhalt als Datei.",
+       "en": "A large body as a file."
+      },
+      "x-title": {
+       "de": "Inhalt als Datei",
+       "en": "Body as a file"
+      }
      },
      "caller": {
       "description": "Verified facts of profile oidc.",
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Was die Prüfung mit Anmeldetoken über den Absender belegt.",
+       "en": "What the check with a sign-in token proves of the sender."
+      },
+      "x-title": {
+       "de": "Geprüfter Absender",
+       "en": "Checked sender"
+      }
      },
      "content_type": {
-      "type": "string"
+      "type": "string",
+      "x-description": {
+       "de": "Etwa application/json.",
+       "en": "Such as application/json."
+      },
+      "x-title": {
+       "de": "Art des Inhalts",
+       "en": "Kind of body"
+      }
+     },
+     "form": {
+      "type": "object",
+      "x-description": {
+       "de": "Die Felder eines gesendeten Formulars.",
+       "en": "The fields of a form sent."
+      },
+      "x-title": {
+       "de": "Formularfelder",
+       "en": "Form fields"
+      }
      },
      "headers": {
-      "type": "object"
+      "type": "object",
+      "x-description": {
+       "de": "Die mitgenommenen Köpfe der Nachricht.",
+       "en": "The headers of the message kept."
+      },
+      "x-title": {
+       "de": "Köpfe",
+       "en": "Headers"
+      }
+     },
+     "query": {
+      "type": "object",
+      "x-description": {
+       "de": "Die mitgenommenen Parameter hinter dem ?.",
+       "en": "The parameters after the ? kept."
+      },
+      "x-title": {
+       "de": "Parameter der Adresse",
+       "en": "Address parameters"
+      }
      }
     },
     "required": [
@@ -4069,11 +7725,60 @@
    },
    "provider": "webhook",
    "title": {
-    "de": "Webhook empfangen",
-    "en": "Receive webhook"
+    "de": "Webhook eines Systems empfangen",
+    "en": "Receive a webhook from a system"
    },
    "trust": "untrusted",
    "type": "webhook/receive@1"
+  },
+  {
+   "config_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "type": {
+      "minLength": 1,
+      "type": "string",
+      "x-description": {
+       "de": "Nur Ereignisse dieser Art; leer = jede Art.",
+       "en": "Only events of this type; empty = every type."
+      },
+      "x-title": {
+       "de": "Ereignisart",
+       "en": "Event type"
+      }
+     },
+     "workflow": {
+      "minLength": 1,
+      "type": "string",
+      "x-description": {
+       "de": "Name des Ablaufs, der das Ereignis meldet.",
+       "en": "Name of the workflow that emits the event."
+      },
+      "x-title": {
+       "de": "Ablauf",
+       "en": "Workflow"
+      }
+     }
+    },
+    "required": [
+     "workflow"
+    ],
+    "type": "object"
+   },
+   "connects": false,
+   "data_class_hint": "internal",
+   "delivery": "push",
+   "effect": "read",
+   "kind": "trigger",
+   "origin": "provider",
+   "output_schema": {},
+   "provider": "workflow",
+   "title": {
+    "de": "Ereignis eines Ablaufs",
+    "en": "Event of a workflow"
+   },
+   "trust": "untrusted",
+   "type": "workflow/event@1"
   }
  ]
 }

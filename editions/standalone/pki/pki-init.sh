@@ -124,6 +124,9 @@ cp "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret
 # The mail provider redeems the passwords of its connections at flow-ingress.
 random_secret "$PKI/ingress/secrets/mail.secret"
 cp "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret"
+# The files provider hands read files to flow-ingress as artifacts.
+random_secret "$PKI/ingress/secrets/files.secret"
+cp "$PKI/ingress/secrets/files.secret" "$PKI/provider-files/signing.secret"
 # The docs provider fetches input artifacts at flow-ingress.
 random_secret "$PKI/ingress/secrets/docs.secret"
 cp "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret"
@@ -248,6 +251,7 @@ chmod 0600 "$PKI"/*/*.key "$PKI/control/secret-keys/"*.key "$PKI/control/context
     "$PKI/control/idp-client.pem" "$PKI/control/governance.pem" "$PKI/control/export.pem" \
     "$PKI/control/ingress-db.password" "$PKI/control/api-db.password" \
     "$PKI/ingress/secrets/schedule.secret" "$PKI/provider-schedule/signing.secret" \
+    "$PKI/ingress/secrets/files.secret" "$PKI/provider-files/signing.secret" \
     "$PKI/ingress/secrets/mail.secret" "$PKI/provider-mail/signing.secret" \
     "$PKI/ingress/secrets/docs.secret" "$PKI/provider-docs/signing.secret" \
     "$PKI/ingress/secrets/http.secret" "$PKI/provider-http/signing.secret" \

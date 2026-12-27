@@ -64,6 +64,16 @@ def test_values(ev: Evaluator, expr: str, data: dict[str, object], want: object)
     assert ev.evaluate(expr, scope(**data)) == want
 
 
+def test_a_step_id_with_a_dash_resolves_by_index(ev: Evaluator) -> None:
+    """The index form the editor writes for ``docs-pdf_text``; after a dot
+    the dash would be a subtraction."""
+    data = scope(steps={"docs-pdf_text": {"output": {"text": "hallo"}}})
+    field = "${steps['docs-pdf_text'].output.text}"
+    assert interpolate(field, lambda expr: ev.evaluate(expr, data)) == "hallo"
+    with pytest.raises(ExpressionFailedError, match="FLOW-EXPR-UNDECLARED"):
+        ev.evaluate("steps.docs-pdf_text.output.text", data)
+
+
 def test_evaluation_error_is_reported(ev: Evaluator) -> None:
     with pytest.raises(ExpressionFailedError, match="missing"):
         ev.evaluate("trigger.missing", scope())

@@ -387,7 +387,7 @@ export function OverallFigures({ lang, read = readOverallFigures }: { readonly l
     ],
     [
       text(lang, "figures.saved"),
-      figures.hoursSaved === null ? "–" : text(lang, "figures.hours", { n: figures.hoursSaved.toLocaleString(lang, { maximumFractionDigits: 1 }) }),
+      figures.hoursSaved === null ? text(lang, "overview.figures.savedNone") : text(lang, "figures.hours", { n: figures.hoursSaved.toLocaleString(lang, { maximumFractionDigits: 1 }) }),
       figures.hoursSaved === null ? text(lang, "overview.figures.savedHow") : text(lang, "overview.figures.savedMeans"),
     ],
   ];

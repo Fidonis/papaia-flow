@@ -14,6 +14,7 @@ from papaia_flow_services import run_view
 from papaia_flow_services.run_view import (
     CONNECTION_WITHDRAWN,
     STEP_FAILED,
+    STEP_UNAPPROVED,
     TARGET_FORBIDDEN,
     TARGET_UNREACHABLE,
 )
@@ -349,6 +350,23 @@ def test_a_run_halted_by_a_withdrawn_connection_says_so_in_plain_words() -> None
     assert CONNECTION_WITHDRAWN == "FLOW-CONNECTION-WITHDRAWN"
 
 
+def test_a_run_halted_before_a_changed_capability_says_what_to_do() -> None:
+    """SE-11, ADR 0066: the capability of the step is no longer the one the
+    version was approved with. The run page names the step and the way
+    out, a new version; resuming alone would halt again."""
+    waiting = _step("read", "pending", attempts=0, started_at=None, finished_at=None)
+    later = _step("store", "pending", attempts=0, started_at=None, finished_at=None)
+    view = _service_run(
+        waiting, later, state="paused", finished=False, position=0, hold_cause="unapproved"
+    )
+    out = _decorated(view, actions=("cancel",))
+    problem = {"code": STEP_UNAPPROVED, "attempts": 0, "next": "submit_version"}
+    assert out["steps"][0]["problem"] == problem
+    assert out["steps"][1]["problem"] is None
+    assert out["problem"] == problem | {"step": "read"}
+    assert STEP_UNAPPROVED == "FLOW-STEP-UNAPPROVED"
+
+
 def test_a_step_failed_on_a_connection_it_may_never_use_says_so() -> None:
     """A registry account of another person: sharing again cannot help, so
     the step failed; the plain text is the same."""
@@ -363,7 +381,7 @@ def test_a_step_failed_on_a_connection_it_may_never_use_says_so() -> None:
 
 @pytest.mark.parametrize(
     ("state", "cause"),
-    [("paused", "unapproved"), ("paused", None), ("running", "connection_withdrawn")],
+    [("paused", "kill_switch"), ("paused", None), ("running", "connection_withdrawn")],
 )
 def test_other_holds_carry_no_connection_problem(state: str, cause: str | None) -> None:
     waiting = _step("store", "pending", attempts=0, started_at=None, finished_at=None)
@@ -375,6 +393,44 @@ def test_succeeded_steps_have_no_problem_and_the_run_none_either() -> None:
     out = _decorated(_person_run(_step("a")))
     assert out["steps"][0]["problem"] is None
     assert out["problem"] is None
+
+
+def test_a_run_that_failed_before_any_step_names_its_code_without_a_step() -> None:
+    refused = "FLOW-IDENTITY-SUBJECT-REFUSED"
+    out = _decorated(_person_run(state="failed", position=0, error_code=refused))
+    assert out["problem"] == {
+        "code": "FLOW-STEP-FAILED",
+        "attempts": 0,
+        "next": "ask_operator",
+        "step": "",
+        "reason": "FLOW-IDENTITY-SUBJECT-REFUSED",
+    }
+    plain = _decorated(_person_run(state="failed", position=0))
+    assert plain["problem"]["reason"] is None
+
+
+def test_a_run_an_end_step_stopped_names_that_step_and_no_retry() -> None:
+    """Round 2, no. 12: an end step in a branch stopped the run with
+    "failed" as built; the page named it "failed before any step"."""
+    view = _person_run(
+        _step("check"),
+        state="failed",
+        failed_step="check[0]/too-high",
+        error_class="ended_failed",
+    )
+    out = _decorated(view, actions=("resume",))
+    assert out["problem"] == {
+        "code": STEP_FAILED,
+        "attempts": 0,
+        "next": "ended",
+        "step": "check[0]/too-high",
+    }
+
+
+def test_a_step_with_values_it_cannot_use_asks_to_check_them_not_to_resume() -> None:
+    failed = _step("write", "failed", error={"class": "invalid_input"})
+    out = _decorated(_service_run(failed, state="failed"), actions=("resume",))
+    assert out["steps"][0]["problem"] == {"code": STEP_FAILED, "attempts": 1, "next": "check_input"}
 
 
 def test_actions_are_the_ones_the_server_allows() -> None:

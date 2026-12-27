@@ -37,7 +37,12 @@ describe("identity of the workflow", () => {
     const field = screen.getByRole("combobox", { name: "Identität" });
     expect(field).toHaveProperty("value", "caller");
     const options = within(field).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Person, die den Lauf startet", "Dienstkonto svc-flow-d1", "Dienstkonto svc-flow-events"]);
+    expect(options).toEqual([
+      "Person, die den Lauf startet",
+      "Ich, auch wenn er von selbst startet (meine Vollmacht)",
+      "Dienstkonto svc-flow-d1",
+      "Dienstkonto svc-flow-events",
+    ]);
 
     await user.selectOptions(field, "svc-flow-d1");
     expect(runAs()).toEqual({ mode: "service", identity: "svc-flow-d1" });
@@ -45,6 +50,14 @@ describe("identity of the workflow", () => {
 
     await user.selectOptions(field, "caller");
     expect(runAs()).toEqual({ mode: "caller" });
+  });
+
+  it("points to the grant page when the workflow runs as its owner", async () => {
+    const user = userEvent.setup();
+    open(withRunAs({ mode: "owner" }), []);
+    await user.click(screen.getByText("Weitere Einstellungen"));
+    expect(screen.getByText(/Dieser Ablauf braucht Ihre Vollmacht für Abläufe\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Vollmacht erteilen oder erneuern" }).getAttribute("href")).toBe("/delegation");
   });
 
   it("shows an account the person may not use, but not as a choice", async () => {

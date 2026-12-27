@@ -134,6 +134,8 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "create_binding",
         "revoke_binding",
         "create_folder",
+        # The display name of a folder (ADR 0210).
+        "set_folder_title",
         "set_switch",
         "submit_release",
         "decide_release",
@@ -158,6 +160,7 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "decide_lookup",
         "decide_approval",
         "set_calendar",
+        "set_approval_rules",
         "grant_use_right",
         "revoke_use_right",
         # Rights on service accounts of workflows (ADR 0152).
@@ -221,6 +224,8 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "submit_task_form",
         # The editor's draft and its edit lock (FL-04, ADR 0166).
         "save_draft",
+        "save_draft_scratch",
+        "delete_draft_scratch",
         "take_edit_lock",
         "release_edit_lock",
     }
@@ -438,6 +443,13 @@ async def _set_calendar(r: ApiRig) -> Any:
     return "/calendars", body, effect
 
 
+async def _set_approval_rules(r: ApiRig) -> Any:
+    async def effect() -> Any:
+        return await r.env.pool.fetchval("SELECT version FROM flow_api.approval_rules")
+
+    return "/approval-rules", {"document": {"tiers": {"T": {"mode": "none"}}}}, effect
+
+
 async def _set_deputy(r: ApiRig) -> Any:
     """The deputy of a workflow (ADR 0167): an active person who is not the owner."""
     await r.apply(HELLO, state="draft")
@@ -572,6 +584,17 @@ async def _folder(r: ApiRig) -> Any:
         return await r.api.access.folders()
 
     return "/access/folders", {"path": "/team"}, effect
+
+
+async def _folder_title(r: ApiRig) -> Any:
+    await r.api.access.create_folder("/team", actor="rig")
+
+    async def effect() -> Any:
+        return await r.env.pool.fetchval(
+            "SELECT count(*) FROM flow_gov.chain WHERE body::jsonb ->> 'action' = 'folder.titled'"
+        )
+
+    return "/access/folders/title", {"path": "/team", "title": "Team"}, effect
 
 
 async def _root_bindings(r: ApiRig) -> Any:
@@ -1149,6 +1172,27 @@ async def _release_edit_lock(r: ApiRig) -> Any:
     return "/workflows/hello/edit-lock/release", {}, lambda: _count(r, _LOCKS)
 
 
+# The scratch copy of an incomplete draft (ADR 0215); a replay keeps its time.
+_SCRATCH = "SELECT count(*)::text || max(saved_at)::text FROM flow_api.draft_scratch"
+
+
+async def _save_draft_scratch(r: ApiRig) -> Any:
+    await r.apply(HELLO, state="draft")
+    body = {"definition": HELLO.replace("folder: demo", "folder: demo\n  title: Hallo")}
+    return "/workflows/hello/draft/scratch", body, lambda: _count(r, _SCRATCH)
+
+
+async def _delete_draft_scratch(r: ApiRig) -> Any:
+    await r.apply(HELLO, state="draft")
+    kept = await r.http.put(
+        PREFIX + "/workflows/hello/draft/scratch",
+        json={"definition": HELLO},
+        headers=auth("flow-admin", key=str(uuid.uuid4())),
+    )
+    assert kept.status_code == 200, kept.text  # noqa: PLR2004
+    return "/workflows/hello/draft/scratch", {}, lambda: _count(r, _SCRATCH)
+
+
 async def _import_bundle(r: ApiRig) -> Any:
     return "/imports", {"bundle": await _exportable(r)}, lambda: _count(r, _DRAFTS)
 
@@ -1156,6 +1200,10 @@ async def _import_bundle(r: ApiRig) -> Any:
 async def _start_draft(r: ApiRig) -> Any:
     request = {
         "template": "leave-request",
+        "who": {
+            "team-lead": {"kind": "person", "subject": "P-ben"},
+            "hr": {"kind": "group", "subject": "hr"},
+        },
         "name": "leave",
         "folder": "demo",
         "title": "Urlaubsantrag",
@@ -1450,6 +1498,7 @@ SETUPS: dict[str, Setup] = {
     "create_designation": _designate,
     "revoke_designation": _undesignate,
     "create_folder": _folder,
+    "set_folder_title": _folder_title,
     "create_binding": _bind,
     "revoke_binding": _revoke,
     "set_switch": _switch,
@@ -1458,6 +1507,8 @@ SETUPS: dict[str, Setup] = {
     "save_draft": _save_draft,
     "take_edit_lock": _take_edit_lock,
     "release_edit_lock": _release_edit_lock,
+    "save_draft_scratch": _save_draft_scratch,
+    "delete_draft_scratch": _delete_draft_scratch,
     "start_run": _start,
     "start_webhook": _start_webhook,
     "submit_form": _submit_form,
@@ -1475,6 +1526,7 @@ SETUPS: dict[str, Setup] = {
     "decide_task": _decide_task,
     "submit_task_form": _submit_task_form,
     "set_calendar": _set_calendar,
+    "set_approval_rules": _set_approval_rules,
     "set_deputy": _set_deputy,
     "create_subject_request": _subject_request,
     "propose_lookup": _propose_lookup,

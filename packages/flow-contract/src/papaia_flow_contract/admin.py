@@ -258,12 +258,16 @@ class Catalog:
         identity = (
             await identify(row["subscription"], row["deployment_digest"]) if identify else None
         )
+        # A workflow in mode 'owner' acts as its owner in a replay as well (ADR 0214).
+        owner = identity is not None and identity.identity_kind == "person"
         return RunStart(
             workflow=row["workflow"],
             folder=row["folder"],
             deployment_digest=row["deployment_digest"],
             input=_json(row["envelope"]),
             identity=identity,
+            run_mode="owner" if owner else "service",
+            started_by=identity.subject if owner and identity is not None else "",
         )
 
     async def record_replay(self, seq: int, run_id: int) -> None:

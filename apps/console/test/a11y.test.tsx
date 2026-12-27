@@ -154,7 +154,7 @@ describe("outline view of the editor (interface spec 6.1 no. 9)", () => {
     const steps = within(outline).getByRole("list", { name: "Schritte" });
     const items = within(steps)
       .getAllByRole("listitem")
-      .map((li) => li.querySelector(".flow-editor-step-name")?.textContent ?? li.querySelector("button")?.textContent);
+      .map((li) => li.querySelector(".flow-editor-step-name")?.textContent ?? li.querySelector("button")?.textContent ?? li.textContent);
     expect(items).toEqual([
       "Schritt nach Bestellantrag einfügen",
       "Prüfen",
@@ -171,6 +171,7 @@ describe("outline view of the editor (interface spec 6.1 no. 9)", () => {
       "Schritt nach Buchen einfügen",
       "Bestätigen",
       "Schritt nach Bestätigen einfügen",
+      "Ende · erfolgreich",
     ]);
     expect(within(steps).getByRole("list", { name: "Zweig 2" })).toBeTruthy();
   });

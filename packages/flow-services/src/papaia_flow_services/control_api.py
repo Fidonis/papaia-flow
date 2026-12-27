@@ -225,6 +225,9 @@ class WorkerProtocol:
     # Told when the IdP no longer accepts the service account of a run that
     # halted for it (FLO-28-A5, ADR 0169): ``(run_id, account)``.
     account_locked: Callable[[int, str], Awaitable[object]] | None = None
+    # A run as the owner waits for a new delegation: the owner and the
+    # deputy are told (ADR 0214).
+    owner_reauth: Callable[[int], Awaitable[object]] | None = None
     # Steps handed out, for the access log at the report: start, scope and the
     # hash of the arguments. Lost with a restart; such a row has no duration.
     _inflight: dict[tuple[int, str, int], tuple[float, str, str]] = field(default_factory=dict)
@@ -358,6 +361,15 @@ class WorkerProtocol:
             await self.layer.hold_revoked(run_id, restore=refused == "restore_revoked")
         log.info("run %s halts: identity revoked", run_id)
         await self._tell_locked(run_id, view)
+
+    async def _needs_reauth(self, run_id: int, view: Any) -> None:
+        """The subject token no longer carries the run (SE-08): no step, no
+        switch of identity; a run as the owner tells the owner (ADR 0214)."""
+        with contextlib.suppress(InvalidTransitionError):
+            await self.layer.token_expired(run_id, keep_lease=False)
+        log.info("run %s needs re-authentication", run_id)
+        if view.run_mode == "owner" and self.owner_reauth is not None:
+            await self.owner_reauth(run_id)
 
     async def _tell_locked(self, run_id: int, view: Any) -> None:
         """A service run halted because its account is no longer accepted:
@@ -689,9 +701,7 @@ class WorkerProtocol:
                 if credentials.refused == "reauth":
                     # The subject token no longer carries the run (SE-08): no
                     # step, no switch of identity.
-                    with contextlib.suppress(InvalidTransitionError):
-                        await self.layer.token_expired(claim.run_id, keep_lease=False)
-                    log.info("run %s needs re-authentication", claim.run_id)
+                    await self._needs_reauth(claim.run_id, view)
                     continue
                 refused = credentials.refused or ""
             if not refused and await self._executed_here(claim, call, workflow, view):

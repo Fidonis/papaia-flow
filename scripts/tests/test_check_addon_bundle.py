@@ -231,7 +231,7 @@ def test_runtime_directories_are_not_parts_of_the_bundle(bundle: Path) -> None:
 def _ingress(bundle: Path, **change: object) -> list[str]:
     path = bundle / "papaia-app.yaml"
     manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
-    (route,) = manifest["integration"]["nginx"]
+    route = next(e for e in manifest["integration"]["nginx"] if e["host_key"] == "flow")
     route.update(change)
     path.write_text(yaml.safe_dump(manifest, allow_unicode=True), encoding="utf-8")
     return check_addon_bundle.scan(bundle)

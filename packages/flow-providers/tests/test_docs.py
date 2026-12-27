@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
+from papaia_flow_contract import limits
 from papaia_flow_providers import docs
 from papaia_flow_sdk import ActionFailure
 from papaia_flow_sdk.conformance import Target, run_suite
@@ -31,6 +32,54 @@ def test_csv_read_with_header_and_semicolon() -> None:
     }
     plain = docs.csv_read({"text": "a,b\n1,2\n", "header": False})
     assert plain["rows"] == [["a", "b"], ["1", "2"]]
+
+
+@pytest.mark.parametrize(
+    ("text", "header", "rows"),
+    [
+        # A German export: ``;`` between cells, a decimal comma inside them.
+        (
+            "Betrag;Datum\r\n1,50;2026-01-01\r\n2,75;2026-01-02\r\n",
+            True,
+            [{"Betrag": "1,50", "Datum": "2026-01-01"}, {"Betrag": "2,75", "Datum": "2026-01-02"}],
+        ),
+        ("1,50;2,75\r\n3,10;4,20\r\n", False, [["1,50", "2,75"], ["3,10", "4,20"]]),
+        (
+            "name,amount\nA,1\nB,2\n",
+            True,
+            [{"name": "A", "amount": "1"}, {"name": "B", "amount": "2"}],
+        ),
+        ('name,note\nA,"x; y"\n', True, [{"name": "A", "note": "x; y"}]),
+        ("a\tb\n1\t2\n", True, [{"a": "1", "b": "2"}]),
+        ("a|b\n1|2\n", True, [{"a": "1", "b": "2"}]),
+        # One column, or no steady split: read with ``,`` as before.
+        ("name\nA\nB\n", True, [{"name": "A"}, {"name": "B"}]),
+        ("", True, []),
+    ],
+)
+def test_csv_read_detects_the_delimiter_when_none_is_given(
+    text: str, header: bool, rows: list[Any]
+) -> None:
+    assert docs.csv_read({"text": text, "header": header})["rows"] == rows
+
+
+def test_csv_read_detection_prefers_semicolon_which_a_given_delimiter_overrides() -> None:
+    # The documented limit: ``;`` is tried first, so a comma file with the
+    # same number of ``;`` in every row is split at ``;``.
+    text = "A,x;y\nB,u;v\n"
+    assert docs.csv_read({"text": text, "header": False})["rows"] == [["A,x", "y"], ["B,u", "v"]]
+    given = docs.csv_read({"text": text, "header": False, "delimiter": ","})
+    assert given["rows"] == [["A", "x;y"], ["B", "u;v"]]
+    # A header without ``;`` breaks the steady split, and ``,`` is found.
+    headed = docs.csv_read({"text": "name,note\n" + text})
+    assert headed["rows"][0] == {"name": "A", "note": "x;y"}
+
+
+def test_csv_read_takes_a_given_delimiter_as_given() -> None:
+    text = "a;b\n1;2\n"
+    assert docs.csv_read({"text": text, "delimiter": ","})["rows"] == [{"a;b": "1;2"}]
+    sniffed = docs.csv_read({"content": _b64(text.encode()), "header": False})
+    assert sniffed["rows"] == [["a", "b"], ["1", "2"]]
 
 
 def test_csv_read_errors() -> None:
@@ -61,6 +110,38 @@ def test_csv_write_rows_and_columns() -> None:
     assert lists["text"] == "x;y\r\n1;2\r\n"
     with pytest.raises(ActionFailure, match="all objects"):
         docs.csv_write({"rows": [{"a": 1}, [1]]})
+
+
+def test_csv_write_marks_utf8_for_excel_and_keeps_plain_utf8_by_default() -> None:
+    rows = [{"Name": "Müller", "Ort": "Straßkirchen"}]
+    plain = docs.csv_write({"rows": rows, "delimiter": ";"})
+    assert plain["text"] == "Name;Ort\r\nMüller;Straßkirchen\r\n"
+    assert "content_base64" not in plain
+    marked = docs.csv_write({"rows": rows, "delimiter": ";", "encoding": "utf-8-sig"})
+    # Written as UTF-8 by files/write_file or artifact.put, the text starts with the mark.
+    assert marked["text"].encode("utf-8") == b"\xef\xbb\xbf" + plain["text"].encode("utf-8")
+    assert docs.csv_read({"text": marked["text"], "delimiter": ";"})["rows"] == rows
+    as_file = _b64(marked["text"].encode("utf-8"))
+    assert docs.csv_read({"content": as_file, "delimiter": ";"})["rows"] == rows
+
+
+@pytest.mark.parametrize("encoding", ["cp1252", "latin-1"])
+def test_csv_write_gives_bytes_for_single_byte_encodings(encoding: str) -> None:
+    out = docs.csv_write(
+        {"rows": [["Müller", "5 €" if encoding == "cp1252" else "5"]], "encoding": encoding}
+    )
+    assert "text" not in out
+    raw = base64.b64decode(out["content_base64"])
+    assert raw.decode(encoding).startswith("Müller,")
+    back = docs.csv_read({"content": out["content_base64"], "header": False, "encoding": encoding})
+    assert back["rows"][0][0] == "Müller"
+
+
+def test_csv_write_refuses_what_the_encoding_cannot_hold() -> None:
+    with pytest.raises(ActionFailure, match="cannot hold"):
+        docs.csv_write({"rows": [["5 €"]], "encoding": "latin-1"})
+    with pytest.raises(ActionFailure, match="unknown encoding"):
+        docs.csv_write({"rows": [["a"]], "encoding": "utf-16"})
 
 
 def test_xml_read_and_hostile_xml() -> None:
@@ -168,6 +249,19 @@ def test_pdf_errors() -> None:
         asyncio.run(docs.pdf_text({"content": _b64(_pdf("x")), "max_pages": 0}))
 
 
+def test_a_pdf_without_a_text_layer_fails_unless_empty_text_is_allowed() -> None:
+    # A scan: pages without text. The step says so instead of handing empty
+    # text to the next step.
+    scan = _b64(_pdf(""))
+    with pytest.raises(ActionFailure, match="no_text_layer") as caught:
+        asyncio.run(docs.pdf_text({"content": scan}))
+    assert caught.value.error_class == "invalid_input"
+    out = asyncio.run(docs.pdf_text({"content": scan, "allow_empty": True}))
+    assert out == {"pages": [""], "page_count": 1, "truncated": False}
+    with pytest.raises(ActionFailure, match="allow_empty"):
+        asyncio.run(docs.pdf_text({"content": scan, "allow_empty": "yes"}))
+
+
 def test_an_encrypted_pdf_is_not_read() -> None:
     from pypdf import PdfReader, PdfWriter  # noqa: PLC0415 - only this test builds one
 
@@ -181,9 +275,13 @@ def test_an_encrypted_pdf_is_not_read() -> None:
 
 
 def test_size_limit() -> None:
+    # A reader takes what a step can hand over as an artifact, no less.
+    assert docs.CONTENT_MAX_BYTES == limits.ARTIFACT_MAX_BYTES
     big = _b64(b"a" * (docs.CONTENT_MAX_BYTES + 1))
-    with pytest.raises(ActionFailure, match="size limit|larger"):
+    with pytest.raises(ActionFailure, match=r"larger than the 25\.0 MiB"):
         docs.csv_read({"content": big})
+    with pytest.raises(ActionFailure, match=r"larger than the 25\.0 MiB"):
+        docs.csv_read({"text": "a" * (docs.CONTENT_MAX_BYTES + 1)})
 
 
 @pytest.mark.parametrize(

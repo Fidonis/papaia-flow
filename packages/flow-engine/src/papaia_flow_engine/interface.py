@@ -649,7 +649,7 @@ class RunStart:
     def _check_identity(self, identity: RunIdentity) -> None:
         """The identity agrees with the run mode and, for a person, with the
         person who started the run; nothing else may act in the run."""
-        expected = {"caller": "person", "service": "service"}.get(self.run_mode)
+        expected = {"caller": "person", "owner": "person", "service": "service"}.get(self.run_mode)
         if identity.identity_kind != expected:
             raise ValueError(f"run mode {self.run_mode!r} does not act as {identity.identity_kind}")
         if identity.identity_kind == "person" and identity.subject != self.started_by:

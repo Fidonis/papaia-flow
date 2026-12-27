@@ -145,6 +145,29 @@ def _line(
     return line
 
 
+# The directory of persons (SE-26, ADR 0061): id, names, and what is missing
+# while no person was ever recorded.
+_DIRECTORY = (
+    "directory",
+    ("Personenverzeichnis", "Person directory"),
+    (
+        ". Benachrichtigungen erreichen niemanden, und statt Namen stehen Kennungen da.",
+        ". Notifications reach nobody, and ids stand in place of names.",
+    ),
+)
+
+
+def directory_line(filled: bool) -> dict[str, Any]:
+    """The line of the person directory for the administration: without a
+    person ever recorded flow-control notifies nobody and says so in its log
+    only. Not a part of :func:`report`: the diagnosis command holds no
+    database and could not say the same."""
+    ident, names, more = _DIRECTORY
+    if filled:
+        return _line(ident, names, "connected", ("", ""))
+    return _line(ident, names, "not_configured", more)
+
+
 def gateway_configured(env: Mapping[str, str]) -> bool:
     """A model gateway is entered: its address and the file with its key.
     The file is not opened here; only the worker reads the key."""

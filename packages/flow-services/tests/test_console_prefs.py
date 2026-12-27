@@ -359,6 +359,36 @@ def test_a_refused_write_is_audited_and_changes_nothing(tmp_path: Path) -> None:
     go(tmp_path, w, scenario)
 
 
+def test_a_refused_write_sends_the_browser_back_with_a_sentence_not_a_document(
+    tmp_path: Path,
+) -> None:
+    """The frame's switch is a form of the page: when prefs does not store the
+    choice, the browser goes back to its page with a marker the page shows,
+    never to an error document; the choice is not kept."""
+    w = wiring()
+
+    async def scenario(r: Rig) -> None:
+        await r.sign_in(return_to="/")
+        w.prefs.down = True
+        csrf = (await r.browser.get("/auth/session")).json()["csrf"]
+        headers = FORM | {
+            "referer": URL + "/workflows?folder=demo",
+            "accept": "text/html,application/xhtml+xml",
+            "x-papaia-correlation-id": CID,
+        }
+        done = await r.browser.post(
+            "/_kit/appearance", content=f"pk_csrf={csrf}&appearance=light", headers=headers
+        )
+        assert done.status_code == 303  # noqa: PLR2004
+        assert done.headers["location"] == "/workflows?folder=demo&pk_notice=frame-unsaved"
+        assert not [c for c in done.headers.get_list("set-cookie") if c.startswith("pk_ui=")]
+        w.prefs.down = False
+        page = await r.browser.get("/")
+        assert 'data-theme="dark"' in page.text.split("\n")[1]
+
+    go(tmp_path, w, scenario)
+
+
 def test_without_prefs_the_page_renders_with_the_defaults_and_asks_again_later(
     tmp_path: Path,
 ) -> None:

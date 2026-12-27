@@ -19,6 +19,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from papaia_flow_access.matrix import Action
+from papaia_flow_access.model import RealmRole
 from papaia_flow_contract import link
 from papaia_flow_contract.tls import Peer
 from papaia_flow_services import block_catalogue, links
@@ -111,6 +112,9 @@ async def catalogue(api: Any, call: Any) -> tuple[int, Any]:
         for r in rows
     ]
     listed = block_catalogue.entries(providers, found, model_gateway=api.environment.model_gateway)
+    # The model aliases of the installation are for who builds workflows.
+    if _builds(call):
+        listed = block_catalogue.with_models(listed, list(api.environment.model_routes.routes))
     # Per person: blocks of an integration without a usable connection are
     # locked with their reason (FLO-04-A4); the right of use is read from
     # the store on this request.
@@ -126,6 +130,17 @@ async def catalogue(api: Any, call: Any) -> tuple[int, Any]:
         )
 
     return 200, {"entries": block_catalogue.for_person(listed, through, usable)}
+
+
+# Realm roles that build workflows in the editor.
+BUILDERS = frozenset({RealmRole.AUTHOR.value, RealmRole.ADMIN.value})
+
+
+def _builds(call: Any) -> bool:
+    """Whether the caller may build workflows: an author or an administrator
+    of the realm, not acting as a deputy or a check identity."""
+    who = call.guard.principal
+    return bool(BUILDERS & set(who.roles)) and not who.deputy_for and not who.check
 
 
 async def decide_link(api: Any, call: Any) -> tuple[int, Any]:

@@ -12,6 +12,24 @@
   box-shadow: inset 0 -2px 0 currentColor;
 }
 
+/* The folder tree (ADR 0210): one folder per line, apart enough to tap. */
+.flow-folder-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pk-space-2);
+}
+
+.flow-folder-tree > li,
+.flow-folders > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+}
+
 /* Remembering and the menu of a workflow stay apart enough to tap. */
 .flow-trail {
   display: inline-flex;
@@ -202,6 +220,24 @@
   align-items: center;
   gap: var(--pk-space-2);
 }
+/* The text with its line numbers beside it: the numbers scroll with the text. */
+.flow-source-frame {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 20rem;
+}
+.flow-source-lines {
+  margin: 0;
+  padding: var(--pk-space-3) var(--pk-space-2);
+  border: 1px solid var(--pk-color-border);
+  border-inline-end: 0;
+  background: var(--pk-color-surface-sunken, var(--pk-color-surface-page));
+  color: var(--pk-color-text-muted);
+  font: 0.875rem/1.5 var(--pk-font-mono);
+  text-align: end;
+  overflow: hidden;
+  user-select: none;
+}
 .flow-source-text {
   flex: 1 1 auto;
   min-height: 20rem;
@@ -265,8 +301,17 @@
   margin-block-end: var(--pk-space-4);
 }
 
-/* What the person's workflows brought (overview): four figures in a row
-   that wraps, each a large number over its label. */
+/* "Paket importieren" belongs to the page, not to the filters above it: it
+   stands at the end of its own row, under the frame's "Neuer Ablauf". */
+.flow-library-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-block: var(--pk-space-3) var(--pk-space-4);
+}
+
+/* What the person's workflows brought (overview): four cards in a row that
+   wraps, each its label, its number and a short note, in that order. The
+   numbers stand on one line across the row: the label keeps one line's height. */
 .flow-overview-figures {
   margin-block-end: var(--pk-space-8);
 }
@@ -278,13 +323,15 @@
 }
 .flow-overview-figures > dl > div {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: var(--pk-space-1);
   margin: 0;
   padding: var(--pk-space-4);
 }
 .flow-overview-figures dt {
   color: var(--pk-color-text-muted);
+  font-weight: 600;
+  min-block-size: calc(var(--pk-text-base, 1rem) * 1.5);
 }
 .flow-overview-figures dd {
   display: flex;
@@ -292,6 +339,7 @@
   margin: 0;
 }
 .flow-overview-figure {
+  line-height: 1.2;
   font-size: var(--pk-text-2xl);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -362,4 +410,161 @@
 /* The checksum of an exported audit file: long, breaks anywhere (#66 study). */
 .flow-checksum code {
   overflow-wrap: anywhere;
+}
+
+/* "Neuer Ablauf": the form on the left, the steps that follow on the right;
+   one column below 60rem. The form keeps a reading width for its fields. */
+.flow-new {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  gap: var(--pk-space-6);
+  align-items: start;
+}
+.flow-new-form {
+  max-width: 48rem;
+}
+/* The fields of the page take the width of the form, as the box below. */
+.flow-new-form :is(input[type="text"], select) {
+  max-width: none;
+}
+.flow-new-runas {
+  display: grid;
+  gap: var(--pk-space-3);
+  margin: 0;
+  padding: var(--pk-space-4);
+  border: 1px solid var(--pk-color-border);
+}
+.flow-new-runas legend {
+  padding: 0 var(--pk-space-2);
+  font-weight: 600;
+}
+.flow-new-option {
+  display: flex;
+  gap: var(--pk-space-3);
+  align-items: flex-start;
+  padding: var(--pk-space-3);
+  border: 1px solid var(--pk-color-border);
+  cursor: pointer;
+}
+.flow-new-option:has(input:checked) {
+  border-color: var(--pk-color-accent);
+  background: var(--pk-color-surface-raised);
+}
+.flow-new-option[data-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.flow-new-option input {
+  margin-top: 0.25rem;
+}
+.flow-new-option > span {
+  display: grid;
+  gap: var(--pk-space-1);
+}
+.flow-new-option > span > span,
+.flow-new-note {
+  color: var(--pk-color-text-muted);
+}
+.flow-new-note {
+  margin: 0;
+}
+.flow-new-advanced summary {
+  cursor: pointer;
+}
+.flow-new-next {
+  display: grid;
+  gap: var(--pk-space-3);
+  justify-items: start;
+  padding: var(--pk-space-5);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+}
+.flow-new-next h2 {
+  margin: 0;
+  font-size: var(--pk-text-lg);
+}
+.flow-new-next ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--pk-space-2);
+}
+.flow-new-next p {
+  margin: 0;
+}
+@media (max-width: 60rem) {
+  .flow-new {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The symbol of a workflow: a grid of choices, the chosen one marked. */
+.flow-icons {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.flow-icons legend {
+  padding: 0;
+  font-weight: 600;
+}
+.flow-icons-folded summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2);
+  cursor: pointer;
+}
+.flow-icons-folded fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.flow-icons-change {
+  text-decoration: underline;
+}
+.flow-icons-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.flow-icons-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1);
+  margin-top: var(--pk-space-2);
+}
+.flow-icon-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--pk-color-border);
+  cursor: pointer;
+}
+.flow-icon-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.flow-icon-choice:has(input:checked) {
+  border-color: var(--pk-color-accent);
+  box-shadow: inset 0 0 0 1px var(--pk-color-accent);
+  background: var(--pk-color-surface-raised);
+}
+.flow-icon-choice:has(input:focus-visible) {
+  outline: 2px solid var(--pk-color-primary);
+  outline-offset: 2px;
+}
+/* The symbol before the title of a workflow in the library table. */
+.flow-library-title > .pk-icon {
+  margin-inline-end: var(--pk-space-2);
+  vertical-align: -0.15em;
 }

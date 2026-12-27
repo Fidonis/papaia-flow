@@ -27,6 +27,10 @@ LEAVE = {
     "approver": {"kind": "person", "subject": "P-ben"},
     "result": {"kind": "group", "subject": "hr"},
 }
+WHO = {
+    "team-lead": {"kind": "person", "subject": "P-ben"},
+    "hr": {"kind": "group", "subject": "hr"},
+}
 START = {"name": "leave", "folder": "demo", "title": "Urlaubsantrag", "service_account": ACCOUNT}
 
 
@@ -116,7 +120,7 @@ def test_an_author_takes_a_template_and_follows_the_guided_way(dsn: str) -> None
             taken = await post(
                 r,
                 "/start/drafts",
-                {"template": "leave-request"} | START | {"name": "from-template"},
+                {"template": "leave-request", "who": WHO} | START | {"name": "from-template"},
                 "flow-author",
             )
             assert taken.status_code == 201, taken.text  # noqa: PLR2004
@@ -124,6 +128,11 @@ def test_an_author_takes_a_template_and_follows_the_guided_way(dsn: str) -> None
             guided = await post(r, "/start/drafts", {"guided": LEAVE} | START, "flow-author")
             assert guided.status_code == 201, guided.text  # noqa: PLR2004
             assert (guided.json()["workflow"], guided.json()["start"]) == ("leave", "guided")
+            # A start never becomes the newest version of a workflow that has the name.
+            for again in ({"guided": LEAVE}, {"template": "leave-request", "who": WHO}):
+                taken_name = await post(r, "/start/drafts", again | START, "flow-author")
+                assert taken_name.status_code == 409, taken_name.text  # noqa: PLR2004
+                assert taken_name.json()["code"] == "FLOW-CLONE-NAME-TAKEN"
             rows = await r.env.pool.fetch("SELECT body FROM flow_gov.chain ORDER BY seq")
             entries = [json.loads(row["body"]) for row in rows]
             saved = [e for e in entries if e["action"] == "workflow.draft_saved"]

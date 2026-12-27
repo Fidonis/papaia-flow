@@ -85,3 +85,16 @@ export function stopsOf(definition: Definition): { id: string; title: string }[]
   }
   return out;
 }
+
+/** Whether a run of the draft can wait for an approval: an approval step, a
+ * check that asks on a rejection, or tools of a model (a writing tool asks first). */
+export function asksApproval(definition: Definition): boolean {
+  return stepIds(definition).some((id) => {
+    const step = findStep(definition, id)?.step;
+    if (step === undefined) {
+      return false;
+    }
+    const type = typeof step.type === "string" ? step.type : "";
+    return type.startsWith("approval@") || step.on_reject === "approval" || (Array.isArray(step.tools) && step.tools.length > 0);
+  });
+}

@@ -111,7 +111,9 @@ def test_the_list_names_who_each_run_ran_as_like_the_run_view() -> None:
             if r.deployment_digest in numbers
         },
         titles={INVOICE: "Rechnungsprüfung", LEAVE: "Urlaubsantrag"},
+        step_titles={(INVOICE, "ablegen"): "Im Archiv ablegen"},
     )
+    assert [r["at_step_title"] for r in body["runs"]] == ["Im Archiv ablegen", None, None, None]
     assert [r["identity"] for r in body["runs"]] == [
         {"kind": "service", "subject": "svc-flow-accounting", "name": "svc-flow-accounting"},
         {"kind": "person", "subject": ANNA, "name": "Anna Albrecht"},

@@ -269,7 +269,7 @@ def test_the_tool_block_is_locked_until_an_mcp_server_is_registered() -> None:
     listed = block_catalogue.entries([], [])
     trigger = next(e for e in listed if e["type"] == "mcp@1" and e["kind"] == "trigger")
     assert "locked" not in trigger
-    assert trigger["title"]["de"] == "Aufruf als Funktion"
+    assert trigger["title"]["de"] == "Start als Funktion (MCP)"
 
 
 # -- links of notices stay inside Flow (FLO-24-A4) ------------------------------------
@@ -372,5 +372,25 @@ def test_a_submission_with_a_language_model_step_is_refused(dsn: str) -> None:  
             assert answer.status_code == 201, answer.text  # noqa: PLR2004
             listed = (await get(r, "/catalogue", "flow-author")).json()["entries"]
             assert "locked" not in {e["type"]: e for e in listed}["llm@1"]
+
+    run(body())
+
+
+def test_only_who_builds_workflows_reads_the_model_aliases(dsn: str) -> None:  # noqa: F811
+    """The catalogue names the model aliases of the installation at a
+    language-model block for authors and administrators, not for everyone
+    who reads it."""
+
+    async def body() -> None:
+        async with api_rig(dsn, environment(gateway=True)) as r:
+
+            async def offered(role: str) -> Any:
+                listed = (await get(r, "/catalogue", role)).json()["entries"]
+                model = {e["type"]: e for e in listed}["llm@1"]["input_schema"]["properties"]
+                return model["model"].get("x-suggestions")
+
+            assert await offered("flow-author") == ["local-small"]
+            assert await offered("flow-admin") == ["local-small"]
+            assert await offered("flow-user") is None
 
     run(body())

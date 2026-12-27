@@ -39,6 +39,7 @@ from papaia_flow_services import (
     core_prefs,
     delegation_forward,
     names,
+    platform_audit,
     platform_catalog,
     run_delegation,
 )
@@ -171,6 +172,7 @@ def keycloak_step_tokens(env: dict[str, str]) -> KeycloakExchange | None:
         http=http,
         identity_keys=identity_keys(env),
         mapping=ClaimMapping.from_env(env),
+        platform_scopes=platform_audit.stack_mode(env),
     )
 
 

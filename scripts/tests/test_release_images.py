@@ -334,6 +334,10 @@ def _dockerfile(tmp_path: Path, text: str) -> str:
     path = tmp_path / "deploy" / "images" / "flow" / "Dockerfile"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+    # The configuration of the tree names the PostgreSQL image as well.
+    database = tmp_path / "deploy" / "images" / "postgres" / "Dockerfile"
+    database.parent.mkdir(parents=True, exist_ok=True)
+    database.write_text(POSTGRES_DOCKERFILE.read_text(encoding="utf-8"), encoding="utf-8")
     return "\n".join(ri.dockerfile_problems(tmp_path, _config().images[0]))
 
 
@@ -514,6 +518,7 @@ def test_the_command_line_pushes_through_the_checked_path(
 _PIN_TREE = (
     "deploy/images/images.toml",
     "deploy/images/flow/Dockerfile",
+    "deploy/images/postgres/Dockerfile",
     "deploy/papaia-addon/docker-compose.yml",
     "deploy/papaia-addon/.env.example",
     "deploy/papaia-addon/papaia-app.yaml",
@@ -637,8 +642,10 @@ def test_the_command_line_prints_the_reference_to_sign(
 def test_the_scan_list_names_the_images_not_built_here(tmp_path: Path) -> None:
     foreign = ri.foreign_refs(ROOT, CONFIG)
     assert foreign
-    assert len(foreign) == len(ri.delivery_refs(ROOT)) - 1
-    assert not [ref for ref in foreign if ri.split_ref(ref)[0] == OWN]
+    own = {image.name for image in CONFIG.images}
+    assert own == {OWN, f"{OWN}-postgres"}
+    assert len(foreign) == len(ri.delivery_refs(ROOT)) - len(own)
+    assert not [ref for ref in foreign if ri.split_ref(ref)[0] in own]
     # A delivery without any other image is a broken list, not an empty scan.
     _delivery(tmp_path, {"flow-api": SERVICE})
     with pytest.raises(ri.ImageError, match="no image"):
@@ -727,8 +734,6 @@ def test_the_release_version_is_one_version() -> None:
 
 def test_every_root_or_capability_deviation_has_a_reason() -> None:
     expected = {
-        ("flow-db", "root", ()),
-        ("flow-db", "capabilities", ("CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID")),
         ("flow-pki-init", "root", ()),
         ("flow-pki-init", "capabilities", ("CHOWN", "DAC_OVERRIDE", "FOWNER")),
     }
@@ -848,7 +853,7 @@ def test_no_recipe_puts_the_registry_prefix_into_a_shell_line() -> None:
     assert "$(IMAGE_PUSH_PREFIX)" not in recipes
     sign = _recipe("image-sign")
     # The reference comes checked from the script; a refused prefix stops the target.
-    assert re.search(r'ref="\$\$\(\$\(IMAGES\) sign-ref\)" \|\| exit', sign)
+    assert re.search(r'ref="\$\$\(\$\(IMAGES\) sign-ref --image "\$\$name"\)" \|\| exit', sign)
     assert "papaia-flow@" not in sign
     assert "pinned" not in sign
 
@@ -1054,7 +1059,7 @@ def test_a_date_as_text_is_read_as_a_date() -> None:
 
 
 PINNED = ri.foreign_refs(ROOT, CONFIG)
-FOREIGN = next(ref for ref in PINNED if ref.startswith("postgres:"))
+FOREIGN = next(ref for ref in PINNED if ref.startswith("alpine/socat:"))
 THIRD_PARTY_STATEMENT = (
     f"Debian ships the fix; {FOREIGN.split('@', 1)[0]} is not rebuilt with it"
     f" ({FOREIGN.split('@', 1)[1]}, checked 2026-11-20, linux/amd64 and linux/arm64)"
@@ -1326,70 +1331,6 @@ def test_the_package_check_covers_both_platforms_and_runs_in_ci() -> None:
 POSTGRES = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
 # The earlier digest, split so that this file does not name it either.
 STALE_POSTGRES = "d1c808" + "ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d"
-POSTGRES_FILES = (
-    "deploy/papaia-addon/docker-compose.yml",
-    "deploy/papaia-addon/.env.example",
-    "editions/standalone/docker-compose.yml",
-    "editions/standalone/.env.example",
-)
-# Critical and high findings with a fixed version that the scan of POSTGRES
-# reported on both platforms (scan of 2026-12-19): the Go standard library of
-# gosu only; the rebuild of that day fixed zstd and OpenSSL. No rebuilt
-# upstream image carries the fix of gosu.
-POSTGRES_MOVED = frozenset(
-    (vid, "stdlib")
-    for vid in (
-        "CVE-2025-61726",
-        "CVE-2025-61729",
-        "CVE-2025-68121",
-        "CVE-2026-111943",
-        "CVE-2026-25679",
-        "CVE-2026-27145",
-        "CVE-2026-32280",
-        "CVE-2026-32281",
-        "CVE-2026-32283",
-        "CVE-2026-33811",
-        "CVE-2026-33814",
-        "CVE-2026-33818",
-        "CVE-2026-39820",
-        "CVE-2026-39821",
-        "CVE-2026-39822",
-        "CVE-2026-39836",
-        "CVE-2026-42499",
-        "CVE-2026-42504",
-        "CVE-2026-56853",
-        "CVE-2026-56858",
-        "CVE-2026-56859",
-        "CVE-2026-56860",
-        "CVE-2026-56862",
-        "CVE-2026-78667",
-        "CVE-2026-78669",
-        "CVE-2026-97031",
-    )
-)
-# Findings of gosu first reported by the scan of 2026-12-19: a new submission.
-POSTGRES_NEW = frozenset(
-    (vid, "stdlib")
-    for vid in (
-        "CVE-2026-97044",
-        "CVE-2026-97047",
-        "CVE-2026-97048",
-        "CVE-2026-97049",
-        "CVE-2026-97053",
-    )
-)
-POSTGRES_FIXABLE = POSTGRES_MOVED | POSTGRES_NEW
-# The moved entries run the term of their renewal of 2026-12-20 (a re-pin
-# never extends a term), countersigned on 2026-12-20.
-POSTGRES_ADDED = datetime.date(2026, 12, 20)
-POSTGRES_EXPIRES = datetime.date(2027, 1, 3)
-POSTGRES_COUNTERSIGNATURE = "signed 2026-12-20"
-# The new submission of 2026-12-19 keeps its term, countersigned on 2026-12-20.
-POSTGRES_NEW_ADDED = datetime.date(2026, 12, 19)
-POSTGRES_NEW_EXPIRES = datetime.date(2027, 1, 2)
-POSTGRES_NEW_COUNTERSIGNATURE = "signed 2026-12-20"
-# Packages of the earlier digest that the rebuild of 2026-12-19 fixed.
-FIXED_PACKAGES = frozenset({"libssl3t64", "openssl", "openssl-provider-legacy", "libzstd1", "zstd"})
 _CHECKED = re.compile(r"\b(?:checked|scanned) ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
 
@@ -1400,47 +1341,35 @@ def _tree_entries() -> list[dict[str, Any]]:
     return entries
 
 
-def test_both_deliveries_pin_the_rebuilt_postgres_digest() -> None:
-    for name in POSTGRES_FILES:
-        if ri._edition_absent(ROOT, name):  # noqa: SLF001 - the core tree (ADR 0109)
+POSTGRES_DOCKERFILE = ROOT / "deploy" / "images" / "postgres" / "Dockerfile"
+
+
+def test_the_postgres_image_is_the_official_one_without_gosu() -> None:
+    """ADR 0220: the pinned upstream image, gosu replaced, never root."""
+    text = POSTGRES_DOCKERFILE.read_text(encoding="utf-8")
+    assert f"FROM {POSTGRES} AS postgres\n" in text
+    assert POSTGRES.split("@", 1)[1] in text.split("base.digest=", 1)[1]
+    assert "rm /usr/local/bin/gosu" in text
+    assert text.rstrip().endswith("USER 999:999")
+    stand_in = POSTGRES_DOCKERFILE.parent / "start-as-root.sh"
+    done = subprocess.run([str(stand_in)], capture_output=True, text=True, check=False)
+    assert done.returncode == 1
+    assert "refusing to start as root" in done.stderr
+
+
+def test_the_deliveries_run_the_postgres_image_without_root() -> None:
+    for rel in ("deploy/papaia-addon/docker-compose.yml", "editions/standalone/docker-compose.yml"):
+        if ri._edition_absent(ROOT, rel):  # noqa: SLF001 - the core tree (ADR 0109)
             continue
-        text = (ROOT / name).read_text(encoding="utf-8")
-        assert POSTGRES in text, name
-    assert POSTGRES in PINNED
-    found = subprocess.run(
-        ["git", "grep", "-l", "-I", STALE_POSTGRES[:12]],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert found.returncode == 1, found.stdout
-    assert found.stdout == ""
+        compose = yaml.safe_load((ROOT / rel).read_text(encoding="utf-8"))
+        database = compose["services"]["flow-db"]
+        assert "ghcr.io/fidonis/papaia-flow-postgres:" in database["image"], rel
+        assert database["user"] == "999:999", rel
+        assert "cap_add" not in database, rel
 
 
-def _postgres_entries() -> list[dict[str, Any]]:
-    return [e for e in _tree_entries() if str(e.get("image", "")).startswith("postgres:")]
-
-
-def test_the_postgres_entries_follow_the_scan_of_the_pinned_digest() -> None:
-    entries = _postgres_entries()
-    assert {e["image"] for e in entries} == {POSTGRES}
-    assert {(e["id"], e["package"]) for e in entries} == POSTGRES_FIXABLE
-    assert len(entries) == len(POSTGRES_FIXABLE)
-    for entry in entries:
-        where = (entry["id"], entry["package"])
-        if where in POSTGRES_MOVED:
-            assert ri._as_date(entry["added"]) == POSTGRES_ADDED, where  # noqa: SLF001
-            assert ri._as_date(entry["expires"]) == POSTGRES_EXPIRES, where  # noqa: SLF001
-            assert entry["countersignature"] == POSTGRES_COUNTERSIGNATURE, where
-        else:
-            assert ri._as_date(entry["added"]) == POSTGRES_NEW_ADDED, where  # noqa: SLF001
-            assert ri._as_date(entry["expires"]) == POSTGRES_NEW_EXPIRES, where  # noqa: SLF001
-            assert entry["countersignature"] == POSTGRES_NEW_COUNTERSIGNATURE, where
-
-
-def test_the_rebuilt_postgres_needs_no_entry_for_zstd_or_openssl() -> None:
-    assert not [e for e in _postgres_entries() if e["package"] in FIXED_PACKAGES]
+def test_no_entry_covers_postgres_any_more() -> None:
+    assert not [e for e in _tree_entries() if "postgres" in str(e.get("image", ""))]
 
 
 def test_every_statement_names_tag_digest_date_and_platforms() -> None:

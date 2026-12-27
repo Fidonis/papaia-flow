@@ -52,6 +52,7 @@ def test_value_change_changes_the_digest() -> None:
         ("      title: Summarise", "      title: Summarise\n      ui: {x: 10, y: 20}"),
         ("      title: Summarise", "      title: Summarise\n      description: Short text"),
         ("  folder: operations", "  folder: operations\n  labels: {team: ops}"),
+        ("  folder: operations", "  folder: operations\n  icon: calendar"),
     ],
 )
 def test_non_behavioural_change_keeps_behaviour_digest(old: str, new: str) -> None:

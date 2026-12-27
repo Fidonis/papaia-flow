@@ -155,6 +155,11 @@
       "consequence": "submit_blocked",
       "todo": "Choose the basis of the transfer."
     },
+    "FLOW-CONNECTION-MISSING": {
+      "what": "{kind} \"{step}\" has no connection and cannot work like this; once active, the workflow does not start or go on at this point.",
+      "consequence": "change_kept",
+      "todo": "Choose a connection under \"Connection\" in the step; if none fits, ask {contact}."
+    },
     "FLOW-CONVERSATION-REPLY-NOT-STARTABLE": {
       "what": "A reply into the conversation needs the start from a conversation.",
       "consequence": "submit_blocked",
@@ -186,9 +191,9 @@
       "todo": "Remove it and store it in a connection."
     },
     "FLOW-EVENT-NO-SA": {
-      "what": "Workflows that start on an event need a service account.",
+      "what": "Workflows that start on an event run under your account with your delegation or under a service account.",
       "consequence": "not_submitted",
-      "todo": "Choose a service account under ‘More settings’ or ask {contact} for one."
+      "todo": "Choose “Me, also when it starts by itself” or a service account under “More settings › Identity”; ask {contact} for a service account."
     },
     "FLOW-EXPR-EMPTY": {
       "what": "An empty expression.",
@@ -214,6 +219,11 @@
       "what": "'item' is used outside a loop.",
       "consequence": "submit_blocked",
       "todo": "Move the expression into the loop."
+    },
+    "FLOW-EXPR-NOT-EXPRESSION": {
+      "what": "when, until or items is not one expression ${…}: the condition would never be true, the loop would have nothing to run over.",
+      "consequence": "submit_blocked",
+      "todo": "Write the whole value as ${…}, such as ${trigger.amount > 1000}."
     },
     "FLOW-EXPR-OUTSIDE-SUBSET": {
       "what": "An expression uses a function outside the allowed subset.",
@@ -296,9 +306,9 @@
       "todo": "Use mode 'service' with a service account svc-flow-<purpose> for steps that need rights after an approval."
     },
     "FLOW-IDENTITY-SECTION-LONG": {
-      "what": "The 'caller' section is long.",
+      "what": "The workflow runs with the rights of the person who starts it, and its steps take more than 5 minutes together. If the person did not sign in shortly before, the run may need a new sign-in.",
       "consequence": "submit_blocked",
-      "todo": "Shorten the step timeouts, or start the run right after signing in."
+      "todo": "Give steps a shorter time limit under “If something goes wrong”, or start the run right after signing in."
     },
     "FLOW-IDENTITY-SECTION-ORDER": {
       "what": "The sections of the run are not in the allowed order.",
@@ -306,9 +316,9 @@
       "todo": "Put the person's steps first and the rest into top-level blocks 'as: service'."
     },
     "FLOW-IDENTITY-SECTION-TOO-LONG": {
-      "what": "The 'caller' section is too long.",
+      "what": "The workflow runs with the rights of the person who starts it; for that its steps may take at most 10 minutes together. A step without its own time limit counts with 5 minutes.",
       "consequence": "submit_blocked",
-      "todo": "Shorten the step timeouts or use run_as mode 'service'."
+      "todo": "Give steps a shorter time limit under “If something goes wrong”, or let the workflow run with a service account under “More settings › Identity”."
     },
     "FLOW-IDENTITY-SERVICE-IDENTITY": {
       "what": "Mode 'service' needs an identity.",
@@ -321,9 +331,9 @@
       "todo": "Enter a declared service account svc-flow-<purpose>."
     },
     "FLOW-IDENTITY-SERVICE-REQUIRED": {
-      "what": "This trigger needs mode 'service'.",
+      "what": "This trigger starts without a person and needs a service account.",
       "consequence": "submit_blocked",
-      "todo": "Use run_as mode 'service'."
+      "todo": "Choose a service account under “More settings › Identity”."
     },
     "FLOW-IDENTITY-WEBHOOK-PERSON": {
       "what": "A webhook with a person's token runs as that person.",
@@ -333,7 +343,7 @@
     "FLOW-KNOWLEDGE-NEEDS-PERSON": {
       "what": "“Find a knowledge source” only works with the identity of a person.",
       "consequence": "not_submitted",
-      "todo": "Under ‘More settings’, set the identity to “Person who starts the run”."
+      "todo": "Under “More settings › Identity”, set the identity to “Person who starts the run”."
     },
     "FLOW-KNOWLEDGE-NO-FEEDBACK": {
       "what": "A run reports no outcomes to the knowledge map.",
@@ -356,9 +366,14 @@
       "todo": "Write the target into the definition."
     },
     "FLOW-REF-MISSING": {
-      "what": "The step “{step}” uses “{value}”, which no longer exists in the workflow.",
+      "what": "The step “{step}” uses a value (“{value}”) that no longer exists in the workflow.",
       "consequence": "submit_blocked",
       "todo": "Choose the value in the step again."
+    },
+    "FLOW-TRIGGER-MISSING": {
+      "what": "No trigger: nothing starts the workflow.",
+      "consequence": "submit_blocked",
+      "todo": "Choose a trigger."
     },
     "FLOW-REL-ANSWER-SOURCE-CLASS": {
       "what": "The answer to the caller uses a source with a higher data class than the answer.",
@@ -456,14 +471,14 @@
       "todo": "Ask the operator to set the setting, or remove the reference."
     },
     "FLOW-REQUIRED-MISSING": {
-      "what": "“{field}” is missing in the step “{step}”.",
+      "what": "“{field}” is missing in the {kind} “{step}”.",
       "consequence": "submit_blocked",
-      "todo": "Open the step and fill in the field."
+      "todo": "Open the {kind} and fill in the field."
     },
     "FLOW-SCHEDULE-NO-SA": {
-      "what": "Scheduled workflows need a service account.",
+      "what": "Scheduled workflows run under your account with your delegation or under a service account.",
       "consequence": "not_submitted",
-      "todo": "Choose a service account under ‘More settings’ or ask {contact} for one."
+      "todo": "Choose “Me, also when it starts by itself” or a service account under “More settings › Identity”; ask {contact} for a service account."
     },
     "FLOW-SCHEMA-INVALID": {
       "what": "The definition breaks the format.",
@@ -541,7 +556,7 @@
       "todo": "Fix the type or register the provider."
     },
     "FLOW-TRIGGER-FIELD-UNKNOWN": {
-      "what": "The workflow reads a field its trigger does not supply.",
+      "what": "The step “{step}” uses a value (“{value}”) that its trigger does not supply.",
       "consequence": "submit_blocked",
       "todo": "Use a field from the trigger's event or remove the reference."
     },
@@ -549,6 +564,11 @@
       "what": "A checked pass hands rejected values to a person, but names nobody.",
       "consequence": "submit_blocked",
       "todo": "Add review.assignees (roles or persons), or use on_reject: fail."
+    },
+    "FLOW-WAIT-UNTIL-TIME": {
+      "what": "The fixed time to wait until is not an ISO 8601 time with its zone.",
+      "consequence": "submit_blocked",
+      "todo": "Give a time with its zone, such as 2027-01-04T08:00:00+01:00, or an expression ${…}."
     },
     "FLOW-YAML-ANCHOR": {
       "what": "Anchors and aliases are not allowed.",

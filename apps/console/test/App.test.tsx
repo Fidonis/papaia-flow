@@ -19,6 +19,13 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: "Abmelden" })).toBeNull();
   });
 
+  it("says a path no page takes is not found and leads back", async () => {
+    shown({ kind: "signed-in", name: "Anna", roles: ["flow-member"], csrf: "c" }, { path: "/workflows/gibt-es-nicht" });
+    expect(await screen.findByRole("heading", { name: "Seite nicht gefunden" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Zur Übersicht" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Zu den Abläufen" }).getAttribute("href")).toBe("/workflows");
+  });
+
   it("renders a name as text, never as markup", async () => {
     shown({ kind: "signed-in", name: "<img src=x onerror=alert(1)>", roles: [], csrf: "c" });
     expect(await screen.findByText("Angemeldet als <img src=x onerror=alert(1)>")).toBeTruthy();

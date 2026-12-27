@@ -57,6 +57,15 @@ def test_linear_steps_then_success(interp: Interpreter) -> None:
     assert r.end().outcome == "succeeded"
 
 
+def test_a_draft_with_its_trigger_alone_ends_at_once(interp: Interpreter) -> None:
+    # The editor saves and tests a new draft before its first step.
+    text = definition("- {id: a, type: set@1, values: {}}").replace(
+        "  steps:\n    - {id: a, type: set@1, values: {}}\n", "  steps: []\n"
+    )
+    assert "steps: []" in text
+    assert Replay(interp, text).end().outcome == "succeeded"
+
+
 def test_interpolation_keeps_types_or_forms_text(interp: Interpreter) -> None:
     # AR-46: a lone ${...} keeps its type; mixed text follows the text rules.
     r = Replay(
@@ -544,6 +553,19 @@ def test_expression_failure_fails_the_run(interp: Interpreter) -> None:
     end = r.end()
     assert (end.outcome, end.output["error"]["class"]) == ("failed", "expression")
     assert end.output["step"] == "a"
+
+
+def test_a_wait_until_without_a_zone_fails_the_run(interp: Interpreter) -> None:
+    # A Python error once (naive minus aware); now a failed run that says why.
+    for value in ("${trigger.data.at}", "${'tomorrow'}"):
+        r = Replay(
+            interp,
+            definition(f'- {{id: w, type: wait@1, until: "{value}"}}'),
+            {"data": {"at": "2027-01-04T08:00:00"}},
+        )
+        end = r.end()
+        assert (end.outcome, end.output["error"]["class"]) == ("failed", "expression"), value
+        assert end.output["step"] == "w"
 
 
 def test_env_values_reach_expressions(interp: Interpreter) -> None:

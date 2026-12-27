@@ -12,7 +12,7 @@ cases:
         subject: Offer for 200 valves
         text: Please send us an offer for 200 valves.
     results:
-      classify: {output: {intent: offer, need: "price list valves"}}
+      classify: {output: {data: {intent: offer, need: "price list valves"}}}
       lookup: {output: {pages: [{title: Price list}]}}
       draft: {output: {text: "Thank you for your request ..."}}
       release: {output: {decision: approved, form: {draft: "Thank you for your request ..."},
@@ -29,7 +29,7 @@ cases:
       data: {auto_submitted: false, thread_id: thread-2, ref: msg-2, from: customer-1@example,
              subject: Delivery time, text: "How long is the delivery time?"}
     results:
-      classify: {output: {intent: question, need: "delivery time"}}
+      classify: {output: {data: {intent: question, need: "delivery time"}}}
       lookup: {status: failed, error: {class: unavailable}}
       draft: {output: {text: "Our delivery time is ..."}}
       release: {output: {decision: approved, form: {draft: "Our delivery time is ..."}}}
@@ -45,7 +45,7 @@ cases:
       data: {auto_submitted: false, thread_id: thread-3, ref: msg-3, from: sender-9@example,
              subject: You won, text: Click here.}
     results:
-      classify: {output: {intent: spam, need: ""}}
+      classify: {output: {data: {intent: spam, need: ""}}}
       archive: {output: {}}
     expect:
       steps: [classify, "route[0]/archive"]
@@ -64,7 +64,7 @@ cases:
       data: {auto_submitted: false, thread_id: thread-5, ref: msg-5, from: customer-1@example,
              subject: Discount, text: "Can we get a discount?"}
     results:
-      classify: {output: {intent: question, need: "discount policy"}}
+      classify: {output: {data: {intent: question, need: "discount policy"}}}
       lookup: {output: {pages: []}}
       draft: {output: {text: "We grant ..."}}
       release: {output: {decision: rejected, form: null, decided_by: [person-clerk]}}
@@ -79,7 +79,7 @@ cases:
       data: {auto_submitted: false, thread_id: thread-6, ref: msg-6, from: customer-1@example,
              subject: Spare parts, text: "Do you still sell spare parts?"}
     results:
-      classify: {output: {intent: question, need: "spare parts"}}
+      classify: {output: {data: {intent: question, need: "spare parts"}}}
       lookup: {output: {pages: []}}
       draft: {output: {text: "Yes, ..."}}
       # The last escalation stage ends the task with the reject outcome.
@@ -95,7 +95,7 @@ cases:
       data: {auto_submitted: false, thread_id: thread-7, ref: msg-7, from: customer-1@example,
              subject: Catalogue, text: Please send the catalogue.}
     results:
-      classify: {output: {intent: question, need: "catalogue"}}
+      classify: {output: {data: {intent: question, need: "catalogue"}}}
       lookup: {output: {pages: []}}
       draft: {output: {text: "Attached ..."}}
       release: {output: {decision: approved, form: {draft: "Attached ..."}}}

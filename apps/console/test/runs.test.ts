@@ -91,6 +91,13 @@ describe("runIdOf", () => {
   });
 });
 
+describe("a problem without a step", () => {
+  it("reads the problem of a run that failed before any step", () => {
+    const got = parseRun({ run_id: 12, workflow: "w", state: "failed", payload_view: "withheld", steps: [], problem: { code: "FLOW-STEP-FAILED", attempts: 0, next: "ask_operator", step: "", reason: "FLOW-IDENTITY-SUBJECT-REFUSED" } });
+    expect(got?.problem).toEqual({ code: "FLOW-STEP-FAILED", attempts: 0, next: "ask_operator", step: "", reason: "FLOW-IDENTITY-SUBJECT-REFUSED" });
+  });
+});
+
 describe("readRun", () => {
   it("reads the run through flow-api with the session", async () => {
     const fetcher = vi.fn(async () => answer(200, API));

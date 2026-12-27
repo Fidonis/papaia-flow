@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuidedStartPage, Overview, slug, TemplatesPage } from "../src/Start";
 import { readTemplates } from "../src/startApi";
@@ -31,8 +31,24 @@ class MemoryStorage {
   }
 }
 
-const ACCOUNTS = { "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr"] } } };
+// The folders the person may create workflows in (ADR 0210).
+const folder = (path: string) => ({ path, title: null, parent: "/", depth: 1, may_create: true, may_manage: false, private: false });
+const FOLDERS = {
+  "GET /api/v1/folders?for=create": {
+    status: 200,
+    body: { folders: ["/office", "/personal", "/sales", "/team"].map(folder), default_folder: null, may_create_top: false },
+  },
+};
+const ACCOUNTS = { "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr"] } }, ...FOLDERS };
 const CREATED = { "POST /api/v1/start/drafts": { status: 201, body: { workflow: "urlaubsantrag", state: "draft", start: "guided" } } };
+
+// The folder field chooses a folder by itself once the list is there; a
+// choice made before that would be overwritten, so the test waits for it.
+async function pickFolder(path: string): Promise<void> {
+  const field = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+  await waitFor(() => expect(field.value).not.toBe(""));
+  fireEvent.change(field, { target: { value: path } });
+}
 
 describe("Overview", () => {
   it("welcomes an author with three ways and can be dismissed and brought back", () => {
@@ -83,7 +99,8 @@ describe("the figures on the overview", () => {
     render(<Overview lang="de" name="Anna" roles={["flow-author"]} storage={null} figures={async () => few} />);
     const row = await screen.findByRole("region", { name: "Ihre Abläufe in den letzten 30 Tagen" });
     expect(row.textContent).toContain("ab fünf Läufen");
-    expect(row.textContent).toContain("je Ablauf unter Weitere Einstellungen eintragen");
+    // Not a bare dash: it says that the time is not set yet and where to set it.
+    expect(row.textContent).toContain("Gesparte ZeitNoch offenTragen Sie im Ablauf unter „Weitere Einstellungen“ ein, wie viele Minuten ein Lauf spart.");
   });
 
   it("reads the figures from flow-api and shows nothing without them or to a person who does not build", async () => {
@@ -121,7 +138,7 @@ describe("GuidedStartPage", () => {
 
     expect(screen.getByRole("heading", { name: "Wer entscheidet?" })).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Eine bestimmte Person"));
-    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-ben" } });
+    fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-ben" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
 
     expect(screen.getByRole("heading", { name: "Wer erfährt das Ergebnis?" })).toBeTruthy();
@@ -132,7 +149,7 @@ describe("GuidedStartPage", () => {
     expect(screen.getByRole("heading", { name: "Wie heißt der Ablauf?" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Urlaubsantrag" } });
     expect((screen.getByLabelText("Kurzname") as HTMLInputElement).value).toBe("urlaubsantrag");
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "personal" } });
+    await pickFolder("/personal");
     expect(screen.getByText(/laufen unter einem Dienstkonto/)).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
     await act(async () => {
@@ -157,7 +174,8 @@ describe("GuidedStartPage", () => {
       title: "Urlaubsantrag",
       service_account: "svc-flow-hr",
     });
-    expect(screen.getByRole("status").textContent).toContain("Entwurf „urlaubsantrag“ angelegt.");
+    expect(screen.getByRole("status").textContent).toContain("Entwurf „Urlaubsantrag“ angelegt.");
+    expect(screen.getByRole("link", { name: "Entwurf öffnen" }).getAttribute("href")).toBe("/workflows/urlaubsantrag/edit");
   });
 
   it("skips the form question, needs no account without waiting, and shows the refusal of flow-api", async () => {
@@ -173,14 +191,11 @@ describe("GuidedStartPage", () => {
     expect(screen.getByRole("heading", { name: "Wann soll der Ablauf starten?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
-    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
+    fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Bericht" } });
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "/x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
-    expect(screen.getByRole("alert").textContent).toContain("Geben Sie einen Ordner");
     expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "team" } });
+    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/team" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     });
@@ -224,10 +239,10 @@ describe("GuidedStartPage", () => {
     fireEvent.change(screen.getByLabelText("Schlagwort"), { target: { value: "Rechnung" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
-    fireEvent.change(screen.getByLabelText("Kennung der Person"), { target: { value: "P-anna" } });
+    fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Rechnungen" } });
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "office" } });
+    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/office" } });
     // Starting by itself, the workflow runs under a service account.
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
     await act(async () => {
@@ -276,6 +291,7 @@ describe("TemplatesPage", () => {
     const { fetcher, posts } = api({
       ...ACCOUNTS,
       ...CREATED,
+      "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr", "svc-flow-it"] } },
       "GET /api/v1/start/templates": { status: 200, body: GALLERY },
     });
     render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
@@ -285,7 +301,10 @@ describe("TemplatesPage", () => {
     expect(items[1]!.textContent).toContain("Gesperrt Nicht verfügbar: Zu festen Zeiten ist in dieser Installation nicht vorhanden.");
     fireEvent.click(screen.getByRole("button", { name: "Urlaubsantrag übernehmen" }));
     expect((screen.getByLabelText("Titel") as HTMLInputElement).value).toBe("Urlaubsantrag");
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "personal" } });
+    await pickFolder("/personal");
+    // The form takes the place of the tiles, with the keyboard in it.
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText("Titel"));
     fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     expect(screen.getByRole("alert").textContent).toBe("Wählen Sie ein Dienstkonto.");
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
@@ -299,7 +318,47 @@ describe("TemplatesPage", () => {
       title: "Urlaubsantrag",
       service_account: "svc-flow-hr",
     });
-    expect(screen.getByRole("status").textContent).toContain("angelegt");
+    // The title, not the short name.
+    expect(screen.getByRole("status").textContent).toContain("Entwurf „Urlaubsantrag“ angelegt");
+  });
+
+  it("asks who decides and who is told, and says when the name is taken", async () => {
+    const who = [
+      { name: "team-lead", title: { de: "Wer entscheidet über den Urlaub?", en: "Who decides?" } },
+      { name: "hr", title: { de: "Wer erfährt die Entscheidung?", en: "Who is told?" } },
+      { name: "Bad Name", title: { de: "x" } },
+    ];
+    const { fetcher, posts } = api({
+      ...ACCOUNTS,
+      "GET /api/v1/start/templates": { status: 200, body: { templates: [{ ...GALLERY.templates[0], who }] } },
+      "POST /api/v1/start/drafts": { status: 409, body: { code: "FLOW-CLONE-NAME-TAKEN", title: "x" } },
+    });
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Urlaubsantrag übernehmen" }));
+    const folderField = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+    await waitFor(() => expect(folderField.value).not.toBe(""));
+    // The only service account is chosen already.
+    expect(((await screen.findByLabelText("Dienstkonto")) as HTMLSelectElement).value).toBe("svc-flow-hr");
+    const send = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+      });
+    };
+    await send();
+    expect(screen.getByRole("alert").textContent).toBe("Nennen Sie zu jeder Frage eine Gruppe oder eine Person.");
+    expect(posts).toHaveLength(0);
+    const decides = within(screen.getByRole("group", { name: "Wer entscheidet über den Urlaub?" }));
+    fireEvent.change(decides.getAllByRole("combobox")[0] as HTMLElement, { target: { value: "person" } });
+    fireEvent.change(decides.getByLabelText("Name der Person"), { target: { value: "P-ben" } });
+    fireEvent.change(within(screen.getByRole("group", { name: "Wer erfährt die Entscheidung?" })).getByLabelText("Name der Gruppe"), { target: { value: " personal " } });
+    await send();
+    expect(posts[0]?.body).toMatchObject({ service_account: "svc-flow-hr", who: { "team-lead": { kind: "person", subject: "P-ben" }, hr: { kind: "group", subject: "personal" } } });
+    expect(screen.getByRole("alert").textContent).toBe("Diesen Kurznamen hat schon ein Ablauf. Wählen Sie einen anderen.");
+    expect(screen.getByLabelText("Kurzname").closest("details")?.open).toBe(true);
+    await send();
+    expect(posts[1]?.headers["Idempotency-Key"]).not.toBe(posts[0]?.headers["Idempotency-Key"]);
+    fireEvent.click(screen.getByRole("button", { name: "Zurück zu den Vorlagen" }));
+    expect(screen.getByRole("button", { name: "Urlaubsantrag übernehmen" })).toBeTruthy();
   });
 
   it("shows an administrator the way to the connections a locked template needs", async () => {
@@ -327,19 +386,84 @@ describe("TemplatesPage", () => {
     expect(section.getAllByRole("listitem")).toHaveLength(1);
     fireEvent.click(section.getByRole("button", { name: "Angebot übernehmen" }));
     expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "sales" } });
+    const folderField = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+    await waitFor(() => expect(folderField.value).not.toBe(""));
+    fireEvent.change(folderField, { target: { value: "/sales" } });
+    await waitFor(() => expect(folderField.value).toBe("/sales"));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     });
+    await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.body).toEqual({ own_template: 7, name: "angebot", folder: "sales", title: "Angebot" });
     cleanup();
     render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} />);
     fireEvent.click(await screen.findByRole("button", { name: "Vorlage Angebot entfernen" }));
     expect(fetcher.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+    const dialog = await screen.findByRole("dialog");
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Vorlage entfernen" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Vorlage entfernen" }));
     });
-    expect(fetcher.mock.calls.some(([path, init]) => init?.method === "DELETE" && path === "/api/v1/start/templates/7")).toBe(true);
+    await waitFor(() => expect(fetcher.mock.calls.some(([path, init]) => init?.method === "DELETE" && path === "/api/v1/start/templates/7")).toBe(true));
+  });
+
+  const OFFER = {
+    templates: [
+      {
+        template: "offer-from-word",
+        title: { de: "Angebot aus einer Word-Vorlage", en: "Offer from a Word template" },
+        description: { de: "Kunde und Positionen.", en: "Customer and items." },
+        connections: [{ name: "ablage", provider: "files", title: { de: "Dateiablage", en: "File storage" } }, { name: "Bad Name" }],
+      },
+    ],
+  };
+  const takeOffer = async (connections: unknown[], roles: string[] = []) => {
+    const { fetcher, posts } = api({
+      ...ACCOUNTS,
+      ...CREATED,
+      "GET /api/v1/start/templates": { status: 200, body: OFFER },
+      "GET /api/v1/editor/connections?folder=%2Fsales": { status: 200, body: { folder: "/sales", connections } },
+    });
+    render(<TemplatesPage lang="de" csrf="c" fetcher={fetcher} roles={roles} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Angebot aus einer Word-Vorlage übernehmen" }));
+    const folderField = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+    await waitFor(() => expect(folderField.value).not.toBe(""));
+    fireEvent.change(folderField, { target: { value: "/sales" } });
+    fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
+    return posts;
+  };
+  const create = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
+    });
+  };
+
+  it("asks for the connection a template needs among the fitting ones of the folder", async () => {
+    const posts = await takeOffer([
+      { name: "vertrieb", provider: "files" },
+      { name: "archiv", provider: "files" },
+      { name: "post", provider: "mail" },
+    ]);
+    const select = (await screen.findByLabelText("Verbindung für: Dateiablage")) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(["", "vertrieb", "archiv"]);
+    await create();
+    expect(screen.getByRole("alert").textContent).toBe("Wählen Sie die Verbindung, die der Ablauf nutzt.");
+    expect(posts).toHaveLength(0);
+    fireEvent.change(select, { target: { value: "archiv" } });
+    await create();
+    expect(posts[0]?.body).toMatchObject({ template: "offer-from-word", folder: "sales", connections: { ablage: "archiv" } });
+  });
+
+  it("takes the only fitting connection and says when there is none", async () => {
+    const posts = await takeOffer([{ name: "vertrieb", provider: "files" }]);
+    expect(((await screen.findByLabelText("Verbindung für: Dateiablage")) as HTMLSelectElement).value).toBe("vertrieb");
+    await create();
+    expect(posts[0]?.body.connections).toEqual({ ablage: "vertrieb" });
+    cleanup();
+    const none = await takeOffer([{ name: "post", provider: "mail" }], ["flow-admin"]);
+    expect(await screen.findByText(/Dateiablage: Keine passende Verbindung/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Verbindungen einrichten" })).toBeTruthy();
+    await create();
+    expect(none).toHaveLength(0);
   });
 
   it("tells a person without the right of an author that they cannot create workflows", async () => {

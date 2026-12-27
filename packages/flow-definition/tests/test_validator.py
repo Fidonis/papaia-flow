@@ -146,6 +146,25 @@ def test_notes_read_the_trigger_and_steps_only() -> None:
     assert "FLOW-EXPR-UNKNOWN-STEP" in _codes(unknown)
 
 
+def test_a_step_id_with_a_dash_is_read_by_index() -> None:
+    """The editor names new steps after their block (``docs-pdf_text``). After a
+    dot the dash is a subtraction; the index form reads the step and is checked
+    like any other step reference."""
+    first = "    - {id: docs-pdf_text, type: set@1, values: {text: hallo}}\n"
+
+    def reading(ref: str) -> str:
+        return with_steps(first + f'    - {{id: b, type: set@1, values: {{x: "${{{ref}}}"}}}}\n')
+
+    assert validate_text(reading("steps['docs-pdf_text'].output.text")).ok
+    assert _codes(reading("steps.docs-pdf_text.output.text")) == ["FLOW-EXPR-UNDECLARED"]
+    assert _codes(reading("steps['docs-other'].output.text")) == ["FLOW-EXPR-UNKNOWN-STEP"]
+    later = with_steps(
+        "    - {id: b, type: set@1, values: {x: \"${steps['docs-pdf_text'].output.text}\"}}\n"
+        + first
+    )
+    assert _codes(later) == ["FLOW-EXPR-FORWARD-REFERENCE"]
+
+
 def test_container_cannot_read_its_own_children_in_its_header() -> None:
     steps = (
         "    - id: loop\n      type: repeat@1\n      max: 3\n"
@@ -191,6 +210,27 @@ def test_validate_rules_may_read_input() -> None:
 def test_hosts_and_secrets_are_rejected(value: str) -> None:
     text = with_steps(f"    - {{id: a, type: x/y@1, input: {{v: '{value}'}}}}\n")
     assert any(c in ("FLOW-DEF-HOST", "FLOW-DEF-SECRET") for c in _codes(text))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "anna@firma.example.de",
+        "a.b@firma.example.com, buchhaltung@firma.de",
+        "Fragen an info@firma.de",
+    ],
+)
+def test_a_mail_address_is_no_host(value: str) -> None:
+    """A recipient names a mailbox; the mail step sends through its connection."""
+    text = with_steps(
+        f"    - {{id: a, type: mail/send@1, connection: m, input: {{to: '{value}'}}}}\n"
+    )
+    assert "FLOW-DEF-HOST" not in _codes(text)
+
+
+def test_a_host_beside_a_mail_address_is_still_rejected() -> None:
+    text = with_steps("    - {id: a, type: x/y@1, input: {v: 'info@firma.de via mail.firma.de'}}\n")
+    assert "FLOW-DEF-HOST" in _codes(text)
 
 
 @pytest.mark.parametrize(
@@ -364,25 +404,44 @@ def test_caller_synchronous_section_is_allowed() -> None:
 
 def test_caller_section_longer_than_p05_is_rejected() -> None:
     """T-74: three steps with the default timeout of 300 s exceed 600 s."""
-    steps = "".join(f"    - {{id: s{i}, type: set@1, values: {{}}}}\n" for i in range(3))
+    steps = "".join(f"    - {{id: s{i}, type: mcp@1, server: S, tool: t}}\n" for i in range(3))
     assert "FLOW-IDENTITY-SECTION-TOO-LONG" in _codes(with_steps(steps, run_as=CALLER))
     short = "".join(
-        f"    - {{id: s{i}, type: set@1, values: {{}}, timeout: 60s}}\n" for i in range(3)
+        f"    - {{id: s{i}, type: mcp@1, server: S, tool: t, timeout: 60s}}\n" for i in range(3)
     )
     assert "FLOW-IDENTITY-SECTION-TOO-LONG" not in _codes(with_steps(short, run_as=CALLER))
+
+
+def test_caller_section_counts_only_steps_the_planner_plans() -> None:
+    """Value steps, ends and containers take no time of their own: a guard
+    (a try with a value step or an end) leaves a short section short."""
+    guarded = (
+        "    - id: guard\n"
+        "      type: try@1\n"
+        "      steps: [{id: call, type: mcp@1, server: S, tool: t}]\n"
+        "      catch:\n"
+        "        - {id: note, type: set@1, values: {failed: true}}\n"
+        "        - {id: stop, type: end@1, outcome: failed}\n"
+        "    - {id: keep, type: set@1, values: {}}\n"
+        "    - {id: shape, type: transform@1, output: {}}\n"
+        "    - {id: call2, type: mcp@1, server: S, tool: t}\n"
+    )
+    assert "FLOW-IDENTITY-SECTION-TOO-LONG" not in _codes(with_steps(guarded, run_as=CALLER))
+    values = "".join(f"    - {{id: s{i}, type: set@1, values: {{}}}}\n" for i in range(5))
+    assert validate_text(with_steps(values, run_as=CALLER)).warnings == []
 
 
 def test_caller_section_above_300_s_gets_a_warning() -> None:
     """T-74: a section that can outlast a fresh 300 s token is valid but flagged."""
     steps = "".join(
-        f"    - {{id: s{i}, type: set@1, values: {{}}, timeout: 120s}}\n" for i in range(3)
+        f"    - {{id: s{i}, type: mcp@1, server: S, tool: t, timeout: 120s}}\n" for i in range(3)
     )
     report = validate_text(with_steps(steps, run_as=CALLER))
     assert report.ok
     assert [w.code for w in report.warnings] == ["FLOW-IDENTITY-SECTION-LONG"]
     assert report.to_dict()["warnings"] == [w.to_dict() for w in report.warnings]
     short = "".join(
-        f"    - {{id: s{i}, type: set@1, values: {{}}, timeout: 100s}}\n" for i in range(3)
+        f"    - {{id: s{i}, type: mcp@1, server: S, tool: t, timeout: 100s}}\n" for i in range(3)
     )
     assert validate_text(with_steps(short, run_as=CALLER)).warnings == []
     service = with_steps(steps, run_as="{mode: service, identity: svc-flow-x}")
@@ -494,6 +553,53 @@ def test_an_events_account_is_a_valid_service_account() -> None:
 def test_modes_not_offered_in_1_0(mode: str) -> None:
     text = with_steps("    - {id: a, type: set@1, values: {}}\n", run_as=f"{{mode: {mode}}}")
     assert _codes(text) == ["FLOW-IDENTITY-MODE-UNAVAILABLE"]
+
+
+DELEGATED = ValidatorSettings(delegated_person_runs=True)
+OWNER = "{mode: owner}"
+
+
+def _owner_codes(steps: str, triggers: str) -> list[str]:
+    text = with_steps(steps, run_as=OWNER, triggers=triggers)
+    return [i.code for i in validate_text(text, DELEGATED).issues]
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        "schedule/cron@1",
+        "paperless/document_added@1",
+        "manual@1",
+        "form@1",
+    ],
+)
+def test_the_owner_runs_what_starts_by_itself_with_the_delegation(trigger: str) -> None:
+    # ADR 0214: no service account for a schedule or an event run as the owner.
+    steps = "    - {id: a, type: set@1, values: {}}\n    - {id: w, type: wait@1, duration: 1h}\n"
+    assert _owner_codes(steps, f"    - {{id: t, type: {trigger}}}\n") == []
+
+
+@pytest.mark.parametrize(
+    "trigger", ["webhook@1", "acme/webhook@1", "webhook/receive@1", "workflow@1"]
+)
+def test_no_webhook_and_no_workflow_starts_a_run_as_the_owner(trigger: str) -> None:
+    steps = "    - {id: a, type: set@1, values: {}}\n"
+    codes = _owner_codes(steps, f"    - {{id: t, type: {trigger}}}\n")
+    if trigger == "acme/webhook@1":  # an event of a provider, not a webhook
+        assert codes == []
+    else:
+        assert codes == ["FLOW-IDENTITY-SERVICE-REQUIRED"]
+
+
+def test_a_run_as_the_owner_has_no_service_section_and_no_batch() -> None:
+    steps = (
+        "    - id: b\n      type: block@1\n      as: service\n"
+        "      steps: [{id: a, type: set@1, values: {}}]\n"
+        "    - {id: s, type: subflow@1, digest: 'sha256:" + "a" * 64 + "'}\n"
+    )
+    codes = _owner_codes(steps, "    - {id: t, type: schedule/cron@1}\n")
+    assert "FLOW-IDENTITY-SECTION-ORDER" in codes
+    assert "FLOW-IDENTITY-CALLER-WAITING" in codes
 
 
 def test_an_approval_lends_no_rights() -> None:
@@ -829,3 +935,68 @@ def test_parameters_of_a_sql_step_and_other_providers_stay_expressions() -> None
     )
     assert _codes(with_steps(sql)) == []
     assert _codes(with_steps(other)) == []
+
+
+@pytest.mark.parametrize(
+    ("steps", "pointer"),
+    [
+        (
+            '    - {id: a, type: set@1, values: {}, when: "trigger.amount > 10"}\n',
+            "/spec/steps/0/when",
+        ),
+        (
+            "    - id: s\n      type: switch@1\n      cases:\n"
+            '        - when: "amount ${trigger.amount}"\n'
+            "          steps: [{id: a, type: set@1, values: {}}]\n",
+            "/spec/steps/0/cases/0/when",
+        ),
+        (
+            '    - id: r\n      type: repeat@1\n      max: 3\n      until: "true"\n'
+            "      steps: [{id: a, type: set@1, values: {}}]\n",
+            "/spec/steps/0/until",
+        ),
+        (
+            '    - id: f\n      type: for@1\n      items: "a, b, c"\n'
+            "      steps: [{id: a, type: set@1, values: {}}]\n",
+            "/spec/steps/0/items",
+        ),
+    ],
+)
+def test_a_condition_or_list_is_one_whole_expression(steps: str, pointer: str) -> None:
+    # Text instead of or around ${…} renders to a string: never true, no list.
+    issues = validate_text(with_steps(steps)).issues
+    assert [(i.code, i.path) for i in issues] == [("FLOW-EXPR-NOT-EXPRESSION", pointer)]
+
+
+def test_a_condition_of_a_trigger_is_one_whole_expression() -> None:
+    text = with_steps(
+        "    - {id: a, type: set@1, values: {}}\n",
+        triggers='    - {id: start, type: manual@1, when: "yes"}\n',
+    )
+    assert _codes(text) == ["FLOW-EXPR-NOT-EXPRESSION"]
+
+
+@pytest.mark.parametrize(
+    ("until", "ok"),
+    [
+        ("2027-01-04T08:00:00+01:00", True),
+        ("2027-01-04T07:00:00Z", True),
+        ("${now + duration('1h')}", True),
+        ("2027-01-04T08:00:00", False),
+        ("next monday", False),
+    ],
+)
+def test_a_fixed_wait_until_is_a_time_with_its_zone(until: str, ok: bool) -> None:
+    codes = _codes(with_steps(f'    - {{id: w, type: wait@1, until: "{until}"}}\n'))
+    assert codes == ([] if ok else ["FLOW-WAIT-UNTIL-TIME"])
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "{id: ok, type: approval@1, assignees: {}, outcomes: [approve, reject]}",
+        "{id: tell, type: notify@1, to: {}, text: Hello.}",
+    ],
+)
+def test_an_empty_set_of_assignees_or_recipients_is_refused(step: str) -> None:
+    assert "FLOW-SCHEMA-RANGE" in _codes(with_steps(f"    - {step}\n"))

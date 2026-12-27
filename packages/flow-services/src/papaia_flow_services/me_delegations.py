@@ -7,6 +7,9 @@ delegations Flow holds for the signed-in person:
 * ``GET /me/delegations``: every delegation of the caller, newest first, at
   most 100, with purpose, grant time, last use and both ends; never material.
 * ``GET /me/delegations/{id}``: one of them.
+* ``GET /me/owner-workflows``: the active workflows that run as the caller
+  because the caller submitted their release in mode ``owner`` (ADR 0214),
+  so the person sees what their delegation is used for.
 * ``DELETE /me/delegations/{id}`` and ``DELETE /me/delegations/{id}/flow.run``
   (the form per purpose the personal area sends; Flow holds one purpose):
   the person revokes it. The sealed offline token is deleted, the IdP ends
@@ -32,6 +35,8 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
+from papaia_flow_definition.errors import DefinitionError
+from papaia_flow_definition.strict_yaml import load
 from papaia_flow_services.me_settings import not_found, operation_id, person_of
 from papaia_flow_services.problems import ApiError
 from papaia_flow_services.run_delegation import (
@@ -46,6 +51,7 @@ if TYPE_CHECKING:
     from papaia_flow_services.api import Call, FlowApi
 
 PATH = "/me/delegations"
+OWNER_PATH = "/me/owner-workflows"
 LISTED = "me_delegations"
 ONE = "me_delegation"
 REVOKE = "me_delegation_revoke"
@@ -82,6 +88,34 @@ def view(delegation: Delegation) -> dict[str, Any]:
 async def list_my_delegations(api: FlowApi, call: Call) -> tuple[int, Any]:
     person = person_of(call)
     return 200, await api.control.send(LISTED, {"person": person}, secrets.token_hex(32))
+
+
+def _title(definition: str, name: str) -> str:
+    try:
+        meta = load(definition).data.get("metadata") or {}
+    except DefinitionError:
+        return name
+    title = meta.get("title")
+    return title if isinstance(title, str) and title else name
+
+
+async def list_my_owner_workflows(api: FlowApi, call: Call) -> tuple[int, Any]:
+    """The active workflows that run as the caller (ADR 0214): only those
+    whose active release the caller submitted, never another person's."""
+    person = person_of(call)
+    rows = await api.deployments.all_active()
+    owned = [
+        {
+            "workflow": dep["workflow"],
+            "title": _title(str(dep["definition"]), str(dep["workflow"])),
+            "folder": dep["folder"],
+            "since": dep["created_at"],
+        }
+        for dep in rows
+        if dep.get("run_owner") == person
+    ]
+    owned.sort(key=lambda w: (str(w["title"]).casefold(), str(w["workflow"])))
+    return 200, {"workflows": owned}
 
 
 async def get_my_delegation(api: FlowApi, call: Call) -> tuple[int, Any]:
@@ -164,6 +198,15 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
     },
     {
         "method": "GET",
+        "path": OWNER_PATH,
+        "name": "list_my_owner_workflows",
+        "resource": "tasks",
+        "summary": "Active workflows that run as the caller because the caller submitted"
+        " their release in mode owner (ADR 0214); " + _PERSONAL,
+        "no_store": True,
+    },
+    {
+        "method": "GET",
         "path": PATH + "/{delegation_id}",
         "name": "get_my_delegation",
         "resource": "tasks",
@@ -192,6 +235,7 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
 
 HANDLERS: dict[str, Handler] = {
     "list_my_delegations": list_my_delegations,
+    "list_my_owner_workflows": list_my_owner_workflows,
     "get_my_delegation": get_my_delegation,
     "revoke_my_delegation": revoke_my_delegation,
     "revoke_my_delegation_purpose": revoke_my_delegation,

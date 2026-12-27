@@ -68,10 +68,10 @@ function Page({
     return <TemplatesPage lang={lang} csrf={csrf} roles={roles} contact={contact} />;
   }
   if (path === "/admin/service-accounts") {
-    return <ServiceAccountsPage lang={lang} />;
+    return <ServiceAccountsPage lang={lang} csrf={csrf} />;
   }
   if (path === "/admin/settings") {
-    return <SettingsPage lang={lang} />;
+    return <SettingsPage lang={lang} csrf={csrf} />;
   }
   if (path === "/admin/settings/services") {
     return <ServicesPage lang={lang} />;
@@ -101,11 +101,11 @@ function Page({
     return <Library lang={lang} csrf={csrf} />;
   }
   if (path === "/workflows/new") {
-    return <NewWorkflowPage lang={lang} csrf={csrf} />;
+    return <NewWorkflowPage lang={lang} csrf={csrf} admin={roles.includes("flow-admin")} />;
   }
   const edited = EDIT.exec(path)?.[1];
   if (edited !== undefined) {
-    return <EditWorkflowPage lang={lang} csrf={csrf} workflow={edited} />;
+    return <EditWorkflowPage lang={lang} csrf={csrf} workflow={edited} admin={roles.includes("flow-admin")} />;
   }
   const task = APPROVAL.exec(path)?.[1];
   if (task !== undefined) {
@@ -136,7 +136,22 @@ function Page({
   if (runId !== null) {
     return <RunPage lang={lang} runId={runId} csrf={csrf} />;
   }
-  return <Lead>{text(lang, "start.signedInAs", { name })}</Lead>;
+  // No page of the console takes this address: say so and lead back.
+  return (
+    <section aria-labelledby="not-found-title" className={classes.stack}>
+      <h2 id="not-found-title">{text(lang, "notFound.title")}</h2>
+      <p>{text(lang, "notFound.text")}</p>
+      <p className={classes.formActions}>
+        <a className={classes.btn} data-pk-variant="primary" href="/">
+          {text(lang, "notFound.home")}
+        </a>
+        <a className={classes.btn} data-pk-variant="secondary" href="/workflows">
+          {text(lang, "notFound.library")}
+        </a>
+      </p>
+      <Lead>{text(lang, "start.signedInAs", { name })}</Lead>
+    </section>
+  );
 }
 
 // flow-api renders the kit frame around this content: the page heading, the
@@ -186,8 +201,33 @@ export function App({
     );
   }
   return (
-    <Suspense fallback={<Loading lang={lang} />}>
-      <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} roles={state.roles} contact={state.contact ?? null} />
-    </Suspense>
+    <>
+      <FrameNotice lang={lang} search={search} />
+      <Suspense fallback={<Loading lang={lang} />}>
+        <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} roles={state.roles} contact={state.contact ?? null} />
+      </Suspense>
+    </>
   );
+}
+
+/** The marker flow-api adds when a choice of the frame (appearance, language) could not be stored. */
+export const FRAME_UNSAVED = "pk_notice=frame-unsaved";
+
+// A choice in the frame is a form of the page; when the platform's settings
+// could not store it, flow-api sends the person back with a marker instead of
+// an error document, and the page says so once.
+function FrameNotice({ lang, search }: { readonly lang: Language; readonly search: string }) {
+  const shown = search.replace(/^\?/, "").split("&").includes(FRAME_UNSAVED);
+  useEffect(() => {
+    if (shown && typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("pk_notice");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+  }, [shown]);
+  return shown ? (
+    <Alert tone="warning">
+      <Message>{text(lang, "frame.unsaved")}</Message>
+    </Alert>
+  ) : null;
 }

@@ -82,8 +82,24 @@ MANIFEST: dict[str, Any] = {
                     "required": ["workflow"],
                     "additionalProperties": False,
                     "properties": {
-                        "workflow": {"type": "string", "minLength": 1},
-                        "type": {"type": "string", "minLength": 1},
+                        "workflow": {
+                            "type": "string",
+                            "minLength": 1,
+                            "x-title": {"de": "Ablauf", "en": "Workflow"},
+                            "x-description": {
+                                "de": "Name des Ablaufs, der das Ereignis meldet.",
+                                "en": "Name of the workflow that emits the event.",
+                            },
+                        },
+                        "type": {
+                            "type": "string",
+                            "minLength": 1,
+                            "x-title": {"de": "Ereignisart", "en": "Event type"},
+                            "x-description": {
+                                "de": "Nur Ereignisse dieser Art; leer = jede Art.",
+                                "en": "Only events of this type; empty = every type.",
+                            },
+                        },
                     },
                 },
                 "events": [{"type": "*", "data_schema": {}}],

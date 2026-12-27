@@ -1,7 +1,8 @@
 import { act, waitFor, within, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import { Library } from "../src/Library";
+import { Library, type FolderOps } from "../src/Library";
+import type { Folder, FolderList } from "../src/folderApi";
 import { CHECK_FOLDER, endOfDay, query, readLibrary, share, withoutCheckFolder, type Filter, type Listing } from "../src/libraryApi";
 
 afterEach(cleanup);
@@ -37,6 +38,23 @@ function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+describe("the symbol of a workflow in the library", () => {
+  it("draws the stored symbol before the title, and the default for an unknown one", async () => {
+    const shown: Listing = {
+      workflows: [
+        { ...LISTING.workflows[0]!, workflow: "a", title: "Mit Symbol", icon: "calendar" },
+        { ...LISTING.workflows[0]!, workflow: "b", title: "Unbekannt", icon: "rocket" },
+      ],
+      folders: ["/a"],
+    };
+    render(<Library lang="de" csrf="c" read={async () => shown} figuresOf={async () => new Map()} />);
+    const link = await screen.findByRole("link", { name: /Mit Symbol/ });
+    expect(link.querySelector("[data-pk-symbol]")?.getAttribute("data-pk-symbol")).toBe("calendar");
+    const other = screen.getByRole("link", { name: /Unbekannt/ });
+    expect(other.querySelector("[data-pk-symbol]")?.getAttribute("data-pk-symbol")).toBe("flow");
+  });
+});
+
 describe("sorting and the run columns (study, 10 of 100)", () => {
   const two: Listing = {
     workflows: [
@@ -67,6 +85,27 @@ describe("sorting and the run columns (study, 10 of 100)", () => {
     expect(titles()).toEqual(["alpha", "Beta", "Gamma"]);
     fireEvent.click(screen.getByRole("button", { name: "Nach Fehlerquote sortieren" }));
     expect(titles()).toEqual(["Beta", "alpha", "Gamma"]);
+  });
+
+  it("names the owner by the name flow-api gives, not by the id", async () => {
+    const named: Listing = {
+      workflows: [{ ...LISTING.workflows[0]!, workflow: "a", title: "Beta", owner: "4f1c2d3e-0000-4000-8000-000000000001", owner_name: "Anna Huber" }],
+      folders: [],
+    };
+    render(<Library lang="de" csrf="c" read={async () => named} figuresOf={async () => figures} />);
+    expect(await screen.findByRole("cell", { name: "Anna Huber" })).toBeTruthy();
+    expect(screen.queryByText("4f1c2d3e-0000-4000-8000-000000000001")).toBeNull();
+  });
+
+  it("says „Unbekannte Person“ for an owner the directory names nobody, never the id", async () => {
+    const nameless: Listing = {
+      workflows: [{ ...LISTING.workflows[0]!, workflow: "a", title: "Beta", owner: "4f1c2d3e-0000-4000-8000-000000000001", owner_name: "" }],
+      folders: [],
+    };
+    render(<Library lang="de" csrf="c" read={async () => nameless} figuresOf={async () => figures} />);
+    const cell = await screen.findByRole("cell", { name: "Unbekannte Person" });
+    expect(cell.querySelector("[title]")?.getAttribute("title")).toBe("Kennung beginnt mit 4f1c2d3e");
+    expect(screen.queryByText(/4f1c2d3e-0000/)).toBeNull();
   });
 });
 
@@ -103,6 +142,7 @@ describe("library client", () => {
     expect(headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.parse(init.body as string)).toEqual({ workflow: "x", kind: "person", subject: "P-cem", level: "review" });
     expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1 }))).toEqual({ ok: true });
+    expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1, nobody_known: true }))).toEqual({ ok: true, nobody: true });
   });
 
   it("leaves the check folder and its workflows out of every listing", async () => {
@@ -210,6 +250,54 @@ describe("Library", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("lists who the workflow is shared with by name and ends a share after a question", async () => {
+    const rows = [
+      { id: 3, kind: "person" as const, subject: "P-cem", level: "review" as const, until: null },
+      { id: 4, kind: "group" as const, subject: "/dispo", level: "run" as const, until: "2020-01-31T22:59:59Z" },
+    ];
+    const shares = {
+      list: vi.fn(async () => [...rows]),
+      revoke: vi.fn(async () => {
+        rows.splice(0, 1);
+        return { ok: true as const };
+      }),
+    };
+    const directory = { search: async () => [], names: async (ids: readonly string[]) => (ids.includes("P-cem") ? [{ id: "P-cem", display: "Cem Demir (cem)" }] : []) };
+    render(<Library lang="de" csrf="c-5" read={async () => LISTING} shares={shares} directory={directory} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    const part = within(await screen.findByRole("region", { name: "Geteilt mit" }));
+    expect(await part.findByText(/Cem Demir \(cem\): Prüfen/)).toBeTruthy();
+    expect(part.getByText(/\/dispo: Ausführen, abgelaufen am/)).toBeTruthy();
+    expect(shares.list).toHaveBeenCalledWith("x");
+    fireEvent.click(part.getByRole("button", { name: "Teilen mit Cem Demir (cem) beenden" }));
+    expect(shares.revoke).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich beenden" }));
+    });
+    expect(shares.revoke).toHaveBeenCalledWith(3, "c-5");
+    expect(screen.getByText("Mit Cem Demir (cem) ist der Ablauf nicht mehr geteilt.")).toBeTruthy();
+    expect(part.queryByText(/Cem Demir/)).toBeNull();
+  });
+
+  it("takes back the confirmation of a share once a share is ended", async () => {
+    const rows = [{ id: 3, kind: "group" as const, subject: "/dispo", level: "run" as const, until: null }];
+    const shares = { list: vi.fn(async () => [...rows]), revoke: vi.fn(async () => ({ ok: true as const })) };
+    render(<Library lang="de" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} shares={shares} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    fireEvent.change(screen.getByLabelText("Person oder Gruppe"), { target: { value: "P-cem" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Teilen" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText("Geteilt.")).toBeTruthy();
+    const part = within(await screen.findByRole("region", { name: "Geteilt mit" }));
+    fireEvent.click(part.getByRole("button", { name: "Teilen mit /dispo beenden" }));
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich beenden" }));
+    });
+    expect(screen.queryByText("Geteilt.")).toBeNull();
+    expect(screen.getByText("Mit /dispo ist der Ablauf nicht mehr geteilt.")).toBeTruthy();
+  });
+
   it("confirms a share", async () => {
     render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} />);
     fireEvent.click(await screen.findByRole("button", { name: "Share" }));
@@ -219,6 +307,16 @@ describe("Library", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
     });
     expect(screen.getByRole("status").textContent).toBe("Shared.");
+  });
+
+  it("says when nobody is known in the group it shared with", async () => {
+    render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const, nobody: true as const })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    fireEvent.change(screen.getByLabelText("Person or group"), { target: { value: "/sales" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText(/Flow knows nobody in this group yet/)).toBeTruthy();
   });
 });
 
@@ -309,5 +407,155 @@ describe("bundles in the library (#63)", () => {
     expect(await screen.findByText(/Es fehlt noch etwas/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "x-copy" }).getAttribute("href")).toBe("/workflows/x-copy/edit");
     expect(bring).toHaveBeenLastCalledWith('{"format": 2}', "c");
+  });
+});
+
+// -- folders: the tree, its menu and moving and copying a workflow (ADR 0210) ----
+
+describe("folders in the library", () => {
+  const folder = (path: string, extra: Partial<Folder> = {}): Folder => ({ path, title: null, parent: "/", depth: path.split("/").length - 1, may_create: true, may_manage: false, private: false, ...extra });
+  const TREE: FolderList = {
+    folders: [folder("/a", { title: "Abteilung A", may_manage: true }), folder("/b"), folder("/b/leer", { title: "Leer" })],
+    default_folder: null,
+    may_create_top: true,
+  };
+  const tree = async () => TREE;
+  const ops = (): FolderOps => ({
+    create: vi.fn(async () => ({ ok: true as const })),
+    rename: vi.fn(async () => ({ ok: true as const })),
+    move: vi.fn(async () => ({ ok: true as const })),
+    copy: vi.fn(async () => ({ ok: true as const })),
+  });
+
+  it("shows every folder the person sees, empty ones too, by display name", async () => {
+    const read = vi.fn(async () => LISTING);
+    render(<Library lang="de" csrf="c" read={read} folders={tree} />);
+    const nav = within(await screen.findByRole("navigation", { name: "Ordner" }));
+    expect(await nav.findByRole("button", { name: "Abteilung A" })).toBeTruthy();
+    expect(nav.getByRole("button", { name: "Leer" }).getAttribute("title")).toBe("/b/leer");
+    await act(async () => {
+      fireEvent.click(nav.getByRole("button", { name: "Leer" }));
+    });
+    expect(read).toHaveBeenLastCalledWith({ q: "", status: "", trigger: "", folder: "/b/leer" });
+    // A new workflow starts in the folder shown.
+    expect(nav.getByRole("link", { name: "Neuer Ablauf in diesem Ordner" }).getAttribute("href")).toBe("/workflows/new?folder=%2Fb%2Fleer");
+    // Only the owner of a folder gets its menu.
+    expect(nav.getByLabelText("Ordner „Abteilung A“: weitere Aktionen")).toBeTruthy();
+    expect(nav.queryByLabelText("Ordner „B“: weitere Aktionen")).toBeNull();
+  });
+
+  it("opens who has which role from the menu of a folder the person owns", async () => {
+    const list = vi.fn(async () => [{ id: 1, kind: "group" as const, subject: "/dispo", role: "runner" as const }]);
+    const accessOps = vi.fn(() => ({ list, add: vi.fn(), revoke: vi.fn() }));
+    render(<Library lang="de" csrf="c-9" read={async () => LISTING} folders={tree} accessOps={accessOps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Zugriff …" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Zugriff auf den Ordner „Abteilung A“" }));
+    expect(await dialog.findByRole("row", { name: /\/dispo/ })).toBeTruthy();
+    expect(accessOps).toHaveBeenCalledWith("c-9");
+    expect(list).toHaveBeenCalledWith("/a");
+  });
+
+  it("renames the display name only and creates a subfolder with a name", async () => {
+    const folderOps = ops();
+    const folders = vi.fn(tree);
+    render(<Library lang="de" csrf="c-2" read={async () => LISTING} folders={folders} folderOps={folderOps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Umbenennen …" }));
+    const rename = within(screen.getByRole("dialog", { name: "Ordner „Abteilung A“ umbenennen" }));
+    expect(rename.getByText(/Der Pfad \/a, die Rechte, die Freigaben und der Verlauf bleiben unverändert/)).toBeTruthy();
+    fireEvent.change(rename.getByLabelText("Name"), { target: { value: "Einkauf" } });
+    await act(async () => {
+      fireEvent.click(rename.getByRole("button", { name: "Namen speichern" }));
+    });
+    expect(folderOps.rename).toHaveBeenCalledWith("/a", "Einkauf", "c-2");
+    expect(screen.getByText("Der Name des Ordners ist geändert.")).toBeTruthy();
+    expect(folders).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Neuer Unterordner …" }));
+    const create = within(screen.getByRole("dialog", { name: "Neuer Unterordner …" }));
+    fireEvent.change(create.getByLabelText("Name"), { target: { value: "Bestellungen EU" } });
+    expect((create.getByLabelText("Kurzname im Pfad") as HTMLInputElement).value).toBe("bestellungen-eu");
+    await act(async () => {
+      fireEvent.click(create.getByRole("button", { name: "Ordner anlegen" }));
+    });
+    expect(folderOps.create).toHaveBeenCalledWith("/a/bestellungen-eu", "c-2");
+    expect(folderOps.rename).toHaveBeenLastCalledWith("/a/bestellungen-eu", "Bestellungen EU", "c-2");
+    expect(screen.getByText("Der Ordner /a/bestellungen-eu ist angelegt.")).toBeTruthy();
+  });
+
+  it("moves an active workflow as a draft and says that the active version stays", async () => {
+    const folderOps = ops();
+    const read = vi.fn(async () => ({ ...LISTING, workflows: [{ ...LISTING.workflows[0]!, may_edit: true, has_active: true }] }));
+    render(<Library lang="de" csrf="c-3" read={read} folders={tree} targets={tree} folderOps={folderOps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "In Ordner verschieben …" }));
+    const dialog = within(screen.getByRole("dialog", { name: "„Auftrag X“ in einen anderen Ordner verschieben" }));
+    expect(dialog.getByText(/Die aktive Version läuft im bisherigen Ordner weiter, bis die verschobene Version freigegeben ist/)).toBeTruthy();
+    const select = (await dialog.findByLabelText("Ordner")) as HTMLSelectElement;
+    // Not into the folder it is in.
+    expect([...select.options].map((o) => o.value)).not.toContain("/a");
+    fireEvent.change(select, { target: { value: "/b/leer" } });
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Verschieben" }));
+    });
+    expect(folderOps.move).toHaveBeenCalledWith("x", "/b/leer", "c-3");
+    expect(screen.getByText(/Als Entwurf in „Leer“ gespeichert/)).toBeTruthy();
+  });
+
+  it("says that the active version runs on also while a newer one is in review", async () => {
+    // The status reads in_review, yet a version runs: has_active decides the note.
+    const row = { ...LISTING.workflows[0]!, status: "in_review" as const, may_edit: true, has_active: true };
+    render(<Library lang="de" csrf="c" read={async () => ({ ...LISTING, workflows: [row] })} folders={tree} targets={tree} />);
+    fireEvent.click(await screen.findByRole("button", { name: "In Ordner verschieben …" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/Die aktive Version läuft im bisherigen Ordner weiter/)).toBeTruthy();
+    expect(dialog.getByText(/wartet gerade auf ihre Prüfung/)).toBeTruthy();
+    cleanup();
+
+    // A draft that never ran: neither note.
+    const draft = { ...LISTING.workflows[0]!, status: "draft" as const, may_edit: true, has_active: false };
+    render(<Library lang="de" csrf="c" read={async () => ({ ...LISTING, workflows: [draft] })} folders={tree} targets={tree} />);
+    fireEvent.click(await screen.findByRole("button", { name: "In Ordner verschieben …" }));
+    const plain = within(screen.getByRole("dialog"));
+    expect(plain.getByText(/wird als Entwurf im neuen Ordner gespeichert/)).toBeTruthy();
+    expect(plain.queryByText(/Die aktive Version läuft/)).toBeNull();
+    expect(plain.queryByText(/wartet gerade auf ihre Prüfung/)).toBeNull();
+  });
+
+  it("keeps a new folder whose name could not be set and says so", async () => {
+    const folderOps = { ...ops(), rename: vi.fn(async () => ({ ok: false as const, code: "FLOW-X", text: "kaputt" })) };
+    render(<Library lang="de" csrf="c" read={async () => LISTING} folders={tree} folderOps={folderOps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Neuer Ordner …" }));
+    const create = within(screen.getByRole("dialog"));
+    fireEvent.change(create.getByLabelText("Name"), { target: { value: "Einkauf" } });
+    await act(async () => {
+      fireEvent.click(create.getByRole("button", { name: "Ordner anlegen" }));
+    });
+    expect(folderOps.create).toHaveBeenCalledWith("/einkauf", "c");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/Der Ordner \/einkauf ist angelegt, sein Name konnte aber nicht gesetzt werden/)).toBeTruthy();
+  });
+
+  it("copies into a folder and opens the copy; without the own right both stay disabled", async () => {
+    const folderOps = ops();
+    const go = vi.fn();
+    render(<Library lang="de" csrf="c-4" read={async () => LISTING} folders={tree} targets={tree} folderOps={folderOps} go={go} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kopieren …" }));
+    const dialog = within(screen.getByRole("dialog", { name: "„Auftrag X“ kopieren" }));
+    expect((dialog.getByLabelText("Kurzname") as HTMLInputElement).value).toBe("x-kopie");
+    // The copy starts in the folder of the workflow.
+    await waitFor(() => expect((dialog.getByLabelText("Ordner") as HTMLSelectElement).value).toBe("/a"));
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Kopie anlegen" }));
+    });
+    expect(folderOps.copy).toHaveBeenCalledWith("x", "x-kopie", "/a", "c-4");
+    expect(go).toHaveBeenCalledWith("/workflows/x-kopie/edit");
+    cleanup();
+
+    const denied = { ...LISTING, workflows: [{ ...LISTING.workflows[0]!, may_edit: false }] };
+    render(<Library lang="de" csrf="c" read={async () => denied} folders={tree} folderOps={folderOps} />);
+    const move = await screen.findByRole("button", { name: "In Ordner verschieben …" });
+    expect(move.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(move);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Kopieren …" }).getAttribute("aria-disabled")).toBe("true");
   });
 });

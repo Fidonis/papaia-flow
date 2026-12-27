@@ -54,14 +54,25 @@ def _day(days: int) -> str:
     return (dt.datetime.now(dt.UTC) + dt.timedelta(days=days)).date().isoformat()
 
 
+USER: tuple[str, ...] = ("flow-user",)
+# The default folder is one the person may create workflows in (ADR 0210).
+AUTHOR = ("flow-user", "flow-author")
+ANNA_AUTHOR: dict[str, Any] = {**ANNA, "roles": AUTHOR}
+
+
+def _roles(who: dict[str, Any]) -> tuple[str, ...]:
+    """The realm roles of ``who`` (key ``roles``), the rest stays the token's claims."""
+    return tuple(who.pop("roles", USER))
+
+
 async def _get(r: ApiRig, path: str, **who: Any) -> httpx.Response:
-    return await r.http.get(path, headers=auth("flow-user", groups=(), **who))
+    return await r.http.get(path, headers=auth(*_roles(who), groups=(), **who))
 
 
 async def _send(
     r: ApiRig, method: str, path: str, body: Any, *, etag: str | None = None, **who: Any
 ) -> httpx.Response:
-    headers = auth("flow-user", groups=(), key=str(uuid.uuid4()), **who)
+    headers = auth(*_roles(who), groups=(), key=str(uuid.uuid4()), **who)
     if etag is not None:
         headers["If-Match"] = etag
     return await r.http.request(method, path, json=body, headers=headers)
@@ -106,15 +117,15 @@ def test_the_group_workflows_is_changed_in_me_and_read_in_flow_and_back(dsn: str
         async with api_rig(dsn) as r:
             await _owner(r, "P-anna", "/sales")
             await _owner(r, "P-zoe", "/hr")
-            read = await _get(r, SETTINGS, **ANNA)
+            read = await _get(r, SETTINGS, **ANNA_AUTHOR)
             assert read.status_code == 200, read.text
             group = read.json()["groups"]["workflows"]
             assert group["values"] == {"greeting": True, "default_folder": None}
-            # Only folders the person holds a binding for are offered.
+            # Only folders the person may create workflows in are offered.
             assert group["runtime"]["options"]["default_folder"] == [
                 {"value": "/sales", "title": {"de": "/sales", "en": "/sales"}}
             ]
-            missing = await _send(r, "PUT", WORKFLOWS, {"greeting": False}, **ANNA)
+            missing = await _send(r, "PUT", WORKFLOWS, {"greeting": False}, **ANNA_AUTHOR)
             assert (missing.status_code, missing.json()["code"]) == (428, "precondition_required")
             bad = await _send(
                 r,
@@ -122,7 +133,7 @@ def test_the_group_workflows_is_changed_in_me_and_read_in_flow_and_back(dsn: str
                 WORKFLOWS,
                 {"greeting": "no", "default_folder": "/hr", "x": 1},
                 etag=group["etag"],
-                **ANNA,
+                **ANNA_AUTHOR,
             )
             assert bad.status_code == 422, bad.text
             assert _codes(bad.json()) == [
@@ -131,7 +142,7 @@ def test_the_group_workflows_is_changed_in_me_and_read_in_flow_and_back(dsn: str
                 ("/x", "unknown_key"),
             ]
             wanted = {"greeting": False, "default_folder": "/sales"}
-            done = await _send(r, "PUT", WORKFLOWS, wanted, etag=group["etag"], **ANNA)
+            done = await _send(r, "PUT", WORKFLOWS, wanted, etag=group["etag"], **ANNA_AUTHOR)
             assert done.status_code == 200, done.text
             result = done.json()
             assert result["values"] == wanted
@@ -142,23 +153,23 @@ def test_the_group_workflows_is_changed_in_me_and_read_in_flow_and_back(dsn: str
             assert entry["detail"]["keys"] == ["default_folder", "greeting"]
             assert "/sales" not in json.dumps(entry)
             # The old tag is stale now.
-            stale = await _send(r, "PUT", WORKFLOWS, wanted, etag=group["etag"], **ANNA)
+            stale = await _send(r, "PUT", WORKFLOWS, wanted, etag=group["etag"], **ANNA_AUTHOR)
             assert (stale.status_code, stale.json()["code"]) == (412, "stale")
             # Flow reads what was set in the personal area ...
-            seen = await _get(r, OWN, **ANNA)
+            seen = await _get(r, OWN, **ANNA_AUTHOR)
             assert seen.status_code == 200, seen.text
             assert seen.json() == wanted
             # ... and a change in Flow shows in the personal area.
-            changed = await _send(r, "PUT", OWN, {"greeting": True}, **ANNA)
+            changed = await _send(r, "PUT", OWN, {"greeting": True}, **ANNA_AUTHOR)
             assert changed.status_code == 200, changed.text
             assert changed.json() == {"greeting": True, "default_folder": "/sales"}
-            again = (await _get(r, SETTINGS, **ANNA)).json()["groups"]["workflows"]
+            again = (await _get(r, SETTINGS, **ANNA_AUTHOR)).json()["groups"]["workflows"]
             assert again["values"] == {"greeting": True, "default_folder": "/sales"}
             assert again["etag"] != result["etag"]
             assert len(await _chain(r, "me.settings_replaced")) == 2  # noqa: PLR2004
-            refused = await _send(r, "PUT", OWN, {"default_folder": "/hr"}, **ANNA)
+            refused = await _send(r, "PUT", OWN, {"default_folder": "/hr"}, **ANNA_AUTHOR)
             assert refused.status_code == 422, refused.text
-            unknown = await _send(r, "PUT", OWN, {"person": "P-zoe"}, **ANNA)
+            unknown = await _send(r, "PUT", OWN, {"person": "P-zoe"}, **ANNA_AUTHOR)
             assert unknown.status_code == 422, unknown.text
             # Another person reads only their own values (FLO-41-A4).
             theirs = (await _get(r, OWN, **ZOE)).json()
@@ -326,7 +337,8 @@ def test_the_own_export_is_valid_against_the_schema_in_the_repository(dsn: str) 
                 " clock_timestamp())",
                 note,
             )
-            await _send(r, "PUT", OWN, {"greeting": False, "default_folder": "/sales"}, **me)
+            wanted = {"greeting": False, "default_folder": "/sales"}
+            await _send(r, "PUT", OWN, wanted, roles=AUTHOR, **me)
             made = await _send(
                 r,
                 "POST",

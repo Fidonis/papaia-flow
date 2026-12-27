@@ -168,9 +168,10 @@ def test_the_engine_signs_under_the_kid_of_the_document(tmp_path: Path) -> None:
 
 
 def test_no_workflow_acts_as_an_undeclared_account() -> None:
-    """The one account of the manifest is Flow's own (ADR 0153); flow-control
-    refuses a token for any other, so no further key is needed."""
-    assert sorted(ACCOUNTS) == ["svc-flow-notify"]
+    """Both accounts of the manifest are Flow's own (ADR 0153, ADR 0209). The
+    one for events has no audience, so Flow gets no token and needs no key for
+    it; flow-control refuses a token for any other."""
+    assert sorted(ACCOUNTS) == ["svc-flow-events", "svc-flow-notify"]
     assert SERVICES["flow-control"]["environment"]["FLOW_MANIFEST"] == "/etc/flow/papaia-app.yaml"
 
 

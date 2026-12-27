@@ -264,7 +264,8 @@ def library_rows(submissions: Submissions, subject: str) -> list[dict[str, Any]]
             "status": "in_review" if submissions.pending(name) else "draft",
             "triggers": [str(t["type"]) for t in document["spec"]["triggers"]],
             "last_run": None,
-            "owner": "Anna Albrecht",
+            "owner": "u-anna",
+            "owner_name": "Anna Albrecht",
             "folder": "personal",
         }
         | submissions.row(name, subject)

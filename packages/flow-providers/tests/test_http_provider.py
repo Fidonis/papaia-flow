@@ -171,6 +171,81 @@ def test_large_answer_is_refused() -> None:
     assert _call(app, "get", {})["error"]["class"] == "permanent"
 
 
+class _Flow:
+    """Flow's artifact channel: records what the provider hands over."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.uploads: list[tuple[bytes, str, str | None]] = []
+        self.fail = fail
+
+    async def upload_artifact(
+        self,
+        data: bytes,
+        media_type: str,
+        *,
+        subscription: str | None = None,
+        execution: str | None = None,
+    ) -> dict[str, Any]:
+        if self.fail:
+            raise httpx.ConnectError("flow-ingress down")
+        self.uploads.append((data, media_type, execution))
+        return {
+            "ref": "art_" + "c" * 32,
+            "sha256": "sha256:x",
+            "size": len(data),
+            "media_type": media_type,
+            "expires_at": "later",
+        }
+
+
+PDF = b"%PDF-1.7\n\x00\xff binary" + b"x" * 2_000_000
+
+
+def _pdf_api(seen: list[httpx.Request]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, content=PDF, headers={"content-type": "application/pdf"})
+
+    return httpx.MockTransport(handler)
+
+
+def test_an_answer_kept_as_an_artifact_is_not_decoded_and_may_be_larger() -> None:
+    # G5: a PDF from an API reaches docs/pdf_text@1 by artifact, beyond the
+    # 1 MiB of a decoded answer.
+    seen: list[httpx.Request] = []
+    flow = _Flow()
+    app = http_provider.create_app(_pdf_api(seen), artifacts=flow)
+    answer = _call(app, "get", {"path": "invoices/7.pdf", "as_artifact": True})
+    assert answer["status"] == "succeeded", answer
+    assert answer["output"] == {
+        "status": 200,
+        "content_type": "application/pdf",
+        "artifact": {
+            "ref": "art_" + "c" * 32,
+            "sha256": "sha256:x",
+            "size": len(PDF),
+            "media_type": "application/pdf",
+        },
+    }
+    assert flow.uploads == [(PDF, "application/pdf", "e1")]
+    # Without it the same answer is too large to decode, as before.
+    plain = _call(app, "get", {"path": "invoices/7.pdf"})
+    assert plain["error"]["class"] == "permanent"
+
+
+def test_an_artifact_answer_needs_the_channel_and_a_failed_upload_is_classed() -> None:
+    seen: list[httpx.Request] = []
+    none = _call(http_provider.create_app(_pdf_api(seen)), "get", {"as_artifact": True})
+    assert none["error"]["class"] == "permanent"
+    assert seen == []  # refused before anything was sent
+    down = http_provider.create_app(_pdf_api(seen), artifacts=_Flow(fail=True))
+    assert _call(down, "get", {"as_artifact": True})["error"]["class"] == "retryable"
+    sent = _call(down, "request", {"method": "POST", "as_artifact": True})
+    assert sent["error"]["class"] == "unknown_outcome"
+    wrong = _call(down, "get", {"as_artifact": "yes"})
+    assert wrong["error"]["class"] == "invalid_input"
+
+
 def test_auth_kinds() -> None:
     assert outbound.credentials({"config": {}}) == ({}, None)
     headers, _ = outbound.credentials(

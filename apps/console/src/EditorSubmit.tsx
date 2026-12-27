@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "./i18n";
+import { validationMessage } from "./i18n/validation";
 import { Alert, Message } from "./kit";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, rejectedLine, waitingLine } from "./submitText";
@@ -70,8 +71,13 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
       ? "definition_invalid"
       : (blocked ??
         (preview !== undefined && preview !== null && !preview.allowed && preview.reason !== "deputy_missing" ? preview.reason : null));
+  const refused = reason === "definition_invalid" && blocked === null && preview !== undefined && preview !== null ? preview.refused : [];
+  // Shown once after "Einreichen": the person sees at a glance that it went through.
+  const [justDone, setJustDone] = useState(false);
   const rejected = latest !== null && latest.state === "rejected";
   const waiting = latest !== null && latest.state === "submitted";
+  // Reviewed, not yet active: the editor says so and links the activation (round 2, no. 10).
+  const approved = latest !== null && latest.state === "approved";
 
   const open = async () => {
     if (reason !== null || busy) {
@@ -97,6 +103,22 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
 
   return (
     <div className="flow-editor-submit">
+      {justDone && waiting && (
+        <div className="flow-editor-submit-band">
+          <Alert tone="success">
+            <Message>{text(lang, "submit.done", { status: waitingLine(lang, latest) })}</Message>
+          </Alert>
+        </div>
+      )}
+      {approved && (
+        <div className="flow-editor-submit-band">
+          <Alert tone="info">
+            <Message>
+              {text(lang, "submit.approvedNotActive")} <a href={`/tasks/releases/${String(latest.id)}`}>{text(lang, "submit.toActivate")}</a>
+            </Message>
+          </Alert>
+        </div>
+      )}
       {rejected && (
         <div className="flow-editor-submit-band">
           <Alert tone="warning">
@@ -119,7 +141,18 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
           {text(lang, rejected ? "submit.again" : "submit.action")}
         </button>
       </div>
-      {reason !== null && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
+      {reason !== null && refused.length === 0 && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
+      {/* The release check refused a draft the editor finds in order: its own reasons, not "see Probleme". */}
+      {reason !== null && refused.length > 0 && (
+        <div id={REASON_ID}>
+          <p>{text(lang, "submit.why.releaseCheck")}</p>
+          <ul>
+            {refused.map((r, i) => (
+              <li key={`${i}:${r.code}`}>{validationMessage(lang, r.code, {}).what}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {unreachable && (
         <div className="flow-editor-submit-band">
           <Alert tone="error">
@@ -128,7 +161,8 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         </div>
       )}
       <p role="status" aria-live="polite">
-        {waiting ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
+        {/* Right after submitting the confirmation above says it; one live region, not two. */}
+        {waiting && !justDone ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
       </p>
       {asking !== null && (
         <SubmitDialog
@@ -141,6 +175,7 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
           onCancel={() => setAsking(null)}
           onDone={(done) => {
             setAsking(null);
+            setJustDone(true);
             setLatest({ id: done.id, state: done.state, createdAt: done.createdAt, slots: done.slots, rejectedBy: null, rejectedAt: null, rejectReason: null });
             setPreview({ ...asking.preview, allowed: false, reason: "already_in_review" });
           }}

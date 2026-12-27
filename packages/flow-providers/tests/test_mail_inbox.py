@@ -125,6 +125,70 @@ class _Mailbox:
         return "BYE", []
 
 
+@pytest.mark.parametrize(
+    ("config", "fits"),
+    [
+        ({}, True),
+        ({"from": ["erika@example.org"]}, True),
+        ({"from": ["ERIKA@Example.org"]}, True),
+        ({"from": ["@example.org"]}, True),
+        ({"from": ["@example.com", "anna@example.org"]}, False),
+        ({"from": ["@ample.org"]}, False),
+        ({"from": ["example.org"]}, False),
+        ({"from": ["@sub.example.org"]}, False),
+        ({"subject_contains": ["offer"]}, True),
+        ({"subject_contains": ["Anfrage", "OFFER"]}, True),
+        ({"subject_contains": ["invoice"]}, False),
+        ({"with_attachment": True}, False),
+        ({"skip_automatic": True}, True),
+    ],
+)
+def test_a_filter_keeps_what_fits(config: dict[str, Any], fits: bool) -> None:
+    assert imap.mail_filter(config)(_event(RAW)["data"]) is fits
+
+
+def test_a_filter_takes_mails_with_an_attachment_and_leaves_automatic_ones() -> None:
+    assert imap.mail_filter({"with_attachment": True})(_event(_with_pdf())["data"]) is True
+    auto = RAW.replace(b"Subject:", b"Auto-Submitted: auto-replied\r\nSubject:")
+    assert imap.mail_filter({"skip_automatic": True})(_event(auto)["data"]) is False
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"from": "erika@example.org"},
+        {"from": [""]},
+        {"subject_contains": ["x"] * 51},
+        {"subject_contains": [7]},
+        {"with_attachment": "yes"},
+    ],
+)
+def test_a_wrong_filter_is_invalid_input(config: dict[str, Any]) -> None:
+    with pytest.raises(ActionFailure) as info:
+        imap.mail_filter(config)
+    assert info.value.error_class == "invalid_input"
+
+
+def test_a_mail_that_does_not_fit_becomes_no_event_but_moves_the_marker() -> None:
+    # Data minimisation: nothing of a skipped mail reaches Flow, and it is
+    # not read again.
+    box = _Mailbox(RAW)
+    body = {
+        "source": "urn:t",
+        "position": None,
+        "limit": 10,
+        "config": {"start": "all", "subject_contains": ["invoice"]},
+        "connection": {"config": {"imap_host": "h"}},
+    }
+    answer = imap.poll_blocking(body, "pw", _opener(box))
+    assert answer["events"] == []
+    assert json.loads(answer["position"]) == {"f": "INBOX", "v": 7, "u": 42}
+    kept = imap.poll_blocking(
+        {**body, "config": {"start": "all", "subject_contains": ["offer"]}}, "pw", _opener(box)
+    )
+    assert [e["data"]["subject"] for e in kept["events"]] == ["Offer please"]
+
+
 def _with_pdf() -> bytes:
     msg = EmailMessage()
     msg["From"] = "a@example.org"

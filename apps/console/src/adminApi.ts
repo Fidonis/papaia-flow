@@ -26,6 +26,8 @@ export interface UseRight {
   readonly id: number;
   readonly kind: string;
   readonly subject: string;
+  /** Display name of a person from the directory; "" for a group or without one. */
+  readonly name: string;
 }
 
 export interface Connection {
@@ -162,7 +164,7 @@ export function readConnections(body: Record<string, unknown>): Connection[] {
           const kind = right === null ? null : str(right.kind);
           return right === null || subject === null || kind === null || typeof right.id !== "number"
             ? []
-            : [{ id: right.id, kind, subject }];
+            : [{ id: right.id, kind, subject, name: str(right.name) ?? "" }];
         }),
       },
     ];
@@ -322,14 +324,21 @@ export async function audit(filter: AuditFilter, fetcher?: Fetch): Promise<Loade
   return loaded(answer, (b) => ({ kind: "rows", rows: readAudit(b), retention: readRetention(b) }));
 }
 
+/** A connection the editor may offer, with the provider it belongs to ("" when not named). */
+export interface UsableConnection {
+  readonly name: string;
+  readonly provider: string;
+}
+
 /** Connections the editor offers for a step of a workflow in `folder`. */
-export async function usableConnections(folder: string, fetcher?: Fetch): Promise<string[]> {
+export async function usableConnections(folder: string, fetcher?: Fetch): Promise<UsableConnection[]> {
   const answer = await getJson(`/api/v1/editor/connections?folder=${encodeURIComponent(folder)}`, fetcher);
   if (answer.status !== 200 || !Array.isArray(answer.body.connections)) {
     return [];
   }
   return answer.body.connections.flatMap((raw) => {
     const name = str(record(raw)?.name);
-    return name === null || !NAME.test(name) ? [] : [name];
+    const provider = str(record(raw)?.provider) ?? "";
+    return name === null || !NAME.test(name) ? [] : [{ name, provider }];
   });
 }

@@ -251,6 +251,56 @@ def test_limits_and_media_types() -> None:
     assert len(flow.delivered) == 1
 
 
+def _hook(**config: Any) -> tuple[FakeFlow, webhook.WebhookReceiver]:
+    flow = FakeFlow([sub({"path": PATH, "public_keys": [signing.public_key_text(KEY)], **config})])
+    return flow, receiver(flow)
+
+
+def test_only_named_query_parameters_reach_the_event() -> None:
+    flow, r = _hook(query=["order", "tag"])
+    url = f"{PATH}?order=4711&tag=a&tag=b&token=secret&empty="
+    assert post(r, BODY, standard(private_key=KEY), path=url).status_code == 202
+    ((_, _, (event,)),) = flow.delivered
+    assert event["data"]["query"] == {"order": "4711", "tag": ["a", "b"]}
+    # Without a list no parameter is kept, not even an empty object.
+    flow, r = _hook()
+    assert post(r, BODY, standard(private_key=KEY), path=f"{PATH}?token=x").status_code == 202
+    assert "query" not in flow.delivered[0][2][0]["data"]
+
+
+def test_a_form_post_carries_its_fields() -> None:
+    flow, r = _hook()
+    body = b"name=M%C3%BCller&item=1&item=2&note="
+    headers = {
+        **standard(body, private_key=KEY),
+        "content-type": "application/x-www-form-urlencoded; charset=utf-8",
+    }
+    assert post(r, body, headers).status_code == 202
+    data = flow.delivered[0][2][0]["data"]
+    assert data["form"] == {"name": "Müller", "item": ["1", "2"], "note": ""}
+    assert data["body"] == body.decode()
+
+
+def test_unreadable_fields_are_refused() -> None:
+    flow, r = _hook(query=["a"])
+    bad = b"name=%FF"
+    form = {**standard(bad, private_key=KEY), "content-type": "application/x-www-form-urlencoded"}
+    assert post(r, bad, form).status_code == 400
+    many = "&".join(f"f{i}=x" for i in range(webhook.FORM_FIELDS_MAX + 1)).encode()
+    form = {**standard(many, private_key=KEY), "content-type": "application/x-www-form-urlencoded"}
+    assert post(r, many, form).status_code == 400
+    assert post(r, BODY, standard(private_key=KEY), path=f"{PATH}?a=%FF").status_code == 400
+    assert flow.delivered == []
+
+
+@pytest.mark.parametrize("names", [["a b"], ["x"] * 21, "order", [""]])
+def test_wrong_query_lists_are_not_served(names: Any) -> None:
+    with pytest.raises(webhook.HookError):
+        webhook.Hook.from_subscription(
+            sub({"path": PATH, "public_keys": [signing.public_key_text(KEY)], "query": names}), []
+        )
+
+
 def test_long_ids_are_hashed() -> None:
     hook = webhook.Hook("s", 1, "src", PATH, "standard")
     assert len(webhook.event_id(hook, "x" * 500)) <= webhook.ID_MAX_CHARS

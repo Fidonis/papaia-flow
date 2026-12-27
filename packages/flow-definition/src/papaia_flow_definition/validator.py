@@ -9,6 +9,7 @@ fallback of ADR 0011) → synchronous time limit (AR-49).
 
 from __future__ import annotations
 
+import datetime as dt
 import functools
 import json
 import re
@@ -120,6 +121,12 @@ CALLER_SECTION_MAX_S = 600
 # Above this a section can outlast a fresh access token of the IdP (T-74).
 CALLER_SECTION_HINT_S = 300
 DEFAULT_STEP_TIMEOUT_S = 300
+# Kinds the planner works out itself, without a step plan (planner.py,
+# ``Interpreter._step_body``): they take no time of their own in a section
+# and their time limit has no effect. A container counts by its steps.
+UNPLANNED_KINDS = frozenset(
+    {"switch", "for", "repeat", "parallel", "try", "block", "set", "transform", "data", "end"}
+)
 _UNIT_SECONDS = {"ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400, "bh": 3600, "bd": 86400}
 _DURATION = re.compile(r"^([1-9][0-9]*)(ms|s|m|h|d|bh|bd)$")
 
@@ -131,6 +138,10 @@ _DOMAIN = re.compile(
     re.IGNORECASE,
 )
 _HOST_PATTERNS = (_SCHEME, _IPV4, _DOMAIN)
+# A mail address names a mailbox, not a server the step dials: the mail
+# provider sends through its connection alone. Its domain is no host of
+# AR-12, so a recipient or an address in a text is not refused for it.
+_MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}\b")
 # In the statement of a sql step a dotted name is schema.table or table.column
 # (``billing.info``, ``orders.de``), not a host: the provider dials only the
 # connection and refuses calls that reach another server (T-48). A URL or an
@@ -159,6 +170,7 @@ _SCHEMA_CODES = {
     "maximum": "FLOW-SCHEMA-RANGE",
     "minItems": "FLOW-SCHEMA-RANGE",
     "maxItems": "FLOW-SCHEMA-RANGE",
+    "minProperties": "FLOW-SCHEMA-RANGE",
     "oneOf": "FLOW-SCHEMA-ONE-OF",
 }
 _QUOTED = re.compile(r"'([^']*)'")
@@ -627,6 +639,7 @@ class _Checker:
             except InterpolationError:
                 continue
             key = pointer.rsplit("/", 1)[-1]
+            hosts = _MAIL_ADDRESS.sub(" ", literal)
             if _SECRET_KEY.match(key) and literal.strip() and literal == text:
                 self.add("FLOW-DEF-SECRET", pointer, "a secret value must come from a connection")
             elif any(p.search(literal) for p in _SECRET_PATTERNS):
@@ -634,7 +647,7 @@ class _Checker:
             elif pointer in names:
                 continue
             elif any(
-                p.search(literal)
+                p.search(hosts)
                 for p in (_SQL_HOST_PATTERNS if pointer in statements else _HOST_PATTERNS)
             ):
                 self.add("FLOW-DEF-HOST", pointer, "host names and addresses belong to connections")
@@ -648,11 +661,12 @@ class _Checker:
         mode = run_as.get("mode")
         if mode == "approver":
             self.add("FLOW-IDENTITY-MODE-UNAVAILABLE", "/spec/run_as/mode", _NO_APPROVER)
-        elif mode == "owner":
+        elif mode == "owner" and not self.settings.delegated_person_runs:
+            # The owner's runs need the delegation of persons (ADR 0137, ADR 0214).
             self.add(
                 "FLOW-IDENTITY-MODE-UNAVAILABLE",
                 "/spec/run_as/mode",
-                f"run identity {mode!r} is not offered in this release (ADR 0011)",
+                "run identity 'owner' needs the delegation of persons (ADR 0214)",
             )
         if mode == "service" and not run_as.get("identity"):
             self.add(
@@ -665,9 +679,11 @@ class _Checker:
                 "/spec/run_as/identity",
                 "a service account of Flow is named svc-flow-<purpose> (D-06)",
             )
-        self._self_starting(mode == "service" and bool(account))
+        self._self_starting((mode == "service" and bool(account)) or mode == "owner")
         if mode == "caller":
             self._caller(run_as)
+        elif mode == "owner":
+            self._as_owner()
         else:
             self._person_webhook()
         for ref in self.steps:
@@ -747,10 +763,37 @@ class _Checker:
                     "a run started by a provider or another workflow needs 'service'",
                 )
 
+    def _as_owner(self) -> None:
+        """The owner's run starts by itself or by the owner and acts as the
+        owner under the delegation (ADR 0214): no webhook and no other
+        workflow starts it, no section runs as an account."""
+        for trigger, pointer in self.triggers:
+            name = trigger.get("type")
+            if isinstance(name, str) and (
+                name == PERSON_WEBHOOK or name.startswith("webhook/") or name == "workflow@1"
+            ):
+                self.add(
+                    "FLOW-IDENTITY-SERVICE-REQUIRED",
+                    pointer,
+                    "a webhook or another workflow never starts a run as the owner (ADR 0214)",
+                )
+        for ref in self.steps:
+            if is_service_block(ref.step):
+                self.add(
+                    "FLOW-IDENTITY-SECTION-ORDER",
+                    ref.pointer,
+                    "a run as the owner has no 'service' section (ADR 0214)",
+                )
+        self._caller_waiting()
+
     def _caller_section_length(self) -> None:
         """Without the delegation the person's token carries one section of
         at most 600 s (P-05, ADR 0055)."""
-        person = [ref for ref in self.steps if not self._in_service(ref)]
+        person = [
+            ref
+            for ref in self.steps
+            if not self._in_service(ref) and _base(ref.type) not in UNPLANNED_KINDS
+        ]
         total = sum(_seconds(ref.step.get("timeout")) or DEFAULT_STEP_TIMEOUT_S for ref in person)
         if total > CALLER_SECTION_MAX_S:
             self.add(
@@ -887,6 +930,65 @@ class _Checker:
                     ref.pointer,
                     "end inside a batch would end a whole chunk; let the row fail instead",
                 )
+
+    # -- conditions and lists ----------------------------------------------------------
+    def whole_expressions(self) -> None:
+        """A condition (``when``, ``until`` of ``repeat@1``) holds only when its
+        expression gives ``true``, and a loop runs over the list its expression
+        gives (``items``). Text around or instead of ``${…}`` makes a string:
+        the condition is never true, the loop has nothing to run over. A fixed
+        ``until`` of ``wait@1`` is a point in time with its zone."""
+        fields: list[tuple[dict[str, Any], str, tuple[str, ...]]] = [
+            (t, p, ("when",)) for t, p in self.triggers
+        ]
+        for ref in self.steps:
+            kind = _base(ref.type)
+            names = ["when"]
+            if kind == "repeat":
+                names.append("until")
+            elif kind in _LOOP_TYPES:
+                names.append("items")
+            elif kind == "wait":
+                self._wait_until(ref)
+            fields.append((ref.step, ref.pointer, tuple(names)))
+            if kind == "switch" and isinstance(ref.step.get("cases"), list):
+                fields += [
+                    (case, f"{ref.pointer}/cases/{i}", ("when",))
+                    for i, case in enumerate(ref.step["cases"])
+                    if isinstance(case, dict)
+                ]
+        for node, pointer, keys in fields:
+            for name in keys:
+                text = node.get(name)
+                if isinstance(text, str) and not self._whole(text):
+                    self.add(
+                        "FLOW-EXPR-NOT-EXPRESSION",
+                        f"{pointer}/{name}",
+                        f"{name} is one expression ${{…}} and nothing else",
+                    )
+
+    def _wait_until(self, ref: StepRef) -> None:
+        text = ref.step.get("until")
+        if not isinstance(text, str) or self._interpolated(text):
+            return
+        try:
+            at = dt.datetime.fromisoformat(text)
+        except ValueError:
+            at = None
+        if at is None or at.tzinfo is None:
+            self.add(
+                "FLOW-WAIT-UNTIL-TIME",
+                f"{ref.pointer}/until",
+                "until is a point in time with its zone, such as 2027-01-04T08:00:00+01:00",
+            )
+
+    @staticmethod
+    def _whole(text: str) -> bool:
+        try:
+            segments = parse(text)
+        except InterpolationError:
+            return True  # reported by expressions_and_references
+        return len(segments) == 1 and segments[0].expr is not None
 
     # -- FA-07, AR-67 ------------------------------------------------------------------
     def decisions(self) -> None:
@@ -1169,6 +1271,7 @@ def validate_text(text: str, settings: ValidatorSettings | None = None) -> Valid
     checker.knowledge()
     checker.synchronous_timeouts()
     checker.batches()
+    checker.whole_expressions()
     checker.decisions()
     checker.signals()
     checker.answers()
