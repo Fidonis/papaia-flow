@@ -57,7 +57,7 @@ name.
    `model-gateway:4000` and answers under that name on `flow-model`, and
    `FLOW_LLM_GATEWAY_URL` defaults to `http://model-gateway:4000/v1`. The
    manifest requires generation 32, so the add-on installs from core 1.16.0
-   on. Nothing of the delivery names the gateway product.)
+   on. No runtime setting of the add-on names `litellm`.)
 3. **Routes from the catalog.** In the stack the routes are the `models` of
    `services.json`, read with the kit's reader on every use (see "Read
    point" below; amended 2026-11-25: first only when a service started). Every
