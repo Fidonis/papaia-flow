@@ -132,6 +132,13 @@ file mirrors the published releases.
 
 ### Changed
 
+- **Model gateway under its neutral name** (add-on contract generation 32,
+  Fidonis/papaia#1009). The add-on attaches `model-gateway`, the link of the
+  worker forwards to it and answers under that name, and model steps default to
+  `http://model-gateway:4000/v1`. **Upgrade the core to 1.16.0 first:** the
+  add-on requires it. An `.env` that sets `PAPAIA_FLOW_LLM_GATEWAY_URL` to
+  `http://litellm:4000/v1` has to drop that line.
+
 - A connection of the provider `webhook` needs no hosts (ADR 0201): its
   secret checks calls that come in. A host belongs there only for the key
   set of an `oidc` hook, never the sender. `hosts` is optional in

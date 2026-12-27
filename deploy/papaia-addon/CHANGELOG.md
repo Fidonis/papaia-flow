@@ -29,6 +29,13 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Changed
 
+- **The model gateway is addressed as `model-gateway`** (contract generation
+  32, Fidonis/papaia#1009). The add-on attaches `model-gateway`,
+  `flow-model-link` forwards to it and answers under that name on
+  `flow-model`, and `FLOW_LLM_GATEWAY_URL` defaults to
+  `http://model-gateway:4000/v1`. The bundle needs core 1.16.0 or later
+  (`requires.addon_api: [32]`): upgrade the core first. An `.env` that sets
+  `PAPAIA_FLOW_LLM_GATEWAY_URL=http://litellm:4000/v1` has to drop that line.
 - **The network of the link bridge has a name and a new range** (ADR 0198,
   decision 6): `${PAPAIA_PROJECT}-papaia-flow-p-link` on `<base>.61.0/24`
   (before `<project>_flow-p-link` on `<base>.60.0/24`; flow-egress now at

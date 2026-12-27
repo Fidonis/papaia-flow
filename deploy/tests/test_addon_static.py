@@ -98,15 +98,15 @@ def test_only_api_and_link_share_the_app_network() -> None:
 
 
 def test_the_worker_reaches_the_model_gateway_only_through_its_link() -> None:
-    """FL-32, FLO-45-A1, M-02: the worker calls ``http://litellm:4000/v1``
+    """FL-32, FLO-45-A1, M-02: the worker calls ``http://model-gateway:4000/v1``
     with the module key the core made for Flow, read from a file; the link
     container is its only way there, and the worker stays off the shared
     network. The core attaches the gateway to Flow's network."""
-    assert "litellm" in MANIFEST["networks"]["attach"]
+    assert "model-gateway" in MANIFEST["networks"]["attach"]
     link = SERVICES["flow-model-link"]
-    assert link["command"] == ["TCP-LISTEN:4000,fork,reuseaddr", "TCP:litellm:4000"]
+    assert link["command"] == ["TCP-LISTEN:4000,fork,reuseaddr", "TCP:model-gateway:4000"]
     assert _networks("flow-model-link") == {"app", "flow-model"}
-    assert link["networks"]["flow-model"]["aliases"] == ["litellm"]
+    assert link["networks"]["flow-model"]["aliases"] == ["model-gateway"]
     assert {n for n in SERVICES if "flow-model" in _networks(n)} == {
         "flow-model-link",
         "flow-worker",
@@ -114,7 +114,7 @@ def test_the_worker_reaches_the_model_gateway_only_through_its_link() -> None:
     assert COMPOSE["networks"]["flow-model"]["internal"] is True
     worker = SERVICES["flow-worker"]
     url = worker["environment"]["FLOW_LLM_GATEWAY_URL"]
-    assert url == "${PAPAIA_FLOW_LLM_GATEWAY_URL-http://litellm:4000/v1}"
+    assert url == "${PAPAIA_FLOW_LLM_GATEWAY_URL-http://model-gateway:4000/v1}"
     # The key comes from the add-on's .env the core writes; flow-pki-init
     # writes it into the worker's own directory, never into an environment
     # value (FLO-53-A1). Compose refuses a secret from the environment in a

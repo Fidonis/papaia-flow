@@ -172,7 +172,7 @@ def test_flow_worker_calls_the_model_gateway_in_the_addon(tmp_path: Path) -> Non
     key file Compose hands over; the operator may switch it off with an
     empty address (no model steps then)."""
     env = service_env("flow-worker")
-    assert env["FLOW_LLM_GATEWAY_URL"] == "http://litellm:4000/v1"
+    assert env["FLOW_LLM_GATEWAY_URL"] == "http://model-gateway:4000/v1"
     key = tmp_path / "flow-llm.key"
     key.write_text("placeholder-module-key\n", encoding="utf-8")
     local, evaluate = wiring.language_model(

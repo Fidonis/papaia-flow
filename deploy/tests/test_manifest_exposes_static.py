@@ -67,8 +67,13 @@ GENERATIONS = {
         "per provider entry and receiver (`security/events/<entry>/<consumer>/`) and renders "
         "it with the receiver's address into both bundles"
     ),
+    32: (
+        "`model-gateway`, the neutral name of the model gateway: `networks.attach` and "
+        "`networks.isolated` may name it, `http://model-gateway:4000` answers on every network "
+        "the gateway joins, and `PAPAIA_MODEL_GATEWAY_URL` carries its address"
+    ),
 }
-CURRENT = 23
+CURRENT = 32
 # Manifest keys that exist from a generation on.
 KEY_GENERATION = {
     "actions": 4,
@@ -223,8 +228,8 @@ def _generation_comments() -> dict[int, str]:
 
 def test_the_manifest_requires_the_current_generation() -> None:
     assert MANIFEST["requires"] == {"addon_api": [CURRENT]}
-    # Cores that do not read `requires` yet: 1.13.0 is the first serving 23.
-    assert MANIFEST["papaia_compat"] == ">=1.13.0"
+    # Cores that do not read `requires` yet: 1.16.0 is the first serving 32.
+    assert MANIFEST["papaia_compat"] == ">=1.16.0"
 
 
 def test_flow_receives_the_events_of_add_ons_at_its_relay() -> None:
