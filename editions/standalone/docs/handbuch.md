@@ -834,7 +834,7 @@ Lauf steht auf „Prüfung nötig“.
 ## Upgrade
 
 ```bash
-./flowctl upgrade --version=0.2.0
+./flowctl upgrade --version=0.3.0
 ```
 
 Vorher wird die Lieferung der neuen Version über das Verzeichnis der
@@ -904,7 +904,7 @@ Geheimnisse, wie sie sind; auf einer migrierten Datenbank stoppt er die
 Dienste und nennt den Rückweg von Hand.
 
 Ist die Sicherung verschlüsselt, braucht „Rückweg 2 von 2“ die
-Identitätsdatei: `./flowctl upgrade --version=0.2.0 --identity=/pfad/identitaet.txt`.
+Identitätsdatei: `./flowctl upgrade --version=0.3.0 --identity=/pfad/identitaet.txt`.
 Ohne sie nennt der Befehl den Rückweg von Hand. Hat die neue Version die
 Datenbank bereits migriert, stoppt er vorher die Dienste; die Volumes
 bleiben, bis der Rückweg von Hand sie entfernt.

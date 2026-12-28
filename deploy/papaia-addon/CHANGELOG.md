@@ -4,6 +4,34 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+Version 0.2.0 was never published: this is the first release after 0.1.0 and
+holds everything that was prepared for 0.2.0. The bundle needs core 1.16.0 or
+later; upgrade the core first.
+
+### Known issues
+
+- **In the platform notifications reach nobody, until the operator sets up the
+  client `flow-directory`.** Flow reads the persons of the realm with it, and
+  the platform does not create it. Without it:
+  1. notifications have no recipient; tasks still appear in the console and in
+     the personal area;
+  2. no deputy can be chosen in the personal area;
+  3. a person who leaves causes no tasks (hand over folders, change secrets),
+     and delegations to them and an active break-glass access do not end by
+     themselves. Keycloak still keeps the person out. `flow-outage ... lock
+     <person id>` in flow-control does the rest.
+
+  Release 0.1.0 is affected as well; the standalone edition is not. Section
+  "Person directory" of the README has the command and the steps to
+  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
+- **After the loss of the erasure journal a later restore can bring deletions
+  back.** When the journal at the backup target begins anew while Flow keeps its
+  database, the next deletions get numbers the database counts as applied, and a
+  restore leaves them out without a message. Release 0.1.0 is affected as well;
+  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+
 ### Added
 
 - The webhook receiver (`provider-webhook`) and its way in
@@ -19,11 +47,44 @@ All notable changes to the papaia Flow add-on bundle.
   `http://model-gateway:4000/v1`. The bundle needs core 1.16.0 or later
   (`requires.addon_api: [32]`): upgrade the core first. An `.env` that sets
   `PAPAIA_FLOW_LLM_GATEWAY_URL=http://litellm:4000/v1` has to drop that line.
+- **The database runs from an image of its own**,
+  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
+  official image without its helper `gosu`. The service `flow-db` runs as
+  999:999 from the start, without root and without a capability. An existing
+  database volume starts as it is. A mirror needs the new image, and an
+  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
+  31 exceptions for findings of `gosu` are gone.
+- **The network of the link bridge has a name and a new range** (ADR 0198,
+  decision 6): `${PAPAIA_PROJECT}-papaia-flow-p-link` on `<base>.61.0/24`
+  (before `<project>_flow-p-link` on `<base>.60.0/24`; flow-egress now at
+  `<base>.61.10`). The core attaches its TLS bridge `qdrant-mcp-tls` to it;
+  provider-link calls that service directly (`NO_PROXY`) with the platform
+  CA, everything else still through flow-egress. `addon upgrade` replaces the
+  network by itself.
+- The service account `svc-flow-events` for runs started by webhooks,
+  schedules and events (ADR 0209): no realm role, no audience; owner and
+  deputy are those of `svc-flow-notify`, whose questions now name both
+  accounts. Without it the add-on refused every such workflow with
+  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
+- **Signing secrets of add-on events come from the core** (ADR 0204). The manifest declares `events.receive`
+  with the relay `flow-link-in`; papaia-ctl renders every secret into
+  `FLOW_EVENT_SECRETS` of the `.env`, flow-pki-init writes it into a file of
+  flow-control (`FLOW_EVENT_SECRETS_FILE`), and the sender gets the
+  receiver's address. For such a link the secret of `flow link secret` no
+  longer counts; during a rotation the old secret counts until the window
+  ends. `flow-link-in` joins the network `flow-modules`, which senders dock
+  onto.
+- **Events of add-ons reach Flow under `kritis`** (ADR 0204). The manifest
+  requests a server certificate of the suite PKI for `flow-link-in`, so the
+  core writes the receiver's address with `https` there; flow-ingress serves
+  the listener behind the relay with it (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`)
+  under `kritis` only and keeps plain HTTP in `standard`. The relay stays a
+  byte relay without a key.
 
 ### Fixed
 
 - The service account `svc-flow-knowledge` for workflows that read the
-  knowledge base without a person (template S5, ADR 0197): the audience of
+  knowledge base without a person (template S5, #182, ADR 0197): the audience of
   the search server only, effect read only, owner and deputy those of
   `svc-flow-notify`. The core keeps its key; flow-pki-init copies it to the
   identities of workflows. Before, the template named an account the add-on
@@ -46,71 +107,6 @@ All notable changes to the papaia Flow add-on bundle.
   Fidonis/papaia#868): `qdrant-ingest-tls` is in `NO_PROXY` of
   `provider-link` and accepted by `flow-doctor` on its network, beside
   `qdrant-mcp-tls`.
-
-## [0.2.0] - 2026-12-26
-
-### Known issues
-
-- **In the platform notifications reach nobody, until the operator sets up the
-  client `flow-directory`.** Flow reads the persons of the realm with it, and
-  the platform does not create it. Without it:
-  1. notifications have no recipient; tasks still appear in the console and in
-     the personal area;
-  2. no deputy can be chosen in the personal area;
-  3. a person who leaves causes no tasks (hand over folders, change secrets),
-     and delegations to them and an active break-glass access do not end by
-     themselves. Keycloak still keeps the person out. `flow-outage ... lock
-     <person id>` in flow-control does the rest.
-
-  Release 0.1.0 is affected as well; the standalone edition is not. Section
-  "Person directory" of the README has the command and the steps to
-  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
-
-- **After the loss of the erasure journal a later restore can bring deletions
-  back.** When the journal at the backup target begins anew while Flow keeps its
-  database, the next deletions get numbers the database counts as applied, and a
-  restore leaves them out without a message. Release 0.1.0 is affected as well;
-  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
-
-### Changed
-
-- **The database runs from an image of its own**,
-  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
-  official image without its helper `gosu`. The service `flow-db` runs as
-  999:999 from the start, without root and without a capability. An existing
-  database volume starts as it is. A mirror needs the new image, and an
-  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
-  31 exceptions for findings of `gosu` are gone.
-- **The network of the link bridge has a name and a new range** (ADR 0198,
-  decision 6): `${PAPAIA_PROJECT}-papaia-flow-p-link` on `<base>.61.0/24`
-  (before `<project>_flow-p-link` on `<base>.60.0/24`; flow-egress now at
-  `<base>.61.10`). The core attaches its TLS bridge `qdrant-mcp-tls` to it;
-  provider-link calls that service directly (`NO_PROXY`) with the platform
-  CA, everything else still through flow-egress. `addon upgrade` replaces the
-  network by itself.
-- The service account `svc-flow-events` for runs started by webhooks,
-  schedules and events (ADR 0209): no realm role, no audience; owner and
-  deputy are those of `svc-flow-notify`, whose questions now name both
-  accounts. Without it the add-on refused every such workflow with
-  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
-- **Signing secrets of add-on events come from the core** (ADR 0204, core
-  1.13.0, contract generation 23). The manifest declares `events.receive`
-  with the relay `flow-link-in`; papaia-ctl renders every secret into
-  `FLOW_EVENT_SECRETS` of the `.env`, flow-pki-init writes it into a file of
-  flow-control (`FLOW_EVENT_SECRETS_FILE`), and the sender gets the
-  receiver's address. For such a link the secret of `flow link secret` no
-  longer counts; during a rotation the old secret counts until the window
-  ends. `flow-link-in` joins the network `flow-modules`, which senders dock
-  onto. The bundle needs core 1.13.0 or later (`requires.addon_api: [23]`).
-- **Events of add-ons reach Flow under `kritis`** (ADR 0204). The manifest
-  requests a server certificate of the suite PKI for `flow-link-in`, so the
-  core writes the receiver's address with `https` there; flow-ingress serves
-  the listener behind the relay with it (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`)
-  under `kritis` only and keeps plain HTTP in `standard`. The relay stays a
-  byte relay without a key.
-
-### Fixed
-
 - **Flow starts after a restore without an erasure journal at a backup
   target** (the core's profile `lifecycle` is off, the default): with core
   1.14.0 or later `erasure-replay` applies the deletions since the restore

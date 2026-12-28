@@ -10,6 +10,34 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+Version 0.2.0 was never published: this is the first release after 0.1.0 and
+holds everything that was prepared for 0.2.0. The add-on needs core 1.16.0 or
+later; upgrade the core first.
+
+### Known issues
+
+- **In the platform notifications reach nobody, until the operator sets up the
+  client `flow-directory`.** Flow reads the persons of the realm with it, and
+  the platform does not create it. Without it:
+  1. notifications have no recipient; tasks still appear in the console and in
+     the personal area;
+  2. no deputy can be chosen in the personal area;
+  3. a person who leaves causes no tasks (hand over folders, change secrets),
+     and delegations to them and an active break-glass access do not end by
+     themselves. Keycloak still keeps the person out. `flow-outage ... lock
+     <person id>` in flow-control does the rest.
+
+  Release 0.1.0 is affected as well; the standalone edition is not. Section
+  "Person directory" of the add-on's README has the command and the steps to
+  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
+- **After the loss of the erasure journal a later restore can bring deletions
+  back.** When the journal at the backup target begins anew while Flow keeps its
+  database, the next deletions get numbers the database counts as applied, and a
+  restore leaves them out without a message. Release 0.1.0 is affected as well;
+  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+
 ### Added
 
 - Administration, "Angebundene Dienste": the line "Personenverzeichnis" says
@@ -26,18 +54,15 @@ file mirrors the published releases.
   nobody is reached. When a decision is escalated because the version waited
   too long (ADR 0059), the same persons and the administrators are reminded,
   once per decision.
-
 - Sharing with a group: when the directory knows no member of the group
   yet, the dialog says so below "Geteilt." (members see the workflow after
   they next sign in; else check the name of the group). The share stands.
   `POST /shares` answers `nobody_known: true` then.
-
 - The page of an approval says who started the run ("Gestartet von") and
   since when the approval waits ("Wartet seit"). Until now an approval of a
   step that names no details showed the workflow and nothing else, so the
   person did not see who asks (found in the browser).
   `GET /approvals/{task}` returns `started_by_name` and `since`.
-
 - Settings, "Freigabe von Versionen": a warning names an approval that
   nobody known in the directory can give (no active person, no group with an
   active member, no designated role), so a version does not wait unnoticed.
@@ -85,9 +110,7 @@ file mirrors the published releases.
 - Approval page: a detail whose whole value is an https address under one
   of the installation's own user interfaces (the catalog's `ui[].public_url`,
   for example the file share) is a link "In <host> öffnen"; the target
-  system checks the person's rights. Every other address stays text (#167,
-  the display rule; a files provider that returns such an address is still
-  to come).
+  system checks the person's rights. Every other address stays text (#167).
 - Approval page: the address of an entry of Studio that a hand-over names
   (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
   Studio öffnen", so the person opens the case itself. Studio's origin comes
@@ -129,7 +152,7 @@ file mirrors the published releases.
   [docs/document-templates.md](docs/document-templates.md) (ADR 0216).
 - A model step can use what the company keeps in the memory of the platform
   (`company_memory`, "Firmenwissen mitgeben"); on for a new step, off for every
-  stored one (ADR 0219).
+  stored one (#143, ADR 0219).
 - `files/write_file@1` takes a file of an earlier step (`artifact`).
 - Template `s6-document-from-template`: an offer from a Word template, released
   by a second person for exactly the file that was presented.
@@ -325,6 +348,139 @@ file mirrors the published releases.
 - `mail/received@1` takes filters: `from` (addresses or `@domain`),
   `subject_contains`, `with_attachment` and `skip_automatic`. A mail that
   does not fit becomes no event and no run; nothing of it reaches Flow.
+- The add-on declares the service account `svc-flow-events`, so workflows
+  started by webhooks, schedules and events can run there (ADR 0209).
+- Add-on: flow-api joins the network papaia Studio offers
+  (`papaia-studio-modules`, optional, generation 22), so the task list and
+  the app choice of an approval step reach Studio 0.3 (#129).
+- Template S5 "new document in the knowledge base, summary to a team" (#68,
+  ADR 0197): a change event of the ingester starts a service run that reads
+  the document from the search server with a run token of its service
+  identity, has a language model summarise it and notifies a role. The
+  workflow is `confidential`; without a run token nothing is read
+  (`FLOW-LINK-NO-RUN-TOKEN`). Needs the ingester's catalog entry, the
+  pairing `flow-engine` → `mcp-qdrant` and a core that sends the source Flow
+  expects (CORE-P09).
+- Events of add-ons reach Flow under `kritis` too (#39, ADR 0204): the
+  manifest requests a certificate of the suite PKI for the relay
+  `flow-link-in`, whose address the core writes with `https` there, and
+  flow-ingress serves the listener for events of add-ons with it under
+  `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
+  `standard`, where the core writes `http`.
+- Blocks of the platform catalog that act as the person get a run token where
+  the core confirmed the pairing of `flow-engine` with the entry's audience
+  (#67, ADR 0196): flow-control reads the approved callers of an entry
+  (`azp`) from the catalog and follows them without a restart.
+  `FLOW_OIDC_RESOURCES` stays as explicit override; an entry without the
+  pairing still fails with `FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
+  Needs a core that renders `azp`.
+- The link bridge checks an `https` address inside the installation (a single
+  service name, such as the TLS bridge of the search server
+  `qdrant-mcp-tls`) against the CA bundle of the suite PKI and nothing else
+  (#71, ADR 0198); the add-on mounts `$PAPAIA_PKI_DIR/ca-bundle.crt`
+  read-only for it. Without the bundle, or with a certificate of another CA,
+  the step fails with a message starting `tls:` before the token is sent,
+  instead of being retried.
+- The link bridge reaches the core's TLS bridge of the search server on its
+  own network (ADR 0198, decision 6): the add-on names `flow-p-link`
+  `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link` for the core to attach
+  `qdrant-mcp-tls` to, `provider-link` sets `NO_PROXY: qdrant-mcp-tls`, and
+  `flow-doctor` accepts exactly that core service on the network of the link
+  bridge. The network moves from `<base>.60.0/24` to `<base>.61.0/24`, so that
+  `addon upgrade` can create it next to the old one.
+- The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
+  runs always, and `flowctl hooks --host NAME` puts it behind the edge
+  under a host name of its own, with that name in the edge certificate.
+  Under the name only `/hooks/` is forwarded (rate limit per sender, body
+  limit 1 MiB); the console host answers 404 there. `flowctl hooks --off`
+  removes it. `standard`, `hmac` (secret from the trigger's connection)
+  and `oidc` hooks work; `mtls` does not pass the edge. flow-doctor accepts the edge
+  as the only member of the receiver's second network.
+- The add-on ships the providers `http`, `soap` and `sql` (ADR 0199). They
+  are always on and reach the hosts of approved connections only through
+  flow-egress and the exit of the platform, as `mail` does; a target in the
+  LAN (a database, an ERP) must be allowed at that exit. `provider-http` is
+  no longer in the profile `flow-notice`; the notification channel keeps its
+  own way through the relay `flow-notice-out`.
+- The SOAP provider has a second action, `lookup` (`read`, `safe`), for
+  pure lookups such as a VAT check. It calls only an operation that the
+  connection lists in `read_operations`; the approval of the connection by
+  a second person confirms that these operations only read, since SOAP
+  cannot enforce it. Another operation is `forbidden` and nothing is sent.
+  Operation and namespace of a lookup are fixed text of the definition
+  (FLOW-SOAP-OPERATION-DYNAMIC). A workflow that only looks up no longer
+  needs a send connection and the approval of the data protection officer.
+- The standalone delivery ships the SQL provider for PostgreSQL
+  (`provider-sql`, network `flow-p-sql`, `10.231.27.0/24`): query and
+  execute inside the table range of an approved connection. A connection
+  without `via` now reaches its server through the CONNECT listener of
+  flow-egress, over a loopback relay inside the provider (asyncpg takes no
+  socket); a refusal of the way out is `forbidden`, `verify-full` still
+  checks the server's own name, and `via` wins when it is set (ADR 0090,
+  addendum).
+- The standalone delivery ships the SOAP provider (`provider-soap`,
+  network `flow-p-soap`, `10.231.25.0/24`): the action call, to the https
+  endpoint of an approved connection through flow-egress, like the HTTP
+  provider; the secret of the connection is redeemed at flow-ingress.
+- The standalone delivery ships the HTTP provider (`provider-http`,
+  network `flow-p-http`, `10.231.24.0/24`): get, request and the signed
+  event, to the https base URL of an approved connection only. The
+  provider reaches it through the CONNECT listener of flow-egress, which
+  opens the hosts of the approved connections only; the secret of the
+  connection is redeemed at flow-ingress.
+- The standalone and add-on deliveries ship the docs provider
+  (`provider-docs`, network `flow-p-docs`, `<base>.26.0/24`): CSV read and
+  write, XML, Excel and PDF text. It has no connection and no way out; an
+  input artifact such as a mail attachment is fetched from flow-ingress.
+- The standalone and add-on deliveries ship the mail provider
+  (`provider-mail`, network `flow-p-mail`, `<base>.30.0/24`): the inbox
+  trigger "received" (polled by flow-poller), send, move and attachment.
+  Without a forward (`via`, `imap_via`) the provider reaches the SMTP and
+  IMAP servers through the CONNECT listener of flow-egress, which opens
+  the hosts of the approved mail connections only (in the add-on through
+  the exit of the platform); the password is redeemed at flow-ingress.
+- The overview shows an author what their workflows brought in the last 30
+  days: runs, how many succeeded, the share that failed and the time saved.
+  `GET /figures` adds up the figures of every workflow the caller may edit in
+  every folder it lived in, without durations and without the check folder;
+  below five runs it gives no share.
+- Console: the editor uses the whole window, a test run plays on its canvas,
+  and branches and loops are drawn as named lanes. Every field of a built-in
+  step can be set, and "Weitere Einstellungen" of a workflow holds the workflow
+  that handles a failed run, the time limit and how many runs may go at once.
+  The versions page takes a released workflow out of operation with a reason.
+- Test data (ADR 0185): a step that calls a system keeps test data outside the
+  behaviour of the workflow, a trial run can stop after a step, and a field
+  that takes values shows a live preview over the test data. A trial of a
+  workflow started by a webhook can take its next real call (ADR 0188).
+- A model step that calls tools from a fixed list (`llm.tools@1`, ADR 0192).
+  Every call is checked against the list before it is made; a tool that
+  writes, sends or deletes waits for an approval. The rounds share one token
+  budget (`max_total_tokens`), and `FLOW_MODEL_TOOLS_WRITE=off` allows
+  reading tools only.
+- Evaluation cases of a workflow, compared by version (ADR 0191), with checks
+  a model may judge. With `FLOW_EVALUATION_GATE=on` a release is refused when
+  a case fails that passed before.
+- `data@1` works on lists: filter, sort, limit, remove duplicates, group,
+  split, pick, join and compare (ADR 0186).
+- Notes of a run (`spec.notes`, ADR 0187): up to ten texts, protected and
+  erased like the payload, shown on the run page and searched in the run list.
+- Versions are compared step by step, and signed bundles can be kept in a
+  directory under Git with `flow git export` and `flow git import`
+  (ADR 0190). The library downloads a bundle and imports one as drafts.
+- Own templates: an administrator of a folder keeps the active version of a
+  workflow as a template for every author of the installation (ADR 0189).
+- A workflow started from a conversation in papaia-work replies there
+  (ADR 0193).
+- An action of an add-on that stores knowledge stands under a heading of its
+  own in the palette (`knowledge.store`, ADR 0194).
+- Library: tags, kept workflows, a sort order for every column, and runs and
+  failure share of the last 30 days. The versions page shows figures of a
+  workflow by outcome, step, version and week; a share or a duration needs
+  five runs.
+- Runs and audit log: filters by action and period, export as CSV, and the
+  step a held or failed run stands at. An end step that fails names why
+  (`message` of `end@1`).
 
 ### Changed
 
@@ -332,8 +488,7 @@ file mirrors the published releases.
   blocks changed in a compatible way (issue 206, ADR 0066 addendum 1). Until
   now every run halted before a step whose capability had another hash than
   the one its version was approved with, also when only a text, a new
-  optional input or a new field of the result had changed; all 26 shipped
-  capabilities differ from release 0.2.0 in this way. Flow now records the
+  optional input or a new field of the result had changed. Flow now records the
   capabilities of every release (`deploy/released-capabilities/`) and ships
   the earlier hashes that stay valid; `make lint` checks the list, and an
   incompatible change still halts. Three changes were checked by hand and
@@ -349,10 +504,15 @@ file mirrors the published releases.
   building block (issue 206). The image of the new version reads the
   approved versions of the running one; the upgrade goes on, also when the
   list cannot be drawn.
-
-- papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
-  console. The release changes no markup and no variable of the shell; it
-  adds names to the register (`svc-rag-ingest`, `papaia-manager-api`).
+- papaia-kit 0.6.0 replaces 0.1.0 for the services, the console and the check
+  tool. The frame of the console takes the kit's shell in the look of the
+  manager: every row of the navigation has its symbol, the footer names Flow's
+  release, and where the sidebar scrolls in a low window, a band at its edge
+  shows that more entries lie beyond it. The sidebar state goes to the domain
+  of `pk_ui`, so it is the same in every module of the platform. The audit
+  writer runs without the kit's new quarantine option, as before, so no
+  migration is needed. Kit 0.6.0 is a visual release: the modules of a suite
+  that render kit UI move to it together.
 - Editor: the palette and the block choice show first the blocks that fit
   the workflow as it stands. A block that reads a file (PDF, Excel, a Word
   template) is listed under "Weitere Bausteine" until a trigger or a step
@@ -407,13 +567,6 @@ file mirrors the published releases.
 - The settings `workflow` and `type` of the trigger `workflow/event@1`
   carry labels and help texts; the console's catalogue fixture lists the
   trigger, which flow-control registers at its start.
-- Access migration 0019 of the release 0.2.0 is now also on main, byte for
-  byte: the migration runner refuses gaps in the numbers, so the folder
-  migration 0020 needs 0019 on main. 0019 drops the table check
-  `breakglass_check1` (no break-glass confirmation by the activating
-  person). On main the second person stays enforced in code
-  (`emergency.py`, `second_person`), but the safeguard in the database is
-  gone until the four-eyes switch (#64) comes back from the release branch.
 - Saving, applying, submitting or cloning into a folder that does not exist
   is refused with `FLOW-API-FOLDER-UNKNOWN`; the default folder of a person
   is chosen from the folders they may create workflows in, group bindings
@@ -432,28 +585,103 @@ file mirrors the published releases.
   `http://model-gateway:4000/v1`. **Upgrade the core to 1.16.0 first:** the
   add-on requires it. An `.env` that sets `PAPAIA_FLOW_LLM_GATEWAY_URL` to
   `http://litellm:4000/v1` has to drop that line.
-- Flow runs papaia-kit 0.6.0 in place of 0.5.0.
-  Where the sidebar scrolls in a low window, a band at its edge shows that more
-  entries lie beyond it.
-  Kit 0.6.0 is a visual release: the modules of a suite that render kit UI move to it
-  together.
+- Editor: the settings of a step and the fields of the start take less
+  room. The fields of a step stand closer together with their help in the
+  small size, and a field of the start form shows its label, name, kind and
+  "Pflichtfeld" side by side where the panel is wide enough.
+- Template gallery: taking a template asks who decides and who is told, takes
+  the place of the tiles, and derives the short name from the title (ADR 0165,
+  addendum 2).
+- Forms: a text of 1000 characters or more is entered in a field with several
+  lines; a field another one asks for (`dependentRequired`) is named when it is
+  missing.
+- Editor: a block inserted from the palette or the block choice opens its
+  settings at once. The settings take the whole width; "Ablauf daneben
+  zeigen" shows the steps around the open one beside them (ADR 0213,
+  addendum 1). Buttons, fields, step cards and the palette are more compact.
+- Editor: the source view has a visible label "Quelltext" instead of a
+  symbol only.
+- A draft may have its trigger alone (`spec.steps: []`): it is saved and
+  tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
+- **The database runs from an image of its own**,
+  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
+  official image without its helper `gosu`. The service `flow-db` runs as
+  999:999 from the start, without root and without a capability. An existing
+  database volume starts as it is. A mirror needs the new image, and an
+  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
+  31 exceptions for findings of `gosu` are gone.
+- A connection of the provider `webhook` needs no hosts (ADR 0201): its
+  secret checks calls that come in. A host belongs there only for the key
+  set of an `oidc` hook, never the sender. `hosts` is optional in
+  `POST /connections`; the console marks it optional for `webhook`.
+- Templates S2, S4 and R2 read the archived document with
+  `get_document` as the run's service identity: the archive's event names
+  the document only (ADR 0123, amendment of 19.12.2026). S4 and R2 filter by
+  the numbers of the settings `wiki_tag` and `order_type` (0 until the
+  installation sets them: every run ends skipped), S2 and S4 build the link
+  from `archive_url`, R2 tags by number and notes the ERP order with
+  `add_note`. The fields of a document are read from the structured answer
+  of the tool, also in the guided-start template "Tag a new document", which
+  read the title from the wrong place. R2 adds a tag only when the document
+  does not carry it yet.
+- `describe_access` and `check_access` of the MCP surface `use` answer in the
+  form of the kit's rule V-05: `{scopes, as_of}` with the rights `read` (see)
+  and `write` (start), and `{results}` with one `{type, id, allowed}` per asked
+  `{type, id}`. Mein Bereich can show Flow's rights again. A caller of the old
+  form (workflow names, the right `start`) is refused.
+- The palette lists an action of an add-on whose bridge is not deployed as
+  locked; a step of it failed with `no_endpoint` at run time. Its events stay
+  offered. The language-model block with functions is locked without a model
+  gateway, as the plain one is.
+- The gallery template "Neues Dokument verschlagworten" and the templates of
+  the archive use the type names the platform gives the document archive
+  (`paperless_documents/...`); the gallery template reads the title of the
+  document from the archive, since the event names its id only.
+- The run view names each step by its title and keeps the id in the details
+  of the step; the workflow links to its versions and figures, the run tree is
+  drawn at about the size of the editor, and the note on the data of a run
+  says in a sentence what the person sees. The versions page is titled
+  "Versionen und Kennzahlen", names the workflow on top, compares an older
+  with a newer version and keeps "Außer Betrieb nehmen" closed at its end.
+  Every page gives a point in time as day, month, year and minute. The library
+  pins a workflow with the kit's pin instead of the word "Merken", and a
+  template locked for want of a connection leads an administrator to
+  "Verbindungen". A refused figure says so, an unreadable one says that it
+  could not be read.
+- Every approval of Flow follows the platform setting `approvals.four_eyes`
+  (Fidonis/papaia#808, ADR 0205). With `off` (the default outside
+  `kritis`) the person who asked approves alone: an author the own version
+  in every slot the designation allows, the registering person a provider,
+  the proposer a publisher key, lookup table, setting or channel, the
+  creator a connection version, the person who suspended a link its
+  resumption, the activating person the break-glass access to payloads, and
+  the person who started a run, its initiator or the person it acts as the
+  run's approval step (`approval@1`), also through a deputy; one person may
+  fill several slots of a release or a connection version. Such a run
+  approval is listed to the starter and the starter is told about it. Each
+  such approval carries `selbstfreigabe: true` in the chain and the platform
+  row. Neither the data class `confidential` and above nor an unsigned
+  bundle keeps a second person any more. With `on`, and always under
+  `kritis`, the second person stays as before (`FLOW-APPROVAL-SELF` for run
+  approvals); a setting that cannot be read counts as `on`. Delegations
+  keep their rule. Migrations `0051_approvals_follow_four_eyes.sql` and access
+  `0019_breakglass_confirmation_follows_four_eyes.sql`.
 
 ### Fixed
 
 - Add-on: template S5 (summary of a new document of the knowledge base) can
   be released. It names the service account `svc-flow-knowledge`, which the
   add-on now declares with the audience of the search server and the effect
-  read only; the key comes from the core (issue 169). The account gets the
+  read only; the key comes from the core (issue 169,
+  #182). The account gets the
   audience while the core's profile `rag` serves the search; the pairing and
   the read right on the collection stay with the operator.
 - Run page: a run that waits because a building block has changed since the
   version was approved (after an upgrade, for example) said "Angehalten" and
   nothing else. It now names the step, says that nothing was sent and that a
   new version of the workflow is the way out (found in the browser).
-
 - Approval page: the title of the step stood a second time among the request,
   as a row named "title" (found in the browser).
-
 - An approval that cannot be decided because the identity provider gives
   the console no scope `flow:approval.decide` now says so
   (`FLOW-APPROVAL-NOT-SET-UP`: the installation is not set up, contact the
@@ -477,23 +705,19 @@ file mirrors the published releases.
   certificate of the identity provider was not trusted. It now names the
   cause and the remedy: `PAPAIA_FLOW_SSL_CERT_FILE` with the CA file of the
   platform. Other failures name the class of the error as before.
-
 - Sharing: after a share was ended, the dialog still said "Geteilt." of the
   share made before. It now shows one message at a time (found in the
   browser).
-
 - Settings, "Freigabe von Versionen": a person or group typed into the
   dialog and not yet added with "Hinzufügen" was dropped when the dialog was
   saved, and the level silently stayed with the reviewers of the folder.
   Saving now takes the typed name along (found in the browser).
-
 - Add-on: flow-api and flow-control read the group paths from the claim
   `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
   group and approvals by group took no effect before.
 - Add-on: flow-pki-init no longer removes the socket of the erasure journal;
   on every second start it broke the running flow-lifecycle, which then
   turned unhealthy.
-
 - Releases: while the version that runs still owes the data owner's review
   (an express release, or a change adopted on top of one), the diff of the
   next version is taken against the last version that met its requirement,
@@ -641,77 +865,6 @@ file mirrors the published releases.
   of the link bridge: `provider-link` calls it directly, as it does
   `qdrant-mcp-tls`, and `flow-doctor` accepts it there instead of reporting a
   foreign member.
-
-### Security
-
-- Images: the standalone edition pins quay.io/keycloak/keycloak:26.8.4
-  (`sha256:787cf57b...7504`, was 26.8.3 at `sha256:d4b6ba7b...c222`). The scan
-  of 2026-12-22 on linux/amd64 and linux/arm64 finds glibc (CVE-2026-146838)
-  and sqlite-libs (CVE-2026-154739, CVE-2026-154740) with a fix in 26.8.3;
-  26.8.4 fixes glibc. Its sqlite-libs 3.34.1-12.el9_9 is not rebuilt with the
-  fix (3.34.1-13.el9_9) yet: two exception entries of a new submission, added
-  2026-12-22, ending 2027-01-05, waiting for the countersignature.
-- Exceptions: the two sqlite-libs entries of Keycloak 26.8.4
-  (CVE-2026-154739, CVE-2026-154740) are countersigned by the security
-  officer on 2026-12-22 with their statement and term (ending 2027-01-05).
-  No entry is pending any more.
-- Dependencies: uvicorn 0.58.0 (exact pin; the protocol API that the mTLS
-  server subclasses is unchanged, checked by its test), pypdf 7.4.1,
-  starlette 1.11.2 in the lock file; development tools ruff 0.17.8,
-  mypy 2.5.0, types-pyyaml; the development mail servers mailpit v1.35.1 and
-  greenmail 2.1.18. Taken over from the automated update requests #74,
-  #84, #85 and #87 to #89; release-drafter v8 (#86) needs a new template
-  and stays at v7.11.0.
-
-## [0.2.0] - 2026-12-26
-
-### Known issues
-
-- **In the platform notifications reach nobody, until the operator sets up the
-  client `flow-directory`.** Flow reads the persons of the realm with it, and
-  the platform does not create it. Without it:
-  1. notifications have no recipient; tasks still appear in the console and in
-     the personal area;
-  2. no deputy can be chosen in the personal area;
-  3. a person who leaves causes no tasks (hand over folders, change secrets),
-     and delegations to them and an active break-glass access do not end by
-     themselves. Keycloak still keeps the person out. `flow-outage ... lock
-     <person id>` in flow-control does the rest.
-
-  Release 0.1.0 is affected as well; the standalone edition is not. Section
-  "Person directory" of the add-on's README has the command and the steps to
-  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
-
-- **After the loss of the erasure journal a later restore can bring deletions
-  back.** When the journal at the backup target begins anew while Flow keeps its
-  database, the next deletions get numbers the database counts as applied, and a
-  restore leaves them out without a message. Release 0.1.0 is affected as well;
-  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
-
-### Changed
-
-- Editor: the settings of a step and the fields of the start take less
-  room. The fields of a step stand closer together with their help in the
-  small size, and a field of the start form shows its label, name, kind and
-  "Pflichtfeld" side by side where the panel is wide enough.
-- Template gallery: taking a template asks who decides and who is told, takes
-  the place of the tiles, and derives the short name from the title (ADR 0165,
-  addendum 2).
-- Forms: a text of 1000 characters or more is entered in a field with several
-  lines; a field another one asks for (`dependentRequired`) is named when it is
-  missing.
-
-- Editor: a block inserted from the palette or the block choice opens its
-  settings at once. The settings take the whole width; "Ablauf daneben
-  zeigen" shows the steps around the open one beside them (ADR 0213,
-  addendum 1). Buttons, fields, step cards and the palette are more compact.
-- Editor: the source view has a visible label "Quelltext" instead of a
-  symbol only.
-- A draft may have its trigger alone (`spec.steps: []`): it is saved and
-  tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
-
-### Fixed
-
 - Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`
   are empty in `.env.example` and optional in the manifest; an install without
   questions no longer stops at the start with "still hold a placeholder".
@@ -864,203 +1017,6 @@ file mirrors the published releases.
 - Editor: text fields and lists in the settings are 2 rem high as meant;
   the kit's fixed height of 2.5 rem no longer wins. The checkbox
   "Pflichtangabe" of a start field stands on one line before its label.
-
-### Added
-
-- The add-on declares the service account `svc-flow-events`, so workflows
-  started by webhooks, schedules and events can run there (ADR 0209).
-- Add-on: flow-api joins the network papaia Studio offers
-  (`papaia-studio-modules`, optional, generation 22), so the task list and
-  the app choice of an approval step reach Studio 0.3 (#129).
-- Template S5 "new document in the knowledge base, summary to a team" (#68,
-  ADR 0197): a change event of the ingester starts a service run that reads
-  the document from the search server with a run token of its service
-  identity, has a language model summarise it and notifies a role. The
-  workflow is `confidential`; without a run token nothing is read
-  (`FLOW-LINK-NO-RUN-TOKEN`). Needs the ingester's catalog entry, the
-  pairing `flow-engine` → `mcp-qdrant` and a core that sends the source Flow
-  expects (CORE-P09).
-- Events of add-ons reach Flow under `kritis` too (#39, ADR 0204): the
-  manifest requests a certificate of the suite PKI for the relay
-  `flow-link-in`, whose address the core writes with `https` there, and
-  flow-ingress serves the listener for events of add-ons with it under
-  `kritis` only (`FLOW_LINK_CERT`, `FLOW_LINK_KEY`); plain HTTP in
-  `standard`, where the core writes `http`.
-- Blocks of the platform catalog that act as the person get a run token where
-  the core confirmed the pairing of `flow-engine` with the entry's audience
-  (#67, ADR 0196): flow-control reads the approved callers of an entry
-  (`azp`) from the catalog and follows them without a restart.
-  `FLOW_OIDC_RESOURCES` stays as explicit override; an entry without the
-  pairing still fails with `FLOW-LINK-NO-RUN-TOKEN` before anything is sent.
-  Needs a core that renders `azp`.
-- The link bridge checks an `https` address inside the installation (a single
-  service name, such as the TLS bridge of the search server
-  `qdrant-mcp-tls`) against the CA bundle of the suite PKI and nothing else
-  (#71, ADR 0198); the add-on mounts `$PAPAIA_PKI_DIR/ca-bundle.crt`
-  read-only for it. Without the bundle, or with a certificate of another CA,
-  the step fails with a message starting `tls:` before the token is sent,
-  instead of being retried.
-- The link bridge reaches the core's TLS bridge of the search server on its
-  own network (ADR 0198, decision 6): the add-on names `flow-p-link`
-  `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link` for the core to attach
-  `qdrant-mcp-tls` to, `provider-link` sets `NO_PROXY: qdrant-mcp-tls`, and
-  `flow-doctor` accepts exactly that core service on the network of the link
-  bridge. The network moves from `<base>.60.0/24` to `<base>.61.0/24`, so that
-  `addon upgrade` can create it next to the old one.
-- The standalone delivery receives webhooks (ADR 0200): `provider-webhook`
-  runs always, and `flowctl hooks --host NAME` puts it behind the edge
-  under a host name of its own, with that name in the edge certificate.
-  Under the name only `/hooks/` is forwarded (rate limit per sender, body
-  limit 1 MiB); the console host answers 404 there. `flowctl hooks --off`
-  removes it. `standard`, `hmac` (secret from the trigger's connection)
-  and `oidc` hooks work; `mtls` does not pass the edge. flow-doctor accepts the edge
-  as the only member of the receiver's second network.
-- The add-on ships the providers `http`, `soap` and `sql` (ADR 0199). They
-  are always on and reach the hosts of approved connections only through
-  flow-egress and the exit of the platform, as `mail` does; a target in the
-  LAN (a database, an ERP) must be allowed at that exit. `provider-http` is
-  no longer in the profile `flow-notice`; the notification channel keeps its
-  own way through the relay `flow-notice-out`. The image pinned in the
-  compose file (`0.1.0`) lacks the IPv4 pinning of flow-egress and the
-  tunnel of `sql`; until the next image, `sql` reaches only servers named
-  with `via`.
-- The SOAP provider has a second action, `lookup` (`read`, `safe`), for
-  pure lookups such as a VAT check. It calls only an operation that the
-  connection lists in `read_operations`; the approval of the connection by
-  a second person confirms that these operations only read, since SOAP
-  cannot enforce it. Another operation is `forbidden` and nothing is sent.
-  Operation and namespace of a lookup are fixed text of the definition
-  (FLOW-SOAP-OPERATION-DYNAMIC). A workflow that only looks up no longer
-  needs a send connection and the approval of the data protection officer.
-- The standalone delivery ships the SQL provider for PostgreSQL
-  (`provider-sql`, network `flow-p-sql`, `10.231.27.0/24`): query and
-  execute inside the table range of an approved connection. A connection
-  without `via` now reaches its server through the CONNECT listener of
-  flow-egress, over a loopback relay inside the provider (asyncpg takes no
-  socket); a refusal of the way out is `forbidden`, `verify-full` still
-  checks the server's own name, and `via` wins when it is set (ADR 0090,
-  addendum).
-- The standalone delivery ships the SOAP provider (`provider-soap`,
-  network `flow-p-soap`, `10.231.25.0/24`): the action call, to the https
-  endpoint of an approved connection through flow-egress, like the HTTP
-  provider; the secret of the connection is redeemed at flow-ingress.
-- The standalone delivery ships the HTTP provider (`provider-http`,
-  network `flow-p-http`, `10.231.24.0/24`): get, request and the signed
-  event, to the https base URL of an approved connection only. The
-  provider reaches it through the CONNECT listener of flow-egress, which
-  opens the hosts of the approved connections only; the secret of the
-  connection is redeemed at flow-ingress.
-- The standalone and add-on deliveries ship the docs provider
-  (`provider-docs`, network `flow-p-docs`, `<base>.26.0/24`): CSV read and
-  write, XML, Excel and PDF text. It has no connection and no way out; an
-  input artifact such as a mail attachment is fetched from flow-ingress.
-- The standalone and add-on deliveries ship the mail provider
-  (`provider-mail`, network `flow-p-mail`, `<base>.30.0/24`): the inbox
-  trigger "received" (polled by flow-poller), send, move and attachment.
-  Without a forward (`via`, `imap_via`) the provider reaches the SMTP and
-  IMAP servers through the CONNECT listener of flow-egress, which opens
-  the hosts of the approved mail connections only (in the add-on through
-  the exit of the platform); the password is redeemed at flow-ingress.
-- The overview shows an author what their workflows brought in the last 30
-  days: runs, how many succeeded, the share that failed and the time saved.
-  `GET /figures` adds up the figures of every workflow the caller may edit in
-  every folder it lived in, without durations and without the check folder;
-  below five runs it gives no share.
-
-### Changed
-
-- **The database runs from an image of its own**,
-  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
-  official image without its helper `gosu`. The service `flow-db` runs as
-  999:999 from the start, without root and without a capability. An existing
-  database volume starts as it is. A mirror needs the new image, and an
-  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
-  31 exceptions for findings of `gosu` are gone.
-- Images: the standalone edition pins the rebuilt
-  quay.io/keycloak/keycloak:26.8.4, as the default branch does; the scan of
-  26.8.3 reported fixable findings of glibc, nss, nspr and sqlite-libs.
-
-- A connection of the provider `webhook` needs no hosts (ADR 0201): its
-  secret checks calls that come in. A host belongs there only for the key
-  set of an `oidc` hook, never the sender. `hosts` is optional in
-  `POST /connections`; the console marks it optional for `webhook`.
-- Templates S2, S4 and R2 read the archived document with
-  `get_document` as the run's service identity: the archive's event names
-  the document only (ADR 0123, amendment of 19.12.2026). S4 and R2 filter by
-  the numbers of the settings `wiki_tag` and `order_type` (0 until the
-  installation sets them: every run ends skipped), S2 and S4 build the link
-  from `archive_url`, R2 tags by number and notes the ERP order with
-  `add_note`. The fields of a document are read from the structured answer
-  of the tool, also in the guided-start template "Tag a new document", which
-  read the title from the wrong place. R2 adds a tag only when the document
-  does not carry it yet.
-- `describe_access` and `check_access` of the MCP surface `use` answer in the
-  form of the kit's rule V-05: `{scopes, as_of}` with the rights `read` (see)
-  and `write` (start), and `{results}` with one `{type, id, allowed}` per asked
-  `{type, id}`. Mein Bereich can show Flow's rights again. A caller of the old
-  form (workflow names, the right `start`) is refused.
-- The palette lists an action of an add-on whose bridge is not deployed as
-  locked; a step of it failed with `no_endpoint` at run time. Its events stay
-  offered. The language-model block with functions is locked without a model
-  gateway, as the plain one is.
-- The gallery template "Neues Dokument verschlagworten" and the templates of
-  the archive use the type names the platform gives the document archive
-  (`paperless_documents/...`); the gallery template reads the title of the
-  document from the archive, since the event names its id only.
-
-- The run view names each step by its title and keeps the id in the details
-  of the step; the workflow links to its versions and figures, the run tree is
-  drawn at about the size of the editor, and the note on the data of a run
-  says in a sentence what the person sees. The versions page is titled
-  "Versionen und Kennzahlen", names the workflow on top, compares an older
-  with a newer version and keeps "Außer Betrieb nehmen" closed at its end.
-  Every page gives a point in time as day, month, year and minute. The library
-  pins a workflow with the kit's pin instead of the word "Merken", and a
-  template locked for want of a connection leads an administrator to
-  "Verbindungen". A refused figure says so, an unreadable one says that it
-  could not be read.
-
-- papaia-kit 0.4.1 (kit tag `v0.4.1`, commit `b1e050e`) replaces 0.1.0 for the
-  services, the console and the check tool, the kit's release build files
-  copied unchanged. The frame of the console takes the kit's shell in the look
-  of the manager: every row of the navigation has its symbol, and the footer
-  names Flow's release. The sidebar state goes to the domain of `pk_ui`, so it
-  is the same in every module of the platform. The audit writer runs without
-  the kit's new quarantine option, as before, so no migration is needed.
-
-### Changed
-
-- Every approval of Flow follows the platform setting `approvals.four_eyes`
-  (Fidonis/papaia#808, ADR 0205). With `off` (the default outside
-  `kritis`) the person who asked approves alone: an author the own version
-  in every slot the designation allows, the registering person a provider,
-  the proposer a publisher key, lookup table, setting or channel, the
-  creator a connection version, the person who suspended a link its
-  resumption, the activating person the break-glass access to payloads, and
-  the person who started a run, its initiator or the person it acts as the
-  run's approval step (`approval@1`), also through a deputy; one person may
-  fill several slots of a release or a connection version. Such a run
-  approval is listed to the starter and the starter is told about it. Each
-  such approval carries `selbstfreigabe: true` in the chain and the platform
-  row. Neither the data class `confidential` and above nor an unsigned
-  bundle keeps a second person any more. With `on`, and always under
-  `kritis`, the second person stays as before (`FLOW-APPROVAL-SELF` for run
-  approvals); a setting that cannot be read counts as `on`. Delegations
-  keep their rule. Migrations `0051_approvals_follow_four_eyes.sql` and access
-  `0019_breakglass_confirmation_follows_four_eyes.sql`.
-
-### Fixed
-
-- A person holding only the catalog role `flow-member` can start runs: the
-  role carries the rights of `flow-user` (it was refused with
-  `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
-  Flow without the far wider `flow-author`). Also in "what may X".
-- Add-on: flow-api and flow-control read the group paths from the claim
-  `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
-  group and approvals by group took no effect before.
-- Add-on: flow-pki-init no longer removes the socket of the erasure journal;
-  on every second start it broke the running flow-lifecycle, which then
-  turned unhealthy.
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.
@@ -1154,6 +1110,11 @@ file mirrors the published releases.
 
 ### Security
 
+- Dependencies: uvicorn 0.58.0 (exact pin; the protocol API that the mTLS
+  server subclasses is unchanged, checked by its test), pypdf 7.4.2, pymodbus
+  3.17.0, starlette 1.11.2 in the lock file; development tools ruff 0.17.8,
+  mypy 2.5.0, types-pyyaml; the development mail servers mailpit v1.35.1 and
+  greenmail 2.1.18.
 - Images: the runtime stage of the flow image upgrades passwd and login.defs to
   1:4.17.5-0+deb13u1, which fixes CVE-2026-150246.
 - Images: the runtime stage of the flow image upgrades libc6 and libc-bin to
@@ -1168,47 +1129,15 @@ file mirrors the published releases.
   `id`) in its `with` replaced it at run time, while the release checked
   the declared type and its effect: a tool declared as reading could run
   another action without the approval of a writing one.
-
-- Images: the link containers of the add-on bundle pin alpine/socat:1.8.1.3 at
-  its rebuilt digest (`sha256:0e7fa202...6771`, was `sha256:c95c67c1...d5fe`).
-  The rebuilt image carries busybox 1.38.0-r9 and libcrypto3 and libssl3
-  3.5.10-r0, which fix CVE-2026-140044, CVE-2026-107494 and CVE-2026-124709
-  on linux/amd64 and linux/arm64, so the seven exception entries of the old
-  digest are deleted.
-- Exceptions: the 46 entries of the pinned third-party images (postgres:18.7,
-  prom/prometheus:v3.16.0 and, for the standalone edition,
-  quay.io/keycloak/keycloak:26.8.2 and nginx:1.31.10-alpine-slim) are renewed as
-  one new submission, added 2026-12-07 and ending 2026-12-21, countersigned by
-  the security officer on 2026-12-07: the workflow Upstream finds every tag at
-  its pinned digest (run 47770237480), and the scan of both platforms excepts
-  the same fixable findings (workflow Nightly run 47765351058).
-- Images: the deliveries pin the third-party images of 2026-12-19:
-  postgres:18.7 at its rebuild of that day (`sha256:d1c808ec...959d`, zstd and
-  OpenSSL fixed), alpine/socat:1.8.1.3 at its rebuild of that day
-  (`sha256:9377a8c0...2908`), prom/prometheus:v3.17.0 as the platform,
-  quay.io/keycloak/keycloak:26.8.3 and nginx:1.31.11-alpine-slim. Keycloak
-  26.8.3 has no fixable finding left. The exception entries of the earlier
-  digests are deleted; the gosu entries of postgres move with their terms, and
-  25 findings of postgres, Prometheus, the edge and the link containers that no
-  upstream build fixes yet are a new submission, added 2026-12-19, ending
-  2027-01-02, waiting for the countersignature.
-- Images: the deliveries pin postgres:18.7 at the digest its tag names since
-  2026-12-19 (`sha256:5bf055c7...e579`): upstream rebuilt only the
-  linux/arm/v5, linux/arm/v7, linux/ppc64le and linux/s390x images, so the
-  linux/amd64 and linux/arm64 images stay those of the earlier pin, and their
-  scan of 2026-12-20 reports the same fixable findings of gosu. The 31 gosu
-  entries move to the new digest with their terms.
-- Exceptions: the 26 gosu entries of postgres:18.7 of 2026-12-07 are renewed
-  as a new submission, added 2026-12-20 and ending 2027-01-03, countersigned
-  by the security officer on 2026-12-20: the upstream check of that day finds
-  every excepted tag at its pinned digest, and the scan of both platforms
-  reports the same findings with a fix and no rebuilt image.
-- Exceptions: the 25 entries of 2026-12-19 (gosu of postgres, Prometheus,
-  busybox of the edge and of the link containers) are countersigned by the
-  security officer on 2026-12-20 with their statement and term (ending
-  2027-01-02): the upstream check of that day finds every excepted tag at its
-  pinned digest, and the scan of both platforms reports the same findings with
-  a fix and no other fixable finding. No entry is pending any more.
+- Images: the deliveries pin alpine/socat:1.8.1.3 (`sha256:9377a8c0...2908`),
+  prom/prometheus:v3.17.0 as the platform, and for the standalone edition
+  quay.io/keycloak/keycloak:26.8.4 at its rebuilt digest
+  (`sha256:d6fa62cd...b165`) and nginx:1.31.11-alpine-slim. Keycloak has no
+  finding with a fix left.
+- Exceptions: 20 entries remain, for findings of Prometheus, of the link
+  containers and of the edge of the standalone edition whose fix no rebuilt
+  upstream image carried when they were checked. They were countersigned by
+  the security officer on 2026-12-20 and end on 2027-01-02.
 
 ## [0.1.0] - 2026-12-05
 
@@ -2861,6 +2790,6 @@ evaluation and is not covered by the release acceptance.
   branch under other numbers refuses to start with `applied migration ...
   was changed` and has to be set up anew.
 
-[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...v0.2.0
+[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...v0.3.0
 [0.1.0]: https://github.com/Fidonis/papaia-flow/releases/tag/v0.1.0

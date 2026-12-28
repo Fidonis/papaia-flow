@@ -1,5 +1,5 @@
 name: papaia-flow
-version: 0.2.0
+version: 0.3.0
 addon_repo: papaia-flow
 requires:
   # Contract generations of the core this manifest builds on. Generations are
@@ -48,14 +48,14 @@ components:
     role: primary
     kind: fidonis
     image_var: PAPAIA_FLOW_IMAGE
-    version: "0.2.0"
+    version: "0.3.0"
     source: https://github.com/Fidonis/papaia-flow
   - id: postgres
     name: PostgreSQL 18.7 without gosu
     role: sidecar
     kind: fidonis
     image_var: PAPAIA_FLOW_POSTGRES_IMAGE
-    version: "0.2.0"
+    version: "0.3.0"
     source: https://github.com/Fidonis/papaia-flow
   - id: socat
     name: socat (identity provider link)
