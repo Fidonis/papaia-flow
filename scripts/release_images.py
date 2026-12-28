@@ -1237,12 +1237,12 @@ def build(
     return read_digest(metadata)
 
 
-def repin_hint(built: str) -> str:
+def repin_hint(built: str, short: str) -> str:
     """How to bring the pin up to date with the tree; part of every pin mismatch."""
     return (
         "re-pin after the last code change: `make image-build image-pin` with the BuildKit"
         " named in .github/workflows/images.yml, or pin the digest of this build:"
-        f" `uv run python scripts/release_images.py pin --digest {built}`;"
+        f" `uv run python scripts/release_images.py pin --digest {built} --image {short}`;"
         " then commit the compose files and .env.example (docs/operations/images.md)"
     )
 
@@ -1252,7 +1252,8 @@ def verify_pin(root: Path, config: Config, image: OwnImage, built: str) -> None:
     pinned = pinned_digest(root, config, image)
     if built != pinned:
         raise ImageError(
-            f"{image.name}: built {built}, the deliveries pin {pinned}; {repin_hint(built)}"
+            f"{image.name}: built {built}, the deliveries pin {pinned};"
+            f" {repin_hint(built, image.short)}"
         )
 
 
@@ -1271,7 +1272,7 @@ def publish(
     if built != pinned:
         raise ImageError(
             f"{image.name}: built {built}, the deliveries pin {pinned}; nothing was pushed;"
-            f" {repin_hint(built)}"
+            f" {repin_hint(built, image.short)}"
         )
     pushed = build(root, config, image, out=out, push=push, no_cache=False)
     if pushed != pinned:
@@ -1344,6 +1345,9 @@ def _run(args: argparse.Namespace, root: Path) -> int:  # noqa: PLR0911, PLR0912
         for package in load_config(root).packages:
             print(f"{package.name}={package.version}")
         return 0
+    if args.command == "names":
+        print("\n".join(image.short for image in load_config(root).images))
+        return 0
     if args.command == "version":
         print(release_version(root))
         return 0
@@ -1401,7 +1405,7 @@ def _run(args: argparse.Namespace, root: Path) -> int:  # noqa: PLR0911, PLR0912
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("check", "version", "packages"):
+    for name in ("check", "version", "packages", "names"):
         sub.add_parser(name)
     sub.add_parser("refs").add_argument(
         "--foreign", action="store_true", help="only the images not built here; never empty"

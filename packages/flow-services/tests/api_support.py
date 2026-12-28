@@ -358,6 +358,10 @@ class ApiRig:
     async def apply(self, text: str = HELLO, state: str = "active") -> dict[str, Any]:
         if state == "active":
             await self.approve(text)
+            # The shortcut to an active workflow is no submission anybody
+            # waits on: its notice to the deciders (issue 189) would stand in
+            # every list of notices a test reads.
+            await self.env.sql("DELETE FROM flow_api.notifications WHERE kind = 'release'")
         answer = await self.http.post(
             "/api/v1/workflows",
             json={"definition": text, "state": state},

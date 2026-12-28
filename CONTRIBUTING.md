@@ -56,6 +56,27 @@ branch may lag behind the pin.
 The image holds the code only, so writing the digest into the deliveries does
 not change it.
 
+## Capabilities of a release
+
+A live workflow keeps the hash of every capability its version was approved
+with, and a step halts when the shipped capability has another hash
+(ADR 0066). So that an upgrade does not halt workflows over a compatible
+change, the repository records what every release ships
+(`deploy/released-capabilities/<version>.json`) and derives the earlier
+hashes that stay valid (`compatible_capabilities.json`, ADR 0066
+addendum 1).
+
+1. After a change to the schema, effect or egress of a shipped provider run
+   `make capability-compat` and commit the file; `make lint` fails otherwise
+   and prints the released capabilities your change halts.
+2. A capability that halts: make the change compatible, give the capability a
+   new major, or, when you have checked that no released step is affected,
+   write the change with its reason into
+   `deploy/released-capabilities/accepted.json`.
+3. Before the tag of a release run `make capability-release VERSION=<version>`
+   on the commit to be tagged and commit the result; `make
+   check-release-final` fails without it.
+
 ## Commit and PR title convention
 
 [Conventional Commits](https://www.conventionalcommits.org/):

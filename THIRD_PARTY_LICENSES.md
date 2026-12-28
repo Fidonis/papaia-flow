@@ -1,7 +1,7 @@
 # Third-party licenses
 
-This file lists the third-party components of papaia Flow 0.1.0: the contents
-of the Flow image `ghcr.io/fidonis/papaia-flow:0.1.0` and every image the two
+This file lists the third-party components of papaia Flow 0.2.0: the contents
+of the Flow image `ghcr.io/fidonis/papaia-flow:0.2.0` and every image the two
 deliveries (`deploy/papaia-addon/`, `editions/standalone/`) pin, followed by
 the tools that build and check the repository and are never shipped. The
 image carries this file, [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE) under
@@ -20,7 +20,7 @@ environment (C4-03) and `scripts/check_release.py`, which fails when an image
 the deliveries pin has no row below. Regenerate the Python tables with
 `uv run python scripts/check_licenses.py --project . --markdown`.
 
-## Flow image `ghcr.io/fidonis/papaia-flow:0.1.0`
+## Flow image `ghcr.io/fidonis/papaia-flow:0.2.0`
 
 ### Base and system packages
 
@@ -59,7 +59,7 @@ them and the CycloneDX list of the image names them.
 | pypdf | 7.4.1 | BSD-3-Clause | provider `docs` (PDF text); license checked in `LICENSE` of the wheel and the PyPI metadata (`License-Expression: BSD-3-Clause`), listed as allowed in spec 4.7; pure Python, no further runtime dependency on Python 3.12 |
 | pymodbus | 3.16.1 | BSD-3-Clause (metadata "BSD License") | provider `modbus` (spec 4.7, FA-36); license checked in `LICENSE` at tag v3.16.1 of github.com/pymodbus-dev/pymodbus (BSD three-clause text) and the PyPI metadata; no runtime dependency for Modbus TCP (pyserial only for the serial variant, not used) |
 | paho-mqtt | 2.1.0 | EPL-2.0 OR BSD-3-Clause (EDL-1.0; BSD-3-Clause chosen) | provider `mqtt` (spec 4.7, FA-36); license checked in `LICENSE.txt`, `epl-v20` and `edl-v10` at tag v2.1.0 of github.com/eclipse-paho/paho.mqtt.python ("dual licensed under the Eclipse Public License 2.0 and the Eclipse Distribution License 1.0"; EDL-1.0 is the BSD three-clause text); no runtime dependency (PySocks optional, not used) |
-| papaia-kit | 0.4.1 | MIT | ADR 0132, ADR 0136, ADR 0148; audit writer and outbox, catalog reader of the platform, frame and macros of the console; the kit's release build, unchanged, with its `LICENSE` and `THIRD_PARTY_LICENSES.md` in the dist-info; wheel under `vendor/papaia-kit/`, kit commit and SHA-256 in `vendor/papaia-kit/kit.lock` |
+| papaia-kit | 0.6.0 | MIT | ADR 0132, ADR 0136, ADR 0148; audit writer and outbox, catalog reader of the platform, frame and macros of the console; the kit's release build, unchanged, with its `LICENSE` and `THIRD_PARTY_LICENSES.md` in the dist-info; wheel under `vendor/papaia-kit/`, kit commit and SHA-256 in `vendor/papaia-kit/kit.lock` |
 | papaia-connect-client | 0.1.0 | MIT | ADR 0158; the client modules of the connection registry `papaia-connect` 0.1.0 (tag v0.1.0), unchanged; wheel under `vendor/papaia-connect/`, source commit and SHA-256 in `vendor/papaia-connect/connect.lock` |
 | PyJWT | 2.15.1 | MIT | via papaia-kit |
 | PyYAML | 6.0.3 | MIT | also used by the tool chain |
@@ -79,7 +79,7 @@ Checked by `make check-licenses` against `apps/console/package-lock.json`.
 |---|---|---|
 | `react`, `react-dom` | 19.3.1 | MIT |
 | `scheduler` | 0.28.0 | MIT |
-| `@papaia/kit` | 0.4.1 | MIT |
+| `@papaia/kit` | 0.6.0 | MIT |
 | `@xyflow/react` (React Flow) | 12.12.1 | MIT |
 | `@xyflow/system` | 0.0.84 | MIT |
 | `classcat` | 5.0.5 | MIT |
@@ -110,9 +110,16 @@ redistribute it, link against it or change it. Each runs as a separate
 service in its own container (the rule for separately running third-party
 services of the license policy, ADR 0019).
 
+`postgres` is the exception: the deliveries name
+`ghcr.io/fidonis/papaia-flow-postgres`, the official image without its helper
+`gosu` (ADR 0220). Fidonis redistributes the server and the Debian packages of
+the base unchanged; their license texts are in the image under
+`/usr/share/doc/*/copyright`, their sources at `snapshot.debian.org` and
+`apt.postgresql.org`.
+
 | Image | Version | License | Delivery | Contents (CycloneDX list) |
 |---|---|---|---|---|
-| `postgres` | 18.7 | PostgreSQL License (server); Debian 13.8 base with GPL and LGPL system programs | add-on (`flow-db`), standalone (`flow-db`) | `postgresql-18` 18.7 (PostgreSQL), 148 Debian packages, `gosu` 1.20.0 (Go) |
+| `postgres` | 18.7 | PostgreSQL License (server); Debian 13.8 base with GPL and LGPL system programs | add-on (`flow-db`), standalone (`flow-db`) | `postgresql-18` 18.7 (PostgreSQL), 148 Debian packages |
 | `prom/prometheus` | 3.17.0 | Apache-2.0 | add-on (`flow-prometheus`) | Prometheus 3.17.0 and 445 Go modules; no OS packages |
 | `alpine/socat` | 1.8.1.3 | GPL-2.0-only WITH OpenSSL-Exception (socat); Alpine 3.25.1 base | add-on (`flow-*-link`, `flow-link-in`, `flow-notice-out`: forwarders between Flow's networks) | `socat` 1.8.1.3, 20 Alpine packages (busybox GPL-2.0-only, musl MIT and others) |
 | `nginx` | 1.31.11-alpine-slim | BSD-2-Clause (nginx); Alpine 3.24.4 base | standalone (`flow-edge`, `flow-edge-cert`: TLS edge) | `nginx` 1.31.11 without the dynamic modules, 21 Alpine packages |
@@ -129,7 +136,7 @@ database and the provider tests. None is part of a delivery.
 
 | Image | Version | License | Source checked |
 |---|---|---|---|
-| `postgres` | 18.7 | PostgreSQL License (server); Debian base image with GPL system programs | image labels and `/usr/share/doc/*/copyright`; the same image as the deliveries (above) |
+| `postgres` | 18.7 | PostgreSQL License (server); Debian base image with GPL system programs | image labels and `/usr/share/doc/*/copyright`; the base of the image of the deliveries (above) |
 | `quay.io/keycloak/keycloak` | 26.7.0 | Apache-2.0 | `/opt/keycloak/LICENSE.txt` in the image; pinned as in papaia Core |
 | `prom/prometheus` | 3.17.0 | Apache-2.0 | `/LICENSE` in the image `prom/prometheus:v3.17.0`; pinned as in papaia Core; the same image as the add-on (above) |
 | `axllent/mailpit` | 1.27.10 | MIT | `LICENSE` at tag v1.27.10 of the source repository; demonstration mail server of the dev profile `flow-mail`, listed in spec 4.7 |
@@ -175,7 +182,7 @@ well.
 | jsonschema-specifications | 2025.9.1 | MIT | via jsonschema |
 | Jinja2 | 3.1.6 | BSD-3-Clause | via papaia-kit |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | via Jinja2 |
-| papaia-kit | 0.4.1 | MIT | check tool, the vendored wheel of the services |
+| papaia-kit | 0.6.0 | MIT | check tool, the vendored wheel of the services |
 | pycparser | 3.12 | BSD-3-Clause | via cffi |
 | PyJWT | 2.15.1 | MIT | via papaia-kit |
 | PyYAML | 6.0.4 | MIT | via papaia-kit |

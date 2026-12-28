@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from papaia_flow_contract.context import ContextAssertions
 from papaia_flow_services.exchange import TOKEN_EXCHANGE
-from papaia_flow_services.realm_doctor import check_realm
+from papaia_flow_services.realm_doctor import check_decision_scope, check_realm
 
 BASE = "/admin/realms/r"
 
@@ -104,7 +104,10 @@ def good() -> dict[str, Any]:
 
 
 def run(api: dict[str, Any]) -> list[str]:
-    return check_realm(lambda path: api[path], "r")
+    def get(path: str) -> Any:
+        return api[path]
+
+    return check_realm(get, "r") + check_decision_scope(get, "r")
 
 
 def test_dev_realm_shape_passes_and_unrelated_clients_are_ignored() -> None:
@@ -250,6 +253,28 @@ def _person_id_from_username(api: dict[str, Any]) -> None:
     api[f"{BASE}/client-scopes"][1]["protocolMappers"][0]["config"]["user.attribute"] = "username"
 
 
+def _console(api: dict[str, Any], *optional: str) -> None:
+    api[f"{BASE}/clients"].append({"id": "c", "clientId": "flow-console"})
+    api[f"{BASE}/clients/c/optional-client-scopes"] = [{"name": name} for name in optional]
+    api[f"{BASE}/clients/c/default-client-scopes"] = [{"name": "profile"}]
+
+
+def _console_without_the_decision_scope(api: dict[str, Any]) -> None:
+    _console(api, "offline_access")
+    api[f"{BASE}/client-scopes"].append({"id": "s-d", "name": "flow:approval.decide"})
+
+
+def _no_decision_scope_in_the_realm(api: dict[str, Any]) -> None:
+    _console(api, "flow:approval.decide")
+
+
+def test_a_console_that_may_ask_for_the_decision_scope_passes() -> None:
+    api = copy.deepcopy(good())
+    _console(api, "flow:approval.decide")
+    api[f"{BASE}/client-scopes"].append({"id": "s-d", "name": "flow:approval.decide"})
+    assert run(api) == []
+
+
 def _api_keeps_a_key(api: dict[str, Any]) -> None:
     attributes = _client(api, "flow")["attributes"]
     attributes.update({"use.jwks.string": "true", "jwks.string": _jwks("old-1")})
@@ -282,6 +307,11 @@ def _api_keeps_a_key(api: dict[str, Any]) -> None:
         (_identity_secret, "client svc-flow-demo does not use private_key_jwt"),
         (_shares_flow_key, "clients flow-engine, svc-flow-demo share a credential"),
         (_no_jwks, "client svc-flow-demo has no registered key"),
+        (
+            _console_without_the_decision_scope,
+            "client flow-console may not ask for the scope flow:approval.decide",
+        ),
+        (_no_decision_scope_in_the_realm, "the realm has no client scope flow:approval.decide"),
     ],
 )
 def test_each_deviation_is_an_error(change: Any, expected: str) -> None:

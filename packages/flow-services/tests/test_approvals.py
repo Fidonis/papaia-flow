@@ -85,14 +85,14 @@ async def _post(r: ApiRig, path: str, body: Any, *roles: str, **kw: Any) -> Any:
     )
 
 
-async def _waiting_offer(r: ApiRig, quorum: int = 1) -> int:
+async def _waiting_offer(r: ApiRig, quorum: int = 1, text: str = "") -> int:
     """Release and start ``offer``; its wait starts on Friday 2026-12-18 15:00
     (virtual clock: the journal row of the wait is moved there)."""
     set_cal = await _post(
         r, "/calendars", {"folder": "/sales", "calendar": CALENDAR}, "flow-admin", sub="adm"
     )
     assert set_cal.status_code == 200, set_cal.text
-    await r.apply(OFFER.replace("QUORUM", str(quorum)))
+    await r.apply((text or OFFER).replace("QUORUM", str(quorum)))
     run_id = await r.start("offer", {"kunde": "Muster GmbH"})  # started by P-u-1
     assert await r.env.layer.claim("w1", 5) == []
     await backdate_wait(r.env.pool, run_id, berlin(18, 15))
@@ -138,6 +138,30 @@ def test_a4_reminder_and_both_stages_fall_on_working_time(dsn: str) -> None:  # 
     run(body())
 
 
+def test_the_page_names_the_step_by_its_title_with_the_values_of_the_run(dsn: str) -> None:  # noqa: F811
+    """The title of an approval step says what is asked, also with a value of
+    the run in it; the person decides on what they read (SE-48)."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            titled = OFFER.replace(
+                "      type: approval@1\n",
+                '      type: approval@1\n      title: "Angebot für ${trigger.data.kunde}"\n',
+            )
+            assert titled != OFFER
+            await _waiting_offer(r, text=titled)
+            await approvals_of(r).sync(now=berlin(18, 15))
+            task = await r.env.pool.fetchrow(TASK)
+            anna: dict[str, Any] = {"sub": "anna", "person": "P-anna", "groups": ("/flow/all",)}
+            shown = await r.http.get(
+                PREFIX + f"/approvals/{task['id']}", headers=auth("flow-user", **anna)
+            )
+            assert shown.json()["title"] == "Angebot für Muster GmbH"
+            assert shown.json()["parameters"]["title"] == "Angebot für Muster GmbH"
+
+    run(body())
+
+
 def test_decision_rules_of_se48_and_t26(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
@@ -158,6 +182,9 @@ def test_decision_rules_of_se48_and_t26(dsn: str) -> None:  # noqa: F811
             assert details == {"Kunde": "Muster GmbH", "Stand": "fest"}
             # The title of the workflow from its definition (FLOW-051).
             assert shown.json()["workflow_title"] == "Angebot freigeben"
+            # Who asks and since when, also for a step without details.
+            assert shown.json()["since"].startswith("2026-12-18T")
+            assert "started_by_name" in shown.json()
             assert shown.json()["parameter_hash"] == task["parameter_hash"]
             stranger = auth("flow-user", sub="zoe", groups=("/flow/all",))
             # Not assigned: 403, the same as for a task that does not exist (FLO-09-A2).

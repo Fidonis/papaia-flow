@@ -11,8 +11,8 @@ PostgreSQL.
 <!-- components:start -->
 | Component | Version | Role | Image variable |
 |---|---|---|---|
-| [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.1.0` | primary | `PAPAIA_FLOW_IMAGE` |
-| [PostgreSQL](https://www.postgresql.org) | `18.7-trixie` (floating) | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
+| [papaia Flow (control, API, ingress, worker, poller, egress, providers)](https://github.com/Fidonis/papaia-flow) | `0.2.0` | primary | `PAPAIA_FLOW_IMAGE` |
+| [PostgreSQL 18.7 without gosu](https://github.com/Fidonis/papaia-flow) | `0.2.0` | sidecar | `PAPAIA_FLOW_POSTGRES_IMAGE` |
 | [socat (identity provider link)](https://github.com/alpine-docker/socat) | `1.8.1.3` | sidecar | `PAPAIA_FLOW_LINK_IMAGE` |
 | [Prometheus (metrics and SLO rules of Flow)](https://github.com/prometheus/prometheus) | `v3.17.0` | sidecar | `PAPAIA_FLOW_PROMETHEUS_IMAGE` |
 <!-- components:end -->
@@ -21,9 +21,9 @@ PostgreSQL.
 
 | Network | Members | Why |
 |---|---|---|
-| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-hook-relay (webhooks on 8080), flow-module-relay (alias `papaia-flow-api`), flow-link-in (events of add-ons, relayed to flow-ingress only), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0203) |
+| `${PAPAIA_PROJECT}-papaia-flow-net` (app) | flow-api (way in on 8080), flow-hook-relay (webhooks on 8080), flow-module-relay (alias `papaia-flow-api`), flow-link-in (events of add-ons, relayed to flow-ingress only), flow-idp-link, flow-model-link, flow-prefs-link, flow-audit-link; attached: nginx-proxy-manager, keycloak, librechat, me-web, model-gateway, prefs, papaia-audit | the only network shared with the core; the core's own services reach `flow.use`, `flow.me` and `flow.runs` here (ADR 0203) |
 | `flow-link-ingress` (internal, `<base>.62.0/24`) | flow-ingress (`<base>.62.10`), flow-link-in | the relay of add-on events connects to that address of flow-ingress (ADR 0204) |
-| `flow-model` (internal) | flow-worker, flow-model-link (alias `litellm`) | the worker reaches the model gateway only through the link (FL-32) |
+| `flow-model` (internal) | flow-worker, flow-model-link (alias `model-gateway`) | the worker reaches the model gateway only through the link (FL-32) |
 | `flow-idp` (internal) | flow-control, flow-idp-link (alias `keycloak`), actions | flow-control reaches Keycloak only through the link (ADR 0055) |
 | `flow-prefs` (internal) | flow-control, flow-prefs-link (alias `prefs`) | flow-control reads the notification preference from the core's `prefs` only through the link (ADR 0153) |
 | `flow-audit` (internal) | flow-control, flow-audit-link (alias `papaia-audit`) | flow-control delivers the audit rows to the core's `papaia-audit` only through the link; TLS runs end to end (ADR 0132) |
@@ -38,6 +38,7 @@ PostgreSQL.
 | `${PAPAIA_PROJECT}-papaia-flow-egress` (`flow-outside`, internal) | flow-egress; joined by the platform: papaia-egress (alias `egress-papaia-flow`) | the only way out: flow-egress asks the exit of the platform for every tunnel (ADR 0131) |
 | `${PAPAIA_PROJECT}-papaia-flow-modules` (internal, always) | flow-module-relay (alias `papaia-flow-api`) and the receiver of add-on events flow-link-in, Flow's only members; joined by other modules through `networks.join_addons`, e.g. the gateway of papaia Studio or a sender of events | other add-ons start runs as the person (ADR 0127, ADR 0173); add-ons post signed events (ADR 0204) |
 | `flow-relay` (internal) | flow-api, flow-module-relay | the relay reaches flow-api only |
+| `${PAPAIA_PROJECT}-papaia-studio-modules` (internal, offered by papaia Studio 0.3 and later) | joined by flow-api through `networks.join_addons` (optional); Studio's gateway is the other member | flow-api reads the person's Studio tasks and the apps of an approval step at `studio.api` (#129) |
 
 `<base>` is `PAPAIA_FLOW_SUBNET_BASE`, the first two octets of a private /16
 (default `10.231`, i.e. `10.231.0.0/16`). Every fixed subnet, fixed address
@@ -156,6 +157,20 @@ offers nothing (`FLOW-STUDIO-APPS-UNAVAILABLE`) and keeps an app already
 chosen.
 `make check-manifest` validates the section with the manifest suite of
 papaia-kit.
+
+### Studio
+
+flow-api reaches papaia Studio for both readings above (the person's tasks
+and the apps of an approval step) at the catalog entry `studio.api`, which
+Studio 0.3 and later declare at its gateway. The gateway is the only member of
+the network Studio offers, `${PAPAIA_PROJECT}-papaia-studio-modules`; Flow's
+manifest joins flow-api to it under `networks.join_addons` with
+`optional: true` (generation 22), so a platform without Studio joins nothing
+and warns of nothing. Studio's gateway joins `papaia-flow-modules` in turn, so
+the two add-ons dock onto each other: the one started first may not find the
+other's network yet. Start Flow again after Studio was installed
+(`papaia-ctl addon stop papaia-flow` and `start`); without that, the task list
+says "Studio ist gerade nicht erreichbar".
 
 Flow's own authentication and permissions apply per person: the person needs
 `start_workflow` on the folder of the workflow, for a signal as well.
@@ -497,8 +512,8 @@ redirect `FLOW_HOST/auth/callback`, the web origin `FLOW_HOST`, the
 post-logout address `FLOW_HOST/` and the back-channel logout
 `FLOW_HOST/auth/backchannel-logout` on the host of `integration.nginx`, and
 nothing else. Nobody enters an address in the realm, and Flow holds no realm
-token in the stack (FLO-44-A1). A core that does not serve generation 23
-refuses the add-on (`requires.addon_api: [23]`). The realm sync reads the key
+token in the stack (FLO-44-A1). A core that does not serve generation 32
+refuses the add-on (`requires.addon_api: [32]`). The realm sync reads the key
 files when it runs; `papaia-ctl addon start` runs it after flow-pki-init has
 written them. `papaia-ctl addon upgrade` runs no realm sync: afterwards
 `papaia-ctl realm keys apply papaia-flow` registers the keys once.
@@ -895,7 +910,7 @@ configuration directory, enter the categories of your Studio preset and set
 ## Models
 
 The step "Sprachmodell" (`llm@1`) calls language models only through the
-model gateway of the platform (LiteLLM, `http://litellm:4000/v1`) and only
+model gateway of the platform (`http://model-gateway:4000/v1`) and only
 by alias (ADR 0155):
 
 - The manifest declares the aliases Flow uses under `models.needs` of the
@@ -942,7 +957,9 @@ by alias (ADR 0155):
 - Without a cost header the cost of a call is unknown, not zero.
 
 `PAPAIA_FLOW_LLM_GATEWAY_URL` left unset keeps the address above; empty
-switches model steps off. The profile `kritis` refuses an `http` gateway:
+switches model steps off. An `.env` that sets the former address
+`http://litellm:4000/v1` has to drop that line: on `flow-model` the link no
+longer answers as `litellm`. The profile `kritis` refuses an `http` gateway:
 there name the gateway's `https` address (ADR 0111) or leave it empty.
 
 ## Knowledge map
@@ -965,13 +982,13 @@ refused when it is checked (`FLOW-KNOWLEDGE-NEEDS-PERSON`, FL-33).
 
 ## Contract generations
 
-The manifest requires `addon_api: [23]`, the generation of core 1.13.0. A core
+The manifest requires `addon_api: [32]`, the generation of core 1.16.0. A core
 that serves fewer generations reports the add-on as `INCOMPATIBLE` and names
 the missing ones (`papaia-ctl addon check`). The comment under `requires:` in
 `papaia-app.yaml` lists the generations the manifest uses with the meaning the
 core gives them: 2 (network template), 4 (`actions`), 6 (`knowledge:`),
 7 (`exposes:`), 8 (`personal_settings:`, `me-web`), 11 (`pki:`), 12 (add-on
-ingress).
+ingress) and 32 (the neutral name of the model gateway, `model-gateway`).
 
 ## Personal area
 

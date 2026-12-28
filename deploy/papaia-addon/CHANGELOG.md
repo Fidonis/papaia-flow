@@ -9,18 +9,45 @@ All notable changes to the papaia Flow add-on bundle.
 - The webhook receiver (`provider-webhook`) and its way in
   `flow-hook-relay` under the host key `hooks` (ADR 0207). The core's proxy
   forwards `https://hooks.<domain>/hooks/<path>`; mtls hooks are not served.
-- The service account `svc-flow-events` for runs started by webhooks,
-  schedules and events (ADR 0209): no realm role, no audience; owner and
-  deputy are those of `svc-flow-notify`, whose questions now name both
-  accounts. Without it the add-on refused every such workflow with
-  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
+
+### Changed
+
+- **The model gateway is addressed as `model-gateway`** (contract generation
+  32, Fidonis/papaia#1009). The add-on attaches `model-gateway`,
+  `flow-model-link` forwards to it and answers under that name on
+  `flow-model`, and `FLOW_LLM_GATEWAY_URL` defaults to
+  `http://model-gateway:4000/v1`. The bundle needs core 1.16.0 or later
+  (`requires.addon_api: [32]`): upgrade the core first. An `.env` that sets
+  `PAPAIA_FLOW_LLM_GATEWAY_URL=http://litellm:4000/v1` has to drop that line.
+
+### Fixed
+
 - The service account `svc-flow-knowledge` for workflows that read the
   knowledge base without a person (template S5, ADR 0197): the audience of
   the search server only, effect read only, owner and deputy those of
   `svc-flow-notify`. The core keeps its key; flow-pki-init copies it to the
   identities of workflows. Before, the template named an account the add-on
-  did not declare and could not be released. The audience needs a core
-  whose name register knows the account.
+  did not declare and could not be released. The account gets the audience
+  while the core's profile `rag` serves the search; README says what the
+  operator still sets up.
+- The bridge to the search of the platform (`provider-link`) starts, and the
+  README says how to switch it on ("Search of the platform").
+- `default_model` is set to `papaia-structured`, which the templates with a
+  language model need.
+- **The receiver of add-on events runs in an installation** (ADR 0204,
+  Fidonis/papaia#621): the relay `flow-link-in` no longer sits in the compose
+  profile `flow-links`, which nothing enables; it runs whenever Flow runs.
+- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
+  addendum): their network is now `flow-link-ingress` with the range
+  `<base>.62.0/24`. The upgrade creates it and leaves the old network
+  `<project>_flow-link-in` unused; an address plan or firewall that lists
+  Flow's ranges takes the new one in.
+- **The link bridge reaches the ingester's tool server** (ADR 0198,
+  Fidonis/papaia#868): `qdrant-ingest-tls` is in `NO_PROXY` of
+  `provider-link` and accepted by `flow-doctor` on its network, beside
+  `qdrant-mcp-tls`.
+
+## [0.2.0] - 2026-12-26
 
 ### Known issues
 
@@ -29,9 +56,7 @@ All notable changes to the papaia Flow add-on bundle.
   the platform does not create it. Without it:
   1. notifications have no recipient; tasks still appear in the console and in
      the personal area;
-  2. no workflow that writes, sends or deletes can be submitted: its deputy
-     counts as no active person (`FLOW-DEPUTY-REQUIRED`); no deputy can be
-     chosen in the personal area;
+  2. no deputy can be chosen in the personal area;
   3. a person who leaves causes no tasks (hand over folders, change secrets),
      and delegations to them and an active break-glass access do not end by
      themselves. Keycloak still keeps the person out. `flow-outage ... lock
@@ -49,6 +74,13 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Changed
 
+- **The database runs from an image of its own**,
+  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
+  official image without its helper `gosu`. The service `flow-db` runs as
+  999:999 from the start, without root and without a capability. An existing
+  database volume starts as it is. A mirror needs the new image, and an
+  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
+  31 exceptions for findings of `gosu` are gone.
 - **The network of the link bridge has a name and a new range** (ADR 0198,
   decision 6): `${PAPAIA_PROJECT}-papaia-flow-p-link` on `<base>.61.0/24`
   (before `<project>_flow-p-link` on `<base>.60.0/24`; flow-egress now at
@@ -56,10 +88,11 @@ All notable changes to the papaia Flow add-on bundle.
   provider-link calls that service directly (`NO_PROXY`) with the platform
   CA, everything else still through flow-egress. `addon upgrade` replaces the
   network by itself.
-- `PAPAIA_FLOW_POSTGRES_IMAGE` names `postgres:18.7-trixie` at its rebuild of
-  2026-12-16 with fixes for zstd, OpenSSL and glibc. The PostgreSQL version
-  and the sort order (glibc 2.41) are the same: an existing database volume
-  starts as it is, without a REINDEX or any other step.
+- The service account `svc-flow-events` for runs started by webhooks,
+  schedules and events (ADR 0209): no realm role, no audience; owner and
+  deputy are those of `svc-flow-notify`, whose questions now name both
+  accounts. Without it the add-on refused every such workflow with
+  `FLOW-SERVICE-ACCOUNT-UNDECLARED`.
 - **Signing secrets of add-on events come from the core** (ADR 0204, core
   1.13.0, contract generation 23). The manifest declares `events.receive`
   with the relay `flow-link-in`; papaia-ctl renders every secret into
@@ -78,18 +111,6 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
-- The bridge to the search of the platform (`provider-link`) starts, and the
-  README says how to switch it on ("Search of the platform").
-- `default_model` is set to `papaia-structured`, which the templates with a
-  language model need.
-- **The receiver of add-on events runs in an installation** (ADR 0204,
-  Fidonis/papaia#621): the relay `flow-link-in` no longer sits in the compose
-  profile `flow-links`, which nothing enables; it runs whenever Flow runs.
-- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
-  addendum): their network is now `flow-link-ingress` with the range
-  `<base>.62.0/24`. The upgrade creates it and leaves the old network
-  `<project>_flow-link-in` unused; an address plan or firewall that lists
-  Flow's ranges takes the new one in.
 - **Flow starts after a restore without an erasure journal at a backup
   target** (the core's profile `lifecycle` is off, the default): with core
   1.14.0 or later `erasure-replay` applies the deletions since the restore
@@ -133,10 +154,6 @@ All notable changes to the papaia Flow add-on bundle.
 - The README and the install notes name the pairing `papaia-me` -> `flow` (r)
   and the command that confirms it. Without it the task list "Meine Aufgaben"
   of the personal area shows no tasks from Flow.
-- **The link bridge reaches the ingester's tool server** (ADR 0198,
-  Fidonis/papaia#868): `qdrant-ingest-tls` is in `NO_PROXY` of
-  `provider-link` and accepted by `flow-doctor` on its network, beside
-  `qdrant-mcp-tls`.
 
 ## [0.1.0] - 2026-12-05
 

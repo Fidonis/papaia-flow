@@ -1,5 +1,5 @@
 name: papaia-flow
-version: 0.1.0
+version: 0.2.0
 addon_repo: papaia-flow
 requires:
   # Contract generations of the core this manifest builds on. Generations are
@@ -28,13 +28,18 @@ requires:
   #      sets `PAPAIA_MODE=suite` for add-ons and creates the clients of the
   #      names the papaia-kit register adds (`papaia-flow-use`,
   #      `papaia-flow-me`)
+  # 22  optional docking: a `networks.join_addons` entry with `optional: true`
+  #      joins the network of another add-on only when it is installed
   # 23  event signing secrets: `events.send` and `events.receive`; the core keeps one
   #      secret per provider entry and receiver (`security/events/<entry>/<consumer>/`)
   #      and renders it with the receiver's address into both bundles
-  addon_api: [23]
-# Fallback for cores that do not read `requires` yet: 1.13.0 is the first core
-# serving addon_api 23.
-papaia_compat: ">=1.13.0"
+  # 32  `model-gateway`, the neutral name of the model gateway: `networks.attach` and
+  #      `networks.isolated` may name it, `http://model-gateway:4000` answers on every network
+  #      the gateway joins, and `PAPAIA_MODEL_GATEWAY_URL` carries its address
+  addon_api: [32]
+# Fallback for cores that do not read `requires` yet: 1.16.0 is the first core
+# serving addon_api 32.
+papaia_compat: ">=1.16.0"
 description: "Workflows with approvals, run identities and audit for the papaia platform"
 
 components:
@@ -43,18 +48,15 @@ components:
     role: primary
     kind: fidonis
     image_var: PAPAIA_FLOW_IMAGE
-    version: "0.1.0"
+    version: "0.2.0"
     source: https://github.com/Fidonis/papaia-flow
   - id: postgres
-    name: PostgreSQL
+    name: PostgreSQL 18.7 without gosu
     role: sidecar
-    kind: upstream
+    kind: fidonis
     image_var: PAPAIA_FLOW_POSTGRES_IMAGE
-    version: "18.7"
-    # PostgreSQL names no patch level beyond the minor; the catalog rule reads
-    # two parts as floating.
-    pinned: false
-    source: https://www.postgresql.org
+    version: "0.2.0"
+    source: https://github.com/Fidonis/papaia-flow
   - id: socat
     name: socat (identity provider link)
     role: sidecar
@@ -80,8 +82,9 @@ networks:
   # routes of flow-api on its way in with a token for the audience
   # papaia-flow-me only (ADR 0124, ADR 0183) and the task list of the person
   # at the relay flow-module-relay, which joins this network (ADR 0203).
-  # litellm is the model gateway; only the link flow-model-link reaches it
-  # from Flow's network, for flow-worker (FL-32).
+  # model-gateway is the model gateway under its neutral name (generation
+  # 32); only the link flow-model-link reaches it from Flow's network, for
+  # flow-worker (FL-32).
   # prefs is the preference store of the core (generation 8, W-16): the link
   # flow-prefs-link reaches it for flow-control, which reads the notification
   # preference of a person with svc-flow-notify (FL-25); flow-api, on this
@@ -90,7 +93,7 @@ networks:
   # papaia-audit is the audit store of the platform (generation 7): the link
   # flow-audit-link reaches its ingest for flow-control, which delivers Flow's
   # audit rows with the audit client certificate of papaia-flow (ADR 0132).
-  attach: [nginx-proxy-manager, keycloak, librechat, me-web, litellm, prefs, papaia-audit]
+  attach: [nginx-proxy-manager, keycloak, librechat, me-web, model-gateway, prefs, papaia-audit]
   # The only way out (generation 7, ADR 0131): flow-egress asks the exit of the platform,
   # which joins this network, for every tunnel. No target is declared, so a
   # fresh installation reaches nothing outside; the operator adds the hosts
@@ -98,6 +101,18 @@ networks:
   egress:
     network: "${PAPAIA_PROJECT:-papaia}-papaia-flow-egress"
     allow: []
+  # papaia Studio (0.3 and later) offers the internal network of its gateway,
+  # its only member there. flow-api joins it to read the person's open tasks
+  # of Studio ("Meine Aufgaben") and the apps an approval step offers, both
+  # with the person's own token at the catalog entry studio.api (#129).
+  # Optional docking (generation 22): without Studio nothing is joined and
+  # nothing is warned. The two add-ons dock onto each other; start Flow again
+  # after Studio was installed (README.md, "Studio").
+  join_addons:
+    - addon: papaia-studio
+      services: [flow-api]
+      network: "${PAPAIA_PROJECT:-papaia}-papaia-studio-modules"
+      optional: true
 
 # Certificates of the suite PKI for internal TLS (contract papaia.platform-pki/1,
 # ADR 0128; generation 11). Used only while PAPAIA_PKI_DIR is set; Flow issues

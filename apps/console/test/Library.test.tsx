@@ -142,6 +142,7 @@ describe("library client", () => {
     expect(headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.parse(init.body as string)).toEqual({ workflow: "x", kind: "person", subject: "P-cem", level: "review" });
     expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1 }))).toEqual({ ok: true });
+    expect(await share({ workflow: "x", kind: "group", subject: "/g", level: "run", until: null }, "c", async () => answer(201, { id: 1, nobody_known: true }))).toEqual({ ok: true, nobody: true });
   });
 
   it("leaves the check folder and its workflows out of every listing", async () => {
@@ -249,6 +250,54 @@ describe("Library", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("lists who the workflow is shared with by name and ends a share after a question", async () => {
+    const rows = [
+      { id: 3, kind: "person" as const, subject: "P-cem", level: "review" as const, until: null },
+      { id: 4, kind: "group" as const, subject: "/dispo", level: "run" as const, until: "2020-01-31T22:59:59Z" },
+    ];
+    const shares = {
+      list: vi.fn(async () => [...rows]),
+      revoke: vi.fn(async () => {
+        rows.splice(0, 1);
+        return { ok: true as const };
+      }),
+    };
+    const directory = { search: async () => [], names: async (ids: readonly string[]) => (ids.includes("P-cem") ? [{ id: "P-cem", display: "Cem Demir (cem)" }] : []) };
+    render(<Library lang="de" csrf="c-5" read={async () => LISTING} shares={shares} directory={directory} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    const part = within(await screen.findByRole("region", { name: "Geteilt mit" }));
+    expect(await part.findByText(/Cem Demir \(cem\): Prüfen/)).toBeTruthy();
+    expect(part.getByText(/\/dispo: Ausführen, abgelaufen am/)).toBeTruthy();
+    expect(shares.list).toHaveBeenCalledWith("x");
+    fireEvent.click(part.getByRole("button", { name: "Teilen mit Cem Demir (cem) beenden" }));
+    expect(shares.revoke).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich beenden" }));
+    });
+    expect(shares.revoke).toHaveBeenCalledWith(3, "c-5");
+    expect(screen.getByText("Mit Cem Demir (cem) ist der Ablauf nicht mehr geteilt.")).toBeTruthy();
+    expect(part.queryByText(/Cem Demir/)).toBeNull();
+  });
+
+  it("takes back the confirmation of a share once a share is ended", async () => {
+    const rows = [{ id: 3, kind: "group" as const, subject: "/dispo", level: "run" as const, until: null }];
+    const shares = { list: vi.fn(async () => [...rows]), revoke: vi.fn(async () => ({ ok: true as const })) };
+    render(<Library lang="de" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} shares={shares} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Teilen" }));
+    fireEvent.change(screen.getByLabelText("Person oder Gruppe"), { target: { value: "P-cem" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Teilen" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText("Geteilt.")).toBeTruthy();
+    const part = within(await screen.findByRole("region", { name: "Geteilt mit" }));
+    fireEvent.click(part.getByRole("button", { name: "Teilen mit /dispo beenden" }));
+    await act(async () => {
+      fireEvent.click(part.getByRole("button", { name: "Wirklich beenden" }));
+    });
+    expect(screen.queryByText("Geteilt.")).toBeNull();
+    expect(screen.getByText("Mit /dispo ist der Ablauf nicht mehr geteilt.")).toBeTruthy();
+  });
+
   it("confirms a share", async () => {
     render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const })} />);
     fireEvent.click(await screen.findByRole("button", { name: "Share" }));
@@ -258,6 +307,16 @@ describe("Library", () => {
       fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
     });
     expect(screen.getByRole("status").textContent).toBe("Shared.");
+  });
+
+  it("says when nobody is known in the group it shared with", async () => {
+    render(<Library lang="en" csrf="c" read={async () => LISTING} send={async () => ({ ok: true as const, nobody: true as const })} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    fireEvent.change(screen.getByLabelText("Person or group"), { target: { value: "/sales" } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Share" }).at(-1) as HTMLElement);
+    });
+    expect(screen.getByText(/Flow knows nobody in this group yet/)).toBeTruthy();
   });
 });
 
@@ -383,6 +442,17 @@ describe("folders in the library", () => {
     // Only the owner of a folder gets its menu.
     expect(nav.getByLabelText("Ordner „Abteilung A“: weitere Aktionen")).toBeTruthy();
     expect(nav.queryByLabelText("Ordner „B“: weitere Aktionen")).toBeNull();
+  });
+
+  it("opens who has which role from the menu of a folder the person owns", async () => {
+    const list = vi.fn(async () => [{ id: 1, kind: "group" as const, subject: "/dispo", role: "runner" as const }]);
+    const accessOps = vi.fn(() => ({ list, add: vi.fn(), revoke: vi.fn() }));
+    render(<Library lang="de" csrf="c-9" read={async () => LISTING} folders={tree} accessOps={accessOps} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Zugriff …" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Zugriff auf den Ordner „Abteilung A“" }));
+    expect(await dialog.findByRole("row", { name: /\/dispo/ })).toBeTruthy();
+    expect(accessOps).toHaveBeenCalledWith("c-9");
+    expect(list).toHaveBeenCalledWith("/a");
   });
 
   it("renames the display name only and creates a subfolder with a name", async () => {

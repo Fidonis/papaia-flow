@@ -109,7 +109,7 @@ spec:
       details:
         Angebot: "${trigger.data.nummer}"
         Kunde: "${trigger.data.kunde}"
-        Datei: "${steps.draft.output.path}"
+        Datei: "${steps.draft.output.link}"
         Prüfsumme: "${steps.fill.output.artifact.sha256}"
       outcomes: [approve, reject]
     - id: route

@@ -887,6 +887,29 @@ function fieldsBelow(schema: Schema | undefined, lang: Language, depth = 1): { p
   return out;
 }
 
+/**
+ * What a draft brings so far, for the choice of blocks: whether a trigger or
+ * a step gives any value, and whether one gives a file. A step whose block
+ * declares no output still passes something on.
+ */
+export function draftGives(definition: Definition, blocks: readonly BlockChoice[]): { readonly data: boolean; readonly file: boolean } {
+  const schemas: (Schema | undefined)[] = triggersOf(definition).map((t) => triggerData(t, blocks.find((b) => b.type === t.type)));
+  const ids = stepIds(definition);
+  for (const id of ids) {
+    const step = findStep(definition, id)?.step;
+    schemas.push(blocks.find((b) => b.type === step?.type)?.output);
+  }
+  let data = ids.length > 0;
+  let file = false;
+  for (const schema of schemas) {
+    for (const { prop } of fieldsBelow(schema, "en")) {
+      data = true;
+      file = file || isFile(prop) || (prop.type === "array" && isRecord(prop.items) && isFile(prop.items));
+    }
+  }
+  return { data, file };
+}
+
 /** The values of one trigger's own data, for its condition "Nur starten, wenn …". */
 export function ownTriggerSources(definition: Definition, id: string, blocks: readonly BlockChoice[], lang: Language): Source[] {
   return triggerSources(definition, blocks, lang, triggersOf(definition).filter((t) => t.id === id), false);

@@ -14,9 +14,11 @@ from api_support import ApiRig, api_rig, auth, reset_broker
 from engine_support import dsn, run  # noqa: F401 - fixture
 from test_broker import CALLER_API
 from test_oidc import token
+from test_releases import CALLER_SET
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_release.environment import ConnectionBinding, Environment
+from papaia_flow_services import approval_rules
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.problems import ApiError
 
@@ -91,6 +93,58 @@ def _hello() -> str:
     from api_support import HELLO  # noqa: PLC0415 - shared fixture text
 
     return HELLO
+
+
+def test_deputy_decides_for_a_person_the_approval_rules_name(dsn: str) -> None:  # noqa: F811
+    """ADR 0218: an entry names a person; their deputy decides it for them,
+    with the groups of the named person and no role of their own."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            rules = {"alternatives": [{"kind": "person", "id": "P-nora"}]}
+            async with r.env.pool.acquire() as con, con.transaction():
+                await approval_rules.store(
+                    con, {"tiers": {"T": {"mode": "before_use", "entries": [rules]}}}, actor="P-adm"
+                )
+            # Without a binding of their own a named person has nothing to
+            # hand on: a second name in the entry is their deputy then.
+            bare = await delegate(r, "flow-user", sub="nora", to="P-xaver")
+            assert bare.json()["code"] == "FLOW-API-DELEGATION-REFUSED", bare.text
+            for person in ("P-nora", "P-otto"):
+                await r.api.access.bind(
+                    SubjectKind.PERSON, person, "/", FolderRole.REVIEWER,
+                    r.api.environment.name, "t",
+                )  # fmt: skip
+            made = await delegate(r, "flow-user", sub="nora", to="P-xaver")
+            assert made.status_code == 201, made.text  # noqa: PLR2004
+            submitted = await post(
+                r, "/releases", {"definition": CALLER_SET}, "flow-author", sub="anna"
+            )
+            assert submitted.json()["slots"] == ["entry:1"], submitted.text
+            rid = submitted.json()["id"]
+            as_deputy = {"slot": "entry:1", "decision": "approve", "on_behalf_of": "P-nora"}
+            stranger = await post(
+                r, f"/releases/{rid}/decision", as_deputy, "flow-user", sub="zoe", groups=()
+            )
+            assert stranger.json()["code"] == "FLOW-ACCESS-NO-DELEGATION"
+            # A deputy of somebody the entry does not name decides nothing.
+            other = await delegate(r, "flow-user", sub="otto", to="P-xaver")
+            assert other.status_code == 201, other.text  # noqa: PLR2004
+            unnamed = await post(
+                r, f"/releases/{rid}/decision", {**as_deputy, "on_behalf_of": "P-otto"},
+                "flow-reviewer", sub="xaver", groups=(),
+            )  # fmt: skip
+            assert unnamed.status_code >= 400, unnamed.text  # noqa: PLR2004
+            done = await post(
+                r, f"/releases/{rid}/decision", as_deputy, "flow-reviewer", sub="xaver", groups=()
+            )
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+            assert done.json()["state"] == "approved", done.text
+            evidence = await r.api.releases.evidence(release_id=rid)
+            entry = next(e for e in evidence if e["slot"] == "entry:1")
+            assert (entry["person"], entry["deputy"]) == ("P-nora", "P-xaver")
+
+    run(body())
 
 
 def test_deputy_who_is_an_author_cannot_decide(dsn: str) -> None:  # noqa: F811

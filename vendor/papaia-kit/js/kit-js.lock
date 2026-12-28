@@ -2,21 +2,21 @@
 # browser tools of the design check (pk-conform).
 #
 # The tarball is the npm package of the kit's reproducible release build of
-# the commit below (`make release TAG=v0.4.1` in the kit,
+# the commit below (`make release TAG=v0.6.0` in the kit,
 # release/kit_release.py: js/ with the kit's LICENSE and
 # THIRD_PARTY_LICENSES.md, as `npm pack` lays it out), the file attached to
-# the kit's release v0.4.1, copied unchanged.
+# the kit's release v0.6.0, copied unchanged.
 # apps/console/package-lock.json carries its integrity; scripts/design-tools.sh
 # checks the sha256 below before it unpacks the package for the design check.
 # A new kit version needs a new tarball, a new entry here and `npm install` in
 # apps/console. Check with:
-#   shasum -a 256 vendor/papaia-kit/js/papaia-kit-0.4.1.tgz
+#   shasum -a 256 vendor/papaia-kit/js/papaia-kit-0.6.0.tgz
 
-version = "0.4.1"
-commit = "b1e050e5be0a98992002c3eea83ae76ba0103dfd"
-source_date_epoch = 1797486069
+version = "0.6.0"
+commit = "a4323c74623e9545e0b014f4bb838183bb75cb4e"
+source_date_epoch = 1798395509
 
 [[files]]
-name = "papaia-kit-0.4.1.tgz"
-path = "vendor/papaia-kit/js/papaia-kit-0.4.1.tgz"
-sha256 = "a08be3efc8299c11011943ba2186f06d0e43e339d18a93f5e0e73f043a2767df"
+name = "papaia-kit-0.6.0.tgz"
+path = "vendor/papaia-kit/js/papaia-kit-0.6.0.tgz"
+sha256 = "1bfccdf85206eee56368dba2475e4a649e94142bec5ab40403c92641a1f54d1e"

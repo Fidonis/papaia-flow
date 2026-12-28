@@ -27,6 +27,7 @@ from papaia_flow_access.matrix import Action
 from papaia_flow_access.model import (
     FolderError,
     RealmRole,
+    SubjectKind,
     Target,
     definition_folder,
     folder_path,
@@ -274,7 +275,28 @@ async def create_share(api: FlowApi, call: Call) -> tuple[int, Any]:
         share_id = await api.access.share(share, actor=api._actor(call))  # noqa: SLF001
     except AccessStoreError as exc:
         raise ApiError("FLOW-API-ACCESS-CHANGE-REFUSED", exc.code) from exc
-    return 201, {"id": share_id}
+    out: dict[str, Any] = {"id": share_id}
+    if share.kind is SubjectKind.GROUP and await _nobody_known(api, share.subject):
+        # A hint, never a refusal: the share stands and takes effect with
+        # the first member the directory learns of.
+        out["nobody_known"] = True
+    return 201, out
+
+
+async def _nobody_known(api: FlowApi, group: str) -> bool:
+    """Whether the directory knows persons, but no active member of
+    ``group`` (by its path, or by its last part where it is a short name).
+    A directory that was never filled says nothing here: the administration
+    names that."""
+    known: bool = await api.access.pool.fetchval(
+        "SELECT NOT EXISTS (SELECT 1 FROM flow_directory.memberships m"
+        "  JOIN flow_directory.persons p USING (person_id) WHERE p.active"
+        "  AND (m.group_name = $1 OR (left($1, 1) <> '/'"
+        "   AND regexp_replace(m.group_name, '^.*/', '') = $1)))"
+        " AND EXISTS (SELECT 1 FROM flow_directory.persons WHERE active)",
+        group,
+    )
+    return known
 
 
 async def revoke_share(api: FlowApi, call: Call) -> tuple[int, Any]:
