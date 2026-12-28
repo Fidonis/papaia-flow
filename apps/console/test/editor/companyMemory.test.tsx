@@ -57,6 +57,13 @@ describe("where the result goes", () => {
     expect(sentBy(workflow([ASK, { id: "tell", type: "notify@1", to: { groups: ["office"] }, text: "${steps.ask.output.text}" }]), "ask", BLOCKS)).toBeNull();
   });
 
+  it("counts an answer only when a connected system started the run", () => {
+    const reply = { id: "reply", type: "answer@1", title: "Antworten", body: "${steps.ask.output.text}" };
+    expect(sentBy(workflow([ASK, reply]), "ask", BLOCKS)).toBeNull();
+    const hooked = { ...workflow([ASK, reply]), spec: { triggers: [{ id: "hook", type: "webhook/receive@1" }], steps: [ASK, reply] } };
+    expect(sentBy(hooked, "ask", BLOCKS)).toBe("Antworten");
+  });
+
   it("counts a model that may send itself", () => {
     const tools = { id: "ask", type: "llm.tools@1", title: "Recherche", tools: [{ name: "mail", type: "mail/send@1" }] };
     expect(sentBy(workflow([tools]), "ask", BLOCKS)).toBe("Recherche");

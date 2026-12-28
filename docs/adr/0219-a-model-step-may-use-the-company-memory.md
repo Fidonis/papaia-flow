@@ -51,7 +51,9 @@ from it.
    mitgeben" in the first part of the form. A stored step without the
    setting shows it off. When a step of a connected system that sends (mail,
    web call) reads the result, directly or through steps between them, or
-   the model may call such a function itself, the form names that step.
+   the model may call such a function itself, the form names that step. An
+   answer (`answer@1`) counts when a connected system started the run, as by
+   a webhook: it goes back to that system.
    This is a remark, no refusal; values that go through a store, a subflow
    or a condition are not followed.
 5. **Templates.** On in `r3-schedule-digest` and in "Neues Dokument

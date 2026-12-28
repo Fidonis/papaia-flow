@@ -1173,7 +1173,7 @@ export function usagesOf(definition: Definition, stepId: string, blocks: readonl
   return out;
 }
 
-/** Whether a block of a connected system sends (mail, web call); a notice or an answer inside the platform does not count. */
+/** Whether a block of a connected system sends (mail, web call); a notice inside the platform does not count. */
 function sendsOutside(type: unknown, blocks: readonly BlockChoice[]): boolean {
   return typeof type === "string" && type.includes("/") && blocks.find((b) => b.type === type)?.effect === "send";
 }
@@ -1188,10 +1188,12 @@ export function sentBy(definition: Definition, stepId: string, blocks: readonly 
   if (own !== undefined && Array.isArray(own.tools) && own.tools.some((t) => isRecord(t) && (t.effect === "send" || sendsOutside(t.type, blocks)))) {
     return stepName(own, blockOf(own, blocks));
   }
+  // An answer goes back to what started the run: outside when a connected system did, as by a webhook.
+  const answersLeave = triggersOf(definition).some((t) => String(t.type ?? "").includes("/"));
   const seen = new Set([stepId]);
   for (const id of seen) {
     for (const { step } of readsOf(definition, id)) {
-      if (sendsOutside(step.type, blocks)) {
+      if (sendsOutside(step.type, blocks) || (answersLeave && String(step.type ?? "").startsWith("answer@"))) {
         return stepName(step, blockOf(step, blocks));
       }
       seen.add(String(step.id ?? ""));
