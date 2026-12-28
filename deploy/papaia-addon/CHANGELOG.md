@@ -22,6 +22,14 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Fixed
 
+- The service account `svc-flow-knowledge` for workflows that read the
+  knowledge base without a person (template S5, ADR 0197): the audience of
+  the search server only, effect read only, owner and deputy those of
+  `svc-flow-notify`. The core keeps its key; flow-pki-init copies it to the
+  identities of workflows. Before, the template named an account the add-on
+  did not declare and could not be released. The account gets the audience
+  while the core's profile `rag` serves the search; README says what the
+  operator still sets up.
 - The bridge to the search of the platform (`provider-link`) starts, and the
   README says how to switch it on ("Search of the platform").
 - `default_model` is set to `papaia-structured`, which the templates with a

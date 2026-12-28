@@ -63,3 +63,52 @@ def test_the_events_account_has_two_persons_asked_for() -> None:
 def test_no_container_gets_the_key_of_the_events_account() -> None:
     """No step asks the identity provider for a token of this account yet."""
     assert f"service-accounts/{EVENTS_ACCOUNT}" not in COMPOSE_TEXT
+
+
+KNOWLEDGE_ACCOUNT = "svc-flow-knowledge"
+PKI_INIT = (ADDON / "integration/papaia-flow/pki-init.sh").read_text(encoding="utf-8")
+S5 = (
+    Path(__file__).resolve().parents[2]
+    / "packages/flow-definition/src/papaia_flow_definition/templates"
+    / "s5-knowledge-document-summary/workflow.yaml"
+)
+
+
+def test_the_account_template_s5_runs_as_is_declared() -> None:
+    """Issue 169: the template named an account the add-on did not declare,
+    so its release was refused with FLOW-SERVICE-ACCOUNT-UNDECLARED."""
+    run_as = yaml.safe_load(S5.read_text(encoding="utf-8"))["spec"]["run_as"]
+    assert run_as == {"mode": "service", "identity": KNOWLEDGE_ACCOUNT}
+    assert KNOWLEDGE_ACCOUNT in DeclaredAccounts.read(MANIFEST_PATH).accounts
+
+
+def test_the_knowledge_account_reads_the_search_server_and_nothing_else() -> None:
+    (account,) = [a for a in _accounts() if a["id"] == KNOWLEDGE_ACCOUNT]
+    assert account["audiences"] == ["mcp-qdrant"]
+    assert account["effects"] == ["read"]
+    assert account["roles"] == []
+    assert account["realm_management_roles"] == []
+    assert account["credential"] == "private_key_jwt"
+    assert set(account["purpose"]) == {"de", "en"}
+    # Runs started by webhooks and schedules get no way to the documents.
+    (events,) = [a for a in _accounts() if a["id"] == EVENTS_ACCOUNT]
+    assert events["audiences"] == []
+
+
+def test_the_key_of_the_knowledge_account_reaches_the_identities_of_workflows_only() -> None:
+    """The core keeps the key; flow-pki-init alone reads its folder and
+    copies it next to the keys of the other service identities."""
+    folder = f"service-accounts/{KNOWLEDGE_ACCOUNT}"
+    assert COMPOSE_TEXT.count(folder) == 1
+    compose = yaml.safe_load(COMPOSE_TEXT)
+    holders = [
+        name
+        for name, service in compose["services"].items()
+        for volume in service.get("volumes", [])
+        if isinstance(volume, dict) and folder in str(volume.get("source", ""))
+    ]
+    assert holders == ["flow-pki-init"]
+    line = re.search(rf"flow-pki idp-account {KNOWLEDGE_ACCOUNT} [^\n]*\\\n[^\n]*", PKI_INIT)
+    assert line is not None
+    assert "/knowledge-account/private-key.pem" in line[0]
+    assert '"$PKI/control/idp-identities"' in line[0]

@@ -440,6 +440,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Add-on: template S5 (summary of a new document of the knowledge base) can
+  be released. It names the service account `svc-flow-knowledge`, which the
+  add-on now declares with the audience of the search server and the effect
+  read only; the key comes from the core (issue 169). The account gets the
+  audience while the core's profile `rag` serves the search; the pairing and
+  the read right on the collection stay with the operator.
 - Run page: a run that waits because a building block has changed since the
   version was approved (after an upgrade, for example) said "Angehalten" and
   nothing else. It now names the step, says that nothing was sent and that a

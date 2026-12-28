@@ -269,6 +269,13 @@ find "$PKI/keys/idp-identities" -type f -exec cp {} "$PKI/control/idp-identities
 flow-pki idp-account svc-flow-notify --from /notify-account/private-key.pem \
     --out "$PKI/control/idp-notify" >/dev/null
 mkdir -p "$PKI/control/idp-notify"
+# Key of the service account svc-flow-knowledge (ADR 0197): the core keeps
+# and registers it as well. Copied to the identities of workflows on every
+# start, after the keys Flow makes itself, so a workflow may run as this
+# account and a rotation by the core takes effect with the next start;
+# without a key file no copy is left and such a run gets no token.
+flow-pki idp-account svc-flow-knowledge --from /knowledge-account/private-key.pem \
+    --out "$PKI/control/idp-identities" >/dev/null
 # The audit client certificate of papaia-flow, copied on every start, so a
 # certificate the core issues or replaces takes effect with the next start.
 # Without it Flow starts all the same and keeps its audit rows in the outbox.
