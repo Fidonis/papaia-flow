@@ -195,7 +195,7 @@ describe("GuidedStartPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Bericht" } });
     expect(screen.queryByLabelText("Dienstkonto")).toBeNull();
-    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/team" } });
+    await pickFolder("/team");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Entwurf anlegen" }));
     });
@@ -242,7 +242,7 @@ describe("GuidedStartPage", () => {
     fireEvent.change(screen.getByLabelText("Name der Person"), { target: { value: "P-anna" } });
     fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Rechnungen" } });
-    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/office" } });
+    await pickFolder("/office");
     // Starting by itself, the workflow runs under a service account.
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
     await act(async () => {
