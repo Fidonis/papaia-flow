@@ -10,39 +10,89 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
-### Known issues
-
-- **In the platform notifications reach nobody, until the operator sets up the
-  client `flow-directory`.** Flow reads the persons of the realm with it, and
-  the platform does not create it. Without it:
-  1. notifications have no recipient; tasks still appear in the console and in
-     the personal area;
-  2. no workflow that writes, sends or deletes can be submitted: its deputy
-     counts as no active person (`FLOW-DEPUTY-REQUIRED`); no deputy can be
-     chosen in the personal area;
-  3. a person who leaves causes no tasks (hand over folders, change secrets),
-     and delegations to them and an active break-glass access do not end by
-     themselves. Keycloak still keeps the person out. `flow-outage ... lock
-     <person id>` in flow-control does the rest.
-
-  Release 0.1.0 is affected as well; the standalone edition is not. Section
-  "Person directory" of the add-on's README has the command and the steps to
-  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
-
-- **After the loss of the erasure journal a later restore can bring deletions
-  back.** When the journal at the backup target begins anew while Flow keeps its
-  database, the next deletions get numbers the database counts as applied, and a
-  restore leaves them out without a message. Release 0.1.0 is affected as well;
-  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
-
 ### Added
 
+- Administration, "Angebundene Dienste": the line "Personenverzeichnis" says
+  when no person was ever recorded: notifications reach nobody then, and ids
+  stand in place of names. Until now only the log of flow-control said so
+  (ADR 0061). `GET /admin/settings` carries the line; `GET /services` and
+  `flow-doctor --services` are unchanged.
+- A submitted version tells the persons who can decide it: the persons and
+  groups the approval rules name, the designated persons of the folder and
+  the reviewers bound to it get a notice through their channels and on the
+  task list, once per release, with the way to the page of the release. Who
+  submitted or wrote the version is not told. Who may assign the service
+  account of the workflow is told for that decision too. The submission stands when
+  nobody is reached. When a decision is escalated because the version waited
+  too long (ADR 0059), the same persons and the administrators are reminded,
+  once per decision.
+
+- Sharing with a group: when the directory knows no member of the group
+  yet, the dialog says so below "Geteilt." (members see the workflow after
+  they next sign in; else check the name of the group). The share stands.
+  `POST /shares` answers `nobody_known: true` then.
+
+- The page of an approval says who started the run ("Gestartet von") and
+  since when the approval waits ("Wartet seit"). Until now an approval of a
+  step that names no details showed the workflow and nothing else, so the
+  person did not see who asks (found in the browser).
+  `GET /approvals/{task}` returns `started_by_name` and `since`.
+
+- Settings, "Freigabe von Versionen": a warning names an approval that
+  nobody known in the directory can give (no active person, no group with an
+  active member, no designated role), so a version does not wait unnoticed.
+  `GET /approval-rules` says it per entry (`known`).
+- Settings: the card "Freigabe von Versionen" shows for each level whether a
+  version is approved before use and by whom; administrators change the
+  choice for team workflows and name persons, groups or roles for one or two
+  approvals (ADR 0218).
+- The approval rules name who approves a team workflow or a workflow with
+  personal or confidential data: one or two entries per level, each with
+  named persons, groups of the directory or roles as alternatives. The
+  entries take the place of the review by the folder's reviewers and are
+  kept with the version; a named person sees the task and decides without a
+  role in the folder (ADR 0218, addendum).
+- Administrators set whether team workflows need an approval. Without a
+  stored setting nothing changes. With the choice "no approval" the author
+  of a team workflow puts it live; workflows with personal or confidential
+  data, a service account, an imported draft or a works council approval
+  keep their approvals. The version records the rules it was prepared with
+  (ADR 0218). API: `GET` and `POST /approval-rules`.
+- Files: a connection may name the web address of its folder ("Web-Adresse
+  des Ordners"). Every action of the files provider then answers `link`,
+  the address of the file itself with each part of the path encoded; without
+  the setting `link` is the path. The approvals of the document templates
+  show `link`, so the person who decides opens the file from the task where
+  the address belongs to the installation (issue 167). Flow never calls the
+  address; only https without credentials, query or fragment is taken.
+- Library, "Teilen": the dialog lists who the workflow is shared with, by
+  name, with the level and the end, and ends a share after a question
+  (until now `POST /shares/{id}/revoke` only). The person or group is chosen
+  by name as in the editor instead of typed as an id.
+- Administration, service accounts: "Nutzung verwalten" opens who may use an
+  account and who answers for it in releases, by name; the use is given to a
+  person or a group chosen by name and taken away after a question. Until
+  now only `POST /service-accounts/{account}/rights` did this, and an author
+  without the right found no account to choose in the editor.
+- Library: the owner of a folder opens "Zugriff …" in the folder's menu and
+  reads who has which role in the folder, by name and in words; gives a
+  person or a group chosen by name a role (Ansehen, Starten, Bearbeiten,
+  Prüfen und freigeben, Betreuen, Verwalten) and takes one away after a
+  question. The same dialog names the person who answers for the data of
+  the folder in releases and shows who is named on a folder above. Until now
+  only `POST /access/bindings` and `POST /access/designations` did this. The request no
+  longer has to name the environment; it is the installation's own.
+- Approval page: a detail whose whole value is an https address under one
+  of the installation's own user interfaces (the catalog's `ui[].public_url`,
+  for example the file share) is a link "In <host> öffnen"; the target
+  system checks the person's rights. Every other address stays text (#167,
+  the display rule; a files provider that returns such an address is still
+  to come).
 - Approval page: the address of an entry of Studio that a hand-over names
   (`<Studio>/a/<app>/<page>/<entry>`, Studio ADR-0104) is a link "Eintrag in
   Studio öffnen", so the person opens the case itself. Studio's origin comes
   from the platform catalog (`GET /auth/studio-origin`); every other address
   stays text.
-
 - The guided start names the fields of its form as the details of the
   approval, so the deciding person sees what was asked for.
 - The way to the activation of a reviewed version: the editor says "Diese
@@ -96,27 +146,344 @@ file mirrors the published releases.
   customer: the proven paragraphs alone, without source numbers, marks and
   list of sources. Both files are released together. `docs/cited_text@1` gives
   this text as `plain` (ADR 0217, addendum 1).
+- Editor: a draft that is not valid yet is kept as the author's scratch copy
+  on the server (ADR 0215). Opening the workflow offers "Ungespeicherte
+  Fassung öffnen" or "Verwerfen"; a new workflow that was never valid opens
+  from "Nicht gespeicherte Entwürfe" on the overview. The copy ends with the
+  next valid save, after 30 days, or when the person is no longer active
+  (`/workflows/{name}/draft/scratch`, `GET /me/draft-scratch`, migration 0053).
+- Approval step: `details` names what the person decides on, one label and
+  its value per row ("Angaben für die Entscheidung" in the editor), values
+  from the trigger or earlier steps inserted. The task shows each row under
+  its label, before the other values of the step.
+- "Mein Bereich" shows the delegation for your workflows (valid until, grant
+  or renew) and the workflows that start by themselves under your account;
+  `GET /api/v1/me/owner-workflows` lists them (ADR 0214).
+- A workflow that starts by itself (a schedule, a new mail, a new file) may
+  run as its owner under the owner's delegation for workflows
+  (`run_as: {mode: owner}`, ADR 0214). The owner is the person who submitted
+  the active release; only the owner starts it by hand. Without an active
+  delegation no run starts, and the owner and the deputy get one notice per
+  workflow and day; an expired delegation halts a run until it is granted
+  again. "Ich, unter meinem Konto" on the page "Neuer Ablauf" and in the
+  editor writes this mode as soon as a trigger starts by itself. New codes
+  `FLOW-OWNER-ONLY` and `FLOW-OWNER-DELEGATION-MISSING`.
+- A workflow shows a symbol of its choice (`metadata.icon`, a closed list
+  of the kit's drawings, `flow` by default). It is chosen on the page "Neuer
+  Ablauf" and in the settings of the workflow, and the library shows it
+  before the title. The field is outside the behaviour: changing it needs no
+  new release.
+- Editor: the settings of a step open as a focus view (ADR 0213). They take
+  most of the window; the canvas narrows to a column of context with the
+  open step and the steps before and after it at a readable scale (the
+  outline when the column is too narrow), and the palette folds to its rail
+  and opens over that column on demand. The name is edited in the head,
+  with the kind of step, the block's sentence and the steps before and
+  after it as links; "‹ Voriger" and "Nächster ›" walk the triggers and
+  steps. Leaving a form with changes asks "Änderungen übernehmen?", also
+  before an undo on the canvas; a change on the canvas to the steps inside
+  the open step keeps what the form holds. The
+  settings are grouped by meaning instead of an expert switch: "Das braucht
+  dieser Schritt" with the condition at its end where it means something,
+  "Wenn etwas schiefgeht" with only what the planner gives an effect (attempts
+  beside the key that lets them work, unless the step is safe to repeat),
+  "Das liefert dieser
+  Schritt" and "Beispiel" with the block's example and the test data. Only
+  optional fields the block fills itself wait behind "n weitere Angaben,
+  wie vorgegeben".
+- Editor: a trigger a person starts (`manual@1`, `api@1`, `mcp@1`) has a
+  builder of its start fields: add, name, type, order and remove them
+  without the source view; what the builder does not cover stays as stored.
+- Catalogue: every built-in block and the provided blocks of the templates
+  have a sentence and an example of their settings and output; built-in
+  actions say their `effect` and `repeatability` (FLO-05-A1).
+- Editor: a run as the starting person that flow-api refused as too long
+  (`FLOW-IDENTITY-SECTION-TOO-LONG`) is named in plain words with what
+  helps, and the status line gives that reason.
+- Editor: if/else, ends and error paths on the canvas. A new "Verzweigung"
+  comes with the lanes "Wenn …" (its condition is asked for at once) and
+  "Sonst". Every way ends visibly: the main line ends in "Ende ·
+  erfolgreich", an end step is drawn as an end card with its outcome and
+  message and without a line out of it, no insert point follows it, and
+  steps after it are marked "Wird nie erreicht". A branch without "Sonst"
+  shows the way past it ("Kein Fall trifft zu"), the point below a step's
+  lanes is marked as the place where they come together, and an error path
+  that does not end says that the run goes on after it. The end of an
+  if/else lane is a handle: dragged onto a later insert point of the
+  branch's list the lane rejoins only there, and the steps it skips move
+  into the other lane ("Sonst" is created when missing); dropped on the end
+  of the main line it ends the run there, as succeeded or with an error. The
+  same choices are in a menu on the handle, on the canvas and in the
+  outline. Rejoining later is offered only for a branch with one case and
+  only while neither way ends the run. A step's menu offers "Bei Fehler
+  absichern …" (an error path around the step, ending the run with an error
+  or with steps of one's own) and, on the error path, "Absicherung
+  aufheben". A case without a condition and an empty lane are named by the
+  check as a missing value; an empty "Sonst" is not: it reads "Sonst:
+  weiter", and the editor leaves it out of what it stores, since flow-api
+  refuses an empty step list; the source view and the submission work on
+  that stored form too. A step that ends the run under a condition (`when`)
+  ends it only when the condition holds: its card says "…, wenn …", the way
+  goes on after it and nothing after it is marked unreachable. A lane does
+  not rejoin where that would break a read of another step; the menu says
+  which step reads which. The editor's check names a read of a later step
+  (FLOW-EXPR-FORWARD-REFERENCE) as flow-api does, naming the reader or the
+  place outside the steps; the notes and the reply into the conversation may
+  read any step. "Bei Fehler absichern …"
+  can also let the run go on: `on_error: continue` where the planner
+  evaluates it, marked on the card, else a try step whose error path only
+  goes on, shown as the lane "Bei Fehler: weiter" without a card
+  of its own. The submission is blocked exactly while the list of findings
+  shows one that blocks (flow-api's notes about assignees it could not
+  check block nothing); a present empty object (`values: {}`) counts as
+  given, as in flow-api, except for who decides or is notified. After a change of the structure the view fits the
+  whole width, never below a readable scale (0.6; wider, it centres on the
+  step being worked on), draws a workflow that became smaller larger again
+  (up to 1), and a new size of the canvas keeps a view the person moved or
+  scaled; ends with a condition show it on up
+  to three lines, every lane is wide enough for its name. And the guard is taken back from the guarded step itself. Lane names use
+  the label of a trigger field and quote a value with ‚…‘; lane names are
+  drawn above the edges; the canvas fits again when a change lets steps
+  fall out of view; lane names stay in the left half of their frame, so no
+  edge crosses them, and the menu at a lane's end opens upward without room
+  below. A guarded step says so on its card ("Abgesichert: weiter bei
+  Fehler"), an end card shows its text on two lines, and an empty lane is
+  named as "Im Zweig „…“ von „…“ fehlt ein Schritt.". A finding that does
+  not block is shown as a hint (amber, "1 Hinweis", a visible count over
+  the list), and a read of a trigger field the trigger never
+  brought says "den der Auslöser nicht liefert". An opened stored draft
+  reads "Gespeichert". No change of the definition schema or the validator
+  (ADR 0212).
+- Editor: a trigger can be removed and replaced. Its menu offers
+  "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
+  entfernen"; a drop on the trigger's card (and, with one trigger, a click
+  in the palette) replaces it in one change, start fields move along between
+  triggers a person starts. The editor asks first only when steps read a
+  field that would be gone, start fields or the trigger's own settings would
+  be lost, or the new trigger needs another identity; undo takes the change
+  back. Without a trigger the insert point returns and the check says "Kein
+  Auslöser" (new editor code `FLOW-TRIGGER-MISSING`); a read of
+  `trigger.data` the triggers do not bring is named by its label, with the
+  rule of flow-api's trigger field check. The identity a trigger needs
+  (service account for a schedule or event) is named while editing. While a
+  save is refused, the findings say the change is not saved yet, as the
+  status line does. The
+  trigger's form sets its condition "Nur starten, wenn …" over its own data,
+  and a trigger of a provider names its connection (ADR 0211).
+- New workflows go into a folder chosen from a list of the existing folders
+  the person may create workflows in, with a folder chosen ahead (address,
+  default, last used); the library shows the folders as a tree with display
+  names, lets the owner of a folder create a subfolder and rename it, and
+  offers "In Ordner verschieben …" and "Kopieren …" per workflow.
+  New routes `GET /api/v1/folders` and `PUT /api/v1/access/folders/title`;
+  renaming changes only the display name, never the path (ADR 0210).
+- Editor: every step shows what it needs and where its data comes from. The
+  form shows every field of a block, also files given as one of several
+  alternatives (`anyOf`, e.g. the PDF of `docs/pdf_text@1`), parameters,
+  headers, bodies and attachments; optional fields stand under "Weitere
+  Einstellungen", open from the start (`x-level: main | more`), instead of
+  the hidden expert settings. The value picker offers the outputs of earlier
+  steps (respecting branches, loops with their `item` and the errors in an
+  error path), grouped by origin, and each field names where its value comes
+  from. The form lists the outputs of a step and the later steps that read
+  them. Fixed values can be typed where only the picker was offered
+  (`mqtt/publish@1` payload, `modbus/write@1` values, `http/event@1` data).
+- The catalogue serves an `output_schema` for the built-in steps `llm`,
+  `llm.tools`, `approval`, `validate`, `set`, `transform`, `data`,
+  `subflow`, `mcp`, `artifact.put`, `artifact.get`, `state.get`,
+  `state.set`, `wait_signal` and `batch`; the console keeps the output
+  schema of every action, not only of triggers.
+- `docs/csv_write@1` takes `encoding`: `utf-8-sig` writes the byte order
+  mark a German Excel needs for umlauts, `cp1252` and `latin-1` give the
+  bytes as `content_base64`; `utf-8` without the mark stays the default.
+  The template A3 writes its error table for Excel.
+- The add-on receives senders' webhooks under the host `hooks` of the
+  core's proxy, through the new process `flow-hook-relay` (only
+  `POST /hooks/`, 1 MiB, 20 requests per second per sender; ADR 0207).
+- `schedule/cron@1` takes `every_min`: every n minutes within the hours and
+  days of the cron, such as every 90 minutes on work days from 7 to 18
+  (ADR 0206).
+- `files/new_file@1`: an `exclude` entry ending in `/` leaves out a
+  subfolder and everything below it (`archiv/`, `2025/archiv/`).
+- `webhook/receive@1` keeps the query parameters a hook names in `query`
+  (`data.query`), and a form post carries its fields in `data.form`.
+- `files/new_file@1` takes `subfolders` (up to ten levels and 50 000
+  entries, links not followed, unreadable subfolders passed over) and
+  `exclude` (patterns of file names).
+- `schedule/cron@1` takes `L` (last day of the month) and `LW` (last work
+  day of the month by the operating calendar) in the day field (ADR 0208).
+- `http/get@1` and `http/request@1` take `as_artifact`: the answer's body
+  goes to the run as an artifact (up to 25 MiB) instead of being decoded, so
+  a PDF or an image from an API reaches `docs/pdf_text@1` and the other
+  readers.
+- `files/read_file@1` hands a file below the share to the run as an
+  artifact, so `docs/pdf_text@1` and the other readers take the file the
+  folder trigger names; `as_text` gives a small UTF-8 file inline too.
+- `mail/received@1` takes filters: `from` (addresses or `@domain`),
+  `subject_contains`, `with_attachment` and `skip_automatic`. A mail that
+  does not fit becomes no event and no run; nothing of it reaches Flow.
 
 ### Changed
 
-- Template gallery: taking a template asks who decides and who is told, takes
-  the place of the tiles, and derives the short name from the title (ADR 0165,
-  addendum 2).
-- Forms: a text of 1000 characters or more is entered in a field with several
-  lines; a field another one asks for (`dependentRequired`) is named when it is
-  missing.
+- An upgrade of Flow no longer halts the live workflows whose building
+  blocks changed in a compatible way (issue 206, ADR 0066 addendum 1). Until
+  now every run halted before a step whose capability had another hash than
+  the one its version was approved with, also when only a text, a new
+  optional input or a new field of the result had changed; all 26 shipped
+  capabilities differ from release 0.2.0 in this way. Flow now records the
+  capabilities of every release (`deploy/released-capabilities/`) and ships
+  the earlier hashes that stay valid; `make lint` checks the list, and an
+  incompatible change still halts. Three changes were checked by hand and
+  are written down with their reason (`accepted.json`): `files/write_file`,
+  `docs/csv_read` and `docs/xml_read` now refuse a call that names no
+  content instead of writing or reading nothing.
+- After an upgrade flow-control names in its log, at the start, every live
+  workflow that halts because a building block changed in a way its
+  approved version does not cover, with the building block (issue 206).
+  Until now this showed only when a run of the workflow reached the step.
+- `flowctl upgrade` names, after loading the images and before anything
+  restarts, the live workflows that halt on the new version at a changed
+  building block (issue 206). The image of the new version reads the
+  approved versions of the running one; the upgrade goes on, also when the
+  list cannot be drawn.
 
-- Editor: a block inserted from the palette or the block choice opens its
-  settings at once. The settings take the whole width; "Ablauf daneben
-  zeigen" shows the steps around the open one beside them (ADR 0213,
-  addendum 1). Buttons, fields, step cards and the palette are more compact.
-- Editor: the source view has a visible label "Quelltext" instead of a
-  symbol only.
-- A draft may have its trigger alone (`spec.steps: []`): it is saved and
-  tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
+- papaia-kit 0.5.0 (was 0.4.1) for the services, the check tool and the
+  console. The release changes no markup and no variable of the shell; it
+  adds names to the register (`svc-rag-ingest`, `papaia-manager-api`).
+- Editor: the palette and the block choice show first the blocks that fit
+  the workflow as it stands. A block that reads a file (PDF, Excel, a Word
+  template) is listed under "Weitere Bausteine" until a trigger or a step
+  brings a file, a block that works on data of an earlier step (CSV, XML)
+  until the workflow gives data; the list says what is missing, and the
+  block can still be taken. The rule is read from the catalogue (`effect`,
+  the `artifact` field), for add-on blocks too.
+- Console, "Neuer Ablauf": the page asks "Wer führt den Ablauf aus?" with
+  "Ich, unter meinem Konto" chosen ahead and "Ein Dienstkonto" next to it,
+  each with a sentence when it fits and who gives the right; the list of
+  accounts appears only once an account is chosen. Before, an empty choice
+  "Bitte wählen" stood for the person's own account. A new folder or
+  subfolder is made right from the folder field and chosen; the short name
+  sits under "Erweitert". The page uses the width with a column naming the
+  steps that follow and the way to the templates.
+- Editor: the narrow settings column and its "Vergrößern" switch are gone;
+  the preview of a form is part of the focus view of its trigger or step.
+  The lanes of an error path read "Bei Fehler: weiter" and "Bei Fehler:
+  danach weiter". The condition of a step is hidden where it means nothing
+  (a branch, steering blocks, a step in a case) and a closed row elsewhere;
+  a stored one is always shown.
+- **Behaviour change for existing workflows:** `docs/pdf_text@1` now fails
+  with `invalid_input` and the reason `no_text_layer` when no page read holds
+  text (a scanned PDF without a text layer); before, the step succeeded with
+  empty pages. A workflow that relies on empty pages sets
+  `allow_empty: true`.
+- **Behaviour change for existing workflows:** `files/write_file@1` without
+  `text` and without `content_base64` now fails (`invalid_input`, reason
+  `content_missing`); before, it wrote an empty file. `text: ""` still
+  writes one. Its input schema requires one of the two, as the schemas of
+  `docs/csv_read@1` and `docs/xml_read@1` now require `content`,
+  `artifact` or `text`, so the form marks the document as required.
+- `files/new_file@1` matches `pattern` and `exclude` without regard to case:
+  `*.pdf` also finds `RECHNUNG.PDF`.
+- The `docs` readers take documents up to the artifact limit of 25 MiB, the
+  size `files/read_file@1`, mail attachments and `http` with `as_artifact`
+  hand over (was 10 MiB); a document or file over a limit is refused with
+  its size and the limit in MiB.
+- `docs/csv_read@1` without `delimiter` detects it among `;`, `,`, tab and
+  `|` (German spreadsheet exports use `;`); a text without a steady split is
+  read with `,` as before, and a given `delimiter` is used as given.
+  Limitation: `;` is tried first, so a comma-separated file whose cells hold
+  the same number of `;` in every row is read with `;`; for a known source,
+  set `delimiter`.
+- Blocks that shared or nearly shared a name are told apart in the
+  catalogue: `artifact.get@1` „Zwischenergebnis lesen“ and `artifact.put@1`
+  „Zwischenergebnis ablegen“ (were „Datei lesen“, „Datei ablegen“),
+  `files/read_file@1` „Datei aus Ordner lesen“, the built-in trigger
+  `webhook@1` „Aufruf durch eine Person (Webhook)“ next to
+  `webhook/receive@1` „Webhook eines Systems empfangen“, and the trigger
+  `mcp@1` „Start als Funktion (MCP)“ next to the step „Funktion aufrufen“.
+- The settings `workflow` and `type` of the trigger `workflow/event@1`
+  carry labels and help texts; the console's catalogue fixture lists the
+  trigger, which flow-control registers at its start.
+- Access migration 0019 of the release 0.2.0 is now also on main, byte for
+  byte: the migration runner refuses gaps in the numbers, so the folder
+  migration 0020 needs 0019 on main. 0019 drops the table check
+  `breakglass_check1` (no break-glass confirmation by the activating
+  person). On main the second person stays enforced in code
+  (`emergency.py`, `second_person`), but the safeguard in the database is
+  gone until the four-eyes switch (#64) comes back from the release branch.
+- Saving, applying, submitting or cloning into a folder that does not exist
+  is refused with `FLOW-API-FOLDER-UNKNOWN`; the default folder of a person
+  is chosen from the folders they may create workflows in, group bindings
+  included; the clone takes `/sales/eu` as well as `sales/eu` (ADR 0210).
+- `files/new_file@1` no longer delivers hidden files (`.name`) and the lock
+  files of office programs (`~$name`, `.~lock.name#`).
+- The check of a definition refuses a `when`, `until` or `items` that is not
+  one whole expression `${…}` (`FLOW-EXPR-NOT-EXPRESSION`; such a condition
+  was never true), a fixed `wait@1` `until` without a time zone
+  (`FLOW-WAIT-UNTIL-TIME`) and an empty set of assignees or recipients
+  (`FLOW-SCHEMA-RANGE`). An `until` from an expression that is no time fails
+  the step as an expression error instead of with an internal error.
 
 ### Fixed
 
+- Run page: a run that waits because a building block has changed since the
+  version was approved (after an upgrade, for example) said "Angehalten" and
+  nothing else. It now names the step, says that nothing was sent and that a
+  new version of the workflow is the way out (found in the browser).
+
+- Approval page: the title of the step stood a second time among the request,
+  as a row named "title" (found in the browser).
+
+- An approval that cannot be decided because the identity provider gives
+  the console no scope `flow:approval.decide` now says so
+  (`FLOW-APPROVAL-NOT-SET-UP`: the installation is not set up, contact the
+  administration) instead of telling the person to open the task in Flow,
+  where they already were. flow-api logs a warning, and `flow-doctor realm`
+  reports a console that may not ask for the scope, or a realm without it,
+  before a person runs into it.
+- A task assigned through a role or a short group name stands in the
+  person's list, but its page answered "not found" when the person had no
+  role on the folder of the workflow. The page now says so
+  (`FLOW-APPROVAL-FOLDER-ROLE`): the task is theirs, the right to see the
+  folder is missing, and who gives it. A task of others still gets
+  `FLOW-APPROVAL-NOT-ASSIGNED`, as an unknown one does.
+- The title of an approval step reaches the task: the approval page is
+  headed by it, with the values of the run inserted (`title: "Angebot für
+  ${trigger.data.kunde}"`), and the decision's hash covers it. Until now the
+  title of the step was dropped and the page was headed by the workflow, so
+  an approval of a workflow built by the assistant said nothing about the
+  request. The task list still names the workflow only.
+- `flow-doctor` said "discovery of realm … not reachable (OSError)" when the
+  certificate of the identity provider was not trusted. It now names the
+  cause and the remedy: `PAPAIA_FLOW_SSL_CERT_FILE` with the CA file of the
+  platform. Other failures name the class of the error as before.
+
+- Sharing: after a share was ended, the dialog still said "Geteilt." of the
+  share made before. It now shows one message at a time (found in the
+  browser).
+
+- Settings, "Freigabe von Versionen": a person or group typed into the
+  dialog and not yet added with "Hinzufügen" was dropped when the dialog was
+  saved, and the level silently stayed with the reviewers of the folder.
+  Saving now takes the typed name along (found in the browser).
+
+- Add-on: flow-api and flow-control read the group paths from the claim
+  `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
+  group and approvals by group took no effect before.
+- Add-on: flow-pki-init no longer removes the socket of the erasure journal;
+  on every second start it broke the running flow-lifecycle, which then
+  turned unhealthy.
+
+- Releases: while the version that runs still owes the data owner's review
+  (an express release, or a change adopted on top of one), the diff of the
+  next version is taken against the last version that met its requirement,
+  or shows the whole workflow as new when there is none. Before, it was
+  taken against the unreviewed version and left out what nobody had
+  reviewed.
+- Releases: when the data owner refuses the review of an express release,
+  or the review runs out, the earlier versions that owe the same review are
+  blocked with it. Before, a rollback made the refused version run again
+  until its own period ended.
 - Workflows start from a conversation in papaia-work. It asks the surface
   `/mcp/use` for the revision 2025-11-25, was answered with a newer one it
   does not speak, and listed no tool. The catalog role `flow-member` is offered
@@ -137,6 +504,10 @@ file mirrors the published releases.
 - Templates with a language model can be taken in the add-on: its environment
   files set `default_model` to the alias `papaia-structured`. Before, such a
   draft was refused with `FLOW-REL-UNRESOLVED-VARIABLE`.
+- Approvals: a person a step names, or a member of a group it names by its
+  full path, opens and decides the task without a role on the folder. Before,
+  the task was in the list and its page answered 403 until the person was
+  bound to the folder (ADR 0077, addendum of 2026-12-26).
 - A mail address in a definition (a recipient, an address in a text) is no
   longer refused as a host name (`FLOW-DEF-HOST`); a URL, an IP address or a
   host name beside it still is.
@@ -154,13 +525,173 @@ file mirrors the published releases.
   follows. The debt passes to the release that runs, with its first due
   time: the data owner decides on that release, and an overdue review
   blocks it (SE-56 d).
-
 - Add-on: `PAPAIA_FLOW_SSL_CERT_FILE` defaults to `/certs/local-ca.crt`, and
   its hint no longer says "only for a local-dev core": the bundled Keycloak
   of the core is reached at `keycloak:8443` with a certificate of the
   platform CA on every installation.
 - MCP: a tool refused for a missing delegation (`FLOW-DELEGATION-REQUIRED`)
   names the grant page as `grant_url`, so the chat can hand the person a link.
+- Editor: Escape in a focus view with changes asks "Änderungen übernehmen?"
+  instead of closing nothing (the browser no longer cancels the question the
+  key opened). Closing the focus view gives back the person's own scale and
+  position unless the steps changed meanwhile. A step offers only the
+  connections of its provider, and a built-in block none. A step of "Werte
+  setzen" lists the names it sets under "Das liefert dieser Schritt" as they
+  are typed. "Noch nicht gespeichert" names the step and field of the first
+  finding ("In „Freigabe“ fehlt „Wer entscheidet“.").
+- Editor: every setting of a block the shipped templates use has a label and
+  a help in German and English, no field shows its key (FLO-05-A1). Settings
+  a block marks as rarely set (`x-level: more`; the copy, blind copy, reply
+  address, HTML and reference of "Mail senden", the details of each check of
+  "Webhook empfangen") wait behind "n weitere Angaben". "Modell" offers the
+  model aliases of the installation while typing and keeps free text. The
+  example of a block reads as words: a value of the workflow is named
+  ("Wert aus Auslöser › amount") instead of shown as an expression, and
+  durations, decisions, lists and yes or no are written out.
+- Library: the owner column shows the person's display name of the
+  directory instead of the id, as a release names its submitter; without one
+  it says "Unbekannte Person". A user name or a display name holding a mail
+  address is never shown, here and for submitters and deciders.
+- Catalogue: the model aliases at a language-model block are listed for
+  authors and administrators only.
+- Editor: what a block of the templates passes on has a label and a help
+  ("Anzahl Seiten" instead of `page_count`), and its example in "Das liefert
+  dieser Schritt" reads as words ("Genehmigt", no "{…}"). A block that acts
+  through a connection (catalogue: `connects`) says "Keine passende
+  Verbindung in diesem Ordner" when the folder offers none of its provider.
+  The context column fits the open step and its neighbours again after a
+  change of the steps.
+- Console: a choice in the frame (appearance, language) the platform's
+  settings did not store sends the browser back to its page with a sentence,
+  never to an error document; a client that asks for JSON still gets the
+  problem.
+- Editor: "Noch nicht gespeichert" names the real reason (only the identity
+  the run needs, or the one finding) instead of "unvollständig". A read of
+  the trigger's data whose name is unknown after a reload is named by the
+  field that reads it, not by its key. Hints look like hints. "Weitere
+  Einstellungen" is a button whose name is its text; the second "+" of an
+  empty canvas is named; a cut-off lane name carries its full text; "Zum
+  Feld" for a condition goes to the value it reads; a view the person did
+  not really move is fitted again.
+- Console: the account menu never names the person by the user id when the
+  token carries no name.
+- Validator: the length of a person's run (`FLOW-IDENTITY-SECTION-TOO-LONG`,
+  `FLOW-IDENTITY-SECTION-LONG`) counts only steps the planner plans. Value
+  steps (`set`, `transform`, `data`), ends and containers (`try`, `block`,
+  `switch`, `for`, `parallel`, `repeat`) take no time of their own, so
+  guarding a step with a try and a value step or an end no longer makes a
+  workflow that runs as the starting person unsaveable.
+- flow-api had no privilege on the tables of own templates (ADR 0189), of
+  the model usage and of batches, so the console's "Vorlagen" page, the
+  figures of a workflow and the error list of a batch step failed with
+  500 wherever flow-api runs with its own database role. Its role now reads,
+  saves and deletes own templates and reads the usage and the error list
+  (of a batch only its id, run and step). flow-control applies the grants
+  at its next start; no migration is needed. A test now checks every table
+  of `flow_api` for a grant or a recorded reason why flow-api has none.
+- Editor: after a change on the canvas most edges were no longer drawn.
+  The nodes are built anew with every change, and the graph library
+  forgets the measured connection points of a node object it has not seen
+  while it does not measure a node of unchanged size again; the nodes now
+  carry their connection points (the middle of their top and bottom edge).
+- The templates R1, R2 and R8 read the fields of a model answer at
+  `output.<field>`; a model step keeps them under `output.data`, so the
+  steps after it saw no values. Their regression files stubbed the wrong
+  shape too; a test now checks every template against the model output.
+- A schedule with `business_days_only` never fired: nothing gave its
+  subscription the operating calendar, and the provider only kept the
+  error in memory. Flow now writes the work days and holidays of the
+  folder's operating calendar (ADR 0077) into every schedule at activation
+  and again when a calendar changes; a schedule configuration the provider
+  refuses stops the activation with `FLOW-API-NOT-RUNNABLE`, and the
+  provider logs a refused schedule once.
+- **The receiver of add-on events runs in an installation** (ADR 0204,
+  Fidonis/papaia#621). The relay `flow-link-in` sat in the compose profile
+  `flow-links`, which neither the bundle nor an installation enables: an
+  add-on got the address of the receiver from the core and found nobody there.
+  The relay now runs whenever Flow runs; the development stack keeps the
+  profile.
+- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
+  addendum): their network is now `flow-link-ingress` with the range
+  `<base>.62.0/24`. The upgrade creates it; an address plan or firewall that
+  lists Flow's ranges takes it in.
+- **The link bridge reaches the ingester's tool server** (ADR 0198,
+  Fidonis/papaia#868). The core serves it at
+  `https://qdrant-ingest-tls:8443/mcp` and attaches that bridge to the network
+  of the link bridge: `provider-link` calls it directly, as it does
+  `qdrant-mcp-tls`, and `flow-doctor` accepts it there instead of reporting a
+  foreign member.
+
+### Security
+
+- Images: the standalone edition pins quay.io/keycloak/keycloak:26.8.4
+  (`sha256:787cf57b...7504`, was 26.8.3 at `sha256:d4b6ba7b...c222`). The scan
+  of 2026-12-22 on linux/amd64 and linux/arm64 finds glibc (CVE-2026-146838)
+  and sqlite-libs (CVE-2026-154739, CVE-2026-154740) with a fix in 26.8.3;
+  26.8.4 fixes glibc. Its sqlite-libs 3.34.1-12.el9_9 is not rebuilt with the
+  fix (3.34.1-13.el9_9) yet: two exception entries of a new submission, added
+  2026-12-22, ending 2027-01-05, waiting for the countersignature.
+- Exceptions: the two sqlite-libs entries of Keycloak 26.8.4
+  (CVE-2026-154739, CVE-2026-154740) are countersigned by the security
+  officer on 2026-12-22 with their statement and term (ending 2027-01-05).
+  No entry is pending any more.
+- Dependencies: uvicorn 0.58.0 (exact pin; the protocol API that the mTLS
+  server subclasses is unchanged, checked by its test), pypdf 7.4.1,
+  starlette 1.11.2 in the lock file; development tools ruff 0.17.8,
+  mypy 2.5.0, types-pyyaml; the development mail servers mailpit v1.35.1 and
+  greenmail 2.1.18. Taken over from the automated update requests #74,
+  #84, #85 and #87 to #89; release-drafter v8 (#86) needs a new template
+  and stays at v7.11.0.
+
+## [0.2.0] - 2026-12-26
+
+### Known issues
+
+- **In the platform notifications reach nobody, until the operator sets up the
+  client `flow-directory`.** Flow reads the persons of the realm with it, and
+  the platform does not create it. Without it:
+  1. notifications have no recipient; tasks still appear in the console and in
+     the personal area;
+  2. no deputy can be chosen in the personal area;
+  3. a person who leaves causes no tasks (hand over folders, change secrets),
+     and delegations to them and an active break-glass access do not end by
+     themselves. Keycloak still keeps the person out. `flow-outage ... lock
+     <person id>` in flow-control does the rest.
+
+  Release 0.1.0 is affected as well; the standalone edition is not. Section
+  "Person directory" of the add-on's README has the command and the steps to
+  set the client up by hand. Fidonis/papaia-flow#57 replaces the client.
+
+- **After the loss of the erasure journal a later restore can bring deletions
+  back.** When the journal at the backup target begins anew while Flow keeps its
+  database, the next deletions get numbers the database counts as applied, and a
+  restore leaves them out without a message. Release 0.1.0 is affected as well;
+  Fidonis/papaia-flow#59 and Fidonis/papaia-kit#115 track the fix.
+
+### Changed
+
+- Editor: the settings of a step and the fields of the start take less
+  room. The fields of a step stand closer together with their help in the
+  small size, and a field of the start form shows its label, name, kind and
+  "Pflichtfeld" side by side where the panel is wide enough.
+- Template gallery: taking a template asks who decides and who is told, takes
+  the place of the tiles, and derives the short name from the title (ADR 0165,
+  addendum 2).
+- Forms: a text of 1000 characters or more is entered in a field with several
+  lines; a field another one asks for (`dependentRequired`) is named when it is
+  missing.
+
+- Editor: a block inserted from the palette or the block choice opens its
+  settings at once. The settings take the whole width; "Ablauf daneben
+  zeigen" shows the steps around the open one beside them (ADR 0213,
+  addendum 1). Buttons, fields, step cards and the palette are more compact.
+- Editor: the source view has a visible label "Quelltext" instead of a
+  symbol only.
+- A draft may have its trigger alone (`spec.steps: []`): it is saved and
+  tested instead of showing "Ein Wert liegt außerhalb des Bereichs".
+
+### Fixed
+
 - Add-on: `PAPAIA_FLOW_CONNECT_CLIENT_SECRET` and `PAPAIA_FLOW_CHECK_ACCOUNTS`
   are empty in `.env.example` and optional in the manifest; an install without
   questions no longer stops at the start with "still hold a placeholder".
@@ -316,186 +847,11 @@ file mirrors the published releases.
 
 ### Added
 
-- Editor: a draft that is not valid yet is kept as the author's scratch copy
-  on the server (ADR 0215). Opening the workflow offers "Ungespeicherte
-  Fassung öffnen" or "Verwerfen"; a new workflow that was never valid opens
-  from "Nicht gespeicherte Entwürfe" on the overview. The copy ends with the
-  next valid save, after 30 days, or when the person is no longer active
-  (`/workflows/{name}/draft/scratch`, `GET /me/draft-scratch`, migration 0053).
-- Approval step: `details` names what the person decides on, one label and
-  its value per row ("Angaben für die Entscheidung" in the editor), values
-  from the trigger or earlier steps inserted. The task shows each row under
-  its label, before the other values of the step.
-- "Mein Bereich" shows the delegation for your workflows (valid until, grant
-  or renew) and the workflows that start by themselves under your account;
-  `GET /api/v1/me/owner-workflows` lists them (ADR 0214).
-- A workflow that starts by itself (a schedule, a new mail, a new file) may
-  run as its owner under the owner's delegation for workflows
-  (`run_as: {mode: owner}`, ADR 0214). The owner is the person who submitted
-  the active release; only the owner starts it by hand. Without an active
-  delegation no run starts, and the owner and the deputy get one notice per
-  workflow and day; an expired delegation halts a run until it is granted
-  again. "Ich, unter meinem Konto" on the page "Neuer Ablauf" and in the
-  editor writes this mode as soon as a trigger starts by itself. New codes
-  `FLOW-OWNER-ONLY` and `FLOW-OWNER-DELEGATION-MISSING`.
-
-- A workflow shows a symbol of its choice (`metadata.icon`, a closed list
-  of the kit's drawings, `flow` by default). It is chosen on the page "Neuer
-  Ablauf" and in the settings of the workflow, and the library shows it
-  before the title. The field is outside the behaviour: changing it needs no
-  new release.
-- Editor: the settings of a step open as a focus view (ADR 0213). They take
-  most of the window; the canvas narrows to a column of context with the
-  open step and the steps before and after it at a readable scale (the
-  outline when the column is too narrow), and the palette folds to its rail
-  and opens over that column on demand. The name is edited in the head,
-  with the kind of step, the block's sentence and the steps before and
-  after it as links; "‹ Voriger" and "Nächster ›" walk the triggers and
-  steps. Leaving a form with changes asks "Änderungen übernehmen?", also
-  before an undo on the canvas; a change on the canvas to the steps inside
-  the open step keeps what the form holds. The
-  settings are grouped by meaning instead of an expert switch: "Das braucht
-  dieser Schritt" with the condition at its end where it means something,
-  "Wenn etwas schiefgeht" with only what the planner gives an effect (attempts
-  beside the key that lets them work, unless the step is safe to repeat),
-  "Das liefert dieser
-  Schritt" and "Beispiel" with the block's example and the test data. Only
-  optional fields the block fills itself wait behind "n weitere Angaben,
-  wie vorgegeben".
-- Editor: a trigger a person starts (`manual@1`, `api@1`, `mcp@1`) has a
-  builder of its start fields: add, name, type, order and remove them
-  without the source view; what the builder does not cover stays as stored.
-- Catalogue: every built-in block and the provided blocks of the templates
-  have a sentence and an example of their settings and output; built-in
-  actions say their `effect` and `repeatability` (FLO-05-A1).
-- Editor: a run as the starting person that flow-api refused as too long
-  (`FLOW-IDENTITY-SECTION-TOO-LONG`) is named in plain words with what
-  helps, and the status line gives that reason.
-
-- Editor: if/else, ends and error paths on the canvas. A new "Verzweigung"
-  comes with the lanes "Wenn …" (its condition is asked for at once) and
-  "Sonst". Every way ends visibly: the main line ends in "Ende ·
-  erfolgreich", an end step is drawn as an end card with its outcome and
-  message and without a line out of it, no insert point follows it, and
-  steps after it are marked "Wird nie erreicht". A branch without "Sonst"
-  shows the way past it ("Kein Fall trifft zu"), the point below a step's
-  lanes is marked as the place where they come together, and an error path
-  that does not end says that the run goes on after it. The end of an
-  if/else lane is a handle: dragged onto a later insert point of the
-  branch's list the lane rejoins only there, and the steps it skips move
-  into the other lane ("Sonst" is created when missing); dropped on the end
-  of the main line it ends the run there, as succeeded or with an error. The
-  same choices are in a menu on the handle, on the canvas and in the
-  outline. Rejoining later is offered only for a branch with one case and
-  only while neither way ends the run. A step's menu offers "Bei Fehler
-  absichern …" (an error path around the step, ending the run with an error
-  or with steps of one's own) and, on the error path, "Absicherung
-  aufheben". A case without a condition and an empty lane are named by the
-  check as a missing value; an empty "Sonst" is not: it reads "Sonst:
-  weiter", and the editor leaves it out of what it stores, since flow-api
-  refuses an empty step list; the source view and the submission work on
-  that stored form too. A step that ends the run under a condition (`when`)
-  ends it only when the condition holds: its card says "…, wenn …", the way
-  goes on after it and nothing after it is marked unreachable. A lane does
-  not rejoin where that would break a read of another step; the menu says
-  which step reads which. The editor's check names a read of a later step
-  (FLOW-EXPR-FORWARD-REFERENCE) as flow-api does, naming the reader or the
-  place outside the steps; the notes and the reply into the conversation may
-  read any step. "Bei Fehler absichern …"
-  can also let the run go on: `on_error: continue` where the planner
-  evaluates it, marked on the card, else a try step whose error path only
-  goes on, shown as the lane "Bei Fehler: weiter" without a card
-  of its own. The submission is blocked exactly while the list of findings
-  shows one that blocks (flow-api's notes about assignees it could not
-  check block nothing); a present empty object (`values: {}`) counts as
-  given, as in flow-api, except for who decides or is notified. After a change of the structure the view fits the
-  whole width, never below a readable scale (0.6; wider, it centres on the
-  step being worked on), draws a workflow that became smaller larger again
-  (up to 1), and a new size of the canvas keeps a view the person moved or
-  scaled; ends with a condition show it on up
-  to three lines, every lane is wide enough for its name. And the guard is taken back from the guarded step itself. Lane names use
-  the label of a trigger field and quote a value with ‚…‘; lane names are
-  drawn above the edges; the canvas fits again when a change lets steps
-  fall out of view; lane names stay in the left half of their frame, so no
-  edge crosses them, and the menu at a lane's end opens upward without room
-  below. A guarded step says so on its card ("Abgesichert: weiter bei
-  Fehler"), an end card shows its text on two lines, and an empty lane is
-  named as "Im Zweig „…“ von „…“ fehlt ein Schritt.". A finding that does
-  not block is shown as a hint (amber, "1 Hinweis", a visible count over
-  the list), and a read of a trigger field the trigger never
-  brought says "den der Auslöser nicht liefert". An opened stored draft
-  reads "Gespeichert". No change of the definition schema or the validator
-  (ADR 0212).
-- Editor: a trigger can be removed and replaced. Its menu offers
-  "Einstellungen …", "Auslöser ersetzen …", "Notiz …" and "Auslöser
-  entfernen"; a drop on the trigger's card (and, with one trigger, a click
-  in the palette) replaces it in one change, start fields move along between
-  triggers a person starts. The editor asks first only when steps read a
-  field that would be gone, start fields or the trigger's own settings would
-  be lost, or the new trigger needs another identity; undo takes the change
-  back. Without a trigger the insert point returns and the check says "Kein
-  Auslöser" (new editor code `FLOW-TRIGGER-MISSING`); a read of
-  `trigger.data` the triggers do not bring is named by its label, with the
-  rule of flow-api's trigger field check. The identity a trigger needs
-  (service account for a schedule or event) is named while editing. While a
-  save is refused, the findings say the change is not saved yet, as the
-  status line does. The
-  trigger's form sets its condition "Nur starten, wenn …" over its own data,
-  and a trigger of a provider names its connection (ADR 0211).
-- New workflows go into a folder chosen from a list of the existing folders
-  the person may create workflows in, with a folder chosen ahead (address,
-  default, last used); the library shows the folders as a tree with display
-  names, lets the owner of a folder create a subfolder and rename it, and
-  offers "In Ordner verschieben …" and "Kopieren …" per workflow.
-  New routes `GET /api/v1/folders` and `PUT /api/v1/access/folders/title`;
-  renaming changes only the display name, never the path (ADR 0210).
-- Editor: every step shows what it needs and where its data comes from. The
-  form shows every field of a block, also files given as one of several
-  alternatives (`anyOf`, e.g. the PDF of `docs/pdf_text@1`), parameters,
-  headers, bodies and attachments; optional fields stand under "Weitere
-  Einstellungen", open from the start (`x-level: main | more`), instead of
-  the hidden expert settings. The value picker offers the outputs of earlier
-  steps (respecting branches, loops with their `item` and the errors in an
-  error path), grouped by origin, and each field names where its value comes
-  from. The form lists the outputs of a step and the later steps that read
-  them. Fixed values can be typed where only the picker was offered
-  (`mqtt/publish@1` payload, `modbus/write@1` values, `http/event@1` data).
-- The catalogue serves an `output_schema` for the built-in steps `llm`,
-  `llm.tools`, `approval`, `validate`, `set`, `transform`, `data`,
-  `subflow`, `mcp`, `artifact.put`, `artifact.get`, `state.get`,
-  `state.set`, `wait_signal` and `batch`; the console keeps the output
-  schema of every action, not only of triggers.
-- `docs/csv_write@1` takes `encoding`: `utf-8-sig` writes the byte order
-  mark a German Excel needs for umlauts, `cp1252` and `latin-1` give the
-  bytes as `content_base64`; `utf-8` without the mark stays the default.
-  The template A3 writes its error table for Excel.
-- The add-on receives senders' webhooks under the host `hooks` of the
-  core's proxy, through the new process `flow-hook-relay` (only
-  `POST /hooks/`, 1 MiB, 20 requests per second per sender; ADR 0207).
 - The add-on declares the service account `svc-flow-events`, so workflows
   started by webhooks, schedules and events can run there (ADR 0209).
-- `schedule/cron@1` takes `every_min`: every n minutes within the hours and
-  days of the cron, such as every 90 minutes on work days from 7 to 18
-  (ADR 0206).
-- `files/new_file@1`: an `exclude` entry ending in `/` leaves out a
-  subfolder and everything below it (`archiv/`, `2025/archiv/`).
-- `webhook/receive@1` keeps the query parameters a hook names in `query`
-  (`data.query`), and a form post carries its fields in `data.form`.
-- `files/new_file@1` takes `subfolders` (up to ten levels and 50 000
-  entries, links not followed, unreadable subfolders passed over) and
-  `exclude` (patterns of file names).
-- `schedule/cron@1` takes `L` (last day of the month) and `LW` (last work
-  day of the month by the operating calendar) in the day field (ADR 0208).
-- `http/get@1` and `http/request@1` take `as_artifact`: the answer's body
-  goes to the run as an artifact (up to 25 MiB) instead of being decoded, so
-  a PDF or an image from an API reaches `docs/pdf_text@1` and the other
-  readers.
-- `files/read_file@1` hands a file below the share to the run as an
-  artifact, so `docs/pdf_text@1` and the other readers take the file the
-  folder trigger names; `as_text` gives a small UTF-8 file inline too.
-- `mail/received@1` takes filters: `from` (addresses or `@domain`),
-  `subject_contains`, `with_attachment` and `skip_automatic`. A mail that
-  does not fit becomes no event and no run; nothing of it reaches Flow.
+- Add-on: flow-api joins the network papaia Studio offers
+  (`papaia-studio-modules`, optional, generation 22), so the task list and
+  the app choice of an approval step reach Studio 0.3 (#129).
 - Template S5 "new document in the knowledge base, summary to a team" (#68,
   ADR 0197): a change event of the ingester starts a service run that reads
   the document from the search server with a run token of its service
@@ -593,74 +949,17 @@ file mirrors the published releases.
 
 ### Changed
 
-- Console, "Neuer Ablauf": the page asks "Wer führt den Ablauf aus?" with
-  "Ich, unter meinem Konto" chosen ahead and "Ein Dienstkonto" next to it,
-  each with a sentence when it fits and who gives the right; the list of
-  accounts appears only once an account is chosen. Before, an empty choice
-  "Bitte wählen" stood for the person's own account. A new folder or
-  subfolder is made right from the folder field and chosen; the short name
-  sits under "Erweitert". The page uses the width with a column naming the
-  steps that follow and the way to the templates.
+- **The database runs from an image of its own**,
+  `ghcr.io/fidonis/papaia-flow-postgres` (ADR 0220): PostgreSQL 18.7 of the
+  official image without its helper `gosu`. The service `flow-db` runs as
+  999:999 from the start, without root and without a capability. An existing
+  database volume starts as it is. A mirror needs the new image, and an
+  installation that sets `PAPAIA_FLOW_POSTGRES_IMAGE` itself moves to it. The
+  31 exceptions for findings of `gosu` are gone.
+- Images: the standalone edition pins the rebuilt
+  quay.io/keycloak/keycloak:26.8.4, as the default branch does; the scan of
+  26.8.3 reported fixable findings of glibc, nss, nspr and sqlite-libs.
 
-- Editor: the narrow settings column and its "Vergrößern" switch are gone;
-  the preview of a form is part of the focus view of its trigger or step.
-  The lanes of an error path read "Bei Fehler: weiter" and "Bei Fehler:
-  danach weiter". The condition of a step is hidden where it means nothing
-  (a branch, steering blocks, a step in a case) and a closed row elsewhere;
-  a stored one is always shown.
-
-- **Behaviour change for existing workflows:** `docs/pdf_text@1` now fails
-  with `invalid_input` and the reason `no_text_layer` when no page read holds
-  text (a scanned PDF without a text layer); before, the step succeeded with
-  empty pages. A workflow that relies on empty pages sets
-  `allow_empty: true`.
-- **Behaviour change for existing workflows:** `files/write_file@1` without
-  `text` and without `content_base64` now fails (`invalid_input`, reason
-  `content_missing`); before, it wrote an empty file. `text: ""` still
-  writes one. Its input schema requires one of the two, as the schemas of
-  `docs/csv_read@1` and `docs/xml_read@1` now require `content`,
-  `artifact` or `text`, so the form marks the document as required.
-- `files/new_file@1` matches `pattern` and `exclude` without regard to case:
-  `*.pdf` also finds `RECHNUNG.PDF`.
-- The `docs` readers take documents up to the artifact limit of 25 MiB, the
-  size `files/read_file@1`, mail attachments and `http` with `as_artifact`
-  hand over (was 10 MiB); a document or file over a limit is refused with
-  its size and the limit in MiB.
-- `docs/csv_read@1` without `delimiter` detects it among `;`, `,`, tab and
-  `|` (German spreadsheet exports use `;`); a text without a steady split is
-  read with `,` as before, and a given `delimiter` is used as given.
-  Limitation: `;` is tried first, so a comma-separated file whose cells hold
-  the same number of `;` in every row is read with `;`; for a known source,
-  set `delimiter`.
-- Blocks that shared or nearly shared a name are told apart in the
-  catalogue: `artifact.get@1` „Zwischenergebnis lesen“ and `artifact.put@1`
-  „Zwischenergebnis ablegen“ (were „Datei lesen“, „Datei ablegen“),
-  `files/read_file@1` „Datei aus Ordner lesen“, the built-in trigger
-  `webhook@1` „Aufruf durch eine Person (Webhook)“ next to
-  `webhook/receive@1` „Webhook eines Systems empfangen“, and the trigger
-  `mcp@1` „Start als Funktion (MCP)“ next to the step „Funktion aufrufen“.
-- The settings `workflow` and `type` of the trigger `workflow/event@1`
-  carry labels and help texts; the console's catalogue fixture lists the
-  trigger, which flow-control registers at its start.
-- Access migration 0019 of the release 0.2.0 is now also on main, byte for
-  byte: the migration runner refuses gaps in the numbers, so the folder
-  migration 0020 needs 0019 on main. 0019 drops the table check
-  `breakglass_check1` (no break-glass confirmation by the activating
-  person). On main the second person stays enforced in code
-  (`emergency.py`, `second_person`), but the safeguard in the database is
-  gone until the four-eyes switch (#64) comes back from the release branch.
-- Saving, applying, submitting or cloning into a folder that does not exist
-  is refused with `FLOW-API-FOLDER-UNKNOWN`; the default folder of a person
-  is chosen from the folders they may create workflows in, group bindings
-  included; the clone takes `/sales/eu` as well as `sales/eu` (ADR 0210).
-- `files/new_file@1` no longer delivers hidden files (`.name`) and the lock
-  files of office programs (`~$name`, `.~lock.name#`).
-- The check of a definition refuses a `when`, `until` or `items` that is not
-  one whole expression `${…}` (`FLOW-EXPR-NOT-EXPRESSION`; such a condition
-  was never true), a fixed `wait@1` `until` without a time zone
-  (`FLOW-WAIT-UNTIL-TIME`) and an empty set of assignees or recipients
-  (`FLOW-SCHEMA-RANGE`). An `until` from an expression that is no time fails
-  the step as an expression error instead of with an internal error.
 - A connection of the provider `webhook` needs no hosts (ADR 0201): its
   secret checks calls that come in. A host belongs there only for the key
   set of an `oidc` hook, never the sender. `hosts` is optional in
@@ -732,91 +1031,16 @@ file mirrors the published releases.
 
 ### Fixed
 
-- Editor: Escape in a focus view with changes asks "Änderungen übernehmen?"
-  instead of closing nothing (the browser no longer cancels the question the
-  key opened). Closing the focus view gives back the person's own scale and
-  position unless the steps changed meanwhile. A step offers only the
-  connections of its provider, and a built-in block none. A step of "Werte
-  setzen" lists the names it sets under "Das liefert dieser Schritt" as they
-  are typed. "Noch nicht gespeichert" names the step and field of the first
-  finding ("In „Freigabe“ fehlt „Wer entscheidet“.").
-- Editor: every setting of a block the shipped templates use has a label and
-  a help in German and English, no field shows its key (FLO-05-A1). Settings
-  a block marks as rarely set (`x-level: more`; the copy, blind copy, reply
-  address, HTML and reference of "Mail senden", the details of each check of
-  "Webhook empfangen") wait behind "n weitere Angaben". "Modell" offers the
-  model aliases of the installation while typing and keeps free text. The
-  example of a block reads as words: a value of the workflow is named
-  ("Wert aus Auslöser › amount") instead of shown as an expression, and
-  durations, decisions, lists and yes or no are written out.
-- Library: the owner column shows the person's display name of the
-  directory instead of the id, as a release names its submitter; without one
-  it says "Unbekannte Person". A user name or a display name holding a mail
-  address is never shown, here and for submitters and deciders.
-- Catalogue: the model aliases at a language-model block are listed for
-  authors and administrators only.
-- Editor: what a block of the templates passes on has a label and a help
-  ("Anzahl Seiten" instead of `page_count`), and its example in "Das liefert
-  dieser Schritt" reads as words ("Genehmigt", no "{…}"). A block that acts
-  through a connection (catalogue: `connects`) says "Keine passende
-  Verbindung in diesem Ordner" when the folder offers none of its provider.
-  The context column fits the open step and its neighbours again after a
-  change of the steps.
-- Console: a choice in the frame (appearance, language) the platform's
-  settings did not store sends the browser back to its page with a sentence,
-  never to an error document; a client that asks for JSON still gets the
-  problem.
-- Editor: "Noch nicht gespeichert" names the real reason (only the identity
-  the run needs, or the one finding) instead of "unvollständig". A read of
-  the trigger's data whose name is unknown after a reload is named by the
-  field that reads it, not by its key. Hints look like hints. "Weitere
-  Einstellungen" is a button whose name is its text; the second "+" of an
-  empty canvas is named; a cut-off lane name carries its full text; "Zum
-  Feld" for a condition goes to the value it reads; a view the person did
-  not really move is fitted again.
-- Console: the account menu never names the person by the user id when the
-  token carries no name.
-- Validator: the length of a person's run (`FLOW-IDENTITY-SECTION-TOO-LONG`,
-  `FLOW-IDENTITY-SECTION-LONG`) counts only steps the planner plans. Value
-  steps (`set`, `transform`, `data`), ends and containers (`try`, `block`,
-  `switch`, `for`, `parallel`, `repeat`) take no time of their own, so
-  guarding a step with a try and a value step or an end no longer makes a
-  workflow that runs as the starting person unsaveable.
-
-- flow-api had no privilege on the tables of own templates (ADR 0189), of
-  the model usage and of batches, so the console's "Vorlagen" page, the
-  figures of a workflow and the error list of a batch step failed with
-  500 wherever flow-api runs with its own database role. Its role now reads,
-  saves and deletes own templates and reads the usage and the error list
-  (of a batch only its id, run and step). flow-control applies the grants
-  at its next start; no migration is needed. A test now checks every table
-  of `flow_api` for a grant or a recorded reason why flow-api has none.
-- Editor: after a change on the canvas most edges were no longer drawn.
-  The nodes are built anew with every change, and the graph library
-  forgets the measured connection points of a node object it has not seen
-  while it does not measure a node of unchanged size again; the nodes now
-  carry their connection points (the middle of their top and bottom edge).
-- The templates R1, R2 and R8 read the fields of a model answer at
-  `output.<field>`; a model step keeps them under `output.data`, so the
-  steps after it saw no values. Their regression files stubbed the wrong
-  shape too; a test now checks every template against the model output.
-- A schedule with `business_days_only` never fired: nothing gave its
-  subscription the operating calendar, and the provider only kept the
-  error in memory. Flow now writes the work days and holidays of the
-  folder's operating calendar (ADR 0077) into every schedule at activation
-  and again when a calendar changes; a schedule configuration the provider
-  refuses stops the activation with `FLOW-API-NOT-RUNNABLE`, and the
-  provider logs a refused schedule once.
-- **The receiver of add-on events runs in an installation** (ADR 0204,
-  Fidonis/papaia#621). The relay `flow-link-in` sat in the compose profile
-  `flow-links`, which neither the bundle nor an installation enables: an
-  add-on got the address of the receiver from the core and found nobody there.
-  The relay now runs whenever Flow runs; the development stack keeps the
-  profile.
-- **The event relay reaches flow-ingress at a fixed address** (ADR 0204,
-  addendum): their network is now `flow-link-ingress` with the range
-  `<base>.62.0/24`. The upgrade creates it; an address plan or firewall that
-  lists Flow's ranges takes it in.
+- A person holding only the catalog role `flow-member` can start runs: the
+  role carries the rights of `flow-user` (it was refused with
+  `FLOW-ACCESS-NO-ROLE`, so a member of a Studio app could hand nothing to
+  Flow without the far wider `flow-author`). Also in "what may X".
+- Add-on: flow-api and flow-control read the group paths from the claim
+  `groups` of the core's realm (`FLOW_OIDC_GROUPS_CLAIM`); sharing with a
+  group and approvals by group took no effect before.
+- Add-on: flow-pki-init no longer removes the socket of the erasure journal;
+  on every second start it broke the running flow-lifecycle, which then
+  turned unhealthy.
 - Flow starts after `papaia-ctl restore` and `rollback` when the core keeps no
   erasure journal at a backup target, the default (ADR 0160, amended).
   `erasure-replay` failed with `journal_unavailable` there.
@@ -907,12 +1131,6 @@ file mirrors the published releases.
   dialled over IPv6, which the networks of the deliveries do not carry:
   HTTP APIs and mail servers with both kinds of address were unreachable.
   Every address of the host is still checked against the blocked ranges.
-- **The link bridge reaches the ingester's tool server** (ADR 0198,
-  Fidonis/papaia#868). The core serves it at
-  `https://qdrant-ingest-tls:8443/mcp` and attaches that bridge to the network
-  of the link bridge: `provider-link` calls it directly, as it does
-  `qdrant-mcp-tls`, and `flow-doctor` accepts it there instead of reporting a
-  foreign member.
 
 ### Security
 
@@ -971,29 +1189,6 @@ file mirrors the published releases.
   2027-01-02): the upstream check of that day finds every excepted tag at its
   pinned digest, and the scan of both platforms reports the same findings with
   a fix and no other fixable finding. No entry is pending any more.
-- Images: the standalone edition pins quay.io/keycloak/keycloak:26.8.4
-  (`sha256:787cf57b...7504`, was 26.8.3 at `sha256:d4b6ba7b...c222`). The scan
-  of 2026-12-22 on linux/amd64 and linux/arm64 finds glibc (CVE-2026-146838)
-  and sqlite-libs (CVE-2026-154739, CVE-2026-154740) with a fix in 26.8.3;
-  26.8.4 fixes glibc. Its sqlite-libs 3.34.1-12.el9_9 is not rebuilt with the
-  fix (3.34.1-13.el9_9) yet: two exception entries of a new submission, added
-  2026-12-22, ending 2027-01-05, waiting for the countersignature.
-- Images: the standalone edition pins the rebuilt quay.io/keycloak/keycloak:26.8.4
-  (26.8.4-2, `sha256:d6fa62cd...b165`, was `sha256:787cf57b...7504`). The scan
-  of 2026-12-23 found nss and nspr (CVE-2026-149235) with a fix in the earlier
-  digest; the rebuilt image carries the fixes of nss, nspr and sqlite-libs,
-  and the exception entries of the earlier digest are deleted.
-- Exceptions: the two sqlite-libs entries of Keycloak 26.8.4
-  (CVE-2026-154739, CVE-2026-154740) are countersigned by the security
-  officer on 2026-12-22 with their statement and term (ending 2027-01-05).
-  No entry is pending any more.
-- Dependencies: uvicorn 0.58.0 (exact pin; the protocol API that the mTLS
-  server subclasses is unchanged, checked by its test), pypdf 7.4.1,
-  starlette 1.11.2 in the lock file; development tools ruff 0.17.8,
-  mypy 2.5.0, types-pyyaml; the development mail servers mailpit v1.35.1 and
-  greenmail 2.1.18. Taken over from the automated update requests #74,
-  #84, #85 and #87 to #89; release-drafter v8 (#86) needs a new template
-  and stays at v7.11.0.
 
 ## [0.1.0] - 2026-12-05
 
@@ -2646,5 +2841,6 @@ evaluation and is not covered by the release acceptance.
   branch under other numbers refuses to start with `applied migration ...
   was changed` and has to be set up anew.
 
-[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Fidonis/papaia-flow/releases/tag/v0.1.0

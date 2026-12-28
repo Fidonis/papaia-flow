@@ -1,0 +1,14 @@
+{
+ "docs/csv_read@1": {
+  "accept": ["input_schema.anyOf: changed"],
+  "reason": "The schema now says that one of content, artifact and text has to be given. A step that gave none had no document to read; the provider refuses that call with invalid_input. A step that gives one is not touched."
+ },
+ "docs/xml_read@1": {
+  "accept": ["input_schema.anyOf: changed"],
+  "reason": "The schema now says that one of content, artifact and text has to be given. A step that gave none had no document to read; the provider refuses that call with invalid_input. A step that gives one is not touched."
+ },
+ "files/write_file@1": {
+  "accept": ["input_schema.anyOf: changed"],
+  "reason": "The schema now says that one of text, artifact and content_base64 has to be given. A step that gave none wrote an empty file by mistake; the provider refuses that call with invalid_input (content_missing), and an empty file takes text \"\". A step that gives one is not touched."
+ }
+}

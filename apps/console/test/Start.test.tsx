@@ -42,6 +42,14 @@ const FOLDERS = {
 const ACCOUNTS = { "GET /api/v1/service-accounts": { status: 200, body: { service_accounts: ["svc-flow-hr"] } }, ...FOLDERS };
 const CREATED = { "POST /api/v1/start/drafts": { status: 201, body: { workflow: "urlaubsantrag", state: "draft", start: "guided" } } };
 
+// The folder field chooses a folder by itself once the list is there; a
+// choice made before that would be overwritten, so the test waits for it.
+async function pickFolder(path: string): Promise<void> {
+  const field = (await screen.findByLabelText("Ordner")) as HTMLSelectElement;
+  await waitFor(() => expect(field.value).not.toBe(""));
+  fireEvent.change(field, { target: { value: path } });
+}
+
 describe("Overview", () => {
   it("welcomes an author with three ways and can be dismissed and brought back", () => {
     const storage = new MemoryStorage() as unknown as Storage;
@@ -141,7 +149,7 @@ describe("GuidedStartPage", () => {
     expect(screen.getByRole("heading", { name: "Wie heißt der Ablauf?" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Titel"), { target: { value: "Urlaubsantrag" } });
     expect((screen.getByLabelText("Kurzname") as HTMLInputElement).value).toBe("urlaubsantrag");
-    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/personal" } });
+    await pickFolder("/personal");
     expect(screen.getByText(/laufen unter einem Dienstkonto/)).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("Dienstkonto"), { target: { value: "svc-flow-hr" } });
     await act(async () => {
@@ -293,7 +301,7 @@ describe("TemplatesPage", () => {
     expect(items[1]!.textContent).toContain("Gesperrt Nicht verfügbar: Zu festen Zeiten ist in dieser Installation nicht vorhanden.");
     fireEvent.click(screen.getByRole("button", { name: "Urlaubsantrag übernehmen" }));
     expect((screen.getByLabelText("Titel") as HTMLInputElement).value).toBe("Urlaubsantrag");
-    fireEvent.change(await screen.findByLabelText("Ordner"), { target: { value: "/personal" } });
+    await pickFolder("/personal");
     // The form takes the place of the tiles, with the keyboard in it.
     expect(screen.queryByRole("list")).toBeNull();
     expect(document.activeElement).toBe(screen.getByLabelText("Titel"));

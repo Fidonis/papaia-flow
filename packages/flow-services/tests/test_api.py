@@ -160,6 +160,7 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "decide_lookup",
         "decide_approval",
         "set_calendar",
+        "set_approval_rules",
         "grant_use_right",
         "revoke_use_right",
         # Rights on service accounts of workflows (ADR 0152).
@@ -440,6 +441,13 @@ async def _set_calendar(r: ApiRig) -> Any:
     week = {"mon": ["08:00-17:00"]}
     body = {"folder": "/ops", "calendar": {"timezone": "Europe/Berlin", "week": week}}
     return "/calendars", body, effect
+
+
+async def _set_approval_rules(r: ApiRig) -> Any:
+    async def effect() -> Any:
+        return await r.env.pool.fetchval("SELECT version FROM flow_api.approval_rules")
+
+    return "/approval-rules", {"document": {"tiers": {"T": {"mode": "none"}}}}, effect
 
 
 async def _set_deputy(r: ApiRig) -> Any:
@@ -1518,6 +1526,7 @@ SETUPS: dict[str, Setup] = {
     "decide_task": _decide_task,
     "submit_task_form": _submit_task_form,
     "set_calendar": _set_calendar,
+    "set_approval_rules": _set_approval_rules,
     "set_deputy": _set_deputy,
     "create_subject_request": _subject_request,
     "propose_lookup": _propose_lookup,

@@ -28,7 +28,8 @@ export const REASONS = [
 export type Reason = (typeof REASONS)[number];
 
 /** The approval slots in the order of a release (SE-13, ADR 0073, ADR 0152). */
-export const SLOT_ORDER = ["self", "reviewer", "data_owner", "dpo", "works_council", "service_account"] as const;
+// "entry:1" and "entry:2": the persons the approval rules of the installation name (ADR 0218).
+export const SLOT_ORDER = ["self", "reviewer", "entry:1", "entry:2", "data_owner", "dpo", "works_council", "service_account"] as const;
 export type Slot = (typeof SLOT_ORDER)[number];
 const LEVELS = new Set(["G", "T", "H", "K"]);
 

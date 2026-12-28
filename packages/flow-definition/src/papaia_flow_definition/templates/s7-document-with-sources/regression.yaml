@@ -52,7 +52,7 @@ cases:
         output:
           artifact: &document {<<: *template, ref: art_2, sha256: "sha256:d", size: 9500}
           missing: []
-      write/draft: {output: {path: drafts/proposal-P-2026-17.docx, size: 9500, sha256: d}}
+      write/draft: {output: {path: drafts/proposal-P-2026-17.docx, link: drafts/proposal-P-2026-17.docx, size: 9500, sha256: d}}
       write/release: {output: {decision: approve, decided_by: [anna], form: {}}}
       write/route[0]/presented:
         output:

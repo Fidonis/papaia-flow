@@ -117,6 +117,25 @@ def test_addon_environment_is_read() -> None:
         assert name not in env
 
 
+def test_addon_reads_the_groups_of_the_core_realm() -> None:
+    """The core's realm names the group paths "groups"; flow-api and
+    flow-control read them there, so sharing with and approval by a group
+    take effect (probe installation of 2026-12-25)."""
+    for service in ("flow-api", "flow-control"):
+        env = service_env(service)
+        assert env["FLOW_OIDC_GROUPS_CLAIM"] == "groups"
+        claims = {"groups": ["/hr/leads"], "kc_groups": ["/other"]}
+        assert ClaimMapping.from_env(env).groups_of(claims) == frozenset({"/hr/leads"})
+
+
+def test_pki_init_leaves_the_journal_socket_alone() -> None:
+    """flow-lifecycle replaces a stale socket itself; pki-init removing it on
+    a later start broke the running service (probe installation of 2026-12-25)."""
+    init_sh = Path(__file__).parents[1] / "papaia-addon/integration/papaia-flow/pki-init.sh"
+    init = init_sh.read_text("utf-8")
+    assert not re.search(r"^\s*rm[^\n]*journal\.sock", init, re.M)
+
+
 def test_flow_control_builds_the_platform_adapters(control_env: dict[str, str]) -> None:
     pool: Any = object()
     secrets = wiring.secret_store(control_env, pool)
@@ -129,7 +148,7 @@ def test_flow_control_builds_the_platform_adapters(control_env: dict[str, str]) 
     # A caller run started on the MCP surface use hands over a token for
     # papaia-flow-use (ADR 0183).
     assert vault.verifier.surfaces == {"papaia-flow-use", "papaia-flow-me"}
-    assert vault.verifier.mapping == ClaimMapping()
+    assert vault.verifier.mapping == ClaimMapping(groups="groups")
     assert type(vault.verifier.keys) is Jwks
 
     auth = wiring.step_auth(control_env, vault)
@@ -142,7 +161,7 @@ def test_flow_control_builds_the_platform_adapters(control_env: dict[str, str]) 
     assert auth.exchange.api_audience == "flow"
     assert auth.exchange.kid == "flow-idp-1"
     assert auth.exchange.identity_keys == {}
-    assert auth.exchange.mapping == ClaimMapping()
+    assert auth.exchange.mapping == ClaimMapping(groups="groups")
     assert type(auth.assertions) is ContextAssertions
     assert auth.resources == {}
     assert auth.vault is vault
@@ -162,7 +181,7 @@ def test_flow_api_builds_the_platform_verifier() -> None:
     assert type(verifier) is OidcVerifier
     assert verifier.issuer == ISSUER
     assert verifier.audience == "flow"
-    assert verifier.mapping == ClaimMapping()
+    assert verifier.mapping == ClaimMapping(groups="groups")
     assert type(verifier.keys) is Jwks
     assert verifier.keys.url == env["FLOW_OIDC_JWKS_URL"]
 

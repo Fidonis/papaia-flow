@@ -54,6 +54,9 @@ def api_grants(role: str) -> list[str]:
         f"GRANT SELECT ON flow_api.installation TO {role}",
         # The four-eyes setting is recorded by flow-control (ADR 0151).
         f"GRANT SELECT ON flow_api.four_eyes TO {role}",
+        # The approval rules of the installation are written by flow-control
+        # (ADR 0218).
+        f"GRANT SELECT ON flow_api.approval_rules TO {role}",
         # Versions, publisher keys and the installation's own public keys are
         # written by flow-control; imports and the origin of a draft are
         # written with the draft and never changed (ADR 0114).

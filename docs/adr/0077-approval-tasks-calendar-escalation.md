@@ -297,3 +297,22 @@ waiting task that reaches nobody is marked as above.
 
 Section 3's sentence "A role names an IdP group" and the consequence "A role
 is a group name, not a folder role" are replaced by this addendum.
+
+## Addendum (2026-12-26): a task that names a person is theirs to open
+
+Section 3 asked every assignee for a binding that reaches the folder. The
+task list never did: it shows a person every task assigned to them. A person
+an author named, and the release check accepted, saw the task in the list and
+got `FLOW-APPROVAL-NOT-ASSIGNED` on its page until someone bound them to the
+folder as a viewer, which also showed them every workflow of that folder.
+
+The assignment is the right to the one task. A task that names the person by
+id, or a group of theirs by its full path (`/sales/clerk`), is opened and
+decided without a binding on the folder. It shows what the step shows and
+nothing else of the folder.
+
+A group named by its last segment (`clerk`) and a role match several entries
+of the directory, also ones the author did not mean. For these the binding
+that reaches the folder is still required, as before.
+
+The answer for anyone else is unchanged: the task does not exist (SE-10).

@@ -80,9 +80,13 @@ def promotion_slots(slots: Iterable[str], level: str, change: str) -> tuple[str,
     """Slots of a promoted release: those of its level, or the confirmation
     when the target would need no release for it. Every way into an
     environment by promotion is a submission there (AR-37)."""
-    if level == "G" or change == "cosmetic":
+    wanted = tuple(slots)
+    # ADR 0218: a level the rules of the installation leave without an
+    # approval carries the slot "self" like level G. Nobody can decide that
+    # slot, so the promotion is confirmed instead.
+    if level == "G" or change == "cosmetic" or wanted == ("self",):
         return (CONFIRM,)
-    return tuple(slots)
+    return wanted
 
 
 def refusal(  # noqa: PLR0911, PLR0913 - one reason per rule

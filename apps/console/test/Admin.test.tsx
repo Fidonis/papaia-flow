@@ -61,6 +61,16 @@ function value(term: string): string {
 }
 
 describe("SettingsPage", () => {
+  it("names a person directory that was never filled, also in the suite", async () => {
+    const line = "Personenverzeichnis: Nicht eingerichtet. Benachrichtigungen erreichen niemanden, und statt Namen stehen Kennungen da.";
+    const fetcher = answering(200, {
+      connected_services: { mode: "suite", services: [{ id: "directory", state: "not_configured", text: { de: line, en: "x" } }] },
+    });
+    render(<SettingsPage lang="de" fetcher={fetcher} />);
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.getByText("Die Dienste der Plattform zeigt die Diagnose der Lieferung.")).toBeTruthy();
+  });
+
   it("lists the connected services in the page language", async () => {
     const fetcher = answering(200, {
       environment: "prod",

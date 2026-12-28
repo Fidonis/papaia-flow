@@ -280,6 +280,9 @@ interface Approval {
   readonly title: string;
   readonly outcomes: readonly string[];
   readonly dueAt: string | null;
+  /** Who started the run (display name) and since when the approval waits. */
+  readonly startedBy: string | null;
+  readonly since: string | null;
   readonly hash: string;
   readonly formSchema: unknown;
   /** The task reached the person through an escalation stage (FLO-09-A4). */
@@ -300,7 +303,9 @@ export function commentError(outcome: string, comment: string): "required" | "le
 
 // The settings of the approval step itself: who decides, how, until when, the
 // form and the app. Everything else the step carries is what is decided on.
-const STEP_SETTINGS = new Set(["assignees", "outcomes", "quorum", "due", "escalation", "form", "studio_app"]);
+// "title" is the heading of the page: it stands in the parameters so that the
+// decision covers it, and is not said a second time among the request.
+const STEP_SETTINGS = new Set(["title", "assignees", "outcomes", "quorum", "due", "escalation", "form", "studio_app"]);
 const MAX_REQUEST = 50;
 const MAX_VALUE = 500;
 
@@ -355,13 +360,43 @@ export function studioEntry(value: string, origin: string | null): boolean {
   return STUDIO_ENTRY.test(value.slice(origin.length));
 }
 
-function RequestValue({ lang, value, studio }: { readonly lang: Language; readonly value: string; readonly studio: string | null }) {
-  if (!studioEntry(value, studio)) {
+const OWN_ADDRESS_MAX = 2000;
+
+/** The host of `value` when it is one https address under one of the installation's own origins
+ * (the user interfaces its catalog names), else null: a file or page of the installation the
+ * deciding person can open there, where the target system checks their rights (issue 167). An address
+ * with credentials, with white space or outside these origins stays text. */
+export function ownAddress(value: string, own: readonly string[]): string | null {
+  if (value.length > OWN_ADDRESS_MAX || /\s/u.test(value) || !value.startsWith("https://")) {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.username !== "" || url.password !== "" || !own.includes(url.origin)) {
+    return null;
+  }
+  return url.host;
+}
+
+function RequestValue({ lang, value, studio, own }: { readonly lang: Language; readonly value: string; readonly studio: string | null; readonly own: readonly string[] }) {
+  if (studioEntry(value, studio)) {
+    return (
+      <a href={value} rel="noopener noreferrer">
+        {text(lang, "approval.openStudioEntry")}
+      </a>
+    );
+  }
+  const host = ownAddress(value, own);
+  if (host === null) {
     return <>{value}</>;
   }
   return (
-    <a href={value} rel="noopener noreferrer">
-      {text(lang, "approval.openStudioEntry")}
+    <a href={value} rel="noopener noreferrer" title={value}>
+      {text(lang, "approval.openOwnAddress", { host })}
     </a>
   );
 }
@@ -392,6 +427,8 @@ function readApproval(lang: Language, body: Record<string, unknown>): Approval |
     title: (str(body.title) === str(body.workflow) ? null : str(body.title)) ?? str(body.workflow_title) ?? str(body.workflow) ?? "",
     outcomes,
     dueAt: str(body.due_at),
+    startedBy: str(body.started_by_name) || null,
+    since: str(body.since),
     hash: str(body.parameter_hash) ?? "",
     formSchema: form?.schema ?? null,
     escalated: body.escalated === true,
@@ -413,6 +450,10 @@ function words(lang: Language, key: TextKey): Refusal {
 /** Reading the approval: anything refused is "not found" (FLOW-APPROVAL-NOT-ASSIGNED
  * does not say whether the approval exists). */
 function readRefusal(lang: Language, answer: Answer): Refusal {
+  if (answer.body.code === "FLOW-APPROVAL-FOLDER-ROLE") {
+    // The person's own task they cannot open: the reason helps, it confirms nothing new.
+    return catalogueRefusal(lang, answer);
+  }
   if (answer.status === 403 || answer.status === 404) {
     return words(lang, "notFound");
   }
@@ -486,6 +527,12 @@ function readResult(answer: Answer): Answer | null {
 
 
 /** A task opened again after its decision: what was decided, when and by whom; nothing to decide. */
+/** Since when the approval waits, as the page shows moments; empty when unknown. */
+function sinceStamp(lang: Language, value: string | null): string {
+  const when = value === null ? null : new Date(value);
+  return when === null || Number.isNaN(when.getTime()) ? "" : formatMoment(when, "due", lang, timeZone()).stamp;
+}
+
 function Decided({ lang, decided }: { readonly lang: Language; readonly decided: NonNullable<Approval["decided"]> }) {
   if (decided.state !== "decided") {
     return (
@@ -526,6 +573,8 @@ export function ApprovalPage({
   const [key] = useState(() => crypto.randomUUID());
   // Studio's origin from the catalog: only an entry under it is a link (null: no Studio, or not read).
   const [studio, setStudio] = useState<string | null>(null);
+  // The origins of the installation's own user interfaces: only under them a value becomes a link.
+  const [own, setOwn] = useState<readonly string[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -554,6 +603,9 @@ export function ApprovalPage({
         .then((o) => {
           if (active && o.status === 200 && typeof o.body.origin === "string" && /^https:\/\/[^/\s]+$/u.test(o.body.origin)) {
             setStudio(o.body.origin);
+          }
+          if (active && o.status === 200 && Array.isArray(o.body.own)) {
+            setOwn(o.body.own.filter((x): x is string => typeof x === "string" && /^https:\/\/[^/\s]+$/u.test(x)).slice(0, 50));
           }
         })
         .catch(() => undefined);
@@ -624,6 +676,8 @@ export function ApprovalPage({
       <Dl
         items={[
           [text(lang, "approval.workflow"), approval.workflowTitle ?? approval.workflow],
+          ...(approval.startedBy === null ? [] : [[text(lang, "approval.startedBy"), approval.startedBy] as const]),
+          ...(sinceStamp(lang, approval.since) === "" ? [] : [[text(lang, "approval.since"), sinceStamp(lang, approval.since)] as const]),
           // An escalated task keeps the due date it was given (FLO-09-A4).
           [
             text(lang, approval.escalated ? "approval.dueOriginal" : "approval.due"),
@@ -635,7 +689,7 @@ export function ApprovalPage({
       {approval.decided === null && approval.request.length > 0 && (
         <section aria-labelledby="approval-request">
           <h3 id="approval-request">{text(lang, "approval.request")}</h3>
-          <Dl items={approval.request.map(([term, value]) => [term, <RequestValue key={term} lang={lang} value={value} studio={studio} />] as const)} />
+          <Dl items={approval.request.map(([term, value]) => [term, <RequestValue key={term} lang={lang} value={value} studio={studio} own={own} />] as const)} />
         </section>
       )}
       {problem !== null && <RefusalNote refusal={problem} />}

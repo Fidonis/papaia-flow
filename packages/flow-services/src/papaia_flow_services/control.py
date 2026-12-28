@@ -76,6 +76,7 @@ from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import (
     blocklog,
     bundles,
+    capability_approval,
     connected_services,
     declared_accounts,
     erasure_journal,
@@ -151,7 +152,12 @@ from papaia_flow_services.llm_control import LlmControl
 from papaia_flow_services.notifications import Notifications
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.ops_metrics import ControlMetrics
-from papaia_flow_services.releases import Releases, block_overdue, escalation_days
+from papaia_flow_services.releases import (
+    Releases,
+    block_overdue,
+    escalate_and_remind,
+    escalation_days,
+)
 from papaia_flow_services.run_delegation import Revocation, RunDelegations, migrate_delegations
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.secret_store import ListedSecrets, migrate_secrets
@@ -298,7 +304,7 @@ class ControlLoops:
                 "overdue releases", block_overdue(self.releases, self.layer), 0
             )
             moved["escalated_slots"] = await part(
-                "release escalation", self.releases.escalate_stalled(), 0
+                "release escalation", escalate_and_remind(self.releases, self.notifications), 0
             )
         if self.evidence is not None:
             done, gone = await part(
@@ -769,6 +775,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
 
     registry = Registry(pool)
     await register_shipped(registry, env.get("FLOW_SHIPPED_PROVIDERS", ""))
+    await capability_approval.warn_of_halting(pool, registry)
     actions = PgActions(pool)
     revocations = Revocations(Path(env["FLOW_REVOCATIONS"]) if "FLOW_REVOCATIONS" in env else None)
     access_log = governance.AccessLog(pool, pseudonyms)

@@ -11,21 +11,27 @@ import { BLOCK_TYPE } from "./Canvas";
 import { Icon } from "./Icon";
 import { groupBlocks, searchBlocks, type Hidden } from "./catalog";
 import { symbolOf } from "./look";
+import type { Later, Need } from "./fitting";
 import type { BlockChoice } from "./structure";
 
 export interface PaletteProps {
   readonly lang: Language;
   readonly blocks: readonly BlockChoice[];
   readonly hidden: readonly Hidden[];
+  /** Blocks that need something the workflow does not bring yet; listed last, with what is missing. */
+  readonly later?: readonly Later[];
   readonly onPick: (block: BlockChoice) => void;
   /** Folds the palette to a narrow rail, so the canvas takes the room. */
   readonly onHide?: () => void;
 }
 
-export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps): ReactElement {
+export function Palette({ lang, blocks, hidden, later = [], onPick, onHide }: PaletteProps): ReactElement {
   const [query, setQuery] = useState("");
   const id = useId();
   const groups = groupBlocks(searchBlocks(blocks, query));
+  const [laterOpen, setLaterOpen] = useState(false);
+  const laterHits = searchBlocks(later.map((l) => l.block), query);
+  const needs = (["file", "data"] as const).filter((need) => later.some((l) => l.need === need && laterHits.includes(l.block)));
   const start = (block: BlockChoice) => (event: DragEvent<HTMLButtonElement>) => {
     event.dataTransfer.setData(BLOCK_TYPE, block.type);
     event.dataTransfer.effectAllowed = "copyMove";
@@ -37,35 +43,8 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
     );
     return ids.length === 0 ? undefined : ids.join(" ");
   };
-  return (
-    <aside className="flow-editor-palette" aria-label={text(lang, "editor.palette")}>
-      <div className="flow-editor-palette-head">
-        <p className="flow-editor-palette-title">{text(lang, "editor.palette")}</p>
-        {onHide !== undefined && (
-          <button
-            type="button"
-            className={`${classes.btn} flow-editor-icon-btn`}
-            data-pk-variant="ghost"
-            aria-label={text(lang, "editor.paletteHide")}
-            title={text(lang, "editor.paletteHide")}
-            onClick={onHide}
-          >
-            <Icon name="sidebar-collapse" />
-          </button>
-        )}
-      </div>
-      <p className="flow-editor-palette-hint">{text(lang, "editor.paletteHint")}</p>
-      <div className={`${classes.field} flow-editor-palette-search`}>
-        <label htmlFor={`${id}-search`}>{text(lang, "editor.search")}</label>
-        <input id={`${id}-search`} type="search" maxLength={100} placeholder={text(lang, "editor.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
-      </div>
-      {groups.length === 0 && <p role="status">{text(lang, "editor.noHits")}</p>}
-      {groups.map(({ group, source, blocks: found }) => (
-        <section key={`${group}-${source ?? ""}`} aria-labelledby={`${id}-${group}-${source ?? ""}`} data-group={group}>
-          <h2 id={`${id}-${group}-${source ?? ""}`}>{source === undefined ? text(lang, `editor.group.${group}` as TextKey) : sourceHeading(lang, source)}</h2>
-          <ul>
-            {found.map((block) => (
-              <li key={block.type}>
+  const entry = (block: BlockChoice) => (
+    <li key={block.type}>
                 <button
                   type="button"
                   className={`${classes.btn} flow-editor-block`}
@@ -94,11 +73,52 @@ export function Palette({ lang, blocks, hidden, onPick, onHide }: PaletteProps):
                     )}
                   </span>
                 </button>
-              </li>
-            ))}
+    </li>
+  );
+  return (
+    <aside className="flow-editor-palette" aria-label={text(lang, "editor.palette")}>
+      <div className="flow-editor-palette-head">
+        <p className="flow-editor-palette-title">{text(lang, "editor.palette")}</p>
+        {onHide !== undefined && (
+          <button
+            type="button"
+            className={`${classes.btn} flow-editor-icon-btn`}
+            data-pk-variant="ghost"
+            aria-label={text(lang, "editor.paletteHide")}
+            title={text(lang, "editor.paletteHide")}
+            onClick={onHide}
+          >
+            <Icon name="sidebar-collapse" />
+          </button>
+        )}
+      </div>
+      <p className="flow-editor-palette-hint">{text(lang, "editor.paletteHint")}</p>
+      <div className={`${classes.field} flow-editor-palette-search`}>
+        <label htmlFor={`${id}-search`}>{text(lang, "editor.search")}</label>
+        <input id={`${id}-search`} type="search" maxLength={100} placeholder={text(lang, "editor.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      {groups.length === 0 && laterHits.length === 0 && <p role="status">{text(lang, "editor.noHits")}</p>}
+      {groups.map(({ group, source, blocks: found }) => (
+        <section key={`${group}-${source ?? ""}`} aria-labelledby={`${id}-${group}-${source ?? ""}`} data-group={group}>
+          <h2 id={`${id}-${group}-${source ?? ""}`}>{source === undefined ? text(lang, `editor.group.${group}` as TextKey) : sourceHeading(lang, source)}</h2>
+          <ul>
+            {found.map(entry)}
           </ul>
         </section>
       ))}
+      {laterHits.length > 0 && (
+        <details className="flow-editor-palette-later" open={laterOpen || query.trim() !== ""} onToggle={(e) => setLaterOpen(e.currentTarget.open)}>
+          <summary>{text(lang, "editor.later.title", { n: String(laterHits.length) })}</summary>
+          {needs.map((need: Need) => (
+            <section key={need} aria-labelledby={`${id}-later-${need}`} data-need={need}>
+              <p id={`${id}-later-${need}`} className="flow-editor-palette-hint">
+                {text(lang, `editor.later.${need}` as TextKey)}
+              </p>
+              <ul>{later.filter((l) => l.need === need && laterHits.includes(l.block)).map((l) => entry(l.block))}</ul>
+            </section>
+          ))}
+        </details>
+      )}
       {hidden.map(({ count, reason }) => (
         <Alert key={reason} tone="info">
           <Message>

@@ -179,6 +179,24 @@ describe("an approval with a form step", () => {
     expect(await screen.findByRole("heading", { name: "Bestellung" })).toBeTruthy();
   });
 
+  it("says who started the run and since when the approval waits", async () => {
+    const { fetcher } = api({
+      "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, parameters: {}, started_by_name: "Anna Albrecht", since: "2026-12-01T09:00:00+00:00" } },
+    });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} />);
+    expect(await screen.findByText("Anna Albrecht")).toBeTruthy();
+    expect(screen.getByText("Gestartet von")).toBeTruthy();
+    expect(screen.getByText("Wartet seit")).toBeTruthy();
+  });
+
+  it("leaves both out where flow-api names neither", async () => {
+    const { fetcher } = api({ "GET /api/v1/approvals/7": { status: 200, body: { ...APPROVAL, parameters: {}, started_by_name: "" } } });
+    render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} />);
+    expect(await screen.findByRole("button", { name: "Genehmigen" })).toBeTruthy();
+    expect(screen.queryByText("Gestartet von")).toBeNull();
+    expect(screen.queryByText("Wartet seit")).toBeNull();
+  });
+
   it("ignores a result id that is not one", async () => {
     const { fetcher, calls } = returned({ status: 200, body: { task: 7, status: 200, body: {} } });
     render(<ApprovalPage lang="de" taskId="7" csrf="tok" fetcher={fetcher} decision="../x" forget={vi.fn()} />);

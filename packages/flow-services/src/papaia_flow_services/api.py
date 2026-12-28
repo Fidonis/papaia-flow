@@ -79,10 +79,14 @@ from papaia_flow_engine.run_identity import RunIdentityError, is_service_account
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.approval import CONFIRM, REVIEWER, Decision, refusal, self_review
 from papaia_flow_release.environment import Environment
+from papaia_flow_release.rules import ENTRY_SLOT, RulesError, entry_of
+from papaia_flow_release.rules import parse as approval_rule_parse
+from papaia_flow_release.rules import rows as approval_rule_rows
 from papaia_flow_release.versioning import VersionError
 from papaia_flow_services import (
     admin_api,
     answer_sources,
+    approval_rules,
     assignee_check,
     audit_view,
     authoring,
@@ -133,6 +137,7 @@ from papaia_flow_services.approvals import (
     assigned_as,
     comment_of,
     escalated_for,
+    named_exactly,
 )
 from papaia_flow_services.batches import Batches, is_chunk_run
 from papaia_flow_services.bundles import Origins
@@ -202,7 +207,7 @@ from papaia_flow_services.tasks import summary as task_summary
 from papaia_flow_services.versions import Versions, note_and_label, run_key
 
 PREFIX = "/api/v1"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 BODY_MAX_BYTES = 1024 * 1024 + 64 * 1024
 LIST_DEFAULT = 50
 RETRYABLE_STATES = ("failed", "cancelled", "timed_out")
@@ -454,6 +459,27 @@ OPERATIONS: tuple[Op, ...] = (
         "Operating calendar of a folder: its own and the one in effect (FA-37)",
         action=Action.VIEW_WORKFLOW,
         query=("folder",),
+    ),
+    Op(
+        "GET",
+        "/approval-rules",
+        "get_approval_rules",
+        "releases",
+        "Approval rules of the installation: per level the choices and the mode in force"
+        " (flow-admin, auditors; ADR 0218)",
+        # flow-admin or an auditor; checked by the handler.
+        action=None,
+    ),
+    Op(
+        "POST",
+        "/approval-rules",
+        "set_approval_rules",
+        "releases",
+        "Put approval rules in force (flow-admin); an empty document returns to the default",
+        # flow-admin; checked by the handler.
+        action=None,
+        writes=True,
+        body=_obj(["document"], document={"type": "object"}),
     ),
     Op(
         "POST",
@@ -1264,7 +1290,7 @@ OPERATIONS += (
         action=Action.MANAGE_BINDINGS,
         writes=True,
         body=_obj(
-            ["kind", "subject", "folder", "role", "environment"],
+            ["kind", "subject", "folder", "role"],
             kind={"enum": [k.value for k in SubjectKind]},
             subject=_TEXT,
             folder=_TEXT,
@@ -1382,11 +1408,23 @@ OPERATIONS += (
         "decide_release",
         "releases",
         "Approve or reject one slot of a release (not own work, SE-12)",
-        action=Action.APPROVE_RELEASE,
+        # Reviewers of the folder, or a person an entry of the release names
+        # (ADR 0218); checked by the handler.
+        action=None,
         writes=True,
         body=_obj(
             ["slot", "decision"],
-            slot={"enum": ["reviewer", "data_owner", "dpo", "works_council", "service_account"]},
+            slot={
+                "enum": [
+                    "reviewer",
+                    "data_owner",
+                    "dpo",
+                    "works_council",
+                    "service_account",
+                    "entry:1",
+                    "entry:2",
+                ]
+            },
             decision={"enum": ["approve", "reject"]},
             on_behalf_of={"type": "string", "description": "person you stand in for (SE-28)"},
             reason={
@@ -2780,7 +2818,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             # Alone, the editor proposes the account (FLO-27-A5).
             self._account_selectable(call, text)
             path = "adopt"
-        elif prepared.assessment.level == "G" and person and not prepared.second_person:
+        elif prepared.alone and person and not prepared.second_person:
             self._account_selectable(call, text)
             path = "self"
             for target in targets:
@@ -3009,17 +3047,25 @@ class FlowApi(NotificationApi, DeadLettersApi):
         return 200, await self.control.send("retire", args, call.command)
 
     async def _visible_release(
-        self, call: Call, action: Action, *, review: bool = False
+        self, call: Call, action: Action, *, review: bool = False, slot: str = ""
     ) -> dict[str, Any]:
         """The release of the path if the caller may ``action`` it. ``review``:
         a decision on a slot, whose own-work rule flow-control applies under
-        the four-eyes setting (ADR 0151, ADR 0205)."""
+        the four-eyes setting (ADR 0151, ADR 0205). A person an entry of the
+        release names (ADR 0218) sees it and decides that entry (``slot``)
+        without a role in the folder."""
         release_id = _int(call.params["release_id"], "release_id")
         assert release_id is not None  # noqa: S101 - path parameter
         release = await self.releases.get(release_id)
         if release is None:
             raise ApiError("FLOW-API-NOT-FOUND")
         acting = call.guard.principal
+        named = await self._named_entries(call, release)
+        if named and (
+            action is Action.VIEW_WORKFLOW
+            or (action is Action.APPROVE_RELEASE and review and slot in named)
+        ):
+            return release
         target = self._release_target(release, acting.persons() if review else ())
         # A right on the release lets its holder see it (break-glass, SE-27).
         if action is Action.VIEW_WORKFLOW or not call.guard.allows(action, target):
@@ -3152,6 +3198,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             "dpo",
             "works_council",
             SERVICE_ACCOUNT_SLOT,
+            f"{ENTRY_SLOT}1",
+            f"{ENTRY_SLOT}2",
         }:
             raise ApiError("FLOW-API-INVALID-REQUEST", "unknown slot or decision")
         reason = call.body.get("reason", "")
@@ -3160,7 +3208,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
         if decision == "reject" and not reason.strip():
             # FL-06: a rejection names its reason (FLO-07-A5).
             raise ApiError("FLOW-API-INVALID-REQUEST", "a rejection needs a reason")
-        release = await self._visible_release(call, Action.APPROVE_RELEASE, review=True)
+        if not slot.startswith(ENTRY_SLOT):
+            # Every other slot is decided by a reviewer of the folder.
+            call.guard.capable(Action.APPROVE_RELEASE)
+        release = await self._visible_release(call, Action.APPROVE_RELEASE, review=True, slot=slot)
         acting = call.guard.principal
         args = {
             "release": release["id"],
@@ -3174,8 +3225,41 @@ class FlowApi(NotificationApi, DeadLettersApi):
         }
         if await self._check_owner(call, slot, release["folder"]):
             args["check_owner"] = True
+        if slot.startswith(ENTRY_SLOT):
+            # ADR 0218: an entry may name groups and the reviewers of the folder.
+            args["groups"] = await self._assignee_groups(call)
+            args["reviewer"] = self._reviews(call, release)
         decided = await self.control.send("decide_release", args, call.command)
         return 200, await self._release_names(decided)
+
+    def _reviews(self, call: Call, release: dict[str, Any]) -> bool:
+        """Whether the caller is a reviewer of the release's folder; the own
+        work is decided by flow-control under the four-eyes setting."""
+        target = self._release_target(release, call.guard.principal.persons())
+        return call.guard.allows(Action.APPROVE_RELEASE, target)
+
+    async def _named_entries(self, call: Call, release: dict[str, Any]) -> set[str]:
+        """The entry slots of ``release`` that name the person the caller
+        decides as (ADR 0218): by id, by a group, as a designated person or
+        as a reviewer of the folder. Empty for a release without entries."""
+        approvers = release.get("approvers")
+        if not approvers:
+            return set()
+        person = call.guard.principal.person_id
+        if not person:
+            return set()
+        groups = await self._assignee_groups(call)
+        folder = access_folder(release["folder"])
+        roles = {"reviewer"} if self._reviews(call, release) else set()
+        for kind in ("data_owner", "dpo"):
+            if await self.access.designated(kind, person, folder):
+                roles.add(kind)
+        out = set()
+        for slot in release["slots"]:
+            entry = entry_of(str(slot), approvers)
+            if entry is not None and entry.names(person=person, groups=groups, roles=roles):
+                out.add(str(slot))
+        return out
 
     async def _check_owner(self, call: Call, slot: str, folder: str) -> bool:
         """Whether the caller is check identity C deciding the data owner slot
@@ -3972,9 +4056,19 @@ class FlowApi(NotificationApi, DeadLettersApi):
             and assigned_as(row, person=person, groups=groups, roles=roles) is not None
         )
         # Tasks of others are not even confirmed to exist (SE-10): an unknown
-        # task and one of others get the same 403 (FLO-09-A2).
-        if not assigned or not call.guard.allows(Action.VIEW_WORKFLOW, self._wf(row["folder"])):
+        # task and one of others get the same 403 (FLO-09-A2). A task that
+        # names the person, or a group of theirs by its full path, is theirs
+        # to open without a role on the folder; a short group name or a role
+        # matches several entries and needs one (ADR 0077, addendum 3).
+        if not assigned:
             raise ApiError("FLOW-APPROVAL-NOT-ASSIGNED")
+        if not (
+            named_exactly(row, person=person or "", groups=groups)
+            or call.guard.allows(Action.VIEW_WORKFLOW, self._wf(row["folder"]))
+        ):
+            # The task is the person's and stands in their list: the reason
+            # they cannot open it is said, it confirms nothing new.
+            raise ApiError("FLOW-APPROVAL-FOLDER-ROLE")
         return dict(row)
 
     async def get_approval(self, call: Call) -> tuple[int, Any]:
@@ -4007,10 +4101,16 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 "decided_at": plain(task["decided_at"]),
                 "decided_by": [names.get(p, "") for p in people],
             }
+        starter = str(task["started_by"] or "")
         return 200, {
             **decided,
             "task": task["id"],
             "run_id": task["run_id"],
+            # Who asks and since when: the least a person needs to decide,
+            # also where the step names no details. The name as the
+            # directory shows it; a run nobody started by hand names nobody.
+            "started_by_name": (await self._display_names({starter})).get(starter, ""),
+            "since": plain(task["since"]),
             "workflow": task["workflow"],
             "folder": task["folder"],
             "state": task["state"],
@@ -4175,6 +4275,74 @@ class FlowApi(NotificationApi, DeadLettersApi):
             call.command,
         )
 
+    # -- approval rules of the installation (ADR 0218) -----------------------------
+
+    async def _rules_shown(self) -> dict[str, Any]:
+        shown = await approval_rules.shown(self.deployments.pool)
+        rules = await approval_rules.in_force(self.deployments.pool)
+        rows = approval_rule_rows(rules)
+        # The settings page shows a person by name; the document keeps the id.
+        named = [a for row in rows for e in row["entries"] for a in e["alternatives"]]
+        names = await self._display_names({a["id"] for a in named if a["kind"] == "person"})
+        for a in named:
+            a["label"] = names.get(a["id"], a["id"]) if a["kind"] == "person" else a["id"]
+        known = await self._known_approvers(named)
+        for row in rows:
+            for e in row["entries"]:
+                e["known"] = any((a["kind"], a["id"]) in known for a in e["alternatives"])
+        return {**shown, "rows": rows}
+
+    async def _known_approvers(self, named: list[dict[str, Any]]) -> set[tuple[str, str]]:
+        """The alternatives somebody can decide as, as far as the directory
+        tells: an active person, a group with an active member, a designated
+        role. The reviewers of a folder depend on the folder and count as
+        known. A hint for the settings page (ADR 0218), never a decision."""
+        pool = self.access.pool
+        ids = {
+            kind: sorted({a["id"] for a in named if a["kind"] == kind})
+            for kind in ("person", "group")
+        }
+        known = {("role", "reviewer")}
+        for r in await pool.fetch(
+            "SELECT person_id FROM flow_directory.persons"
+            " WHERE person_id = ANY($1::text[]) AND active",
+            ids["person"],
+        ):
+            known.add(("person", r["person_id"]))
+        for r in await pool.fetch(
+            "SELECT DISTINCT m.group_name FROM flow_directory.memberships m"
+            " JOIN flow_directory.persons p USING (person_id)"
+            " WHERE m.group_name = ANY($1::text[]) AND p.active",
+            ids["group"],
+        ):
+            known.add(("group", r["group_name"]))
+        for r in await pool.fetch(
+            "SELECT DISTINCT kind FROM flow_access.designations WHERE revoked_at IS NULL"
+        ):
+            known.add(("role", r["kind"]))
+        return known
+
+    async def get_approval_rules(self, call: Call) -> tuple[int, Any]:
+        auditor = capable(call.guard.principal, Action.VIEW_APPROVAL_EVIDENCE, call.guard.now)
+        if not auditor and not self._admin(call):
+            raise ApiError("FLOW-API-FORBIDDEN", "flow-admin or an auditor")
+        return 200, await self._rules_shown()
+
+    async def set_approval_rules(self, call: Call) -> tuple[int, Any]:
+        if not self._admin(call):
+            raise ApiError("FLOW-API-FORBIDDEN", "flow-admin")
+        document = call.body.get("document")
+        try:
+            approval_rule_parse(document)
+        except RulesError as exc:
+            raise ApiError("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+        await self.control.send(
+            "set_approval_rules",
+            {"document": document, "actor": self._actor(call)},
+            call.command,
+        )
+        return 200, await self._rules_shown()
+
     async def records_of_processing(self, call: Call) -> tuple[int, Any]:
         """ADR 0073 point 5: auditors and the data protection officer."""
         person = call.guard.principal.person_id
@@ -4268,7 +4436,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             target = self._release_target(release, (person,) if own else ())
         else:
             target = self._release_target(release, acting.persons())
-        if not call.guard.allows(Action.APPROVE_RELEASE, target):
+        named = await self._named_entries(call, release)
+        if not named and not call.guard.allows(Action.APPROVE_RELEASE, target):
             return []
         decisions = await self.releases.decisions(release["id"])
         taken = [Decision(d["slot"], d["person"], d["decision"]) for d in decisions]
@@ -4278,7 +4447,12 @@ class FlowApi(NotificationApi, DeadLettersApi):
         for slot in open_slots(release, [d.slot for d in taken]):
             if own and self_review(slot=slot, deputy="", needs=needs):
                 continue
-            if slot == SERVICE_ACCOUNT_SLOT:
+            if slot.startswith(ENTRY_SLOT):
+                designated = slot in named
+            elif named and not call.guard.allows(Action.APPROVE_RELEASE, target):
+                # Named by an entry only: the other slots are not theirs.
+                continue
+            elif slot == SERVICE_ACCOUNT_SLOT:
                 designated = await self.releases.may_assign(release["id"], person)
             else:
                 designated = slot != REVIEWER and (
