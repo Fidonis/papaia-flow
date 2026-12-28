@@ -138,6 +138,9 @@ def test_promotion_slots() -> None:
     # AR-37: a promotion is always a submission; without release slots it is confirmed.
     assert promotion_slots((), "G", "new") == (CONFIRM,)
     assert promotion_slots(("reviewer", "data_owner"), "H", "cosmetic") == (CONFIRM,)
+    # ADR 0218: a team workflow without an approval is confirmed like level G.
+    assert promotion_slots(("self",), "T", "new") == (CONFIRM,)
+    assert promotion_slots(("reviewer",), "T", "new") == ("reviewer",)
     assert promotion_slots(("reviewer", "data_owner"), "H", "behaviour") == (
         "reviewer",
         "data_owner",

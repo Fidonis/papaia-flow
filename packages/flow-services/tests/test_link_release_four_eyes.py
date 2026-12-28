@@ -1,9 +1,8 @@
 """Release of a link with four eyes (FL-20, FLO-58, E-18, Ä-54; ADR 0141):
 with the setting on (always under ``kritis``) a second person releases what
 a first one asked for, never the same person; with it off one person
-releases alone and the chain flags ``selbstfreigabe: true``; a write
-function from the class ``confidential`` up needs a second person in both
-cases. Checked against stand-in add-on directories. Needs
+releases alone and the chain flags ``selbstfreigabe: true``, whatever the
+data class of a function (ADR 0205). Checked against stand-in add-on directories. Needs
 ``FLOW_TEST_DSN``."""
 
 from __future__ import annotations
@@ -272,21 +271,35 @@ def test_the_release_at_install_is_off_by_default_and_the_entry_stays_a_proposal
     run(body())
 
 
-@pytest.mark.parametrize("four_eyes", [False, True])
-def test_a_confidential_write_is_never_released_by_one_person(
+@pytest.mark.parametrize("mode", ["off", "on", "kritis"])
+def test_a_confidential_write_follows_the_setting(
     dsn: str,  # noqa: F811
     tmp_path: Path,
-    four_eyes: bool,
+    mode: str,
 ) -> None:
+    """ADR 0205: a write function from the class confidential up is released
+    by one person while four eyes are off, by two while on or under kritis."""
+
     async def body() -> None:
         async with api_rig(dsn) as r:
-            registry = _links(r, four_eyes=four_eyes, FLOW_LINK_INSTALL_MAX_CLASS="special")
+            profile = {"FLOW_SECURITY_PROFILE": "kritis"} if mode == "kritis" else {}
+            registry = _links(r, four_eyes=mode == "on", FLOW_LINK_APPROVE_AT_INSTALL="", **profile)
             write_addon(tmp_path, ADDON, _crm(add_note="confidential"))
             await registry.scan(tmp_path)
-            reasons = [*(["four_eyes"] if four_eyes else []), "confidential_write:add_note"]
-            # At the installation: the installer asks, nothing is released.
-            asked = (await _install(r, roles=("flow-admin", "flow-reviewer"))).json()
-            assert (asked["approved_at_install"], asked["reasons"]) == (False, reasons)
+            first = await _decide(r, "adm", roles=("flow-admin", "flow-reviewer"))
+            assert first.status_code == 200, first.text  # noqa: PLR2004
+            if mode == "off":
+                assert (first.json()["released_by"], first.json()["selbstfreigabe"]) == (
+                    ["P-adm"],
+                    True,
+                )
+                [released] = await _entries(r, "link.released")
+                assert released["detail"]["selbstfreigabe"] is True
+                return
+            assert (first.json()["awaiting"], first.json()["reasons"]) == (
+                "second_person",
+                ["four_eyes"],
+            )
             _refused_as_same_person(await _decide(r, "adm", roles=("flow-admin", "flow-reviewer")))
             assert (await _shown(r))["state"] == "proposed"
             done = await _decide(r, "rev")

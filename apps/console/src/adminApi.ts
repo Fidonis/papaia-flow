@@ -26,6 +26,8 @@ export interface UseRight {
   readonly id: number;
   readonly kind: string;
   readonly subject: string;
+  /** Display name of a person from the directory; "" for a group or without one. */
+  readonly name: string;
 }
 
 export interface Connection {
@@ -162,7 +164,7 @@ export function readConnections(body: Record<string, unknown>): Connection[] {
           const kind = right === null ? null : str(right.kind);
           return right === null || subject === null || kind === null || typeof right.id !== "number"
             ? []
-            : [{ id: right.id, kind, subject }];
+            : [{ id: right.id, kind, subject, name: str(right.name) ?? "" }];
         }),
       },
     ];

@@ -1231,7 +1231,11 @@ class Interpreter:
 
     def plan_step(self, step: dict[str, Any], scope: _Scope, path: str) -> StepPlan:
         kind = base_type(step["type"])
-        config = {k: self._render(v, scope) for k, v in step.items() if k not in COMMON}
+        # ``title`` is a field of every step and no part of the configuration,
+        # but for an approval: it is what the person is asked, with the values
+        # of the run; the task shows it and the decision's hash covers it (SE-48).
+        shown = COMMON - {"title"} if kind == "approval" else COMMON
+        config = {k: self._render(v, scope) for k, v in step.items() if k not in shown}
         timeout = seconds(step["timeout"]) if "timeout" in step else None
         if kind == "wait":
             if "duration" in step and is_business(step["duration"]):

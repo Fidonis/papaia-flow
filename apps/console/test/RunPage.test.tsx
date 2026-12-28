@@ -147,6 +147,21 @@ describe("RunPage", () => {
     );
   });
 
+  it("names the end step that stopped a run on purpose, also in a branch (round 2, no. 12)", async () => {
+    const problem = { code: "FLOW-STEP-FAILED", attempts: 0, next: "ended", step: "check[0]/too-high" } as const;
+    shown({ kind: "found", run: run({ state: "failed", problem, traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector('[data-pk-part="what"]')?.textContent).toContain("am Schritt „too-high“ wie vorgesehen mit „Fehlgeschlagen“ geendet");
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toContain("Lesen Sie die Meldung darunter.");
+  });
+
+  it("asks to check the values of a step that cannot use them instead of the operators", async () => {
+    const problem = { code: "FLOW-STEP-FAILED", attempts: 1, next: "check_input", step: "lesen" } as const;
+    shown({ kind: "found", run: run({ state: "failed", problem, traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toContain("Der Schritt „lesen“ hat Angaben bekommen, mit denen er nicht arbeiten kann");
+  });
+
   it("names a failure before any step with its code and without a step", async () => {
     const problem = { code: "FLOW-STEP-FAILED", attempts: 0, next: "ask_operator", step: "", reason: "FLOW-IDENTITY-SUBJECT-REFUSED" } as const;
     shown({ kind: "found", run: run({ state: "failed", problem, traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }) });
@@ -183,6 +198,18 @@ describe("RunPage", () => {
       "Bitten Sie die Eigentümerin der Verbindung, sie wieder zu teilen.",
     );
     expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-CONNECTION-WITHDRAWN 42");
+  });
+
+  it("says why a run waits before a building block that has changed, and what to do", async () => {
+    const problem = { code: "FLOW-STEP-UNAPPROVED", attempts: 0, next: "submit_version", step: "lesen" } as const;
+    shown({ kind: "found", run: run({ state: "paused", problem }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector('[data-pk-part="what"]')?.textContent).toBe(
+      "Dieser Baustein hat sich geändert, seit die Version freigegeben wurde. Der Lauf wartet vor dem Schritt „lesen“; es wurde nichts gesendet.",
+    );
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toBe(
+      "Dieser Lauf kann nicht weiterlaufen. Reichen Sie eine neue Version des Ablaufs zur Freigabe ein und starten Sie den Lauf danach neu.",
+    );
   });
 
   it("marks withheld payloads and shows no payload", async () => {

@@ -320,12 +320,12 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "papaia-kit", path = "papaia_kit-0.4.1-py3-none-any.whl" }]
+requires-dist = [{ name = "papaia-kit", path = "papaia_kit-0.6.0-py3-none-any.whl" }]
 
 [[package]]
 name = "papaia-kit"
-version = "0.4.1"
-source = { path = "papaia_kit-0.4.1-py3-none-any.whl" }
+version = "0.6.0"
+source = { path = "papaia_kit-0.6.0-py3-none-any.whl" }
 dependencies = [
     { name = "cryptography" },
     { name = "jinja2" },
@@ -335,7 +335,7 @@ dependencies = [
     { name = "referencing" },
 ]
 wheels = [
-    { filename = "papaia_kit-0.4.1-py3-none-any.whl", hash = "sha256:53ae8de6f4a4b18e4a8cddf8e2ddbaa010357c13df9d8f1b5ee4d7cb34ca8ec2" },
+    { filename = "papaia_kit-0.6.0-py3-none-any.whl", hash = "sha256:183be0ffb13ba4c50b887849581d8ade1d00d1068fd4df0b9d6cce7688bf282b" },
 ]
 
 [package.metadata]

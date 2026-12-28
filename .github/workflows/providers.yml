@@ -37,5 +37,7 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make test-providers-live
         run: make test-providers-live

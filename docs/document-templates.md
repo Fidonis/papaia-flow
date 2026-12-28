@@ -50,6 +50,80 @@ step and names all of them, `empty` leaves the place empty, `mark` writes
 The template `s6-document-from-template` shows the whole way, with a release by
 a second person that holds only for the file that was presented.
 
+## Ready to use from the gallery
+
+"Vorlagen" in the console offers two workflows in German. Both need a
+connection of `files` (the person chooses it when taking the template) and a
+Word template in the directory of this connection:
+
+| Template | Word template | Example to start from |
+|---|---|---|
+| Angebot aus einer Word-Vorlage | `vorlagen/angebot.docx` | [angebot.docx](examples/angebot.docx) |
+| Angebot aus der Wissensbasis mit Quellen | `vorlagen/angebot-mit-quellen.docx` | [angebot-mit-quellen.docx](examples/angebot-mit-quellen.docx) |
+
+The connection `files` of the installation file is for the administration
+alone. For a department the administration creates one of its own under
+"Verbindungen" (contract `files@1`, provider `files`, host `provider-files`,
+effect `write`), has it approved by a second person and shares it with the
+authors and the service account.
+
+Drafts go to `entwuerfe/`, released offers to `freigegeben/`. Open the example
+in Word, put your letterhead around the placeholders and keep their names. The
+console asks who releases the offer and who is told the result.
+
+"Angebot aus der Wissensbasis mit Quellen" fills its template twice:
+
+| File | For | Content |
+|---|---|---|
+| `angebot-<number>-mit-quellen.docx` | whoever releases it, internal | every paragraph, with source numbers, marks and the list of sources |
+| `angebot-<number>.docx` | the customer | the paragraphs with a proof alone |
+
+Both are there before the release, and it holds for exactly these two files. In
+the template, what stands between `{{#pruefung}}` and `{{/pruefung}}` appears
+only in the file with sources. Put a heading and its text between
+`{{#vorgehen}}` and `{{/vorgehen}}`, as the example does, so that the heading
+disappears where nothing was proven. A template without these markers still
+works; the file for the customer then keeps the headings, "Quellen" too.
+Read the file for the customer as well: a paragraph left out can take the
+sense from the one behind it.
+
+## Sections a language model writes
+
+`docs/cited_text@1` stands between the model and the template, so that a
+document names only sources that were found (ADR 0217):
+
+1. Search the knowledge base as the person who asks, for example with
+   `qdrant_collections/search_my_collections@1`.
+2. Let `llm@1` write from the hits. Its `output_schema` holds per section a
+   list of paragraphs with `text` and `quotes`, the words of the passages that
+   prove the paragraph.
+3. `docs/cited_text@1` takes the answer as `sections` and the hits as
+   `passages`. It gives `texts` (per section, with numbers such as `[1]`) and
+   `sources` (`number`, `title`, `pages`, `label`). Name the sections in
+   `order` as they follow each other in the document, so that the numbers do.
+4. In the Word template `{{scope}}` stands alone in its paragraph, and the list
+   of sources is `{{#sources}}`, `[{{number}}] {{label}}`, `{{/sources}}`.
+
+`unsupported` decides about a paragraph without a quotation, with one that does
+not stand in the passages, or with a figure in digits the cited passages do not
+hold: `error` (default) stops the step, `mark` writes
+`[ohne Beleg]` behind it and `[kein belegter Inhalt]` into a section without a
+paragraph, `drop` leaves it out. The output `unsupported` lists
+them.
+
+The output `plain` holds the same sections for a reader outside: the paragraphs
+with a proof alone, without numbers and marks. A section without one is empty.
+
+The check proves that the quoted words and the figures exist, not that the paragraph follows
+from them: "we respond within 4 hours" can become "we repair within 4 hours"
+with a true quotation and a true figure. Never send such a text without a
+person who has read it. Readers
+of the draft see text from documents they may not be able to open themselves.
+
+The template `s7-document-with-sources` shows the whole way. It needs the
+search of the platform as an approved link, a model route, and
+`FLOW_LLM_TIMEOUT_S` high enough for a long answer.
+
 ## What it does not do
 
 - No PDF. Convert the document with a service that does, or in Word.

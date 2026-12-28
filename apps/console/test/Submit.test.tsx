@@ -93,6 +93,7 @@ const LEVEL_T: Preview = {
     { op: "+", text: "  - id: set" },
   ],
   cut: false,
+  refused: [],
 };
 
 const LEVEL_H: Preview = {
@@ -167,7 +168,13 @@ describe("submission client", () => {
       changes: [{ kind: "step_added", name: "Ablage", from: "", to: "" }],
       lines: [{ op: "+", text: "x" }],
       cut: true,
+      refused: [],
     });
+    // The codes of a refused release check, without anything that is not a code.
+    const checked = readPreview({
+      submission: { allowed: false, reason: "definition_invalid", refused: [{ code: "FLOW-RELEASE-LLM-TESTSET-MISSING", path: "/spec/steps/0" }, { code: "<b>" }] },
+    });
+    expect(checked?.refused).toEqual([{ code: "FLOW-RELEASE-LLM-TESTSET-MISSING", path: "/spec/steps/0" }]);
     // No compare for a caller who may not see the active version; an unknown reason is never "allowed".
     const hidden = readPreview({ submission: { allowed: false, reason: "odd", risk_level: null, changes: null, compare: null } });
     expect(hidden?.reason).toBe("definition_invalid");
@@ -350,6 +357,15 @@ describe("submit from the editor", () => {
     expect(review.sent).toEqual([]);
   });
 
+  it("names the release check's reasons instead of an empty list of problems", async () => {
+    const review = new Review({ ...LEVEL_T, allowed: false, reason: "definition_invalid", refused: [{ code: "FLOW-NO-SUCH-CODE", path: "" }] });
+    await editor(review);
+    const action = screen.getByRole("button", { name: "Zur Prüfung einreichen" });
+    await waitFor(() => expect(action.getAttribute("aria-disabled")).toBe("true"));
+    expect(screen.getByText("Die Prüfung vor dem Einreichen lehnt den Entwurf ab:")).toBeTruthy();
+    expect(screen.queryByText(/stehen unter „Probleme“/)).toBeNull();
+  });
+
   it.each([
     [403, "FLOW-ACCESS-NO-ROLE", "Ihnen fehlt die Rolle für diese Aktion."],
     [409, "FLOW-API-CONFLICT", "Der Zustand hat sich inzwischen geändert."],
@@ -402,6 +418,14 @@ describe("submit from the editor", () => {
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
+  it("says in the editor that a reviewed version is not active yet and links the activation (round 2, no. 10)", async () => {
+    const review = new Review();
+    review.newest = { id: 7, state: "approved", createdAt: "2026-11-24T08:00:00Z", slots: ["reviewer"], rejectedBy: null, rejectedAt: null, rejectReason: null };
+    await editor(review);
+    expect((await screen.findByText(/geprüft, aber noch nicht aktiv/)).textContent).toContain("Diese Version ist geprüft, aber noch nicht aktiv.");
+    expect(screen.getByRole("link", { name: "Zum Aktivieren" }).getAttribute("href")).toBe("/tasks/releases/7");
+  });
+
   it("goes from the editor to a submitted draft by keyboard only", async () => {
     const user = userEvent.setup();
     const review = new Review();
@@ -440,6 +464,16 @@ describe("submit from a library row", () => {
     expect(review.sent).toEqual([{ definition: JSON.stringify(STORED), changeNote: "", deputy: null }]);
     expect(await screen.findByText(/^Eingereicht\. Wartet auf Prüfung durch /)).toBeTruthy();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("links the activation of a reviewed workflow from its row (round 2, no. 10)", async () => {
+    const approved: Listing = {
+      workflows: [{ workflow: "leave", title: "Urlaubsantrag", description: "", status: "approved", triggers: ["form@1"], last_run: null, owner: "P-anna", folder: "/hr", approved_release: 9 }],
+      folders: ["/hr"],
+    };
+    render(<Library lang="de" csrf="c-1" read={async () => approved} review={new Review()} />);
+    const link = await screen.findByRole("link", { name: "„Urlaubsantrag“ aktivieren" });
+    expect(link.getAttribute("href")).toBe("/tasks/releases/9");
   });
 
   it("shows the row action disabled with the reason and none without a new draft", async () => {

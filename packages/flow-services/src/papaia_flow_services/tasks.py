@@ -34,6 +34,9 @@ SLOT_LABEL = {
     "dpo": ("Datenschutz", "data protection"),
     "works_council": ("Betriebsrat", "works council"),
     "service_account": ("Dienstkonto", "service account"),
+    # ADR 0218: the entries the approval rules name for the level.
+    "entry:1": ("Freigabe 1", "approval 1"),
+    "entry:2": ("Freigabe 2", "approval 2"),
 }
 
 

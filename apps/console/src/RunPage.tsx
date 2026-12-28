@@ -133,6 +133,15 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
   if (found === null) {
     return null;
   }
+  if (found.next === "ended") {
+    // Stopped on purpose by an end step: its message stands below the error.
+    return {
+      what: found.step === "" ? text(lang, "problem.endedNowhere") : text(lang, "problem.ended", { step: named(found.step) }),
+      consequence: text(lang, "consequence.ended"),
+      todo: text(lang, "next.ended"),
+      reference: `${found.code} ${run.traceId ?? String(run.runId)}`,
+    };
+  }
   if (found.step === "") {
     return {
       what: text(lang, "problem.beforeSteps"),
@@ -148,11 +157,13 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
         ? text(lang, "problem.forbidden")
         : found.code === "FLOW-CONNECTION-WITHDRAWN"
           ? text(lang, "problem.connectionWithdrawn")
-          : text(lang, "problem.failed", { step: named(found.step) });
+          : found.code === "FLOW-STEP-UNAPPROVED"
+            ? text(lang, "problem.unapproved")
+            : text(lang, "problem.failed", { step: named(found.step) });
   const consequence =
     found.code === "FLOW-TARGET-FORBIDDEN"
       ? text(lang, "consequence.noOtherIdentity")
-      : found.code === "FLOW-CONNECTION-WITHDRAWN"
+      : found.code === "FLOW-CONNECTION-WITHDRAWN" || found.code === "FLOW-STEP-UNAPPROVED"
         ? text(lang, "consequence.waitsBeforeStep", { step: named(found.step) })
         : text(lang, "consequence.pausedAfterAttempts", { n: String(found.attempts) });
   const todo =
@@ -162,7 +173,11 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
         ? text(lang, "next.askTargetOwner")
         : found.next === "ask_connection_owner"
           ? text(lang, "next.askConnectionOwner")
-          : text(lang, "next.askOperator");
+          : found.next === "submit_version"
+            ? text(lang, "next.submitVersion")
+            : found.next === "check_input"
+              ? text(lang, "next.checkInput", { step: named(found.step) })
+              : text(lang, "next.askOperator");
   return { what, consequence, todo, reference: `${found.code} ${run.traceId ?? String(run.runId)}` };
 }
 
@@ -768,7 +783,11 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
   }
   const run = answer.run;
   const titles = run.tree === null ? null : stepTitles(run.tree);
-  const named: Named = (stepId) => titles?.get(stepId) ?? stepId;
+  // A step in a branch is named by its path (`check[0]/too-high`): its own id is the last part.
+  const named: Named = (stepId) => {
+    const own = stepId.split("/").pop() ?? stepId;
+    return titles?.get(stepId) ?? titles?.get(own) ?? own;
+  };
   const problem = runProblem(lang, run, named);
   return (
     <div>

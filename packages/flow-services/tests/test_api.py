@@ -18,7 +18,16 @@ from typing import Any
 
 import httpx
 import pytest
-from api_support import ALL, HELLO, ApiRig, api_rig, approvals_of, auth
+from api_support import (
+    ALL,
+    FOUR_EYES_MODES,
+    HELLO,
+    ApiRig,
+    api_rig,
+    approvals_of,
+    auth,
+    follow_four_eyes,
+)
 from contract_support import manifest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -151,6 +160,7 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "decide_lookup",
         "decide_approval",
         "set_calendar",
+        "set_approval_rules",
         "grant_use_right",
         "revoke_use_right",
         # Rights on service accounts of workflows (ADR 0152).
@@ -431,6 +441,13 @@ async def _set_calendar(r: ApiRig) -> Any:
     week = {"mon": ["08:00-17:00"]}
     body = {"folder": "/ops", "calendar": {"timezone": "Europe/Berlin", "week": week}}
     return "/calendars", body, effect
+
+
+async def _set_approval_rules(r: ApiRig) -> Any:
+    async def effect() -> Any:
+        return await r.env.pool.fetchval("SELECT version FROM flow_api.approval_rules")
+
+    return "/approval-rules", {"document": {"tiers": {"T": {"mode": "none"}}}}, effect
 
 
 async def _set_deputy(r: ApiRig) -> Any:
@@ -1183,6 +1200,10 @@ async def _import_bundle(r: ApiRig) -> Any:
 async def _start_draft(r: ApiRig) -> Any:
     request = {
         "template": "leave-request",
+        "who": {
+            "team-lead": {"kind": "person", "subject": "P-ben"},
+            "hr": {"kind": "group", "subject": "hr"},
+        },
         "name": "leave",
         "folder": "demo",
         "title": "Urlaubsantrag",
@@ -1505,6 +1526,7 @@ SETUPS: dict[str, Setup] = {
     "decide_task": _decide_task,
     "submit_task_form": _submit_task_form,
     "set_calendar": _set_calendar,
+    "set_approval_rules": _set_approval_rules,
     "set_deputy": _set_deputy,
     "create_subject_request": _subject_request,
     "propose_lookup": _propose_lookup,
@@ -2124,5 +2146,43 @@ def test_a_signal_wakes_only_the_correlated_run_of_its_workflow(dsn: str) -> Non
             assert [b["detail"]["phase"] for b in bodies] == ["requested", "done"]
             assert {b["object"] for b in bodies} == {"ask/reply"}
             assert all("k-1" not in c["body"] for c in chained)
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", FOUR_EYES_MODES)
+def test_the_registering_person_approves_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0205: the provider registration follows the four-eyes setting."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await follow_four_eyes(r, mode)
+            reg = await r.http.post(
+                PREFIX + "/providers",
+                json={"manifest": manifest("other")},
+                headers=auth("flow-admin", "flow-reviewer", sub="adm1", key="r1"),
+            )
+            assert reg.status_code == 201, reg.text  # noqa: PLR2004
+            own = await r.http.post(
+                PREFIX + "/providers/other/decision",
+                json={"decision": "approve", "reason": "checked"},
+                headers=auth("flow-reviewer", sub="adm1", key="d1"),
+            )
+            if mode != "off":
+                assert (own.status_code, own.json()["code"]) == (403, "FLOW-PROVIDER-SAME-PERSON")
+                return
+            assert (own.status_code, own.json()["state"]) == (200, "accepted"), own.text
+            assert own.json()["selbstfreigabe"] is True
+            rows = await r.env.pool.fetch("SELECT body FROM flow_gov.chain ORDER BY seq")
+            bodies = [json.loads(row["body"]) for row in rows]
+            done = [
+                b
+                for b in bodies
+                if "provider" in b["action"] and (b.get("detail") or {}).get("selbstfreigabe")
+            ]
+            assert done, "the outcome entry flags the self-approval"
 
     run(body())

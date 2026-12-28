@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, within, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classOf } from "../src/Confirm";
 import { ReviewPage } from "../src/Review";
@@ -57,6 +57,16 @@ describe("ReviewPage", () => {
     expect(screen.getByLabelText("entfernt").textContent).toContain("duration: 1h");
     expect(screen.getByLabelText("hinzugefügt").textContent).toContain("duration: 2h");
     expect(screen.getByRole("status").textContent).toMatch(/^Wartet auf Prüfung seit /);
+  });
+
+  it("says when no one can fill the service account slot any more (round 2, no. 11)", async () => {
+    shown(
+      release({
+        slots: ["reviewer", "service_account"],
+        review: { changes: [], compare: { lines: [], cut: false }, version_before: null, unfillable: { slot: "service_account", account: "svc-flow-demo" } },
+      }),
+    );
+    expect(await screen.findByText(/Den Platz „Dienstkonto“ kann niemand mehr füllen: Das Recht „zuordnen“ für svc-flow-demo/)).toBeTruthy();
   });
 
   it("marks the steps that depend on a model answer with the notice (FLO-45-A9)", async () => {
@@ -228,6 +238,7 @@ describe("ReviewPage", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("data-action-class")).toBe("others");
     expect(dialog.textContent).toContain("Betrifft 1 Ablauf: „ra1“");
+    expect(within(dialog).queryByRole("note")).toBeNull();
     expect(document.activeElement?.textContent).toBe("Abbrechen");
     read.mockResolvedValue({ kind: "ok", value: release({ state: "active", activated_at: "2026-11-22T11:00:00+00:00" }) });
     await act(async () => {
@@ -235,6 +246,36 @@ describe("ReviewPage", () => {
     });
     expect(turnOn).toHaveBeenCalledWith(12, "c");
     expect(screen.getByRole("status").textContent).toMatch(/^Aktiv seit .* \(Version 2\.0\)$/);
+  });
+
+  it("says what the workflow does in order, links it and folds the text compare away (round 2, no. 9)", async () => {
+    const review = {
+      changes: [],
+      compare: { lines: [], cut: false },
+      version_before: null,
+      outline: [
+        { kind: "trigger", depth: 0, name: "hand", block: { de: "Von Hand starten", en: "Start by hand" } },
+        { kind: "step", depth: 0, name: "Chef fragen", block: { de: "Freigabe", en: "Approval" } },
+        { kind: "step", depth: 1, name: "tell", block: { de: "Benachrichtigen", en: "Notify" } },
+      ],
+    };
+    shown(release({ review }), vi.fn(), vi.fn());
+    const items = await screen.findAllByRole("listitem");
+    expect(items.map((i) => i.textContent)).toContain("Start: hand (Von Hand starten)");
+    expect(items.map((i) => i.textContent)).toContain("tell (Benachrichtigen)");
+    expect(screen.getByRole("link", { name: /im Editor ansehen/ }).getAttribute("href")).toBe("/workflows/ra1");
+    expect(screen.getByText("Textvergleich der Definition zeigen").tagName).toBe("SUMMARY");
+  });
+
+  it("says before the activation that the files already in a folder start runs (round 2, no. 8)", async () => {
+    const review = { changes: [], compare: { lines: [], cut: false }, version_before: null, existing_files: [{ directory: "eingang", subfolders: true }, { directory: "", subfolders: false }] };
+    shown(release({ state: "approved", review }), vi.fn(), vi.fn());
+    fireEvent.click(await screen.findByRole("button", { name: "Jetzt aktivieren" }));
+    const notes = within(screen.getByRole("dialog")).getAllByRole("note");
+    expect(notes.map((n) => n.textContent)).toEqual([
+      "Achtung: Beim Aktivieren startet für jede Datei, die schon im Ordner „eingang“ oder in seinen Unterordnern liegt, ein Lauf, nicht nur für neue. Wer das nicht will, verschiebt die vorhandenen Dateien vorher.",
+      "Achtung: Beim Aktivieren startet für jede Datei, die schon im Ordner der Verbindung liegt, ein Lauf, nicht nur für neue. Wer das nicht will, verschiebt die vorhandenen Dateien vorher.",
+    ]);
   });
 
   it("after the own decision keeps the compare, drops the buttons and says what waits", async () => {

@@ -76,6 +76,8 @@ async def _post(  # noqa: PLR0913 - the parts of one call
             servers=SERVERS,
             redeem=_redeem,
             context_mode="off",
+            # crm-standin is a service inside the installation (ADR 0198).
+            platform=upstream,
         )
         headers = {"Idempotency-Key": call["idempotency_key"]}
         if bearer:

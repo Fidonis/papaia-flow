@@ -86,3 +86,52 @@ newcomers: they name connections and identities an installation replaces.
   from the diagnosis of the delivery (FLO-12-A3). The link to Me from "Meine
   Einstellungen" (FLO-12-A4), and the archive variant of "Antrag mit Freigabe
   und Ablage" once the archive add-on declares an upload action.
+
+## Addendum 1 (2026-12-25): templates that need a connection, templates that start as the person
+
+Two templates fill Word documents (ADR 0216, ADR 0217): "Angebot aus einer
+Word-Vorlage" and "Angebot aus der Wissensbasis mit Quellen". They read and
+write files, and the second one searches with the rights of the person who
+starts it. Point 1 ("a template names no connection") is amended:
+
+- `gallery.connections` declares a placeholder with its provider and a label.
+  `GET /start/templates` lists it; the console offers the connections of the
+  chosen folder that belong to this provider. `POST /start/drafts` takes
+  `connections` (placeholder to name), refuses a missing or unknown one and
+  puts the name into the steps. The right of use is checked where it is
+  checked for every draft, in flow-api. `GET /editor/connections` therefore
+  also names the connections of the installation file the person may use: the
+  shared directory of the delivery is one of them.
+- `gallery.run_as: caller` keeps the identity mode of the template. The
+  service account is still named: it runs the service blocks.
+- The forms of both templates hold only fields the console can show. An offer
+  has up to five items with a field each for text and price; a list of any
+  length needs a form field for lists, which does not exist yet.
+- `dependentRequired` of a form's schema is answered at the field that is
+  missing. A text field of 1000 characters or more is shown with several lines.
+- The texts inside a template are German, as in the five templates before;
+  title and description are given in both languages.
+- `docs/examples` holds a Word template for each, with the placeholders the
+  steps fill. A test fills both.
+
+## Addendum 2 (2026-12-25): a template asks who decides, and starts a new workflow
+
+In use, a draft from a template could not be submitted: it named groups
+(`accounting`, `team-lead`) no installation has. The form stood below the
+tiles, out of sight, and asked for a short name.
+
+- `gallery.who` gives every placeholder group a question ("Wer gibt das
+  Angebot frei?"). `POST /start/drafts` takes `who` (placeholder to
+  `{kind: person | group, subject}`), refuses a missing or unknown one and
+  puts the answer into the approvals and notifications. Whether the group
+  exists is checked where it is for every draft.
+- `POST /start/drafts` always makes a new workflow. A name in use is refused
+  with `409 FLOW-CLONE-NAME-TAKEN`; before, the draft became the newest
+  version of the workflow that had the name.
+- The form takes the place of the tiles. The short name comes from the title
+  and stands under "Erweitert", which opens when the name was refused. The
+  only service account is chosen already. The confirmation names the title.
+- A draft of every template passes the check of a release: the two that hold
+  personal data state purpose, legal basis, data subjects and retention, and
+  every model step has its test cases. The statements are a proposal; author
+  and reviewer check that they are true for the company.

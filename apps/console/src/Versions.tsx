@@ -328,7 +328,8 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
             </div>
             {retired?.kind === "refused" && (
               <Alert tone="error">
-                <Message>{text(lang, "retire.refused")}</Message>
+                {/* The API says why (e.g. only stage G for this person) and what to do next. */}
+                <Message>{retired.title !== undefined ? [retired.title, retired.next ?? ""].join(" ").trim() : text(lang, "retire.refused")}</Message>
               </Alert>
             )}
             <div className={classes.formActions}>

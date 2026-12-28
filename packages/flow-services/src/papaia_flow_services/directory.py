@@ -579,6 +579,13 @@ class Directory:
                     )
         return len(want)
 
+    async def filled(self) -> bool:
+        """Whether a person was ever recorded: a person who is gone in the IdP
+        stays recorded as locked."""
+        return bool(
+            await self.pool.fetchval("SELECT EXISTS (SELECT 1 FROM flow_directory.persons)")
+        )
+
     # -- effects of a lock (SE-26, P-11) -----------------------------------------------
 
     async def apply_locks(self, *, actor: str = ACTOR) -> int:

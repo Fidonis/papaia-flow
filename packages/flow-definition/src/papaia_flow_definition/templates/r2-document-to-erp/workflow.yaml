@@ -73,6 +73,15 @@ spec:
                 article: {type: string}
                 quantity: {type: integer}
       retry: {max_attempts: 3, backoff: exponential}
+      tests:
+        min_pass: 0.9
+        cases:
+          - name: order-with-two-lines
+            input: {text: "Order 4711 from customer 10023: 40 x article A-100, 12 x article B-200."}
+            expect: {schema: true, fields: {customer_number: "10023", order_number: "4711"}}
+          - name: order-with-one-line
+            input: {text: "Customer no. 20001, order no. PO-88. Please deliver 5 pieces of article C-7."}
+            expect: {schema: true, fields: {customer_number: "20001", order_number: PO-88}}
     - id: check
       type: try@1
       steps:

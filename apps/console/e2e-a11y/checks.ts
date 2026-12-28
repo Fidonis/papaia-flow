@@ -62,9 +62,31 @@ export async function quiet(page: Page): Promise<void> {
   await steady(page);
 }
 
-/** The kit's settle, bounded: an animation that never runs (in a closed box) never finishes either. */
+/**
+ * Runs in the page: waits until the drawings (React Flow) keep their view. A
+ * drawing fits itself again a few frames after its box has changed
+ * (src/editor/refit.ts), and its view is still before that fit as well: so the
+ * view has to stay the same over several frames. Without a drawing there is
+ * nothing to wait for.
+ */
+async function drawingsStill(): Promise<void> {
+  const view = (): string => [...document.querySelectorAll<HTMLElement>(".react-flow__viewport")].map((v) => v.style.transform).join("|");
+  let last = view();
+  if (last === "") return;
+  for (let frame = 0, still = 0; frame < 120 && still < 6; frame++) {
+    await new Promise((done) => requestAnimationFrame(done));
+    const now = view();
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
+}
+
+/** The kit's settle, bounded: an animation that never runs (in a closed box) never finishes either.
+ * Then the drawings, which the settle does not wait for: a layout read before they have fitted their
+ * new box finds their steps under the content that follows the box. */
 export async function steady(page: Page): Promise<void> {
   await Promise.race([page.evaluate(settle), page.waitForTimeout(2000)]);
+  await page.evaluate(drawingsStill);
 }
 
 // ---------------------------------------------------------------------------

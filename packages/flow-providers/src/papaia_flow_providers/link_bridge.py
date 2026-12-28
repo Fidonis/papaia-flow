@@ -20,6 +20,17 @@ Clear text. An action with the person's identity is never served over
 person would travel readable. Under the profile ``kritis``
 (``FLOW_SECURITY_PROFILE``) no action is; the bridge then does not start.
 
+Trust inside the installation (ADR 0198). An ``https`` address whose host
+is one service name (a TLS bridge the core runs in front of a tool server)
+carries a certificate of the platform PKI: the bridge checks it against
+the platform CA and nothing else
+(``platform``, the client the host process builds from
+``FLOW_LINK_PLATFORM_CA``). Without that client such an address gets no
+call, and nothing is sent. A certificate the platform CA did not sign for the
+name ends the step with ``permanent`` and a message starting ``tls:``; the
+handshake fails before the request, so the token never leaves. Addresses
+with a dotted name keep the public trust store.
+
 Identity. ``person``: the bridge forwards the run's token and never stores
 it. ``service``: the key comes from the connection of the step (a one-time
 secret reference redeemed for this call, SE-93); without it nothing is
@@ -36,8 +47,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import ssl
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from starlette.applications import Starlette
@@ -58,6 +72,46 @@ _HTTP_CLASS = {
     429: "rate_limited",
 }
 _SCALARS = (str, int, float, bool)
+# One service name inside the installation, as the platform PKI issues them;
+# an address in any notation starts with a digit and is no such name.
+_SERVICE_NAME = re.compile(r"[a-z][a-z0-9-]{0,62}")
+PLATFORM_CA_SETTING = "FLOW_LINK_PLATFORM_CA"
+
+
+def inside(url: str) -> bool:
+    """Whether ``url`` is an ``https`` address of a service inside the
+    installation: its host is one service name, no dotted name and no
+    address. Its certificate comes from the platform PKI."""
+    try:
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return False
+    return parts.scheme.lower() == "https" and bool(_SERVICE_NAME.fullmatch(host))
+
+
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
+
+
+def _untrusted(exc: BaseException) -> bool:
+    """Whether the handshake behind ``exc`` failed the certificate check."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        if isinstance(current, ssl.SSLCertVerificationError):
+            return True
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _tls_refused(url: str) -> ActionFailure:
+    return ActionFailure(
+        "permanent",
+        f"tls: the certificate of {_host(url)} is not one the platform CA issued for that"
+        " name; nothing was sent",
+    )
 
 
 def _check_input(action: Mapping[str, Any], data: Any) -> None:
@@ -96,6 +150,8 @@ async def _tool(
             "tools/call", {"name": action["tool"], "arguments": data}, sent_effect=True
         )
     except McpError as exc:
+        if _untrusted(exc):
+            raise _tls_refused(url) from exc
         raise ActionFailure(exc.error_class, exc.message) from exc
     finally:
         await client.close()
@@ -158,6 +214,8 @@ async def _rest(
             request | {"headers": headers},
         )
     except httpx.ConnectError as exc:
+        if _untrusted(exc):
+            raise _tls_refused(str(action["base_url"])) from exc
         raise ActionFailure("retryable", "not connected") from exc
     except httpx.HTTPError as exc:
         raise ActionFailure(lost, type(exc).__name__) from exc
@@ -186,9 +244,12 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
     redeem: Callable[[str], Awaitable[dict[str, str]]] | None = None,
     context: ContextVerifier | None = None,
     context_mode: str = "enforce",
+    platform: httpx.AsyncClient | None = None,
 ) -> Starlette:
     """The bridge of the link ``addon`` for its approved ``declaration``.
-    ``servers`` maps the name of each declared tool server to its address."""
+    ``servers`` maps the name of each declared tool server to its address.
+    ``platform`` is the client for addresses inside the installation, which
+    trusts the platform CA and nothing else; None: they get no call."""
     errors = link.declaration_errors(declaration) or link.problems(addon, declaration)
     if errors:
         raise ValueError("invalid declaration: " + "; ".join(errors[:5]))
@@ -212,13 +273,28 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
             + ", ".join(sorted(readable))
         )
 
+    def client(url: str) -> httpx.AsyncClient:
+        """The client for ``url``: inside the installation the one of the
+        platform CA, which must exist before anything is sent."""
+        if not inside(url):
+            return http
+        if platform is None:
+            raise ActionFailure(
+                "permanent",
+                f"tls: no platform CA to check {_host(url)} ({PLATFORM_CA_SETTING});"
+                " nothing was sent",
+            )
+        return platform
+
     def handler(action: Mapping[str, Any]) -> Any:
         async def run(data: Any, call: dict[str, Any]) -> Any:
             _check_input(action, data)
-            bearer = _bearer(action, call)
             if action["via"] == "tools":
-                return await _tool(http, servers[action["server"]], action, data, bearer)
-            return await _rest(http, action, data, bearer, call)
+                url = servers[action["server"]]
+                through = client(url)
+                return await _tool(through, url, action, data, _bearer(action, call))
+            through = client(str(action["base_url"]))
+            return await _rest(through, action, data, _bearer(action, call), call)
 
         return run
 

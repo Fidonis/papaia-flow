@@ -129,6 +129,8 @@ fi
 mkdir -p "$PKI/control/idp-directory"
 cp "$PKI/keys/idp-directory/"* "$PKI/control/idp-directory/"
 cp "$PKI/keys/context-jwks.json" "$PKI/provider-sql/context-jwks.json"
+cp "$PKI/keys/context-jwks.json" "$PKI/provider-link/context-jwks.json"
+chown 10001:10001 "$PKI/provider-link/context-jwks.json"
 cp "$PKI/keys/artifact.key" "$PKI/ingress/artifact.key"
 # Master keys of the secret store (ADR 0051): one file per kid, flow-control only.
 mkdir -p "$PKI/control/secret-keys"

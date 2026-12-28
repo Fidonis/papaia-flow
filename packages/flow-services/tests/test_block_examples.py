@@ -87,6 +87,7 @@ WITH_EXAMPLE = {
     "docs/pdf_text@1",
     "docs/docx_fields@1",
     "docs/docx_fill@1",
+    "docs/cited_text@1",
     "soap/call@1",
 }
 

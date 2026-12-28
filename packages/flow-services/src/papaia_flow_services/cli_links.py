@@ -33,8 +33,9 @@ def cmd_secret(args: argparse.Namespace, ctx: cli.Context) -> int:
 
 
 def cmd_approve(args: argparse.Namespace, ctx: cli.Context) -> int:
-    """A decision of a second person, or with ``--at-install`` the approval
-    of the installing administrator (ADR 0122): the answer says whether it
+    """A decision on a proposal (by a second person while four eyes are on),
+    or with ``--at-install`` the approval of the installing administrator
+    (ADR 0122): the answer says whether it
     was approved or stays a proposal, and why. ``--function`` releases
     those functions only (ADR 0174); the others stay proposals."""
     if args.function and args.at_install:
@@ -92,7 +93,7 @@ def register(top: Any) -> Any:
                 },
                 writes=True,
             ),
-            f"{verb} the declaration of an add-on (a second person)",
+            f"{verb} the declaration of an add-on (a second person while four eyes are on)",
         )
         decide.add_argument("addon")
         decide.add_argument(

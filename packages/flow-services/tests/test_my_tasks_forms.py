@@ -197,6 +197,27 @@ def test_form_fields_follow_the_input_schema() -> None:
     assert fields[3]["options"] == ["travel", "training"]
 
 
+def test_a_start_by_hand_is_listed_as_a_form_to_start_over_runs() -> None:
+    """A workflow started by hand has no other way to start in the console:
+    its start fields are listed with the forms, marked ``start: manual``."""
+    data = {
+        "metadata": {"name": "leave", "title": "Urlaubsantrag"},
+        "spec": {"triggers": [{"id": "start", "type": "manual@1", "input_schema": REQUEST_SCHEMA}]},
+    }
+    described = forms.describe(data, digest="sha256:x")
+    assert described is not None
+    assert (described["start"], described["workflow"], described["title"]) == (
+        "manual",
+        "leave",
+        "Urlaubsantrag",
+    )
+    assert [f["name"] for f in described["fields"]][:2] == ["subject", "amount"]
+    form = {"metadata": {"name": "f"}, "spec": {"triggers": [{"id": "f", "type": "form@1"}]}}
+    assert forms.describe(form, digest="sha256:y")["start"] == "form"  # type: ignore[index]
+    timed = {"metadata": {"name": "t"}, "spec": {"triggers": [{"id": "t", "type": "schedule@1"}]}}
+    assert forms.describe(timed, digest="sha256:z") is None
+
+
 def test_empty_required_field_and_number_out_of_range_are_named_at_the_field() -> None:
     errors = forms.field_errors(REQUEST_SCHEMA, {"subject": "", "amount": 9000})
     assert errors == [
@@ -254,6 +275,70 @@ async def _waiting_for_ben(r: ApiRig, form: str = "") -> dict[str, Any]:
     await approvals_of(r).sync(now=dt.datetime.now(dt.UTC))
     task = await r.env.pool.fetchrow("SELECT id, parameter_hash FROM flow_api.approval_tasks")
     return {"run_id": run_id, "id": task["id"], "hash": task["parameter_hash"]}
+
+
+def test_a_named_person_opens_and_decides_without_a_role_on_the_folder(dsn: str) -> None:  # noqa: F811
+    """ADR 0077, addendum of 2026-12-26: the task that names Ben is his,
+    also when no binding reaches the folder for him."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            task = await _waiting_for_ben(r)
+            path = f"/approvals/{task['id']}"
+            alone = auth("flow-user", sub="ben", groups=())
+            listed = await r.http.get(PREFIX + "/me/tasks", headers=alone)
+            assert [t["id"] for t in listed.json()["tasks"]] == [f"flow:approval:{task['id']}"]
+            shown = await r.http.get(PREFIX + path, headers=alone)
+            assert shown.status_code == 200, shown.text  # noqa: PLR2004
+            # The folder itself stays closed to him.
+            library = await r.http.get(PREFIX + "/workflows", headers=alone)
+            assert "purchase" not in library.text
+            # Carla, not named and without a binding, learns nothing.
+            other = await r.http.get(
+                PREFIX + path, headers=auth("flow-user", sub="carla", groups=())
+            )
+            assert (other.status_code, other.json()["code"]) == (403, "FLOW-APPROVAL-NOT-ASSIGNED")
+            vote = {"outcome": "approved", "parameter_hash": task["hash"]}
+            done = await _post(
+                r, path + "/decision", vote, "flow-user",
+                sub="ben", groups=(), scope=DECIDE, azp=CONSOLE,
+            )  # fmt: skip
+            assert done.status_code == 200, done.text  # noqa: PLR2004
+
+    run(body())
+
+
+@pytest.mark.parametrize(
+    ("named", "mine", "status"),
+    [
+        ("/dispo/clerk", ("/dispo/clerk",), 200),
+        # The last segment matches several groups: the folder decides.
+        ("clerk", ("/dispo/clerk",), 403),
+    ],
+)
+def test_a_group_by_its_full_path_opens_the_task_a_short_name_needs_the_folder(
+    dsn: str,  # noqa: F811
+    named: str,
+    mine: tuple[str, ...],
+    status: int,
+) -> None:
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.apply(
+                APPROVE_FOR_BEN.replace("FORM", "").replace(
+                    "{persons: [P-ben]}", f"{{groups: [{named}]}}"
+                )
+            )
+            await r.start("purchase")
+            assert await r.env.layer.claim("w1", 5) == []
+            await approvals_of(r).sync(now=dt.datetime.now(dt.UTC))
+            task = await r.env.pool.fetchval("SELECT id FROM flow_api.approval_tasks")
+            shown = await r.http.get(
+                PREFIX + f"/approvals/{task}", headers=auth("flow-user", sub="dora", groups=mine)
+            )
+            assert shown.status_code == status, shown.text
+
+    run(body())
 
 
 def test_bens_task_appears_and_carla_sees_none(dsn: str) -> None:  # noqa: F811

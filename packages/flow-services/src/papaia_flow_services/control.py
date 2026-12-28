@@ -76,9 +76,11 @@ from papaia_flow_release.environment import ConnectionBinding, Environment
 from papaia_flow_services import (
     blocklog,
     bundles,
+    capability_approval,
     connected_services,
     declared_accounts,
     erasure_journal,
+    event_secrets,
     federation,
     file_paths,
     governance,
@@ -132,8 +134,10 @@ from papaia_flow_services.directory import (
     listing_failure,
     scim_app,
 )
+from papaia_flow_services.directory_report import DirectoryReport
 from papaia_flow_services.discovery import resolve_endpoints
 from papaia_flow_services.drafts import purge_draft_scratch
+from papaia_flow_services.exchange import UnknownClientError
 from papaia_flow_services.failure_handler import FailureHandlers, default_handler
 from papaia_flow_services.failure_handler import bound as failure_bound
 from papaia_flow_services.health import (
@@ -148,7 +152,12 @@ from papaia_flow_services.llm_control import LlmControl
 from papaia_flow_services.notifications import Notifications
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.ops_metrics import ControlMetrics
-from papaia_flow_services.releases import Releases, block_overdue, escalation_days
+from papaia_flow_services.releases import (
+    Releases,
+    block_overdue,
+    escalate_and_remind,
+    escalation_days,
+)
 from papaia_flow_services.run_delegation import Revocation, RunDelegations, migrate_delegations
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.secret_store import ListedSecrets, migrate_secrets
@@ -215,6 +224,7 @@ class ControlLoops:
     # reconciliation with the IdP at most every P-11.
     directory: Directory | None = None
     directory_reader: DirectorySource | None = None
+    directory_report: DirectoryReport = field(default_factory=DirectoryReport)
     sync_every_s: float = SYNC_DEFAULT_S
     # Halt of the whole platform (FL-40, ADR 0134): mirrored into the kill
     # switch `platform` every round; None: Flow runs outside a platform.
@@ -294,7 +304,7 @@ class ControlLoops:
                 "overdue releases", block_overdue(self.releases, self.layer), 0
             )
             moved["escalated_slots"] = await part(
-                "release escalation", self.releases.escalate_stalled(), 0
+                "release escalation", escalate_and_remind(self.releases, self.notifications), 0
             )
         if self.evidence is not None:
             done, gone = await part(
@@ -442,9 +452,15 @@ class ControlLoops:
             except Exception as exc:  # noqa: BLE001 - an incomplete listing locks nobody
                 # Status and address asked, never a token (FLO-18).
                 failure = listing_failure(exc, self.directory_reader)
-                log.warning("directory reconciliation failed: %s", failure)
+                # Quiet only without an account and without a person: with
+                # persons recorded a lock no longer arrives (P-11).
+                if isinstance(exc, UnknownClientError) and not await self.directory.filled():
+                    self.directory_report.no_account(failure)
+                else:
+                    self.directory_report.failing(failure)
             else:
                 await self.directory.reconcile(listed)
+                self.directory_report.filled()
         return await self.directory.apply_locks()
 
     async def run(self, stop: asyncio.Event, tick_s: float = TICK_S) -> None:
@@ -759,6 +775,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
 
     registry = Registry(pool)
     await register_shipped(registry, env.get("FLOW_SHIPPED_PROVIDERS", ""))
+    await capability_approval.warn_of_halting(pool, registry)
     actions = PgActions(pool)
     revocations = Revocations(Path(env["FLOW_REVOCATIONS"]) if "FLOW_REVOCATIONS" in env else None)
     access_log = governance.AccessLog(pool, pseudonyms)
@@ -902,6 +919,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     servers = [server]
     deployments = Deployments(pool)
     # Links of add-ons (ADR 0115): one registry for commands, files and claims.
+    secrets_file = env.get(event_secrets.FILE_VARIABLE, "")
     link_registry = links.Links(
         pool,
         registry,
@@ -909,7 +927,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         links.endpoints_from(env.get("FLOW_LINK_BRIDGES", "")),
         strict=security_profile.profile_of(env) == security_profile.KRITIS,
         install=link_install.policy_from(env),
+        provisioned=event_secrets.SecretsFile(Path(secrets_file)) if secrets_file else dict,
     )
+    await link_registry.adopt_endpoints()
     protocol.link_refusal = link_registry.refusal
     # A read of a test run is refused like a run step of the link (ADR 0115).
     trial_reads.link_refusal = link_registry.refusal
@@ -1034,6 +1054,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         halt=halt,
     )
     loops.directory, loops.directory_reader, loops.sync_every_s = wiring.directory_parts(env, pool)
+    loops.directory_report = DirectoryReport.from_env(env)
     if delegations is not None:
         loops.restore_release = functools.partial(stack_restore.release_granted, pool, layer)
     if erasure_journal.active():
@@ -1063,6 +1084,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         catalog=catalog.four_eyes if catalog is not None else None,
         release_at_install=link_registry.install.enabled,
     )
+    # Run approvals follow it too (ADR 0205): who is asked, who counts.
+    if loops.approvals is not None:
+        loops.approvals.four_eyes = loops.four_eyes.on
     if "FLOW_COMMAND_PORT" in env:
         commands.releases.four_eyes = loops.four_eyes
     if loops.directory is not None and loops.directory.source == "scim":

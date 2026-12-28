@@ -1,6 +1,6 @@
 [project]
 name = "papaia-flow-interpreter"
-version = "0.1.0"
+version = "0.2.0"
 description = "papaia Flow interpreter: runs v1beta1 definitions on the execution layer (WP5)."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -82,7 +82,7 @@ test("RA1: form, approval and filing in K1, built with forms only", async ({ pag
 
   const approval = await settings(page, "Freigabe");
   await approval.getByLabel("Art von „Wer entscheidet“").selectOption({ label: "Gruppe" });
-  await approval.getByRole("textbox", { name: "Wer entscheidet" }).fill("flow-reviewer");
+  await approval.getByRole("combobox", { name: "Wer entscheidet", exact: true }).fill("flow-reviewer");
   await apply(page, approval, "antrag-ra1");
 
   const filing = await settings(page, "Dokument ablegen");
@@ -107,7 +107,7 @@ test("RA2: an event of K1, a read in K1 and a write to K2 with the value picker"
   await store.getByRole("textbox", { name: "Text" }).fill("Neu im Archiv:");
   await pick(store, "Wert in „Text“ einfügen …", "Titel (Beispiel: Angebot 2026-114)");
   await expect(store.getByRole("textbox", { name: "Text" })).toHaveValue("Neu im Archiv: ${trigger.data.title}");
-  await expect(store.getByText("Vorschau mit Beispielwerten: Neu im Archiv: Angebot 2026-114")).toBeVisible();
+  await expect(store.getByText("So sieht es mit Beispielwerten aus: Neu im Archiv: Angebot 2026-114")).toBeVisible();
   expect(await apply(page, store, "archiv-ra2")).toEqual([]);
 });
 
@@ -129,7 +129,7 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
 
   const notify = await settings(page, "Benachrichtigen");
   await notify.getByLabel("Art von „Empfänger“").selectOption({ label: "Gruppe" });
-  await notify.getByRole("textbox", { name: "Empfänger" }).fill("office");
+  await notify.getByRole("combobox", { name: "Empfänger", exact: true }).fill("office");
   await notify.getByRole("textbox", { name: "Nachricht" }).fill("Der Wochenbericht liegt bereit.");
   expect(await apply(page, notify, "bericht-ra3")).toEqual([]);
 

@@ -35,6 +35,8 @@ export interface Item {
   readonly may_edit?: boolean;
   /** flow-api: whether a version of it runs today, also while a newer one is in review (ADR 0210). */
   readonly has_active?: boolean;
+  /** flow-api: the reviewed release that waits to be activated (status approved; round 2, no. 10). */
+  readonly approved_release?: number;
   /** flow-api: why not, one code of the closed list of submitApi.REASONS. */
   readonly reason?: string | null;
 }
@@ -60,7 +62,8 @@ export interface ShareRequest {
   readonly until: string | null;
 }
 
-export type Outcome = { readonly ok: true } | { readonly ok: false; readonly code: string; readonly text: string };
+/** `nobody`: the share stands, but the directory knows no member of the group yet. */
+export type Outcome = { readonly ok: true; readonly nobody?: true } | { readonly ok: false; readonly code: string; readonly text: string };
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -178,7 +181,8 @@ export async function share(request: ShareRequest, csrf: string, fetcher: Fetch 
       body: JSON.stringify(body),
     });
     if (answer.status === 201) {
-      return { ok: true };
+      const made = (await answer.json().catch(() => ({}))) as { nobody_known?: unknown };
+      return made.nobody_known === true ? { ok: true, nobody: true } : { ok: true };
     }
     const problem = (await answer.json()) as { code?: unknown; title?: unknown };
     return {
@@ -198,4 +202,64 @@ export function endOfDay(date: string): string | null {
   }
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   return new Date(year, month - 1, day, 23, 59, 59).toISOString();
+}
+
+/** One share of a workflow: who may do what, and until when. */
+export interface Share {
+  readonly id: number;
+  readonly kind: "person" | "group";
+  /** The person's id or the group's path. */
+  readonly subject: string;
+  readonly level: Level;
+  /** ISO 8601, or null for a share without an end. */
+  readonly until: string | null;
+}
+
+function isShare(raw: unknown): raw is Share {
+  const s = raw as Partial<Share> | null;
+  return (
+    typeof s === "object" &&
+    s !== null &&
+    typeof s.id === "number" &&
+    (s.kind === "person" || s.kind === "group") &&
+    typeof s.subject === "string" &&
+    (s.level === "run" || s.level === "edit" || s.level === "review") &&
+    (s.until === null || s.until === undefined || typeof s.until === "string")
+  );
+}
+
+/** The shares of one workflow, ended ones included; null when flow-api does not answer or refuses. */
+export async function readShares(workflow: string, fetcher: Fetch = fetch): Promise<readonly Share[] | null> {
+  try {
+    const answer = await fetcher(`${API}/shares?workflow=${encodeURIComponent(workflow)}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (answer.status !== 200) {
+      return null;
+    }
+    const body = (await answer.json()) as { readonly shares?: unknown };
+    return Array.isArray(body.shares) ? body.shares.filter(isShare).map((s) => ({ id: s.id, kind: s.kind, subject: s.subject, level: s.level, until: s.until ?? null })) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** End a share; it ends with the person's next request. */
+export async function revokeShare(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Outcome> {
+  try {
+    const answer = await fetcher(`${API}/shares/${id}/revoke`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": key(), "X-Flow-CSRF": csrf },
+      body: "{}",
+    });
+    if (answer.status === 200) {
+      return { ok: true };
+    }
+    const problem = (await answer.json()) as { code?: unknown; title?: unknown };
+    return { ok: false, code: typeof problem.code === "string" ? problem.code : "", text: typeof problem.title === "string" ? problem.title : "" };
+  } catch {
+    return { ok: false, code: "", text: "" };
+  }
 }

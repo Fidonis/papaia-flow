@@ -19,6 +19,7 @@ from papaia_flow_services.language_model import (
     MEMORY_HEADER,
     Answer,
     Gateway,
+    messages,
     run_cases,
     standin_complete,
 )
@@ -82,7 +83,7 @@ def test_call_goes_to_the_gateway_with_the_cap_and_a_typed_answer() -> None:
     assert body["model"] == "local-small"
     assert body["max_tokens"] == 40
     assert body["response_format"]["json_schema"]["schema"] == SCHEMA
-    # Run data goes in its own message, marked as data (TB5).
+    # Run data is marked as data (TB5).
     assert body["messages"] == [
         {"role": "system", "content": "Classify."},
         {"role": "user", "content": DATA_NOTE + '\n{"text": "Offer, please"}'},
@@ -299,3 +300,13 @@ def test_only_a_step_that_is_set_so_asks_for_the_company_memory(
     assert seen[0].headers.get(MEMORY_HEADER) == sent
     assert seen[0].headers["x-papaia-data-class"] == "internal"
     assert b"company_memory" not in seen[0].content
+
+
+def test_prompt_and_data_are_one_message() -> None:
+    """Chat templates of Gemma and Mistral refuse two user messages in a row."""
+    sent = messages({"system": "S", "prompt": "Answer.", "input": {"a": 1}})
+    assert sent == [
+        {"role": "system", "content": "S"},
+        {"role": "user", "content": f'Answer.\n\n{DATA_NOTE}\n{{"a": 1}}'},
+    ]
+    assert messages({"system": "S"}) == [{"role": "system", "content": "S"}]

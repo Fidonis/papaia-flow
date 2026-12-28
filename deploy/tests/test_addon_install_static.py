@@ -26,6 +26,7 @@ COMPOSE_TEXT = (ADDON / "docker-compose.yml").read_text(encoding="utf-8")
 COMPOSE = yaml.safe_load(COMPOSE_TEXT)
 SERVICES: dict[str, Any] = COMPOSE["services"]
 ENV_EXAMPLE = (ADDON / ".env.example").read_text(encoding="utf-8")
+README = (ADDON / "README.md").read_text(encoding="utf-8")
 
 # Fields and shapes of the generation-12 ingress list as the core checks them.
 INGRESS_FIELDS = {"host_key", "service", "port", "websocket", "max_body"}
@@ -88,6 +89,21 @@ def test_install_notes_ask_for_no_manual_step() -> None:
         assert manual not in notes, manual
 
 
+def test_the_pairing_of_the_task_list_is_documented() -> None:
+    # FL-23: the personal area reads its task list over REST with a token for the
+    # audience of the entry that declares list_tasks; only a pairing grants it.
+    (audience,) = {
+        entry["audience"]
+        for entry in MANIFEST["exposes"]
+        for operation in entry.get("operations", [])
+        if operation["name"] == "list_tasks" and operation["via"] == "rest"
+    }
+    approve = f"papaia-ctl pairing approve --client=papaia-me --audience={audience} --effects=r"
+    for text in (README, " ".join(MANIFEST["install_notes"])):
+        assert re.search(rf"{re.escape(approve)}(?!\w)", text)
+        assert "Meine Aufgaben" in text
+
+
 def test_the_doctor_runs_without_a_token() -> None:
     # FLO-44-A2: the diagnosis of the bundle reads the catalog, the halt folder
     # and the public discovery of the realm; it holds no credential.
@@ -106,6 +122,16 @@ def test_the_doctor_runs_without_a_token() -> None:
     # Not the add-on's own config folder: nothing of the operator is read.
     assert "${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow" not in sources
     assert _networks(action["service"]) == {"flow-idp"}
+    # What flow-control reports of the directory of persons (ADR 0061): the
+    # volume is read-only here, and only flow-control writes into it.
+    status = sources["flow-status"]
+    assert status["read_only"] is True
+    assert status["target"] == "/run/flow-status"
+    control = SERVICES["flow-control"]
+    assert "flow-status:/var/lib/flow/status" in control["volumes"]
+    assert control["environment"]["FLOW_DIRECTORY_REPORT"] == "/var/lib/flow/status/directory.json"
+    holders = {n for n, s in SERVICES.items() if "flow-status" in str(s.get("volumes"))}
+    assert holders == {"flow-control", "flow-doctor", "flow-pki-init"}
 
 
 # -- ingress of the core (generation 12) --------------------------------------------

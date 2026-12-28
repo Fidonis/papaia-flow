@@ -155,7 +155,8 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     render(<StepForm lang="de" step="Freigabe" title="" fields={fields} values={{}} problems={[]} focus={null} onApply={onApply} onCancel={vi.fn()} />);
     const form = screen.getByRole("form", { name: "Einstellungen für Freigabe" });
     await user.selectOptions(within(form).getByRole("combobox", { name: "Art von „Wer entscheidet“" }), "Gruppe");
-    await user.type(within(form).getByRole("textbox", { name: "Wer entscheidet" }), "team-lead");
+    // A field with suggestions of the directory is a combobox (round 2, no. 4).
+    await user.type(within(form).getByRole("combobox", { name: "Wer entscheidet" }), "team-lead");
     await user.type(within(form).getByRole("textbox", { name: "Mögliche Entscheidungen" }), "ja, nein");
     await user.type(within(form).getByRole("textbox", { name: "Werte" }), "status = offen{Enter}stufe = 2");
     await user.type(within(form).getByRole("textbox", { name: "Frist" }), "3");
@@ -193,6 +194,22 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     await user.type(within(form).getByRole("textbox", { name: "Mögliche Entscheidungen" }), "ja, nein");
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
     expect(onApply).toHaveBeenCalledWith("", expect.objectContaining({ assignees: { roles: ["flow-reviewer"] } }), "");
+  });
+
+  it("names the outcomes in words and stores their short names (round 2, no. 6)", async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    const fields = fieldsOf(block("approval@1").schema, "de");
+    render(
+      <StepForm lang="de" step="Freigabe" title="" fields={fields} values={{ assignees: { roles: ["flow-reviewer"] }, outcomes: ["approve", "reject"] }} problems={[]} focus={null} onApply={onApply} onCancel={vi.fn()} />,
+    );
+    const form = screen.getByRole("form", { name: "Einstellungen für Freigabe" });
+    const field = within(form).getByRole("textbox", { name: "Mögliche Entscheidungen" }) as HTMLInputElement;
+    expect(field.value).toBe("Genehmigen, Ablehnen");
+    await user.clear(field);
+    await user.type(field, "Freigeben, Ablehnen, Rückfrage");
+    await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
+    expect(onApply).toHaveBeenCalledWith("", expect.objectContaining({ outcomes: ["approve", "reject", "rueckfrage"] }), "");
   });
 
   it("shows a stored group and a stored role in their own kind", () => {
@@ -240,7 +257,7 @@ describe("a form for every block of the catalogue (FLO-05-A1)", () => {
     const fields = [...fieldsOf(block("notify@1").schema, "de"), ...fieldsOf(block("set@1").schema, "de"), ...fieldsOf(block("wait@1").schema, "de")];
     render(<StepForm lang="de" step="Schritt" title="" fields={fields} values={{}} problems={[]} focus={null} onApply={onApply} onCancel={vi.fn()} />);
     const form = screen.getByRole("form", { name: "Einstellungen für Schritt" });
-    await user.type(within(form).getByRole("textbox", { name: "Empfänger" }), "zwei Wörter");
+    await user.type(within(form).getByRole("combobox", { name: "Empfänger" }), "zwei Wörter");
     await user.type(within(form).getByRole("textbox", { name: "Werte" }), "ohne Gleichheitszeichen");
     await user.type(within(form).getByRole("textbox", { name: "Dauer" }), "0");
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
@@ -340,7 +357,7 @@ describe("value picker (FLO-05-A5)", () => {
     await user.click(within(form).getByRole("button", { name: "Betreff (Beispiel: Urlaub im Mai)" }));
     expect((message as HTMLInputElement).value).toBe("Neuer Antrag: ${trigger.data.subject}");
     expect(message).toBe(document.activeElement);
-    expect(within(form).getByText("Vorschau mit Beispielwerten: Neuer Antrag: Urlaub im Mai")).toBeTruthy();
+    expect(within(form).getByText("So sieht es mit Beispielwerten aus: Neuer Antrag: Urlaub im Mai")).toBeTruthy();
     await user.click(within(form).getByRole("button", { name: "Übernehmen" }));
     const saved = onChange.mock.calls.at(-1)?.[0] as Definition;
     expect((saved.spec as { steps: Record<string, unknown>[] }).steps[0]?.text).toBe("Neuer Antrag: ${trigger.data.subject}");
@@ -417,13 +434,15 @@ describe("schedule form (FLO-05-A6)", () => {
 
   it("says the rule of a schedule on its card", () => {
     const timed = workflow(
-      [{ id: "schedule-cron", type: "schedule/cron@1", config: { cron: "0 8 * * 1-5", timezone: "Europe/Berlin" } }],
+      [{ id: "schedule-cron", type: "schedule/cron@1", config: { cron: "0 8 * * 1-5", timezone: "Pacific/Chatham" } }],
       [{ id: "notify", type: "notify@1", to: { roles: ["office"] }, text: "x" }],
     );
     render(<Editor lang="de" initial={timed} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
-    expect(screen.getByText("Werktags um 08:00 Uhr (Europe/Berlin)")).toBeTruthy();
-    expect(ruleText("de", { cron: "30 7 * * 1", timezone: "Europe/Berlin" })).toBe("Jeden Montag um 07:30 Uhr (Europe/Berlin)");
-    expect(ruleText("en", { cron: "0 6 15 * *", timezone: "UTC" })).toBe("Monthly on day 15 at 06:00 (UTC)");
+    // A zone other than the browser's is named.
+    expect(screen.getByText("Werktags um 08:00 Uhr (Pacific/Chatham)")).toBeTruthy();
+    // The browser's own zone is not: the rule fits the card's one line.
+    expect(ruleText("de", { cron: "30 7 * * 1", timezone: "Europe/Berlin" }, "Europe/Berlin")).toBe("Jeden Montag um 07:30 Uhr");
+    expect(ruleText("en", { cron: "0 6 15 * *", timezone: "UTC" }, "Europe/Berlin")).toBe("Monthly on day 15 at 06:00 (UTC)");
     expect(ruleText("de", { cron: "*/5 * * * *" })).toBeNull();
   });
 

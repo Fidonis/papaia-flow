@@ -31,6 +31,7 @@ import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
 import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, sentBy, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule, ruleText } from "./schedule";
 import { begin, record, redo, undo, type History } from "./history";
+import { fitting, type Later } from "./fitting";
 import { Palette, sourceHeading } from "./Palette";
 import { Problems, StepForm, type FormHandle, type Neighbour } from "./StepForm";
 import { formOf, FormPreview } from "./FormPreview";
@@ -110,6 +111,8 @@ export interface EditorProps {
    * settings) blocks then, as flow-api says.
    */
   readonly refusedCodes?: readonly string[];
+  /** Where flow-api's first finding of the refused save points (a JSON pointer into the definition). */
+  readonly refusedAt?: string;
   /** Told whether a finding that blocks the submission is open: the submission follows the list. */
   readonly onBlocking?: (blocking: boolean) => void;
   /** Saving state of the draft, shown beside its title. */
@@ -200,6 +203,7 @@ export function Editor({
   draftActions,
   remoteProblems = NO_PROBLEMS,
   refusedCodes = NO_CODES,
+  refusedAt = "",
   onBlocking,
   saveState,
   unsaved = false,
@@ -268,30 +272,31 @@ export function Editor({
   const current = useRef(history);
   current.current = history;
   const definition = history.present;
+  // The blocks that fit the workflow as it stands; the others are listed last with what is missing.
+  const fit = useMemo(() => fitting(blocks, definition), [blocks, definition]);
   const readOnly = lockedBy !== null;
   // The triggers of the last state that had any: after a removal the
   // findings still name a field by its label.
   const former = useMemo(() => [...history.past].reverse().map(triggersOf).find((t) => t.length > 0) ?? [], [history.past]);
-  const problems = useMemo(
-    () =>
-      [
-        ...checkDefinition(definition, blocks, lang, former),
-        ...remoteProblems,
-        // flow-api checks the length of a person's run only where the
-        // installation does not continue such runs (delegated_person_runs),
-        // which the editor cannot know: named only once a save was refused for it.
-        ...(refusedCodes.includes(SECTION_TOO_LONG) && !remoteProblems.some((p) => p.code === SECTION_TOO_LONG)
-          ? [{ code: SECTION_TOO_LONG, step: "", field: "", values: {} } satisfies Problem]
-          : []),
-      ].map((p): Problem => {
-        if (p.warning === true && refusedCodes.includes(p.code)) {
-          const { warning: _warning, ...refused } = p;
-          return refused;
-        }
-        return p;
-      }),
-    [definition, blocks, lang, former, remoteProblems, refusedCodes],
-  );
+  const problems = useMemo(() => {
+    const own = [
+      ...checkDefinition(definition, blocks, lang, former),
+      ...remoteProblems,
+      // flow-api checks the length of a person's run only where the
+      // installation does not continue such runs (delegated_person_runs),
+      // which the editor cannot know: named only once a save was refused for it.
+      ...(refusedCodes.includes(SECTION_TOO_LONG) && !remoteProblems.some((p) => p.code === SECTION_TOO_LONG)
+        ? [{ code: SECTION_TOO_LONG, step: "", field: "", values: {} } satisfies Problem]
+        : []),
+    ].map((p): Problem => {
+      if (p.warning === true && refusedCodes.includes(p.code)) {
+        const { warning: _warning, ...refused } = p;
+        return refused;
+      }
+      return p;
+    });
+    return [...own, ...refusedUnseen(definition, refusedCodes, refusedAt, own)];
+  }, [definition, blocks, lang, former, remoteProblems, refusedCodes, refusedAt]);
   // The submission is blocked exactly while the list shows a finding that blocks.
   const blocking = problems.some((p) => p.warning !== true);
   useEffect(() => onBlocking?.(blocking), [blocking, onBlocking]);
@@ -326,7 +331,7 @@ export function Editor({
   const label = useCallback(
     (id: string): string => {
       const step = findStep(definition, id)?.step ?? triggersOf(definition).find((t) => t.id === id);
-      const title = typeof step?.title === "string" ? step.title.trim() : "";
+      const title = typeof step?.title === "string" ? readableTitle(step.title.trim(), definition, lang) : "";
       if (title !== "") {
         return title;
       }
@@ -1276,25 +1281,21 @@ export function Editor({
           <>
             <button
               type="button"
-              className={`${classes.btn} flow-editor-icon-btn flow-editor-flip`}
+              className={classes.btn}
               data-pk-variant="ghost"
-              aria-label={text(lang, "editor.undo")}
-              title={text(lang, "editor.undo")}
               disabled={history.past.length === 0}
               onClick={() => travelAsking(true)}
             >
-              <Icon name="arrow-right" />
+              {text(lang, "editor.undo")}
             </button>
             <button
               type="button"
-              className={`${classes.btn} flow-editor-icon-btn`}
+              className={classes.btn}
               data-pk-variant="ghost"
-              aria-label={text(lang, "editor.redo")}
-              title={text(lang, "editor.redo")}
               disabled={history.future.length === 0}
               onClick={() => travelAsking(false)}
             >
-              <Icon name="arrow-right" />
+              {text(lang, "editor.redo")}
             </button>
           </>
         )}
@@ -1446,7 +1447,7 @@ export function Editor({
         {!readOnly &&
           trial === null &&
           (paletteOpen && !focusing ? (
-            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={() => togglePalette(false)} onPick={pickBlock} />
+            <Palette lang={lang} blocks={fit.now} later={fit.later} hidden={hidden} onHide={() => togglePalette(false)} onPick={pickBlock} />
           ) : (
             <div className="flow-editor-rail">
               <button
@@ -1467,7 +1468,7 @@ export function Editor({
           ))}
         {focusing && paletteOver && (
           <div id="flow-editor-palette-over" className="flow-editor-palette-over" ref={paletteOverBox}>
-            <Palette lang={lang} blocks={blocks} hidden={hidden} onHide={closePaletteOver} onPick={pickBlock} />
+            <Palette lang={lang} blocks={fit.now} later={fit.later} hidden={hidden} onHide={closePaletteOver} onPick={pickBlock} />
           </div>
         )}
         <div className="flow-editor-stage" data-side={side === null ? undefined : "focus"} data-context={side !== null && contextShown ? "shown" : undefined}>
@@ -1497,7 +1498,8 @@ export function Editor({
           {chooser !== null && (
             <Chooser
               lang={lang}
-              blocks={blocks.filter((b) => b.kind === (chooser.list === TRIGGERS ? "trigger" : "step"))}
+              blocks={fit.now.filter((b) => b.kind === (chooser.list === TRIGGERS ? "trigger" : "step"))}
+              later={chooser.list === TRIGGERS ? [] : fit.later}
               onChoose={(block) => insert(chooser, block)}
               onClose={() => {
                 setChooser(null);
@@ -1849,7 +1851,8 @@ function Configure(props: {
       caseName={condition.inCase === true ? props.caseName : undefined}
       failure={failure}
       guarded={look?.guarded === true && step.on_error !== "continue"}
-      example={block?.example}
+      // A trigger with fields of its own (a form) would show the catalogue's example of other fields.
+      example={isTrigger && ownFields(step.input_schema) ? undefined : block?.example}
       steers={typeof step.type === "string" && onlySteers(step.type)}
       subjectLabel={props.subjectLabel}
       preview={<Preview lang={props.lang} definition={props.definition} id={id} />}
@@ -1953,6 +1956,8 @@ function Chooser(props: {
   /** The name of the dialog, shown as its heading; "Baustein wählen" (not shown) by default. */
   readonly title?: string;
   readonly blocks: readonly BlockChoice[];
+  /** Blocks that need something the workflow does not bring yet; listed last, with what is missing. */
+  readonly later?: readonly Later[];
   readonly onChoose: (block: BlockChoice) => void;
   readonly onClose: () => void;
 }): ReactElement {
@@ -1960,7 +1965,9 @@ function Chooser(props: {
   const heading = useId();
   const [query, setQuery] = useState("");
   // Many blocks are searched and grouped as in the palette; a few stay a plain list.
-  const searchable = props.blocks.length > CHOOSER_PLAIN;
+  const later = props.later ?? [];
+  const searchable = props.blocks.length + later.length > CHOOSER_PLAIN;
+  const laterHits = searchBlocks(later.map((l) => l.block), query);
   useEffect(() => box.current?.querySelector<HTMLElement>("input, button")?.focus(), []);
   const named = props.title === undefined ? { "aria-label": text(props.lang, "editor.chooseBlock") } : { "aria-labelledby": heading };
   const groups = searchable ? groupBlocks(searchBlocks(props.blocks, query)) : [{ group: "", source: undefined, blocks: props.blocks }];
@@ -1996,9 +2003,9 @@ function Chooser(props: {
           />
         </div>
       )}
-      {props.blocks.length === 0 ? (
+      {props.blocks.length === 0 && later.length === 0 ? (
         <p>{text(props.lang, "editor.noBlocks")}</p>
-      ) : hits.length === 0 ? (
+      ) : hits.length === 0 && laterHits.length === 0 ? (
         <p role="status">{text(props.lang, "editor.noHits")}</p>
       ) : searchable ? (
         groups.map(({ group, source, blocks }) => (
@@ -2009,6 +2016,19 @@ function Chooser(props: {
         ))
       ) : (
         <ul>{props.blocks.map(choice)}</ul>
+      )}
+      {laterHits.length > 0 && (
+        <details className="flow-editor-palette-later" open={query.trim() !== "" ? true : undefined}>
+          <summary>{text(props.lang, "editor.later.title", { n: String(laterHits.length) })}</summary>
+          {(["file", "data"] as const)
+            .filter((need) => later.some((l) => l.need === need && laterHits.includes(l.block)))
+            .map((need) => (
+              <section key={need} aria-labelledby={`${heading}-later-${need}`}>
+                <p id={`${heading}-later-${need}`}>{text(props.lang, `editor.later.${need}` as TextKey)}</p>
+                <ul>{later.filter((l) => l.need === need && laterHits.includes(l.block)).map((l) => choice(l.block))}</ul>
+              </section>
+            ))}
+        </details>
       )}
       <button type="button" className={classes.btn} onClick={props.onClose}>
         {text(props.lang, "editor.close")}
@@ -2221,4 +2241,60 @@ function ConfirmTrigger(props: {
       <p>{text(lang, "editor.undoPossible")}</p>
     </Confirm>
   );
+}
+
+/**
+ * flow-api refused the last save for a finding the editor's own checks do not
+ * know (e.g. the form of an outcome): named in the list at the place flow-api
+ * points to, so the list never stays empty while saving and submitting are
+ * blocked.
+ */
+export function refusedUnseen(definition: Definition, codes: readonly string[], pointer: string, shown: readonly Problem[]): Problem[] {
+  if (codes.length === 0 || shown.some((p) => p.warning !== true)) {
+    return [];
+  }
+  const parts = pointer.split("/").slice(1).map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
+  let at: unknown = definition;
+  let step = "";
+  let field = "";
+  for (const [n, part] of parts.entries()) {
+    at = Array.isArray(at) ? at[Number(part)] : at !== null && typeof at === "object" ? (at as Record<string, unknown>)[part] : undefined;
+    if (at === undefined) {
+      break;
+    }
+    const node = at !== null && typeof at === "object" && !Array.isArray(at) ? (at as Record<string, unknown>) : null;
+    if (node !== null && typeof node.id === "string" && typeof node.type === "string") {
+      step = node.id;
+      const rest = parts.slice(n + 1);
+      field = (rest[0] === "input" || rest[0] === "config" ? rest[1] : rest[0]) ?? "";
+    }
+  }
+  // The code comes from flow-api; its text is the catalogue's (or the general one for an unknown code).
+  return [{ code: codes[0] as Problem["code"], step, field, values: {}, ...(step === "" ? { nowhere: true as const } : {}) }];
+}
+
+/**
+ * A title that holds expressions (`Rechnung ${trigger.data.invoice_no}`) as
+ * the person reads it on the canvas: a field of the trigger by its label in
+ * guillemets ("Rechnung «Rechnungsnummer»"), any other expression as "«…»".
+ * The stored title stays as it is; the run fills it in.
+ */
+export function readableTitle(title: string, definition: Definition, lang: Language): string {
+  if (!title.includes("${")) {
+    return title;
+  }
+  const labels: Record<string, string> = {};
+  for (const trigger of triggersOf(definition)) {
+    const schema = isRecordValue(trigger.input_schema) ? trigger.input_schema : undefined;
+    Object.assign(labels, propertyTitles(schema as Parameters<typeof propertyTitles>[0], lang));
+  }
+  return title.replace(/\$\{\s*([^}]*?)\s*\}/g, (_all, expr: string) => {
+    const field = /^trigger\.data\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(expr)?.[1];
+    return field === undefined ? "«…»" : `«${labels[field] ?? field}»`;
+  });
+}
+
+/** Whether a trigger's input schema names fields of its own. */
+function ownFields(schema: unknown): boolean {
+  return isRecordValue(schema) && isRecordValue(schema.properties) && Object.keys(schema.properties).length > 0;
 }

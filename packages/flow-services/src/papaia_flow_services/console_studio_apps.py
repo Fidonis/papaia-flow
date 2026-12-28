@@ -30,6 +30,7 @@ import logging
 import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final
+from urllib.parse import urlsplit
 
 from papaia_kit import tasks as pk_tasks
 from papaia_kit.catalog import Catalog, Entry, State
@@ -102,6 +103,27 @@ def _studio(catalog: Catalog | None) -> Entry | None:
     return None
 
 
+OWN_ORIGINS_MAX = 50
+
+
+def _origins(entry: Entry) -> list[str]:
+    """The https origins of the ``ui[].public_url`` of one catalog entry,
+    without credentials, in the order the entry names them."""
+    out: list[str] = []
+    uis = entry.data.get("ui")
+    for ui in uis if isinstance(uis, list | tuple) else ():
+        url = ui.get("public_url") if isinstance(ui, Mapping) else None
+        if not isinstance(url, str):
+            continue
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            continue
+        if parts.scheme == "https" and parts.netloc and not parts.username and not parts.password:
+            out.append(f"https://{parts.netloc}")
+    return out
+
+
 def _text(value: object, *, required: bool, limit: int) -> str:
     if value is None and not required:
         return ""
@@ -169,6 +191,25 @@ class StudioApps:
         self._exchange = StudioAudience(exchange)
         self._http = http if http is not None else pk_tasks.UrllibGetTransport()
         self._timeout = timeout
+
+    def origin(self) -> str | None:
+        """The public https origin of Studio's user interface in the catalog,
+        else None. The approval page links an entry of Studio only under it
+        (Studio ADR-0104 hands ``<origin>/a/<app>/<page>/<entry>`` over)."""
+        entry = _studio(self._catalog())
+        found = _origins(entry) if entry is not None else []
+        return found[0] if found else None
+
+    def own_origins(self) -> list[str]:
+        """The public https origins of the user interfaces the catalog of the
+        installation names, sorted and at most ``OWN_ORIGINS_MAX``. The
+        approval page turns a value into a link only under one of them, so
+        no address outside the installation becomes one (#167)."""
+        catalog = self._catalog()
+        if catalog is None:
+            return []
+        found = {origin for entry in catalog.entries.values() for origin in _origins(entry)}
+        return sorted(found)[:OWN_ORIGINS_MAX]
 
     async def usable(self, token: str, *, lang: str, correlation_id: str) -> dict[str, Any]:
         """``{"state": "ready", "apps": [...]}``, else ``locked`` or

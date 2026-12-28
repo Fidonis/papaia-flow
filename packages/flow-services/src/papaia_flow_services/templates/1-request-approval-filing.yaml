@@ -1,6 +1,6 @@
 # Template of the gallery of the guided start (FL-02, FLO-11-A3; ADR 0165).
 # `gallery` describes it; `spec` becomes the draft with the name, folder,
-# title and service account the author gives. Roles are placeholders.
+# title and service account the author gives. The role is one of Flow.
 gallery:
   title: {de: Antrag mit Freigabe und Ablage, en: Request with approval and filing}
   description:

@@ -10,7 +10,8 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from api_support import HELLO, ApiRig, api_rig, auth
+import pytest
+from api_support import FOUR_EYES_MODES, HELLO, ApiRig, api_rig, auth, follow_four_eyes
 from engine_support import dsn, run  # noqa: F401
 
 from papaia_flow_services.api import PREFIX
@@ -403,5 +404,35 @@ def test_flow_keeps_no_second_copy_of_a_registry_account(dsn: str) -> None:  # n
                 "SELECT count(*) FROM flow_secrets.secret_values WHERE connection = 'crm'"
             )
             assert count == 0
+
+    run(body())
+
+
+@pytest.mark.parametrize("mode", FOUR_EYES_MODES)
+def test_the_creator_decides_the_admin_slot_only_with_four_eyes_off(
+    dsn: str,  # noqa: F811
+    mode: str,
+) -> None:
+    """ADR 0205: the connection version follows the four-eyes setting."""
+
+    async def body() -> None:
+        async with api_rig(dsn, shipped=("sql",)) as r:
+            await follow_four_eyes(r, mode)
+            created = await r.http.post(
+                PREFIX + "/connections", json=CRM, headers=_h("flow-admin", sub="adm1")
+            )
+            assert created.status_code == 201, created.text  # noqa: PLR2004
+            own = await _decide(r, 1, "admin", "adm1", "flow-admin")
+            if mode != "off":
+                assert own.json()["code"] == "FLOW-CONNECTION-SAME-PERSON", own.text
+                return
+            assert (own.status_code, own.json()["state"]) == (200, "proposed"), own.text
+            done = await _decide(r, 1, "data_owner", "dob", "flow-user")
+            assert done.json()["state"] == "approved", done.text
+            flags = await r.env.pool.fetch(
+                "SELECT body FROM flow_gov.chain WHERE body::jsonb #>> '{detail,selbstfreigabe}'"
+                " = 'true'"
+            )
+            assert len(flags) == 1
 
     run(body())

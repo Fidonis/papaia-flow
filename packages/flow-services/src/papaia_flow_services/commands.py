@@ -27,6 +27,7 @@ import datetime as dt
 import functools
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -73,8 +74,10 @@ from papaia_flow_release.approval import EXPRESS_LEVELS, promotion_slots
 from papaia_flow_release.bundle import BundleError
 from papaia_flow_release.environment import Environment
 from papaia_flow_release.lock import pinned_env
+from papaia_flow_release.rules import RulesError
 from papaia_flow_release.versioning import VersionError, clean_label, clean_note
 from papaia_flow_services import (
+    approval_rules,
     blocklog,
     channels,
     declared_secrets,
@@ -109,7 +112,7 @@ from papaia_flow_services.bundles import (
     Publishers,
 )
 from papaia_flow_services.connections import ConnectionChangeError, ConnectionSpec, ConnectionStore
-from papaia_flow_services.four_eyes import Setting
+from papaia_flow_services.four_eyes import SELF_APPROVAL_FLAG, Setting
 from papaia_flow_services.llm_control import EvaluationError, LlmControl
 from papaia_flow_services.notifications import Notifications, NotifyError
 from papaia_flow_services.problems import STATUS, ApiError
@@ -138,6 +141,8 @@ from papaia_flow_services.trial_reads import TrialReads
 from papaia_flow_services.trial_sign_in import FAILED as TRIAL_FAILED
 from papaia_flow_services.trial_sign_in import TrialCommands, TrialCustody
 from papaia_flow_services.versions import Versions
+
+log = logging.getLogger(__name__)
 
 PREFIX = "/control/v1/commands"
 API_SERVICE = "api"
@@ -380,6 +385,8 @@ class LocalControl:
             self.environment.name,
             Calendar.default(self.timezone, self.holidays),
             notifications=self.notifications,
+            # Run approvals follow the setting too (ADR 0205).
+            four_eyes=self.four_eyes_on,
         )
         self.base_environment = self.environment
         self.quotas = run_limits.Quotas(self.pool)
@@ -387,6 +394,12 @@ class LocalControl:
             # Runs are pinned to the settings in force (ADR 0117).
             workflow_settings.pin_runs(self.interpreter, self.pool)
         self.links = links.Links(self.pool, self.providers, self.secrets)
+
+    def four_eyes_on(self) -> bool:
+        """The four-eyes setting flow-control follows for every approval
+        (E-18, ADR 0205): the one of the releases, which flow-control wires
+        to the platform catalog; always on under kritis."""
+        return self.releases.four_eyes.on()
 
     def handlers(self) -> dict[str, Callable[[dict[str, Any]], Awaitable[Any]]]:
         return {
@@ -412,6 +425,7 @@ class LocalControl:
             "decide_connection": self.decide_connection,
             "decide_approval": self.decide_approval,
             "set_calendar": self.set_calendar,
+            "set_approval_rules": self.set_approval_rules,
             "propose_lookup": self.propose_lookup,
             "decide_lookup": self.decide_lookup,
             "list_secrets": self.list_secrets,
@@ -430,13 +444,17 @@ class LocalControl:
             "notification_preferences": self.notification_preferences,
             "notification_redeliver": self.notification_redeliver,
             **workflow_settings.commands(
-                self.pool, self.deployments, lambda: self.environment.connections
+                self.pool,
+                self.deployments,
+                lambda: self.environment.connections,
+                self.four_eyes_on,
             ),
             **run_limits.commands(self.quotas),
             **channels.commands(
                 self.pool,
                 lambda: self.environment.connections,
                 strict=self.security_profile == KRITIS,
+                four_eyes=self.four_eyes_on,
             ),
             "resume": self.resume,
             "bulk_runs": self.bulk_runs,
@@ -562,11 +580,16 @@ class LocalControl:
                 error_code=INTERNAL_ERROR,
             )
             raise
+        # A decision by the person who asked for it, made while four eyes are
+        # off, is flagged in the entry and so in the platform row (ADR 0205).
+        flagged = isinstance(answer, Mapping) and answer.get(SELF_APPROVAL_FLAG) is True
         await governance.append(
             self.pool,
             action,
             **entry,
-            detail={"phase": "done", "command": command} | way,
+            detail={"phase": "done", "command": command}
+            | way
+            | ({SELF_APPROVAL_FLAG: True} if flagged else {}),
             forward=name not in ROW_BY_HANDLER,
         )
         return answer
@@ -939,7 +962,7 @@ class LocalControl:
         if held:
             raise _error(declared_secrets.NOT_DECLARED, "; ".join(held))
         release = prepared.release
-        alone = prepared.change == "cosmetic" or prepared.assessment.level == "G"
+        alone = prepared.change == "cosmetic" or prepared.alone
         if alone and not prepared.second_person:
             raise _error(
                 "FLOW-RELEASE-NOT-NEEDED",
@@ -969,7 +992,9 @@ class LocalControl:
         await self._named_deputy(release, args, via="submission")
         restored_from = str(args.get("restored_from") or "")
         if not restored_from:
-            return await self.releases.submit(release, actor=str(args["actor"]))
+            return await self._tell_deciders(
+                await self.releases.submit(release, actor=str(args["actor"]))
+            )
         release["restored_from"] = restored_from
 
         async def reserve(con: asyncpg.Connection, release_id: int) -> dict[str, str]:
@@ -987,7 +1012,31 @@ class LocalControl:
             )
             return {"version": version, "restored_from": restored_from}
 
-        return await self.releases.submit(release, actor=str(args["actor"]), also=reserve)
+        return await self._tell_deciders(
+            await self.releases.submit(release, actor=str(args["actor"]), also=reserve)
+        )
+
+    async def _tell_deciders(self, release: dict[str, Any]) -> dict[str, Any]:
+        """Tell who can decide the submitted version (issue 189). The
+        submission stands whether or not anybody is reached: a failure is
+        logged, and the task list shows the release in any case."""
+        try:
+            persons, groups, never = await self.releases.deciders(int(release["id"]))
+            if persons or groups:
+                async with self.pool.acquire() as con, con.transaction():
+                    await self.notifications.release_submitted(
+                        con,
+                        release=int(release["id"]),
+                        workflow=str(release["workflow"]),
+                        folder=str(release["folder"]),
+                        submitter=str(release.get("submitter") or ""),
+                        persons=persons,
+                        groups=groups,
+                        exclude=never,
+                    )
+        except (NotifyError, asyncpg.PostgresError) as exc:
+            log.warning("release %s: deciders not told (%s)", release["id"], type(exc).__name__)
+        return release
 
     async def _named_deputy(self, release: dict[str, Any], args: dict[str, Any], via: str) -> None:
         """The deputy named with a submission or a promotion (GV-18): a
@@ -1035,6 +1084,8 @@ class LocalControl:
             deputy=str(args.get("deputy") or ""),
             reason=str(args.get("reason") or ""),
             check_owner=args.get("check_owner") is True,
+            reviewer=args.get("reviewer") is True,
+            groups=[str(g) for g in args.get("groups") or []],
         )
         if out["blocked_at"] and out["state"] == "active":
             # The data owner rejected an express release after activation.
@@ -1130,7 +1181,9 @@ class LocalControl:
             "deployment_digest": str(source.get("deployment_digest") or ""),
         }
         await self._named_deputy(release, args, via="promotion")
-        return await self.releases.submit(release, actor=str(args["actor"]))
+        return await self._tell_deciders(
+            await self.releases.submit(release, actor=str(args["actor"]))
+        )
 
     async def rollback(self, args: dict[str, Any]) -> dict[str, Any]:
         """Rollback (AR-38): activate the release that was active with an
@@ -1254,7 +1307,7 @@ class LocalControl:
         elif prepared.second_person:
             # A draft of unknown origin: no path of one person alone.
             release = None
-        elif path == "self" and person and prepared.assessment.level == "G":
+        elif path == "self" and person and prepared.alone:
             self._selectable(args)
             release, slot = prepared.release, "self"
         elif path == "adopt" and person and prepared.change == "cosmetic":
@@ -1397,11 +1450,12 @@ class LocalControl:
 
     async def decide_provider(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
-            state = await self.providers.decide(
+            state, own = await self.providers.decision(
                 str(args["name"]),
                 approve=args["decision"] == "approve",
                 actor=str(args.get("actor", "")),
                 reason=str(args.get("reason", "")),
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError as exc:
             raise _error("FLOW-API-NOT-FOUND", str(args["name"])) from exc
@@ -1414,7 +1468,7 @@ class LocalControl:
         # Runs halted before a capability of this provider are checked again
         # at their next claim (T-40, ADR 0066).
         await self.layer.release_unapproved()
-        return {"name": args["name"], "state": state}
+        return {"name": args["name"], "state": state, SELF_APPROVAL_FLAG: own}
 
     async def maintain_provider(self, args: dict[str, Any]) -> dict[str, Any]:
         """SE-96 a, T-70: a new image of an accepted provider (ADR 0100)."""
@@ -1534,6 +1588,18 @@ class LocalControl:
         await schedule_calendar.refresh(self.providers.pool, self.approvals.calendars)
         return result
 
+    async def set_approval_rules(self, args: dict[str, Any]) -> dict[str, Any]:
+        """ADR 0218: put the approval rules of the installation in force. The
+        chain entry is written with the row (``approval_rules.store``)."""
+        try:
+            async with self.pool.acquire() as con, con.transaction():
+                rules = await approval_rules.store(
+                    con, args.get("document"), actor=str(args["actor"])
+                )
+        except RulesError as exc:
+            raise _error("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+        return {"version": rules.version}
+
     async def propose_lookup(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
             return await self.state.propose(
@@ -1554,6 +1620,7 @@ class LocalControl:
                 approve=args["decision"] == "approve",
                 person=person,
                 reason=str(args["reason"]),
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError_ as exc:
             raise _error(exc.code, exc.detail) from exc
@@ -1576,6 +1643,7 @@ class LocalControl:
                 approve=args["decision"] == "approve",
                 reason=str(args["reason"]),
                 may_decide=may,
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError as exc:
             raise _error("FLOW-API-NOT-FOUND", str(exc)) from exc
@@ -1738,6 +1806,7 @@ class LocalControl:
                 approve=args["decision"] == "approve",
                 actor=str(args.get("actor", "")),
                 reason=str(args.get("reason", "")),
+                four_eyes=self.four_eyes_on(),
             )
         except LookupError as exc:
             raise _error("FLOW-API-NOT-FOUND") from exc

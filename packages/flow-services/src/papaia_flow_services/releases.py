@@ -6,14 +6,16 @@ duties (:func:`papaia_flow_release.approval.refusal`) and the designation of
 the slot in the same transaction, writes the decision, the evidence row
 (SE-57) and the governance entry (SE-60) and moves the state.
 
-The author's review of the own version follows the four-eyes setting of
-the platform (E-18, ADR 0151): while it is off the author may fill the
-reviewer slot, and the chain flags ``selbstfreigabe: true``.
+Who decides follows the four-eyes setting of the platform (E-18, ADR 0151,
+ADR 0205): while it is off an author may fill a slot of the own version and
+one person may fill several slots; the designation of each slot is checked
+either way, and the chain flags such a decision ``selbstfreigabe: true``.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -41,7 +43,14 @@ from papaia_flow_release.explain import explain
 from papaia_flow_release.lock import pinned_env
 from papaia_flow_release.registry import Registry
 from papaia_flow_release.risk import Assessment, classify
-from papaia_flow_services import evaluation_gate, governance, service_accounts, workflows
+from papaia_flow_release.rules import SELF, Entry, entry_of, entry_slots, no_approval
+from papaia_flow_services import (
+    approval_rules,
+    evaluation_gate,
+    governance,
+    service_accounts,
+    workflows,
+)
 from papaia_flow_services.access_store import AccessStore
 from papaia_flow_services.api_store import Deployments
 from papaia_flow_services.four_eyes import Setting
@@ -53,9 +62,12 @@ _COLUMNS = (
     " deployment_digest, capabilities, diff, risk_level, risk_reasons, slots, change_class,"
     " author_ceiling, submitter, authors, state, created_at, decided_at, activated_at,"
     " express, review_due, blocked_at, promoted_from, change_note, untrusted_origin,"
+    " rules_version, approvers,"
     " ARRAY(SELECT x.slot FROM flow_api.release_escalations x"
     " WHERE x.release_id = flow_api.releases.id ORDER BY x.slot) AS escalations"
 )
+
+log = logging.getLogger(__name__)
 
 # Slots filled by a designated person (ADR 0048, ADR 0073).
 DESIGNATED = frozenset({"data_owner", "dpo", "works_council"})
@@ -81,14 +93,10 @@ REFUSALS = {
 
 
 def review_needs(release: dict[str, Any], *, four_eyes: bool) -> list[str]:
-    """Why the review of ``release`` by one of its authors needs a second
-    person (empty: it does not)."""
-    return second_person(
-        four_eyes=four_eyes,
-        risk_reasons=release.get("risk_reasons") or [],
-        capabilities=release.get("capabilities") or [],
-        untrusted=bool(release.get("untrusted_origin")),
-    )
+    """Why a decision on ``release`` by one of its authors needs a second
+    person (empty: it does not): the four-eyes setting only (ADR 0205)."""
+    del release  # the version no longer adds a reason of its own
+    return second_person(four_eyes=four_eyes)
 
 
 def checked_reason(reason: str) -> str:
@@ -132,6 +140,7 @@ def _release(row: asyncpg.Record) -> dict[str, Any]:
         "author_ceiling",
         "authors",
         "promoted_from",
+        "approvers",
     ):
         out[key] = _json(out[key])
     for key in ("created_at", "decided_at", "activated_at", "review_due", "blocked_at"):
@@ -191,10 +200,13 @@ class Releases:
             return None
         out = _release(row)
         authors = authors_of(out)
-        # A decision by an author is a self-approval ("selbst geprüft", E-18).
+        # A decision by an author, or by a person who decided another slot
+        # too, is a self-approval ("selbst geprüft", E-18, ADR 0205).
+        decisions = await self.decisions(release_id)
+        persons = [d["person"] for d in decisions]
         out["decisions"] = [
-            {**d, "selbstfreigabe": d["person"] in authors}
-            for d in await self.decisions(release_id)
+            {**d, "selbstfreigabe": d["person"] in authors or persons.count(d["person"]) > 1}
+            for d in decisions
         ]
         out.update(explained(await self.definition(release_id), out))
         return out
@@ -225,15 +237,20 @@ class Releases:
         return [_release(r) for r in rows]
 
     async def escalate_stalled(self, working_days: int | None = None) -> int:
+        """The number of new escalations of ``escalate`` (ADR 0059)."""
+        return len(await self.escalate(working_days))
+
+    async def escalate(self, working_days: int | None = None) -> list[dict[str, Any]]:
         """Record each open slot of a submitted release that is older than
         ``working_days`` working days and whose holders have no active
         deputy for the folder (ADR 0059). Once per slot; the governance chain
-        gets ``release.escalated``. Returns the number of new escalations."""
+        gets ``release.escalated``. Returns the new escalations: release,
+        slot, workflow, folder and submitter of each."""
         working_days = self.escalation_days if working_days is None else working_days
         now = dt.datetime.now(dt.UTC)
-        count = 0
+        new: list[dict[str, Any]] = []
         rows = await self.pool.fetch(
-            "SELECT r.id, r.workflow, r.folder, r.environment, r.slots, r.created_at,"
+            "SELECT r.id, r.workflow, r.folder, r.environment, r.slots, r.created_at, r.submitter,"
             " ARRAY(SELECT d.slot FROM flow_api.release_decisions d WHERE d.release_id = r.id)"
             " AS decided,"
             " ARRAY(SELECT x.slot FROM flow_api.release_escalations x WHERE x.release_id = r.id)"
@@ -266,8 +283,16 @@ class Releases:
                         actor="flow-control",
                         detail={"release": row["id"], "slot": slot, "working_days": working_days},
                     )
-                    count += 1
-        return count
+                    new.append(
+                        {
+                            "release": row["id"],
+                            "slot": slot,
+                            "workflow": row["workflow"],
+                            "folder": row["folder"],
+                            "submitter": row["submitter"],
+                        }
+                    )
+        return new
 
     async def _deputised(self, slot: str, folder: str, environment: str) -> bool:
         """Whether a designated holder of ``slot`` for ``folder`` has an
@@ -425,14 +450,140 @@ class Releases:
         assert out is not None  # noqa: S101 - written above
         return out | added
 
+    async def deciders(self, release_id: int) -> tuple[set[str], set[str], set[str]]:
+        """Who can decide an open decision of a submitted release, to tell
+        them (issue 189): persons, groups, and the persons never told (who
+        submitted or wrote the version). A named person or group comes from
+        the entries frozen with the version, a designated person from the
+        designations of the folder, a reviewer from the bindings of the
+        folder, and for the slot of a service account the persons who may
+        assign that account (FLO-27-A4)."""
+        persons: set[str] = set()
+        groups: set[str] = set()
+        row = await self.pool.fetchrow(
+            "SELECT folder, environment, slots, approvers, submitter, authors,"
+            " ARRAY(SELECT d.slot FROM flow_api.release_decisions d WHERE d.release_id = r.id)"
+            " AS decided FROM flow_api.releases r WHERE r.id = $1 AND r.state = 'submitted'",
+            release_id,
+        )
+        if row is None:
+            return persons, groups, set()
+        folder = access_folder(row["folder"])
+        roles: set[str] = set()
+        for slot in [s for s in _json(row["slots"]) if s not in set(row["decided"])]:
+            entry = entry_of(slot, _json(row["approvers"]))
+            if slot == service_accounts.SLOT:
+                async with self.pool.acquire() as con:
+                    account = await self._account(con, release_id)
+                persons |= {
+                    r["subject"]
+                    for r in await self.pool.fetch(
+                        "SELECT subject FROM flow_access.service_account_rights"
+                        " WHERE revoked_at IS NULL AND \"right\" = 'assign' AND kind = 'person'"
+                        " AND account = $1 AND environment = $2",
+                        account,
+                        row["environment"],
+                    )
+                }
+                continue
+            if entry is None:
+                roles |= {slot} & (DESIGNATED | {"reviewer"})
+                continue
+            for a in entry.alternatives:
+                if a.kind == "person":
+                    persons.add(a.id)
+                elif a.kind == "group":
+                    groups.add(a.id)
+                else:
+                    roles.add(a.id)
+        for kind in sorted(roles & DESIGNATED):
+            persons |= {
+                r["person"]
+                for r in await self.pool.fetch(
+                    "SELECT person, folder FROM flow_access.designations"
+                    " WHERE kind = $1 AND revoked_at IS NULL",
+                    kind,
+                )
+                if within(folder, r["folder"])
+            }
+        if "reviewer" in roles:
+            for r in await self.pool.fetch(
+                "SELECT kind, subject, folder FROM flow_access.bindings"
+                " WHERE role = 'reviewer' AND environment = $1 AND revoked_at IS NULL"
+                " AND kind IN ('person', 'group')",
+                row["environment"],
+            ):
+                if within(folder, r["folder"]):
+                    (persons if r["kind"] == "person" else groups).add(r["subject"])
+        return persons, groups, {row["submitter"], *(_json(row["authors"]) or [])} - {""}
+
+    async def _holds(  # noqa: PLR0913 - the facts of one slot
+        self,
+        con: asyncpg.Connection,
+        row: dict[str, Any],
+        slot: str,
+        person: str,
+        *,
+        check_owner: bool,
+        reviewer: bool,
+        groups: Iterable[str],
+    ) -> bool:
+        """Whether ``person`` holds ``slot`` of the release by a designation,
+        by the right to assign its service account, or by an entry frozen
+        with the version (ADR 0218)."""
+        folder = access_folder(row["folder"])
+        if slot == service_accounts.SLOT:
+            # FLO-27-A4: the person who may assign the named account.
+            return await ServiceAccountRights.may_assign(
+                con, await self._account(con, int(row["id"])), person, row["environment"]
+            )
+        entry = entry_of(slot, row["approvers"])
+        if entry is not None:
+            return await self._named(con, entry, person, folder, reviewer=reviewer, groups=groups)
+        return slot in DESIGNATED and (
+            await self.access.designated(slot, person, folder, con)
+            or (check_owner and slot == "data_owner" and folder == CHECK_FOLDER)
+        )
+
+    async def _named(
+        self,
+        con: asyncpg.Connection,
+        entry: Entry,
+        person: str,
+        folder: str,
+        *,
+        reviewer: bool,
+        groups: Iterable[str],
+    ) -> bool:
+        """Whether ``entry`` names ``person`` today: by id, by one of
+        ``groups``, as a designated person of ``folder``, or as a reviewer of
+        the folder (groups and reviewer as flow-api found them). A person the
+        directory holds as inactive is named by nothing."""
+        if not person:
+            return False
+        active = await con.fetchval(
+            "SELECT active FROM flow_directory.persons WHERE person_id = $1", person
+        )
+        if active is False:
+            return False
+        roles = {"reviewer"} if reviewer else set()
+        for kind in ("data_owner", "dpo"):
+            if any(a.kind == "role" and a.id == kind for a in entry.alternatives) and (
+                await self.access.designated(kind, person, folder, con)
+            ):
+                roles.add(kind)
+        return entry.names(person=person, groups=groups, roles=roles)
+
     async def _insert(self, con: asyncpg.Connection, r: dict[str, Any], state: str) -> int:
         release_id: int = await con.fetchval(
             "INSERT INTO flow_api.releases (workflow, folder, environment, definition,"
             " definition_digest, behaviour_digest, deployment_digest, lock, capabilities, diff,"
             " risk_level, risk_reasons, slots, change_class, author_ceiling, submitter, authors,"
-            " state, express, promoted_from, change_note, untrusted_origin)"
+            " state, express, promoted_from, change_note, untrusted_origin, rules_version,"
+            " approvers)"
             " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,"
-            " $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id",
+            " $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)"
+            " RETURNING id",
             r["workflow"],
             r["folder"],
             r["environment"],
@@ -455,6 +606,8 @@ class Releases:
             r.get("promoted_from"),
             str(r.get("change_note") or ""),
             bool(r.get("untrusted_origin", False)),
+            r.get("rules_version"),
+            r.get("approvers"),
         )
         return release_id
 
@@ -497,10 +650,17 @@ class Releases:
         deputy: str = "",
         reason: str = "",
         check_owner: bool = False,
+        reviewer: bool = False,
+        groups: Iterable[str] = (),
     ) -> dict[str, Any]:
-        """``person`` holds the slot; ``deputy`` decides for them (SE-28): the
-        deputy must not be an author nor have decided in another slot, and the
-        holder must not have decided as someone's deputy (ADR 0058).
+        """``person`` holds the slot; ``deputy`` decides for them (SE-28).
+        ``reviewer`` and ``groups``: flow-api found ``person`` a reviewer of
+        the folder and in these groups, for an entry that names them (ADR
+        0218), as it does for the approval tasks of runs. While
+        four eyes are on the deputy must not be an author nor have decided in
+        another slot, and the holder must not have decided as someone's
+        deputy (ADR 0058); while they are off such a decision is flagged
+        ``selbstfreigabe`` (ADR 0205).
         ``reason`` is kept with the decision and shown to the author
         (FLO-07-A5); the chain records only that one was given."""
         if decision not in {"approve", "reject"}:
@@ -531,19 +691,18 @@ class Releases:
                     release_id,
                 )
             ]
-            folder = access_folder(row["folder"])
-            designated = slot in DESIGNATED and (
-                await self.access.designated(slot, person, folder, con)
+            designated = await self._holds(
+                con,
+                row,
+                slot,
+                person,
                 # Check identity C, as flow-api found it, holds the data owner
                 # slot of the check folder and nothing else (ADR 0176,
                 # addendum); every other rule of the slot stays.
-                or (check_owner and slot == "data_owner" and folder == CHECK_FOLDER and not deputy)
+                check_owner=check_owner and not deputy,
+                reviewer=reviewer,
+                groups=groups,
             )
-            if slot == service_accounts.SLOT:
-                # FLO-27-A4: the person who may assign the named account.
-                designated = await ServiceAccountRights.may_assign(
-                    con, await self._account(con, release_id), person, row["environment"]
-                )
             authors = authors_of(row)
             four_eyes = self.four_eyes.on()
             own = bool(person) and person in authors
@@ -559,11 +718,13 @@ class Releases:
                 person=person,
                 slot=slot,
                 designated=designated,
+                four_eyes=four_eyes,
             )
             if reason:
                 raise ReleaseError(REFUSALS[reason], "" if reason != "review_self" else "four_eyes")
             if decision == "approve":
                 await self._llm_gate(con, release_id)
+            repeated = any(d.person == person for d in taken)
             if deputy or taken:
                 deputies = {
                     d["deputy"]
@@ -573,12 +734,15 @@ class Releases:
                         release_id,
                     )
                 }
-                if deputy and deputy in {*row["authors"], row["submitter"]}:
-                    raise ReleaseError(REFUSALS["own_work"])
-                if (deputy and deputy in {d.person for d in taken} | deputies) or (
+                deputy_own = bool(deputy) and deputy in {*row["authors"], row["submitter"]}
+                twice = (bool(deputy) and deputy in {d.person for d in taken} | deputies) or (
                     person in deputies
-                ):
+                )
+                if four_eyes and deputy_own:
+                    raise ReleaseError(REFUSALS["own_work"])
+                if four_eyes and twice:
                     raise ReleaseError(REFUSALS["same_person"])
+                repeated = repeated or deputy_own or twice
             await con.execute(
                 "INSERT INTO flow_api.release_decisions (release_id, slot, person, decision,"
                 " deputy, reason) VALUES ($1, $2, $3, $4, $5, $6)",
@@ -596,12 +760,7 @@ class Releases:
             if late:
                 # The data owner's review of an express release (SE-56 d): an
                 # approval ends the review period, a rejection blocks.
-                await con.execute(
-                    "UPDATE flow_api.releases SET review_due = NULL,"
-                    " blocked_at = CASE WHEN $2 THEN clock_timestamp() END WHERE id = $1",
-                    release_id,
-                    decision == "reject",
-                )
+                await _reviewed_late(con, row, refused=decision == "reject")
             else:
                 state = outcome(
                     row["slots"], [*taken, Decision(slot, person, decision)], express=row["express"]
@@ -629,7 +788,7 @@ class Releases:
                     "state": state,
                     "express": bool(row["express"]),
                     "four_eyes": four_eyes,
-                    "selbstfreigabe": own,
+                    "selbstfreigabe": own or repeated,
                     "reason_given": bool(given),
                     **({"deputy_for": person} if deputy else {}),
                 },
@@ -649,6 +808,31 @@ class Releases:
             return bool(environment) and await ServiceAccountRights.may_assign(
                 con, account, person, str(environment)
             )
+
+    async def assigners(self, release_id: int) -> tuple[str, list[str]]:
+        """The service account of the release and the persons who hold
+        ``assign`` for it in the release's environment and can still sign
+        in (FLO-27-A4)."""
+        async with self.pool.acquire() as con:
+            environment = await con.fetchval(
+                "SELECT environment FROM flow_api.releases WHERE id = $1", release_id
+            )
+            account = await self._account(con, release_id)
+            if not account or not environment:
+                return account, []
+            # A person the directory knows as inactive or locked cannot sign
+            # in to decide; one it does not know is kept, as ``may_assign`` does.
+            rows = await con.fetch(
+                "SELECT r.subject FROM flow_access.service_account_rights r"
+                " LEFT JOIN flow_directory.persons p ON p.person_id = r.subject"
+                " WHERE r.revoked_at IS NULL AND r.\"right\" = 'assign' AND r.kind = 'person'"
+                " AND r.account = $1 AND r.environment = $2"
+                " AND (p.person_id IS NULL OR (p.active AND p.locked_at IS NULL))"
+                " ORDER BY r.subject",
+                account,
+                str(environment),
+            )
+            return account, [str(r["subject"]) for r in rows]
 
     @staticmethod
     async def _account(con: asyncpg.Connection, release_id: int) -> str:
@@ -690,6 +874,13 @@ class Releases:
             )
             if workflow is None:
                 return False
+            await _block_unreviewed(
+                con,
+                await con.fetchrow(
+                    "SELECT id, workflow, environment FROM flow_api.releases WHERE id = $1",
+                    release_id,
+                ),
+            )
             await governance.append(
                 con,
                 "release.blocked",
@@ -740,6 +931,20 @@ class Releases:
             if locked is None or locked["state"] != "approved" or locked["blocked_at"]:
                 raise ReleaseError("FLOW-API-CONFLICT", "release is not approved")
             await self._llm_gate(con, release_id)
+        # SE-56 d: the review an express release still owes does not end with
+        # it. A cosmetic change adopted on top runs the same behaviour, and a
+        # further express release has no review of its own yet, so the debt
+        # passes to the successor with its first due time: the data owner
+        # decides on the version that runs, and an overdue review blocks it.
+        owed = await con.fetchrow(
+            "SELECT id, review_due FROM flow_api.releases"
+            " WHERE workflow = $1 AND environment = $2 AND state = 'active'"
+            " AND review_due IS NOT NULL AND blocked_at IS NULL AND id <> $3"
+            " ORDER BY id DESC LIMIT 1",
+            release["workflow"],
+            release["environment"],
+            release_id,
+        )
         await con.execute(
             "UPDATE flow_api.releases SET state = 'superseded'"
             " WHERE workflow = $1 AND environment = $2 AND state = 'active'",
@@ -751,13 +956,27 @@ class Releases:
             " decided_at = coalesce(decided_at, clock_timestamp()) WHERE id = $1",
             release_id,
         )
+        passed_on = None
+        if owed is not None:
+            passed_on = await con.fetchval(
+                "UPDATE flow_api.releases SET express = true,"
+                " review_due = LEAST(coalesce(review_due, $2), $2)"
+                " WHERE id = $1 AND ($3 OR review_due IS NOT NULL) RETURNING id",
+                release_id,
+                owed["review_due"],
+                slot == "adopt",
+            )
         await governance.append(
             con,
             "release.activated",
             object_kind="workflow",
             object_id=release["workflow"],
             actor=actor,
-            detail={"release": release_id, "slot": slot or "approved"},
+            detail={
+                "release": release_id,
+                "slot": slot or "approved",
+                **({"review_owed_from": owed["id"]} if owed and passed_on else {}),
+            },
             # The activation is one action with one row: the one of the
             # deployment stored with it (workflow.activated, FLO-52-A1).
             forward=False,
@@ -820,6 +1039,60 @@ class Releases:
         return release_id
 
 
+async def _reviewed_late(con: asyncpg.Connection, release: Any, *, refused: bool) -> None:
+    """The data owner's late decision on an express release: the review
+    period ends; a refusal blocks it and the versions it came from."""
+    await con.execute(
+        "UPDATE flow_api.releases SET review_due = NULL,"
+        " blocked_at = CASE WHEN $2 THEN clock_timestamp() END WHERE id = $1",
+        release["id"],
+        refused,
+    )
+    if refused:
+        await _block_unreviewed(con, release)
+
+
+async def _block_unreviewed(con: asyncpg.Connection, release: Any) -> None:
+    """With a release whose review was refused or ran out, block every
+    earlier version of the workflow that went live and still owes that
+    review: the debt came from them, and a rollback must not make what was
+    refused run again (SE-56 d)."""
+    await con.execute(
+        "UPDATE flow_api.releases SET blocked_at = clock_timestamp()"
+        " WHERE workflow = $1 AND environment = $2 AND id < $3"
+        " AND review_due IS NOT NULL AND blocked_at IS NULL AND activated_at IS NOT NULL",
+        release["workflow"],
+        release["environment"],
+        release["id"],
+    )
+
+
+async def _reviewed_base(
+    pool: asyncpg.Pool, workflow: str, environment: str
+) -> tuple[bool, str | None]:
+    """Whether the active release of ``workflow`` still owes a review, and
+    then the definition of the last release that went live and owes none
+    (None when every version so far owes one)."""
+    owed = await pool.fetchval(
+        "SELECT review_due IS NOT NULL FROM flow_api.releases"
+        " WHERE workflow = $1 AND environment = $2 AND state = 'active'"
+        " ORDER BY id DESC LIMIT 1",
+        workflow,
+        environment,
+    )
+    if not owed:
+        return False, None
+    base: str | None = await pool.fetchval(
+        "SELECT definition FROM flow_api.releases"
+        " WHERE workflow = $1 AND environment = $2 AND state = 'superseded'"
+        " AND activated_at IS NOT NULL AND review_due IS NULL AND blocked_at IS NULL"
+        " ORDER BY id DESC LIMIT 1",
+        workflow,
+        environment,
+    )
+    return True, base
+
+
 async def blocked_capabilities(
     pool: asyncpg.Pool, capabilities: list[str], switches: list[str]
 ) -> list[str]:
@@ -867,6 +1140,15 @@ class Prepared:
     release: dict[str, Any]
     assessment: Assessment
     change: str
+    # ADR 0218: the rules of the installation ask for no approval of this
+    # version although its level is above G.
+    no_approval: bool = False
+
+    @property
+    def alone(self) -> bool:
+        """The level needs no approval: G, or a level the rules of the
+        installation leave without one. ``second_person`` still overrides."""
+        return self.assessment.level == "G" or self.no_approval
 
     @property
     def second_person(self) -> bool:
@@ -926,7 +1208,16 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         old = Version(
             report.behaviour_digest, active.get("lock") or {}, tuple(active["capabilities"])
         )
-        diff = workflows.diff(active["definition"], text, registry, environment)
+        # The diff is what a reviewer reads. While the version that runs
+        # still owes a review (an express release, or a change adopted on top
+        # of one), a diff against it would leave out what nobody reviewed:
+        # compare with the last version that met its requirement instead, or
+        # show the whole workflow as new when there is none (SE-56 d).
+        owed, base = await _reviewed_base(deployments.pool, meta["name"], environment.name)
+        if not owed:
+            diff = workflows.diff(active["definition"], text, registry, environment)
+        elif base is not None:
+            diff = workflows.diff(base, text, registry, environment)
         if environment.evaluation_gate:
             known = await verdicts(deployments.pool, meta["name"])
             await _evaluated(planner, active, text, lock, known)
@@ -941,6 +1232,25 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         slots = [s for s in slots if s != "self"]
         if "reviewer" not in slots:
             slots.insert(0, "reviewer")
+    # ADR 0218: the rules of the installation may leave a team workflow
+    # without an approval. The version then carries the slot of level G, the
+    # author's own, and the rules it was prepared with.
+    rules = await approval_rules.in_force(deployments.pool)
+    free = no_approval(
+        rules,
+        level=assessment.level,
+        slots=slots,
+        untrusted_origin=bool(untrusted),
+        service_account=account is not None,
+    )
+    if free:
+        slots = [SELF]
+    # ADR 0218: the entries of the level take the place of the reviewers and
+    # are frozen with the version.
+    named = () if free else rules.of(assessment.level)
+    with_entries = entry_slots(slots, named)
+    approvers = [e.plain() for e in named] if with_entries != slots else None
+    slots = with_entries
     release = {
         "workflow": meta["name"],
         "folder": meta["folder"],
@@ -960,8 +1270,10 @@ async def prepare(  # noqa: PLR0913 - the facts a release is built from
         "submitter": submitter,
         "authors": sorted(authors),
         "untrusted_origin": untrusted,
+        "rules_version": rules.version or None,
+        "approvers": approvers,
     }
-    return Prepared(planned, release, assessment, release["change_class"])
+    return Prepared(planned, release, assessment, release["change_class"], no_approval=free)
 
 
 async def _evaluated(
@@ -1028,6 +1340,32 @@ def escalation_days(text: str | None) -> int:
     if not 1 <= value <= 30:  # noqa: PLR2004 - documented bound
         raise ValueError("FLOW_RELEASE_ESCALATION_DAYS must be between 1 and 30")
     return value
+
+
+async def escalate_and_remind(releases: Releases, notifications: Any) -> int:
+    """Escalate what waited too long (ADR 0059) and remind who can decide it
+    and the administrators it went to (issue 189). The escalation stands
+    when nobody is reached: a failure of the reminder is logged."""
+    new = await releases.escalate()
+    for one in new if notifications is not None else ():
+        try:
+            persons, groups, never = await releases.deciders(int(one["release"]))
+            async with releases.pool.acquire() as con, con.transaction():
+                await notifications.release_waiting(
+                    con,
+                    release=int(one["release"]),
+                    slot=str(one["slot"]),
+                    workflow=str(one["workflow"]),
+                    folder=str(one["folder"]),
+                    submitter=str(one["submitter"] or ""),
+                    persons=persons,
+                    groups=groups,
+                    roles=("flow-admin",),
+                    exclude=never,
+                )
+        except Exception as exc:  # noqa: BLE001 - the escalation stands without the reminder
+            log.warning("release %s: reminder not sent (%s)", one["release"], type(exc).__name__)
+    return len(new)
 
 
 async def block_overdue(releases: Releases, layer: Any) -> int:

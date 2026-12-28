@@ -633,8 +633,12 @@ STEP_FORMS: dict[str, dict[str, Any]] = {
                     (
                         "Mögliche Entscheidungen",
                         "Possible decisions",
-                        "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt.",
-                        "The answers the person chooses from, separated by commas.",
+                        "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt,"
+                        " etwa „Genehmigen, Ablehnen, Rückfrage“. Eigene Wörter speichert Flow"
+                        " klein und ohne Umlaute (rueckfrage).",
+                        "The answers the person chooses from, separated by commas, such as"
+                        ' "Approve, Reject, Query". Flow stores words of its own in small'
+                        " letters (query).",
                     )
                 ),
             },

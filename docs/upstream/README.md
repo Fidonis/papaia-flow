@@ -16,6 +16,7 @@ target repository. All proposals in one file: [proposals.md](proposals.md).
 | [CORE-P05](core-p05-model-gateway-over-tls.md) | The model gateway over TLS (local CA, mutual TLS) under `kritis`, with the `https` address and CA handed to the add-ons | `papaia` @ `fbdb54e` | draft, not filed | no |
 | [CORE-P06](core-p06-flow-section-in-the-add-on-manifest.md) | A `flow:` section in the add-on manifest: events and actions an add-on offers to Flow | `papaia` @ `fbdb54e` | applied on a local branch, not pushed | yes |
 | [CORE-P07](core-p07-manifests-of-installed-add-ons.md) | A directory of the manifests of installed add-ons, and a way in for their events | `papaia` @ `ac0a76c` | applied on a local branch, not pushed | yes |
+| [CORE-P08](core-p08-approved-callers-in-the-catalog.md) | Approved callers of an entry (`azp`) in the platform catalog, and the pairing `flow-engine` → `mcp-qdrant` | `papaia` @ `830e6e5` | draft, not filed | no |
 | [ADDONS-P01](addons-p01-document-archive-events.md) | The document archive declares `document.added` and a read action | `papaia-addons` @ `d506a84` | applied on a local branch, not pushed | yes |
 | [SUITE-P01](suite-p01-security-policy.md) | One security policy and one reporting path | all suite repositories | draft, not filed | no |
 | [ASSIST-P01](assist-p01-gate-bindings.md) | Gate bindings persisted and tied to the Flow run | `papaia-assist` @ `33f2cd7` | draft, not filed | no |
@@ -28,6 +29,7 @@ target repository. All proposals in one file: [proposals.md](proposals.md).
 | [STUDIO-P04](studio-p04-one-deputy-record.md) | One deputy record for the suite, 90 days | `papaia-studio` @ `47ccf85` | draft, not filed | step 1 yes |
 | [SUITE-P03](suite-p03-data-subject-requests.md) | Data-subject requests across the suite: one intake, one module contract, one export envelope | `papaia-studio`, `papaia-manager` and modules | draft, not filed | no |
 | [SUITE-P04](suite-p04-model-catalogue-and-service-keys.md) | Model catalogue for modules and a gateway key per module | `papaia` @ `717dc5b`, `papaia-studio` @ `6156ed9` | draft, not filed | no |
+| [CORE-P09](core-p09-source-of-core-events.md) | The CloudEvents source of events a core profile sends to Flow | `papaia` @ `1ccc59a` | draft, not filed | no |
 
 ## Knowledge map
 

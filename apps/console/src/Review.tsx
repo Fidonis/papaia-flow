@@ -12,6 +12,7 @@ import {
   type Decision,
   type Line,
   type ModelDependent,
+  type OutlineItem,
   type Release,
   type Result,
 } from "./releaseApi";
@@ -38,7 +39,7 @@ export interface ReviewProps {
   readonly turnOn?: (id: number, csrf: string) => Promise<Result<string | null>>;
 }
 
-const SLOTS = new Set(["reviewer", "data_owner", "dpo", "works_council", "service_account"]);
+const SLOTS = new Set(["reviewer", "data_owner", "dpo", "works_council", "service_account", "entry:1", "entry:2"]);
 const CHANGE_KEYS: Readonly<Record<string, TextKey>> = {
   first_version: "change.firstVersion",
   step_added: "change.stepAdded",
@@ -89,6 +90,19 @@ export function ChangeList({ lang, changes }: { readonly lang: Language; readonl
         );
       })}
     </List>
+  );
+}
+
+/** What the workflow does, in order: triggers first, nested steps indented. */
+function Outline({ lang, items }: { readonly lang: Language; readonly items: readonly OutlineItem[] }) {
+  return (
+    <ol className="flow-review-outline">
+      {items.map((o, i) => (
+        <li key={i} style={{ marginInlineStart: `${o.depth * 1.5}rem` }}>
+          {text(lang, o.kind === "trigger" ? "review.outlineTrigger" : "review.outlineStep", { name: o.name, kind: o.block[lang] ?? o.block.en ?? "" })}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -225,6 +239,11 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
       <Alert tone={r.state === "active" || r.state === "approved" ? "success" : r.state === "rejected" ? "warning" : "info"}>
         <Message>{statusLine(lang, r, version)}</Message>
       </Alert>
+      {r.state === "submitted" && r.unfillableAccount !== null && (
+        <Alert tone="warning">
+          <Message>{text(lang, "review.unfillable", { account: r.unfillableAccount })}</Message>
+        </Alert>
+      )}
       {rejection !== undefined && (
         <p>
           {text(lang, "review.reason")} {rejection.reason}
@@ -243,10 +262,22 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           {text(lang, "review.note")} {r.changeNote}
         </p>
       )}
+      {r.outline.length > 0 && (
+        <Card title={text(lang, "review.outline")} id="review-outline">
+          <Outline lang={lang} items={r.outline} />
+          <p>
+            <a href={`/workflows/${encodeURIComponent(r.workflow)}`}>{text(lang, "review.openWorkflow", { name: r.title })}</a>
+          </p>
+        </Card>
+      )}
       <Card title={text(lang, "review.changes")} id="review-changes">
         {r.versionBefore !== null && <p>{text(lang, "review.against", { version: r.versionBefore })}</p>}
         <ChangeList lang={lang} changes={r.changes} />
-        <Compare lang={lang} lines={r.lines} cut={r.cut} />
+        {/* The text compare is for those who want the details (round 2, no. 9). */}
+        <details>
+          <summary>{text(lang, "review.compareShow")}</summary>
+          <Compare lang={lang} lines={r.lines} cut={r.cut} />
+        </details>
       </Card>
       {r.modelDependent.length > 0 && <ModelNotice lang={lang} steps={r.modelDependent} />}
       {r.decisions.length > 0 && (
@@ -335,6 +366,13 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
           onCancel={() => setAsking(null)}
         >
           <p>{text(lang, "review.activateAffects", { name: r.title })}</p>
+          {r.existingFiles.map((e, i) => (
+            <p key={i} role="note">
+              {text(lang, e.subfolders ? "review.existingFilesBelow" : "review.existingFiles", {
+                folder: e.directory === "" ? text(lang, "review.existingFilesRoot") : `„${e.directory}“`,
+              })}
+            </p>
+          ))}
         </Confirm>
       )}
     </div>

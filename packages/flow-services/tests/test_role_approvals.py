@@ -17,7 +17,7 @@ import uuid
 from typing import Any
 
 import httpx
-from api_support import ALL, ApiRig, api_rig, approvals_of, auth
+from api_support import ALL, ApiRig, api_rig, approvals_of, auth, follow_four_eyes
 from engine_support import dsn, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
@@ -120,6 +120,17 @@ def test_a_role_task_reaches_every_person_of_the_role_and_nobody_else(dsn: str) 
             assert (refused.status_code, refused.json()["code"]) == (
                 403,
                 "FLOW-APPROVAL-NOT-ASSIGNED",
+            )
+            # Eva holds the role but no role on the folder: the task is hers
+            # and listed, and the page says why it does not open.
+            (hers,) = await _tasks(r, "eva", REVIEWER, groups=())
+            assert hers["ref"]["task"] == task["id"]
+            closed = await r.http.get(
+                f"{PREFIX}/approvals/{task['id']}", headers=_who("eva", REVIEWER, groups=())
+            )
+            assert (closed.status_code, closed.json()["code"]) == (
+                403,
+                "FLOW-APPROVAL-FOLDER-ROLE",
             )
             seen = await r.http.get(
                 f"{PREFIX}/approvals/{task['id']}", headers=_who("ben", REVIEWER)
@@ -288,6 +299,37 @@ def test_the_notice_of_a_role_task_goes_to_the_persons_of_the_role(dsn: str) -> 
             )
             # The starter holds the role but never decides the own run.
             assert [x["person_id"] for x in rows] == ["P-ben", "P-dana"]
+
+    run(body())
+
+
+def test_four_eyes_off_asks_the_starter_and_counts_them_for_the_reach(dsn: str) -> None:  # noqa: F811
+    """ADR 0205: while four eyes are off the starter may decide the own run,
+    so the starter is told about the task, sees it and keeps it reachable;
+    switched on, the starter no longer counts and the task is marked."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await follow_four_eyes(r, "off")
+            directory = Directory(r.env.pool, "idp")
+            ben = Person("P-ben", "kc-ben", "ben", True, (ALL,), roles=(REVIEWER,))
+            starter = Person("P-u-1", "kc-u-1", "u-1", True, (ALL,), roles=(REVIEWER,))
+            await directory.reconcile([ben, starter])
+            await _waiting(r)
+            rows = await r.env.pool.fetch(
+                "SELECT DISTINCT d.person_id FROM flow_api.notification_deliveries d"
+                " JOIN flow_api.notifications n ON n.id = d.notification_id"
+                " WHERE n.kind = 'approval' ORDER BY 1"
+            )
+            assert [x["person_id"] for x in rows] == ["P-ben", "P-u-1"]
+            assert len(await _tasks(r, "u-1", REVIEWER)) == 1
+            # Ben loses the role: the starter still reaches the task.
+            await directory.reconcile([Person("P-ben", "kc-ben", "ben", True, (ALL,), roles=()),
+                                       starter])  # fmt: skip
+            assert (await approvals_of(r).sync(now=NOW))["unreachable"] == 0
+            await follow_four_eyes(r, "on")
+            assert (await approvals_of(r).sync(now=NOW))["unreachable"] == 1
+            assert await _tasks(r, "u-1", REVIEWER) == []
 
     run(body())
 

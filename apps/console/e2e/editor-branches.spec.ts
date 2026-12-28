@@ -72,7 +72,13 @@ const COMPLETE: Saved = { empty: [], issues: [] };
 /** Picks a block in the block choice of an insert point. */
 async function insertAt(page: Page, point: string, block: string, keepOpen = false): Promise<void> {
   await page.getByRole("button", { name: point }).click();
-  await page.getByRole("dialog", { name: "Baustein wählen" }).getByRole("button", { name: block, exact: true }).click();
+  const choice = page.getByRole("dialog", { name: "Baustein wählen" });
+  const wanted = choice.getByRole("button", { name: block, exact: true });
+  if (!(await wanted.isVisible())) {
+    // A block that needs a file or data the workflow does not bring yet is listed under "Weitere Bausteine".
+    await choice.locator("summary").click();
+  }
+  await wanted.click();
   if (keepOpen) {
     // The settings stay open; the workflow shows beside them.
     await page.getByRole("button", { name: "Ablauf daneben zeigen" }).click();
@@ -330,7 +336,7 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   await saved;
   await configure(page, "Benachrichtigen", async (form) => {
     await form.getByLabel("Art von „Empfänger“").selectOption({ label: "Gruppe" });
-    await form.getByRole("textbox", { name: "Empfänger" }).fill("office");
+    await form.getByRole("combobox", { name: "Empfänger", exact: true }).fill("office");
     await form.getByRole("textbox", { name: "Nachricht" }).fill("Ein PDF ist da.");
   });
   await configure(page, "Zwischenergebnis ablegen", FILED);
@@ -435,7 +441,7 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   // only when their condition holds, so every step is reached.
   const shipped = JSON.parse(readFileSync(new URL("../test/fixtures/templates.json", import.meta.url), "utf8")) as Record<string, { spec: Record<string, unknown> }>;
   const onboarding = shipped["a2-onboarding"]!;
-  await page.getByRole("button", { name: "Quelltext" }).click();
+  await page.getByRole("button", { name: "Code-Ansicht" }).click();
   const source = page.getByRole("textbox", { name: "Definition als Text" });
   // What the source shows is what is stored: no empty "Sonst".
   expect(await source.inputValue()).not.toContain('"default": []');
@@ -444,7 +450,7 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   saved = savedWith(page, (s) => s.some((step) => step.id === "withdrawn"));
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await saved;
-  await page.getByRole("button", { name: "Quelltext" }).click();
+  await page.getByRole("button", { name: "Code-Ansicht" }).click();
   await expect(page.locator(".flow-editor-step[data-unreachable]")).toHaveCount(0);
   await expect(page.getByText("Wird nie erreicht")).toHaveCount(0);
   await expect(page.locator(".flow-editor-step[data-end-when]").first()).toContainText(", wenn ");

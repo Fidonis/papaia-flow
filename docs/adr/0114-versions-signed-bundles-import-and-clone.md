@@ -15,6 +15,10 @@ superseded_by: null
 
 # ADR 0114: Human versions, signed bundles, import and clone
 
+> Amended by ADR 0205 on 2026-12-16: the draft of an unsigned bundle still
+> needs a release before its first activation; who approves that release
+> follows `approvals.four_eyes` (while it is off, the importer may).
+
 ## Context
 
 A deployment is identified by its digests only (ADR 0007, ADR 0063). That is

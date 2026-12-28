@@ -697,6 +697,7 @@ class Console:
                     Route("/auth/backchannel-logout", self.backchannel, methods=["POST"]),
                     Route("/auth/tasks", self.tasks, methods=["GET"]),
                     Route("/auth/studio-apps", self.studio_apps, methods=["GET"]),
+                    Route("/auth/studio-origin", self.studio_origin, methods=["GET"]),
                     Route("/auth/decision", self.decision, methods=["POST"]),
                     Route("/auth/decision/{result}", self.decision_result, methods=["GET"]),
                     Route("/auth/test-run", self.trial_start, methods=["POST"]),
@@ -1486,6 +1487,26 @@ class Console:
             return _problem(ApiError("FLOW-API-UNAUTHENTICATED", "session ended"), lang)
         return JSONResponse(body, headers={"cache-control": "no-store"})
 
+    async def studio_origin(self, request: Request) -> Response:
+        """Studio's public origin from the catalog (``{"origin": null}`` without
+        Studio) and the origins of all user interfaces of the installation
+        (``own``): the approval page links an entry of Studio only under the
+        first and any other address only under one of the second."""
+        found = await self._session(request)
+        session = found[1] if found is not None else None
+        lang = console_shell.language(
+            session.locale if session else "browser", request.headers.get("accept-language")
+        )
+        if found is None or session is None:
+            return _problem(ApiError("FLOW-API-UNAUTHENTICATED", "no session"), lang)
+        if request.url.query:
+            return _problem(ApiError("FLOW-API-INVALID-REQUEST", "no parameters"), lang)
+        reader = self._studio_app_reader()
+        return JSONResponse(
+            {"origin": reader.origin(), "own": reader.own_origins()},
+            headers={"cache-control": "no-store"},
+        )
+
     # -- decisions with the decision scope (FLO-09, FLO-10-A4; SE-48 b) -----------------
 
     async def _asked_decision(self, request: Request) -> tuple[str, Session, str, int, Any]:
@@ -1570,9 +1591,13 @@ class Console:
         code = query.get("code", "")
         if query.get("error") == "invalid_scope":
             # flow-console is not among the decision clients of the realm.
-            status, body = _refused(
-                "FLOW-APPROVAL-SCOPE-REQUIRED", "not a decision client", pending
+            log.warning(
+                "console decision refused: the identity provider knows no scope %s for %s;"
+                " approvals cannot be decided until the realm is set up (flow-doctor realm)",
+                DECIDE,
+                self.config.client_id,
             )
+            status, body = _refused("FLOW-APPROVAL-NOT-SET-UP", "not a decision client", pending)
         elif "error" in query or not _PARAM.fullmatch(code):
             status, body = _refused("FLOW-API-UNAUTHENTICATED", "no code", pending)
         else:
@@ -1616,7 +1641,13 @@ class Console:
         if principal.subject != pending.subject or claims["sub"] != pending.subject:
             raise RefusalError("FLOW-API-UNAUTHENTICATED", "another person")
         if DECIDE not in principal.scopes:
-            raise RefusalError("FLOW-APPROVAL-SCOPE-REQUIRED", "scope not granted")
+            log.warning(
+                "console decision refused: the token of %s lacks the scope %s;"
+                " approvals cannot be decided until the realm is set up (flow-doctor realm)",
+                self.config.client_id,
+                DECIDE,
+            )
+            raise RefusalError("FLOW-APPROVAL-NOT-SET-UP", "scope not granted")
         return str(tokens["access_token"])
 
     async def _decide(self, pending: _Decision, code: str) -> tuple[int, Any]:

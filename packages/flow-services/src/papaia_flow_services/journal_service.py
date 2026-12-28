@@ -40,7 +40,7 @@ from typing import Any
 
 from papaia_kit.erasure import JournalError, Kind
 
-from papaia_flow_services import erasure_journal
+from papaia_flow_services import erasure_copy, erasure_journal
 
 log = logging.getLogger("papaia.flow.journal")
 
@@ -169,4 +169,5 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - the process
             "the journal service needs FLOW_ERASURE_KEY_FILE, FLOW_ERASURE_TARGET_DIR,"
             " FLOW_ERASURE_LOCAL_DIR and FLOW_ERASURE_SOCKET"
         )
+    erasure_copy.LocalCopy(Path(env[erasure_journal.LOCAL_ENV].strip())).start()
     await Service(recorder, Path(path)).run()

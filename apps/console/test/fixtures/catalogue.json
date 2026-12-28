@@ -1871,8 +1871,8 @@
       "minItems": 1,
       "type": "array",
       "x-description": {
-       "de": "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt.",
-       "en": "The answers the person chooses from, separated by commas."
+       "de": "Die Antworten, zwischen denen die Person wählt, durch Komma getrennt, etwa „Genehmigen, Ablehnen, Rückfrage“. Eigene Wörter speichert Flow klein und ohne Umlaute (rueckfrage).",
+       "en": "The answers the person chooses from, separated by commas, such as \"Approve, Reject, Query\". Flow stores words of its own in small letters (query)."
       },
       "x-title": {
        "de": "Mögliche Entscheidungen",
@@ -3613,6 +3613,16 @@
        "de": "Wie |money, |number und |date in der Vorlage geschrieben werden; leer = deutsch.",
        "en": "How |money, |number and |date in the template are written; empty = German."
       },
+      "x-enum-titles": {
+       "de": [
+        "Deutsch",
+        "Englisch"
+       ],
+       "en": [
+        "German",
+        "English"
+       ]
+      },
       "x-title": {
        "de": "Schreibweise",
        "en": "Way of writing"
@@ -3627,6 +3637,18 @@
       "x-description": {
        "de": "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
        "en": "Stop (error), leave it empty (empty) or mark the place (mark)."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Abbrechen mit Fehler",
+        "Leer lassen",
+        "Sichtbar markieren"
+       ],
+       "en": [
+        "Stop with an error",
+        "Leave empty",
+        "Mark visibly"
+       ]
       },
       "x-title": {
        "de": "Wenn ein Wert fehlt",
@@ -3706,6 +3728,246 @@
     "en": "Fill a Word template"
    },
    "type": "docs/docx_fill@1"
+  },
+  {
+   "connects": false,
+   "data_class_max": null,
+   "description": {
+    "de": "Prüft, ob die Zitate und Zahlen eines vom Modell geschriebenen Textes in den Fundstellen stehen, und nummeriert die Belege.",
+    "en": "Checks that the quotations and figures of a text a model wrote stand in the passages, and numbers the references."
+   },
+   "effect": "read",
+   "example": {
+    "input": {
+     "passages": [
+      {
+       "page_end": 3,
+       "page_start": 3,
+       "payload": {
+        "source": "vertraege/rahmenvertrag.pdf",
+        "text": "Es gilt eine Mindestlaufzeit von 24 Monaten.",
+        "title": "Rahmenvertrag"
+       }
+      }
+     ],
+     "sections": {
+      "leistung": [
+       {
+        "quotes": [
+         "Mindestlaufzeit von 24 Monaten"
+        ],
+        "text": "Der Vertrag läuft zwei Jahre."
+       }
+      ]
+     }
+    },
+    "output": {
+     "paragraphs": 1,
+     "sources": [
+      {
+       "label": "Rahmenvertrag, S. 3",
+       "number": 1,
+       "pages": "S. 3",
+       "source": "vertraege/rahmenvertrag.pdf",
+       "title": "Rahmenvertrag"
+      }
+     ],
+     "supported": 1,
+     "texts": {
+      "leistung": "Der Vertrag läuft zwei Jahre. [1]"
+     },
+     "unsupported": []
+    },
+    "title": {
+     "de": "Die Leistungsbeschreibung nennt die Laufzeit mit Verweis auf den Rahmenvertrag.",
+     "en": "The scope of work states the term with a reference to the framework contract."
+    }
+   },
+   "identity": null,
+   "input_schema": {
+    "properties": {
+     "language": {
+      "enum": [
+       "de",
+       "en"
+      ],
+      "x-description": {
+       "de": "Wie Seiten und fehlende Belege geschrieben werden; leer = deutsch.",
+       "en": "How pages and missing sources are written; empty = German."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Deutsch",
+        "Englisch"
+       ],
+       "en": [
+        "German",
+        "English"
+       ]
+      },
+      "x-title": {
+       "de": "Sprache",
+       "en": "Language"
+      }
+     },
+     "order": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "x-description": {
+       "de": "Die Abschnitte, wie sie im Dokument stehen; danach wird nummeriert. Je Zeile ein Eintrag.",
+       "en": "The sections as they stand in the document; numbers follow it. One entry per line."
+      },
+      "x-title": {
+       "de": "Reihenfolge",
+       "en": "Order"
+      }
+     },
+     "passages": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Treffer der Suche, die das Modell gelesen hat.",
+       "en": "The search hits the model has read."
+      },
+      "x-title": {
+       "de": "Fundstellen",
+       "en": "Passages"
+      }
+     },
+     "sections": {
+      "type": "object",
+      "x-description": {
+       "de": "Antwort des Modells: je Abschnitt eine Liste von Absätzen mit text und quotes.",
+       "en": "Answer of the model: per section a list of paragraphs with text and quotes."
+      },
+      "x-title": {
+       "de": "Abschnitte",
+       "en": "Sections"
+      }
+     },
+     "unsupported": {
+      "enum": [
+       "error",
+       "mark",
+       "drop"
+      ],
+      "x-description": {
+       "de": "Abbrechen (error), im Text markieren (mark) oder weglassen (drop).",
+       "en": "Stop (error), mark it in the text (mark) or leave it out (drop)."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Abbrechen mit Fehler",
+        "Sichtbar markieren",
+        "Weglassen"
+       ],
+       "en": [
+        "Stop with an error",
+        "Mark visibly",
+        "Leave out"
+       ]
+      },
+      "x-title": {
+       "de": "Absatz ohne Beleg",
+       "en": "Paragraph without proof"
+      }
+     }
+    },
+    "required": [
+     "sections",
+     "passages"
+    ],
+    "type": "object",
+    "x-order": [
+     "sections",
+     "passages",
+     "order",
+     "language",
+     "unsupported"
+    ]
+   },
+   "kind": "action",
+   "origin": "provider",
+   "output_schema": {
+    "properties": {
+     "paragraphs": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Absätze geprüft wurden.",
+       "en": "How many paragraphs were checked."
+      },
+      "x-title": {
+       "de": "Absätze",
+       "en": "Paragraphs"
+      }
+     },
+     "plain": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Abschnitt nur die belegten Absätze, ohne Nummern und Vermerke.",
+       "en": "Per section the paragraphs with proof alone, without numbers and marks."
+      },
+      "x-title": {
+       "de": "Texte ohne Nummern",
+       "en": "Texts without numbers"
+      }
+     },
+     "sources": {
+      "type": "array",
+      "x-description": {
+       "de": "Die Fundorte mit Nummer, Titel und Seiten.",
+       "en": "The references with number, title and pages."
+      },
+      "x-title": {
+       "de": "Fundorte",
+       "en": "References"
+      }
+     },
+     "supported": {
+      "type": "integer",
+      "x-description": {
+       "de": "Wie viele Absätze einen gefundenen Beleg haben.",
+       "en": "How many paragraphs have a quotation that was found."
+      },
+      "x-title": {
+       "de": "Belegte Absätze",
+       "en": "Paragraphs with proof"
+      }
+     },
+     "texts": {
+      "type": "object",
+      "x-description": {
+       "de": "Je Abschnitt der Text mit Nummern wie [1].",
+       "en": "Per section the text with numbers such as [1]."
+      },
+      "x-title": {
+       "de": "Texte",
+       "en": "Texts"
+      }
+     },
+     "unsupported": {
+      "type": "array",
+      "x-description": {
+       "de": "Absätze, deren Zitat oder Zahl nicht in den Fundstellen steht.",
+       "en": "Paragraphs whose quotation or figure does not stand in the passages."
+      },
+      "x-title": {
+       "de": "Ohne Beleg",
+       "en": "Without proof"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "provider": "docs",
+   "repeatability": "safe",
+   "tags": [],
+   "title": {
+    "de": "Belege eines Textes prüfen",
+    "en": "Check the proof of a text"
+   },
+   "type": "docs/cited_text@1"
   },
   {
    "config_schema": {
@@ -3980,6 +4242,17 @@
    "origin": "provider",
    "output_schema": {
     "properties": {
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
+      }
+     },
      "path": {
       "type": "string",
       "x-description": {
@@ -4111,6 +4384,17 @@
        "en": "Former path"
       }
      },
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
+      }
+     },
      "path": {
       "type": "string",
       "x-description": {
@@ -4228,6 +4512,17 @@
       "x-title": {
        "de": "Datei",
        "en": "File"
+      }
+     },
+     "link": {
+      "type": "string",
+      "x-description": {
+       "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+       "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+      },
+      "x-title": {
+       "de": "Link zur Datei",
+       "en": "Link to the file"
       }
      },
      "media_type": {
@@ -4670,12 +4965,24 @@
        "all"
       ],
       "x-description": {
-       "de": "Welche Mails beim ersten Start zählen: neue ab jetzt, ungelesene oder alle.",
-       "en": "Which mails count at the first start: new ones from now, unread or all."
+       "de": "Gilt nur einmal, wenn der Ablauf aktiviert wird: Welche Mails, die schon im Ordner liegen, ihn starten. Danach startet jede neu eingehende Mail einen Lauf.",
+       "en": "Applies once, when the workflow is activated: which mails already in the folder start it. After that every incoming mail starts a run."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Nur Mails, die ab jetzt eingehen",
+        "Alle ungelesenen Mails im Ordner",
+        "Alle Mails im Ordner"
+       ],
+       "en": [
+        "Only mails that arrive from now on",
+        "All unread mails in the folder",
+        "All mails in the folder"
+       ]
       },
       "x-title": {
-       "de": "Beginnen mit",
-       "en": "Start with"
+       "de": "Beim ersten Start",
+       "en": "At the first start"
       }
      },
      "subject_contains": {
@@ -5463,6 +5770,20 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Eingangsregister",
+        "Spule (Ausgang)",
+        "Digitaler Eingang"
+       ],
+       "en": [
+        "Holding register",
+        "Input register",
+        "Coil (output)",
+        "Discrete input"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -5481,7 +5802,17 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
@@ -5573,6 +5904,20 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Eingangsregister",
+        "Spule (Ausgang)",
+        "Digitaler Eingang"
+       ],
+       "en": [
+        "Holding register",
+        "Input register",
+        "Coil (output)",
+        "Discrete input"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -5591,7 +5936,17 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
@@ -5655,6 +6010,16 @@
        "de": "Welche Art von Registern gelesen oder geschrieben wird.",
        "en": "Which kind of registers is read or written."
       },
+      "x-enum-titles": {
+       "de": [
+        "Halteregister",
+        "Spule (Ausgang)"
+       ],
+       "en": [
+        "Holding register",
+        "Coil (output)"
+       ]
+      },
       "x-title": {
        "de": "Bereich",
        "en": "Area"
@@ -5685,7 +6050,17 @@
       "enum": [
        "big",
        "little"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Höherwertiges Wort zuerst",
+        "Niederwertiges Wort zuerst"
+       ],
+       "en": [
+        "High word first",
+        "Low word first"
+       ]
+      }
      }
     },
     "required": [
@@ -5729,7 +6104,19 @@
        "assigned",
        "content_hash",
        "payload_field"
-      ]
+      ],
+      "x-enum-titles": {
+       "de": [
+        "Beim Empfang vergeben",
+        "Aus dem Inhalt berechnet",
+        "Aus einem Feld der Nachricht"
+       ],
+       "en": [
+        "Assigned at receipt",
+        "Computed from the content",
+        "From a field of the message"
+       ]
+      }
      },
      "event_id_field": {
       "type": "string"
@@ -6290,6 +6677,18 @@
       "x-description": {
        "de": "Verpasste Termine auslassen, nur den letzten oder alle nachholen.",
        "en": "Leave out missed times, catch up only the last one or all."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Verpasste Termine auslassen",
+        "Nur den letzten verpassten nachholen",
+        "Alle verpassten nachholen"
+       ],
+       "en": [
+        "Skip missed times",
+        "Catch up only the latest missed one",
+        "Catch up all missed ones"
+       ]
       },
       "x-title": {
        "de": "Nach einem Ausfall",
@@ -7124,6 +7523,20 @@
       "x-description": {
        "de": "Wie Flow prüft, dass die Nachricht vom richtigen Absender kommt.",
        "en": "How Flow checks that the message comes from the right sender."
+      },
+      "x-enum-titles": {
+       "de": [
+        "Standard Webhooks (signiert)",
+        "Eigene Signatur (HMAC)",
+        "Anmeldung (OIDC)",
+        "Zertifikat (mTLS)"
+       ],
+       "en": [
+        "Standard Webhooks (signed)",
+        "Own signature (HMAC)",
+        "Sign-in (OIDC)",
+        "Certificate (mTLS)"
+       ]
       },
       "x-title": {
        "de": "Art der Prüfung",

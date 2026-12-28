@@ -74,7 +74,8 @@ _IMAGE_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 class DecisionError(ValueError):
     """A decision on a registration that is not allowed: ``not_proposed``
-    (nothing to decide) or ``same_person`` (the registering person)."""
+    (nothing to decide) or ``same_person`` (the registering person while
+    four eyes are on)."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -306,9 +307,23 @@ class Registry:
                 )
             return state, digest
 
-    async def decide(self, provider: str, *, approve: bool, actor: str, reason: str) -> str:
-        """Approve or reject a proposed registration (four eyes: never the
-        registering person). Returns the new state."""
+    async def decide(
+        self, provider: str, *, approve: bool, actor: str, reason: str, four_eyes: bool = True
+    ) -> str:
+        """Approve or reject a proposed registration. Returns the new state;
+        see :meth:`decision`."""
+        state, _ = await self.decision(
+            provider, approve=approve, actor=actor, reason=reason, four_eyes=four_eyes
+        )
+        return state
+
+    async def decision(
+        self, provider: str, *, approve: bool, actor: str, reason: str, four_eyes: bool = True
+    ) -> tuple[str, bool]:
+        """Approve or reject a proposed registration: the new state, and
+        whether the registering person decided it. That person decides only
+        while ``four_eyes`` (the setting of the platform, E-18) is off; the
+        decision is then a self-approval (ADR 0205)."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
                 "SELECT state, registered_by FROM flow_providers.providers"
@@ -319,7 +334,8 @@ class Registry:
                 raise LookupError(f"unknown provider {provider}")
             if row["state"] != "proposed":
                 raise DecisionError("not_proposed")
-            if not actor or actor == row["registered_by"]:
+            own = actor == row["registered_by"]
+            if not actor or (own and four_eyes):
                 raise DecisionError("same_person")
             state = "accepted" if approve else "rejected"
             # An approval makes the proposal the registration Flow calls with;
@@ -343,7 +359,7 @@ class Registry:
                 actor,
                 reason,
             )
-            return state
+            return state, own
 
     async def set_reach(self, provider: str, reach: str) -> None:
         """Direct call or back channel (AR-61: decided in the registry)."""

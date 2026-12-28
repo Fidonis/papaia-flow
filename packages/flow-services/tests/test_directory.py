@@ -97,12 +97,13 @@ def test_scim_needs_a_key_and_keys_rotate(dsn: str, tmp_path: Path) -> None:  # 
                 assert (await scim.get(url, headers=bearer("wrong"))).status_code == 401  # noqa: PLR2004
                 assert (await scim.get(url, headers=bearer(KEY))).status_code == 200  # noqa: PLR2004
                 # Rotation: both keys during the change, then the old one is gone.
-                key_file(tmp_path, ("k1", KEY), ("k2", NEXT))
-                assert (await scim.get(url, headers=bearer(NEXT))).status_code == 200  # noqa: PLR2004
-                key_file(tmp_path, ("k2", NEXT))
                 # A rewrite within the same mtime tick would not be read again.
                 later = keys.stat().st_mtime + 1
+                key_file(tmp_path, ("k1", KEY), ("k2", NEXT))
                 os.utime(keys, (later, later))
+                assert (await scim.get(url, headers=bearer(NEXT))).status_code == 200  # noqa: PLR2004
+                key_file(tmp_path, ("k2", NEXT))
+                os.utime(keys, (later + 1, later + 1))
                 assert (await scim.get(url, headers=bearer(KEY))).status_code == 401  # noqa: PLR2004
                 assert (await scim.get(url, headers=bearer(NEXT))).status_code == 200  # noqa: PLR2004
 
@@ -285,6 +286,7 @@ def test_reconciliation_locks_what_the_idp_disabled_or_removed(dsn: str) -> None
             directory = Directory(r.env.pool, "idp")
             ann = Person("P-ann", "kc-1", "ann", True, ("/flow/a",))
             bob = Person("P-bob", "kc-2", "bob", True, ("/flow/b",))
+            assert not await directory.filled()
             counts = await directory.reconcile([ann, bob])
             assert counts == {"persons": 2, "locked": 0, "check_persons": 0}
             # Mover in the IdP: groups follow the listing.
@@ -296,6 +298,8 @@ def test_reconciliation_locks_what_the_idp_disabled_or_removed(dsn: str) -> None
             # Gone in the IdP: locked as well.
             assert await directory.reconcile([]) == {"persons": 0, "locked": 1, "check_persons": 0}
             assert await directory.apply_locks() == 2  # noqa: PLR2004
+            # They stay recorded, so a lost account of the directory is told.
+            assert await directory.filled()
             # Groups come from the IdP here: SCIM group writes are refused.
             with pytest.raises(Exception, match="IdP"):
                 await directory.put_group(None, "/flow/x", [], actor="t")

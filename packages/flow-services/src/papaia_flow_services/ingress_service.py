@@ -17,6 +17,14 @@ platform network behind the TLS proxy, every body signed with the signing
 secret of the link, no client certificate. The secrets are asked from
 flow-control over the same service channel and kept in memory only.
 
+The platform core renders the address of that listener for the add-ons that
+send events (ADR 0204): ``http://flow-link-in:8446`` in ``standard`` and
+``https`` under a name of the certificate of ``flow-link-in`` under
+``kritis`` only. ``flow-link-in`` forwards bytes and holds no key, so the
+listener serves with that certificate (``FLOW_LINK_CERT``/``FLOW_LINK_KEY``,
+directory ``FLOW_LINK_TLS_DIR``) under ``kritis`` and plain HTTP otherwise,
+also with the certificate handed over (:func:`link_tls`).
+
 Deliveries are shed with ``429`` while the event queue is too deep or too
 old (:mod:`papaia_flow_contract.load_shed`, ADR 0110).
 
@@ -31,7 +39,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -109,6 +117,38 @@ def control_relay(env: dict[str, str]) -> ControlRelay | None:
     return ControlRelay(httpx.AsyncClient(verify=ctx), env["FLOW_CONTROL_URL"])
 
 
+LINK_TLS_DIR = "FLOW_LINK_TLS_DIR"
+
+
+def link_tls(env: Mapping[str, str]) -> tuple[str | None, str | None]:
+    """Certificate and key of the listener for events of add-ons: only under
+    ``kritis``, where the core names it with ``https``; in ``standard`` it
+    names it with ``http``. Set together or not at all; a wrong setting stops
+    the start (ValueError)."""
+    cert = env.get("FLOW_LINK_CERT", "").strip() or None
+    key = env.get("FLOW_LINK_KEY", "").strip() or None
+    if (cert is None) != (key is None):
+        raise ValueError("FLOW_LINK_CERT and FLOW_LINK_KEY are set together or not at all")
+    try:
+        profile = security_profile.profile_of(env)
+    except security_profile.ProfileError as exc:
+        raise ValueError(str(exc)) from exc
+    if profile != security_profile.KRITIS:
+        return None, None
+    return cert, key
+
+
+def require_link_tls(env: Mapping[str, str]) -> None:
+    """Refuse the start under ``kritis`` while the certificate or key of the
+    listener is not readable (fail closed, ADR 0128)."""
+    cert, key = link_tls(env)
+    if cert is None or key is None:
+        return
+    directory = env.get(LINK_TLS_DIR, "").strip()
+    tls = suite_pki.ServiceTls(Path(directory) if directory else Path(cert).parent)
+    tls.require("tls.crt", "tls.key")
+
+
 def link_listener(
     env: dict[str, str], pool: Any, ingress: PgIngress
 ) -> tuple[LinkReceiver, uvicorn.Config] | None:
@@ -119,12 +159,15 @@ def link_listener(
         return None
     secrets = SecretRelay(relay.http, relay.base_url)
     receiver = LinkReceiver(pool, ingress, Evaluator(), secrets, forget=secrets.forget)
+    cert, key = link_tls(env)
     config = uvicorn.Config(
         receiver.app(),
         host=env.get("FLOW_LISTEN_HOST", "0.0.0.0"),  # noqa: S104 - container network only
         port=int(env["FLOW_LINK_PORT"]),
         lifespan="off",
         log_level="warning",
+        ssl_certfile=cert,
+        ssl_keyfile=key,
     )
     return receiver, config
 
@@ -170,6 +213,12 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entr
     drain = install_drain(state, stop, drain_delay(env))
     # New files of the suite PKI: drain and restart with them (ADR 0128).
     pki_watch = suite_pki.start_watch(env, drain)  # noqa: F841 - runs with the loop
+    # And of the certificate of the listener for events of add-ons (ADR 0204).
+    link_watch = (  # noqa: F841 - runs with the loop
+        suite_pki.start_watch({suite_pki.ENV: env.get(LINK_TLS_DIR, "")}, drain)
+        if link_tls(env)[0] is not None
+        else None
+    )
     async with telemetry.running(), probes_running(env, {"database": database_probe(pool)}, state):
         serving = asyncio.create_task(server.serve())
         links = link_listener(env, pool, ingress)
@@ -196,4 +245,5 @@ def main() -> None:  # pragma: no cover - process entry point
     if tls is not None:
         # verify-full towards the database with the CA of the suite PKI (ADR 0128).
         tls.require("ca.crt")
+    require_link_tls(os.environ)
     asyncio.run(serve(dict(os.environ)))

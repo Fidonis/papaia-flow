@@ -139,7 +139,7 @@ def register(top: Any, wf: Any) -> None:
             lambda a: {"name": a.name, "public_key": a.public_key},
             writes=True,
         ),
-        "propose a publisher key; a second person accepts it",
+        "propose a publisher key; it is trusted once accepted (four eyes: a second person)",
     )
     pr.add_argument("--name", required=True)
     pr.add_argument("--public-key", required=True, help="Ed25519, 32 bytes in base64")

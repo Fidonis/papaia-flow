@@ -95,6 +95,7 @@ describe("release pages", () => {
     changes: [{ kind: "step_added", name: "Ablage", from: "", to: "" }],
     lines: [{ op: "+", text: "a" }],
     cut: false,
+    refused: [],
   };
   const DEPUTY: Preview = { ...PREVIEW, level: "H", reasons: ["effect:write"], slots: ["reviewer", "data_owner"], deputyRequired: true, deputy: "P-bert" };
   const API: SubmitApi = {

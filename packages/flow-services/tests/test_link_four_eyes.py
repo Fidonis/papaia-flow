@@ -1,7 +1,7 @@
 """Who releases a link of the catalog (FL-20, FLO-58, E-18, ADR 0141): the
 rules without a database. The four-eyes setting comes from the platform
-catalog and is always on under ``kritis``; write functions from the class
-``confidential`` up always need a second person; at the installation reads
+catalog and is always on under ``kritis``; it alone decides whether a second
+person releases (ADR 0205); at the installation reads
 are released up to the highest class they declare, writes up to the
 ceiling."""
 
@@ -60,24 +60,16 @@ def test_reads_are_released_up_to_their_highest_class_writes_up_to_the_ceiling()
 
 
 @pytest.mark.parametrize("four_eyes", [False, True])
-def test_a_confidential_write_always_needs_a_second_person(four_eyes: bool) -> None:
+def test_only_the_setting_needs_a_second_person(four_eyes: bool) -> None:
+    """ADR 0205: no function keeps a second person for its data class."""
     base = ["four_eyes"] if four_eyes else []
     assert link_install.second_person(_crm(), four_eyes=four_eyes) == base
-    # Reading confidential data is no write.
     assert link_install.second_person(_crm(find_customer="special"), four_eyes=four_eyes) == base
-    for value in ("confidential", "special", "professional_secret", None):
-        assert link_install.second_person(_crm(add_note=value), four_eyes=four_eyes) == [
-            *base,
-            "confidential_write:add_note",
-        ], value
-    # Below confidential one person may release when four eyes are off.
-    assert link_install.second_person(_crm(add_note="employee"), four_eyes=four_eyes) == base
+    for value in ("employee", "confidential", "special", "professional_secret", None):
+        assert link_install.second_person(_crm(add_note=value), four_eyes=four_eyes) == base, value
     sending = _crm(find_customer="confidential")
     sending["actions"][1]["effect"] = "send"
-    assert link_install.second_person(sending, four_eyes=four_eyes) == [
-        *base,
-        "confidential_write:find-customer",
-    ]
+    assert link_install.second_person(sending, four_eyes=four_eyes) == base
 
 
 @pytest.mark.parametrize(

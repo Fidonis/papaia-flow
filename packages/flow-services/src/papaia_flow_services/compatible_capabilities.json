@@ -1,0 +1,159 @@
+{
+ "docs/csv_read@1": {
+  "current": "sha256:422a1c4c4f03a9b4cd5ffe4e37fbc56a7bad59fe5b57704dd83fb99052ae4e7f",
+  "earlier": [
+   "sha256:cbbc313c0ff2ec91edcbe517bcbf21807f6666e79852a498a857de7d6799f854"
+  ]
+ },
+ "docs/csv_write@1": {
+  "current": "sha256:8c72247ba475ada58e42bf8dc379e727d2104fe47e8a5eb4463a39e0a8ed9906",
+  "earlier": [
+   "sha256:996b94910df6e8506c03ab578666f6e39f1178a0f8491f56d0ac02b567f94d00"
+  ]
+ },
+ "docs/pdf_text@1": {
+  "current": "sha256:2832862cc076e52038c66087a32d1f5829799983941e5cc2a1aa575628628779",
+  "earlier": [
+   "sha256:473ba12deb17ac7305c94df5a3a62e9fae7fb791f32f9d7fe49a363014bebb9d"
+  ]
+ },
+ "docs/xlsx_read@1": {
+  "current": "sha256:33160a76740457de296b194242d8d6cc2a39e02e50c730c125b4fa6f434272d2",
+  "earlier": [
+   "sha256:d0d5da85f06d27d6acdbf4e16c57ce3b527385ff66ae9c792169e8efb5493be9"
+  ]
+ },
+ "docs/xml_read@1": {
+  "current": "sha256:93a7c9e0c9668152c8c9aef8a776de316814478746e66f56e0538aa8ceda8f3a",
+  "earlier": [
+   "sha256:0070dd77644a7e32b4bf7533a3572782be60b64edb03dbbdafd8cd124e617860"
+  ]
+ },
+ "files/move_file@1": {
+  "current": "sha256:bac2128a522d2d9192f763c88c6900432fd7a0a8ccfb46cad3045a46361680d0",
+  "earlier": [
+   "sha256:f3cc83473ded7e9c99917e23b81f108d5f57d48536f4ccfcd148c56af78084e2"
+  ]
+ },
+ "files/new_file@1": {
+  "current": "sha256:888b5d566aaf3e60e98e1164c9a867b03fe62382052955690ca82203ca0392f5",
+  "earlier": [
+   "sha256:efe392e53733595769130430006505e513f73fbb17d66d42cefcfbd2011d0c92"
+  ]
+ },
+ "files/write_file@1": {
+  "current": "sha256:dc5f566cbb5b2a7437a8c34edd8f55fad7c23d669091d855c5481e5e093d45a2",
+  "earlier": [
+   "sha256:f00292adc88bfbb32eb4dcb68a16dd32d43f847c64274b0277239ef83107f7d3"
+  ]
+ },
+ "http/event@1": {
+  "current": "sha256:9b2601f21bb1d764c123eb2070013cbce2a22344a5f1769fed2ad023c3b754cc",
+  "earlier": [
+   "sha256:5fd375c1452bf2ee2d5db3a0bbb3246c52b280e2c68908e149cfa9a076e38e3e",
+   "sha256:bfa00330accf4717959005b9b41bb660d3f0fc558bb5e9181934174b6707e3a5"
+  ]
+ },
+ "http/get@1": {
+  "current": "sha256:72c494c7476e1c5e7972e172240a711b2a58fffb1821d2d71593a5a8eb23697d",
+  "earlier": [
+   "sha256:c08e79bcde68e6f35f68367932189f536af9d11e0fe598ef097bc893234f093b"
+  ]
+ },
+ "http/request@1": {
+  "current": "sha256:025fcab4ed8253a0dc82d325dcd3658652fab59989de49c076aa71ae0a41b398",
+  "earlier": [
+   "sha256:d06a46292c49fa8d9534ff49f529e1eb529dd22934aac1eefa0f6d8e8bff5450"
+  ]
+ },
+ "mail/attachment@1": {
+  "current": "sha256:345f39ed1d45f7c58d4e48cab3985450c9de44c446d656aacdf1b999e3bc0252",
+  "earlier": [
+   "sha256:b3e2f0594df65b7f499d67d3e145c7aaa054029086723cc690abaae71b981b40"
+  ]
+ },
+ "mail/move@1": {
+  "current": "sha256:76a06920c7b89ea59f0dab4706f338771c88f2e64b8be2fc97b9c8b0570427af",
+  "earlier": [
+   "sha256:d287a7a0961f8b8244094867c5d7185a99568b1d5bf7d93233ce0ebe47691f02"
+  ]
+ },
+ "mail/received@1": {
+  "current": "sha256:5163bb217d6ad20d4bc54c456a6405917827b9f4e2c3826a033cc9530e596c0d",
+  "earlier": [
+   "sha256:8cfd6891367755af615705008ff76e4378d08c93e23bf76d93426fbbac0f14d6"
+  ]
+ },
+ "mail/send@1": {
+  "current": "sha256:eab1ba5cd7953f6c68130c528069ef9954c456eedaa022912bdf908678a0bec5",
+  "earlier": [
+   "sha256:67632882e848418ffe7f9688ed9748510470085ce59817caa73246cd23ac14f8"
+  ]
+ },
+ "modbus/read@1": {
+  "current": "sha256:ee4802ef4b6268bbaefb1ffe6d60da22b70925720f20c0a29b29d7f870b09f46",
+  "earlier": [
+   "sha256:465b17dd6891b55cc16ff9f2b28e53df89cb66f0f62e18ff0b2c2ce1f9f73ddd"
+  ]
+ },
+ "modbus/registers@1": {
+  "current": "sha256:d3c7b0d48d33059ce039e3569b68c888b28aabe74b39e990b4375c70ee6a7f25",
+  "earlier": [
+   "sha256:1f6e4cb1b5cb8d5aae35373afbea656c19231ac981f55c4702161280a2fc5212"
+  ]
+ },
+ "modbus/write@1": {
+  "current": "sha256:2b4e1ef17cc1cbedcb38980427f6646954e8f2b42631e7b32b4b24f7fc5836e7",
+  "earlier": [
+   "sha256:b0bfaaeb22629acd3cdbe9dfdea3c0fe3f8720ebda06204df72d4c4d86524fe7"
+  ]
+ },
+ "mqtt/message@1": {
+  "current": "sha256:f89eeb55f149e162bed1bb64378b617a1b8a28d81149eaee6bfcfeacd4cb1b03",
+  "earlier": [
+   "sha256:ce6bb28c6b2fd77f238c8f53a13466bfd4c13d76e1172a1ee5ce34c87c573a99"
+  ]
+ },
+ "mqtt/publish@1": {
+  "current": "sha256:cd3f106b20fb316e09687a3373c87cb63dd50e59f04f279842dcfa9cb43de3b8",
+  "earlier": [
+   "sha256:6cad42a1777f0a7ea7caf420c34732b18e6566c8b7edcba7d1dda0aff2abbe81"
+  ]
+ },
+ "schedule/cron@1": {
+  "current": "sha256:3f4eb924b913a55c0ee58f22440da5827bc100de64fede3750f1dec1f5f37d95",
+  "earlier": [
+   "sha256:ff5e8de5b1f826a74c42826f524f3635c453613ecce5701ff9e33b8c7b4bc5f3"
+  ]
+ },
+ "soap/call@1": {
+  "current": "sha256:ead00623ea5951337dc195b7f9eec07cf2674f69c072b68b9e38a21abbf70c28",
+  "earlier": [
+   "sha256:b9cd80d5d0965c59b70c37bb6f0aa7cd1970d3087bdb08ff5ddf0b41f2e27369"
+  ]
+ },
+ "soap/lookup@1": {
+  "current": "sha256:a8dbe95dfe5501a9e85b68191b3d4ecf14cc3ed194e4ca834fe00110d4990469",
+  "earlier": [
+   "sha256:423968d63aed7d23d1c33dc3ebdc68ee8f7b905203433f1312a900dc1e979b2d"
+  ]
+ },
+ "sql/execute@1": {
+  "current": "sha256:aaeb05203bb33fec4085c511916c8cc24461c2c4d7c36445c5d0d0d56f2a0e97",
+  "earlier": [
+   "sha256:2eb9a4b29d0e8f1a320849b89899ec163e4092f179d10e72b5bc1e2839d959c8"
+  ]
+ },
+ "sql/query@1": {
+  "current": "sha256:ca6905af6470370b730ab368100f1bae6b04da43204424d5d519be3cf2cda23e",
+  "earlier": [
+   "sha256:8ca6eb15b84f644ce1a479dbbf5198c2bf2bff899ad10799136243f71f2a224c"
+  ]
+ },
+ "webhook/receive@1": {
+  "current": "sha256:feb9c2e94ed90e000013721b1821e820d7093eb9edb5956398f5d5e583294704",
+  "earlier": [
+   "sha256:321473fa555c6b266e14499d26aa2cc75e7c364273a8999f71bea59965f08b74"
+  ]
+ }
+}

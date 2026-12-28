@@ -8,7 +8,8 @@ const API = "/api/v1";
 const NAME = /^[A-Za-z0-9._-]{1,128}$/;
 const VERSION = /^[0-9]{1,6}\.[0-9]{1,6}$/;
 
-export type Refusal = { readonly kind: "refused"; readonly status: number; readonly code: string };
+/** A refusal with the API's own words (title and next step) where it gives them. */
+export type Refusal = { readonly kind: "refused"; readonly status: number; readonly code: string; readonly title?: string; readonly next?: string };
 export type Result<T> = { readonly kind: "ok"; readonly value: T } | Refusal;
 
 export interface TrialStep {
@@ -45,7 +46,7 @@ export interface Decision {
   readonly decision: "approve" | "reject";
   readonly reason: string | null;
   readonly decidedAt: string;
-  /** Decided by an author while four eyes were off ("selbst geprüft", E-18). */
+  /** Decided by an author, or by a person in several slots, while four eyes were off ("selbst geprüft", E-18). */
   readonly self: boolean;
 }
 
@@ -68,6 +69,21 @@ export interface ModelDependent {
   readonly models: readonly string[];
 }
 
+export interface ExistingFiles {
+  /** The folder below the connection's root; "" is the root itself. */
+  readonly directory: string;
+  readonly subfolders: boolean;
+}
+
+/** One trigger or step of the workflow, in order (round 2, no. 9). */
+export interface OutlineItem {
+  readonly kind: "trigger" | "step";
+  readonly depth: number;
+  readonly name: string;
+  /** The title of the block, by language. */
+  readonly block: Readonly<Record<string, string>>;
+}
+
 export interface Release {
   readonly id: number;
   readonly workflow: string;
@@ -86,6 +102,11 @@ export interface Release {
   readonly versionBefore: string | null;
   readonly selfReview: boolean;
   readonly modelDependent: readonly ModelDependent[];
+  /** The service account whose slot no one can fill any more; null otherwise. */
+  readonly unfillableAccount: string | null;
+  readonly outline: readonly OutlineItem[];
+  /** Folder triggers that start a run for every file already there once active (round 2, no. 8). */
+  readonly existingFiles: readonly ExistingFiles[];
   /** The title of the workflow; its name when it has none. */
   readonly title: string;
   /** Whether the caller may activate it (display only; flow-api decides). */
@@ -127,7 +148,9 @@ function list(value: unknown): readonly unknown[] {
 }
 
 function refused(answer: Answer): Refusal {
-  return { kind: "refused", status: answer.status, code: str(answer.body.code) ?? "" };
+  const title = str(answer.body.title);
+  const next = str(answer.body.next);
+  return { kind: "refused", status: answer.status, code: str(answer.body.code) ?? "", ...(title === null ? {} : { title }), ...(next === null ? {} : { next }) };
 }
 
 export function readTrial(body: Record<string, unknown>): Trial {
@@ -342,6 +365,23 @@ export function readRelease(body: Record<string, unknown>): Release | null {
     modelDependent: list(review?.model_dependent)
       .map(readModelDependent)
       .filter((m): m is ModelDependent => m !== null),
+    unfillableAccount: unfillableOf(review?.unfillable),
+    outline: list(review?.outline).flatMap((raw): OutlineItem[] => {
+      const o = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
+      const name = o === null ? null : str(o.name);
+      if (o === null || name === null) {
+        return [];
+      }
+      const block = typeof o.block === "object" && o.block !== null ? (o.block as Record<string, unknown>) : {};
+      const titles = Object.fromEntries(Object.entries(block).filter((e): e is [string, string] => typeof e[1] === "string").map(([k, v]) => [k, v.slice(0, 120)]));
+      const depth = typeof o.depth === "number" && Number.isInteger(o.depth) ? Math.max(0, Math.min(o.depth, 8)) : 0;
+      return [{ kind: o.kind === "trigger" ? "trigger" : "step", depth, name: name.slice(0, 200), block: titles }];
+    }),
+    existingFiles: list(review?.existing_files).flatMap((raw) => {
+      const e = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
+      const directory = e === null ? null : str(e.directory);
+      return e === null ? [] : [{ directory: (directory ?? "").slice(0, 200), subfolders: e.subfolders === true }];
+    }),
   };
 }
 
@@ -569,4 +609,12 @@ export function compareLines(before: string, after: string): Line[] {
   while (i < n) out.push({ op: "-", text: a[i++]! });
   while (j < m) out.push({ op: "+", text: b[j++]! });
   return out;
+}
+
+function unfillableOf(value: unknown): string | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const account = (value as Record<string, unknown>).account;
+  return typeof account === "string" && /^svc-flow-[a-z0-9-]{1,60}$/.test(account) ? account : null;
 }

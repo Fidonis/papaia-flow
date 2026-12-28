@@ -19,6 +19,7 @@ from api_support import ApiRig, api_rig, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
 from papaia_kit._resources import contract_dir
 
+from papaia_flow_release.environment import ConnectionBinding
 from papaia_flow_services import admin_api, connected_services, console_shell, doctor
 from papaia_flow_services.api import OPERATIONS, PREFIX, FlowApi, audit_page
 from papaia_flow_services.problems import ApiError
@@ -41,7 +42,13 @@ def test_the_pages_are_reading_operations_with_their_rights() -> None:
     assert ops["admin_connections"].action == ops["set_secret"].action  # flow-admin only
     assert ops["admin_emergency_stop"].action == ops["set_switch"].action
     assert ops["editor_connections"].action == ops["create_start_draft"].action
-    for name in ("admin_connections", "admin_emergency_stop", "editor_connections"):
+    assert ops["editor_directory"].action == ops["create_start_draft"].action
+    for name in (
+        "admin_connections",
+        "admin_emergency_stop",
+        "editor_connections",
+        "editor_directory",
+    ):
         assert not ops[name].writes
         assert ops[name].method == "GET"
 
@@ -103,6 +110,18 @@ def test_the_editor_is_offered_connections_in_force_of_the_folder_the_person_may
     assert admin_api.usable(ROWS, "/sales", lambda n: n != "crm") == []
     assert admin_api.usable(ROWS, "/hr", lambda _n: True) == []  # not yet approved
     assert admin_api.usable(ROWS, "/other", lambda _n: True) == []
+
+
+def test_connections_of_the_installation_file_are_offered_by_right() -> None:
+    """The shared directory of the delivery is declared in the file, not as an object."""
+    bindings = {
+        "files": ConnectionBinding("files", "files@1"),
+        str(ROWS[0]["name"]): ConnectionBinding(str(ROWS[0]["name"]), "http@1"),
+    }
+    assert admin_api.installed(bindings, ROWS, lambda _n: True) == [
+        {"name": "files", "provider": "files", "effect": ""}
+    ]
+    assert admin_api.installed(bindings, ROWS, lambda _n: False) == []
 
 
 def test_the_audit_trail_is_newest_first_and_filtered() -> None:
@@ -343,6 +362,8 @@ def test_a_shared_connection_is_offered_in_the_editor_and_its_secret_in_no_answe
             listed = {c["name"]: c for c in page.json()["connections"]}
             assert listed["crm-read"]["in_force"] == version
             assert listed["crm-read"]["use_rights"][0]["subject"] == "P-anna"
+            # The display name of the directory, "" without one (round 2, no. 13).
+            assert isinstance(listed["crm-read"]["use_rights"][0]["name"], str)
             offered = await keep(
                 await _get(r, "/editor/connections?folder=/demo", "flow-author", sub="anna")
             )
@@ -353,6 +374,25 @@ def test_a_shared_connection_is_offered_in_the_editor_and_its_secret_in_no_answe
                 await _get(r, "/editor/connections?folder=/demo", "flow-author", sub="ben")
             )
             assert other.json()["connections"] == []
+            # Who decides by name (round 2, no. 4): an author finds persons and
+            # groups and the names of ids; bounds are refused, a member is not let in.
+            persons = await keep(
+                await _get(r, "/editor/directory?kind=persons&q=an", "flow-author", sub="anna")
+            )
+            assert persons.status_code == 200, persons.text  # noqa: PLR2004
+            assert all(set(p) == {"id", "display"} for p in persons.json()["persons"])
+            assert all("@" not in p["display"].split(" (")[0] for p in persons.json()["persons"])
+            groups = await _get(r, "/editor/directory?kind=groups&q=fl", "flow-author", sub="anna")
+            assert isinstance(groups.json()["groups"], list), groups.text
+            named = await _get(
+                r, "/editor/directory?kind=persons&ids=P-anna", "flow-author", sub="anna"
+            )
+            assert named.status_code == 200, named.text  # noqa: PLR2004
+            for bad in ("q=a", "kind=roles&q=ab", "kind=groups&ids=x", "q=ab&other=1"):
+                refused = await _get(r, f"/editor/directory?{bad}", "flow-author", sub="anna")
+                assert refused.status_code in (400, 422), (bad, refused.text)
+            member = await _get(r, "/editor/directory?q=an", "flow-user", sub="ben", groups=())
+            assert member.status_code in (403, 404), member.text
             for bad in ("demo", "/demo?x", "/" + "a" * 300):
                 refused = await _get(r, f"/editor/connections?folder={bad}", "flow-author")
                 assert refused.status_code in (400, 422), (bad, refused.text)
@@ -370,6 +410,40 @@ def test_a_shared_connection_is_offered_in_the_editor_and_its_secret_in_no_answe
                 " UNION ALL SELECT body FROM flow_gov.chain"
             )
             assert all(SECRET not in row["t"] for row in stored)
+
+    run(body())
+
+
+def test_the_settings_name_a_person_directory_that_was_never_filled(dsn: str) -> None:  # noqa: F811
+    """ADR 0061: without a person ever recorded nobody is notified and ids
+    stand in place of names; the administration reads it on the page, not in
+    the log of flow-control alone."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+
+            async def line() -> dict[str, Any]:
+                got = await _get(r, "/admin/settings", "flow-admin", sub="dana")
+                assert got.status_code == 200, got.text  # noqa: PLR2004
+                services = got.json()["connected_services"]["services"]
+                found: dict[str, Any] = next(s for s in services if s["id"] == "directory")
+                return found
+
+            empty = await line()
+            assert empty["state"] == "not_configured"
+            assert empty["text"]["de"] == (
+                "Personenverzeichnis: Nicht eingerichtet. Benachrichtigungen erreichen"
+                " niemanden, und statt Namen stehen Kennungen da."
+            )
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-nora', 'P-nora', 'nora', true, 'idp', 'Nora Beispiel')"
+            )
+            assert (await line())["state"] == "connected"
+            # The page of every signed-in person and the diagnosis command stay as they are.
+            everyone = await _get(r, "/services", "flow-user", sub="uwe")
+            assert all(s["id"] != "directory" for s in everyone.json()["services"])
 
     run(body())
 

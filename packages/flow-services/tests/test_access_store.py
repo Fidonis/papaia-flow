@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 from engine_support import dsn  # noqa: F401 - fixture
@@ -21,6 +23,7 @@ from papaia_flow_services.governance import migrate_governance
 from papaia_flow_services.oidc import Principal as TokenPrincipal
 
 NOW = dt.datetime(2026, 11, 16, tzinfo=dt.UTC)
+ROOT = Path(__file__).resolve().parents[3]
 
 
 @asynccontextmanager
@@ -75,6 +78,39 @@ def test_bootstrap_gives_the_first_admin_the_root_once(dsn: str) -> None:  # noq
         assert decide(principal, Action.MANAGE_BINDINGS, Target("/x"), NOW).allowed
         with pytest.raises(AccessStoreError, match="bootstrap_done"):
             await s.bootstrap("P-9", actor="setup")
+
+    go(dsn, body)
+
+
+# The statement of the runbook "A first administrator that is no person".
+def _runbook_delete() -> str:
+    text = (ROOT / "docs/operations/recovery.md").read_text("utf-8")
+    found = re.search(r'"(DELETE FROM flow_access\.bindings.*?)"', text, re.DOTALL)
+    assert found is not None
+    return found.group(1)
+
+
+def test_the_runbook_removes_a_wrong_first_administrator(dsn: str) -> None:  # noqa: F811
+    async def body(s: AccessStore) -> None:
+        await s.bootstrap("CHANGE_ME", actor="bootstrap")
+        with pytest.raises(AccessStoreError, match="bootstrap_done"):
+            await s.bootstrap("P-1", actor="bootstrap")
+        assert await s.pool.execute(_runbook_delete()) == "DELETE 3"
+        await s.bootstrap("P-1", actor="bootstrap")
+        assert decide(await s.principal(ADMIN), Action.MANAGE_BINDINGS, Target("/x"), NOW).allowed
+
+    go(dsn, body)
+
+
+def test_the_runbook_removes_nothing_once_another_binding_exists(dsn: str) -> None:  # noqa: F811
+    async def body(s: AccessStore) -> None:
+        await s.bootstrap("P-1", actor="bootstrap")
+        await s.pool.execute(
+            "INSERT INTO flow_access.bindings"
+            " (kind, subject, folder, role, environment, created_by)"
+            " VALUES ('person', 'P-2', '/', 'viewer', 'prod', 'P-1')"
+        )
+        assert await s.pool.execute(_runbook_delete()) == "DELETE 0"
 
     go(dsn, body)
 

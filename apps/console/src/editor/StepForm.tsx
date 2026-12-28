@@ -11,16 +11,19 @@
 // trigger a person starts its start fields. Findings of the editor's own
 // check have no correlation id: no request was made.
 
+import { PrincipalInput } from "../PrincipalInput";
 import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { text } from "../i18n";
 import { Alert, Message } from "../kit";
+import { outcomeName, outcomeWord } from "../outcomes";
 import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { Icon } from "./Icon";
+import { EscalationFields, stageProblem, stagesOf, stagesText } from "./EscalationFields";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
 import { expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
 import { shown as shownValue, type Evaluated } from "./livePreview";
@@ -284,7 +287,12 @@ function liveOutputs(stored: readonly Output[], from: string | undefined, draft:
   );
 }
 
-function initial(fields: readonly Field[], values: Readonly<Record<string, unknown>>): Draft {
+/** The outcomes of an approval are typed and shown in words (round 2, no. 6). */
+function inWords(field: Field): boolean {
+  return field.kind === "list" && field.name === "outcomes";
+}
+
+function initial(fields: readonly Field[], values: Readonly<Record<string, unknown>>, lang: Language): Draft {
   const out: Draft = {};
   for (const field of fields) {
     const value = values[field.name];
@@ -298,7 +306,7 @@ function initial(fields: readonly Field[], values: Readonly<Record<string, unkno
         out[key] = value === true;
         break;
       case "list":
-        out[key] = listText(value) ?? "";
+        out[key] = inWords(field) && Array.isArray(value) ? value.map((v) => outcomeWord(lang, String(v))).join(", ") : (listText(value) ?? "");
         break;
       case "value":
         out[key] = value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value, null, 2);
@@ -396,17 +404,46 @@ function localError(field: Field, draft: Draft, lang: Language): string | null {
       return parsePairs(raw, field.looseNames === true) === null ? text(lang, "editor.pairsInvalid") : null;
     case "duration":
       return DURATION.test(`${raw.trim()}${String(draft[`${field.name}:unit`] ?? "h")}`) ? null : text(lang, "editor.durationInvalid");
-    case "json":
+    case "json": {
+      const stages = field.name === "escalation" ? stagesOf(raw) : null;
+      const wrong = stages?.map((s) => stageProblem(lang, s)).find((p) => p !== null);
+      if (wrong !== undefined && wrong !== null) {
+        return wrong;
+      }
       return WHOLE.test(raw.trim()) || parseJson(raw) !== undefined ? null : text(lang, "editor.jsonInvalid");
+    }
     case "value":
       return structured(raw) && parseJson(raw) === undefined ? text(lang, "editor.jsonInvalid") : null;
     case "list":
-      if (WHOLE.test(raw.trim()) || field.items !== "number") {
+      if (WHOLE.test(raw.trim())) {
+        return null;
+      }
+      if (field.itemPattern !== undefined) {
+        // flow-api refuses an entry of another form (e.g. "Freigeben" for an outcome): said here, at the field.
+        const form = patternOf(field.itemPattern);
+        const items = inWords(field) ? listItems(raw).map(outcomeName) : listItems(raw);
+        const wrong = form === null ? undefined : items.find((v) => !form.test(v));
+        if (wrong !== undefined) {
+          return text(lang, field.itemPattern === IDENTIFIER ? "editor.listItemIdentifier" : "editor.listItemInvalid", { value: wrong });
+        }
+      }
+      if (field.items !== "number") {
         return null;
       }
       return listItems(raw).every((v) => NUMBER.test(v) || WHOLE.test(v)) ? null : text(lang, "editor.numberInvalid");
     default:
       return null;
+  }
+}
+
+/** The form of a short name of the definition (outcomes): small letters, digits, "-" and "_". */
+const IDENTIFIER = "^[a-z][a-z0-9_-]{0,62}$";
+
+function patternOf(source: string): RegExp | null {
+  try {
+    return new RegExp(source, "u");
+  } catch {
+    return null;
   }
 }
 
@@ -446,6 +483,9 @@ function valueOf(field: Field, draft: Draft, stored: unknown): Value {
         return typed.trim();
       }
       // A list of numbers (or of any values) keeps its numbers as numbers.
+      if (inWords(field)) {
+        return [...new Set(listItems(typed).map(outcomeName))];
+      }
       return field.items === "number" || field.items === "any" ? listItems(typed).map((v) => (NUMBER.test(v) ? Number(v) : v)) : listItems(typed);
     case "principals":
       return typed.trim() === "" ? "" : { [String(draft[`${field.name}:kind`] ?? "persons")]: [typed.trim()] };
@@ -640,7 +680,7 @@ export function StepForm(props: StepFormProps): ReactElement {
   const fields = props.schedule ? props.fields.filter((f) => !SCHEDULE_FIELDS.has(f.name)) : props.fields;
   const id = useId();
   const [title, setTitle] = useState(props.title);
-  const [values, setValues] = useState(() => initial(fields, props.values));
+  const [values, setValues] = useState(() => initial(fields, props.values, lang));
   const [checked, setChecked] = useState(false);
   const [branch, setBranch] = useState<BranchDraft | undefined>(props.branch);
   const [expert, setExpert] = useState<ExpertDraft | undefined>(props.expert);
@@ -697,6 +737,8 @@ export function StepForm(props: StepFormProps): ReactElement {
             [`${id}-x-when-subject`, `${id}-x-when-raw`, `${id}-start-subject`, `${id}-start-raw`, `${id}-x-when-mode`, `${id}-start-mode`, `${id}-x-when-open`, `${id}-start-open`]
           : props.focus === "cases"
             ? [`${id}-cases-error`]
+            : props.focus === "connection"
+              ? [`${id}-connection`, `${id}-title`]
             : kase !== null
               ? [`${id}-case-${kase[1]}-subject`, `${id}-case-${kase[1]}-raw`]
               : [`${id}-f-${props.focus}`, `${id}-x-${props.focus}`];
@@ -906,6 +948,18 @@ export function StepForm(props: StepFormProps): ReactElement {
       );
     } else if (field.kind === "reference" || picked) {
       control = <input {...common} type="text" readOnly value={typed === "" ? "" : (source?.label ?? typed)} placeholder={text(lang, "editor.picker.empty")} />;
+    } else if (field.kind === "json" && field.name === "escalation" && stagesOf(typed) !== null) {
+      // Stages instead of JSON (round 2, no. 7); a value of another form keeps the JSON field.
+      control = (
+        <EscalationFields
+          id={fieldId}
+          lang={lang}
+          label={field.label}
+          stages={stagesOf(typed) ?? []}
+          onChange={(next) => set(field.name, stagesText(next))}
+          describedBy={common["aria-describedby"]}
+        />
+      );
     } else if (field.kind === "json") {
       control = (
         <textarea {...common} className="flow-editor-json" rows={6} maxLength={20000} spellCheck={false} value={typed} onChange={(e) => set(field.name, e.target.value)} />
@@ -942,7 +996,15 @@ export function StepForm(props: StepFormProps): ReactElement {
               )}
             </select>
           ) : (
-            <input {...common} type="text" maxLength={128} value={typed} onChange={(e) => set(field.name, e.target.value)} />
+            // A person or group by name; the draft keeps the id (round 2, no. 4).
+            <PrincipalInput
+              id={common.id}
+              lang={lang}
+              kind={values[`${field.name}:kind`] === "groups" ? "groups" : "persons"}
+              value={typed}
+              onChange={(v) => set(field.name, v)}
+              inputProps={{ "aria-invalid": common["aria-invalid"], "aria-describedby": common["aria-describedby"], required: common.required, "aria-required": common["aria-required"] }}
+            />
           )}
         </>
       );
@@ -1373,6 +1435,9 @@ function LivePreview(props: {
     line = text(lang, "editor.preview", { value: fallback });
   } else if (answer.ok) {
     line = text(lang, "editor.previewLive", { value: shownValue(answer.value) });
+  } else if (MISSING_KEY.test(answer.message)) {
+    // A step without test data or a field the sample does not have: the example values instead, no evaluator jargon.
+    line = text(lang, "editor.preview", { value: fallback });
   } else {
     line = text(lang, answer.line === null ? "editor.previewFails" : "editor.previewFailsAt", {
       message: answer.message,
@@ -1386,6 +1451,9 @@ function LivePreview(props: {
     </p>
   );
 }
+
+/** The evaluator's words for a name the sample context does not have (`NOT_FOUND: Key not found in map : "check"`). */
+const MISSING_KEY = /Key not found in map\s*:\s*"?([^"\s]{1,80})"?/;
 
 export function Problems(props: {
   readonly lang: Language;

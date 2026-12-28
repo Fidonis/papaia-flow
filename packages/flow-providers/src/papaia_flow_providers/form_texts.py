@@ -70,6 +70,18 @@ TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Die Werte für die Platzhalter der Vorlage, unter deren Namen.",
             "The values for the placeholders of the template, under their names.",
         ),
+        ("cited_text", "sections"): (
+            "Abschnitte",
+            "Sections",
+            "Antwort des Modells: je Abschnitt eine Liste von Absätzen mit text und quotes.",
+            "Answer of the model: per section a list of paragraphs with text and quotes.",
+        ),
+        ("cited_text", "passages"): (
+            "Fundstellen",
+            "Passages",
+            "Die Treffer der Suche, die das Modell gelesen hat.",
+            "The search hits the model has read.",
+        ),
     },
     "files": {
         ("write_file", "path"): (
@@ -326,6 +338,24 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
             "Stop (error), leave it empty (empty) or mark the place (mark).",
         ),
+        ("cited_text", "order"): (
+            "Reihenfolge",
+            "Order",
+            f"Die Abschnitte, wie sie im Dokument stehen; danach wird nummeriert. {_LIST_SEP}",
+            f"The sections as they stand in the document; numbers follow it. {_LIST_SEP_EN}",
+        ),
+        ("cited_text", "language"): (
+            "Sprache",
+            "Language",
+            "Wie Seiten und fehlende Belege geschrieben werden; leer = deutsch.",
+            "How pages and missing sources are written; empty = German.",
+        ),
+        ("cited_text", "unsupported"): (
+            "Absatz ohne Beleg",
+            "Paragraph without proof",
+            "Abbrechen (error), im Text markieren (mark) oder weglassen (drop).",
+            "Stop (error), mark it in the text (mark) or leave it out (drop).",
+        ),
         ("pdf_text", "artifact"): (
             "Datei",
             "File",
@@ -405,10 +435,12 @@ OPTIONAL_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "The folder of the mailbox that is watched; empty = the incoming folder.",
         ),
         ("received", "start"): (
-            "Beginnen mit",
-            "Start with",
-            "Welche Mails beim ersten Start zählen: neue ab jetzt, ungelesene oder alle.",
-            "Which mails count at the first start: new ones from now, unread or all.",
+            "Beim ersten Start",
+            "At the first start",
+            "Gilt nur einmal, wenn der Ablauf aktiviert wird: Welche Mails, die schon im"
+            " Ordner liegen, ihn starten. Danach startet jede neu eingehende Mail einen Lauf.",
+            "Applies once, when the workflow is activated: which mails already in the folder"
+            " start it. After that every incoming mail starts a run.",
         ),
         ("received", "from"): (
             "Nur von",
@@ -710,6 +742,42 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Platzhalter, für die kein Wert da war.",
             "Placeholders without a value.",
         ),
+        ("cited_text", "texts"): (
+            "Texte",
+            "Texts",
+            "Je Abschnitt der Text mit Nummern wie [1].",
+            "Per section the text with numbers such as [1].",
+        ),
+        ("cited_text", "plain"): (
+            "Texte ohne Nummern",
+            "Texts without numbers",
+            "Je Abschnitt nur die belegten Absätze, ohne Nummern und Vermerke.",
+            "Per section the paragraphs with proof alone, without numbers and marks.",
+        ),
+        ("cited_text", "sources"): (
+            "Fundorte",
+            "References",
+            "Die Fundorte mit Nummer, Titel und Seiten.",
+            "The references with number, title and pages.",
+        ),
+        ("cited_text", "unsupported"): (
+            "Ohne Beleg",
+            "Without proof",
+            "Absätze, deren Zitat oder Zahl nicht in den Fundstellen steht.",
+            "Paragraphs whose quotation or figure does not stand in the passages.",
+        ),
+        ("cited_text", "supported"): (
+            "Belegte Absätze",
+            "Paragraphs with proof",
+            "Wie viele Absätze einen gefundenen Beleg haben.",
+            "How many paragraphs have a quotation that was found.",
+        ),
+        ("cited_text", "paragraphs"): (
+            "Absätze",
+            "Paragraphs",
+            "Wie viele Absätze geprüft wurden.",
+            "How many paragraphs were checked.",
+        ),
         ("pdf_text", "pages"): (
             "Text je Seite",
             "Text per page",
@@ -759,6 +827,30 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
             "Path",
             "Pfad der gelesenen Datei.",
             "Path of the file read.",
+        ),
+        ("read_file", "link"): (
+            "Link zur Datei",
+            "Link to the file",
+            "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners "
+            "kennt; sonst der Pfad.",
+            "Address of the file in a browser when the connection knows the web address of "
+            "the folder; else the path.",
+        ),
+        ("write_file", "link"): (
+            "Link zur Datei",
+            "Link to the file",
+            "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners "
+            "kennt; sonst der Pfad.",
+            "Address of the file in a browser when the connection knows the web address of "
+            "the folder; else the path.",
+        ),
+        ("move_file", "link"): (
+            "Link zur Datei",
+            "Link to the file",
+            "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners "
+            "kennt; sonst der Pfad.",
+            "Address of the file in a browser when the connection knows the web address of "
+            "the folder; else the path.",
         ),
         ("read_file", "size"): (
             "Größe in Byte",
@@ -1063,6 +1155,97 @@ OUTPUT_TEXTS: dict[str, dict[tuple[str, str], Texts]] = {
 
 # Optional settings rarely set: behind "n weitere Angaben" in the editor
 # (``x-level: more``) although the block has no default for them.
+# (block name, setting) -> the words of each value of a choice, in the order
+# of its enum, German and English. Technical values (an encoding, a method)
+# are shown as they are and have no entry.
+ChoiceTexts = tuple[tuple[str, ...], tuple[str, ...]]
+
+CHOICE_TEXTS: dict[str, dict[tuple[str, str], ChoiceTexts]] = {
+    "mail": {
+        ("received", "start"): (
+            (
+                "Nur Mails, die ab jetzt eingehen",
+                "Alle ungelesenen Mails im Ordner",
+                "Alle Mails im Ordner",
+            ),
+            (
+                "Only mails that arrive from now on",
+                "All unread mails in the folder",
+                "All mails in the folder",
+            ),
+        ),
+    },
+    "schedule": {
+        ("cron", "catch_up"): (
+            (
+                "Verpasste Termine auslassen",
+                "Nur den letzten verpassten nachholen",
+                "Alle verpassten nachholen",
+            ),
+            (
+                "Skip missed times",
+                "Catch up only the latest missed one",
+                "Catch up all missed ones",
+            ),
+        ),
+    },
+    "docs": {
+        ("docx_fill", "language"): (("Deutsch", "Englisch"), ("German", "English")),
+        ("docx_fill", "missing"): (
+            ("Abbrechen mit Fehler", "Leer lassen", "Sichtbar markieren"),
+            ("Stop with an error", "Leave empty", "Mark visibly"),
+        ),
+        ("cited_text", "language"): (("Deutsch", "Englisch"), ("German", "English")),
+        ("cited_text", "unsupported"): (
+            ("Abbrechen mit Fehler", "Sichtbar markieren", "Weglassen"),
+            ("Stop with an error", "Mark visibly", "Leave out"),
+        ),
+    },
+    "modbus": {
+        **{
+            (block, "table"): (
+                ("Halteregister", "Eingangsregister", "Spule (Ausgang)", "Digitaler Eingang"),
+                ("Holding register", "Input register", "Coil (output)", "Discrete input"),
+            )
+            for block in ("registers", "read")
+        },
+        ("write", "table"): (
+            ("Halteregister", "Spule (Ausgang)"),
+            ("Holding register", "Coil (output)"),
+        ),
+        **{
+            (block, "word_order"): (
+                ("Höherwertiges Wort zuerst", "Niederwertiges Wort zuerst"),
+                ("High word first", "Low word first"),
+            )
+            for block in ("registers", "read", "write")
+        },
+    },
+    "mqtt": {
+        ("message", "event_id"): (
+            ("Beim Empfang vergeben", "Aus dem Inhalt berechnet", "Aus einem Feld der Nachricht"),
+            ("Assigned at receipt", "Computed from the content", "From a field of the message"),
+        ),
+    },
+    "webhook": {
+        ("receive", "profile"): (
+            (
+                "Standard Webhooks (signiert)",
+                "Eigene Signatur (HMAC)",
+                "Anmeldung (OIDC)",
+                "Zertifikat (mTLS)",
+            ),
+            (
+                "Standard Webhooks (signed)",
+                "Own signature (HMAC)",
+                "Sign-in (OIDC)",
+                "Certificate (mTLS)",
+            ),
+        ),
+    },
+}
+
+
 RARE: dict[str, frozenset[tuple[str, str]]] = {
     "mail": frozenset(
         ("send", name) for name in ("cc", "bcc", "reply_to", "in_reply_to", "html", "body")
@@ -1117,6 +1300,16 @@ def with_texts(manifest: dict[str, Any]) -> dict[str, Any]:
         prop["x-description"] = {"de": help_de, "en": help_en}
         if (block, setting) in RARE.get(provider, frozenset()):
             prop["x-level"] = "more"
+    for (block, setting), (words_de, words_en) in CHOICE_TEXTS.get(provider, {}).items():
+        if block not in blocks or setting not in blocks[block]["properties"]:
+            continue
+        props = blocks[block]["properties"]
+        prop = props[setting] = dict(props[setting])
+        if len(words_de) != len(prop["enum"]) or len(words_en) != len(prop["enum"]):
+            raise ValueError(
+                f"choice words of {provider}/{block}/{setting} do not match its values"
+            )
+        prop["x-enum-titles"] = {"de": list(words_de), "en": list(words_en)}
     _with_output_texts(spec, OUTPUT_TEXTS.get(provider, {}))
     # The order of the settings as written here: the catalogue is stored as
     # jsonb, which keeps no key order, and the form shows "x-order" first.
@@ -1422,6 +1615,54 @@ BLOCK_TEXTS: dict[str, dict[str, dict[str, Any]]] = {
                     ),
                 },
                 "missing": [],
+            },
+        ),
+        "cited_text": _block(
+            (
+                "Prüft, ob die Zitate und Zahlen eines vom Modell geschriebenen Textes in den"
+                " Fundstellen stehen, und nummeriert die Belege.",
+                "Checks that the quotations and figures of a text a model wrote stand in the"
+                " passages, and numbers the references.",
+            ),
+            (
+                "Die Leistungsbeschreibung nennt die Laufzeit mit Verweis auf den Rahmenvertrag.",
+                "The scope of work states the term with a reference to the framework contract.",
+            ),
+            {
+                "sections": {
+                    "leistung": [
+                        {
+                            "text": "Der Vertrag läuft zwei Jahre.",
+                            "quotes": ["Mindestlaufzeit von 24 Monaten"],
+                        }
+                    ]
+                },
+                "passages": [
+                    {
+                        "payload": {
+                            "text": "Es gilt eine Mindestlaufzeit von 24 Monaten.",
+                            "title": "Rahmenvertrag",
+                            "source": "vertraege/rahmenvertrag.pdf",
+                        },
+                        "page_start": 3,
+                        "page_end": 3,
+                    }
+                ],
+            },
+            {
+                "texts": {"leistung": "Der Vertrag läuft zwei Jahre. [1]"},
+                "sources": [
+                    {
+                        "number": 1,
+                        "title": "Rahmenvertrag",
+                        "pages": "S. 3",
+                        "label": "Rahmenvertrag, S. 3",
+                        "source": "vertraege/rahmenvertrag.pdf",
+                    }
+                ],
+                "unsupported": [],
+                "supported": 1,
+                "paragraphs": 1,
             },
         ),
     },

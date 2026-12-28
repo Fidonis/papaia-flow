@@ -149,7 +149,8 @@ is not allowed in the stack.
 
 - Executing a derived action (token for the audience of the entry, tool call
   or REST route from the catalog) is not part of this decision; the link
-  bridge of ADR 0115 serves sections only.
+  bridge of ADR 0115 serves sections only. The token for the audience of the
+  entry is decided in ADR 0196 (confirmed pairings, `azp`).
 - A run that meets `FLOW-CAPABILITY-CHANGED` fails at the step with a typed
   error a workflow can catch. Holding the run until the approval and going on
   afterwards belongs to the handling of held runs.

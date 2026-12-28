@@ -24,7 +24,7 @@ checkout under a local tag; it is not a delivery and never shipped.
 | Image | Variable | Source |
 |---|---|---|
 | `ghcr.io/fidonis/papaia-flow` | `PAPAIA_FLOW_IMAGE` | built here (`deploy/images/flow/Dockerfile`, target `services`) |
-| `postgres` | `PAPAIA_FLOW_POSTGRES_IMAGE` | upstream, pinned |
+| `ghcr.io/fidonis/papaia-flow-postgres` | `PAPAIA_FLOW_POSTGRES_IMAGE` | built here (`deploy/images/postgres/Dockerfile`, target `postgres`): the official PostgreSQL 18 image without `gosu` |
 | `alpine/socat` | `PAPAIA_FLOW_LINK_IMAGE` | upstream, pinned |
 | `prom/prometheus` | `PAPAIA_FLOW_PROMETHEUS_IMAGE` | upstream, pinned |
 
@@ -57,7 +57,6 @@ No deviation can allow any of the following; the check refuses them:
 
 | Service | Deviation | Reason |
 |---|---|---|
-| `flow-db` | starts as root; `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID` | the PostgreSQL entrypoint hands the data directory to the postgres user (999) once and runs the server as that user |
 | `flow-pki-init` | root; `CHOWN`, `DAC_OVERRIDE`, `FOWNER` | one-shot setup without a network: writes keys into fresh volumes, hands each directory to uid 10001 and exits |
 
 ## Version
@@ -99,6 +98,32 @@ BuildKit named in `.github/workflows/images.yml`.
 The image holds `packages/`, `pyproject.toml`, `uv.lock` and the build
 constraints only, so writing the digest into the compose file does not change
 the image.
+
+### The PostgreSQL image
+
+`papaia-flow-postgres` is the official image `postgres:18.7` without its Go
+helper `gosu` (ADR 0220). It runs as `999:999` (postgres of the image) without
+any capability and refuses to start as root. Its tag is the version of Flow;
+the version of PostgreSQL stands in the base image of the Dockerfile.
+
+Before the base moves to another digest, compare it with the one pinned until
+then:
+
+1. `postgres --version`: the same major version. A new major version needs
+   `pg_upgrade` or a dump and restore, never only a new image.
+2. The version of `libc6`: it sorts text, and an index built with another order
+   gives wrong answers. PostgreSQL warns about a changed `collversion`; a new
+   order needs `REINDEX DATABASE` in the upgrade notes of the release.
+
+The scan treats it as an own image: a "critical" or "high" finding with a fix
+takes no exception. The base is re-pinned to the rebuilt tag, or the package is
+upgraded as in the Flow image.
+
+`make image-secrets` finds two private keys in the layers of the official image:
+the self-test keys inside GnuTLS and the example key of Debian's `ssl-cert`.
+Both are public. `PUBLIC_KEYS` in `scripts/image_contents.py` names these files by
+path and SHA-256. A new base brings new hashes: check that they are the same two
+upstream files before entering them. Any other key stays a finding.
 
 ## Release
 
@@ -247,10 +272,10 @@ package of one pinned digest:
 ```yaml
 vulnerabilities:
   - id: CVE-2026-12345
-    image: "postgres:18.7@sha256:<digest the deliveries pin>"
+    image: "postgres:18.7-trixie@sha256:<digest the deliveries pin>"
     package: libkrb5-3
     statement: >-
-      Debian ships the fix (1.21.3-5+deb13u2); postgres:18.7 is not rebuilt
+      Debian ships the fix (1.21.3-5+deb13u2); postgres:18.7-trixie is not rebuilt
       with it yet: sha256:<digest> is the current digest of the tag (checked
       2026-11-25, linux/amd64 and linux/arm64). Why the finding is not
       reachable in the delivery. Re-pin and delete the entry when upstream

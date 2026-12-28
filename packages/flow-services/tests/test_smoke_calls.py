@@ -7,9 +7,10 @@ the same files; its tests compare them). Here, against PostgreSQL:
 * the example workflow (webhook: level H) is submitted by A; B takes the
   reviewer slot, C, the designated data owner of the check folder, the
   data owner slot; neither A nor B may take it; it is activated; A's
-  webhook starts a run that waits for the approval; A may not decide that
-  approval of A's own run (``FLOW-APPROVAL-SELF``), B decides it and the run
-  ends ``succeeded``;
+  webhook starts a run that waits for the approval; while four eyes are on
+  A may not decide that approval of A's own run (``FLOW-APPROVAL-SELF``) and
+  B decides it, while off A's vote decides it flagged ``selbstfreigabe``
+  (ADR 0205); the run ends ``succeeded``;
 * a second submission of the same definition is not needed again;
 * A approving A's own submission is refused (the data owner slot of the
   level H version, whatever the four-eyes setting says), B rejects it;
@@ -27,6 +28,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import pytest
 from api_support import ApiRig, api_rig, approvals_of, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
 from test_check_data_owner import CHECK_THREE
@@ -113,9 +115,15 @@ async def _runs(r: ApiRig) -> int:
     return len(listed.json()["runs"])
 
 
+@pytest.mark.parametrize("on", [True, False])
 def test_the_example_runs_webhook_step_approval_by_the_second_person_completion(
     dsn: str,  # noqa: F811
+    on: bool,
 ) -> None:
+    """The releases are decided stand-alone (four eyes off); the approval of
+    the run with four eyes ``on``: A is refused and B decides, or off: A's
+    own vote decides it, flagged ``selbstfreigabe`` (ADR 0205)."""
+
     async def body() -> None:
         async with api_rig(dsn, DELEGATED) as r:
             await _check_rig(r)
@@ -150,12 +158,18 @@ def test_the_example_runs_webhook_step_approval_by_the_second_person_completion(
             assert shown.status_code == 200, shown.text  # noqa: PLR2004
             vote = {"outcome": "approved", "parameter_hash": shown.json()["parameter_hash"]}
             path = f"{PREFIX}/approvals/{task}/decision"
+            control.releases.four_eyes = Setting(catalog=lambda: on)
             own = await r.http.post(path, json=vote, headers=_deciding(CHECK_ONE))
-            assert own.status_code == 403, own.text  # noqa: PLR2004
-            assert own.json()["code"] == "FLOW-APPROVAL-SELF"
-            second = await r.http.post(path, json=vote, headers=_deciding(CHECK_TWO))
-            assert second.status_code == 200, second.text  # noqa: PLR2004
-            assert second.json()["decided"] is True, second.text
+            if on:
+                assert own.status_code == 403, own.text  # noqa: PLR2004
+                assert own.json()["code"] == "FLOW-APPROVAL-SELF"
+                second = await r.http.post(path, json=vote, headers=_deciding(CHECK_TWO))
+                assert second.status_code == 200, second.text  # noqa: PLR2004
+                assert second.json()["decided"] is True, second.text
+            else:
+                assert own.status_code == 200, own.text  # noqa: PLR2004
+                assert own.json()["decided"] is True, own.text
+                assert own.json()["selbstfreigabe"] is True, own.text
             assert await r.env.layer.claim("w1", 5) == []
             view = await r.http.get(f"{PREFIX}/runs/{run_id}", headers=_bearer(CHECK_ONE))
             assert view.status_code == 200, view.text  # noqa: PLR2004
@@ -169,14 +183,24 @@ def test_the_example_runs_webhook_step_approval_by_the_second_person_completion(
     run(body())
 
 
-def test_a_check_person_never_approves_its_own_submission(dsn: str) -> None:  # noqa: F811
+@pytest.mark.parametrize(
+    ("on", "code"),
+    [(False, "FLOW-RELEASE-NOT-DESIGNATED"), (True, "FLOW-ACCESS-OWN-WORK")],
+)
+def test_a_check_person_never_approves_its_own_submission(
+    dsn: str,  # noqa: F811
+    on: bool,
+    code: str,
+) -> None:
+    """Off (stand-alone, no platform catalog) the check person is no data
+    owner of the check folder; on it is the own work (ADR 0205)."""
+
     async def body() -> None:
         async with api_rig(dsn) as r:
             await _check_rig(r)
-            # Stand-alone: no platform catalog, four eyes off (E-18).
             control = r.api.control
             assert isinstance(control, LocalControl)
-            control.releases.four_eyes = Setting()
+            control.releases.four_eyes = Setting(catalog=lambda: on) if on else Setting()
             submitted = await _submit(r, SELF_APPROVAL)
             assert submitted.status_code == 201, submitted.text  # noqa: PLR2004
             release = submitted.json()
@@ -189,7 +213,7 @@ def test_a_check_person_never_approves_its_own_submission(dsn: str) -> None:  # 
                 headers=_bearer(CHECK_ONE, key=True),
             )
             assert own.status_code == 403, own.text  # noqa: PLR2004
-            assert own.json()["code"] == "FLOW-ACCESS-OWN-WORK"
+            assert own.json()["code"] == code
             rejected = await r.http.post(
                 path,
                 json={"slot": "reviewer", "decision": "reject", "reason": "smoke test"},

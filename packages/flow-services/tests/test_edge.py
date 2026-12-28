@@ -1,9 +1,10 @@
 """The way in from the reverse proxy of the core (FLO-44, generation-12 ingress).
 
 The core's proxy forwards every path of the Flow host to the listener of
-``FLOW_API_EDGE_PORT``. Only the API, the MCP surfaces and security.txt pass;
-probes, metrics and every other path end there with 404, as the proxy
-fragment of earlier bundles did.
+``FLOW_API_EDGE_PORT``. Only the API, the MCP surfaces, security.txt and
+``/healthz`` pass; readiness, metrics and every other path end there with
+404, as the proxy fragment of earlier bundles did. The same listener is the
+catalog address of ``flow.use`` and ``flow.me`` (ADR 0203).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
-from papaia_flow_services import edge, security_profile
+from papaia_flow_services import edge, health, security_profile
 
 
 def _inner() -> Starlette:
@@ -58,13 +59,13 @@ def test_api_mcp_and_security_txt_pass(path: str) -> None:
     "path",
     [
         "/",
-        "/healthz",
+        "/healthz/",
         "/readyz",
         "/metrics",
         "/api",
         "/mcp",
         "/apix/v1",
-        "/api/../healthz",
+        "/api/../readyz",
         "/api//v1/runs",
         "/.well-known/openid-configuration",
         "/internal/lifecycle",
@@ -75,6 +76,48 @@ def test_every_other_path_ends_at_the_edge(path: str) -> None:
     assert answer.status_code == 404  # noqa: PLR2004
     assert answer.json()["code"] == "FLOW-EDGE-NOT-SERVED"
     assert answer.headers["content-type"] == "application/problem+json"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/me/settings",
+        "/api/v1/me/data/summary",
+        "/api/v1/me/data/export",
+        "/api/v1/me/data/notifications/erase",
+        "/api/v1/me/delegations",
+    ],
+)
+def test_the_routes_of_the_personal_area_pass(path: str) -> None:
+    # flow.me names this listener (ADR 0203): the area calls these routes here.
+    assert edge.served(path)
+    assert _get(path).text == f"inner {path}"
+
+
+def test_healthz_passes_for_the_doctor_of_the_core() -> None:
+    # Every catalog address answers /healthz in the kit form (ADR 0203); the
+    # inner application gives the body, the edge only lets it through.
+    assert edge.served("/healthz")
+    assert edge.served("/healthz", console=True)
+    assert _get("/healthz").text == "inner /healthz"
+    assert not edge.served("/readyz", console=True)
+    assert not edge.served("/metrics", console=True)
+
+
+@pytest.mark.parametrize("console", [False, True])
+def test_healthz_answers_the_kit_form_without_a_token(console: bool) -> None:
+    # flow-api's own /healthz behind the edge: healthz.v1 and nothing else.
+    async def call(path: str) -> httpx.Response:
+        app = edge.EdgeFilter(Starlette(routes=health.health_routes()), console=console)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://flow-api") as client:
+            return await client.get(path)
+
+    answer = asyncio.run(call("/healthz"))
+    assert answer.status_code == 200  # noqa: PLR2004
+    assert answer.json() == {"status": "ok"}
+    assert answer.headers["cache-control"] == "no-store"
+    assert asyncio.run(call("/readyz")).status_code == 404  # noqa: PLR2004
 
 
 @pytest.mark.parametrize("path", ["/api/v1/..", "/mcp/.", "/api/v1/runs/../../healthz"])

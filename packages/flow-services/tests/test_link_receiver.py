@@ -183,6 +183,8 @@ async def world(dsn: str, tmp_path: Path, evaluator: Evaluator) -> AsyncIterator
             servers={"crm-tools": "http://crm-tools/mcp"},
             redeem=_redeem,
             context_mode="off",
+            # crm-standin is a service inside the installation (ADR 0198).
+            platform=upstream,
         )
         urls = {"crm_standin": await r.provider("crm_standin", bridge)}
         registry = links.Links(r.env.pool, r.registry, secrets, endpoint=urls.get)

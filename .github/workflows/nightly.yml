@@ -74,6 +74,8 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: Start
         run: |
           uv sync --locked
@@ -103,6 +105,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: make addon-smoke
         run: flock --timeout 1800 /tmp/papaia-flow-bundle-smoke.lock make addon-smoke
 
@@ -123,6 +127,8 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
+      - name: Check the runner's sign-in to Docker Hub
+        run: .github/scripts/check-docker-hub-sign-in.sh
       - name: Builder for both platforms
         run: |
           docker run --rm --privileged "${BINFMT_IMAGE}" --install arm64

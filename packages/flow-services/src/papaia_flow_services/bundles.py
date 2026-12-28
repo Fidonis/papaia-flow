@@ -33,6 +33,7 @@ from papaia_flow_release import bundle
 from papaia_flow_services import governance
 from papaia_flow_services.api_store import Deployments
 from papaia_flow_services.federation import b64, unb64
+from papaia_flow_services.four_eyes import person_rule
 from papaia_flow_services.versions import Versions
 
 OWN = "own"
@@ -185,9 +186,10 @@ class Publishers:
         return dict(row)
 
     async def decide(
-        self, key_id: str, *, approve: bool, actor: str, reason: str
+        self, key_id: str, *, approve: bool, actor: str, reason: str, four_eyes: bool = True
     ) -> dict[str, Any]:
-        """Accept a proposed key (never by the person who proposed it), or
+        """Accept a proposed key (by the person who proposed it only while
+        ``four_eyes`` is off, flagged ``selbstfreigabe``; ADR 0205), or
         reject a proposed or accepted one."""
         async with self.pool.acquire() as con, con.transaction():
             row = await con.fetchrow(
@@ -199,7 +201,8 @@ class Publishers:
                 raise LookupError(key_id)
             if row["state"] == "rejected" or (approve and row["state"] != "proposed"):
                 raise PublisherError("not_proposed")
-            if approve and (not actor or actor == row["proposed_by"]):
+            rule = person_rule(four_eyes, earlier=[row["proposed_by"]], approver=actor)
+            if approve and not rule.allowed:
                 raise PublisherError("same_person")
             state = "accepted" if approve else "rejected"
             await con.execute(
@@ -210,7 +213,7 @@ class Publishers:
                 actor if approve else None,
                 reason[:500],
             )
-        return {"key_id": key_id, "state": state}
+        return {"key_id": key_id, "state": state, **(rule.detail() if approve else {})}
 
 
 # -- export (flow-control) -----------------------------------------------------------

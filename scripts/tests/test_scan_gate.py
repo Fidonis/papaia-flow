@@ -30,7 +30,7 @@ PINNED = ri.foreign_refs(ROOT, ri.load_config(ROOT))
 DELIVERIES = ri.delivery_pins(ROOT)
 BUNDLE = "deploy/papaia-addon/docker-compose.yml"
 # A pinned third-party image of the tree; the cases below scan it as seeded.
-FOREIGN = next(ref for ref in PINNED if ref.startswith("postgres:"))
+FOREIGN = next(ref for ref in PINNED if ref.startswith("alpine/socat:"))
 UNPINNED = FOREIGN.split("@", 1)[0] + "@sha256:" + "c" * 64
 
 

@@ -29,6 +29,15 @@ CHECK_FOLDER_NAME = "Prüfordner"
 # The realm roles the check grant gives in the check folder, whatever the
 # token says: a check person carries none of its own (ADR 0176).
 CHECK_ROLES = frozenset({"flow-user", "flow-author", "flow-reviewer"})
+# The catalog role the platform gives a person to use Flow: it carries the
+# rights of flow-user and nothing more. Without it a person holding only the
+# catalog role could start nothing (FLOW-ACCESS-NO-ROLE).
+MEMBER_ROLE = "flow-member"
+
+
+def acting_roles(roles: frozenset[str]) -> frozenset[str]:
+    """The realm roles with what the catalog role of a member stands for."""
+    return roles | {"flow-user"} if MEMBER_ROLE in roles else roles
 
 
 class FolderError(ValueError):
@@ -136,7 +145,8 @@ class Binding:
 @dataclass(frozen=True)
 class BreakGlass:
     """An activation of break-glass in Flow (SE-27); the realm role alone
-    grants nothing. Payloads need the confirmation of a second person."""
+    grants nothing. Payloads need a confirmation; who may confirm (a second
+    person while four eyes are on) was decided when it was given (ADR 0205)."""
 
     until: dt.datetime
     payload_confirmed_by: str | None = None
@@ -245,7 +255,9 @@ class Principal:
         of the check grant (CHECK_ROLES), whatever it carries; every other
         principal its own (ADR 0176). Handlers that read roles themselves
         use this, so they see what the matrix sees."""
-        return CHECK_ROLES if self.check else self.roles
+        if self.check:
+            return CHECK_ROLES
+        return acting_roles(self.roles)
 
     def persons(self) -> frozenset[str]:
         """Every person whose duties count for separation of duties."""

@@ -17,8 +17,8 @@
   writing (SE-70). A control step (``set``, ``switch``) calls nobody;
 * ``problem``: the plain error of a failed step (pattern 8 of the kit):
   a code of the error catalogue, the number of attempts and the next action
-  (``resume``, ``ask_target_owner``, ``ask_connection_owner`` or
-  ``ask_operator``). It never carries a message, detail or trace; those stay
+  (``resume``, ``ask_target_owner``, ``ask_connection_owner``,
+  ``submit_version`` or ``ask_operator``). It never carries a message, detail or trace; those stay
   in ``error``, shaped by the payload rights (SE-55), and the console does
   not show them in its default view. A run paused before a step because its
   connection is no longer shared (FLO-33-A2, ADR 0158) has the plain error
@@ -62,6 +62,7 @@ __all__ = [
     "ACTIONS",
     "CONNECTION_WITHDRAWN",
     "STEP_FAILED",
+    "STEP_UNAPPROVED",
     "TARGET_FORBIDDEN",
     "TARGET_UNREACHABLE",
     "TREE_MAX",
@@ -84,6 +85,11 @@ STEP_FAILED = "FLOW-STEP-FAILED"
 # hold, and the class of a step that sharing again cannot help.
 CONNECTION_WITHDRAWN = "FLOW-CONNECTION-WITHDRAWN"
 _WITHDRAWN = "connection_withdrawn"
+# The capability of the step is no longer the one the version was approved
+# with (SE-11, ADR 0066): the run halts before the step until a new version
+# is released; resuming alone halts again.
+STEP_UNAPPROVED = "FLOW-STEP-UNAPPROVED"
+_UNAPPROVED = "unapproved"
 # Error classes of a step (papaia_flow_engine.retry.Outcome) that say the
 # target did not answer or did not answer in time. ``retryable`` is among
 # them by decision: the providers report a refused or lost connection as
@@ -93,6 +99,11 @@ _WITHDRAWN = "connection_withdrawn"
 # now, and resuming later may help. ``rate_limited`` likewise.
 _UNREACHABLE = frozenset({"not_sent", "unknown_outcome", "retryable", "rate_limited"})
 _FORBIDDEN = frozenset({"forbidden"})
+# A step that got values it cannot work with: running it again with the
+# same values cannot help, the draft or the start values have to change.
+_INVALID_INPUT = "invalid_input"
+# A run an end step stopped with "failed" on purpose (end@1, #63).
+_ENDED_FAILED = "ended_failed"
 WRITING_EFFECTS = frozenset({"write", "send"})
 # Built-in effect steps that only read; every other built-in one writes.
 READING_BUILTINS = frozenset({"llm", "llm.tools", "state.get", "artifact.get"})
@@ -267,11 +278,15 @@ def problem(step: StepView, actions: Iterable[str]) -> dict[str, Any] | None:
     cls = step.error.get("class") if isinstance(step.error, dict) else None
     if cls == _WITHDRAWN:
         return _withdrawn(step)
+    if cls == _UNAPPROVED:
+        return _unapproved(step)
     if cls in _FORBIDDEN:
         # Flow never repeats a step under another identity (FLO-27-A3):
         # only the target system can grant the right.
         return {"code": TARGET_FORBIDDEN, "attempts": step.attempts, "next": "ask_target_owner"}
     code = TARGET_UNREACHABLE if cls in _UNREACHABLE else STEP_FAILED
+    if cls == _INVALID_INPUT:
+        return {"code": code, "attempts": step.attempts, "next": "check_input"}
     following = "resume" if "resume" in actions else "ask_operator"
     return {"code": code, "attempts": step.attempts, "next": following}
 
@@ -281,13 +296,25 @@ def _withdrawn(step: StepView) -> dict[str, Any]:
     return {"code": CONNECTION_WITHDRAWN, "attempts": step.attempts, "next": "ask_connection_owner"}
 
 
-def _waits_for_sharing(view: RunView) -> int | None:
-    """Index of the step a run waits before because its connection is no
-    longer shared; None for every other run. A run held after the retries
+def _unapproved(step: StepView) -> dict[str, Any]:
+    """Only a new version of the workflow lets the step run again."""
+    return {"code": STEP_UNAPPROVED, "attempts": step.attempts, "next": "submit_version"}
+
+
+_BEFORE_STEP = {_WITHDRAWN: _withdrawn, _UNAPPROVED: _unapproved}
+
+
+def _halted_before(view: RunView) -> tuple[int, dict[str, Any]] | None:
+    """The step a run waits before, with its plain error, because its
+    connection is no longer shared or its capability is no longer the
+    approved one; None for every other run. A run held after the retries
     of its step (ADR 0157) shows that problem instead, never this one."""
-    if view.state != "paused" or view.held or view.hold_cause != _WITHDRAWN:
+    said = _BEFORE_STEP.get(view.hold_cause or "")
+    if view.state != "paused" or view.held or said is None:
         return None
-    return view.position if 0 <= view.position < len(view.steps) else None
+    if not 0 <= view.position < len(view.steps):
+        return None
+    return view.position, said(view.steps[view.position])
 
 
 def _held(view: RunView, step: StepView, actions: Iterable[str]) -> dict[str, Any] | None:
@@ -310,17 +337,27 @@ def decorate(
     allowed = [a for a in ACTIONS if a in set(actions)]
     who = _named(_identity(view), names)
     failed: dict[str, Any] | None = None
-    withdrawn = _waits_for_sharing(view)
+    halted = _halted_before(view)
     for index, (row, step) in enumerate(zip(out["steps"], view.steps, strict=True)):
         row["identity"] = who
         row["duration_s"] = _duration(step)
         row["writes"] = _writes(step, effects)
-        if index == withdrawn:
-            row["problem"] = _withdrawn(step)
+        if halted is not None and index == halted[0]:
+            row["problem"] = halted[1]
         else:
             row["problem"] = problem(step, allowed) or _held(view, step, allowed)
         if row["problem"] is not None and (failed is None or step.id == view.failed_step):
             failed = row["problem"] | {"step": step.id}
+    if failed is None and view.state == "failed" and view.error_class == _ENDED_FAILED:
+        # An end step stopped the run with "failed" as the workflow says;
+        # it may stand in a branch (``check[0]/too-high``), so no row of
+        # the steps names it. Nothing broke; resuming would end it again.
+        failed = {
+            "code": STEP_FAILED,
+            "attempts": 0,
+            "next": "ended",
+            "step": view.failed_step or "",
+        }
     if failed is None and view.state == "failed":
         # A run that failed before any step failed (an identity refused at
         # the start, a definition that could not be planned): the page names

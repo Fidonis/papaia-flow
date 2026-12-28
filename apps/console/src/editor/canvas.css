@@ -207,9 +207,6 @@
   display: none;
 }
 
-.flow-editor-flip .pk-icon {
-  transform: scaleX(-1);
-}
 
 .flow-editor-rail {
   display: flex;
@@ -1841,4 +1838,16 @@
 
 .flow-editor-side .pk-field {
   margin-block-end: var(--pk-space-3);
+}
+
+/* Blocks that need something the workflow does not bring yet: listed last, folded. */
+.flow-editor-palette-later {
+  margin-block-start: var(--pk-space-3, 0.75rem);
+  border-block-start: 1px solid var(--pk-color-border, currentColor);
+  padding-block-start: var(--pk-space-2, 0.5rem);
+}
+
+.flow-editor-palette-later > summary {
+  cursor: pointer;
+  font-weight: 600;
 }

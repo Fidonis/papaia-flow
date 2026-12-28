@@ -23,6 +23,9 @@ from jsonschema.exceptions import SchemaError
 from papaia_flow_definition import closed_schema
 
 FORM_TRIGGER: Final = "form@1"
+# A start by hand is listed with the forms too: its start fields are a form
+# the person fills in, and it starts over POST /runs (ADR 0202).
+MANUAL_TRIGGER: Final = "manual@1"
 # Kinds of field the console renders; any other property is "other" and makes
 # the form one the console cannot fill in.
 KINDS: Final = ("text", "number", "integer", "date", "choice", "boolean", "other")
@@ -104,13 +107,25 @@ def fields(schema: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def manual_trigger(data: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The first ``manual@1`` trigger of a definition, or None."""
+    triggers = (data.get("spec") or {}).get("triggers") or []
+    return next((t for t in triggers if t.get("type") == MANUAL_TRIGGER), None)
+
+
 def describe(data: Mapping[str, Any], *, digest: str, version: Any = None) -> dict[str, Any] | None:
-    """A form as the console lists and renders it; None without a form trigger."""
+    """A form as the console lists and renders it: the form trigger, else the
+    start by hand (``start: manual``); None without either."""
     trigger = form_trigger(data)
+    start = "form"
+    if trigger is None:
+        trigger = manual_trigger(data)
+        start = "manual"
     if trigger is None:
         return None
     meta = data.get("metadata") or {}
     return {
+        "start": start,
         "workflow": meta.get("name"),
         "trigger": trigger.get("id"),
         "title": trigger.get("title") or meta.get("title") or meta.get("name"),
@@ -171,6 +186,22 @@ def _check(field: Mapping[str, Any], prop: Mapping[str, Any], value: Any) -> dic
     return {"field": name, "rule": {"date": "date", "choice": "choice"}.get(kind, "type")}
 
 
+def _asked_for(
+    schema: Mapping[str, Any], value: Mapping[str, Any], known: set[str]
+) -> list[dict[str, Any]]:
+    """The empty fields a filled one asks for (``dependentRequired``), named
+    here because the schema's own error names no field."""
+    needs = schema.get("dependentRequired") or {}
+    asked = (
+        other
+        for name, others in needs.items()
+        if value.get(name) not in (None, "")
+        for other in others
+    )
+    missing = dict.fromkeys(o for o in asked if value.get(o) in (None, "") and o not in known)
+    return [{"field": o, "rule": "required"} for o in missing]
+
+
 def field_errors(schema: Mapping[str, Any], value: Any) -> list[dict[str, Any]]:
     """The errors of a submission per field, in the order of the form.
 
@@ -192,6 +223,7 @@ def field_errors(schema: Mapping[str, Any], value: Any) -> list[dict[str, Any]]:
         found = _check(field, props.get(field["name"]) or {}, entered)
         if found is not None:
             errors.append(found)
+    errors += _asked_for(schema, value, {e["field"] for e in errors})
     if schema.get("additionalProperties") is False:
         for name in value:
             if name not in props:

@@ -51,7 +51,13 @@ name.
    `flow-model` answers there as `litellm`, as `flow-idp-link` does for
    Keycloak. `FLOW_LLM_GATEWAY_URL` defaults to `http://litellm:4000/v1`;
    empty switches model steps off; under `kritis` the operator names the
-   gateway's `https` address (ADR 0111).
+   gateway's `https` address (ADR 0111). (Amended 2026-12-27: the platform
+   gives its model gateway the neutral name `model-gateway`, add-on contract
+   generation 32. The add-on attaches `model-gateway`, the link forwards to
+   `model-gateway:4000` and answers under that name on `flow-model`, and
+   `FLOW_LLM_GATEWAY_URL` defaults to `http://model-gateway:4000/v1`. The
+   manifest requires generation 32, so the add-on installs from core 1.16.0
+   on. No runtime setting of the add-on names `litellm`.)
 3. **Routes from the catalog.** In the stack the routes are the `models` of
    `services.json`, read with the kit's reader on every use (see "Read
    point" below; amended 2026-11-25: first only when a service started). Every

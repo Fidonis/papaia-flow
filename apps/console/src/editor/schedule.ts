@@ -102,8 +102,12 @@ export function fromConfig(config: Readonly<Record<string, unknown>>): ScheduleA
 }
 
 /** Whether a block is the schedule trigger this form sets. */
-/** The rule of a schedule in one line for its card, e.g. "Werktags um 08:00 Uhr (Europe/Berlin)"; null when the form cannot show it. */
-export function ruleText(lang: Language, config: Readonly<Record<string, unknown>>): string | null {
+/**
+ * The rule of a schedule in one line for its card, e.g. "Werktags um 08:00 Uhr";
+ * null when the form cannot show it. The time zone is named only when it is
+ * not the one of this browser ("… (UTC)"): the card has room for one line.
+ */
+export function ruleText(lang: Language, config: Readonly<Record<string, unknown>>, here: string = defaultZone()): string | null {
   const answers = fromConfig(config);
   if (answers === null) {
     return null;
@@ -112,7 +116,7 @@ export function ruleText(lang: Language, config: Readonly<Record<string, unknown
   // 5 January 2026 is a Monday: day n of the week is 4 + n.
   const weekday = answers.weekday === undefined ? "" : new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + answers.weekday)));
   const rule = text(lang, `editor.schedule.rule.${answers.repeat}` as TextKey, { time, weekday, day: String(answers.day ?? "") });
-  return `${rule} (${timezone})`;
+  return timezone === here ? rule : `${rule} (${timezone})`;
 }
 
 export function isSchedule(type: string): boolean {

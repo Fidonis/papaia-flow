@@ -31,8 +31,10 @@ spricht. Er hat zwei Seiten:
 
 Jeden Inhalt, den der Anbieter an flow-ingress sendet, signiert er (SE-91).
 Flow registriert den Anbieter aus seinem **Manifest**: Name, Version,
-Aktionen, Auslöser und JSON-Schemas. Ein flow-admin registriert ihn, und eine
-zweite Person gibt ihn frei, bevor er aktiv wird (SE-96).
+Aktionen, Auslöser und JSON-Schemas. Ein flow-admin registriert ihn, und er
+wird freigegeben, bevor er aktiv wird (SE-96): von einer zweiten Person,
+solange das Vier-Augen-Prinzip der Plattform an ist, sonst auch von der
+registrierenden Person (ADR 0205).
 
 ## 2. Mit der Vorlage beginnen
 
@@ -313,7 +315,9 @@ Schlüssel aus.
    auf die Adresse, die der Befehl ausgibt.
 5. **Registrieren.** Ein flow-admin führt
    `flow provider register integration/flow/providers/meter.yaml --endpoint https://...:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`
-   aus. Eine zweite Person gibt die Registrierung frei. Eine Registrierung per
+   aus. Die Registrierung wird mit `flow provider approve` freigegeben (bei
+   eingeschaltetem Vier-Augen-Prinzip von einer zweiten Person, ADR 0205).
+   Eine Registrierung per
    Datei erzeugt immer nur `proposed` (OP-108).
 6. **Neues Image, gleiche Fähigkeiten.** Signieren Sie das neue Image wie in
    Schritt 2. Ein flow-admin führt dann
@@ -322,8 +326,8 @@ Schlüssel aus.
    `cosign download signature <image>@sha256:...`. Stammt die Signatur vom
    eingetragenen Herausgeber und unterscheidet sich das Manifest nur in
    `metadata.version` und `spec.conformance`, braucht die Änderung keine
-   zweite Person und hält keinen Lauf an (SE-96 a, ADR 0100). Jede andere
-   Änderung geht als Vorschlag an eine zweite Person. Eine Signatur mit einem
+   Freigabe und hält keinen Lauf an (SE-96 a, ADR 0100). Jede andere
+   Änderung ist ein Vorschlag, der eine Freigabe braucht. Eine Signatur mit einem
    anderen Schlüssel wird abgelehnt.
 
 Der Anbieter des Add-ons läuft schreibgeschützt, ohne Capabilities, in einem
