@@ -1134,10 +1134,10 @@ later; upgrade the core first.
   quay.io/keycloak/keycloak:26.8.4 at its rebuilt digest
   (`sha256:d6fa62cd...b165`) and nginx:1.31.11-alpine-slim. Keycloak has no
   finding with a fix left.
-- Exceptions: 20 entries remain, for findings of Prometheus, of the link
+- Exceptions: 18 entries remain, for findings of Prometheus, of the link
   containers and of the edge of the standalone edition whose fix no rebuilt
-  upstream image carried when they were checked. They were countersigned by
-  the security officer on 2026-12-20 and end on 2027-01-02.
+  upstream image carried when they were checked. They were added on
+  2026-12-29 and end on 2027-01-12.
 
 ## [0.1.0] - 2026-12-05
 
