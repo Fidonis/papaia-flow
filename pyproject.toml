@@ -51,8 +51,8 @@ dev = [
     "mypy>=2.5.0",
     "yamllint>=1.37",
     "pyyaml>=6.0.3",
-    "types-pyyaml>=6.0.12.20261217",
-    "types-jsonschema>=4.25",
+    "types-pyyaml>=6.0.12.20261223",
+    "types-jsonschema>=4.26.0.20261224",
 ]
 
 [tool.ruff]
