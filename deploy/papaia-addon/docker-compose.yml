@@ -214,7 +214,7 @@ services:
   # model-gateway.
   flow-model-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6}
     command: ["TCP-LISTEN:4000,fork,reuseaddr", "TCP:model-gateway:4000"]
     user: "10001:10001"
     networks:
@@ -230,7 +230,7 @@ services:
   # certificate under the name keycloak.
   flow-idp-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6}
     command: ["TCP-LISTEN:8443,fork,reuseaddr", "TCP:keycloak:8443"]
     user: "10001:10001"
     networks:
@@ -246,7 +246,7 @@ services:
   # serves it; flow-control asks it under the name prefs.
   flow-prefs-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6}
     command: ["TCP-LISTEN:8080,fork,reuseaddr", "TCP:prefs:8080"]
     user: "10001:10001"
     networks:
@@ -264,7 +264,7 @@ services:
   # client certificate; the link sees neither.
   flow-audit-link:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6}
     command: ["TCP-LISTEN:8443,fork,reuseaddr", "TCP:papaia-audit:8443"]
     user: "10001:10001"
     networks:
@@ -991,7 +991,7 @@ services:
   # the receiver, and an installation enables no compose profile.
   flow-link-in:
     <<: *hardened
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6}
     command: ["TCP-LISTEN:8446,fork,reuseaddr", "TCP:${PAPAIA_FLOW_SUBNET_BASE:-10.231}.62.10:8446"]
     user: "10001:10001"
     # flow-modules: add-ons that send events dock onto it (ADR 0204).
@@ -1278,7 +1278,7 @@ services:
   flow-notice-out:
     <<: *hardened
     profiles: [flow-notice]
-    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908}
+    image: ${PAPAIA_FLOW_LINK_IMAGE:-alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6}
     command:
       - "TCP-LISTEN:${PAPAIA_FLOW_NOTICE_PORT:-8080},fork,reuseaddr"
       - "TCP:${PAPAIA_FLOW_NOTICE_UPSTREAM:-assist-api:8080}"

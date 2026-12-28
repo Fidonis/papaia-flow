@@ -1129,7 +1129,7 @@ later; upgrade the core first.
   `id`) in its `with` replaced it at run time, while the release checked
   the declared type and its effect: a tool declared as reading could run
   another action without the approval of a writing one.
-- Images: the deliveries pin alpine/socat:1.8.1.3 (`sha256:9377a8c0...2908`),
+- Images: the deliveries pin alpine/socat:1.8.1.3 (`sha256:c20bdf97...9ef6`),
   prom/prometheus:v3.17.0 as the platform, and for the standalone edition
   quay.io/keycloak/keycloak:26.8.4 at its rebuilt digest
   (`sha256:d6fa62cd...b165`) and nginx:1.31.11-alpine-slim. Keycloak has no
