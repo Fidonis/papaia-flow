@@ -29,6 +29,14 @@ ALLOWED = ("/tests/", "/templates/", "/demo/", "/reference/")
 CORE_SERVICE = re.compile(r"(?<![\w-])qdrant-(?:mcp|ingest)-tls(?![\w-])")
 
 
+# The one audience of the core the manifest names (ADR 0197, addendum): the
+# search server's, for the service account that reads the knowledge base. The
+# core takes the audiences of a declared account as names only, so the
+# manifest cannot leave it to a setting. Spared in the manifest alone.
+MANIFEST = "/deploy/papaia-addon/papaia-app.yaml"
+ACCOUNT_AUDIENCE = re.compile(r"(?<![\w-])audiences: \[mcp-qdrant\](?![\w-])")
+
+
 def _tracked(*roots: str) -> list[Path]:
     out = subprocess.run(
         ["git", "ls-files", "-co", "--exclude-standard", "--", *roots],
@@ -135,6 +143,8 @@ def test_no_code_or_configuration_names_an_entry_of_the_catalog() -> None:
         if any(part in relative for part in ALLOWED):
             continue
         text = CORE_SERVICE.sub("", path.read_text(encoding="utf-8", errors="replace"))
+        if relative == MANIFEST:
+            text = ACCOUNT_AUDIENCE.sub("", text)
         if ENTRY_WORDS.search(text):
             found.append(relative)
     assert found == []
@@ -160,3 +170,22 @@ def test_no_code_or_configuration_names_an_entry_of_the_catalog() -> None:
 )
 def test_only_the_service_names_of_the_core_are_spared(text: str, names: bool) -> None:
     assert bool(ENTRY_WORDS.search(CORE_SERVICE.sub("", text))) is names
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("        audiences: [mcp-qdrant]", False),
+        ("        audiences: [mcp-qdrant, mcp-paperless]", True),
+        ("        audiences: [mcp-qdrant-other]", True),
+        ("        roles: [mcp-qdrant]", True),
+        ("address: mcp-qdrant", True),
+    ],
+)
+def test_only_the_audience_of_the_knowledge_account_is_spared(text: str, names: bool) -> None:
+    assert bool(ENTRY_WORDS.search(ACCOUNT_AUDIENCE.sub("", text))) is names
+
+
+def test_the_manifest_names_the_audience_of_the_search_server_once() -> None:
+    text = (ROOT / MANIFEST.lstrip("/")).read_text(encoding="utf-8")
+    assert len(ACCOUNT_AUDIENCE.findall(text)) == 1
