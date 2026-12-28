@@ -43,10 +43,10 @@ class Simulator:
         inputs = [0] * 1000
         inputs[7] = 42
         device = ModbusDeviceContext(
-            di=ModbusSequentialDataBlock(1, [0] * 1000),  # type: ignore[no-untyped-call]
-            co=ModbusSequentialDataBlock(1, [0] * 1000),  # type: ignore[no-untyped-call]
-            hr=ModbusSequentialDataBlock(1, [0] * 1000),  # type: ignore[no-untyped-call]
-            ir=ModbusSequentialDataBlock(1, inputs),  # type: ignore[no-untyped-call]
+            di=ModbusSequentialDataBlock(1, [0] * 1000),
+            co=ModbusSequentialDataBlock(1, [0] * 1000),
+            hr=ModbusSequentialDataBlock(1, [0] * 1000),
+            ir=ModbusSequentialDataBlock(1, inputs),
         )
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -98,7 +98,7 @@ async def simulator() -> AsyncIterator[Simulator]:
     try:
         yield sim
     finally:
-        await sim.server.shutdown()  # type: ignore[no-untyped-call]
+        await sim.server.shutdown()
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
