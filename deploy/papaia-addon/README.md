@@ -480,16 +480,28 @@ the operator sets up once:
 1. the pairing of `flow-engine` with that audience and the effect `r`
    (`papaia-ctl pairing approve --client=flow-engine --audience=<audience>
    --effects=r`, then `papaia-ctl start`);
-2. the read right on the watched collection for
-   `service-account-svc-flow-knowledge` at the search server;
+2. the read right on the watched collection for the account itself, a
+   grant to `user:<user id>` with access `r`; the id is shown by
+   `papaia-ctl service-account list` (see below);
 3. in Flow the links of the ingester and of the search server approved
    (ADR 0197 names them), the
    right `use` on the account for the authors and `assign` for the persons
    who approve the slot `service_account`.
 
-The account gets the audience only from a core whose name register knows
-`svc-flow-knowledge`; an older core creates the account without it, and the
-read is refused before anything is sent (`FLOW-LINK-NO-RUN-TOKEN`). After
+The grant names the account by its id. In papaia-manager it is a holder of
+the type *person* with that id; the name
+`service-account-svc-flow-knowledge` as a holder is read as a role and grants
+nothing. After the account was removed and created again, for example by
+uninstalling and installing Flow, grant it again. On a collection filtered by
+identity the account sees only the documents whose persons name
+`service-account-svc-flow-knowledge`. Flow names no route class, so the
+search server applies its default, `internal`, and refuses a collection
+above it.
+
+The account gets the audience while the core's profile `rag` serves the
+search; without it the read is refused before anything is sent
+(`FLOW-LINK-NO-RUN-TOKEN`). The search server of an add-on does not limit an
+account to reading, so the account gets no audience there. After
 `papaia-ctl service-account rotate svc-flow-knowledge`, restart Flow.
 
 ### Console

@@ -130,9 +130,10 @@ only, so no setting can carry it. The check spares exactly that one line of
 the manifest.
 
 Still the operator's: the pairing, the read right on the collection, the
-links and the rights `use` and `assign` on the account. The audience
-reaches the account only where the name register of the platform knows
-`svc-flow-knowledge`.
+links and the rights `use` and `assign` on the account. The read right names
+the account by its user id (`user:<user id>`), since the account holds no
+role. The audience reaches the account only while the core's profile `rag`
+serves the search server (core 1.16.0, which this bundle needs).
 
 ## Alternatives considered
 
