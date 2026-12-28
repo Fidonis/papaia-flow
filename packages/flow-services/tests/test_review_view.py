@@ -120,6 +120,16 @@ def test_the_model_dependent_list_is_bounded() -> None:
     assert all(item["models"] == ["Rechnung lesen"] for item in found)
 
 
+def test_the_review_shows_that_a_model_step_uses_the_company_memory() -> None:
+    before = MODEL
+    after = before.replace("type: llm@1", "type: llm@1\n      company_memory: true")
+    assert {"kind": "step_changed", "name": "Rechnung lesen"} in review_view.changes(
+        load(before).data, load(after).data
+    )
+    lines = {(x["op"], x["text"].strip()) for x in review_view.compare(before, after)["lines"]}
+    assert ("+", "company_memory: true") in lines
+
+
 def _folder(trigger_id: str, kind: str = "files/new_file@1", **config: object) -> dict[str, object]:
     return {"spec": {"triggers": [{"id": trigger_id, "type": kind, "config": config}]}}
 

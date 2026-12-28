@@ -1289,6 +1289,18 @@
       },
       "x-widget": "principals"
      },
+     "company_memory": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Das Modell kennt dann, was Ihr Unternehmen im Gedächtnis der Plattform festgehalten hat. Schalten Sie es aus, wenn das Ergebnis nach außen geht.",
+       "en": "The model then knows what your company keeps in the memory of the platform. Switch it off when the result goes to people outside."
+      },
+      "x-level": "main",
+      "x-title": {
+       "de": "Firmenwissen mitgeben",
+       "en": "Use company knowledge"
+      }
+     },
      "max_rounds": {
       "maximum": 20,
       "minimum": 1,
@@ -1590,6 +1602,18 @@
    "group": "action",
    "input_schema": {
     "properties": {
+     "company_memory": {
+      "type": "boolean",
+      "x-description": {
+       "de": "Das Modell kennt dann, was Ihr Unternehmen im Gedächtnis der Plattform festgehalten hat. Schalten Sie es aus, wenn das Ergebnis nach außen geht.",
+       "en": "The model then knows what your company keeps in the memory of the platform. Switch it off when the result goes to people outside."
+      },
+      "x-level": "main",
+      "x-title": {
+       "de": "Firmenwissen mitgeben",
+       "en": "Use company knowledge"
+      }
+     },
      "input": {
       "type": "object",
       "x-description": {
