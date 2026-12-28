@@ -67,6 +67,11 @@ from it.
 - The entries change without a release. A passed test set shows how the step
   answered with the entries of that day; the pins say that the memory was
   on, not what it held.
+- The entries are part of the prompt, so the gateway counts them as tokens
+  of the step: against `llm_budget`, and against `max_total_tokens` in every
+  round of `llm.tools@1`. A company memory at its limit adds about 10 000
+  tokens to a call; the budgets of "Neues Dokument verschlagworten" leave
+  room for that.
 - The gateway tells functions of `llm.tools@1` public entries only: it asks
   the model again without the others before a call leaves. Such a round can
   take a second model call, whose tokens may be missing in the budget of

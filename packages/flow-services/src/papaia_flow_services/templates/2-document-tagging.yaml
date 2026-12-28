@@ -20,7 +20,7 @@ gallery:
 spec:
   data_class: internal
   compliance: {ai_act: minimal}
-  llm_budget: {run_tokens: 2000, period_tokens: 100000, period: day}
+  llm_budget: {run_tokens: 15000, period_tokens: 1000000, period: day}
   triggers:
     - id: added
       type: paperless_documents/document_added@1
