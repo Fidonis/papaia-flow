@@ -287,7 +287,7 @@ def test_cost_header_is_configurable(tmp_path: Path) -> None:
 def test_only_a_step_that_is_set_so_asks_for_the_company_memory(
     setting: dict[str, Any], sent: str | None, tools: bool
 ) -> None:
-    """ADR 0217: a header next to the class, never a part of the request itself."""
+    """ADR 0219: a header next to the class, never a part of the request itself."""
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:

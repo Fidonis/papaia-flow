@@ -38,7 +38,7 @@ refusal stays ``gateway_refused``.
 
 A step with ``company_memory: true`` asks the gateway with the header
 ``x-papaia-memory: company`` to tell the model what the company keeps (ADR
-0217). The gateway adds the entries the class above allows; Flow never sees
+0219). The gateway adds the entries the class above allows; Flow never sees
 them. A gateway without this feature ignores the header.
 
 A gateway that cannot be reached or answers 5xx is repeated by the step's
@@ -92,7 +92,7 @@ OUTPUT_INVALID = "FLOW-OUTPUT-INVALID"
 # class of the route (ISB-T61).
 CLASS_HEADER = "x-papaia-data-class"
 CLASS_INVALID = "FLOW-MODEL-CLASS-INVALID"
-# Asks the gateway for what the company keeps, and nothing of a person (ADR 0217).
+# Asks the gateway for what the company keeps, and nothing of a person (ADR 0219).
 MEMORY_HEADER = "x-papaia-memory"
 ROUTE_CLASS_UNKNOWN = "FLOW-MODEL-ROUTE-CLASS-UNKNOWN"
 # Refusals of the gateway's class guard by code: (error class, Flow code).

@@ -126,7 +126,7 @@ _KEY = _text(
 )
 
 # What the company keeps in the memory of the platform goes along with the call
-# (ADR 0217). The editor switches it on for a new step; no `default` here,
+# (ADR 0219). The editor switches it on for a new step; no `default` here,
 # because a step without the setting has it off.
 _COMPANY_MEMORY = _bool(
     (

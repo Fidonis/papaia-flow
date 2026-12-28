@@ -616,7 +616,7 @@ def _step_specific() -> dict[str, dict[str, Any]]:
                 "system": _str(),
                 "prompt": _str(),
                 # The model is told what the company keeps in the memory of the
-                # platform (ADR 0217); absent counts as false. Literal only.
+                # platform (ADR 0219); absent counts as false. Literal only.
                 "company_memory": {"type": "boolean"},
                 "input": _ANY_OBJECT,
                 "output_schema": _ANY_OBJECT,

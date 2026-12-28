@@ -83,6 +83,6 @@ def test_a_model_step_says_whether_it_uses_the_company_memory(value: str) -> Non
 
 @pytest.mark.parametrize("value", ['"company"', '"${trigger.data.on}"', "1"])
 def test_the_company_memory_is_switched_by_a_fixed_value_only(value: str) -> None:
-    """A value of the run never decides what a model is told (ADR 0217)."""
+    """A value of the run never decides what a model is told (ADR 0219)."""
     step = GATED.replace("system:", f"company_memory: {value}\n      system:")
     assert "FLOW-SCHEMA" in " ".join(_codes(with_steps(step)))

@@ -326,7 +326,7 @@ def test_an_llm_step_is_never_self_approved() -> None:
 
 
 def test_the_company_memory_is_pinned_and_needs_a_test_set_run_of_its_own() -> None:
-    """ADR 0217: the lock names it when it is on; off leaves the pins of an
+    """ADR 0219: the lock names it when it is on; off leaves the pins of an
     earlier release as they are."""
     on = STEP.replace("model: {model}", "model: {model}\n      company_memory: true")
     off = on.replace("company_memory: true", "company_memory: false")

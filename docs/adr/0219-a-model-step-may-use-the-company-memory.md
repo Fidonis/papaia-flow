@@ -1,5 +1,5 @@
 ---
-adr: 0217
+adr: 0219
 title: A model step may use what the company keeps in the memory of the platform
 status: Accepted
 date: 2026-12-24
@@ -13,7 +13,7 @@ supersedes: null
 superseded_by: null
 ---
 
-# ADR 0217: A model step may use the company memory
+# ADR 0219: A model step may use the company memory
 
 > Adds a setting to the steps of ADR 0084 (`llm@1`) and ADR 0192
 > (`llm.tools@1`), a pin to the lock of ADR 0083 and a header next to the

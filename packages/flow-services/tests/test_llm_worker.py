@@ -107,7 +107,7 @@ def test_the_setting_for_the_company_memory_reaches_the_call_of_the_run(
     tmp_path: Path,
     evaluator: Evaluator,
 ) -> None:
-    """ADR 0217: from the definition over the claim to the request of the worker."""
+    """ADR 0219: from the definition over the claim to the request of the worker."""
 
     async def body() -> None:
         async with rig(dsn, tmp_path, evaluator) as r:
