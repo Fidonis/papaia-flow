@@ -154,7 +154,7 @@ vulnerabilities:
       the entry when a release with the fix is out.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-97044
     image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
@@ -171,7 +171,7 @@ vulnerabilities:
       the entry when a release with the fix is out.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-97048
     image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
@@ -188,7 +188,7 @@ vulnerabilities:
       and delete the entry when a release with the fix is out.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-97049
     image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
@@ -206,7 +206,7 @@ vulnerabilities:
       out.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-97050
     image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
@@ -224,7 +224,7 @@ vulnerabilities:
       delete the entry when a release with the fix is out.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-97053
     image: "prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     package: stdlib
@@ -240,7 +240,7 @@ vulnerabilities:
       proxy. Re-pin and delete the entry when a release with the fix is out.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-124747
     image: "alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6"
     package: busybox
@@ -256,7 +256,7 @@ vulnerabilities:
       the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-124747
     image: "alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6"
     package: busybox-binsh
@@ -272,7 +272,7 @@ vulnerabilities:
       the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-124747
     image: "alpine/socat:1.8.1.3@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6"
     package: ssl_client
@@ -288,7 +288,7 @@ vulnerabilities:
       the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-124747
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -306,7 +306,7 @@ vulnerabilities:
       fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-124747
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -324,7 +324,7 @@ vulnerabilities:
       fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-124747
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -342,7 +342,7 @@ vulnerabilities:
       fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -360,7 +360,7 @@ vulnerabilities:
       upstream rebuilds with the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -378,7 +378,7 @@ vulnerabilities:
       upstream rebuilds with the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-140044
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -396,7 +396,7 @@ vulnerabilities:
       upstream rebuilds with the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-38754
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -414,7 +414,7 @@ vulnerabilities:
       Re-pin and delete the entry when upstream rebuilds with the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-38754
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -432,7 +432,7 @@ vulnerabilities:
       Re-pin and delete the entry when upstream rebuilds with the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
   - id: CVE-2026-38754
     image: "nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
     compose: editions/standalone/docker-compose.yml
@@ -450,4 +450,4 @@ vulnerabilities:
       Re-pin and delete the entry when upstream rebuilds with the fix.
     added: 2026-12-29
     expires: 2027-01-12
-    countersignature: pending
+    countersignature: signed 2026-12-29
