@@ -467,6 +467,11 @@ def test_the_emergency_stop_page_shows_the_switches_and_clearing_needs_a_reason(
             assert page.status_code == 200, page.text  # noqa: PLR2004
             assert page.json()["switches"] == ["folder:demo"]
             assert page.json()["stopped"] is False
+            # Since when, by whom and why (ADR 0225): from the audit.
+            [detail] = page.json()["details"]
+            assert detail["scope"] == "folder:demo"
+            assert detail["reason"] == "incident"
+            assert detail["at"] is not None
             off = {"scope": "folder:/demo", "on": False}
             refused = await _post(r, "/switches", off, "flow-admin")
             assert refused.json()["code"] == "FLOW-API-INVALID-REQUEST"

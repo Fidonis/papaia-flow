@@ -92,9 +92,21 @@ async def folders_of(api: FlowApi, call: Call, purpose: str = "view") -> list[di
                 "may_manage": call.guard.allows(Action.MANAGE_BINDINGS, target),
             }
         )
-    private = await api.access.private_folders([f["path"] for f in out], api.environment.name)
+    holders = await api.access.private_holders([f["path"] for f in out], api.environment.name)
+    me = call.principal.person_id
+    # Whose private folder it is, for those who manage it and are not that
+    # person (the administration halting one person's workflows, ADR 0225).
+    named = {
+        holders[f["path"]]
+        for f in out
+        if f["path"] in holders and f["may_manage"] and holders[f["path"]] != me
+    }
+    names = await api._display_names(named)  # noqa: SLF001 - the API's own directory read
     for folder in out:
-        folder["private"] = folder["path"] in private
+        holder = holders.get(folder["path"])
+        folder["private"] = holder is not None
+        if holder in named:
+            folder["holder"] = {"id": holder, "name": names.get(str(holder), "")}
     return out
 
 

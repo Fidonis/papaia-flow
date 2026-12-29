@@ -39,6 +39,7 @@ from papaia_flow_services.limits import search_bucket
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
+    from papaia_flow_engine.interface import AuditRow
     from papaia_flow_services.api import Call, FlowApi
 
 FOLDER_MAX = 255
@@ -148,7 +149,36 @@ async def admin_emergency_stop(api: FlowApi, call: Call) -> tuple[int, Any]:
     _only(call)
     call.guard.require(Action.KILL_SWITCH, Target(folder="/", environment=api.environment.name))
     status, answer = await api.list_switches(call)
-    return status, {**answer, "switches": answer.get("switches", [])}
+    scopes = list(answer.get("switches", []))
+    return status, {**answer, "switches": scopes, "details": await _switch_details(api, scopes)}
+
+
+async def _switch_details(api: FlowApi, scopes: list[str]) -> list[dict[str, Any]]:
+    """Since when, by whom and why each switch is on: the newest ``kill_on``
+    of its scope in the audit (AR-48); a switch without one names none."""
+    if not scopes:
+        return []
+    rows = await api.layer.audit(limit=500, action="kill_on")
+    newest: dict[str, AuditRow] = {}
+    for row in rows:  # oldest first: the last one wins
+        if row.scope in scopes:
+            newest[row.scope] = row
+    names = await api._display_names({r.actor for r in newest.values()})  # noqa: SLF001
+    out: list[dict[str, Any]] = []
+    for scope in scopes:
+        found = newest.get(scope)
+        if found is None:
+            out.append({"scope": scope, "at": None, "by": "", "reason": ""})
+            continue
+        out.append(
+            {
+                "scope": scope,
+                "at": found.at.isoformat() if found.at is not None else None,
+                "by": names.get(found.actor, ""),
+                "reason": found.reason or "",
+            }
+        )
+    return out
 
 
 def usable(rows: list[dict[str, Any]], folder: str, may_use: Any) -> list[dict[str, str]]:
