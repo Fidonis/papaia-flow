@@ -962,6 +962,18 @@
   z-index: -1;
 }
 
+/* A popover of the view (the note of a step) opens over the settings: the
+   view rises above them for that time but lets every click outside the
+   popover through to the form. */
+.flow-editor-stage[data-side="focus"] > .flow-editor-view:has(> .flow-editor-popover) {
+  z-index: 40;
+  pointer-events: none;
+}
+
+.flow-editor-stage[data-side="focus"] > .flow-editor-view > .flow-editor-popover {
+  pointer-events: auto;
+}
+
 .flow-editor-stage[data-side="focus"]:not([data-context="shown"]) > .flow-editor-view > :is(.flow-editor-canvas, .flow-editor-outline) {
   visibility: hidden;
   opacity: 0;

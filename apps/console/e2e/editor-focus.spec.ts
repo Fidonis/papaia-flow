@@ -191,3 +191,33 @@ test("Escape with changes asks first, and the person's own view comes back after
   await expect(form).toHaveCount(0);
   await expect.poll(() => canvas.evaluate(viewOf), "the view the person left").toBe(own);
 });
+
+test("the note of a step opens over its settings and is kept", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page, "/workflows");
+  await page.getByRole("link", { name: "Neuer Ablauf" }).click();
+  await page.getByLabel("Titel").fill("Notiz im Fokus");
+  await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
+  await page.getByRole("button", { name: "Ablauf anlegen" }).click();
+  await insert(page, "Auslöser einfügen", "Formular");
+  await insert(page, "Schritt nach Formular einfügen", "Freigabe");
+
+  await page.getByRole("button", { name: "Aktionen für Freigabe" }).click();
+  await page.getByRole("menuitem", { name: "Einstellungen …" }).click();
+  const form = page.getByRole("form", { name: "Einstellungen für Freigabe" });
+  await form.getByRole("button", { name: "Notiz", exact: true }).click();
+  const note = page.getByRole("dialog", { name: /Notiz/ });
+  await expect(note).toBeVisible();
+  // Visible on top: the point in its middle belongs to the note, not to the form below.
+  const onTop = await note.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  });
+  expect(onTop).toBe(true);
+  await note.getByRole("textbox").fill("Leitung fragt bei Beträgen über 5000 Euro nach.");
+  await note.getByRole("button", { name: "Notiz speichern" }).click();
+  await expect(note).toHaveCount(0);
+  await expect(form).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".flow-editor-note")).toContainText("Leitung fragt bei Beträgen über 5000 Euro nach.");
+});
