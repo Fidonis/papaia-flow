@@ -235,7 +235,7 @@ export function EmergencyStopPage({ lang, csrf, fetcher }: EmergencyStopProps): 
             {on.map((s) => (
               <ListRow
                 key={s}
-                symbol="circle-alert"
+                symbol="warning"
                 primary={scopeLabel(lang, s, folders, workflows)}
                 meta={since(lang, details.get(s))}
                 trail={
