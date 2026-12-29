@@ -117,12 +117,32 @@ describe("TestRunPage", () => {
     expect(lesen?.[3]).toContain("Antrag R-7");
   });
 
+  it("says that a role without payloads hides the answer instead of showing no values", async () => {
+    await shown(
+      readTrial({
+        mode: "test",
+        outcome: "succeeded",
+        steps: [{ step: "llm", state: "succeeded", read: true, withheld: true, input: { prompt: "p" }, output: null }],
+        not_reached: [],
+      }),
+    );
+    const [llm] = rows();
+    expect(llm?.[3]).toBe("Der Schritt hat geantwortet. Ihre Rolle sieht aber keine Inhalte von Läufen; die Antwort ist ausgeblendet.");
+  });
+
   it.each([
     ["FLOW-TRIAL-READ-FAILED", "permanent", "Das Zielsystem hat keine Daten geliefert."],
     ["FLOW-TRIAL-READ-TIMEOUT", "timeout", "Das Zielsystem hat nicht rechtzeitig geantwortet."],
     ["FLOW-TRIAL-READ-REFUSED", "token", "Es gab keinen Zugang in Ihrem Namen."],
     ["FLOW-TARGET-FORBIDDEN", "forbidden", "Das Zielsystem hat den Zugriff für Sie abgelehnt."],
-  ])("names why a reading step %s failed in plain words", async (code, cls, plain) => {
+    // A model step of the test run (ADR 0222).
+    ["FLOW-TRIAL-READ-REFUSED", "model_class", "Das Modell ist für die Datenklasse dieses Ablaufs nicht freigegeben."],
+    ["FLOW-TRIAL-READ-REFUSED", "model_route_unknown", "Dieses Modell ist in dieser Installation nicht eingerichtet."],
+    ["FLOW-TRIAL-READ-REFUSED", "model_routes_unknown", "In dieser Installation ist kein Modell eingerichtet."],
+    ["FLOW-TRIAL-WRITE-REFUSED", "model_tools", "Ein Modell mit Funktionen läuft im Probelauf nicht, weil seine Funktionen schreiben könnten."],
+    ["FLOW-MODEL-UNREACHABLE", "not_sent", "Das Modell war nicht erreichbar."],
+    ["FLOW-OUTPUT-INVALID", "invalid_output", "Die Antwort des Modells passt nicht zum erwarteten Format."],
+  ])("names why a reading step %s (%s) failed in plain words", async (code, cls, plain) => {
     await shown(
       readTrial({
         mode: "test",

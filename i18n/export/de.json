@@ -2195,6 +2195,41 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.modelRoute",
+    "text": "Das Modell ist für die Datenklasse dieses Ablaufs nicht freigegeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelUnknown",
+    "text": "Dieses Modell ist in dieser Installation nicht eingerichtet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelNoRoutes",
+    "text": "In dieser Installation ist kein Modell eingerichtet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelTools",
+    "text": "Ein Modell mit Funktionen läuft im Probelauf nicht, weil seine Funktionen schreiben könnten.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelUnreachable",
+    "text": "Das Modell war nicht erreichbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelRefused",
+    "text": "Das Modell-Gateway hat die Anfrage abgelehnt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelOutputInvalid",
+    "text": "Die Antwort des Modells passt nicht zum erwarteten Format.",
+    "kind": "text"
+  },
+  {
     "key": "console.review.waiting",
     "text": "Wartet auf Prüfung seit {since}",
     "kind": "text"
@@ -5707,6 +5742,11 @@
   {
     "key": "console.trial.nothing",
     "text": "Keine Werte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.withheld",
+    "text": "Der Schritt hat geantwortet. Ihre Rolle sieht aber keine Inhalte von Läufen; die Antwort ist ausgeblendet.",
     "kind": "text"
   },
   {

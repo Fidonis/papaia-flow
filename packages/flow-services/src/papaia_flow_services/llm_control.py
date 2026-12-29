@@ -486,6 +486,11 @@ class LlmControl:
             self._budgets[deployment_digest] = dict(llm.get("budget") or {})
         return self._budgets[deployment_digest]
 
+    def refusal(self, model: str, data_class: str) -> str:
+        """``""`` when the routes in force let ``data_class`` call ``model``
+        (FA-06); a model step of a test run is checked with it (ADR 0222)."""
+        return self.routes.refusal(model, data_class)
+
     def output_mode(self, model: str) -> str:
         """How the step asks for its output schema on ``model`` (M-03): with
         the schema when the alias has ``json_schema``, else the only fallback

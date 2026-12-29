@@ -15,6 +15,8 @@ decides as in a real run; nothing is executed:
 * a step that reads is answered by the sample of the author; without one the
   walk stops there (``no_sample``). Real reads under the identity of the
   person need the silent token of FL-15, which is not proven yet (EF-01);
+  in a live test run a model step (``llm@1``) asks the model on a worker
+  like a reading step (ADR 0222);
 * an approval is decided as the author chose (``approved`` or ``rejected``);
   a timer elapses at once;
 * ``until`` names a step: the walk stops after it (a partial test run, the
@@ -448,6 +450,10 @@ class Walk:
         """The output of the live read of ``plan``; ``shown`` is what the page sees."""
         self.reads += 1
         self.steps[-1]["output"] = shown
+        if shown is None and output is not None:
+            # The step answered, but the person's role sees no payloads
+            # (ADR 0042, point 6): the page says so instead of "no values".
+            self.steps[-1]["withheld"] = True
         self.records[plan.id] = Record("succeeded", output, None)
         self._stop_at(plan.id)
 

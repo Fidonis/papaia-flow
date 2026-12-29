@@ -152,6 +152,8 @@ function Detail({
           <h4>{text(lang, "trial.output")}</h4>
           {step.state === "would_send" || step.state === "no_sample" ? (
             <p className="flow-trial-empty">{text(lang, "trial.nothing")}</p>
+          ) : step.withheld === true ? (
+            <p className="flow-trial-empty">{text(lang, "trial.withheld")}</p>
           ) : (
             <Values lang={lang} value={step.output} label={text(lang, "trial.output")} />
           )}

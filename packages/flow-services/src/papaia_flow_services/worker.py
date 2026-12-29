@@ -20,7 +20,9 @@ until the deadline of the step. A refused connection counts as ``not_sent``
 Reading steps of a test run (job kind ``trial_read``, ADR 0180) are claimed
 with ``trials/claim`` and called the same way, directly and synchronously,
 with one attempt. The worker refuses a claim whose block does not only read:
-nothing is sent and the refusal is reported.
+nothing is sent and the refusal is reported. A model step of a test run
+(ADR 0222) is the same job kind; it goes to the local ``llm`` executor with
+the answer cap and data class of the claim.
 
 Planned stop (OP-20, B-07): on SIGTERM the worker stops claiming, lets the
 running steps finish within the drain time and then exits. A step that does
@@ -63,6 +65,7 @@ from papaia_flow_services.language_model import (
 )
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.trial_reads import KIND as TRIAL_KIND
+from papaia_flow_services.trial_reads import MODEL_TYPE as TRIAL_MODEL_TYPE
 from papaia_flow_services.trial_reads import VERSION as TRIAL_VERSION
 
 log = logging.getLogger("papaia.flow.worker")
@@ -602,6 +605,9 @@ class RemoteWorker:
         held by heartbeats. A claim of another kind or version, or of a block
         that does not only read, is refused before anything is sent."""
         proof = job.get("proof", "")
+        if str(job["call"]["type"]).split("@", 1)[0] == TRIAL_MODEL_TYPE:
+            await self.run_trial_model(job)
+            return
         target = job.get("target") or {}
         action = _action(effective_type(str(job["call"]["type"]), job["call"].get("config") or {}))
         if (
@@ -624,6 +630,33 @@ class RemoteWorker:
             return
         step = {**job, "refused": None}
         result = await self._guarded("trials/heartbeat", proof, self.caller.call(step, proof))
+        await self._trial_report(proof, result)
+
+    async def run_trial_model(self, job: dict[str, Any]) -> None:
+        """One model step of a test run (ADR 0222): one attempt through the
+        gateway with the answer cap and the data class flow-control handed
+        out; nothing else is called. A worker without a model executor, or a
+        claim that is not a reading one, reports a refusal without a call."""
+        proof = job.get("proof", "")
+        executor = self.local.get(TRIAL_MODEL_TYPE)
+        if (
+            job.get("kind") != TRIAL_KIND
+            or job.get("version") != TRIAL_VERSION
+            or job.get("effect") != "read"
+            or executor is None
+        ):
+            log.warning("test run model step refused: no reading model call")
+            await self._trial_report(proof, StepResult(Outcome.PERMANENT, {"class": "trial_write"}))
+            return
+        if platform_halt.active(self.halt):
+            return  # the lease ends, the deadline of the test run decides
+        try:
+            await self.control.post("trials/mark", {"proof": proof})
+        except ControlError as exc:
+            log.info("test run model step mark refused: %s", exc.reason)
+            return
+        call = {**job["call"], "llm": job.get("llm")}
+        result = await self._guarded("trials/heartbeat", proof, executor(call))
         await self._trial_report(proof, result)
 
     async def _trial_report(self, proof: str, result: StepResult) -> None:

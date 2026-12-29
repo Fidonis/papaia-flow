@@ -10,6 +10,20 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Added
+
+- Test run: a model step (`llm@1`) asks the model, and the step shows its
+  answer. flow-control checks the route of the model for the data class of
+  the draft and caps the answer at 2000 tokens; `llm.tools@1` stays refused,
+  because its tools may write (ADR 0222).
+
+### Fixed
+
+- Test run: a step whose answer the person's role may not see (flow-admin
+  sees no payloads) says that the answer is hidden instead of "Keine Werte".
+- Test run: a model step no longer fails with "A test run never writes,
+  sends or deletes". A failed model call names its reason in plain words.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and
