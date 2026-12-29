@@ -1,10 +1,12 @@
 // "Das liefert dieser Schritt" in the focus view (ADR 0213, #96): each output
-// with its example and the later steps that read it; a block that only steers
-// the run says so instead.
+// with the later steps that read it; what it means and an example of it open
+// on demand behind a small "i" (ADR 0224, feedback 2026-12-30). A block that
+// only steers the run says so instead.
 
 import { useId, type ReactElement } from "react";
 import type { Language } from "@papaia/kit";
 import { text } from "../../i18n";
+import { Help } from "../../kit";
 import type { Output } from "../form";
 import { exampleValue } from "./ExampleSection";
 
@@ -35,19 +37,33 @@ export function OutputsSection(props: {
   }
   return (
     <section className="flow-focus-section flow-editor-outputs" aria-labelledby={heading}>
-      <h3 id={heading}>{text(lang, "inspector.outputs")}</h3>
+      <div className="flow-help-head">
+        <h3 id={heading}>{text(lang, "inspector.outputs")}</h3>
+        {outputs.length > 0 && (
+          <Help lang={lang} id={`${heading}-help`} about={text(lang, "inspector.outputs")}>
+            <p>{text(lang, "editor.outputsHelp")}</p>
+          </Help>
+        )}
+      </div>
       {outputs.length === 0 ? (
         <p>{text(lang, "inspector.steers")}</p>
       ) : (
         <>
-          <p>{text(lang, "editor.outputsHelp")}</p>
           <ul>
-            {outputs.map((o) => {
+            {outputs.map((o, index) => {
               const sample = outputSample(o, props.example, lang);
+              const about = o.help !== "" || sample !== "";
               return (
               <li key={o.reference} className="flow-editor-output">
-                <span className="flow-editor-output-name">{sample === "" ? o.label : text(lang, "editor.picker.item", { label: o.label, sample })}</span>
-                {o.help !== "" && <span className="flow-editor-output-help">{o.help}</span>}
+                <span className="flow-help-head">
+                  <span className="flow-editor-output-name">{o.label}</span>
+                  {about && (
+                    <Help lang={lang} id={`${heading}-o${index}`} about={o.label}>
+                      {o.help !== "" && <p>{o.help}</p>}
+                      {sample !== "" && <p>{text(lang, "inspector.outputSample", { sample })}</p>}
+                    </Help>
+                  )}
+                </span>
                 <span className="flow-editor-output-use">
                   {o.usedIn.length === 0 ? text(lang, "editor.unused") : text(lang, "editor.usedIn", { steps: o.usedIn.map((s) => text(lang, "branch.quoted", { value: s })).join(", ") })}
                 </span>

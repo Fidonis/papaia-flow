@@ -11,6 +11,8 @@ import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { takesTestData, testDataOf, withTestData } from "./testData";
 import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
+import { ComplianceFields } from "./ComplianceFields";
+import { complianceField, fitPanel, flash, IDENTITY_CODES, isCompliance, JUMP_EVENT, type JumpRequest } from "./jump";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { classes, type Language } from "@papaia/kit";
@@ -1223,6 +1225,54 @@ export function Editor({
     return [around.before, around.after].filter((x): x is string => x !== null);
   };
 
+  /** Opens "Weitere Einstellungen" and takes the person to one of its fields. */
+  const toSetting = (field: string): void => {
+    leave({
+      to: null,
+      focus: null,
+      then: () => {
+        // The panel shows at once, so its field can take the focus.
+        flushSync(() => setMoreOpen(true));
+        flash(root.current?.querySelector<HTMLElement>(`#${field}`));
+      },
+    });
+  };
+  // A reason of the release check beside the submission asks for its place (feedback 2026-12-30).
+  const jumpTo = useRef<(request: JumpRequest) => void>(() => undefined);
+  jumpTo.current = (request: JumpRequest): void => {
+    if (isCompliance(request)) {
+      toSetting(complianceField(request));
+    } else if (IDENTITY_CODES.has(request.code)) {
+      toSetting("flow-identity");
+    } else {
+      const found = refusedUnseen(definition, [request.code], request.path, [])[0];
+      if (found !== undefined && found.step !== "") {
+        goTo(found.step, found.field === "" ? null : found.field);
+      }
+    }
+  };
+  useEffect(() => {
+    const at = root.current;
+    if (at === null) {
+      return undefined;
+    }
+    const heard = (event: Event): void => jumpTo.current((event as CustomEvent<JumpRequest>).detail);
+    at.addEventListener(JUMP_EVENT, heard);
+    return () => at.removeEventListener(JUMP_EVENT, heard);
+  }, []);
+  // The panel stays inside the window, also beside a button at its right edge (feedback 2026-12-30).
+  const morePanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = morePanel.current;
+    if (!moreOpen || panel === null) {
+      return undefined;
+    }
+    const place = (): void => fitPanel(panel, window.innerWidth);
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [moreOpen]);
+
   const meta = (definition.metadata ?? {}) as Record<string, unknown>;
   const title = typeof meta.title === "string" && meta.title.trim() !== "" ? meta.title : String(meta.name ?? "");
   const togglePalette = (open: boolean): void => {
@@ -1245,7 +1295,7 @@ export function Editor({
         <Icon name="user" size="sm" />
         {text(lang, "editor.more")}
       </button>
-      <div id="flow-editor-more-body" className="flow-editor-more-body" hidden={!moreOpen}>
+      <div id="flow-editor-more-body" ref={morePanel} className="flow-editor-more-body" hidden={!moreOpen}>
         <IdentityField
           lang={lang}
           definition={definition}
@@ -1261,6 +1311,7 @@ export function Editor({
           readOnly={readOnly}
           onApply={(next) => commit(next, text(lang, "settings.changed"), null)}
         />
+        <ComplianceFields lang={lang} definition={definition} readOnly={readOnly} onApply={(next) => commit(next, text(lang, "compliance.changed"), null)} />
       </div>
     </div>
   );
@@ -1611,15 +1662,7 @@ export function Editor({
                   leave({ to: null, focus: null, then: () => setChooser(insertPoints(definition).find((point) => point.list === TRIGGERS) ?? null) });
                 } else if (IDENTITY_CODES.has(p.code)) {
                   // The identity is a setting of the workflow, not of the trigger.
-                  leave({
-                    to: null,
-                    focus: null,
-                    then: () => {
-                      // The panel shows at once, so its field can take the focus.
-                      flushSync(() => setMoreOpen(true));
-                      root.current?.querySelector<HTMLElement>("#flow-identity")?.focus();
-                    },
-                  });
+                  toSetting("flow-identity");
                 } else if (p.field.startsWith("lane:")) {
                   // An empty lane: the way out is its insert point.
                   leave({ to: null, focus: `point:${p.field.slice("lane:".length)}:0` });
@@ -2192,13 +2235,6 @@ interface Losses {
 /** The findings of the identity a trigger needs (flow-api's check of `run_as`). */
 const SECTION_TOO_LONG = "FLOW-IDENTITY-SECTION-TOO-LONG";
 
-const IDENTITY_CODES: ReadonlySet<string> = new Set([
-  "FLOW-SCHEDULE-NO-SA",
-  "FLOW-EVENT-NO-SA",
-  "FLOW-IDENTITY-SERVICE-REQUIRED",
-  "FLOW-IDENTITY-WEBHOOK-PERSON",
-  "FLOW-IDENTITY-SECTION-TOO-LONG",
-]);
 const NO_CODES: readonly string[] = [];
 
 /** The settings a trigger keeps besides its id and type; a new trigger starts without them. */

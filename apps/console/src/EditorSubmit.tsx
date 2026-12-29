@@ -5,6 +5,7 @@ import { validationMessage } from "./i18n/validation";
 import { Alert, Message } from "./kit";
 import { SubmitDialog } from "./SubmitDialogLazy";
 import { reasonText, rejectedLine, waitingLine } from "./submitText";
+import { canJump, requestJump } from "./editor/jump";
 import type { Latest, Preview, Reason, SubmitApi } from "./submitApi";
 
 // The actions of a draft in the editor (FL-06, FLO-07-A1, FLO-07-A5):
@@ -162,7 +163,26 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
             <p>{text(lang, "submit.why.releaseCheck")}</p>
             <ul>
               {refused.map((r, i) => (
-                <li key={`${i}:${r.code}`}>{validationMessage(lang, r.code, {}).what}</li>
+                <li key={`${i}:${r.code}`}>
+                  {validationMessage(lang, r.code, {}).what}
+                  {/* The way to the field that fixes it (feedback 2026-12-30); the list closes so it covers nothing. */}
+                  {canJump(r) && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        className={`${classes.btn} flow-editor-submit-jump`}
+                        data-pk-variant="ghost"
+                        onClick={(event) => {
+                          setWhyOpen(false);
+                          requestJump(event.currentTarget, r);
+                        }}
+                      >
+                        {text(lang, "submit.why.fix")}
+                      </button>
+                    </>
+                  )}
+                </li>
               ))}
             </ul>
           </div>

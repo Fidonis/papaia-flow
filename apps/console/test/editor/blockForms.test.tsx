@@ -51,7 +51,8 @@ describe("the example of a trigger", () => {
         onCancel={vi.fn()}
       />,
     );
-    const out = screen.getByRole("table", { name: "Das kommt heraus" });
+    // The example stands behind its "i" (feedback 2026-12-30).
+    const out = screen.getByRole("table", { name: "Das kommt heraus", hidden: true });
     expect(within(out).getByText("Pfad")).toBeTruthy();
     expect(within(out).getByText("Größe in Byte")).toBeTruthy();
     expect(within(out).queryByText("path")).toBeNull();
