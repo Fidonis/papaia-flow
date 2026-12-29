@@ -82,6 +82,8 @@ export interface OutlineItem {
   readonly kind: "trigger" | "step";
   readonly depth: number;
   readonly name: string;
+  /** The step has a title of its own; without one only the block is named. */
+  readonly titled: boolean;
   /** The title of the block, by language. */
   readonly block: Readonly<Record<string, string>>;
 }
@@ -378,7 +380,7 @@ export function readRelease(body: Record<string, unknown>): Release | null {
       const block = typeof o.block === "object" && o.block !== null ? (o.block as Record<string, unknown>) : {};
       const titles = Object.fromEntries(Object.entries(block).filter((e): e is [string, string] => typeof e[1] === "string").map(([k, v]) => [k, v.slice(0, 120)]));
       const depth = typeof o.depth === "number" && Number.isInteger(o.depth) ? Math.max(0, Math.min(o.depth, 8)) : 0;
-      return [{ kind: o.kind === "trigger" ? "trigger" : "step", depth, name: name.slice(0, 200), block: titles }];
+      return [{ kind: o.kind === "trigger" ? "trigger" : "step", depth, name: name.slice(0, 200), titled: o.titled !== false, block: titles }];
     }),
     existingFiles: list(review?.existing_files).flatMap((raw) => {
       const e = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;

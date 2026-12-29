@@ -86,6 +86,15 @@ def _block_title(kind: str, trigger: bool) -> dict[str, str]:
     return {"de": words[0], "en": words[1]} if words else {"de": name, "en": name}
 
 
+_PLACEHOLDER = re.compile(r"\$\{\s*([^}]*?)\s*\}")
+
+
+def _readable(title: str) -> str:
+    """A title with its values as placeholders a reviewer reads:
+    ``Antrag: ${trigger.data.subject}`` becomes ``Antrag: ‹subject›``."""
+    return _PLACEHOLDER.sub(lambda m: "‹" + (m.group(1).rsplit(".", 1)[-1] or "…") + "›", title)
+
+
 def outline(after: Mapping[str, Any]) -> list[dict[str, Any]]:
     """What the workflow does, in order (round 2, no. 9): its triggers and
     steps with their titles and the title of their block, nested steps one
@@ -95,11 +104,14 @@ def outline(after: Mapping[str, Any]) -> list[dict[str, Any]]:
     def item(raw: Any, depth: int, trigger: bool) -> None:
         if len(out) >= OUTLINE_MAX or not isinstance(raw, Mapping):
             return
+        title = raw.get("title")
         out.append(
             {
                 "kind": "trigger" if trigger else "step",
                 "depth": depth,
-                "name": _name(raw),
+                "name": _readable(_name(raw)),
+                # Without a title the review names the block only, not the id.
+                "titled": isinstance(title, str) and bool(title.strip()),
                 "block": _block_title(str(raw.get("type", "")), trigger),
             }
         )

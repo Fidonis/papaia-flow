@@ -41,6 +41,20 @@ describe("menu panels stay in the window", () => {
     expect(panel.style.right).toBe("");
   });
 
+  it("a panel whose start lies under the side bar starts at its menu", () => {
+    const { details, panel } = menu(true, 40);
+    const bar = document.createElement("nav");
+    document.body.append(bar);
+    document.elementFromPoint = (x: number) => (x < 64 && panel.style.left !== "0px" ? bar : panel);
+    try {
+      placeMenu(details, 1440);
+      expect(panel.style.left).toBe("0px");
+    } finally {
+      // @ts-expect-error jsdom has no elementFromPoint of its own
+      delete document.elementFromPoint;
+    }
+  });
+
   it("a closed menu is left as it is", () => {
     const { details, panel } = menu(false, -136);
     placeMenu(details, 390);
