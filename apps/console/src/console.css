@@ -568,3 +568,54 @@
   margin-inline-end: var(--pk-space-2);
   vertical-align: -0.15em;
 }
+
+/* The settings page (feedback 2026-12-29): the services over the whole
+   width as plain rows with their state as a badge, the approval cards
+   side by side below. */
+.flow-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pk-space-5);
+  align-items: start;
+  max-width: 72rem;
+}
+
+.flow-settings > :first-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 60rem) {
+  .flow-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.flow-settings-services {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-settings-services > li {
+  display: flex;
+  gap: var(--pk-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--pk-space-2);
+  border-bottom: 1px solid var(--pk-color-border);
+}
+
+.flow-settings-services > li:last-child {
+  border-bottom: 0;
+}
+
+.flow-settings-service {
+  display: grid;
+  min-width: 0;
+}
+
+.flow-settings-note {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}

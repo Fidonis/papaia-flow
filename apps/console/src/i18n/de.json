@@ -891,7 +891,7 @@
   "editor.picker.own": "Eigene Zahl für „{field}“ eingeben",
   "admin.saved": "Gespeichert.",
   "admin.failed": "Das hat nicht geklappt. Laden Sie die Seite neu und versuchen Sie es erneut.",
-  "admin.settings.details": "Angebundene Dienste",
+  "admin.settings.details": "Details",
   "admin.connections.title": "Verbindungen",
   "admin.connections.description": "Verbindungen zu Zielen außerhalb des Katalogs. Ein Geheimnis lässt sich eingeben, aber nie wieder lesen.",
   "admin.connections.empty": "Es gibt noch keine Verbindung.",

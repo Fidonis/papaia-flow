@@ -373,12 +373,33 @@ describe("run view", () => {
 });
 
 describe("administration", () => {
-  it("shows the settings as cards with list rows", async () => {
-    const body = { connected_services: { mode: "standalone", services: [{ id: "mail", text: { de: "Mail: verbunden", en: "Mail: connected" } }] } };
+  it("shows the settings as cards, each service with its state as a badge", async () => {
+    const body = {
+      connected_services: {
+        mode: "standalone",
+        services: [
+          { id: "mail", text: { de: "Mail: verbunden", en: "Mail: connected" } },
+          {
+            id: "catalog",
+            name: { de: "Katalog der Plattform", en: "Platform catalogue" },
+            state: "not_connected",
+            note: { de: "Es stehen nur eingebaute Bausteine zur Verfügung.", en: "Only built-in blocks are available." },
+            text: { de: "Katalog der Plattform: Nicht angebunden. Es stehen nur eingebaute Bausteine zur Verfügung.", en: "x" },
+          },
+        ],
+      },
+    };
     render(<SettingsPage lang="de" fetcher={api({ "GET /api/v1/admin/settings": { status: 200, body } })} />);
     const heading = await screen.findByRole("heading", { name: "Angebundene Dienste" });
     expect(heading.closest("article.pk-card")).not.toBeNull();
-    expect(screen.getByText("Mail: verbunden").closest("li.pk-list-row")).not.toBeNull();
+    // A line without name and state is shown as it comes.
+    expect(screen.getByText("Mail: verbunden")).toBeTruthy();
+    const catalog = document.querySelector("[data-service='catalog']");
+    expect(catalog?.textContent).toContain("Katalog der Plattform");
+    expect(catalog?.querySelector(".pk-badge")?.textContent).toBe("Nicht angebunden");
+    expect(catalog?.querySelector(".flow-settings-note")?.textContent).toBe("Es stehen nur eingebaute Bausteine zur Verfügung.");
+    // No button that repeats the heading.
+    expect(screen.getByRole("link", { name: "Details" }).getAttribute("href")).toBe("/admin/settings/services");
   });
 
   it("shows the service accounts in the table pattern and a refusal as state page", async () => {
