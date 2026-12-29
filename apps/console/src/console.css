@@ -258,9 +258,15 @@
 /* Help on demand (feedback 2026-12-29): a small round button after a
    label or a heading; the text opens below it in the quiet size. */
 .flow-help-head {
-  display: inline-flex;
-  gap: var(--pk-space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--pk-space-1);
   align-items: center;
+}
+
+/* Opened, the text takes a line of its own below the label or heading. */
+.flow-help-head > .flow-help-text {
+  flex-basis: 100%;
 }
 
 .flow-help-toggle.flow-help-toggle {
@@ -473,10 +479,13 @@
 .flow-new-runas {
   position: relative;
 }
+/* On the line of the legend, at the right end of the frame. */
 .flow-new-runas > .flow-help-toggle {
   position: absolute;
-  top: var(--pk-space-2);
-  right: var(--pk-space-2);
+  top: 0;
+  right: var(--pk-space-3);
+  transform: translateY(-50%);
+  background: var(--pk-color-surface-page);
 }
 .flow-new-option {
   display: flex;
