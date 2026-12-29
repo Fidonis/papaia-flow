@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
 import type { Definition } from "../../src/editor/structure";
@@ -48,5 +50,14 @@ describe("the compact editor", () => {
     expect(again?.hasAttribute("data-compact")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Kompakt" }));
     expect(window.localStorage.getItem(KEY)).toBe("0");
+  });
+
+  it("lays the settings of a step out with their labels beside the fields and keeps required fields announced", () => {
+    // jsdom applies no style sheets: the rules of the compact mode are read from its file.
+    const css = readFileSync(resolve(process.cwd(), "src/editor/compact.css"), "utf8");
+    expect(css).toMatch(/\.flow-focus-main \.pk-field \{[^}]*grid-template-columns: 10rem minmax\(0, 1fr\)/);
+    expect(css).toMatch(/\.flow-editor-required \{\s*display: none;/);
+    expect(css).toMatch(/label::after \{\s*content: " \*";/);
+    expect(css).toMatch(/\.flow-editor-point-name \{\s*display: none;/);
   });
 });

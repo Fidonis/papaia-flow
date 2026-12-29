@@ -65,9 +65,11 @@ file mirrors the published releases.
 
 ### Changed
 
-- Editor: "Kompakt" in the toolbar shows the editor with less room and no
-  ornament (lower cards closer together, no colour bar, the palette as a
-  plain list, denser step settings) and is kept in the browser. It replaces
+- Editor: "Kompakt" in the toolbar shows a dense view for technicians: one
+  slim line per step (30 instead of 56 px, narrower, tight gaps, small
+  insert points), the palette as one line per block without hints, the
+  labels of a step's settings left of their fields with an asterisk for
+  required ones; it is kept in the browser. It replaces
   the outline toggle ("Gliederung"); the list of steps stays only where the
   context column beside an open step is too narrow for cards (ADR 0223).
 

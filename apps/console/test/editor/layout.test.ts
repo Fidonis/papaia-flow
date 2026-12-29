@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { laneName, layout, type LayoutNode } from "../../src/editor/layout";
+import { laneName, layout, STEP_W, type LayoutNode } from "../../src/editor/layout";
 import { insertPoints, insertStep, moveStep, removeStep, removeTrigger, stepFromBlock } from "../../src/editor/structure";
 import { BLOCKS, emptyDraft, fiveSteps } from "./fixtures";
 
@@ -116,12 +116,20 @@ describe("lanes of a step", () => {
 describe("the dense layout of the compact editor", () => {
   const bottom = (nodes: readonly LayoutNode[]) => Math.max(...nodes.map((n) => n.y + n.height));
 
-  it("draws the same nodes lower and closer, with the same width", () => {
+  it("draws the same nodes as slim lines, narrower and much closer", () => {
     const plain = layout(fiveSteps());
     const dense = layout(fiveSteps(), true);
     expect(dense.nodes.map((n) => n.key)).toEqual(plain.nodes.map((n) => n.key));
-    expect(dense.nodes.map((n) => n.width)).toEqual(plain.nodes.map((n) => n.width));
-    expect(bottom(dense.nodes)).toBeLessThan(bottom(plain.nodes) * 0.85);
+    const steps = dense.nodes.filter((n) => n.kind === "step" || n.kind === "trigger");
+    expect(steps.length).toBeGreaterThan(0);
+    // One line per step: at most 32 px high, narrower than the plain card.
+    expect(Math.max(...steps.map((n) => n.height))).toBeLessThanOrEqual(32);
+    expect(Math.max(...steps.map((n) => n.width))).toBeLessThan(STEP_W);
+    // Insert points keep a target of 24 × 24 px (WCAG 2.5.8).
+    const points = dense.nodes.filter((n) => n.kind === "insert");
+    expect(points.every((n) => n.width >= 24 && n.height >= 24)).toBe(true);
+    expect(bottom(dense.nodes)).toBeLessThan(bottom(plain.nodes) * 0.65);
+    expect(dense.width).toBeLessThan(plain.width);
   });
 
   it("leaves the next plain layout as it was", () => {

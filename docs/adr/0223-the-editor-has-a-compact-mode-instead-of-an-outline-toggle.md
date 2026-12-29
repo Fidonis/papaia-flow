@@ -37,20 +37,31 @@ everyone; the canvas and the palette stayed as they were.
 1. **No outline toggle.** The toolbar has no "Gliederung". The outline
    component stays only where the context column beside an open step is too
    narrow for cards (ADR 0213).
-2. **A toggle "Kompakt".** It sets `data-compact` on the editor. The canvas
-   draws lower cards (40 instead of 56 pixels) with smaller gaps; the width of
-   the cards stays, so the names keep their room. The cards drop the colour
-   bar, the shadow and the kind line; the palette becomes a plain list; the
-   settings of a step get smaller gaps and headings.
+2. **A toggle "Kompakt" that differs at a glance.** It sets `data-compact`
+   on the editor (round 2 of the review of 2026-12-29: the first version
+   was "only a frame"):
+   - Canvas: one slim line per step, 30 instead of 56 pixels high and 216
+     instead of 280 wide, 4 instead of 14 pixels between rows and 28
+     instead of 64 between columns; no colour bar beyond a thin edge, no
+     shadow, no kind line, a small symbol; a problem stays on the line.
+     Insert points shrink to 24 × 24 pixels (WCAG 2.5.8) without the name
+     beside them.
+   - Palette: one line per block, without hints, descriptions and kinds.
+   - Toolbar and head: smaller buttons and title.
+   - Settings of a step: the labels stand left of their fields in a column
+     of 10 rem; "Pflichtfeld" becomes an asterisk after the label (the
+     field keeps `aria-required`); the kind line and the description of the
+     block are left out; smaller gaps and headings.
 3. **Kept per browser.** The choice is stored under `flow.editor.compact` in
    the local storage, like the folding of the palette, and is off at first.
 4. **Accessibility.** Only tokens of the kit; the targets keep the kit's
-   height. The axe checks and the keyboard tests of the editor run in both
-   modes.
+   least target of 24 pixels. The axe checks and the keyboard tests of the
+   editor run in both modes.
 
 ## Consequences
 
-- A long workflow needs about a third less scrolling in the compact editor.
+- A long workflow needs less than two thirds of the height in the compact
+  editor; a browser test measures cards of at most 32 pixels.
 - Screen reader users work on the canvas, as everyone else; no second view
   has to be kept equal to it.
 - Help and hints of the step settings are not hidden by the compact mode; how

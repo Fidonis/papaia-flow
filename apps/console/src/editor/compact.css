@@ -1,62 +1,164 @@
-/* The compact editor (feedback 2026-12-25 and 2026-12-29): for those who
-   click through fast. Less room and no ornament: plain cards without the
-   colour bar and the kind line, the palette as a plain list, the settings
-   of a step dense in the small size. Only tokens of the kit; the targets
-   keep the kit's height (PLT-24). */
+/* The compact editor (feedback 2026-12-25 and 2026-12-29, round 2): a
+   technician's view that differs at a glance. One slim line per step
+   (30 instead of 56 pixels, 216 instead of 280 wide), no colour bar, no
+   shadow, no kind line; small insert points (24 × 24 px, WCAG 2.5.8); the
+   palette as a list of one line per block without hints; the settings of a
+   step with the labels left of their fields. Only tokens of the kit. */
 
 .flow-editor[data-compact] {
   font-size: var(--pk-text-sm);
   line-height: var(--pk-text-sm-line-height);
 }
 
-/* Cards: the name alone, no colour bar, no shadow, no tinted symbol. */
+/* -- Canvas: one line per step ---------------------------------------------- */
+
 .flow-editor[data-compact] .flow-editor-step,
 .flow-editor[data-compact] .flow-editor-step:hover {
   gap: var(--pk-space-1);
-  padding: 0 var(--pk-space-2);
+  padding: 0 var(--pk-space-1) 0 var(--pk-space-2);
+  border-color: var(--pk-color-border);
+  border-inline-start: 3px solid var(--flow-group);
   box-shadow: none;
 }
 
 .flow-editor[data-compact] .flow-editor-step:hover {
-  border-color: var(--pk-color-text-muted);
+  background: var(--pk-color-surface-page);
+}
+
+.flow-editor[data-compact] .flow-editor-step[data-problem] {
+  border-color: var(--pk-color-error);
 }
 
 .flow-editor[data-compact] .flow-editor-step-kind {
   display: none;
 }
 
-.flow-editor[data-compact] :is(.flow-editor-step-symbol, .flow-editor-block-symbol) {
-  width: 1.5rem;
-  height: 1.5rem;
+.flow-editor[data-compact] .flow-editor-step-symbol {
+  width: 1rem;
+  height: 1rem;
   background: none;
 }
 
-.flow-editor[data-compact] .flow-editor-step-name {
-  font-weight: 500;
-  -webkit-line-clamp: 1;
+.flow-editor[data-compact] .flow-editor-step-symbol .pk-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
-/* The palette as a plain list. */
+/* Name and problem share the line; the problem keeps its symbol. */
+.flow-editor[data-compact] .flow-editor-step-text {
+  display: flex;
+  gap: var(--pk-space-1);
+  align-items: center;
+}
+
+.flow-editor[data-compact] .flow-editor-step-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pk-text-xs);
+  font-weight: 500;
+  line-height: var(--pk-text-xs-line-height);
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.flow-editor[data-compact] .flow-editor-step-problem {
+  flex: none;
+  font-size: var(--pk-text-xs);
+}
+
+/* The preview of a form stands beside the slim card, not over it. */
+.flow-editor[data-compact] .flow-editor-step-preview {
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: calc(100% + var(--pk-space-2));
+  transform: translateY(-50%);
+}
+
+.flow-editor[data-compact] .flow-editor-step-more {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+}
+
+.flow-editor[data-compact] .flow-editor-step-start {
+  top: calc(-1 * var(--pk-space-2));
+  padding: 0 var(--pk-space-1);
+  font-size: var(--pk-text-xs);
+  line-height: 1.2;
+}
+
+/* Insert points: small, without the name beside them. */
+.flow-editor[data-compact] .flow-editor-point {
+  border-width: 1px;
+  font-size: var(--pk-text-xs);
+}
+
+.flow-editor[data-compact] .flow-editor-point-name {
+  display: none;
+}
+
+/* -- Palette: one line per block ----------------------------------------------- */
+
+.flow-editor[data-compact] .flow-editor-palette-hint,
+.flow-editor[data-compact] .flow-editor-block-text,
+.flow-editor[data-compact] .flow-editor-block-kind {
+  display: none;
+}
+
 .flow-editor[data-compact] .flow-editor-palette .flow-editor-block.flow-editor-block {
+  min-height: 1.75rem;
   padding-block: 0;
+  gap: var(--pk-space-1);
+}
+
+.flow-editor[data-compact] .flow-editor-block-symbol {
+  width: 1rem;
+  height: 1rem;
+  background: none;
+}
+
+.flow-editor[data-compact] .flow-editor-block-name {
+  font-size: var(--pk-text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .flow-editor[data-compact] .flow-editor-palette li + li {
   margin-top: 0;
 }
 
-.flow-editor[data-compact] .flow-editor-palette h2 {
+.flow-editor[data-compact] .flow-editor-palette :is(h2, h3, summary) {
   margin-block: var(--pk-space-2) 0;
   font-size: var(--pk-text-xs);
 }
 
-/* Toolbar and settings of a step: dense. */
+/* -- Toolbar ----------------------------------------------------------------------- */
+
 .flow-editor[data-compact] .flow-editor-toolbar {
+  gap: var(--pk-space-1);
   padding-block: var(--pk-space-1);
 }
 
+.flow-editor[data-compact] .flow-editor-toolbar .pk-btn {
+  min-height: 2rem;
+  padding-inline: var(--pk-space-2);
+  font-size: var(--pk-text-xs);
+}
+
 .flow-editor[data-compact] .flow-editor-title h2 {
-  font-size: var(--pk-text-base);
+  font-size: var(--pk-text-sm);
+}
+
+/* -- Settings of a step: labels left of their fields ------------------------------- */
+
+.flow-editor[data-compact] .flow-focus-head {
+  padding-block: var(--pk-space-1);
+}
+
+.flow-editor[data-compact] :is(.flow-focus-kind, .flow-focus-about) {
+  display: none;
 }
 
 .flow-editor[data-compact] .flow-focus-body {
@@ -69,7 +171,39 @@
 }
 
 .flow-editor[data-compact] .flow-focus-main .pk-field {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  column-gap: var(--pk-space-3);
+  row-gap: var(--pk-space-1);
+  align-items: start;
   margin-block-end: var(--pk-space-1);
+}
+
+.flow-editor[data-compact] .flow-focus-main .pk-field > * {
+  grid-column: 2;
+}
+
+.flow-editor[data-compact] .flow-focus-main .pk-field > label {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  padding-top: var(--pk-space-1);
+  font-size: var(--pk-text-xs);
+  font-weight: 600;
+}
+
+/* "Pflichtfeld" becomes an asterisk; the field keeps aria-required. */
+.flow-editor[data-compact] .flow-focus-main .flow-editor-required {
+  display: none;
+}
+
+.flow-editor[data-compact] .flow-focus-main .pk-field:has(> .flow-editor-required) > label::after {
+  content: " *";
+  color: var(--pk-color-error);
+}
+
+.flow-editor[data-compact] .flow-focus-main .pk-field > p {
+  margin: 0;
+  font-size: var(--pk-text-xs);
 }
 
 .flow-editor[data-compact] .flow-focus-section + .flow-focus-section {
@@ -77,5 +211,8 @@
 }
 
 .flow-editor[data-compact] .flow-focus-section h3 {
-  font-size: var(--pk-text-sm);
+  margin-block: 0 var(--pk-space-1);
+  font-size: var(--pk-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
