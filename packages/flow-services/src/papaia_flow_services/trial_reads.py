@@ -34,6 +34,14 @@ Each exchange is one ``papaia.audit/1`` row (:func:`platform_audit.
 trial_exchange`: person, module, purpose ``flow.trial``, audience, time,
 correlation id of the start; no content). Reads live in flow-control's memory
 only, like the token: a restart ends the test run.
+
+A model step (``llm@1``) of a test run is the same job kind (ADR 0222): it
+writes, sends and deletes nothing outside the model gateway, so the author
+sees the real answer of the model. flow-control checks the route of the
+model for the data class of the draft (FA-06) before it queues the step and
+again at the claim, caps the answer at :data:`MODEL_MAX_TOKENS` and hands
+out no token: the worker calls the gateway with Flow's own key, as in a run.
+``llm.tools@1`` stays refused, because its tools may write.
 """
 
 from __future__ import annotations
@@ -65,6 +73,7 @@ from papaia_flow_services.trial_sign_in import TRIAL_ID
 
 __all__ = [
     "KIND",
+    "MODEL_MAX_TOKENS",
     "OUTPUT_MAX_BYTES",
     "PURPOSE",
     "READ_FAILED",
@@ -89,6 +98,15 @@ READ_REFUSED = "FLOW-TRIAL-READ-REFUSED"
 # A writing, sending or deleting block in a test run: never executed.
 WRITE_REFUSED = "FLOW-TRIAL-WRITE-REFUSED"
 TARGET_FORBIDDEN = "FLOW-TARGET-FORBIDDEN"
+# A model step of a test run (ADR 0222): the base type, the pseudo provider
+# and audience it is queued and audited under, and the answer cap.
+MODEL_TYPE = "llm"
+MODEL_TOOLS_TYPE = "llm.tools"
+MODEL_PROVIDER = "llm"
+MODEL_AUDIENCE = "model-gateway"
+MODEL_MAX_TOKENS = 2000
+# The plain codes of a model step that a worker reports (language_model).
+_MODEL_CODE = re.compile(r"FLOW-MODEL-[A-Z-]{1,40}|FLOW-OUTPUT-INVALID")
 OUTPUT_MAX_BYTES = 256 * 1024
 CONFIG_MAX_BYTES = 256 * 1024
 WAIT_MAX_S = 25.0
@@ -146,6 +164,14 @@ class TrialReadError(Exception):
 ExchangeAudit = Callable[..., Awaitable[Any]]
 
 
+class ModelRoutes(Protocol):
+    """What flow-control knows of the model routes in force (LlmControl)."""
+
+    def refusal(self, model: str, data_class: str) -> str: ...
+
+    def output_mode(self, model: str) -> str: ...
+
+
 class LinkRefusal(Protocol):
     async def __call__(  # noqa: PLR0913 - the facts of one step
         self,
@@ -174,6 +200,8 @@ class _Read:
     identity: tuple[str, str]
     deadline: float
     correlation: str | None
+    data_class: str = "internal"
+    model: str | None = None
     worker: str | None = None
     grant: bytes = field(default=b"", repr=False)
     spent: set[bytes] = field(default_factory=set, repr=False)
@@ -298,6 +326,7 @@ class TrialReads:
         audit: ExchangeAudit | None = None,
         link_refusal: LinkRefusal | None = None,
         connection_config: Callable[[str], Awaitable[dict[str, Any]]] | None = None,
+        models: ModelRoutes | None = None,
         clock: Callable[[], float] = time.time,
         lease_s: float = LEASE_S,
     ) -> None:
@@ -306,6 +335,8 @@ class TrialReads:
         self.audit = audit
         self.link_refusal = link_refusal
         self.connection_config = connection_config
+        # None: no model routes are known, a model step of a test run is refused.
+        self.models = models
         self.clock = clock
         self.lease_s = lease_s
         self._reads: OrderedDict[str, _Read] = OrderedDict()
@@ -368,6 +399,31 @@ class TrialReads:
             raise ApiError(READ_REFUSED, "identity")
         if mcp_refused(step_type, config):
             raise ApiError(READ_REFUSED, "unapproved")
+        if step_type.split("@", 1)[0] == MODEL_TYPE:
+            model = self._model_admitted(config, data_class)
+            return self._queue(
+                _Read(
+                    id=secrets.token_urlsafe(16),
+                    trial=trial,
+                    subject=subject,
+                    workflow=workflow,
+                    digest=digest,
+                    step=step,
+                    type=step_type,
+                    action="complete",
+                    provider=MODEL_PROVIDER,
+                    config=config,
+                    connection=None,
+                    identity=(str(kind), identity),
+                    deadline=min(self.clock() + timeout, until),
+                    correlation=platform_audit.current_correlation(),
+                    data_class=data_class,
+                    model=model,
+                )
+            )
+        if step_type.split("@", 1)[0] == MODEL_TOOLS_TYPE:
+            # Its tools may write: never queued, named apart from a writing block.
+            raise ApiError(WRITE_REFUSED, "model_tools")
         called = effective_type(step_type, config).split("@", 1)[0]
         if "/" not in called or called.split("/", 1)[0] != provider:
             raise ApiError(WRITE_REFUSED, "writes")
@@ -383,30 +439,47 @@ class TrialReads:
             )
             if refused:
                 raise ApiError(READ_REFUSED, refused if _CLASS.fullmatch(refused) else "link")
+        return self._queue(
+            _Read(
+                id=secrets.token_urlsafe(16),
+                trial=trial,
+                subject=subject,
+                workflow=workflow,
+                digest=digest,
+                step=step,
+                type=step_type,
+                action=action,
+                provider=provider,
+                config=config,
+                connection=connection,
+                identity=(str(kind), identity),
+                deadline=min(self.clock() + timeout, until),
+                correlation=platform_audit.current_correlation(),
+                data_class=data_class,
+            )
+        )
+
+    def _queue(self, read: _Read) -> dict[str, Any]:
         self._sweep()
         if len(self._reads) >= QUEUE_MAX:
             raise ApiError("FLOW-API-CONCURRENCY-LIMIT", "too many reads of test runs")
-        now = self.clock()
-        deadline = min(now + timeout, until)
-        read = _Read(
-            id=secrets.token_urlsafe(16),
-            trial=trial,
-            subject=subject,
-            workflow=workflow,
-            digest=digest,
-            step=step,
-            type=step_type,
-            action=action,
-            provider=provider,
-            config=config,
-            connection=connection,
-            identity=(str(kind), identity),
-            deadline=deadline,
-            correlation=platform_audit.current_correlation(),
-        )
         self._reads[read.id] = read
         log.info("test run read queued (%d open)", len(self._reads))
-        return {"read": read.id, "deadline": _iso(deadline), "wait_s": round(deadline - now, 3)}
+        wait = max(0.0, read.deadline - self.clock())
+        return {"read": read.id, "deadline": _iso(read.deadline), "wait_s": round(wait, 3)}
+
+    def _model_admitted(self, config: Mapping[str, Any], data_class: str) -> str:
+        """The model of a model step of a test run, when a route in force
+        allows it for the data class of the draft (FA-06, ADR 0222)."""
+        model = config.get("model")
+        if not isinstance(model, str) or not _NAME.fullmatch(model):
+            raise _invalid("model")
+        if self.models is None:
+            raise ApiError(READ_REFUSED, "model_routes_unknown")
+        reason = self.models.refusal(model, data_class)
+        if reason:
+            raise ApiError(READ_REFUSED, reason if _CLASS.fullmatch(reason) else "model_route")
+        return model
 
     async def wait(self, args: dict[str, Any]) -> dict[str, Any]:
         """``trial_read_wait``: the end of a read, or ``pending`` after the wait."""
@@ -481,6 +554,11 @@ class TrialReads:
         for read in list(self._reads.values()):
             if read.result is not None or read.worker is not None:
                 continue
+            if read.model is not None:
+                job = await self._model_job(read, worker)
+                if job is not None:
+                    return job
+                continue
             try:
                 target = await self._target(read.provider, read.action)
             except ApiError as exc:
@@ -549,6 +627,58 @@ class TrialReads:
             "context": credentials.context,
         }
 
+    async def _model_job(self, read: _Read, worker: str) -> dict[str, Any] | None:
+        """A model step of a test run (ADR 0222): the route is checked again
+        against the routes in force, the answer capped; no token leaves, the
+        worker calls the gateway with Flow's own key as in a run."""
+        assert read.model is not None  # noqa: S101 - only model reads come here
+        reason = (
+            "model_routes_unknown"
+            if self.models is None
+            else self.models.refusal(read.model, read.data_class)
+        )
+        await self._audit(read, MODEL_AUDIENCE, reason or None)
+        if reason:
+            self._finish(
+                read, _failed(reason if _CLASS.fullmatch(reason) else "model_route", READ_REFUSED)
+            )
+            return None
+        assert self.models is not None  # noqa: S101 - checked with the reason
+        asked = read.config.get("max_tokens") if isinstance(read.config, dict) else None
+        cap = (
+            min(asked, MODEL_MAX_TOKENS)
+            if isinstance(asked, int) and not isinstance(asked, bool) and asked > 0
+            else MODEL_MAX_TOKENS
+        )
+        secret = secrets.token_urlsafe(32)
+        now = self.clock()
+        lease_until = min(now + self.lease_s, read.deadline)
+        read.worker, read.grant, read.lease_until = worker, _digest(secret), lease_until
+        log.info("test run model step handed to %s", worker)
+        return {
+            "kind": KIND,
+            "version": VERSION,
+            "id": read.id,
+            "proof": f"{read.id}.{secret}",
+            "effect": "read",
+            "deadline": _iso(read.deadline),
+            "lease_until": _iso(lease_until),
+            "call": {
+                "step_id": read.step,
+                "type": read.type,
+                "config": read.config,
+                "data_class": read.data_class,
+                "idempotency_key": read.execution,
+                "execution": read.execution,
+                "attempt": 1,
+            },
+            "llm": {"max_tokens": cap, "structured": self.models.output_mode(read.model)},
+            "target": None,
+            "connection": None,
+            "token": None,
+            "context": None,
+        }
+
     def _granted(self, worker: str, proof: object) -> _Read:
         """The read the grant ``proof`` of ``worker`` opens, while its lease holds."""
         self._sweep()
@@ -597,4 +727,8 @@ class TrialReads:
         if cls is None:
             cls = outcome if isinstance(outcome, str) and _CLASS.fullmatch(outcome) else "failed"
         code = TARGET_FORBIDDEN if cls == "forbidden" else READ_FAILED
+        named = output.get("code") if isinstance(output, dict) else None
+        if read.model is not None and isinstance(named, str) and _MODEL_CODE.fullmatch(named):
+            # The plain code of the model step, as a run would show it.
+            code = named
         self._finish(read, _failed(cls, code))

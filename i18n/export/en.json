@@ -2195,6 +2195,41 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.modelRoute",
+    "text": "The model is not allowed for the data class of this workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelUnknown",
+    "text": "This model is not set up in this installation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelNoRoutes",
+    "text": "No model is set up in this installation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelTools",
+    "text": "A model with functions does not run in a test run, because its functions could write.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelUnreachable",
+    "text": "The model could not be reached.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelRefused",
+    "text": "The model gateway refused the request.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.modelOutputInvalid",
+    "text": "The answer of the model does not fit the expected format.",
+    "kind": "text"
+  },
+  {
     "key": "console.review.waiting",
     "text": "Waiting for review since {since}",
     "kind": "text"

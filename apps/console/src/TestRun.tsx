@@ -91,6 +91,22 @@ const READ_FAILURES: Readonly<Record<string, TextKey>> = {
   "FLOW-TRIAL-READ-REFUSED": "trial.readRefused",
   "FLOW-TARGET-FORBIDDEN": "trial.readForbidden",
   "FLOW-TRIAL-WRITE-REFUSED": "trial.writeRefused",
+  // A model step of the test run (ADR 0222).
+  "FLOW-MODEL-UNREACHABLE": "trial.modelUnreachable",
+  "FLOW-MODEL-CLASS": "trial.modelRoute",
+  "FLOW-MODEL-CLASS-INVALID": "trial.modelRoute",
+  "FLOW-MODEL-ROUTE-CLASS-UNKNOWN": "trial.modelRoute",
+  "FLOW-OUTPUT-INVALID": "trial.modelOutputInvalid",
+};
+
+// A class names the reason more exactly than the code of a model step.
+const CLASS_FAILURES: Readonly<Record<string, TextKey>> = {
+  model_route_unknown: "trial.modelUnknown",
+  model_route_forbidden: "trial.modelRoute",
+  model_class: "trial.modelRoute",
+  model_routes_unknown: "trial.modelNoRoutes",
+  model_tools: "trial.modelTools",
+  gateway_refused: "trial.modelRefused",
 };
 
 export function failure(lang: Language, step: TrialStep): string {
@@ -101,7 +117,9 @@ export function failure(lang: Language, step: TrialStep): string {
   if (step.problemClass === "expression") {
     return `${what} ${text(lang, "trial.expression")}`;
   }
-  const why = step.problemCode === null ? undefined : READ_FAILURES[step.problemCode];
+  const why =
+    (step.problemClass === null ? undefined : CLASS_FAILURES[step.problemClass]) ??
+    (step.problemCode === null ? undefined : READ_FAILURES[step.problemCode]);
   return why === undefined ? what : `${what} ${text(lang, why)}`;
 }
 

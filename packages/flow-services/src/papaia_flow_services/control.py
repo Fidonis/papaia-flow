@@ -877,6 +877,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         registry,
         audit=exchange_audit(pool),
         connection_config=connection_store.config_of,
+        models=llm,
     )
     protocol.trial_reads = trial_reads
     if refs is not None:

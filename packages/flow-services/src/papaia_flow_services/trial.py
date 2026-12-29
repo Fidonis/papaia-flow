@@ -15,6 +15,8 @@ decides as in a real run; nothing is executed:
 * a step that reads is answered by the sample of the author; without one the
   walk stops there (``no_sample``). Real reads under the identity of the
   person need the silent token of FL-15, which is not proven yet (EF-01);
+  in a live test run a model step (``llm@1``) asks the model on a worker
+  like a reading step (ADR 0222);
 * an approval is decided as the author chose (``approved`` or ``rejected``);
   a timer elapses at once;
 * ``until`` names a step: the walk stops after it (a partial test run, the
