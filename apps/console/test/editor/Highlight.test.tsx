@@ -2,7 +2,7 @@
 // an unknown one in another colour, and named in words below the field.
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Highlighted, segments, UsedValues } from "../../src/editor/Highlight";
+import { Highlighted, readable, segments, UsedValues } from "../../src/editor/Highlight";
 import type { Source } from "../../src/editor/form";
 
 afterEach(cleanup);
@@ -51,6 +51,10 @@ describe("values in a text field", () => {
       </Highlighted>,
     );
     expect(container.querySelector(".flow-editor-hl-marks")).toBeNull();
+  });
+
+  it("reads a value in the name of a step as a placeholder", () => {
+    expect(readable("Entscheidung aus Schritt „Antrag: ${trigger.data.subject}“")).toBe("Entscheidung aus Schritt „Antrag: ‹subject›“");
   });
 
   it("names the values in words once each and says which one does not exist", () => {

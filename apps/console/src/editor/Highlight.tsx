@@ -12,6 +12,12 @@ export type Segment = { readonly text: string } | { readonly reference: string; 
 
 const VALUE = /\$\{[^}]*\}/g;
 
+/** A name with values in it as placeholders a person reads:
+ * "Antrag: ${trigger.data.subject}" becomes "Antrag: ‹subject›". */
+export function readable(name: string): string {
+  return name.replace(VALUE, (v) => "‹" + (v.slice(2, -1).trim().split(".").pop() || "…") + "›");
+}
+
 /** The text split into plain parts and the values it reads, each with its source when one is known. */
 export function segments(typed: string, sources: readonly Source[]): readonly Segment[] {
   const out: Segment[] = [];
@@ -106,7 +112,8 @@ export function UsedValues({ id, lang, value, sources }: { readonly id: string; 
       continue;
     }
     seen.add(p.reference);
-    const label = p.source?.origin ?? p.source?.label;
+    const named = p.source?.origin ?? p.source?.label;
+    const label = named === undefined ? undefined : readable(named);
     used.push(label === undefined ? { key: p.reference, label: text(lang, "editor.valueUnknown", { value: p.reference }), unknown: true } : { key: p.reference, label, unknown: false });
   }
   if (used.length === 0) {
