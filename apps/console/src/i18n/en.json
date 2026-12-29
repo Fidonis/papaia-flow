@@ -988,7 +988,7 @@
   "halt.scope.workflow": "Workflow “{name}”",
   "halt.reach.title": "Affected",
   "halt.reach.global": "All {count} workflows in all folders. No new step begins anywhere.",
-  "halt.reach.none": "No workflow lies in this scope at present.",
+  "halt.reach.none": "No workflow is affected at present.",
   "halt.reach.some": "{count} workflows, {active} of them active:",
   "halt.reach.more": "and {count} more",
   "halt.concept.title": "Who sees which folder?",

@@ -4946,7 +4946,7 @@
   },
   {
     "key": "console.halt.reach.none",
-    "text": "No workflow lies in this scope at present.",
+    "text": "No workflow is affected at present.",
     "kind": "text"
   },
   {
