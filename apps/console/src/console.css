@@ -670,3 +670,53 @@
   color: var(--pk-color-text-muted);
   font-size: var(--pk-text-sm);
 }
+
+/* The page "Not-Aus" (ADR 0225): the choice of what to halt in one row, the
+   workflows it reaches in a quiet box, the concept behind a disclosure. */
+.flow-halt-form {
+  display: grid;
+  gap: var(--pk-space-3);
+  max-width: 44rem;
+}
+
+.flow-halt-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2) var(--pk-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.flow-halt-kind legend {
+  margin-bottom: var(--pk-space-2);
+  font-weight: 600;
+}
+
+.flow-halt-kind label {
+  display: inline-flex;
+  gap: var(--pk-space-2);
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.flow-halt-reach {
+  display: flex;
+  gap: var(--pk-space-2);
+  align-items: baseline;
+  padding: var(--pk-space-2) var(--pk-space-3);
+  background: var(--pk-color-surface-sunken, var(--pk-color-surface-page));
+}
+
+.flow-halt-reach p {
+  margin: 0;
+}
+
+.flow-halt-concept {
+  margin-top: var(--pk-space-4);
+}
+
+.flow-halt-concept ul {
+  margin: var(--pk-space-2) 0 0;
+  padding-inline-start: var(--pk-space-4);
+}

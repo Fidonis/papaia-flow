@@ -4760,11 +4760,6 @@
     "kind": "text"
   },
   {
-    "key": "console.admin.halt.active",
-    "text": "Zustand",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.description",
     "text": "Ein Not-Aus hält den gewählten Umfang an: Es beginnt dort kein neuer Schritt, Auslöser werden abgewiesen.",
     "kind": "text"
@@ -4780,11 +4775,6 @@
     "kind": "text"
   },
   {
-    "key": "console.admin.halt.scope",
-    "text": "Umfang",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.scopeGlobal",
     "text": "Ganz Flow",
     "kind": "text"
@@ -4795,28 +4785,8 @@
     "kind": "text"
   },
   {
-    "key": "console.admin.halt.scopeFolder",
-    "text": "Ordner {name}",
-    "kind": "text"
-  },
-  {
-    "key": "console.admin.halt.scopeWorkflow",
-    "text": "Ablauf {name}",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.scopeProvider",
     "text": "Anbindung {name}",
-    "kind": "text"
-  },
-  {
-    "key": "console.admin.halt.kindFolder",
-    "text": "Ordner …",
-    "kind": "text"
-  },
-  {
-    "key": "console.admin.halt.kindWorkflow",
-    "text": "Ablauf …",
     "kind": "text"
   },
   {
@@ -4840,19 +4810,9 @@
     "kind": "button"
   },
   {
-    "key": "console.admin.halt.clear",
-    "text": "Not-Aus aufheben",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.clearButton",
     "text": "Not-Aus aufheben",
     "kind": "button"
-  },
-  {
-    "key": "console.admin.halt.invalid",
-    "text": "Nennen Sie einen Ordner wie „/vertrieb“ oder einen Ablauf. Es wurde nichts geändert.",
-    "kind": "text"
   },
   {
     "key": "console.admin.halt.reasonRequired",
@@ -4877,6 +4837,156 @@
   {
     "key": "console.admin.halt.confirmClearText",
     "text": "Wartende Läufe setzen fort. Zurückgehaltene Zeitpläne werden nicht nachgeholt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.now",
+    "text": "Gerade angehalten",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.lift",
+    "text": "Aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.liftOne",
+    "text": "Not-Aus für „{scope}“ aufheben",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.since",
+    "text": "seit {when}",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.because",
+    "text": "Grund: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.what",
+    "text": "Was soll angehalten werden?",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.kind.folder",
+    "text": "Ein Ordner mit allen Unterordnern",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.kind.workflow",
+    "text": "Ein einzelner Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.kind.global",
+    "text": "Ganz Flow",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseFolderOption",
+    "text": "Ordner wählen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseWorkflowOption",
+    "text": "Ablauf wählen …",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseFolder",
+    "text": "Wählen Sie einen Ordner. Es wurde nichts geändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseWorkflow",
+    "text": "Wählen Sie einen Ablauf. Es wurde nichts geändert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.sharedFolders",
+    "text": "Gemeinsame Ordner",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.ownFolders",
+    "text": "Persönliche Ordner einzelner Personen",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.folderPath",
+    "text": "{name} ({path})",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.folderOf",
+    "text": "{name}, persönlich für {person} ({path})",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.scope.folder",
+    "text": "Ordner {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.scope.workflow",
+    "text": "Ablauf „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.title",
+    "text": "Betroffen",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.global",
+    "text": "Alle {count} Abläufe in allen Ordnern. Nirgends beginnt ein neuer Schritt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.none",
+    "text": "In diesem Umfang liegt derzeit kein Ablauf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.some",
+    "text": "{count} Abläufe, davon {active} aktiv:",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.more",
+    "text": "und {count} weitere",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.title",
+    "text": "Wer sieht welchen Ordner?",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.tree",
+    "text": "Jeder Ablauf liegt in genau einem Ordner. Ordner bilden einen Baum; ein Recht gilt für den Ordner und alles darunter.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.roles",
+    "text": "Rechte vergibt, wer einen Ordner verwaltet, an Personen oder Gruppen: Ansehen, Starten, Bearbeiten, Prüfen und freigeben, Verwalten. Das geht unter „Abläufe“ am Ordner über „Zugriff …“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.own",
+    "text": "Hat nur eine Person Rechte an einem Ordner, ist er ihr persönlicher Ordner. Er steht hier mit ihrem Namen; sein Not-Aus hält alle Abläufe dieser Person an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.share",
+    "text": "Einen einzelnen Ablauf kann man zusätzlich mit Personen oder Gruppen teilen; sein Ordner bleibt derselbe.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.admin",
+    "text": "Die Verwaltung von Flow sieht alle Ordner, auch die persönlichen, und kann jeden davon anhalten.",
     "kind": "text"
   },
   {

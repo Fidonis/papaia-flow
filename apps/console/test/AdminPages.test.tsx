@@ -186,45 +186,107 @@ describe("ServicesPage", () => {
 });
 
 describe("EmergencyStopPage", () => {
-  it("shows the banner and the switches, sets and clears only with a reason after a confirmation (AR-48)", async () => {
-    let on = ["global"];
-    const { fetcher, calls } = server((url, init) => {
+  const FOLDERS = {
+    folders: [
+      { path: "/sales", title: "Vertrieb", parent: "/", depth: 1, may_create: true, may_manage: true, private: false },
+      { path: "/home-anna", title: null, parent: "/", depth: 1, may_create: true, may_manage: true, private: true, holder: { id: "P-anna", name: "Anna Albrecht" } },
+    ],
+    default_folder: null,
+    may_create_top: true,
+  };
+  const LIBRARY = {
+    workflows: [
+      { workflow: "offer", title: "Angebot senden", status: "active", folder: "/sales", triggers: [], last_run: null, owner: "P-o", description: "" },
+      { workflow: "lead", title: "Lead anlegen", status: "draft", folder: "/sales", triggers: [], last_run: null, owner: "P-o", description: "" },
+      { workflow: "mine", title: "Meine Notizen", status: "active", folder: "/home-anna", triggers: [], last_run: null, owner: "P-anna", description: "" },
+    ],
+    folders: ["/sales", "/home-anna"],
+  };
+
+  function stopServer(initial: string[]) {
+    let on = initial;
+    return server((url, init) => {
       if (url === "/api/v1/admin/emergency-stop") {
-        return { status: 200, body: { stopped: on.includes("global"), by: "global", notice: { de: "Flow ist durch den Not-Aus angehalten." }, switches: on } };
+        const details = on.map((scope) => ({ scope, at: "2026-12-29T21:00:00+00:00", by: "Sebastian Wilhelm", reason: "Wartung" }));
+        return { status: 200, body: { stopped: on.includes("global"), by: "global", notice: { de: "Flow ist durch den Not-Aus angehalten." }, switches: on, details } };
+      }
+      if (url.startsWith("/api/v1/folders")) {
+        return { status: 200, body: FOLDERS };
+      }
+      if (url.startsWith("/api/v1/library")) {
+        return { status: 200, body: LIBRARY };
       }
       if (url === "/api/v1/switches" && init?.method === "POST") {
         const body = JSON.parse(String(init.body)) as { scope: string; on: boolean };
-        on = body.on ? [...on, body.scope] : on.filter((s) => s !== body.scope);
+        // flow-api keeps a folder without its leading slash.
+        const stored = body.scope.replace("folder:/", "folder:");
+        on = body.on ? [...on, stored] : on.filter((s) => s !== stored);
         return { status: 200, body: { scope: body.scope, on: body.on } };
       }
       return undefined;
     });
-    render(<EmergencyStopPage lang="de" csrf={CSRF} fetcher={fetcher} />);
-    expect(await screen.findByText("Flow ist durch den Not-Aus angehalten.")).toBeTruthy();
-    expect(screen.getByText("Ganz Flow", { selector: "li" })).toBeTruthy();
+  }
 
-    fireEvent.change(screen.getByLabelText("Umfang", { selector: "#h-scope" }), { target: { value: "folder" } });
-    fireEvent.change(screen.getByLabelText("Ordner"), { target: { value: "/sales" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Not-Aus setzen" })[0]!);
+  it("chooses a folder from the list, says what it reaches and sets only with a reason after a confirmation (AR-48)", async () => {
+    const { fetcher, calls } = stopServer([]);
+    render(<EmergencyStopPage lang="de" csrf={CSRF} fetcher={fetcher} />);
+    expect(await screen.findByText("Kein Not-Aus ist gesetzt. Flow arbeitet.")).toBeTruthy();
+    const folder = await screen.findByLabelText("Ordner");
+    await waitFor(() => expect(within(folder).getAllByRole("option").length).toBe(3));
+    // A person's own folder names the person, in a group of its own.
+    expect(within(folder).getByRole("option", { name: "Home-anna, persönlich für Anna Albrecht (/home-anna)" })).toBeTruthy();
+    expect(folder.querySelectorAll("optgroup")[1]?.getAttribute("label")).toBe("Persönliche Ordner einzelner Personen");
+
+    fireEvent.click(screen.getByRole("button", { name: "Not-Aus setzen" }));
+    expect(await screen.findByText("Wählen Sie einen Ordner. Es wurde nichts geändert.")).toBeTruthy();
+    fireEvent.change(folder, { target: { value: "/sales" } });
+    expect(screen.getByRole("status").textContent).toBe("Betroffen2 Abläufe, davon 1 aktiv: Angebot senden, Lead anlegen");
+    fireEvent.click(screen.getByRole("button", { name: "Not-Aus setzen" }));
     expect(await screen.findByText("Ein Grund ist nötig. Es wurde nichts geändert.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Grund", { selector: "#h-reason" }), { target: { value: "Prüfung" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Not-Aus setzen" })[0]!);
+    fireEvent.change(screen.getByLabelText("Grund"), { target: { value: "Prüfung" } });
+    fireEvent.click(screen.getByRole("button", { name: "Not-Aus setzen" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("heading").textContent).toBe("Not-Aus für „Ordner /sales“ setzen?");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Not-Aus für „Ordner Vertrieb (/sales)“ setzen?");
     fireEvent.click(within(dialog).getByRole("button", { name: "Not-Aus setzen" }));
-    await screen.findByText("Ordner /sales", { selector: "li" });
+    const row = await screen.findByText("Ordner Vertrieb (/sales)", { selector: "p, p *" });
+    expect(row.closest("li")?.textContent).toContain("Grund: Wartung");
     const set = calls.find((c) => c.url === "/api/v1/switches")!;
     expect(JSON.parse(String(set.init?.body))).toEqual({ scope: "folder:/sales", on: true, reason: "Prüfung" });
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Not-Aus aufheben" }));
-    expect(await screen.findByText("Ein Grund ist nötig. Es wurde nichts geändert.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Grund", { selector: "#h-clear-reason" }), { target: { value: "Prüfung beendet" } });
-    fireEvent.click(screen.getByRole("button", { name: "Not-Aus aufheben" }));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Not-Aus aufheben" }));
-    await waitFor(() => expect(calls.filter((c) => c.url === "/api/v1/switches")).toHaveLength(2));
-    const cleared = calls.filter((c) => c.url === "/api/v1/switches")[1]!;
-    expect(JSON.parse(String(cleared.init?.body))).toEqual({ scope: "global", on: false, reason: "Prüfung beendet" });
+  it("halts one workflow chosen by its title", async () => {
+    const { fetcher, calls } = stopServer([]);
+    render(<EmergencyStopPage lang="de" csrf={CSRF} fetcher={fetcher} />);
+    fireEvent.click(await screen.findByRole("radio", { name: "Ein einzelner Ablauf" }));
+    const workflow = screen.getByLabelText("Ablauf");
+    await waitFor(() => expect(within(workflow).getByRole("option", { name: "Meine Notizen" })).toBeTruthy());
+    fireEvent.change(workflow, { target: { value: "mine" } });
+    expect(screen.getByRole("status").textContent).toContain("Meine Notizen");
+    fireEvent.change(screen.getByLabelText("Grund"), { target: { value: "Fehler" } });
+    fireEvent.click(screen.getByRole("button", { name: "Not-Aus setzen" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Not-Aus setzen" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/switches")).toBe(true));
+    expect(JSON.parse(String(calls.find((c) => c.url === "/api/v1/switches")!.init?.body))).toEqual({ scope: "workflow:mine", on: true, reason: "Fehler" });
+  });
+
+  it("shows the banner, who set each switch and why, and lifts one in its row only with a reason", async () => {
+    const { fetcher, calls } = stopServer(["global"]);
+    render(<EmergencyStopPage lang="de" csrf={CSRF} fetcher={fetcher} />);
+    expect(await screen.findByText("Flow ist durch den Not-Aus angehalten.")).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Gerade angehalten" });
+    expect(list.textContent).toContain("Ganz Flow");
+    expect(list.textContent).toContain("Sebastian Wilhelm · Grund: Wartung");
+    fireEvent.click(within(list).getByRole("button", { name: "Not-Aus für „Ganz Flow“ aufheben" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Not-Aus aufheben" }));
+    expect(await within(dialog).findByText("Ein Grund ist nötig. Es wurde nichts geändert.")).toBeTruthy();
+    expect(calls.some((c) => c.url === "/api/v1/switches")).toBe(false);
+    fireEvent.change(within(dialog).getByLabelText("Grund"), { target: { value: "Prüfung beendet" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Not-Aus aufheben" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/api/v1/switches")).toHaveLength(1));
+    expect(JSON.parse(String(calls.find((c) => c.url === "/api/v1/switches")!.init?.body))).toEqual({ scope: "global", on: false, reason: "Prüfung beendet" });
+    expect(await screen.findByText("Kein Not-Aus ist gesetzt. Flow arbeitet.")).toBeTruthy();
   });
 });
 
@@ -318,7 +380,7 @@ describe("every administration page", () => {
     for (const [path, heading] of [
       ["/admin/connections", "Verbindungen"],
       ["/admin/settings/services", "Angebundene Dienste"],
-      ["/admin/emergency-stop", "Zustand"],
+      ["/admin/emergency-stop", "Gerade angehalten"],
       ["/admin/audit", "Filter"],
     ] as const) {
       const stub = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>

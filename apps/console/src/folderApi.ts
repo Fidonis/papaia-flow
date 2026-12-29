@@ -27,6 +27,8 @@ export interface Folder {
   readonly may_manage: boolean;
   /** Only this person reaches the folder. */
   readonly private: boolean;
+  /** Whose own folder it is, for those who manage it and are not that person (ADR 0225). */
+  readonly holder?: { readonly id: string; readonly name: string };
 }
 
 export interface FolderList {

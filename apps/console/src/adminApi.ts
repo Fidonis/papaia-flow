@@ -59,6 +59,17 @@ export interface Halt {
   readonly notice: string;
   /** Scopes whose switch is on: `global`, `platform`, `folder:a/b`, `workflow:name`, ... */
   readonly switches: readonly string[];
+  /** Since when, by whom and why each switch is on (ADR 0225). */
+  readonly details: readonly SwitchDetail[];
+}
+
+export interface SwitchDetail {
+  readonly scope: string;
+  /** ISO time; "" when the audit names none. */
+  readonly at: string;
+  /** The display name of who set it; "" when unknown. */
+  readonly by: string;
+  readonly reason: string;
 }
 
 export interface AuditRow {
@@ -247,6 +258,11 @@ export function readHalt(body: Record<string, unknown>, lang: Language): Halt {
     stopped: body.stopped === true,
     notice: inLang(body.notice, lang) ?? str(body.notice) ?? "",
     switches: strings(list).filter((s) => s.length <= 300),
+    details: (Array.isArray(body.details) ? body.details : []).flatMap((raw): SwitchDetail[] => {
+      const d = record(raw);
+      const scope = d === null ? null : str(d.scope);
+      return d === null || scope === null ? [] : [{ scope, at: str(d.at) ?? "", by: (str(d.by) ?? "").slice(0, 200), reason: (str(d.reason) ?? "").slice(0, 500) }];
+    }),
   };
 }
 
