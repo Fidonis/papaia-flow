@@ -600,7 +600,7 @@ services:
       FLOW_SUITE_TLS_DIR: ${PAPAIA_PKI_DIR:+/etc/papaia-flow/tls}
       FLOW_API_PORT: "8444"
       # The way in from the core's proxy (integration.nginx, generation 12)
-      # and the address of flow.use and flow.me in the catalog (ADR 0203):
+      # and the address of flow.me in the catalog (ADR 0203):
       # the console, the API, the MCP surfaces, security.txt and /healthz;
       # /auth/ with a rate limit per client address. Plain HTTP in standard (the
       # core's proxy forwards add-on ingress with HTTP); TLS of the suite PKI

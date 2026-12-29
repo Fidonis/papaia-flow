@@ -74,11 +74,15 @@ papaia Studio apps start workflows and send signals as the signed-in person
    is Flow's only member of it that forwards to flow-api, holds no key and no
    token, and forwards only
    the routes of [`contract/relay-routes.yaml`](../../contract/relay-routes.yaml) to
-   flow-api (ADR 0162); every other path answers `404`. Each route names the
-   clients (`azp`) that may call it, from
+   flow-api (ADR 0162); every other path answers `404`. Each route of the API
+   names the clients (`azp`) that may call it, from
    [`security/azp-allowlist.json`](../../security/azp-allowlist.json):
    a request without a person token answers `401`, a client not named for
    the route or a service account `403`. The same rule holds for every module.
+   `POST /mcp/use`, the address of the catalog entry `flow.use`, names no
+   clients: the pairing decides. A token without the audience
+   `papaia-flow-use` answers `403` (`FLOW-RELAY-AUDIENCE`), and any other
+   method there `405` (ADR 0221).
    `GET /healthz` is answered by the relay itself in the kit form
    (`{"status": "ok"}`). The relay also joins Flow's app network under the
    same alias, where the core's own services reach it: the task list of the
@@ -225,7 +229,7 @@ core's `pki` component, an enterprise CA or your own tooling writes
 `<PAPAIA_PKI_DIR>/papaia-flow/<service>/` for the services requested under
 `pki:` in `papaia-app.yaml`. Then flow-db speaks TLS 1.3 and refuses network
 connections without TLS, flow-control, flow-api and flow-ingress connect with
-`verify-full`. Under `kritis` the relay for other modules listens on
+`verify-full`. Under `kritis` the relay for other modules and for Flow's tools listens on
 `https://papaia-flow-api:8080` and flow-api's way in on `https://flow-api:8080`
 (consumers verify both with `ca-bundle.crt`); in `standard` both speak plain
 HTTP, as the platform catalog names them (ADR 0203).
@@ -440,8 +444,8 @@ refuses to start without it. The host answers there only once the core
 forwards with TLS to add-on interfaces (betrieb K-03). The main listener on
 8444 keeps Flow's own certificate.
 
-The same listener is the address of the catalog entries `flow.use` and
-`flow.me` (ADR 0203), and it passes `/healthz` (liveness in the kit form
+The same listener is the address of the catalog entry `flow.me` (ADR 0203),
+and it passes `/healthz` (liveness in the kit form
 `{"status": "ok"}`, no detail) for the probe of `papaia-ctl doctor`;
 `/readyz` and `/metrics` stay closed.
 
@@ -989,9 +993,16 @@ workflow: `find_workflows` answers live with the asking person's rights
 (ADR 0070). The `knowledge:` key belongs to contract generation 6.
 
 The MCP surface `use` is the catalog entry `flow.use` (kind `mcp`, audience
-`flow`, persons only, at the way in of flow-api the core's proxy uses). The
-core derives the chat's tool server `flow` from it and maps the audience into
-the chat's tokens, so the chat calls the surface with the person's own token.
+`papaia-flow-use`, persons only). Its address is the relay
+`flow-module-relay:8080/mcp/use` (ADR 0221), which every caller reaches: the
+chat, papaia-work and the personal area on Flow's app network, papaia-assist
+on the module network. The core derives the chat's tool server from the entry
+and maps the audience into the chat's tokens, so the chat calls the surface
+with the person's own token.
+
+An address that changes counts as a changed tool server: after an upgrade
+from a version whose entry named `flow-api`, an administrator releases Flow's
+tools again in papaia-assist and approves the server again in papaia-work.
 The entry declares every fixed tool of the surface, `find_workflows` (the
 `key_tools` of the knowledge source) and the standard operations
 `describe_access` and `check_access` among them.

@@ -19,6 +19,7 @@ import pytest
 import yaml
 
 from papaia_flow_services.api import OPERATIONS, PREFIX, Op
+from papaia_flow_services.relay_routes import ROUTES
 
 ADDON = Path(__file__).resolve().parents[1] / "papaia-addon"
 MANIFEST_TEXT = (ADDON / "papaia-app.yaml").read_text(encoding="utf-8")
@@ -131,17 +132,13 @@ def _use() -> dict[str, Any]:
 
 def test_the_mcp_entry_is_the_surface_use_as_the_chat_reaches_it() -> None:
     entry = _use()
-    # The way in of flow-api that the core's proxy uses and that passes the
-    # MCP surfaces (integration.nginx); TLS there under kritis.
-    ingress = next(e for e in MANIFEST["integration"]["nginx"] if e["host_key"] == "flow")
+    # The relay, as for flow.runs: the only name of Flow that callers on the
+    # app network and on the module network both resolve (ADR 0221).
     assert entry["address"] == {
-        "service": ingress["service"],
-        "port": ingress["port"],
+        "service": "flow-module-relay",
+        "port": 8080,
         "path": "/mcp/use",
     }
-    assert entry["address"]["port"] == int(
-        COMPOSE["services"]["flow-api"]["environment"]["FLOW_API_EDGE_PORT"]
-    )
     # The core allows one server per audience (PLT-54): flow belongs to the
     # relay of flow.runs, flow-api's MCP surface has its own (ADR 0183).
     assert entry["audience"] == "papaia-flow-use"
@@ -376,3 +373,40 @@ def test_tasks_are_declared_in_the_shared_task_format() -> None:
     assert output["required"] == ["format", "tasks"]
     assert output["properties"]["format"] == {"const": "papaia.task-item/1"}
     assert output["properties"]["tasks"]["type"] == "array"
+
+
+# -- every offered address resolves for its callers and is served there (ADR 0221) -----------
+
+
+def _names_on(network: str) -> dict[str, str]:
+    """Name -> service of everything other containers reach on ``network``."""
+    found: dict[str, str] = {}
+    for name, service in COMPOSE["services"].items():
+        joined = service.get("networks") or {}
+        if network not in joined:
+            continue
+        options = joined[network] if isinstance(joined, dict) else None
+        for alias in (name, service.get("container_name"), *((options or {}).get("aliases") or ())):
+            if alias:
+                found[alias] = name
+    return found
+
+
+@pytest.mark.parametrize(
+    "entry_id", [e["id"] for e in MANIFEST["exposes"] if e["kind"] in ("rest", "mcp")]
+)
+@pytest.mark.parametrize("network", ["app", "flow-modules"])
+def test_an_entry_for_other_modules_resolves_on_both_networks_they_sit_on(
+    entry_id: str, network: str
+) -> None:
+    """The core puts LibreChat, me-web and the services of a pairing on the app
+    network; another add-on joins the module network only."""
+    (entry,) = [e for e in MANIFEST["exposes"] if e["id"] == entry_id]
+    assert _names_on(network).get(entry["address"]["service"]) == "flow-module-relay"
+
+
+def test_the_relay_serves_the_path_of_every_mcp_entry() -> None:
+    relayed = {(r.method, r.full_path): r for r in ROUTES}
+    for entry in (e for e in MANIFEST["exposes"] if e["kind"] == "mcp"):
+        route = relayed["POST", entry["address"]["path"]]
+        assert route.audience == entry["audience"], entry["id"]

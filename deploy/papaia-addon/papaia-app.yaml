@@ -134,8 +134,8 @@ pki:
       uid: 10001
       client: true
     # flow-api presents its server certificate under kritis on the way in from
-    # the core's proxy (FLOW_API_EDGE_PORT), also the address of flow.use and
-    # flow.me; the main listener keeps Flow's own CA.
+    # the core's proxy (FLOW_API_EDGE_PORT), also the address of flow.me; the
+    # main listener keeps Flow's own CA.
     - name: flow-api
       uid: 10001
       server: {dns: [flow-api]}
@@ -589,11 +589,15 @@ exposes:
   # The MCP surface "use" for the chat (ADR 0039, ADR 0070): the tools act with
   # the signed-in person's own token and rights. The core derives the chat's
   # tool server from this entry, named after its audience, and maps the
-  # audience into LibreChat's tokens; LibreChat reaches flow-api on Flow's
-  # network through the way in of the core's proxy (FLOW_API_EDGE_PORT, TLS
-  # under kritis). The audience is the entry's own, papaia-flow-use: the core
-  # allows one server per audience (PLT-54) and flow belongs to the relay of
-  # flow.runs, so flow-api accepts this audience on /mcp/use only (ADR 0183).
+  # audience into LibreChat's tokens. The address is the relay, as for
+  # flow.runs, because it is on both networks callers sit on: the app network
+  # (LibreChat, me-web and the services of a pairing) and the module network
+  # (papaia-assist, which joins no app network of Flow). flow-api's own name
+  # resolves on the first only (ADR 0221). The relay forwards POST /mcp/use to
+  # flow-api for any client whose token carries the audience of this entry.
+  # The audience is the entry's own, papaia-flow-use: the core allows one
+  # server per audience (PLT-54) and flow belongs to flow.runs, so flow-api
+  # accepts this audience on /mcp/use only (ADR 0183).
   # The assistant offers the entry as a tool server with a token its gate
   # exchanges for the audience (pairing assist-gate -> papaia-flow-use).
   # The knowledge source below names find_workflows of this entry. A workflow
@@ -605,7 +609,7 @@ exposes:
     description:
       de: "Findet Abläufe nach ihrem Zweck, startet sie und nennt Läufe, Aufgaben und Benachrichtigungen der angemeldeten Person."
       en: "Finds workflows by their purpose, starts them and names runs, tasks and notifications of the signed-in person."
-    address: {service: flow-api, port: 8080, path: /mcp/use}
+    address: {service: flow-module-relay, port: 8080, path: /mcp/use}
     audience: papaia-flow-use
     identity: [person]
     standard_operations: [describe_access, check_access]
@@ -792,7 +796,7 @@ exposes:
   # only (pairing papaia-me -> papaia-flow-me). flow-api accepts it on the
   # routes of the personal area only (ADR 0183); Flow's console calls the same
   # routes with its own token for flow. The address is flow-api's way in on
-  # the app network (FLOW_API_EDGE_PORT, ADR 0203), as for flow.use: no
+  # the app network (FLOW_API_EDGE_PORT, ADR 0203): no
   # scheme, so the catalog names it with http in standard and the core writes
   # https under kritis, where the way in presents the certificate of the
   # suite PKI that me-web checks against the platform CA. The main listener

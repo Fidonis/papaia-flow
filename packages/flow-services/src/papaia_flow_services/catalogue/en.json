@@ -1659,6 +1659,16 @@
   "cause": "The client of the token is not listed for this route in contract/relay-routes.yaml.",
   "next": "Use only the routes listed for the module; Flow adds routes in the contract."
  },
+ "FLOW-RELAY-AUDIENCE": {
+  "text": "This module may not call Flow's tools.",
+  "cause": "The token does not name the audience papaia-flow-use. A client gets it only with a confirmed pairing.",
+  "next": "Confirm the pairing of the client with papaia-flow-use (papaia-ctl pairing approve) and exchange the token again."
+ },
+ "FLOW-RELAY-METHOD": {
+  "text": "The tools are called with POST.",
+  "cause": "There is no stream and no session at /mcp/use that could be opened or ended.",
+  "next": "Send the request with POST."
+ },
  "FLOW-RELAY-PERSON-ONLY": {
   "text": "Only persons act through the relay.",
   "cause": "The token belongs to a service account or carries no session of a person.",

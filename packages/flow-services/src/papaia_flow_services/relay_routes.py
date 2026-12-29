@@ -9,6 +9,12 @@ Every module follows the same rule (FLO-36-A6): a route names the clients
 (``azp``) that may call it, nothing else differs between Studio, the
 assistant and the personal area. flow-api still verifies every token and
 applies the person's own rights; the relay only refuses earlier.
+
+One route is no route of the REST API and names no clients: ``POST /mcp/use``,
+the tools of the catalog entry ``flow.use`` (ADR 0221). There the audience of
+the token decides. A client gets a token for ``papaia-flow-use`` only by the
+pairing an operator confirmed (or, the chat, by the mapper of the platform), so
+a client paired later needs no change here.
 """
 
 from __future__ import annotations
@@ -16,6 +22,8 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+
+from papaia_flow_services import names
 
 PREFIX = "/api/v1"
 STUDIO = "papaia-studio-gateway"
@@ -31,18 +39,21 @@ _ORIGIN = re.compile(r"[^\x00-\x1f\x7f]{1,%d}" % ORIGIN_MAX)  # noqa: UP031 - re
 
 @dataclass(frozen=True)
 class RelayRoute:
-    """One forwarded route. ``path`` is a template below ``/api/v1``;
-    ``queries`` lists the query strings that pass, each as sorted pairs (an
-    empty tuple: no query at all)."""
+    """One forwarded route. ``path`` is a template below ``prefix``
+    (``/api/v1``); ``queries`` lists the query strings that pass, each as
+    sorted pairs (an empty tuple: no query at all). ``audience``, set on the
+    route without ``callers``: the audience the token has to carry."""
 
     method: str
     path: str
     callers: frozenset[str]
     queries: tuple[tuple[tuple[str, str], ...], ...] = ()
+    prefix: str = PREFIX
+    audience: str = ""
 
     @property
     def full_path(self) -> str:
-        return PREFIX + self.path
+        return self.prefix + self.path
 
 
 _ALL = frozenset({STUDIO, ASSISTANT, ME})
@@ -53,6 +64,9 @@ _STUDIO = frozenset({STUDIO})
 def _query(**pairs: str) -> tuple[tuple[str, str], ...]:
     return tuple(sorted(pairs.items()))
 
+
+# The MCP surface "use": JSON-RPC by POST with plain JSON answers.
+MCP_USE = RelayRoute("POST", "/mcp/use", frozenset(), prefix="", audience=names.USE)
 
 ROUTES: tuple[RelayRoute, ...] = (
     RelayRoute("GET", "/me/tasks", _ALL),
@@ -75,6 +89,7 @@ ROUTES: tuple[RelayRoute, ...] = (
     RelayRoute("POST", "/runs", _STARTERS),
     RelayRoute("POST", "/workflows/{name}/signals", _STUDIO),
     RelayRoute("GET", "/runs/{run_id}", _STARTERS),
+    MCP_USE,
 )
 
 # Path parameters: what each may look like; anything else is not forwarded.
@@ -86,7 +101,7 @@ PARAMETERS: Mapping[str, re.Pattern[str]] = {
 
 
 def clients() -> frozenset[str]:
-    """Every module client the relay accepts at all."""
+    """Every module client a route of the relay names."""
     return frozenset().union(*(r.callers for r in ROUTES))
 
 

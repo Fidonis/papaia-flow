@@ -484,6 +484,15 @@ later; upgrade the core first.
 
 ### Changed
 
+- **Flow's tools have a new address in the platform catalog** (ADR 0221):
+  `flow.use` names the relay `flow-module-relay:8080/mcp/use` in place of
+  `flow-api:8080/mcp/use`. papaia-assist sits on the module network only and
+  could not resolve the old one, so none of Flow's tools worked there. The
+  relay forwards `POST /mcp/use` for every client whose token carries the
+  audience `papaia-flow-use`, which a confirmed pairing gives. **An
+  administrator who had released Flow's tools before releases them again**: in
+  papaia-assist each tool, in papaia-work the server "Abläufe im Chat (Flow)"
+  under *Anbindungen freischalten*. Until then persons do not get them.
 - An upgrade of Flow no longer halts the live workflows whose building
   blocks changed in a compatible way (issue 206, ADR 0066 addendum 1). Until
   now every run halted before a step whose capability had another hash than

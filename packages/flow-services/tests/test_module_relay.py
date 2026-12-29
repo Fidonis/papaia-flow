@@ -14,8 +14,8 @@ import httpx
 import pytest
 import yaml
 
-from papaia_flow_services import relay_routes, security_profile
-from papaia_flow_services.module_relay import MAX_BODY, ModuleRelay, listener_tls
+from papaia_flow_services import mcp, names, relay_routes, security_profile
+from papaia_flow_services.module_relay import MAX_BODY, MCP_MAX_BODY, ModuleRelay, listener_tls
 from papaia_flow_services.relay_routes import ASSISTANT, ME, STUDIO
 
 UPSTREAM = "https://flow-api:8444"
@@ -126,7 +126,12 @@ async def test_flow_apis_refusal_passes_unchanged() -> None:
         ("GET", "/readyz"),
         ("POST", "/healthz"),
         ("GET", "/healthz/x"),
-        ("POST", "/mcp/use"),
+        ("POST", "/mcp/build"),
+        ("POST", "/mcp/me"),
+        ("POST", "/mcp/use/x"),
+        ("POST", "/mcp/use?x=1"),
+        ("POST", "/api/v1/mcp/use"),
+        ("PUT", "/api/v1/runs"),
         ("GET", "/api/v1/runs"),
         ("DELETE", "/api/v1/runs/12"),
         ("POST", "/api/v1/runs/12/cancel"),
@@ -250,24 +255,28 @@ def test_the_contract_lists_exactly_the_routes_of_the_relay() -> None:
             r["method"],
             r["path"],
             tuple(sorted((r.get("query") or {}).items())),
-            *sorted(r["callers"]),
+            r.get("audience", ""),
+            *sorted(r.get("callers") or ()),
         )
         for r in contract["routes"]
     }
     # A route with more than one query string is one line per query.
     relayed = {
-        (r.method, r.full_path, query, *sorted(r.callers))
+        (r.method, r.full_path, query, r.audience, *sorted(r.callers))
         for r in relay_routes.ROUTES
         for query in (r.queries or ((),))
     }
     assert published == relayed
+    # A route names its callers or an audience, never both and never neither.
+    assert all(bool(r.callers) != bool(r.audience) for r in relay_routes.ROUTES)
+    assert [r for r in relay_routes.ROUTES if r.audience] == [relay_routes.MCP_USE]
 
 
 def test_the_allowlist_names_every_caller_of_the_contract_and_no_other() -> None:
     allow = json.loads((ROOT / "security/azp-allowlist.json").read_text())
     assert allow["format"] == "papaia.flow.azp-allowlist/1"
     assert set(allow["relay"]) == relay_routes.clients() == {STUDIO, ASSISTANT, ME}
-    named = {c for r in _contract()["routes"] for c in r["callers"]}
+    named = {c for r in _contract()["routes"] for c in r.get("callers") or ()}
     assert named == set(allow["relay"])
 
 
@@ -278,6 +287,7 @@ def _example(path: str) -> str:
 ROUTE_CASES = [
     (r, pairs, caller)
     for r in relay_routes.ROUTES
+    if r.callers
     for pairs in (r.queries or ((),))
     for caller in sorted(relay_routes.clients())
 ]
@@ -397,3 +407,75 @@ async def test_studio_lists_the_workflows_it_may_start_by_the_same_rule() -> Non
     ):
         answer, upstream = await _call("GET", other, headers=bearer(STUDIO))
         assert (answer.status_code, upstream.seen) == (404, []), other
+
+
+# -- the tools of the catalog entry flow.use (ADR 0221) ------------------------------
+
+RPC = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+
+
+@pytest.mark.parametrize("azp", [ASSISTANT, ME, "papaia-work", "librechat", "paired-later", None])
+@pytest.mark.parametrize("aud", [names.USE, ["account", names.USE]])
+@_sync
+async def test_the_tools_pass_for_every_client_with_the_audience(
+    azp: str | None, aud: str | list[str]
+) -> None:
+    headers = bearer(azp, aud=aud) | {
+        "Accept": "application/json, text/event-stream",
+        "Idempotency-Key": "k-1",
+        "X-Papaia-Origin-Label": "Studio / App",
+        "Cookie": "a=b",
+    }
+    _, upstream = await _call("POST", "/mcp/use", json=RPC, headers=headers)
+    (sent,) = upstream.seen
+    assert (sent.method, str(sent.url)) == ("POST", f"{UPSTREAM}/mcp/use")
+    assert json.loads(sent.content) == RPC
+    assert sent.headers["authorization"] == headers["Authorization"]
+    assert sent.headers["accept"] == "application/json, text/event-stream"
+    assert sent.headers["idempotency-key"] == "k-1"
+    # flow-api trusts the label only from the clients of the REST routes.
+    assert "x-papaia-origin-label" not in sent.headers
+    assert "cookie" not in sent.headers
+
+
+@pytest.mark.parametrize("aud", [None, names.API, names.ME, [names.API, "account"], 7])
+@_sync
+async def test_the_tools_need_the_audience_of_the_entry_and_the_refusal_says_so(aud: Any) -> None:
+    answer, upstream = await _call("POST", "/mcp/use", json=RPC, headers=bearer(ASSISTANT, aud=aud))
+    body = answer.json()
+    assert (answer.status_code, body["code"]) == (403, "FLOW-RELAY-AUDIENCE")
+    assert names.USE in body["detail"]
+    assert "pairing" in body["detail"]
+    assert upstream.seen == []
+
+
+@pytest.mark.parametrize("claims", [{"sid": None}, {"client_id": "svc"}])
+@_sync
+async def test_the_tools_are_for_persons_only(claims: dict[str, Any]) -> None:
+    headers = bearer(ASSISTANT, aud=names.USE, **claims)
+    answer, upstream = await _call("POST", "/mcp/use", json=RPC, headers=headers)
+    assert (answer.status_code, answer.json()["code"]) == (403, "FLOW-RELAY-PERSON-ONLY")
+    assert upstream.seen == []
+
+
+@pytest.mark.parametrize("method", ["GET", "DELETE", "PUT"])
+@_sync
+async def test_another_method_of_the_tools_is_405_and_not_forwarded(method: str) -> None:
+    """A client of the Streamable HTTP transport opens a stream with GET and
+    reads 405 as "none here", but 404 as a fault."""
+    answer, upstream = await _call(method, "/mcp/use", headers=bearer(ASSISTANT, aud=names.USE))
+    assert (answer.status_code, answer.headers["allow"]) == (405, "POST")
+    assert upstream.seen == []
+
+
+@_sync
+async def test_the_tools_take_the_body_the_surface_takes() -> None:
+    assert mcp.BODY_MAX_BYTES == MCP_MAX_BODY
+    headers = bearer(ASSISTANT, aud=names.USE)
+    _, upstream = await _call("POST", "/mcp/use", content=b"x" * MCP_MAX_BODY, headers=headers)
+    assert len(upstream.seen) == 1
+    answer, upstream = await _call(
+        "POST", "/mcp/use", content=b"x" * (MCP_MAX_BODY + 1), headers=headers
+    )
+    assert answer.status_code == 413  # noqa: PLR2004
+    assert upstream.seen == []

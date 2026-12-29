@@ -1659,6 +1659,16 @@
   "cause": "Der Client des Tokens ist für diesen Weg nicht in contract/relay-routes.yaml eingetragen.",
   "next": "Nur die eingetragenen Wege des Moduls nutzen; neue Wege legt Flow im Vertrag fest."
  },
+ "FLOW-RELAY-AUDIENCE": {
+  "text": "Dieses Modul darf die Werkzeuge von Flow nicht aufrufen.",
+  "cause": "Der Token nennt die Audience papaia-flow-use nicht. Ein Client bekommt sie erst mit einer bestätigten Kopplung.",
+  "next": "Die Kopplung des Clients mit papaia-flow-use bestätigen (papaia-ctl pairing approve) und den Token neu tauschen."
+ },
+ "FLOW-RELAY-METHOD": {
+  "text": "Die Werkzeuge werden mit POST aufgerufen.",
+  "cause": "Unter /mcp/use gibt es keinen Datenstrom und keine Sitzung, die man öffnen oder beenden könnte.",
+  "next": "Die Anfrage mit POST senden."
+ },
  "FLOW-RELAY-PERSON-ONLY": {
   "text": "Über das Relais handeln nur Personen.",
   "cause": "Der Token gehört zu einem Dienstkonto oder trägt keine Sitzung einer Person.",

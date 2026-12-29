@@ -8,6 +8,11 @@
 # rule: a route names its callers (azp), nothing else differs. A route
 # with more than one accepted query string has one entry per query.
 #
+# One route names an audience in place of callers: POST /mcp/use, the tools of
+# the catalog entry flow.use (ADR 0221). Every client passes whose token
+# carries that audience, which it gets only by a confirmed pairing; any other
+# token gets 403, one of a service account too. Other methods there get 405.
+#
 # The clients are those of security/azp-allowlist.json; the relay
 # (packages/flow-services/src/papaia_flow_services/relay_routes.py) and this
 # file are kept the same by the tests of the relay.
@@ -61,3 +66,7 @@ routes:
     path: /api/v1/runs/{run_id}
     purpose: state of one run
     callers: [papaia-studio-gateway, assist-gate]
+  - method: POST
+    path: /mcp/use
+    purpose: Flow's tools for a conversation (MCP, plain JSON answers)
+    audience: papaia-flow-use
