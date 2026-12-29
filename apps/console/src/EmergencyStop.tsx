@@ -262,12 +262,14 @@ export function EmergencyStopPage({ lang, csrf, fetcher }: EmergencyStopProps): 
         <form onSubmit={ask} noValidate className="flow-halt-form">
           <fieldset className="flow-halt-kind">
             <legend>{text(lang, "halt.what")}</legend>
-            {(["folder", "workflow", "global"] as const).map((k) => (
-              <label key={k}>
-                <input type="radio" name="halt-kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
-                {text(lang, `halt.kind.${k}`)}
-              </label>
-            ))}
+            <div className="flow-halt-kinds">
+              {(["folder", "workflow", "global"] as const).map((k) => (
+                <label key={k}>
+                  <input type="radio" name="halt-kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
+                  {text(lang, `halt.kind.${k}`)}
+                </label>
+              ))}
+            </div>
           </fieldset>
           {kind === "folder" && (
             <div className={classes.field}>

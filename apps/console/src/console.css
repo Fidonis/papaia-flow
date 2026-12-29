@@ -680,12 +680,16 @@
 }
 
 .flow-halt-kind {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pk-space-2) var(--pk-space-4);
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* A fieldset is no flex container in every browser: the choices get a box of their own. */
+.flow-halt-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2) var(--pk-space-5);
 }
 
 .flow-halt-kind legend {
