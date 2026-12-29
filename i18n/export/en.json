@@ -425,8 +425,8 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.outline",
-    "text": "Outline",
+    "key": "console.editor.compact",
+    "text": "Compact",
     "kind": "text"
   },
   {

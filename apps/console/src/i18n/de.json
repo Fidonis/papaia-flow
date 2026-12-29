@@ -84,7 +84,7 @@
   "editor.identityOwnerGrant": "Dieser Ablauf braucht Ihre Vollmacht für Abläufe. Ohne sie startet er nicht.",
   "editor.identityOwnerLink": "Vollmacht erteilen oder erneuern",
   "editor.identityChanged": "Identität geändert: {who}",
-  "editor.outline": "Gliederung",
+  "editor.compact": "Kompakt",
   "editor.source": "Code-Ansicht",
   "source.title": "Definition als Text",
   "source.help": "JSON, das auch als YAML gilt. Ändern Sie den Text und wählen Sie „Übernehmen“ oder Strg+Eingabe. Rückgängig holt die vorige Fassung zurück; beim Speichern prüft Flow die Regeln wie bei jeder Änderung.",

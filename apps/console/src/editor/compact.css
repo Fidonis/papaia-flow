@@ -1,0 +1,81 @@
+/* The compact editor (feedback 2026-12-25 and 2026-12-29): for those who
+   click through fast. Less room and no ornament: plain cards without the
+   colour bar and the kind line, the palette as a plain list, the settings
+   of a step dense in the small size. Only tokens of the kit; the targets
+   keep the kit's height (PLT-24). */
+
+.flow-editor[data-compact] {
+  font-size: var(--pk-text-sm);
+  line-height: var(--pk-text-sm-line-height);
+}
+
+/* Cards: the name alone, no colour bar, no shadow, no tinted symbol. */
+.flow-editor[data-compact] .flow-editor-step,
+.flow-editor[data-compact] .flow-editor-step:hover {
+  gap: var(--pk-space-1);
+  padding: 0 var(--pk-space-2);
+  box-shadow: none;
+}
+
+.flow-editor[data-compact] .flow-editor-step:hover {
+  border-color: var(--pk-color-text-muted);
+}
+
+.flow-editor[data-compact] .flow-editor-step-kind {
+  display: none;
+}
+
+.flow-editor[data-compact] :is(.flow-editor-step-symbol, .flow-editor-block-symbol) {
+  width: 1.5rem;
+  height: 1.5rem;
+  background: none;
+}
+
+.flow-editor[data-compact] .flow-editor-step-name {
+  font-weight: 500;
+  -webkit-line-clamp: 1;
+}
+
+/* The palette as a plain list. */
+.flow-editor[data-compact] .flow-editor-palette .flow-editor-block.flow-editor-block {
+  padding-block: 0;
+}
+
+.flow-editor[data-compact] .flow-editor-palette li + li {
+  margin-top: 0;
+}
+
+.flow-editor[data-compact] .flow-editor-palette h2 {
+  margin-block: var(--pk-space-2) 0;
+  font-size: var(--pk-text-xs);
+}
+
+/* Toolbar and settings of a step: dense. */
+.flow-editor[data-compact] .flow-editor-toolbar {
+  padding-block: var(--pk-space-1);
+}
+
+.flow-editor[data-compact] .flow-editor-title h2 {
+  font-size: var(--pk-text-base);
+}
+
+.flow-editor[data-compact] .flow-focus-body {
+  gap: var(--pk-space-3);
+  padding: var(--pk-space-2) var(--pk-space-3);
+}
+
+.flow-editor[data-compact] :is(.flow-focus-main, .flow-focus-aside, .flow-focus-section) {
+  gap: var(--pk-space-1);
+}
+
+.flow-editor[data-compact] .flow-focus-main .pk-field {
+  margin-block-end: var(--pk-space-1);
+}
+
+.flow-editor[data-compact] .flow-focus-section + .flow-focus-section {
+  padding-top: var(--pk-space-2);
+}
+
+.flow-editor[data-compact] .flow-focus-section h3 {
+  font-size: var(--pk-text-sm);
+}

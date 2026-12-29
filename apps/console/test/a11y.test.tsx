@@ -108,11 +108,11 @@ describe("axe baseline of the console content", () => {
       await tabTo(user, "Aktionen für Beide");
       await user.keyboard("{Enter}{Enter}");
     }],
-    ["in the outline", async (user) => {
-      await user.click(screen.getByRole("button", { name: "Gliederung" }));
+    ["compact", async (user) => {
+      await user.click(screen.getByRole("button", { name: "Kompakt" }));
     }],
-    ["in the outline with an open step menu", async (user) => {
-      await user.click(screen.getByRole("button", { name: "Gliederung" }));
+    ["compact with an open step menu", async (user) => {
+      await user.click(screen.getByRole("button", { name: "Kompakt" }));
       await tabTo(user, "Aktionen für Buchen");
       await user.keyboard("{Enter}");
     }],
@@ -124,11 +124,11 @@ describe("axe baseline of the console content", () => {
     expect(await violations()).toEqual([]);
   });
 
-  it("editor read-only, in both views", async () => {
+  it("editor read-only, plain and compact", async () => {
     const user = userEvent.setup();
     editor(fiveSteps(), "Anna Albrecht");
     expect(await violations()).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Gliederung" }));
+    await user.click(screen.getByRole("button", { name: "Kompakt" }));
     expect(await violations()).toEqual([]);
   });
 
@@ -139,47 +139,15 @@ describe("axe baseline of the console content", () => {
   });
 });
 
-describe("outline view of the editor (interface spec 6.1 no. 9)", () => {
-  it("lists triggers, steps and branches in workflow order with the same insert points", async () => {
-    const user = userEvent.setup();
-    editor();
-    const toggle = screen.getByRole("button", { name: "Gliederung" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    await user.click(toggle);
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByRole("region", { name: "Zeichenfläche" })).toBeNull();
-    const outline = screen.getByRole("region", { name: "Gliederung des Ablaufs" });
-    const triggers = within(outline).getByRole("list", { name: "Auslöser" });
-    expect(within(triggers).getByText("Bestellantrag")).toBeTruthy();
-    const steps = within(outline).getByRole("list", { name: "Schritte" });
-    const items = within(steps)
-      .getAllByRole("listitem")
-      .map((li) => li.querySelector(".flow-editor-step-name")?.textContent ?? li.querySelector("button")?.textContent ?? li.textContent);
-    expect(items).toEqual([
-      "Schritt nach Bestellantrag einfügen",
-      "Prüfen",
-      "Schritt nach Prüfen einfügen",
-      "Teamleitung",
-      "Schritt nach Teamleitung einfügen",
-      "Beide",
-      "Schritt am Anfang von Zweig 1 in Beide einfügen",
-      "Mail",
-      "Schritt nach Mail einfügen",
-      "Schritt am Anfang von Zweig 2 in Beide einfügen",
-      "Schritt nach Beide einfügen",
-      "Buchen",
-      "Schritt nach Buchen einfügen",
-      "Bestätigen",
-      "Schritt nach Bestätigen einfügen",
-      "Ende · erfolgreich",
-    ]);
-    expect(within(steps).getByRole("list", { name: "Zweig 2" })).toBeTruthy();
-  });
-
-  it("builds a trigger and three steps with the keyboard only, as on the canvas", async () => {
+// The canvas is the keyboard path (interface spec 6.1 no. 9): every insert
+// point, menu and move target is a button named by its place in the
+// workflow. The outline toggle is gone (feedback 2026-12-29); the compact
+// editor keeps the same path.
+describe("the compact editor keeps the keyboard path", () => {
+  it("builds a trigger and three steps with the keyboard only", async () => {
     const user = userEvent.setup();
     const { changed } = editor(emptyDraft());
-    await tabTo(user, "Gliederung");
+    await tabTo(user, "Kompakt");
     await user.keyboard("{Enter}");
     const choose = async (point: string, block: string) => {
       await tabTo(user, point);
@@ -210,10 +178,10 @@ describe("outline view of the editor (interface spec 6.1 no. 9)", () => {
     expect(screen.getByRole("status").textContent).toBe("„Werte setzen“ eingefügt.");
   });
 
-  it("moves a step by keyboard in the outline", async () => {
+  it("moves a step by keyboard", async () => {
     const user = userEvent.setup();
     const { changed } = editor();
-    await user.click(screen.getByRole("button", { name: "Gliederung" }));
+    await user.click(screen.getByRole("button", { name: "Kompakt" }));
     await tabTo(user, "Aktionen für Bestätigen");
     await user.keyboard("{Enter}{Enter}");
     await tabTo(user, "„Bestätigen“ nach Prüfen verschieben");
@@ -221,15 +189,6 @@ describe("outline view of the editor (interface spec 6.1 no. 9)", () => {
     const spec = changed().spec as { steps: { id: string }[] };
     expect(spec.steps.map((s) => s.id)).toEqual(["check", "done", "lead", "both", "book"]);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Aktionen für Bestätigen");
-  });
-
-  it("offers no change in the outline while another person edits", async () => {
-    const user = userEvent.setup();
-    editor(fiveSteps(), "Anna Albrecht");
-    await user.click(screen.getByRole("button", { name: "Gliederung" }));
-    const outline = screen.getByRole("region", { name: "Gliederung des Ablaufs" });
-    expect(within(outline).getByText("Teamleitung")).toBeTruthy();
-    expect(within(outline).queryAllByRole("button")).toEqual([]);
   });
 });
 
@@ -269,12 +228,12 @@ describe("keyboard: focus return and no trap (PLT-75-A2)", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Aktionen für Buchen");
   });
 
-  it.each([false, true])("tabs through the whole editor and out of it (outline: %s)", async (outline) => {
+  it.each([false, true])("tabs through the whole editor and out of it (compact: %s)", async (compact) => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     around(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={onChange} lockedBy={null} />);
-    if (outline) {
-      await user.click(screen.getByRole("button", { name: "Gliederung" }));
+    if (compact) {
+      await user.click(screen.getByRole("button", { name: "Kompakt" }));
     }
     screen.getByRole("button", { name: "vorher" }).focus();
     const seen: string[] = [];
@@ -285,9 +244,9 @@ describe("keyboard: focus return and no trap (PLT-75-A2)", () => {
     expect(seen.at(-1)).toBe("nachher");
     // Reading order: the toolbar, then the workflow from the top.
     expect(seen).toEqual(
-      expect.arrayContaining(["Gliederung", "Schritt nach Bestellantrag einfügen", "Aktionen für Prüfen", "Aktionen für Bestätigen"]),
+      expect.arrayContaining(["Kompakt", "Schritt nach Bestellantrag einfügen", "Aktionen für Prüfen", "Aktionen für Bestätigen"]),
     );
-    expect(seen.indexOf("Gliederung")).toBeLessThan(seen.indexOf("Schritt nach Bestellantrag einfügen"));
+    expect(seen.indexOf("Kompakt")).toBeLessThan(seen.indexOf("Schritt nach Bestellantrag einfügen"));
     expect(seen.indexOf("Aktionen für Prüfen")).toBeLessThan(seen.indexOf("Aktionen für Bestätigen"));
     for (let n = 0; n < 60 && document.activeElement?.textContent !== "vorher"; n += 1) {
       await user.tab({ shift: true });

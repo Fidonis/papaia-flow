@@ -761,10 +761,20 @@ export interface CanvasFocus {
   readonly around: readonly string[];
 }
 
-export function Canvas({ definition, actions, focus = null }: { readonly definition: Definition; readonly actions: CanvasActions; readonly focus?: CanvasFocus | null }) {
+export function Canvas({
+  definition,
+  actions,
+  focus = null,
+  dense = false,
+}: {
+  readonly definition: Definition;
+  readonly actions: CanvasActions;
+  readonly focus?: CanvasFocus | null;
+  readonly dense?: boolean;
+}) {
   const { box, onInit, reveal, refit, moved, moveStart, moveEnd, fitted, focusOn } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
-    const computed = layout(definition);
+    const computed = layout(definition, dense);
     const spec = definition.spec as Record<string, unknown> | undefined;
     const mainEmpty = !Array.isArray(spec?.steps) || spec.steps.length === 0;
     // The frames of the lanes lie behind the steps and take no pointer.
@@ -841,7 +851,7 @@ export function Canvas({ definition, actions, focus = null }: { readonly definit
       };
     });
     return { nodes: [...frameNodes, ...stepNodes, ...nameNodes], edges: flowEdges };
-  }, [definition, actions]);
+  }, [definition, actions, dense]);
   // The step a test run's list or replay stands at is moved into view, never shrunk.
   const current =
     nodes.map((n) => (n.data as { stepId?: string }).stepId).find((id) => id !== undefined && actions.trial?.(id)?.current === true) ?? null;

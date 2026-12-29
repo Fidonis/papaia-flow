@@ -112,3 +112,21 @@ describe("lanes of a step", () => {
     expect(laneName({ type: "try@1" }, "/p", "/p/steps")).toEqual({ kind: "try" });
   });
 });
+
+describe("the dense layout of the compact editor", () => {
+  const bottom = (nodes: readonly LayoutNode[]) => Math.max(...nodes.map((n) => n.y + n.height));
+
+  it("draws the same nodes lower and closer, with the same width", () => {
+    const plain = layout(fiveSteps());
+    const dense = layout(fiveSteps(), true);
+    expect(dense.nodes.map((n) => n.key)).toEqual(plain.nodes.map((n) => n.key));
+    expect(dense.nodes.map((n) => n.width)).toEqual(plain.nodes.map((n) => n.width));
+    expect(bottom(dense.nodes)).toBeLessThan(bottom(plain.nodes) * 0.85);
+  });
+
+  it("leaves the next plain layout as it was", () => {
+    const before = layout(fiveSteps());
+    layout(fiveSteps(), true);
+    expect(layout(fiveSteps())).toEqual(before);
+  });
+});

@@ -497,9 +497,13 @@ sign-ins of persons fail ("Die Anmeldung ist fehlgeschlagen").
   through the toolbar and the workflow from the top, Enter opens a menu or the
   block choice, the arrow keys move inside it, Escape closes it and puts the
   focus back on the button that opened it.
-- "Gliederung" (outline) in the toolbar switches the canvas to nested lists
-  in workflow order with the same insert points, menus and notes; screen
-  readers read the structure there. The choice is not stored.
+- "Kompakt" in the toolbar shows the editor with less room and no ornament:
+  lower cards closer together without the colour bar and the kind line, the
+  palette as a plain list, the settings of a step dense in the small size.
+  The choice is kept in the browser. The canvas keeps its insert points, menus and notes,
+  each a button named by its place in the workflow ("Schritt nach … einfügen").
+- When the context column beside an open step is too narrow for readable
+  cards, it lists the steps in workflow order with the same insert points.
 - In a window narrower than 1024 CSS pixels the editor shows "Zum Bauen wird
   ein breiteres Fenster gebraucht." and a link back to the workflows instead
   of the canvas; the draft and its undo history stay while the window is
