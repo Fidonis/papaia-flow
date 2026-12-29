@@ -127,15 +127,15 @@
 # (sha256:c20bdf97...9ef6; workflow Upstream, run 52306801612). The build still
 # carries busybox 1.38.0-r9, and its scan of 2026-12-29 on linux/amd64 and
 # linux/arm64 reports the same three findings with a fix. The link containers
-# are re-pinned to it; the three entries move with their term and wait for the
-# countersignature again.
+# are re-pinned to it; the countersignature of the three entries does not move
+# with them: each entry names its own.
 #
 # 2026-12-29: no release of Prometheus or nginx and no rebuilt image carries the
 # fixes; the scan of that day on linux/amd64 and linux/arm64 reports the same
 # fixable findings. The entries run a new term as one new submission, each with
-# its own statement: added 2026-12-29, ending 2027-01-12 (14 days), waiting for
-# the countersignature. The two entries of CVE-2026-97047 are deleted: the
-# finding is rated medium now and no longer fails the gate.
+# its own statement: added 2026-12-29, ending 2027-01-12 (14 days); the
+# countersignature stands in each entry. The two entries of CVE-2026-97047 are
+# deleted: the finding is rated medium now and no longer fails the gate.
 #
 vulnerabilities:
   - id: CVE-2026-97044
