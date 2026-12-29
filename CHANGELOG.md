@@ -24,6 +24,11 @@ file mirrors the published releases.
 - Test run: a model step no longer fails with "A test run never writes,
   sends or deletes". A failed model call names its reason in plain words.
 
+### Fixed
+
+- Editor: "Notiz" in the head of a step's settings opened the note behind
+  the settings, so nothing seemed to happen. The note now opens over them.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and
