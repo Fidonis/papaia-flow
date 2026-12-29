@@ -7,6 +7,7 @@
 import { type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
+import { Help } from "../kit";
 import { COMPARISONS, readCondition, subjectOf, UNARY, writeCondition, type Comparison, type Condition } from "./branch";
 import type { Source } from "./form";
 
@@ -106,7 +107,9 @@ export function BranchFields(props: {
 
   return (
     <div className="flow-branch">
-      <p className="flow-branch-help">{text(lang, "branch.help")}</p>
+      <Help lang={lang} id={`${id}-branch-help`} about={text(lang, "branch.about")}>
+        <p>{text(lang, "branch.help")}</p>
+      </Help>
       {draft.cases.map((c, index) => {
         const base = `${id}-case-${index}`;
         const incomplete = props.checked && whenOf(c) === null;

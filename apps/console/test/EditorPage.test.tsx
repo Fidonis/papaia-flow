@@ -372,11 +372,32 @@ describe("the page Neuer Ablauf", () => {
     expect(stored.metadata.icon).toBe("calendar");
   }, 20000);
 
-  it("names the steps that follow and the way to a template", async () => {
+  it("names the steps that follow on demand and the way to a template", async () => {
+    const user = userEvent.setup();
     render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={FOLDERS} folderQuery={null} />);
     const next = await screen.findByRole("complementary", { name: "So geht es weiter" });
+    expect(within(next).queryAllByRole("listitem")).toHaveLength(0);
+    const more = within(next).getByRole("button", { name: "Hilfe zu „So geht es weiter“" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await user.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(within(next).getAllByRole("listitem")).toHaveLength(4);
     expect(within(next).getByRole("link", { name: "Zu den Vorlagen" }).getAttribute("href")).toBe("/templates");
+  });
+});
+
+describe("help on demand on the new workflow page", () => {
+  it("shows no lead and no explanation of the owners until asked, and keeps them as descriptions", async () => {
+    const user = userEvent.setup();
+    render(<NewWorkflowPage lang="de" csrf="c" api={new StandIn("anna")} folders={FOLDERS} folderQuery={null} />);
+    await screen.findByRole("complementary", { name: "So geht es weiter" });
+    const runAs = screen.getByRole("group", { name: "Wer führt den Ablauf aus?" });
+    const about = document.getElementById("new-runas-about");
+    expect(about?.hidden).toBe(true);
+    await user.click(within(runAs).getByRole("button", { name: "Hilfe zu „Wer führt den Ablauf aus?“" }));
+    expect(about?.hidden).toBe(false);
+    expect(about?.textContent).toContain("Er darf genau das, was Sie dürfen.");
+    expect(screen.queryByText(/^Geben Sie dem Ablauf einen Titel/, { selector: "form > p" })).toBeNull();
   });
 });
 

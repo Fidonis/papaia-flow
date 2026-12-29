@@ -1,4 +1,5 @@
 {
+  "help.about": "Help on “{name}”",
   "loading": "Loading Flow …",
   "start.signedInAs": "Signed in as {name}",
   "notFound.title": "Page not found",
@@ -1193,6 +1194,7 @@
   "editor.lane.batch": "Per batch",
   "editor.lane.steps": "Steps",
   "branch.help": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”. Afterwards the branches come together again; to end the run in a branch, add “End” there.",
+  "branch.about": "How a case is chosen",
   "branch.subject": "If",
   "branch.comparison": "Comparison",
   "branch.value": "Value",

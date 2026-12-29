@@ -1,5 +1,6 @@
 // The five most asked changes of the study with 100 persons (#66).
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { auditQuery, readRetention } from "../src/adminApi";
 import { approvalOf, byDue, isOverdue, TasksPage, type TaskRow } from "../src/Tasks";
@@ -70,9 +71,11 @@ describe("the period of the audit (study, 14 of 100)", () => {
 });
 
 describe("the terms (study, 13 of 100)", () => {
-  it("says each word of Flow in one sentence, in a section of its own", () => {
+  it("says each word of Flow in one sentence, in a section of its own, on demand", async () => {
     render(<Terms lang="de" />);
     const details = screen.getByRole("region", { name: "Was bedeuten die Begriffe?" });
+    expect(within(details).queryAllByRole("term")).toEqual([]);
+    await userEvent.setup().click(within(details).getByRole("button", { name: "Hilfe zu „Was bedeuten die Begriffe?“" }));
     expect(within(details).getAllByRole("term").map((t) => t.textContent)).toEqual(["Ablauf", "Lauf", "Auslöser", "Schritt", "Freigabe", "Version", "Aufgabe"]);
     expect(within(details).getAllByRole("definition").every((d) => (d.textContent ?? "").endsWith("."))).toBe(true);
   });

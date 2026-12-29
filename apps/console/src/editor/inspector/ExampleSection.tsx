@@ -5,6 +5,7 @@
 import { useId, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../../i18n";
+import { HelpLabel } from "../../kit";
 import { outcomeState } from "../../outcomes";
 import type { BlockExample } from "../structure";
 
@@ -210,7 +211,7 @@ export function ExampleSection(props: {
       )}
       {testData !== undefined && (
         <div className={classes.field}>
-          <label htmlFor={`${id}-test-data`}>{text(lang, "testData.label")}</label>
+          <HelpLabel lang={lang} htmlFor={`${id}-test-data`} label={text(lang, "testData.label")} help={<p>{text(lang, "testData.help")}</p>} />
           <textarea
             id={`${id}-test-data`}
             className="flow-editor-json"
@@ -222,7 +223,6 @@ export function ExampleSection(props: {
             value={testData.value}
             onChange={(e) => testData.onChange(e.target.value)}
           />
-          <p id={`${id}-test-data-help`}>{text(lang, "testData.help")}</p>
           {testData.wrong && <p className={classes.fieldError}>{text(lang, "editor.jsonInvalid")}</p>}
         </div>
       )}

@@ -255,6 +255,37 @@
   resize: vertical;
 }
 
+/* Help on demand (feedback 2026-12-29): a small round button after a
+   label or a heading; the text opens below it in the quiet size. */
+.flow-help-head {
+  display: inline-flex;
+  gap: var(--pk-space-1);
+  align-items: center;
+}
+
+.flow-help-toggle.flow-help-toggle {
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  vertical-align: middle;
+  color: var(--pk-color-text-muted);
+}
+
+.flow-help-text {
+  margin: 0;
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+  line-height: var(--pk-text-sm-line-height);
+}
+
+.flow-help-text > :is(p, ol, ul, dl) {
+  margin: 0;
+}
+
+.flow-help-text > * + * {
+  margin-top: var(--pk-space-1);
+}
+
 /* A hint under a field: smaller and quieter than the field's own text. */
 .flow-hint {
   margin: var(--pk-space-1) 0 0;
@@ -437,6 +468,15 @@
 .flow-new-runas legend {
   padding: 0 var(--pk-space-2);
   font-weight: 600;
+}
+/* The help of the owner question sits in the corner of its box. */
+.flow-new-runas {
+  position: relative;
+}
+.flow-new-runas > .flow-help-toggle {
+  position: absolute;
+  top: var(--pk-space-2);
+  right: var(--pk-space-2);
 }
 .flow-new-option {
   display: flex;

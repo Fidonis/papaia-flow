@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { validationMessage } from "./i18n/validation";
-import { Alert, Badge, ErrorBlock, Loading, Message } from "./kit";
+import { Alert, Badge, ErrorBlock, Help, HelpLabel, Loading, Message } from "./kit";
 import { Editor } from "./editor/Editor";
 import { choicesOf, type Hidden } from "./editor/catalog";
 import { fieldsOf, type Problem } from "./editor/form";
@@ -197,8 +197,11 @@ export function NewWorkflowPage({
   const pickFolder = (path: string) => setPlace((now) => ({ ...now, folder: toMetadata(path) }));
   const field = (id: string, label: TextKey, value: string, max: number, change: (v: string) => void, help?: TextKey, error: TextKey | null = null) => (
     <div className={classes.field}>
-      <label htmlFor={id}>{text(lang, label)}</label>
-      {help !== undefined && <p id={`${id}-help`}>{text(lang, help)}</p>}
+      {help !== undefined ? (
+        <HelpLabel lang={lang} htmlFor={id} label={text(lang, label)} help={<p>{text(lang, help)}</p>} />
+      ) : (
+        <label htmlFor={id}>{text(lang, label)}</label>
+      )}
       <input
         id={id}
         required
@@ -220,7 +223,6 @@ export function NewWorkflowPage({
   return (
     <div className="flow-new">
       <form className={`${classes.stack} flow-new-form`} onSubmit={submit} noValidate>
-        <p className={classes.lead}>{text(lang, "draft.newLead")}</p>
         {field("new-title", "start.titleField", place.title, 120, (title) => setPlace({ ...place, title, name: slug(title) }), undefined, titleError)}
         <FolderPicker
           // A new key loads the list again with the new folder in it.
@@ -234,14 +236,19 @@ export function NewWorkflowPage({
           newFolder={setCreatingBelow}
         />
         <IconPicker lang={lang} name="new-icon" folded value={place.icon} onChange={(icon) => setPlace({ ...place, icon })} />
-        <fieldset className="flow-new-runas" aria-describedby="new-runas-help">
+        <fieldset className="flow-new-runas" aria-describedby={accounts.length === 0 || !own ? "new-runas-help" : undefined}>
           <legend>{text(lang, "new.runAs")}</legend>
+          <Help lang={lang} id="new-runas-about" about={text(lang, "new.runAs")}>
+            <p>
+              <strong>{text(lang, "new.runAsMe")}:</strong> {text(lang, "new.runAsMeHelp")}
+            </p>
+            <p>
+              <strong>{text(lang, "new.runAsAccount")}:</strong> {text(lang, "new.runAsAccountHelp")}
+            </p>
+          </Help>
           <label className="flow-new-option">
             <input type="radio" name="new-runas" checked={own} onChange={() => setPlace({ ...place, account: "" })} />
-            <span>
-              <strong>{text(lang, "new.runAsMe")}</strong>
-              <span>{text(lang, "new.runAsMeHelp")}</span>
-            </span>
+            <span>{text(lang, "new.runAsMe")}</span>
           </label>
           <label className="flow-new-option" data-disabled={accounts.length === 0 ? "true" : undefined}>
             <input
@@ -251,10 +258,7 @@ export function NewWorkflowPage({
               disabled={accounts.length === 0}
               onChange={() => setPlace({ ...place, account: accounts[0] ?? "" })}
             />
-            <span>
-              <strong>{text(lang, "new.runAsAccount")}</strong>
-              <span>{text(lang, "new.runAsAccountHelp")}</span>
-            </span>
+            <span>{text(lang, "new.runAsAccount")}</span>
           </label>
           {!own && accounts.length > 1 && (
             <div className={classes.field}>
@@ -269,9 +273,17 @@ export function NewWorkflowPage({
             </div>
           )}
           {!own && accounts.length === 1 && <p>{text(lang, "new.theAccount", { account: place.account })}</p>}
-          <p id="new-runas-help" className="flow-new-note">
-            {text(lang, accounts.length === 0 ? "new.noAccount" : "new.accountWho")}
-          </p>
+          {accounts.length === 0 ? (
+            <p id="new-runas-help" className="flow-new-note">
+              {text(lang, "new.noAccount")}
+            </p>
+          ) : (
+            !own && (
+              <p id="new-runas-help" className="flow-new-note">
+                {text(lang, "new.accountWho")}
+              </p>
+            )
+          )}
         </fieldset>
         <details className="flow-new-advanced" open={problem === "start.problem.name" ? true : undefined}>
           <summary>{text(lang, "new.advanced")}</summary>
@@ -292,14 +304,19 @@ export function NewWorkflowPage({
         </div>
       </form>
       <aside className={`${classes.card} flow-new-next`} aria-labelledby="new-next-title">
-        <h2 id="new-next-title">{text(lang, "new.nextTitle")}</h2>
-        <ol>
-          <li>{text(lang, "new.next1")}</li>
-          <li>{text(lang, "new.next2")}</li>
-          <li>{text(lang, "new.next3")}</li>
-          <li>{text(lang, "new.next4")}</li>
-        </ol>
-        <p>{text(lang, "new.fromTemplate")}</p>
+        <div className="flow-help-head">
+          <h2 id="new-next-title">{text(lang, "new.nextTitle")}</h2>
+          <Help lang={lang} id="new-next-about" about={text(lang, "new.nextTitle")}>
+            <p>{text(lang, "draft.newLead")}</p>
+            <ol>
+              <li>{text(lang, "new.next1")}</li>
+              <li>{text(lang, "new.next2")}</li>
+              <li>{text(lang, "new.next3")}</li>
+              <li>{text(lang, "new.next4")}</li>
+            </ol>
+            <p>{text(lang, "new.fromTemplate")}</p>
+          </Help>
+        </div>
         <a className={classes.btn} data-pk-variant="secondary" href="/templates">
           {text(lang, "new.toTemplates")}
         </a>

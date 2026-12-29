@@ -16,7 +16,7 @@ import { getJson } from "./api";
 import { usableConnections, type UsableConnection } from "./adminApi";
 import { text, type TextKey } from "./i18n";
 import { formatWhen } from "./labels";
-import { Alert, ButtonLink, Card, Empty, Icon, List, ListRow, Lead, Loading, Message, Section } from "./kit";
+import { Alert, ButtonLink, Card, Empty, Help, Icon, List, ListRow, Lead, Loading, Message, Section } from "./kit";
 import { readProblemRuns, type RunEntry } from "./runs";
 import { runStateText, StateBadge } from "./runState";
 import type { CatalogEntry } from "./editor/catalog";
@@ -128,19 +128,22 @@ export function Overview({ lang, name, roles, search = "", storage = browserStor
 const TERMS = ["workflow", "run", "trigger", "step", "approval", "version", "task"] as const;
 
 /** The words of Flow in one sentence each, at the end of the overview for
- * everyone (#66 study). A section of its own, not a disclosure: the kit's
- * design check does not finish on the overview with a details element there. */
+ * everyone (#66 study), shown on demand (feedback 2026-12-29). A section of
+ * its own with a help button, not a details element: the kit's design check
+ * does not finish on the overview with a details element there. */
 export function Terms({ lang }: { readonly lang: Language }) {
   return (
     <Section title={text(lang, "terms.title")} id="terms-heading">
-      <dl className={classes.dl}>
-        {TERMS.map((term) => (
-          <Fragment key={term}>
-            <dt>{text(lang, `terms.${term}` as TextKey)}</dt>
-            <dd>{text(lang, `terms.${term}.means` as TextKey)}</dd>
-          </Fragment>
-        ))}
-      </dl>
+      <Help lang={lang} id="terms-list" about={text(lang, "terms.title")}>
+        <dl className={classes.dl}>
+          {TERMS.map((term) => (
+            <Fragment key={term}>
+              <dt>{text(lang, `terms.${term}` as TextKey)}</dt>
+              <dd>{text(lang, `terms.${term}.means` as TextKey)}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </Help>
     </Section>
   );
 }
