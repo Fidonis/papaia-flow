@@ -73,6 +73,12 @@ file mirrors the published releases.
   the outline toggle ("Gliederung"); the list of steps stays only where the
   context column beside an open step is too narrow for cards (ADR 0223).
 
+### Changed
+
+- Editor: the values in a text field are marked in place, a value that does
+  not exist at that point in another colour, and below the field the values
+  it reads are named in words.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and

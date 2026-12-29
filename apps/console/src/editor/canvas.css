@@ -1863,3 +1863,38 @@
   cursor: pointer;
   font-weight: 600;
 }
+
+/* Values in a text field (feedback 2026-12-29): marks over the field in the
+   place of each value, in the accent colour; an unknown value in the warning
+   colour. The marks never catch the pointer. */
+.flow-editor-hl {
+  position: relative;
+}
+
+.flow-editor-hl-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-style: solid;
+  border-color: transparent;
+  color: transparent;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.flow-editor-var {
+  color: inherit;
+  background: color-mix(in srgb, var(--pk-color-accent) 22%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pk-color-accent) 55%, transparent);
+}
+
+.flow-editor-var[data-unknown] {
+  background: color-mix(in srgb, var(--pk-color-warning) 25%, transparent);
+  box-shadow: 0 0 0 1px var(--pk-color-warning);
+}
+
+/* Below the field the marks carry words and take their own colour of text. */
+.flow-editor-origin .flow-editor-var {
+  padding-inline: 0.3em;
+  color: var(--pk-color-text);
+}
