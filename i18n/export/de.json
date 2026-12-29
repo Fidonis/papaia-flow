@@ -5745,6 +5745,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.withheld",
+    "text": "Der Schritt hat geantwortet. Ihre Rolle sieht aber keine Inhalte von Läufen; die Antwort ist ausgeblendet.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.notReachedText",
     "text": "Der Probelauf hat diesen Schritt nicht erreicht.",
     "kind": "text"

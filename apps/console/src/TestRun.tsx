@@ -155,7 +155,7 @@ function StepRow({ lang, step }: { readonly lang: Language; readonly step: Trial
         )}
       </td>
       <td>
-        <code>{step.state === "would_send" || step.state === "no_sample" ? "–" : shown(step.output)}</code>
+        <code>{step.state === "would_send" || step.state === "no_sample" ? "–" : step.withheld === true ? text(lang, "trial.withheld") : shown(step.output)}</code>
       </td>
     </tr>
   );

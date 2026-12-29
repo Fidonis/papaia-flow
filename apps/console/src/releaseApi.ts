@@ -27,6 +27,8 @@ export interface TrialStep {
   readonly read: boolean;
   /** Answered by the test data the author keeps for the step (#63). */
   readonly fixed?: boolean;
+  /** The step answered, but the person's role sees no payloads. */
+  readonly withheld?: boolean;
 }
 
 export interface Trial {
@@ -174,6 +176,7 @@ export function readTrial(body: Record<string, unknown>): Trial {
       problemMessage: str(record(r.problem)?.message),
       read: r.read === true,
       fixed: r.fixed === true,
+      withheld: r.withheld === true,
     });
   }
   return {

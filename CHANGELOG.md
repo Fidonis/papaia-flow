@@ -19,6 +19,8 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Test run: a step whose answer the person's role may not see (flow-admin
+  sees no payloads) says that the answer is hidden instead of "Keine Werte".
 - Test run: a model step no longer fails with "A test run never writes,
   sends or deletes". A failed model call names its reason in plain words.
 

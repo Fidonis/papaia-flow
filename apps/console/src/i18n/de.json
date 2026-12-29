@@ -1148,6 +1148,7 @@
   "trial.noSampleShort": "Ohne Beispiel",
   "trial.waiting": "Läuft",
   "trial.nothing": "Keine Werte.",
+  "trial.withheld": "Der Schritt hat geantwortet. Ihre Rolle sieht aber keine Inhalte von Läufen; die Antwort ist ausgeblendet.",
   "trial.notReachedText": "Der Probelauf hat diesen Schritt nicht erreicht.",
   "trial.summary": "Durchlaufen: {n} Schritte. Würde senden: {sends}. Nicht erreicht: {open}.",
   "trial.summaryFailed": "Durchlaufen: {n} Schritte. Ein Schritt ist fehlgeschlagen.",

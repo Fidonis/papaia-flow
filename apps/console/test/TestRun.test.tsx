@@ -117,6 +117,19 @@ describe("TestRunPage", () => {
     expect(lesen?.[3]).toContain("Antrag R-7");
   });
 
+  it("says that a role without payloads hides the answer instead of showing no values", async () => {
+    await shown(
+      readTrial({
+        mode: "test",
+        outcome: "succeeded",
+        steps: [{ step: "llm", state: "succeeded", read: true, withheld: true, input: { prompt: "p" }, output: null }],
+        not_reached: [],
+      }),
+    );
+    const [llm] = rows();
+    expect(llm?.[3]).toBe("Der Schritt hat geantwortet. Ihre Rolle sieht aber keine Inhalte von Läufen; die Antwort ist ausgeblendet.");
+  });
+
   it.each([
     ["FLOW-TRIAL-READ-FAILED", "permanent", "Das Zielsystem hat keine Daten geliefert."],
     ["FLOW-TRIAL-READ-TIMEOUT", "timeout", "Das Zielsystem hat nicht rechtzeitig geantwortet."],

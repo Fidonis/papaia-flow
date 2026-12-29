@@ -5745,6 +5745,11 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.withheld",
+    "text": "The step answered. Your role sees no content of runs, so the answer is hidden.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.notReachedText",
     "text": "The test run did not reach this step.",
     "kind": "text"

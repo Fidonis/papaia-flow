@@ -336,3 +336,27 @@ def test_an_end_that_fails_on_purpose_shows_its_message(interpreter: Interpreter
     result = _walk(interpreter, text)
     assert result["outcome"] == "failed"
     assert result["steps"][-1]["problem"]["message"] == "Rechnung R-7 fehlt"
+
+
+def test_a_read_the_role_may_not_see_is_marked_withheld() -> None:
+    """A role without payloads (flow-admin, ADR 0042 point 6) sees that the
+    step answered and that its answer is hidden, not an empty output."""
+    walker = trial.Walk(
+        INVOICES,
+        data={"number": "R-7"},
+        approval="approved",
+        samples={},
+        writes=_writes,
+        person="p-anna",
+        started_at=AT,
+        live=True,
+    )
+    walker.steps.append({"step": "llm", "output": None})
+    plan = type("Plan", (), {"id": "llm"})()
+    walker.read(plan, {"text": "Weil sie zur Sonne wächst."}, None)
+    assert walker.steps[-1]["withheld"] is True
+    assert walker.steps[-1]["output"] is None
+    walker.steps.append({"step": "seen", "output": None})
+    seen = type("Plan", (), {"id": "seen"})()
+    walker.read(seen, {"title": "R-7"}, {"title": "R-7"})
+    assert "withheld" not in walker.steps[-1]

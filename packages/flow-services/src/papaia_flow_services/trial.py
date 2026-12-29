@@ -450,6 +450,10 @@ class Walk:
         """The output of the live read of ``plan``; ``shown`` is what the page sees."""
         self.reads += 1
         self.steps[-1]["output"] = shown
+        if shown is None and output is not None:
+            # The step answered, but the person's role sees no payloads
+            # (ADR 0042, point 6): the page says so instead of "no values".
+            self.steps[-1]["withheld"] = True
         self.records[plan.id] = Record("succeeded", output, None)
         self._stop_at(plan.id)
 
