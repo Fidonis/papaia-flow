@@ -362,7 +362,15 @@ describe("submit from the editor", () => {
     await editor(review);
     const action = screen.getByRole("button", { name: "Zur Prüfung einreichen" });
     await waitFor(() => expect(action.getAttribute("aria-disabled")).toBe("true"));
-    expect(screen.getByText("Die Prüfung vor dem Einreichen lehnt den Entwurf ab:")).toBeTruthy();
+    // One short button beside the action; the list opens on demand and describes the action.
+    const why = screen.getByRole("button", { name: "1 Punkt fehlt vor dem Einreichen" });
+    const list = document.getElementById(action.getAttribute("aria-describedby") ?? "")!;
+    expect(list.textContent).toContain("Die Prüfung vor dem Einreichen lehnt den Entwurf ab:");
+    expect(list.hidden).toBe(true);
+    expect(why.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(why);
+    expect(why.getAttribute("aria-expanded")).toBe("true");
+    expect(list.hidden).toBe(false);
     expect(screen.queryByText(/stehen unter „Probleme“/)).toBeNull();
   });
 

@@ -87,6 +87,17 @@ file mirrors the published releases.
   lift it (ADR 0225). `GET /folders` names the holder of a private folder to
   those who manage it; `GET /admin/emergency-stop` adds `details`.
 
+### Fixed
+
+- Library: a long title wraps in a column of its own beside the pin and the
+  symbol of the workflow.
+- Editor: "Testen" and "Zur Prüfung einreichen" stand on one line and are of
+  one height; the reasons of the release check open from a short button
+  ("1 Punkt fehlt vor dem Einreichen") instead of a list beside the action.
+- Palette: the tool block locked without an MCP server says that functions
+  of other systems (MCP) show once a server for them is registered, without
+  a count; the kind word of a block of a source stands below its name.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and

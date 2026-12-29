@@ -54,6 +54,14 @@ describe("palette", () => {
     expect(screen.getByText("1 Baustein ist ausgeblendet: Sprachmodell ist nicht eingerichtet.")).toBeTruthy();
   });
 
+  it("names no count for the tool block while no MCP server is registered", () => {
+    const locked = ENTRIES.find((e) => (e as { locked?: unknown }).locked !== undefined) as Record<string, unknown>;
+    const tool = { ...locked, type: "mcp@1", kind: "action", locked: { code: "FLOW-REL-UNKNOWN-CAPABILITY", reason: { de: "Es ist kein MCP-Server angemeldet.", en: "No MCP server is registered." } } };
+    show([...ENTRIES, tool]);
+    expect(screen.getByText("Funktionen anderer Systeme (MCP) erscheinen hier, sobald ein Server dafür angemeldet ist.")).toBeTruthy();
+    expect(screen.queryByText(/kein MCP-Server angemeldet/)).toBeNull();
+  });
+
   it("hands a block to the canvas by drag or by choosing it", async () => {
     const { onPick } = show();
     const button = screen.getByRole("button", { name: "E-Mail senden" });

@@ -724,3 +724,32 @@
   margin: var(--pk-space-2) 0 0;
   padding-inline-start: var(--pk-space-4);
 }
+
+/* The title cell of the library table: pin and symbol at the start, the
+   title wraps in a column of its own, the tags below it. */
+.flow-library-name {
+  display: flex;
+  gap: var(--pk-space-1);
+  align-items: flex-start;
+}
+
+.flow-library-name > .flow-favourite {
+  flex: none;
+}
+
+.flow-library-words {
+  display: grid;
+  gap: var(--pk-space-1);
+  min-width: 0;
+  padding-block-start: var(--pk-space-2);
+}
+
+.flow-library-words > .flow-library-title {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.flow-library-words > .flow-library-title > .pk-icon {
+  flex: none;
+  margin-block-start: 0.15em;
+}

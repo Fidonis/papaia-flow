@@ -45,7 +45,12 @@ export type Group = (typeof GROUPS)[number];
 export interface Hidden {
   readonly count: number;
   readonly reason: string;
+  /** The tool block, locked while no MCP server is registered: it stands for
+   * any number of tools, so the palette names no count (feedback 2026-12-29). */
+  readonly tools?: true;
 }
+
+const TOOL_BLOCK = "mcp@1";
 
 const MAX_ENTRIES = 2000;
 const MAX_TEXT = 200;
@@ -231,7 +236,12 @@ function onPlatform(entry: CatalogEntry): boolean {
 export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { blocks: BlockChoice[]; hidden: Hidden[] } {
   const blocks: BlockChoice[] = [];
   const hidden = new Map<string, number>();
+  let tools: Hidden | null = null;
   for (const e of entries) {
+    if (e.locked !== null && e.type === TOOL_BLOCK && e.kind !== "trigger") {
+      tools = { count: 1, reason: e.locked[lang], tools: true };
+      continue;
+    }
     if (e.locked !== null) {
       hidden.set(e.locked[lang], (hidden.get(e.locked[lang]) ?? 0) + 1);
       continue;
@@ -258,7 +268,8 @@ export function choicesOf(entries: readonly CatalogEntry[], lang: Language): { b
       ...(e.connects === true ? { connects: true as const } : {}),
     });
   }
-  return { blocks, hidden: [...hidden].map(([reason, count]) => ({ count, reason })) };
+  const counted: Hidden[] = [...hidden].map(([reason, count]) => ({ count, reason }));
+  return { blocks, hidden: tools === null ? counted : [...counted, tools] };
 }
 
 function fold(value: string): string {
