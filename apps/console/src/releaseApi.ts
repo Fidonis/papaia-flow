@@ -14,7 +14,10 @@ export type Result<T> = { readonly kind: "ok"; readonly value: T } | Refusal;
 
 export interface TrialStep {
   readonly step: string;
-  readonly state: "succeeded" | "would_send" | "no_sample" | "failed";
+  /** `waiting`: the step runs right now, while the page follows the test run (ADR 0226). */
+  readonly state: "succeeded" | "would_send" | "no_sample" | "failed" | "waiting";
+  /** The block of the step, e.g. `llm@1`, where the answer names it. */
+  readonly type?: string | null;
   readonly writes: boolean;
   readonly input: unknown;
   readonly output: unknown;
@@ -137,7 +140,7 @@ export interface TrialSample {
   readonly placeholders: readonly string[];
 }
 
-const STEP_STATES = new Set(["succeeded", "would_send", "no_sample", "failed"]);
+const STEP_STATES = new Set(["succeeded", "would_send", "no_sample", "failed", "running"]);
 
 function str(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -168,7 +171,8 @@ export function readTrial(body: Record<string, unknown>): Trial {
     }
     steps.push({
       step,
-      state: state as TrialStep["state"],
+      state: (state === "running" ? "waiting" : state) as TrialStep["state"],
+      type: str(r.type),
       writes: r.writes === true,
       input: r.input ?? null,
       output: r.output ?? null,
@@ -268,6 +272,8 @@ export interface TrialOutcome {
   readonly result: Result<Trial>;
   readonly input: Record<string, unknown> | null;
   readonly approval: "approved" | "rejected" | null;
+  /** The test run still walks: `result` holds the steps so far (ADR 0226). */
+  readonly running?: boolean;
 }
 
 export async function testRunResult(id: string, fetcher: Fetch = fetch): Promise<TrialOutcome | null> {
@@ -275,6 +281,15 @@ export async function testRunResult(id: string, fetcher: Fetch = fetch): Promise
     return null;
   }
   const answer = await getJson(`/auth/test-run/${id}`, fetcher);
+  if (answer.status === 200 && answer.body.running === true) {
+    const approval = answer.body.approval;
+    return {
+      result: { kind: "ok", value: readTrial(record(answer.body.progress) ?? {}) },
+      input: record(answer.body.input),
+      approval: approval === "approved" || approval === "rejected" ? approval : null,
+      running: true,
+    };
+  }
   if (answer.status !== 200 || typeof answer.body.status !== "number") {
     return null;
   }

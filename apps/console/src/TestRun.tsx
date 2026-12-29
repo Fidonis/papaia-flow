@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
+import { TRIAL_POLL_MS } from "./trialPoll";
 import { Alert, Badge, Card, Loading, Message, Reference, type Tone } from "./kit";
 import {
   testRun,
@@ -129,6 +130,7 @@ function StepRow({ lang, step }: { readonly lang: Language; readonly step: Trial
     would_send: ["trial.wouldSendState", "info", "info"],
     no_sample: ["trial.noSample", "neutral", "clock"],
     failed: ["state.failed", "error", "circle-x"],
+    waiting: ["trial.waiting", "info", "loader"],
   };
   const [label, tone, symbol] = state[step.state];
   return (
@@ -155,16 +157,16 @@ function StepRow({ lang, step }: { readonly lang: Language; readonly step: Trial
         )}
       </td>
       <td>
-        <code>{step.state === "would_send" || step.state === "no_sample" ? "–" : step.withheld === true ? text(lang, "trial.withheld") : shown(step.output)}</code>
+        <code>{step.state === "would_send" || step.state === "no_sample" || step.state === "waiting" ? "–" : step.withheld === true ? text(lang, "trial.withheld") : shown(step.output)}</code>
       </td>
     </tr>
   );
 }
 
-export function TrialResult({ lang, trial }: { readonly lang: Language; readonly trial: Trial }) {
+export function TrialResult({ lang, trial, running = false }: { readonly lang: Language; readonly trial: Trial; readonly running?: boolean }) {
   return (
-    <Card title={text(lang, "trial.result")} id="trial-result" action={<Badge text={text(lang, "trial.label")} tone="info" />}>
-      <p>{text(lang, "trial.nothingWritten")}</p>
+    <Card title={text(lang, "trial.result")} id="trial-result" action={running ? <Badge text={text(lang, "trial.waiting")} tone="info" symbol="loader" /> : <Badge text={text(lang, "trial.label")} tone="info" />}>
+      <p role={running ? "status" : undefined}>{running ? text(lang, "trial.live", { n: String(trial.steps.filter((s) => s.state !== "waiting").length) }) : text(lang, "trial.nothingWritten")}</p>
       <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "run.steps")}>
         <table className={classes.table}>
           <caption className={classes.srOnly}>{text(lang, "run.steps")}</caption>
@@ -216,6 +218,7 @@ export function TestRunPage({
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result<Trial> | null>(null);
+  const [running, setRunning] = useState(false);
 
   useEffect(() => {
     // Back from the silent sign-in: the answer of the test run, once.
@@ -223,22 +226,34 @@ export function TestRunPage({
       return undefined;
     }
     let current = true;
-    void readResult(trial).then((outcome) => {
-      forget();
-      if (!current || outcome === null) {
-        return;
-      }
-      if (outcome.input !== null) {
-        edited.current = true;
-        setInput(JSON.stringify(outcome.input, null, 2));
-      }
-      if (outcome.approval !== null) {
-        setApproval(outcome.approval);
-      }
-      setResult(outcome.result);
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // While the test run walks, its steps so far are read again (ADR 0226).
+    const follow = (first: boolean) => {
+      void readResult(trial).then((outcome) => {
+        if (first) {
+          forget();
+        }
+        if (!current || outcome === null) {
+          return;
+        }
+        if (first && outcome.input !== null) {
+          edited.current = true;
+          setInput(JSON.stringify(outcome.input, null, 2));
+        }
+        if (first && outcome.approval !== null) {
+          setApproval(outcome.approval);
+        }
+        setResult(outcome.result);
+        setRunning(outcome.running === true);
+        if (outcome.running === true) {
+          timer = setTimeout(() => follow(false), TRIAL_POLL_MS);
+        }
+      });
+    };
+    follow(true);
     return () => {
       current = false;
+      clearTimeout(timer);
     };
   }, [trial, readResult, forget]);
 
@@ -340,7 +355,7 @@ export function TestRunPage({
       </form>
       {busy && <Loading lang={lang} />}
       {result?.kind === "refused" && <Refused lang={lang} refusal={result} workflow={workflow} />}
-      {result?.kind === "ok" && <TrialResult lang={lang} trial={result.value} />}
+      {result?.kind === "ok" && <TrialResult lang={lang} trial={result.value} running={running} />}
     </div>
   );
 }

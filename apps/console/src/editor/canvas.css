@@ -2007,3 +2007,60 @@
     outline-offset: 8px;
   }
 }
+
+/* The step that runs right now while the page follows the test run (ADR 0226). */
+.flow-editor-step[data-trial="waiting"] {
+  border-color: var(--pk-color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pk-color-accent) 25%, transparent);
+}
+
+.flow-editor-step[data-trial="waiting"] .flow-editor-step-trial {
+  color: var(--pk-color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow-editor-step[data-trial="waiting"] {
+    animation: flow-running 1s ease-in-out infinite alternate;
+  }
+
+  .flow-editor-step[data-trial="succeeded"],
+  .flow-editor-step[data-trial="would_send"],
+  .flow-editor-step[data-trial="failed"] {
+    transition: border-color 0.3s ease, background-color 0.3s ease;
+  }
+
+  .flow-trial-steps li {
+    animation: flow-arrive 0.3s ease-out;
+  }
+}
+
+@keyframes flow-running {
+  to {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--pk-color-accent) 10%, transparent);
+  }
+}
+
+@keyframes flow-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.flow-trial-step[data-trial="waiting"] {
+  color: var(--pk-color-accent);
+  font-weight: 600;
+}
+
+.flow-trial-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pk-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-trial-pending {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-space-2);
+}

@@ -88,6 +88,7 @@ served under ``/_kit/brand/logo`` after the digest check), ``FLOW_PREFS_URL``
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -99,7 +100,7 @@ import secrets
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
@@ -179,6 +180,8 @@ DECISION_SCOPE = f"{SCOPE} {DECIDE}"
 DECISION_TTL_S = 300
 DECISION_LIMIT = 10_000
 RESULT_TTL_S = 120
+# How long a running test run is followed at most: model steps take their time.
+TRIAL_RUN_S = 900
 DECISION_FIELDS = frozenset({"task", "outcome", "parameter_hash", "form", "comment"})
 # The comment of a decision (FLO-09-A1), optional; flow-api and flow-control check it again.
 COMMENT_MAX = 1000
@@ -605,7 +608,8 @@ class _Trial:
 
 @dataclass(frozen=True)
 class _TrialResult:
-    """What the test run answered, read once by the session that started it."""
+    """What the test run answered, read once by the session that started it.
+    While it runs (``status`` 0) the page reads what it did so far (ADR 0226)."""
 
     session: str
     workflow: str
@@ -613,6 +617,7 @@ class _TrialResult:
     body: Any = field(repr=False)
     request: dict[str, Any] = field(repr=False)
     ends: float
+    trial: str = ""
 
 
 @dataclass(frozen=True)
@@ -683,6 +688,8 @@ class Console:
         # A test run waiting for its silent sign-in and its answer (ADR 0179).
         self._trials: dict[str, _Trial] = {}
         self._trial_results: dict[str, _TrialResult] = {}
+        # Test runs that walk while their page follows them (ADR 0226).
+        self._trial_tasks: set[asyncio.Task[None]] = set()
         self._signer = ContextAssertions(config.key, config.kid, config.client_id, "")
         self._entry: console_shell.ConsoleBundle | None = None
         self._catalog: tuple[Path, ServicesReader] | None = None
@@ -1800,7 +1807,7 @@ class Console:
                 kind = error if _ERROR_CLASS.fullmatch(error) else "invalid_error"
                 status, body = _trial_refused(TRIAL_FAILED, kind, pending.lang)
         else:
-            status, body = await self._trial_run(found, pending, code or "")
+            status, body = 0, None
         rid = secrets.token_urlsafe(24)
         self._forget_stale_trials()
         while len(self._trial_results) >= TRIAL_LIMIT:
@@ -1811,17 +1818,43 @@ class Console:
             status,
             body,
             {"input": pending.body["input"], "approval": pending.body["approval"]},
-            self.clock() + RESULT_TTL_S,
+            self.clock() + (TRIAL_RUN_S if status == 0 else RESULT_TTL_S),
         )
-        log.info("console test run answered %d (%s)", status, pending.workflow)
+        if status == 0:
+            # The page comes back at once and follows the walk (ADR 0226).
+            task = asyncio.create_task(self._trial_follow(rid, found, pending, code or ""))
+            self._trial_tasks.add(task)
+            task.add_done_callback(self._trial_tasks.discard)
         return RedirectResponse(
             f"/workflows/{pending.workflow}/{TRIAL_PAGES[pending.page]}?trial={rid}",
             status_code=303,
             headers={"cache-control": "no-store"},
         )
 
+    async def _trial_follow(
+        self, rid: str, found: tuple[str, Session], pending: _Trial, code: str
+    ) -> None:
+        """Walk the test run and keep its answer for the page that follows it."""
+        try:
+            status, body = await self._trial_run(found, pending, code, rid)
+        except Exception:  # noqa: BLE001 - the page must learn that it ended
+            log.exception("console test run failed (%s)", pending.workflow)
+            status, body = _trial_refused(TRIAL_FAILED, "test run failed", pending.lang)
+        entry = self._trial_results.get(rid)
+        if entry is not None:
+            trial.forget(entry.trial)
+            self._trial_results[rid] = replace(
+                entry, status=status, body=body, ends=self.clock() + RESULT_TTL_S
+            )
+        log.info("console test run answered %d (%s)", status, pending.workflow)
+
+    async def trials_settled(self) -> None:
+        """Wait until every running test run has answered (tests, shutdown)."""
+        while self._trial_tasks:
+            await asyncio.gather(*list(self._trial_tasks), return_exceptions=True)
+
     async def _trial_run(
-        self, found: tuple[str, Session], pending: _Trial, code: str
+        self, found: tuple[str, Session], pending: _Trial, code: str, rid: str = ""
     ) -> tuple[int, Any]:
         """flow-control redeems the code and holds the token while the API
         walks the test run; the token is dropped in every case."""
@@ -1851,6 +1884,10 @@ class Console:
             trial_id = held.get("trial") if isinstance(held, dict) else None
             if not isinstance(trial_id, str):
                 return _trial_refused(TRIAL_FAILED, "no test run token", pending.lang)
+            entry = self._trial_results.get(rid)
+            if entry is not None:
+                # The page reads the progress of this test run by its id.
+                self._trial_results[rid] = replace(entry, trial=trial_id)
             try:
                 await self._renew(cookie, session)
                 return await self._trial_walk(session, pending, trial_id)
@@ -1908,6 +1945,18 @@ class Console:
         result = self._trial_results.get(rid) if _PARAM.fullmatch(rid) else None
         if result is None or not hmac.compare_digest(result.session, _digest(found[0])):
             return _problem(ApiError("FLOW-API-NOT-FOUND", "no such result"), lang)
+        if result.status == 0:
+            # Still walking: what it did so far, read as often as the page wants.
+            done = trial.progress(result.trial) if result.trial else None
+            return JSONResponse(
+                {
+                    "workflow": result.workflow,
+                    "running": True,
+                    "progress": done or {"steps": [], "not_reached": []},
+                    **result.request,
+                },
+                headers={"cache-control": "no-store"},
+            )
         del self._trial_results[rid]
         return JSONResponse(
             {

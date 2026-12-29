@@ -5975,6 +5975,31 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.live",
+    "text": "Running … {n} steps done",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.liveStep",
+    "text": "Running: “{step}” for {seconds} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.liveModel",
+    "text": "“{step}” asks the model, for {seconds} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pending",
+    "text": "The answer is still to come.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pendingModel",
+    "text": "The model answers shortly.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.withheld",
     "text": "The step answered. Your role sees no content of runs, so the answer is hidden.",
     "kind": "text"
