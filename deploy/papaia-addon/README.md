@@ -486,14 +486,22 @@ the operator sets up once:
 3. in Flow the links of the ingester and of the search server approved
    (ADR 0197 names them), the
    right `use` on the account for the authors and `assign` for the persons
-   who approve the slot `service_account`.
+   who approve the slot `service_account`;
+4. the bridge `provider-link` (profile `flow-link`) for the link of the
+   search server, as in steps 3 and 4 of "Search of the platform" below.
+   Release `scroll_collection` and `read_document` of that link first: the
+   workflow reads with these two, not with `search_my_collections`. Without
+   the bridge the first read fails with `no_endpoint`, and the run shows only
+   `FLOW-STEP-FAILED`.
 
 The grant names the account by its id. In papaia-manager it is a holder of
 the type *person* with that id; the name
 `service-account-svc-flow-knowledge` as a holder is read as a role and grants
-nothing. After the account was removed and created again, for example by
-uninstalling and installing Flow, grant it again. On a collection filtered by
-identity the account sees only the documents whose persons name
+nothing. The grant needs the marker `"holder": "user"` in its `doc_policy`, or
+the search server skips it; papaia-manager and the search server's tool
+`grant_access` set it. After the account was removed and created again, for
+example by uninstalling and installing Flow, grant it again. On a collection
+filtered by identity the account sees only the documents whose persons name
 `service-account-svc-flow-knowledge`. Flow names no route class, so the
 search server applies its default, `internal`, and refuses a collection
 above it.
